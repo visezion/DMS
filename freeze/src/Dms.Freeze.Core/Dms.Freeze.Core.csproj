@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Dms.Freeze.Core</RootNamespace>
+    <AssemblyName>Dms.Freeze.Core</AssemblyName>
+    <Description>DMS Freeze engine core: models, providers, state machine, persistence, presets, recovery codes, report builder.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dms.Freeze.Tests" />
+  </ItemGroup>
+</Project>

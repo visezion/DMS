@@ -1,0 +1,91 @@
+namespace Dms.Freeze.Console;
+
+/// <summary>The help texts of <c>dmsfreeze</c>.</summary>
+internal static class Usage
+{
+    private const string Credentials =
+        """
+          Credentials (state changing commands only, and only when a local console password is configured):
+            --password-stdin          read the password from the first line of standard input (default: prompt)
+            --recovery-token <token>  use a console session token from 'recovery redeem' instead of the password
+        """;
+
+    private const string RestartHelp =
+        """
+          --restart <now|if-no-users|none>   when to restart (default: now)
+            --delay <seconds>                  seconds before the restart, 0-3600 (default: 60)
+            --message <text>                   message shown to signed-in users
+        """;
+
+    public static string For(string? topic) => (topic?.ToLowerInvariant()) switch
+    {
+        "status" => Block("dmsfreeze status [--json]", "Shows what is requested, what is in force right now, and anything that needs attention.", "  --json   print the full protection report as JSON"),
+        "hello" => Block("dmsfreeze hello [--json]", "Shows the engine's version, API version, install id and the operations it offers.", "  --json   print the raw answer as JSON"),
+        "freeze" => Block("dmsfreeze freeze [options]", "Requests the frozen mode and restarts to enter it. Protection starts after the restart.",
+            "  --reason <text>   why (kept in the engine's events)\n  " + RestartHelp + "\n" + Credentials),
+        "thaw" => Block("dmsfreeze thaw [options]", "Turns protection off from the next session and restarts to enter it. Changes made while thawed are permanent.",
+            "  --reason <text>   why (kept in the engine's events)\n  " + RestartHelp + "\n" + Credentials),
+        "thaw-restarts" => Block("dmsfreeze thaw-restarts <n> [options]", "Stays thawed for the next n restarts (1-50), then freezes again by itself.",
+            "  --reason <text>   why (kept in the engine's events)\n  " + RestartHelp + "\n" + Credentials),
+        "freeze-next" => Block("dmsfreeze freeze-next [options]", "Requests the frozen mode for the NEXT restart. Nothing is restarted.",
+            "  --reason <text>   why (kept in the engine's events)\n" + Credentials),
+        "thaw-next" => Block("dmsfreeze thaw-next [options]", "Requests the thawed mode for the NEXT restart. Nothing is restarted.",
+            "  --reason <text>   why (kept in the engine's events)\n" + Credentials),
+        "maintenance" => Block("dmsfreeze maintenance begin|end [options]", "Starts or ends a maintenance window: the engine thaws, and re-freezes by itself when the window ends or its deadline passes.",
+            "  begin:  --minutes <1-1440> (default 120)  --require-no-users  --id <uuid>\n"
+            + "          --lock-users (this build refuses it: signing users out is not supported)\n"
+            + "  end:    --id <uuid>  --outcome <completed|failed|cancelled>  --error <text>\n  " + RestartHelp + "\n" + Credentials),
+        "restart" => Block("dmsfreeze restart [--delay <seconds>] [--if-no-users] [--message <text>] [--force]\n       dmsfreeze restart cancel",
+            "Schedules a restart (default delay 60 seconds), or aborts a pending one. --force skips the restart loop guard.", Credentials),
+        "diagnostics" => Block("dmsfreeze diagnostics [--lines <n>] [--json]", "Preflight checks (what would stop protection from working), recent events and the end of the engine log.",
+            "  --lines <n>   log lines to show, 1-500 (default 40)\n  --json        print everything as JSON"),
+        "events" => Block("dmsfreeze events [--all] [--limit <n>] [--json]", "Recent engine events. A * marks events the DMS server has not received yet.",
+            "  --all         include events the server already acknowledged\n  --limit <n>   at most n events, 1-1000 (default 50)\n  --json        print as JSON"),
+        "recovery" => Block("dmsfreeze recovery challenge <purpose>\n       dmsfreeze recovery redeem <challenge> <code> [options]",
+            "Offline recovery. 'challenge' shows 9 digits to read to a DMS administrator, who answers with a 10 digit code for 'redeem'.\n"
+            + "Purposes: thaw_next_restart (thaw for one restart), unlock_console_60m (administer without the password for 60 minutes), emergency_recovery.",
+            "  redeem:  --restart <now|if-no-users|none> (default: none)  --delay <seconds>  --message <text>"),
+        "password" => Block("dmsfreeze password set [--password-stdin] [--new-password-stdin] [--recovery-token <token>]",
+            "Sets the local console password that interactive administrators need for state changing commands (at least 8 characters).",
+            "  --new-password-stdin   read the NEW password from standard input (after the current one, when both are given)"),
+        _ => General,
+    };
+
+    private static string Block(string synopsis, string summary, string details) =>
+        $"Usage: {synopsis}\n\n{summary}\n\n{details}\n";
+
+    private const string General =
+        """
+        dmsfreeze - administer the DMS Freeze engine on this computer
+
+        Usage: dmsfreeze <command> [options]
+
+        Commands:
+          status [--json]                      show the protection state
+          freeze                               freeze (protect) and restart to apply it
+          thaw                                 thaw (unprotect) and restart to apply it
+          thaw-restarts <n>                    stay thawed for n restarts, then freeze again
+          freeze-next                          freeze at the next restart (starts no restart)
+          thaw-next                            thaw at the next restart (starts no restart)
+          maintenance begin|end                start or end a maintenance window
+          restart [cancel]                     schedule or cancel a restart
+          diagnostics [--json]                 preflight checks, events and the engine log
+          events [--all] [--json]              recent engine events
+          recovery challenge <purpose>         start an offline recovery
+          recovery redeem <challenge> <code>   complete it with the response code
+          password set                         set the local console password
+          hello [--json]                       engine version and capabilities
+          help [command]                       this text, or the help of one command
+
+        Every command that talks to the engine needs an elevated administrator prompt ('Run as administrator'). The engine's pipe is closed
+        to everybody else, so from a normal prompt even status, hello, diagnostics, events and 'recovery challenge' fail with exit code 5.
+        Only help and version work without one.
+        freeze, thaw, thaw-restarts, freeze-next, thaw-next, maintenance, restart and password set change the machine. When a local console
+        password is configured they ask for it. 'recovery redeem' changes the machine too, but its response code is its own proof, so it
+        never asks for the password. The other commands only read.
+
+        Exit codes: 0 done, 1 refused by the engine, 2 wrong command line, 3 password needed or wrong, 4 engine not reachable,
+                    5 not elevated, 6 timed out, 7 answer not understood, 70 unexpected failure.
+
+        """;
+}

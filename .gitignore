@@ -11,3 +11,15 @@ agent/dist/
 # .NET build outputs
 agent/src/**/bin/
 agent/src/**/obj/
+
+# DMS Freeze engine (freeze/) build outputs and local package cache
+freeze/.nuget/
+freeze/src/**/bin/
+freeze/src/**/obj/
+freeze/tests/**/bin/
+freeze/tests/**/obj/
+freeze/**/TestResults/
+freeze/dist/
+
+# DMS Freeze native storage engine (reference implementation): build outputs
+freeze/storage-engine/build/

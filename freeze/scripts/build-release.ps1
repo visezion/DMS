@@ -1,0 +1,196 @@
+<#
+.SYNOPSIS
+    Builds, tests and packages a DMS Freeze engine release. Installs nothing and touches nothing outside the freeze folder.
+
+.DESCRIPTION
+    1. dotnet restore + build of Dms.Freeze.sln (warnings are errors) and, unless -SkipTests, dotnet test.
+    2. dotnet publish of the service (Dms.Freeze.Service.exe) and the console (dmsfreeze.exe) for win-x64, self-contained so the
+       target computer needs no .NET installation. Both go into one bin folder, so the .NET runtime files exist once.
+    3. Assembles the release folder:
+           dms-freeze-<version>-win-x64\
+               bin\             the program files
+               installer\       install-engine.ps1, uninstall-engine.ps1
+               VERSION          the version number
+               INSTALL.txt      three lines on how to install
+               dependencies.txt every NuGet package and runtime pack the binaries ship with (from the .deps.json files)
+               SHA256SUMS       SHA-256 of every file in bin\ and installer\ (install-engine.ps1 verifies bin\ against it)
+    4. Zips it to freeze\dist\dms-freeze-<version>-win-x64.zip and writes the zip's SHA-256 next to it (.zip.sha256).
+
+    The version comes from Directory.Build.props. Output goes to freeze\dist\ (ignored by git).
+
+.PARAMETER Configuration
+    Build configuration. Default Release.
+
+.PARAMETER OutputDirectory
+    Where the release folder and the zip are written. Default: freeze\dist (next to the scripts folder).
+
+.PARAMETER SkipTests
+    Do not run the unit tests (they are fakes-only and take under a minute; skip only when they were just run).
+
+.PARAMETER KeepStaging
+    Keep the assembled folder next to the zip (otherwise only the zip and its hash remain).
+
+.NOTES
+    Exit code 0 on success; any failing step stops the script with a non-zero exit code.
+#>
+[CmdletBinding()]
+param(
+    [string] $Configuration = 'Release',
+    [string] $OutputDirectory,
+    [switch] $SkipTests,
+    [switch] $KeepStaging
+)
+
+Set-StrictMode -Version 2.0
+$ErrorActionPreference = 'Stop'
+
+# (A $PSScriptRoot default inside param() is empty in Windows PowerShell 5.1, so the defaults are applied here.)
+if ([string]::IsNullOrWhiteSpace($OutputDirectory)) { $OutputDirectory = Join-Path $PSScriptRoot '..\dist' }
+
+$FreezeRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$Solution = Join-Path $FreezeRoot 'Dms.Freeze.sln'
+$RuntimeId = 'win-x64'
+
+function Write-Step([string] $Message) {
+    Write-Host ("[release] " + $Message)
+}
+
+function Invoke-Dotnet([string[]] $Arguments) {
+    Write-Step ("dotnet " + ($Arguments -join ' '))
+    & dotnet @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "dotnet $($Arguments[0]) failed with exit code $LASTEXITCODE."
+    }
+}
+
+function Get-ProductVersion {
+    $props = Join-Path $FreezeRoot 'Directory.Build.props'
+    $node = Select-Xml -Path $props -XPath '//Version' | Select-Object -First 1
+    if ($null -eq $node -or [string]::IsNullOrWhiteSpace($node.Node.InnerText)) {
+        throw "No <Version> found in $props."
+    }
+    return $node.Node.InnerText.Trim()
+}
+
+function Get-RelativePath([string] $Root, [string] $Path) {
+    $rootUri = New-Object System.Uri(($Root.TrimEnd('\') + '\'))
+    $pathUri = New-Object System.Uri($Path)
+    return [System.Uri]::UnescapeDataString($rootUri.MakeRelativeUri($pathUri).ToString())
+}
+
+# ----- 1. build and test ---------------------------------------------------------------------------------------------------
+
+if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
+    throw 'The .NET SDK (dotnet) is not on the PATH.'
+}
+
+$version = Get-ProductVersion
+$releaseName = "dms-freeze-$version-$RuntimeId"
+Write-Step "Building $releaseName ($Configuration)"
+
+Push-Location $FreezeRoot
+try {
+    Invoke-Dotnet @('restore', $Solution)
+    Invoke-Dotnet @('build', $Solution, '-c', $Configuration, '--no-restore', '--nologo', '-v', 'q')
+    if (-not $SkipTests) {
+        Invoke-Dotnet @('test', $Solution, '-c', $Configuration, '--no-build', '--nologo', '-v', 'q')
+    }
+    else {
+        Write-Warning 'Tests were skipped (-SkipTests).'
+    }
+
+    # ----- 2. publish ----------------------------------------------------------------------------------------------------------
+
+    $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
+    $stageRoot = Join-Path $OutputDirectory 'stage'
+    $stage = Join-Path $stageRoot $releaseName
+    if (Test-Path -LiteralPath $stageRoot) { Remove-Item -LiteralPath $stageRoot -Recurse -Force }
+    $bin = Join-Path $stage 'bin'
+    $installer = Join-Path $stage 'installer'
+    New-Item -ItemType Directory -Force -Path $bin, $installer | Out-Null
+
+    foreach ($project in @('src\Dms.Freeze.Service\Dms.Freeze.Service.csproj', 'src\Dms.Freeze.Console\Dms.Freeze.Console.csproj')) {
+        Invoke-Dotnet @('publish', (Join-Path $FreezeRoot $project), '-c', $Configuration, '-r', $RuntimeId, '--self-contained', 'true',
+            '-p:PublishSingleFile=false', '-p:DebugType=none', '-p:DebugSymbols=false', '--nologo', '-v', 'q', '-o', $bin)
+    }
+
+    foreach ($required in @('Dms.Freeze.Service.exe', 'dmsfreeze.exe', 'Dms.Freeze.Core.dll', 'Dms.Freeze.Client.dll')) {
+        if (-not (Test-Path -LiteralPath (Join-Path $bin $required))) { throw "The published output has no $required." }
+    }
+
+    # ----- 3. assemble ---------------------------------------------------------------------------------------------------------
+
+    Copy-Item -LiteralPath (Join-Path $FreezeRoot 'installer\install-engine.ps1') -Destination $installer
+    Copy-Item -LiteralPath (Join-Path $FreezeRoot 'installer\uninstall-engine.ps1') -Destination $installer
+
+    Set-Content -LiteralPath (Join-Path $stage 'VERSION') -Value $version -Encoding Ascii
+    Set-Content -LiteralPath (Join-Path $stage 'INSTALL.txt') -Encoding Ascii -Value @(
+        "DMS Freeze engine $version ($RuntimeId)",
+        'Install:   from an elevated PowerShell prompt, run  .\installer\install-engine.ps1   (add -Upgrade to replace an existing install).',
+        'Uninstall: .\installer\uninstall-engine.ps1  (refuses while the computer is protected; see its help).'
+    )
+
+    # Every package and runtime pack the binaries ship with, from the deps.json files.
+    $dependencies = New-Object System.Collections.Generic.SortedSet[string]
+    foreach ($depsFile in Get-ChildItem -LiteralPath $bin -Filter '*.deps.json') {
+        $deps = Get-Content -LiteralPath $depsFile.FullName -Raw | ConvertFrom-Json
+        if ($null -eq $deps.PSObject.Properties['libraries']) { continue }
+        foreach ($library in $deps.libraries.PSObject.Properties) {
+            $type = [string] $library.Value.type
+            if ($type -eq 'package' -or $type -eq 'runtimepack') {
+                [void] $dependencies.Add(("{0}  [{1}]" -f $library.Name.Replace('/', ' '), $type))
+            }
+        }
+    }
+    Set-Content -LiteralPath (Join-Path $stage 'dependencies.txt') -Encoding Ascii -Value @($dependencies)
+    Write-Step "$($dependencies.Count) third-party packages / runtime packs listed in dependencies.txt"
+
+    $sumLines = New-Object System.Collections.Generic.List[string]
+    foreach ($file in Get-ChildItem -LiteralPath $bin, $installer -Recurse -File | Sort-Object FullName) {
+        $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+        $relative = (Get-RelativePath $stage $file.FullName)
+        [void] $sumLines.Add("$hash  $relative")
+    }
+    Set-Content -LiteralPath (Join-Path $stage 'SHA256SUMS') -Encoding Ascii -Value $sumLines.ToArray()
+    Write-Step "$($sumLines.Count) files hashed in SHA256SUMS"
+
+    # ----- 4. zip --------------------------------------------------------------------------------------------------------------
+
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
+    $zip = Join-Path $OutputDirectory "$releaseName.zip"
+    if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
+
+    # Entries are written one by one so their names use forward slashes, as the zip format requires
+    # (ZipFile.CreateFromDirectory on Windows PowerShell 5.1 writes backslashes).
+    $zipStream = [System.IO.File]::Open($zip, [System.IO.FileMode]::Create)
+    try {
+        $archive = New-Object System.IO.Compression.ZipArchive($zipStream, [System.IO.Compression.ZipArchiveMode]::Create)
+        try {
+            foreach ($file in Get-ChildItem -LiteralPath $stage -Recurse -File | Sort-Object FullName) {
+                $entryName = $releaseName + '/' + (Get-RelativePath $stage $file.FullName)
+                [void] [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+                    $archive, $file.FullName, $entryName, [System.IO.Compression.CompressionLevel]::Optimal)
+            }
+        }
+        finally {
+            $archive.Dispose()
+        }
+    }
+    finally {
+        $zipStream.Dispose()
+    }
+
+    $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    Set-Content -LiteralPath "$zip.sha256" -Encoding Ascii -Value ("$zipHash  " + (Split-Path -Leaf $zip))
+
+    if (-not $KeepStaging) { Remove-Item -LiteralPath $stageRoot -Recurse -Force }
+
+    $size = [Math]::Round((Get-Item -LiteralPath $zip).Length / 1MB, 1)
+    Write-Step "Release: $zip ($size MB)"
+    Write-Step "SHA-256: $zipHash"
+}
+finally {
+    Pop-Location
+}
