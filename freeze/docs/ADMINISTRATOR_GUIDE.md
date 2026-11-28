@@ -195,7 +195,7 @@ with a machine-account password change on a pilot device (T-10).
   device's registered request-signing key (event `recovery_key_rotated`, warning). In an unsigned request the different key is refused: it is not stored and not acknowledged (the engine keeps offering it with every
   report), the stored key stays, and the server records a critical event `recovery_key_refused` (once per refused key) and an audit entry `protection.recovery_key.refused`. The rest of the report is still applied.
   The usual causes are an engine that was reinstalled with its data removed, or one that could not unprotect its secret and made a new one (the engine event `recovery_secret_regenerated`), on a device whose agent
-  does not sign its requests (an agent enrolled without a registered signing key, or one whose key expired a year after enrollment, F-18; the current agent signs). A forged check-in looks the same, so find out why the key changed before you act: read the event on Protection
+  does not sign its requests (an agent enrolled without a registered signing key, or one whose key expired after a year without a verified request, F-18; the current agent signs). A forged check-in looks the same, so find out why the key changed before you act: read the event on Protection
   Events, and confirm with whoever works on the device that the engine was reinstalled. Then open the device page, open "Forget stored key" in the Recovery code panel, give a reason (5 to 500 characters) and
   confirm (needs `protection.recovery`; the API call is `POST /api/v1/protection/devices/{deviceId}/recovery-key/forget` with `{"reason": "..."}`). The panel appears, and the server allows the action, only
   when the device offered a different key that was refused since the stored key arrived; otherwise the server answers `409 no_refused_recovery_key`. The engine sends a key only until the server acknowledges
@@ -254,8 +254,9 @@ treat it as tamper-proof evidence until a verifier exists.
 - Change the default administrator password, enable MFA, and require MFA by policy. API tokens issued by `POST /api/v1/auth/login` bypass MFA today (F-14); limit who can
   create them.
 - Give `protection.recovery` and `protection.releases` to different people where you can.
-- Keep `DMS_DEVICE_REQUEST_AUTH_MODE` at its default until device signing keys are renewed (F-18 in `KNOWN_LIMITATIONS.md`): each key expires one year after enrollment,
-  and with `required_for_all` the device then stops reporting. Watch the Laravel log for "Legacy unsigned device request accepted." (it gives the device id and the reason).
+- Set `DMS_DEVICE_REQUEST_AUTH_MODE=required_for_all` only when every device signs (`INSTALLATION_GUIDE.md` step 5). A signing key renews itself while its device reports
+  and expires after a year without a verified request (F-18 in `KNOWN_LIMITATIONS.md`); renew an expired one with `php artisan dms:device-keys:renew <device id>`. Watch the
+  Laravel log for "Legacy unsigned device request accepted." (it gives the device id and the reason).
 - Do not paste recovery challenges, responses or keys into tickets or chat.
 - Keep Fast Startup off on protected machines; keep the page file on an unprotected volume.
 - Treat `jobs.write` and `jobs.read` as sensitive. The Jobs page never re-runs a protection job: it shows no Re-run button for one and refuses the request, so a protection action is sent again from

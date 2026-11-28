@@ -159,7 +159,7 @@ DMS reaches the Windows Unified Write Filter through the policy rule type `uwf`.
 |---|---|---|
 | One-time enrollment token (SHA-256 stored, expiry, single use) | Implemented and tested | `EnrollmentController.php`; `EnrollmentTest` passes. The token is checked, a device is created and the token is marked used by separate statements without a transaction or lock (race window for parallel use). |
 | Per-device Ed25519 request-signing identity | Implemented but untested | Agent: `ApiClient.cs:470-550`. Server: `Domain/Common/DeviceRequestAuthService.php`. No test sends `X-DMS-Signature`. |
-| Enforcement of signed device requests | Partially implemented | Default `DMS_DEVICE_REQUEST_AUTH_MODE=required_for_signed_devices`: a device without a registered signing key may send unsigned requests ("legacy"), which are only logged. See F-03. The registered key expires one year after enrollment and is never renewed (F-18). |
+| Enforcement of signed device requests | Partially implemented | Default `DMS_DEVICE_REQUEST_AUTH_MODE=required_for_signed_devices`: a device without a registered signing key may send unsigned requests ("legacy"), which are only logged. See F-03. The registered key is valid for one year, and each verified request extends it, so only a device that sends no verified request for a year loses it (F-18, fixed 2026-11-28). |
 | mTLS client certificates | Missing | The enrollment response returns `certificate_pem: null`; `MtlsHttpClientFactory` is empty; `DMS_ENFORCE_MTLS` defaults to false. |
 | Re-enrollment after server-side deletion | Implemented but untested | `ApiClient.CheckinAsync` clears the device id and re-enrolls on HTTP 404 when a token exists. |
 
@@ -275,7 +275,7 @@ Measured on 2026-11-27, one process per file, pre-existing files only.
 |---|---|---|
 | F-01 | Server rewrites UWF results to compliant (section 1). | Protection state must come only from provider read-back in the new report, never from message text. |
 | F-02 | `DMS_SIGNATURE_BYPASS` disables verification on the agent. | `protection_*` job types must be verified even when the flag is set, or refused. |
-| F-03 | Devices without a signing key may send unsigned requests. | A forged check-in could carry a `recovery_key` or events for another device. Require `required_for_all` for devices with the engine, and accept a recovery key only once per `install_id`. Update at integration: `required_for_all` is still not the default, and the once-per-`install_id` rule was not used. A recovery key that differs from the stored one is accepted only from a signed request (finding S-5 below). Before setting `required_for_all`, see F-18: today that mode would lock each device out one year after its enrollment. |
+| F-03 | Devices without a signing key may send unsigned requests. | A forged check-in could carry a `recovery_key` or events for another device. Require `required_for_all` for devices with the engine, and accept a recovery key only once per `install_id`. Update at integration: `required_for_all` is still not the default, and the once-per-`install_id` rule was not used. A recovery key that differs from the stored one is accepted only from a signed request (finding S-5 below). Before setting `required_for_all`, see F-18: until its fix that mode would have locked each device out one year after its enrollment. |
 | F-04 | Orphan auto-claim exists (default off). | Keep it off. |
 | F-05 | Agent state lives on the protected volume. | The `dms_agent_state` preset is mandatory, and it needs an owner-only ACL (see `THREAT_MODEL.md`, exclusions abuse). |
 | F-06 | `uninstall_agent` removes `C:\ProgramData\DMS` recursively. | The engine data directory is `C:\ProgramData\DMS\Freeze` (contract section 3). Agent uninstall must skip it or refuse while any volume is protected. |
@@ -289,7 +289,7 @@ Measured on 2026-11-27, one process per file, pre-existing files only.
 | F-14 | API login ignores MFA. | Protection mutations through the API are single-factor unless this is fixed. |
 | F-15 | Default administrator password. | Installation guides must require changing it. |
 | F-16, F-17 | Server signing key and device request-signing key are plaintext files. | Compromise of either allows forged commands or forged device requests. |
-| F-18 | A device's request-signing key is registered only at enrollment, with `valid_to` one year later (`EnrollmentController`). `DeviceRequestAuthService::resolveSigningIdentity` ignores a key past its `valid_to`, and nothing renews it or registers a new one short of enrolling again. Found in the recheck of 2026-11-28. The code came with commit `8d2a571` (2026-05-08), so the first keys expire around 2027-05-08. | After that the agent still signs, but the server treats the device as having no key. In the default mode its requests are accepted as legacy (`missing_signing_identity`): F-03 applies to it again, and a replacement recovery key from it is refused (S-5). With `required_for_all` the device is refused and stops reporting. Enrolling again registers a new key but creates a new device record, which strands the engine's recovery key ("Recheck on 2026-11-28" below). Not changed by DMS Freeze, because this is the shared DMS device authentication: it needs a decision between renewing the key while the device keeps signing (for example extending `valid_to` on each verified request), key rotation by the agent, and no expiry. |
+| F-18 | A device's request-signing key is registered only at enrollment, with `valid_to` one year later (`EnrollmentController`). `DeviceRequestAuthService::resolveSigningIdentity` ignores a key past its `valid_to`, and nothing renews it or registers a new one short of enrolling again. Found in the recheck of 2026-11-28. The code came with commit `8d2a571` (2026-05-08), so the first keys expire around 2027-05-08. | After that the agent still signs, but the server treats the device as having no key. In the default mode its requests are accepted as legacy (`missing_signing_identity`): F-03 applies to it again, and a replacement recovery key from it is refused (S-5). With `required_for_all` the device is refused and stops reporting. Enrolling again registers a new key but creates a new device record, which strands the engine's recovery key ("Recheck on 2026-11-28" below). This is the shared DMS device authentication, so the recheck first left it unchanged. **Update 2026-11-28: fixed.** A request verified with the key moves its `valid_to` to one year from then, written at most once a month (`DeviceRequestAuthService::renewSigningIdentity`), so a device that keeps reporting keeps its key. A device that sends no verified request for a year still loses it. Its requests are then refused or logged with the reason `signing_key_expired` instead of `missing_signing_identity`, and `php artisan dms:device-keys:renew <device id>` (or `--expired` for every expired, unrevoked key) gives the key another year and writes the audit entry `device.signing_key.renewed`. Tests: `backend/tests/Feature/Api/DeviceRequestSigningTest.php`. |
 
 ---
 
@@ -420,7 +420,7 @@ Not done or not verified:
 - The new migrations ran on SQLite only, not on MySQL (the Docker stack) or PostgreSQL.
 - No real engine, agent or device: the payloads and reports in the tests are built from the contract. No load test (T-21).
 - Signed device requests are not enforced for a device without a registered signing key (`DMS_DEVICE_REQUEST_AUTH_MODE=required_for_signed_devices`,
-  finding F-03), and every registered key expires one year after enrollment (F-18). Such a device can still report state and deliver a first recovery key without proof. The only protection test that sends a signed request is the
+  finding F-03), and a registered key expires when its device sends no verified request for a year (F-18). Such a device can still report state and deliver a first recovery key without proof. The only protection test that sends a signed request is the
   recovery key replacement (its unsigned counterpart is refused). A refused key needs an administrator to forget the stored key (finding S-5).
 - The server-side exclusion check cannot resolve an 8.3 short name or see a junction: it refuses names that look like short names and leaves junctions to the
   engine (finding S-3). The engine is the enforcement point.
@@ -525,7 +525,7 @@ was done, for two reasons. The engine itself creates a new secret under the same
 `recovery_secret_regenerated`: "a new one will be delivered to the server"), so first-write-wins would leave the server with a key that the engine no longer has.
 And an install id can be forged as easily as a key. A signature by the device's key is what proves that a key came from the device, so the rule is that a different
 key needs a signed request. The current agent signs all its device requests with the key it registered at enrollment. A device enrolled by an older agent without a
-registered signing key sends unsigned requests (F-03), and a device whose key expired, one year after enrollment, counts as one that does not sign (F-18): the forget
+registered signing key sends unsigned requests (F-03), and a device whose key expired after a year without a verified request counts as one that does not sign (F-18): the forget
 action is how an administrator accepts a new key from such a device (`RECOVERY_GUIDE.md` R9).
 
 ### Recheck on 2026-11-28
@@ -535,12 +535,13 @@ The deployment and security notes handed over at integration were checked again 
 - **Four test files restored, not three.** The antivirus had also deleted `backend/tests/Feature/Protection/ProtectionCommandApiTest.php`: 30 tests of
   `/api/v1/protection/commands` (bulk creation, `Idempotency-Key` replays, the permission each action needs, approvals, listing and cancelling), written on
   2026-11-27 and gone before it was committed or counted. All four files were restored from the antivirus quarantine and committed (`TEST_RESULTS.md` section 5.3).
-- **F-18 found** (table above). The guides advised setting `DMS_DEVICE_REQUEST_AUTH_MODE=required_for_all` once every agent has a signing key. In that mode each
-  device would stop reporting one year after it enrolled, so the guides now say to keep the default until F-18 is fixed.
+- **F-18 found and fixed** (table above). The guides advised setting `DMS_DEVICE_REQUEST_AUTH_MODE=required_for_all` once every agent has a signing key. In that mode
+  each device would have stopped reporting one year after it enrolled. A verified request now renews the key, and the guides say when the switch is safe.
 - **Enrolling again strands the engine's recovery key.** Enrollment always creates a new device record. On a device that already runs the engine the recovery key
   has been acknowledged, and the engine never sends an acknowledged key again (`RecoveryService.GetDelivery`). The new record therefore never receives it, and no
   recovery code can be produced for the device (`recovery_key_unavailable`) until the engine is reinstalled with its data removed, which makes a new key. A device
-  that needs a signing key should be enrolled again before the engine is installed on it.
+  that needs a signing key should be enrolled again before the engine is installed on it. The agent also enrolls again by itself when the server answers its
+  check-in with 404 and an enrollment token is still configured (`ApiClient`), so deleting a device that runs the engine in DMS has the same effect.
 - **Deployment notes confirmed.** Five new migrations need `php artisan migrate`. The maintenance dispatcher runs every minute from the Laravel scheduler. The
   Docker deployment (its `scheduler` service) and the supervisor configuration (`dms-scheduler`, `schedule:work`) already run the scheduler; a manual installation
   needs `php artisan schedule:run` every minute (or `schedule:work`). The Docker deployment runs `npm ci && npm run build`; a manual installation must run

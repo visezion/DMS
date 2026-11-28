@@ -2,6 +2,8 @@
 
 use App\Jobs\BackfillBehaviorDatasetJob;
 use App\Models\ApprovalRequest;
+use App\Models\DeviceIdentity;
+use App\Services\AuditLogger;
 use App\Services\CommandEnvelopeSigner;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
@@ -15,6 +17,43 @@ Artisan::command('dms:keys:rotate {kid?}', function (CommandEnvelopeSigner $sign
     $key = $signer->rotate($this->argument('kid'));
     $this->info('Activated signing key: '.$key->kid);
 })->purpose('Rotate DMS command-signing key');
+
+// A verified device request renews its key (DeviceRequestAuthService); this is for a device that was silent until its key expired.
+Artisan::command('dms:device-keys:renew {device_id?*} {--expired : Every unrevoked key whose end date has passed}', function (AuditLogger $audit) {
+    $deviceIds = array_values(array_filter(array_map('trim', (array) $this->argument('device_id'))));
+    $expiredOnly = (bool) $this->option('expired');
+    if ($deviceIds === [] && ! $expiredOnly) {
+        $this->error('Name one or more device ids, or use --expired.');
+
+        return 1;
+    }
+
+    $identities = DeviceIdentity::query()
+        ->where('identity_type', 'request_signing_ed25519')
+        ->where('revoked', false)
+        ->whereNotNull('valid_to')
+        ->when($deviceIds !== [], fn ($query) => $query->whereIn('device_id', $deviceIds))
+        ->when($expiredOnly, fn ($query) => $query->where('valid_to', '<=', now()))
+        ->get();
+
+    foreach ($identities as $identity) {
+        $before = ['device_id' => $identity->device_id, 'valid_to' => $identity->valid_to->toIso8601String()];
+        $identity->forceFill(['valid_to' => now()->addYear()])->save();
+        $audit->log('device.signing_key.renewed', 'device_identity', (string) $identity->id, $before, [
+            'device_id' => $identity->device_id,
+            'valid_to' => $identity->valid_to->toIso8601String(),
+        ]);
+        $this->line($identity->device_id.' valid until '.$identity->valid_to->toDateString());
+    }
+
+    foreach (array_diff($deviceIds, $identities->pluck('device_id')->all()) as $deviceId) {
+        $this->warn($deviceId.': nothing renewed (no unrevoked request-signing key with an end date'.($expiredOnly ? ' that has passed' : '').').');
+    }
+
+    $this->info('Renewed request-signing keys: '.$identities->count());
+
+    return 0;
+})->purpose('Give device request-signing keys another year');
 
 Artisan::command('dms:behavior:dataset:backfill {--days=30}', function () {
     $days = (int) $this->option('days');

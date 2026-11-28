@@ -332,6 +332,9 @@ Source: `backend/routes/console.php`
   - Prints an inspiring quote.
 - `php artisan dms:keys:rotate {kid?}`
   - Rotates/activates the command-signing key.
+- `php artisan dms:device-keys:renew {device_id?*} [--expired]`
+  - Gives the request-signing keys of the named devices another year, or with `--expired` every unrevoked key whose end date has passed (both together: only the named devices' expired keys). Writes the audit entry `device.signing_key.renewed` for each key; keys without an end date are left alone.
+  - A verified signed device request already renews its key (at most once a month), so this is for a device that sent no verified request for a year. Until its key is renewed, that device's requests are logged as legacy (default mode) or refused (`DMS_DEVICE_REQUEST_AUTH_MODE=required_for_all`) with the reason `signing_key_expired`.
 - `php artisan dms:behavior:dataset:backfill --days=30`
   - Rebuilds local AI training dataset JSONL from stored behavior logs.
 - `php artisan dms:approvals:sweep`

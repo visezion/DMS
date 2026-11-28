@@ -7,6 +7,7 @@ use App\Models\DeviceIdentity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Throwable;
 
 class DeviceRequestAuthService
 {
@@ -72,9 +73,11 @@ class DeviceRequestAuthService
         }
 
         if (! $identity) {
+            $reason = $this->hasExpiredSigningIdentity($device->id) ? 'signing_key_expired' : 'missing_signing_identity';
+
             return $requiresSignature
-                ? $this->deny('missing_signing_identity', $device, $identity)
-                : $this->allowLegacy($device, $identity, 'missing_signing_identity');
+                ? $this->deny($reason, $device, $identity)
+                : $this->allowLegacy($device, $identity, $reason);
         }
 
         if (! ctype_digit($timestamp)) {
@@ -108,6 +111,8 @@ class DeviceRequestAuthService
         if (! Cache::add($replayCacheKey, now()->toIso8601String(), now()->addSeconds($nonceWindow))) {
             return $this->deny('replay_detected', $device, $identity);
         }
+
+        $this->renewSigningIdentity($identity);
 
         return [
             'allowed' => true,
@@ -145,6 +150,35 @@ class DeviceRequestAuthService
             })
             ->latest('created_at')
             ->first();
+    }
+
+    private function hasExpiredSigningIdentity(string $deviceId): bool
+    {
+        return DeviceIdentity::query()
+            ->where('device_id', $deviceId)
+            ->where('identity_type', 'request_signing_ed25519')
+            ->where('revoked', false)
+            ->whereNotNull('valid_to')
+            ->where('valid_to', '<=', now())
+            ->exists();
+    }
+
+    /**
+     * Enrollment registers the key for one year. A key that keeps signing stays valid: a verified request moves
+     * valid_to to a year from now, written at most once a month, so only a device that is silent for a year loses it.
+     */
+    private function renewSigningIdentity(DeviceIdentity $identity): void
+    {
+        if ($identity->valid_to === null || $identity->valid_to->greaterThan(now()->addYear()->subMonth())) {
+            return;
+        }
+
+        try {
+            $identity->forceFill(['valid_to' => now()->addYear()])->save();
+        } catch (Throwable $exception) {
+            // The request is already verified; the next one tries the renewal again.
+            report($exception);
+        }
     }
 
     /**

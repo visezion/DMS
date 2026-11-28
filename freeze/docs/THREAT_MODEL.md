@@ -193,7 +193,7 @@ Out of scope: attackers who control firmware, the boot sector or the hypervisor.
 
 ## 15. Top risks for the foundation iteration
 
-1. Signed-request enforcement (SRV-6, REC-3, SR-02). A forged unsigned check-in can no longer replace a stored recovery key: a different key needs a signed request. It can still deliver a first key, and report state, for a device without a registered signing key, because signed requests stay optional for those devices (F-03). Device keys expire one year after enrollment and are not renewed (F-18), after which every device is in that position and `required_for_all` would lock it out. Until keys are renewed and `DMS_DEVICE_REQUEST_AUTH_MODE=required_for_all` is set, a forged check-in can still undermine recovery for those devices.
+1. Signed-request enforcement (SRV-6, REC-3, SR-02). A forged unsigned check-in can no longer replace a stored recovery key: a different key needs a signed request. It can still deliver a first key, and report state, for a device without a registered signing key, because signed requests stay optional for those devices (F-03). A device whose key expired after a year without a verified request is in the same position until its key is renewed (F-18; before its fix on 2026-11-28 every key expired one year after enrollment). Until `DMS_DEVICE_REQUEST_AUTH_MODE=required_for_all` is set, a forged check-in can still undermine recovery for those devices.
 2. State durability of the engine directories whenever an exclusion is not yet effective in the current session (ENG-2, REC-2, EXC-5).
 3. Signature bypass and artifact verification for protection job types (AGT-2, REL-1).
 4. Pipe squatting and frame limits (PIPE-1, PIPE-3).

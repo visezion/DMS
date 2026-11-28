@@ -174,7 +174,7 @@ jobs carry the same object under `result.protection` (taken after the operation)
   `Crypt`. The first key a device delivers is stored (event `recovery_key_received`, audit `protection.recovery_key.stored`).
   A report with a different `key_id` replaces the stored key only when the request was verified with the device's
   registered Ed25519 request-signing key (`VerifyDeviceRequest`, `auth_mode` `signature`; a key past its `valid_to`,
-  one year after enrollment, does not count, see `IMPLEMENTATION_STATUS.md` F-18): event `recovery_key_rotated`
+  a year after its last verified request, does not count, see `IMPLEMENTATION_STATUS.md` F-18): event `recovery_key_rotated`
   (warning), audit `protection.recovery_key.rotated`. In an unsigned request a different key is refused: it is neither
   stored nor acknowledged (`protection_ack.recovery_key_id` is null, so the engine keeps offering it with each report),
   the stored key is kept, and a critical event `recovery_key_refused` (details `key_id`, `stored_key_id`) and an audit

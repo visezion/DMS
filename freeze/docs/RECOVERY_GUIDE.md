@@ -171,7 +171,7 @@ https://learn.microsoft.com/en-us/windows/configuration/unified-write-filter/uwf
   and let its first report deliver the new key to the server. Removing the data also removes the engine's identity, events and local password. The server stores that key at once when it has no key for
   the device. When it still holds an old one (for example one it can no longer decrypt), the next bullet applies.
 - **A device that does not sign its requests gets its new key refused after the reinstall.** The server replaces a stored key only when the report that carries the new one arrives in a request signed with
-  the device's registered request-signing key (the current agent signs; the server records `recovery_key_rotated`). From a device that does not sign (an agent enrolled without a registered signing key, or one whose key expired a year after enrollment, F-18 in `KNOWN_LIMITATIONS.md`) the
+  the device's registered request-signing key (the current agent signs; the server records `recovery_key_rotated`). From a device that does not sign (an agent enrolled without a registered signing key, or one whose key expired after a year without a verified request, F-18 in `KNOWN_LIMITATIONS.md`; renew such a key with `php artisan dms:device-keys:renew <device id>` first, then the device's next signed report replaces the key without the steps below) the
   server refuses a different key: the stored key stays, `protection_ack.recovery_key_id` stays empty so the engine keeps sending the new key, and the device's events show a critical `recovery_key_refused` with
   the new and the stored key id. Meanwhile the engine rejects every code that the server computes from the old key, and each rejected code counts as a failed attempt (five lock code entry for 15 minutes). To fix it:
   1. Open the `recovery_key_refused` event (Protection Events, or the device page) and confirm that the reinstall was yours or was agreed. A forged check-in looks the same.
@@ -185,7 +185,8 @@ https://learn.microsoft.com/en-us/windows/configuration/unified-write-filter/uwf
 - If the server answers `recovery_key_unavailable`, it never received the device's key. The usual cause is an agent that withholds the key because the server address is plain `http` to another
   computer (the report then carries a warning `internal_error`). Use `https`, or set `DMS_ALLOW_INSECURE_RECOVERY_KEY=true` on the agent on a closed network. The engine keeps the key and sends it with
   each report until the server acknowledges it. Another cause is a device that was enrolled again after the engine was installed: enrollment creates a new device record,
-  and the engine never sends a key that the old record already acknowledged. Remove the engine with its data and install it again (R4) to make a new key, which the new
+  and the engine never sends a key that the old record already acknowledged. The agent enrolls again by itself when its check-in gets a 404 (for example after the
+  device was deleted in DMS) and an enrollment token is still configured. Remove the engine with its data and install it again (R4) to make a new key, which the new
   record then stores. `recovery_key_unreadable` means the stored key cannot be decrypted because the application key changed.
 - In standalone installations there is no way to export the secret in this build (`STANDALONE_DEPLOYMENT.md` section 5), so R3 is the recovery path.
 
