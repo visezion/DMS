@@ -86,6 +86,6 @@
                 </tbody>
             </table>
         </div>
-        <div class="mt-4">{{ $commands->links() }}</div>
+        <div class="mt-4">{{ $commands->links('admin.protection.partials.pagination') }}</div>
     </section>
 </x-protection.page>

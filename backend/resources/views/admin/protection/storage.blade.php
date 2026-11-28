@@ -69,7 +69,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="mt-4">{{ $spaces->links() }}</div>
+            <div class="mt-4">{{ $spaces->links('admin.protection.partials.pagination') }}</div>
         @endif
     </section>
 

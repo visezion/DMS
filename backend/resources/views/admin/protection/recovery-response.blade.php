@@ -19,7 +19,7 @@
 
             <div class="mt-5 rounded-xl border border-amber-300 bg-white p-5 text-center">
                 <p class="text-[11px] uppercase tracking-[0.2em] text-slate-500">Response code</p>
-                <p id="recovery-code" class="pr-mono mt-2 text-4xl font-semibold tracking-[0.25em] text-slate-900" data-recovery-code>{{ $code }}</p>
+                <p id="recovery-code" class="pr-mono pr-recovery-code mt-2 text-4xl font-semibold tracking-[0.25em] text-slate-900" data-recovery-code>{{ $code }}</p>
                 <p class="mt-2 text-xs text-slate-500">10 digits. Enter them at the prompt on the device, next to the challenge you were given.</p>
             </div>
 

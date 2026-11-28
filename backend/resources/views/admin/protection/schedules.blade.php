@@ -98,7 +98,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="mt-4">{{ $schedules->links() }}</div>
+                <div class="mt-4">{{ $schedules->links('admin.protection.partials.pagination') }}</div>
             @endif
         </section>
 
@@ -179,7 +179,7 @@
                         </article>
                     @endforeach
                 </div>
-                <div class="mt-4">{{ $blackouts->links() }}</div>
+                <div class="mt-4">{{ $blackouts->links('admin.protection.partials.pagination') }}</div>
             @endif
         </section>
 

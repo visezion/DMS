@@ -12,7 +12,7 @@
         <p class="mt-1 text-sm text-slate-600">{{ $payload['description'] }}</p>
         <p class="mt-3 flex flex-wrap gap-1.5">
             @foreach ($payload['sample'] as $device)
-                <x-protection.badge>{{ $device['hostname'] ?? $device['id'] }}</x-protection.badge>
+                <x-protection.badge wrap>{{ $device['hostname'] ?? $device['id'] }}</x-protection.badge>
             @endforeach
             @if ($count > count($payload['sample']))
                 <span class="text-xs text-slate-500">and {{ number_format($count - count($payload['sample'])) }} more</span>

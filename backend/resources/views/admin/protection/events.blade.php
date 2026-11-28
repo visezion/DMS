@@ -98,7 +98,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="mt-4">{{ $events->links() }}</div>
+            <div class="mt-4">{{ $events->links('admin.protection.partials.pagination') }}</div>
         @endif
     </section>
 </x-protection.page>

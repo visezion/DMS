@@ -49,7 +49,7 @@
                 @include('admin.protection.partials.action-bar', ['formId' => 'bulk-members', 'bulkFilters' => $bulkFilters, 'bulkTotal' => $members->total(), 'bulkLabel' => $filters === [] ? 'Apply to every member of this group, not only the selected rows' : 'Apply to every member matching the current filters, not only the selected rows'])
                 @include('admin.protection.partials.device-table', ['devices' => $members, 'selectable' => ! empty($ops)])
             </form>
-            <div class="mt-4">{{ $members->links() }}</div>
+            <div class="mt-4">{{ $members->links('admin.protection.partials.pagination') }}</div>
         @endif
     </section>
 </x-protection.page>

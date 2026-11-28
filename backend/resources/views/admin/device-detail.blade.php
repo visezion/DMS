@@ -190,6 +190,17 @@
         </div>
         @if(!empty($protection_card))
             @php $pc = $protection_card; @endphp
+            {{-- Dark theme: the status badge keeps the pale tint and dark text it has on every Workstation Protection page. The page's own rules
+                 darken bg-emerald-100 and bg-amber-100 but leave the badge text dark, which is unreadable on the dark tint. --}}
+            <style>
+                html[data-theme="dark"] .device-detail-shell #workstation-protection-card .bg-emerald-100 {
+                    background-color: rgb(209 250 229) !important;
+                }
+
+                html[data-theme="dark"] .device-detail-shell #workstation-protection-card .bg-amber-100 {
+                    background-color: rgb(254 243 199) !important;
+                }
+            </style>
             <div class="device-detail-subpanel mt-4 rounded-xl border border-slate-200 bg-white p-3" id="workstation-protection-card">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <p class="text-[11px] uppercase tracking-wide text-slate-500">Workstation Protection</p>

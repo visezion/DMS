@@ -82,7 +82,7 @@
                             </div>
                             <p class="mt-2 flex flex-wrap gap-1 text-xs">
                                 @forelse ($version['assignments'] as $assignment)
-                                    <x-protection.badge tone="sky">{{ $assignment['target_type'] }}: {{ $assignment['target_name'] ?? 'unknown' }}</x-protection.badge>
+                                    <x-protection.badge tone="sky" wrap>{{ $assignment['target_type'] }}: {{ $assignment['target_name'] ?? 'unknown' }}</x-protection.badge>
                                 @empty
                                     <span class="text-slate-500">Not assigned to anything yet.</span>
                                 @endforelse
@@ -110,7 +110,7 @@
             </x-protection.empty>
         @endforelse
     </section>
-    <div>{{ $policies->links() }}</div>
+    <div>{{ $policies->links('admin.protection.partials.pagination') }}</div>
 
     @if ($can['manage'])
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

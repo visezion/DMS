@@ -6,6 +6,7 @@ use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\DeviceProtectionState;
 use App\Models\MaintenanceExecution;
+use App\Models\MaintenanceSchedule;
 use App\Models\ProtectionCommand;
 use App\Models\ProtectionEvent;
 use App\Services\Protection\ProtectionPresenter;
@@ -181,8 +182,14 @@ class ProtectionDeviceQuery
             ->where('device_id', $device->id)
             ->orderByDesc('window_start')
             ->limit(10)
-            ->get()
-            ->map(fn (MaintenanceExecution $e) => ProtectionPresenter::execution($e, $device->hostname))
+            ->get();
+        $scheduleNames = MaintenanceSchedule::query()->whereIn('id', $executions->pluck('schedule_id')->filter()->unique()->all())->pluck('name', 'id');
+        $executions = $executions
+            ->map(fn (MaintenanceExecution $e) => ProtectionPresenter::execution(
+                $e,
+                $device->hostname,
+                $scheduleNames[$e->schedule_id] ?? ($e->details['schedule_name'] ?? null)
+            ))
             ->all();
 
         return [

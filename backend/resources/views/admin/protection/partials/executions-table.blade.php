@@ -38,5 +38,5 @@
             </tbody>
         </table>
     </div>
-    <div class="mt-4">{{ $executions->links() }}</div>
+    <div class="mt-4">{{ $executions->links('admin.protection.partials.pagination') }}</div>
 @endif

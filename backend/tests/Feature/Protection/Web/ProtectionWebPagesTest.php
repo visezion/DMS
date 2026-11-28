@@ -352,6 +352,19 @@ class ProtectionWebPagesTest extends TestCase
             ->assertSee('C:\\ProgramData\\DMS\\Freeze\\state', false);
     }
 
+    public function test_the_detail_page_names_the_schedule_of_each_maintenance_run(): void
+    {
+        $device = $this->deviceWithState('LAB-PC-001');
+        $schedule = $this->makeSchedule($this->makeGroup([$device->id], 'Lab 1')->id, null, ['name' => 'Friday evening refresh']);
+        MaintenanceExecution::query()->create(['id' => (string) Str::uuid(), 'schedule_id' => $schedule->id, 'device_id' => $device->id, 'maintenance_id' => (string) Str::uuid(), 'window_start' => now()->subDay(), 'window_end' => now()->subDay()->addHours(2), 'status' => 'completed']);
+        MaintenanceExecution::query()->create(['id' => (string) Str::uuid(), 'device_id' => $device->id, 'maintenance_id' => (string) Str::uuid(), 'window_start' => now()->subDays(2), 'window_end' => now()->subDays(2)->addHour(), 'status' => 'completed']);
+
+        $this->get(route('admin.protection.devices.show', $device->id))->assertOk()
+            ->assertSee('>Friday evening refresh</a>', false)
+            ->assertDontSee('>Schedule</a>', false)
+            ->assertSee('started by an operator');
+    }
+
     public function test_the_detail_page_of_an_unknown_device_is_a_404(): void
     {
         $this->get(route('admin.protection.devices.show', (string) Str::uuid()))->assertNotFound();

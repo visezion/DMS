@@ -123,7 +123,7 @@
                 @include('admin.protection.partials.action-bar', ['formId' => 'bulk-devices', 'bulkFilters' => $filters, 'bulkTotal' => $devices->total(), 'bulkLabel' => 'Apply to every device matching the current filters and status tab, not only the selected rows'])
                 @include('admin.protection.partials.device-table', ['devices' => $devices, 'selectable' => ! empty($ops)])
             </form>
-            <div class="mt-4">{{ $devices->links() }}</div>
+            <div class="mt-4">{{ $devices->links('admin.protection.partials.pagination') }}</div>
         @endif
     </section>
 </x-protection.page>

@@ -56,26 +56,30 @@
             (function () {
                 var form = document.getElementById(@json($formId));
                 if (!form) { return; }
-                var master = form.querySelector('[data-pr-select-all]');
                 var counter = form.querySelector('[data-pr-count]');
                 var all = form.querySelector('input[name="all_matching"]');
                 var submit = form.querySelector('[data-pr-submit]');
                 function boxes() { return form.querySelectorAll('input[name="device_ids[]"]'); }
+                // The device table, and its select-all box, come after this bar in the form: they are not in the page yet
+                // when this script runs, so the box is looked up whenever it is needed, never once at load time.
+                function master() { return form.querySelector('[data-pr-select-all]'); }
                 function refresh() {
                     var n = 0;
                     boxes().forEach(function (b) { if (b.checked) { n++; } });
                     if (counter) { counter.textContent = n + ' selected'; }
                     if (submit) { submit.disabled = !(n > 0 || (all && all.checked)); }
-                    if (master) { master.checked = n > 0 && n === boxes().length; }
+                    var m = master();
+                    if (m) { m.checked = n > 0 && n === boxes().length; }
                 }
-                if (master) {
-                    master.addEventListener('change', function () {
-                        boxes().forEach(function (b) { b.checked = master.checked; });
-                        refresh();
-                    });
-                }
-                form.addEventListener('change', refresh);
+                form.addEventListener('change', function (event) {
+                    var m = master();
+                    if (m && event.target === m) {
+                        boxes().forEach(function (b) { b.checked = m.checked; });
+                    }
+                    refresh();
+                });
                 refresh();
+                document.addEventListener('DOMContentLoaded', refresh);
             })();
         </script>
     @endunless

@@ -1,6 +1,7 @@
-@props(['tone' => 'slate', 'dashed' => false])
+@props(['tone' => 'slate', 'dashed' => false, 'wrap' => false])
 @php
     // Full class names on purpose: Tailwind only generates classes it can read in these files.
+    // wrap: for a name somebody typed (a group, a policy target) that may be longer than the screen; every other badge stays on one line.
     $tones = [
         'slate' => 'border-slate-200 bg-slate-100 text-slate-700',
         'emerald' => 'border-emerald-200 bg-emerald-100 text-emerald-700',
@@ -12,4 +13,4 @@
         'indigo' => 'border-indigo-200 bg-indigo-100 text-indigo-700',
     ];
 @endphp
-<span {{ $attributes->merge(['class' => 'inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-medium '.($tones[$tone] ?? $tones['slate']).($dashed ? ' border-dashed' : '')]) }}>{{ $slot }}</span>
+<span {{ $attributes->merge(['class' => 'inline-flex items-center gap-1 '.($wrap ? 'pr-badge-wrap' : 'whitespace-nowrap').' rounded-full border px-2 py-0.5 text-[11px] font-medium '.($tones[$tone] ?? $tones['slate']).($dashed ? ' border-dashed' : '')]) }}>{{ $slot }}</span>

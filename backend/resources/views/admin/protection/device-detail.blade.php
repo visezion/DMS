@@ -54,7 +54,7 @@
                 <p class="text-xs text-slate-500">agent {{ $device['agent_version'] ?? 'unknown' }}@if ($device['serial_number']) · serial {{ $device['serial_number'] }}@endif</p>
                 <p class="mt-1 flex flex-wrap gap-1">
                     @forelse ($detail['groups'] as $group)
-                        <a href="{{ route('admin.protection.groups.show', ['groupId' => $group['id']]) }}"><x-protection.badge>{{ $group['name'] }}</x-protection.badge></a>
+                        <a href="{{ route('admin.protection.groups.show', ['groupId' => $group['id']]) }}"><x-protection.badge wrap>{{ $group['name'] }}</x-protection.badge></a>
                     @empty
                         <span class="text-xs text-slate-400">not in any group</span>
                     @endforelse
@@ -392,7 +392,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="mt-4">{{ $commandHistory->links() }}</div>
+            <div class="mt-4">{{ $commandHistory->links('admin.protection.partials.pagination') }}</div>
         @endif
     </section>
 </x-protection.page>

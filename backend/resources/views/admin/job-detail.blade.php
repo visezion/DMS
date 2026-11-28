@@ -182,7 +182,7 @@
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
                     <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Execution Forensics</p>
-                    <h2 class="mt-1 text-2xl font-semibold text-slate-900">{{ $job->job_type }}</h2>
+                    <h2 class="mt-1 break-all text-2xl font-semibold text-slate-900">{{ $job->job_type }}</h2>
                     <p class="mt-1 jd-mono text-xs text-slate-500">{{ $job->id }}</p>
                 </div>
                 <div class="flex items-center gap-2">

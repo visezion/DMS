@@ -4,12 +4,66 @@
         --pr-panel: #ffffff;
         --pr-soft: #f8fafc;
         position: relative;
+        /* The page is the content of a flex item (<main class="flex-1">, min-width:auto) of the admin layout. Without this, the
+           widest unshrinkable thing inside it (the twelve non-wrapping tab pills, a table with a minimum width) becomes
+           the minimum width of <main>: the whole page grows wider than the screen, the sidebar is squeezed, and the tab
+           strip and table wrappers never get to scroll inside themselves. Their size must not size the page. */
+        contain: inline-size;
+    }
+
+    /* The same trap one level down: a grid item has min-width:auto too, so a table inside a scrolling wrapper stretches its
+       column past the screen (below the breakpoint a grid without explicit columns has a single auto-sized one). */
+    .protection-shell .grid > * {
+        min-width: 0;
+    }
+
+    /* The same two traps in the admin layout around the page: <main class="flex-1"> has min-width:auto (a wide page then widens
+       <main> itself), and the mobile top bar truncates the page title (<p class="truncate">) inside a flex box that cannot shrink.
+       A long group, schedule or device name pushes the menu buttons off the screen and widens the whole page. */
+    body:has(.protection-shell) main,
+    body:has(.protection-shell) main > header > :first-child {
+        min-width: 0;
+    }
+
+    /* The 10-digit recovery response stays on one line and inside its box on a phone: 2.25rem digits with this spacing are about
+       330px wide, more than the box has on a 390px screen. The size follows the screen width and tops out at the usual 2.25rem. */
+    .protection-shell .pr-recovery-code {
+        font-size: clamp(1.25rem, 6.5vw, 2.25rem);
+    }
+
+    /* A badge that holds a name somebody typed (a group, a policy target) wraps instead of running off its card. */
+    .protection-shell .pr-badge-wrap {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+        text-align: left;
     }
 
     html[data-theme="dark"] .protection-shell {
         --pr-border: #334155;
         --pr-panel: #111c2d;
         --pr-soft: #0f172a;
+    }
+
+    /* Dark theme: the app turns its own slate text classes light, but these are fixed dark slate values (about 2:1 to 3.6:1 on the
+       dark cards), so labels, hints and column heads take the app's dark-theme text variable and errors a lighter rose. */
+    html[data-theme="dark"] .protection-shell .pr-label,
+    html[data-theme="dark"] .protection-shell .pr-hint,
+    html[data-theme="dark"] .protection-shell .pr-table thead th {
+        color: var(--theme-text-muted, #94a3b8);
+    }
+
+    html[data-theme="dark"] .protection-shell .pr-error {
+        color: #fda4af;
+    }
+
+    /* The app's dark theme turns bg-sky-50 into a dark tint (the brand colour) but leaves text-sky-950 and text-sky-800 dark. */
+    html[data-theme="dark"] .protection-shell [data-active-maintenance],
+    html[data-theme="dark"] .protection-shell [data-schedule-preview] {
+        color: var(--theme-text, #dbe7f5);
+    }
+
+    html[data-theme="dark"] .protection-shell [data-schedule-preview] .text-sky-800 {
+        color: var(--theme-text-muted, #94a3b8);
     }
 
     .protection-shell .pr-header__icon {
@@ -96,8 +150,13 @@
         color: var(--brand-primary, #0ea5e9);
     }
 
-    .protection-shell .pr-field {
+    /* Fill the row by default, with no specificity: a field that carries its own width utility (w-44 beside a button) must
+       keep it, otherwise it takes the whole row and pushes the button onto the next line. */
+    :where(.protection-shell .pr-field) {
         width: 100%;
+    }
+
+    .protection-shell .pr-field {
         border: 1px solid rgba(148, 163, 184, 0.6);
         border-radius: var(--brand-radius-lg, 0.75rem);
         background: #ffffff;
@@ -165,8 +224,11 @@
         color: rgb(51 65 85);
     }
 
+    /* Dark theme: its own surface and text, so the button reads on a dark card and on the pale callouts that stay pale. */
     html[data-theme="dark"] .protection-shell .pr-btn-secondary {
-        background: transparent;
+        background: var(--theme-surface-muted, #1e293b);
+        border-color: var(--theme-border-strong, #475569);
+        color: var(--theme-text, #dbe7f5);
     }
 
     .protection-shell .pr-btn-secondary:hover:not(:disabled) {

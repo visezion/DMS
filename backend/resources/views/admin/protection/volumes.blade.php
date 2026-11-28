@@ -157,7 +157,7 @@
                     </table>
                 </div>
             </form>
-            <div class="mt-4">{{ $volumes->links() }}</div>
+            <div class="mt-4">{{ $volumes->links('admin.protection.partials.pagination') }}</div>
 
             @if ($can['manage'])
                 <script>

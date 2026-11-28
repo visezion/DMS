@@ -67,5 +67,5 @@
         @endforelse
     </section>
 
-    <div>{{ $groups->links() }}</div>
+    <div>{{ $groups->links('admin.protection.partials.pagination') }}</div>
 </x-protection.page>

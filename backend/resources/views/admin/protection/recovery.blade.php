@@ -144,7 +144,7 @@
                         </tbody>
                     </table>
                 </div>
-                <div class="mt-4">{{ $operations->links() }}</div>
+                <div class="mt-4">{{ $operations->links('admin.protection.partials.pagination') }}</div>
             @endif
         </section>
     @else

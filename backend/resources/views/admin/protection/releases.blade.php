@@ -14,8 +14,8 @@
         <h3 class="font-semibold text-slate-900">Active releases</h3>
         @forelse ($active as $release)
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3" data-active-release="{{ $release['id'] }}">
-                <p class="font-semibold text-slate-900"><span class="pr-mono">{{ $release['version'] }}</span> <x-protection.badge tone="emerald">{{ $release['channel'] }}</x-protection.badge> <x-protection.badge>{{ $release['platform'] }}</x-protection.badge></p>
-                <p class="text-sm text-slate-700">{{ number_format($release['installed_devices']) }} {{ \Illuminate\Support\Str::plural('device', $release['installed_devices']) }} report this version · activated {{ ProtectionFormat::ago($release['activated_at']) ?? 'never' }}</p>
+                <p class="font-semibold text-emerald-950"><span class="pr-mono">{{ $release['version'] }}</span> <x-protection.badge tone="emerald">{{ $release['channel'] }}</x-protection.badge> <x-protection.badge>{{ $release['platform'] }}</x-protection.badge></p>
+                <p class="text-sm text-emerald-900">{{ number_format($release['installed_devices']) }} {{ \Illuminate\Support\Str::plural('device', $release['installed_devices']) }} report this version · activated {{ ProtectionFormat::ago($release['activated_at']) ?? 'never' }}</p>
             </div>
         @empty
             <x-protection.empty title="No release is active" class="mt-3">Register a release, then activate it to make it the one "latest" refers to for its channel and platform.</x-protection.empty>
@@ -115,7 +115,7 @@
                     </article>
                 @endforeach
             </div>
-            <div class="mt-4">{{ $releases->links() }}</div>
+            <div class="mt-4">{{ $releases->links('admin.protection.partials.pagination') }}</div>
         @endif
     </section>
 
