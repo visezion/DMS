@@ -1,0 +1,363 @@
+<?php
+
+namespace App\Support\Protection;
+
+use App\Services\Protection\ProtectionStatus;
+use App\Services\Protection\ProtectionTime;
+
+/**
+ * Display helpers shared by the Workstation Protection pages. Pure formatting: nothing here decides a protection
+ * status (the only status vocabulary is ProtectionStatus::DISPLAY_STATUSES / DISPLAY_LABELS), and nothing
+ * returns CSS classes (Tailwind only sees class names written in Blade files).
+ */
+final class ProtectionFormat
+{
+    public const EMPTY = "\u{2014}";
+
+    /**
+     * Date and time in the application timezone, e.g. "2026-11-27 10:00 EET". Accepts the UTC ISO strings the
+     * presenter produces, Carbon instances and DateTime objects.
+     */
+    public static function dateTime(mixed $value, bool $withZone = true): string
+    {
+        $time = ProtectionTime::parse($value);
+
+        return $time === null ? self::EMPTY : $time->format($withZone ? 'Y-m-d H:i T' : 'Y-m-d H:i');
+    }
+
+    public static function ago(mixed $value): ?string
+    {
+        return ProtectionTime::parse($value)?->diffForHumans();
+    }
+
+    /**
+     * The label of a display status. Anything that is not a known display status is "Unknown", never "Protected".
+     */
+    public static function statusLabel(?string $status): string
+    {
+        return ProtectionStatus::DISPLAY_LABELS[(string) $status] ?? ProtectionStatus::DISPLAY_LABELS['unknown'];
+    }
+
+    public static function bytes(int|float|null $bytes): string
+    {
+        if ($bytes === null) {
+            return self::EMPTY;
+        }
+
+        $units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+        $value = (float) $bytes;
+        $unit = 0;
+        while ($value >= 1024 && $unit < count($units) - 1) {
+            $value /= 1024;
+            $unit++;
+        }
+
+        return ($unit === 0 ? (string) (int) $value : number_format($value, 1)).' '.$units[$unit];
+    }
+
+    public static function megabytes(int|float|null $mb): string
+    {
+        if ($mb === null) {
+            return self::EMPTY;
+        }
+
+        return $mb >= 1024 ? number_format($mb / 1024, 1).' GB' : rtrim(rtrim(number_format((float) $mb, 1), '0'), '.').' MB';
+    }
+
+    public static function percent(int|float|null $percent): string
+    {
+        return $percent === null ? self::EMPTY : rtrim(rtrim(number_format((float) $percent, 1), '0'), '.').'%';
+    }
+
+    public static function minutes(?int $minutes): string
+    {
+        if ($minutes === null) {
+            return self::EMPTY;
+        }
+        if ($minutes < 60) {
+            return $minutes.' min';
+        }
+
+        $hours = intdiv($minutes, 60);
+        $rest = $minutes % 60;
+
+        return $rest === 0 ? $hours.' h' : $hours.' h '.$rest.' min';
+    }
+
+    /**
+     * "pending_restart" => "Pending restart".
+     */
+    public static function humanize(?string $code): string
+    {
+        if ($code === null || $code === '') {
+            return self::EMPTY;
+        }
+
+        return ucfirst(str_replace(['_', '-'], ' ', $code));
+    }
+
+    public static function shortHash(?string $hash, int $length = 12): string
+    {
+        return $hash === null || $hash === '' ? self::EMPTY : substr($hash, 0, $length);
+    }
+
+    /**
+     * Requested mode (what the operator asked for). It is never a statement about current protection.
+     */
+    public static function modeLabel(?string $mode, ?int $restartsRemaining = null): string
+    {
+        $label = match ($mode) {
+            'frozen' => 'Frozen',
+            'thawed' => 'Thawed',
+            'thawed_locked' => 'Thawed (locked)',
+            'thawed_restarts' => 'Thawed for restarts',
+            'maintenance' => 'Maintenance',
+            'audit_only' => 'Audit only',
+            'emergency_recovery' => 'Emergency recovery',
+            null, '' => 'Not reported',
+            default => self::humanize($mode),
+        };
+
+        if ($mode === 'thawed_restarts' && $restartsRemaining !== null) {
+            $label .= ' ('.$restartsRemaining.' left)';
+        }
+
+        return $label;
+    }
+
+    public static function actionLabel(?string $action): string
+    {
+        return [
+            'set_mode' => 'Protection mode',
+            'configure' => 'Configuration',
+            'status' => 'Status refresh',
+            'diagnostics' => 'Diagnostics',
+            'maintenance' => 'Maintenance',
+            'maintenance_cancel' => 'Cancel maintenance',
+            'engine_install' => 'Engine install',
+            'engine_uninstall' => 'Engine uninstall',
+            'set_local_password' => 'Console password',
+            'power' => 'Power action',
+            'notify' => 'Notification',
+            'wake_on_lan' => 'Wake-on-LAN',
+        ][(string) $action] ?? self::humanize($action);
+    }
+
+    public static function commandStatusLabel(?string $status): string
+    {
+        return [
+            'pending_approval' => 'Waiting for approval',
+            'queued' => 'Queued',
+            'sent' => 'Sent to device',
+            'acked' => 'Acknowledged',
+            'running' => 'Running',
+            'succeeded' => 'Succeeded',
+            'failed' => 'Failed',
+            'expired' => 'Expired',
+            'cancelled' => 'Cancelled',
+            'rejected' => 'Rejected',
+        ][(string) $status] ?? self::humanize($status);
+    }
+
+    /**
+     * Badge tone (see components/protection/badge) of a command status.
+     */
+    public static function commandTone(?string $status): string
+    {
+        return match ($status) {
+            'succeeded' => 'emerald',
+            'failed', 'rejected' => 'rose',
+            'pending_approval', 'expired' => 'amber',
+            'queued', 'sent', 'acked', 'running' => 'sky',
+            default => 'slate',
+        };
+    }
+
+    /**
+     * Badge tone of a maintenance execution status.
+     */
+    public static function executionTone(?string $status): string
+    {
+        return match ($status) {
+            'completed' => 'emerald',
+            'failed', 'timed_out' => 'rose',
+            'running', 'dispatched' => 'sky',
+            'scheduled' => 'indigo',
+            'skipped' => 'amber',
+            default => 'slate',
+        };
+    }
+
+    /**
+     * Short statement for command-history rows.
+     *
+     * @param  array<string,mixed>|null  $params
+     */
+    public static function paramSummary(string $action, ?array $params): string
+    {
+        $params = $params ?? [];
+        $restart = is_array($params['restart'] ?? null) ? $params['restart'] : [];
+        $restartText = ($restart['when'] ?? 'none') === 'none' ? 'no restart' : 'restart '.str_replace('_', ' ', (string) $restart['when']).(($restart['delay_seconds'] ?? 0) > 0 ? ' in '.(int) $restart['delay_seconds'].'s' : '');
+
+        return match ($action) {
+            'set_mode' => trim(self::modeLabel($params['mode'] ?? null).(isset($params['restarts']) ? ' x'.(int) $params['restarts'] : '').', '.$restartText),
+            'configure' => 'Configuration push'.(isset($params['volumes']) ? ', '.count((array) $params['volumes']).' volume setting(s)' : '').(isset($params['restart']) ? ', '.$restartText : ''),
+            'maintenance' => self::minutes((int) ($params['duration_minutes'] ?? 0)).' window, '.count((array) ($params['tasks'] ?? [])).' task(s)',
+            'maintenance_cancel' => 'Cancel the running maintenance',
+            'power' => ucfirst((string) ($params['action'] ?? 'power')).((int) ($params['delay_seconds'] ?? 0) > 0 ? ' in '.(int) $params['delay_seconds'].'s' : ''),
+            'notify' => (string) ($params['title'] ?? 'Message'),
+            'engine_install' => 'Release '.self::shortHash((string) ($params['release_id'] ?? ''), 8).(($params['force'] ?? false) ? ' (forced)' : '').(($params['allow_downgrade'] ?? false) ? ' (rollback allowed)' : ''),
+            'diagnostics' => 'Diagnostics'.(($params['include_events'] ?? true) ? ' with events' : ''),
+            'wake_on_lan' => 'Wake-on-LAN, port '.(int) ($params['port'] ?? 9),
+            default => '',
+        };
+    }
+
+    /**
+     * Plain-language hint for an error code (contract section 6 plus the codes the server itself produces).
+     */
+    public static function errorHint(?string $code): ?string
+    {
+        if ($code === null || $code === '') {
+            return null;
+        }
+
+        return [
+            'engine_unavailable' => 'The engine service did not answer on the device.',
+            'unsupported_api_version' => 'The engine speaks a different API version than the agent.',
+            'provider_unavailable' => 'No usable protection provider, or the build does not support what was asked (for example persistent spaces).',
+            'edition_unsupported' => 'This Windows edition cannot be protected by the available provider.',
+            'not_elevated' => 'The agent is not running with the rights this operation needs.',
+            'invalid_request' => 'The engine refused the request (for example a mode that this build does not support).',
+            'exclusion_denied' => 'An exclusion is on the engine deny-list.',
+            'state_conflict' => 'The device state does not allow this operation right now (for example a volume is protected in the current session).',
+            'maintenance_active' => 'A maintenance session is already running on the device.',
+            'maintenance_not_found' => 'The device has no maintenance session with that id.',
+            'restart_required' => 'Windows needs a restart before this can complete.',
+            'overlay_critical' => 'The overlay is nearly full.',
+            'overlay_exhausted' => 'The overlay is full.',
+            'verification_failed' => 'The engine could not read back the configuration, so it claims nothing.',
+            'timeout' => 'The operation timed out.',
+            'unauthorized' => 'The engine refused the caller.',
+            'recovery_code_invalid' => 'The recovery code was wrong, used or expired.',
+            'recovery_locked_out' => 'Too many wrong recovery codes; the device is locked out for 15 minutes.',
+            'artifact_hash_mismatch' => 'The downloaded file does not match the registered SHA-256.',
+            'download_failed' => 'The device could not download the file.',
+            'install_failed' => 'The installation failed on the device.',
+            'internal_error' => 'The engine reported an unexpected failure.',
+            'cancelled' => 'Cancelled by an operator.',
+            'superseded' => 'Replaced by a newer mode or configuration command for the same device.',
+            'expired' => 'The device did not pick the command up in time.',
+            'approval_rejected' => 'The approval was rejected.',
+            'approval_expired' => 'Nobody decided the approval within 24 hours.',
+            'job_removed' => 'The underlying job was removed.',
+            'device_missing' => 'The device no longer exists.',
+            'target_mac_unknown' => 'No MAC address is known for the device.',
+            'target_network_unknown' => 'No IPv4 network is known for the device.',
+            'no_relay_available' => 'No online device on the same network could send the wake-up packet.',
+            'public_base_url_unreachable' => 'The download link would point at localhost; set the artifact base URL in Protection Settings.',
+            'local_password_not_configured' => 'No console password is stored on the server yet.',
+        ][$code] ?? null;
+    }
+
+    /**
+     * Why a maintenance window did not run, or ended the way it did (API section 8.3).
+     */
+    public static function maintenanceOutcome(?string $outcome): ?string
+    {
+        if ($outcome === null || $outcome === '') {
+            return null;
+        }
+
+        return [
+            'no_protection_report' => 'The device never sent a protection report.',
+            'engine_not_installed' => 'The protection engine is not installed on the device.',
+            'unsupported' => 'The device cannot be protected, so there is nothing to maintain.',
+            'blackout' => 'Blocked by a blackout period.',
+            'window_missed' => 'The window had already ended when the scheduler opened it (the scheduler was not running).',
+            'window_too_short' => 'Less than 15 minutes were left in the window when the device could start.',
+            'window_ended' => 'The device did not start before the window ended.',
+            'device_missing' => 'The device no longer exists.',
+            'schedule_deleted' => 'The schedule was deleted before the window started.',
+            'expired' => 'The command was not delivered in time.',
+            'dispatch_rejected' => 'The server could not create the maintenance command.',
+            'dispatch_failed' => 'The server could not dispatch the maintenance command.',
+            'no_result' => 'The device never reported a result.',
+        ][$outcome] ?? null;
+    }
+
+    /**
+     * @param  list<int>|null  $isoDays  1 = Monday ... 7 = Sunday
+     */
+    public static function weekdays(?array $isoDays): string
+    {
+        $names = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
+
+        return collect($isoDays ?? [])->map(fn ($day) => $names[(int) $day] ?? null)->filter()->implode(', ');
+    }
+
+    /**
+     * Sentence for a presented schedule (ProtectionPresenter::schedule()).
+     *
+     * @param  array<string,mixed>  $schedule
+     */
+    public static function recurrence(array $schedule): string
+    {
+        $rule = (array) ($schedule['recurrence'] ?? []);
+        $interval = max(1, (int) ($rule['interval'] ?? 1));
+        $time = (string) ($schedule['local_start_time'] ?? '');
+        $zone = (string) ($schedule['timezone'] ?? '');
+
+        $when = match ($rule['type'] ?? null) {
+            'once' => 'Once on '.($rule['start_date'] ?? '?'),
+            'daily' => $interval === 1 ? 'Every day' : 'Every '.$interval.' days',
+            'weekly' => ($interval === 1 ? 'Every week' : 'Every '.$interval.' weeks').' on '.self::weekdays($rule['weekdays'] ?? []),
+            'monthly' => ($interval === 1 ? 'Every month' : 'Every '.$interval.' months').' on day '.($rule['day_of_month'] ?? '?'),
+            default => 'Unknown recurrence',
+        };
+
+        $text = $when.' at '.$time.' ('.$zone.')';
+        if (($rule['type'] ?? null) !== 'once') {
+            $text .= ', from '.($rule['start_date'] ?? '?');
+            if (! empty($rule['end_date'])) {
+                $text .= ' until '.$rule['end_date'];
+            }
+        }
+
+        return $text;
+    }
+
+    /**
+     * Pretty JSON for detail blocks; never throws.
+     */
+    public static function json(mixed $value): string
+    {
+        $encoded = json_encode($value, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+        return $encoded === false ? '' : $encoded;
+    }
+
+    /**
+     * @param  array<string,mixed>  $filters
+     */
+    public static function filterSummary(array $filters, ?string $groupName = null): string
+    {
+        $parts = [];
+        foreach ($filters as $key => $value) {
+            if ($value === null || $value === '' || $value === []) {
+                continue;
+            }
+            $text = is_array($value) ? implode(', ', $value) : (string) $value;
+            if ($key === 'group_id') {
+                $text = $groupName ?? $text;
+                $key = 'group';
+            }
+            if ($key === 'status') {
+                $text = collect(explode(',', $text))->map(fn ($s) => self::statusLabel(trim($s)))->implode(', ');
+            }
+            $parts[] = str_replace('_', ' ', (string) $key).': '.$text;
+        }
+
+        return implode('; ', $parts);
+    }
+}

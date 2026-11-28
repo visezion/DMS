@@ -1,0 +1,91 @@
+{{--
+    Device rows as returned by ProtectionDeviceQuery (ProtectionPresenter::deviceRow). Sits inside the page's bulk form.
+    Inputs: $devices (paginator), $selectable (bool), $sort, $direction.
+--}}
+@php
+    $selectable = $selectable ?? false;
+    $sort = $sort ?? 'hostname';
+    $direction = $direction ?? 'asc';
+    $sortLink = function (string $column) use ($sort, $direction) {
+        $next = $sort === $column && $direction === 'asc' ? 'desc' : 'asc';
+
+        return request()->fullUrlWithQuery(['sort' => $column, 'direction' => $next, 'page' => null]);
+    };
+    $arrow = fn (string $column) => $sort === $column ? ($direction === 'asc' ? ' ▲' : ' ▼') : '';
+@endphp
+<div class="overflow-x-auto">
+    <table class="pr-table min-w-[58rem]">
+        <thead>
+            <tr>
+                @if ($selectable)
+                    <th class="w-8"><input type="checkbox" data-pr-select-all aria-label="Select all devices on this page" class="rounded border-slate-300"></th>
+                @endif
+                <th><a href="{{ $sortLink('hostname') }}" class="pr-sort">Device{{ $arrow('hostname') }}</a></th>
+                <th><a href="{{ $sortLink('display_status') }}" class="pr-sort">Status{{ $arrow('display_status') }}</a></th>
+                <th>Requested mode</th>
+                <th><a href="{{ $sortLink('engine_version') }}" class="pr-sort">Provider and engine{{ $arrow('engine_version') }}</a></th>
+                <th><a href="{{ $sortLink('overlay_used_percent') }}" class="pr-sort">Overlay{{ $arrow('overlay_used_percent') }}</a></th>
+                <th><a href="{{ $sortLink('last_seen_at') }}" class="pr-sort">Last seen{{ $arrow('last_seen_at') }}</a></th>
+                <th><a href="{{ $sortLink('reported_at') }}" class="pr-sort">Last report{{ $arrow('reported_at') }}</a></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach ($devices as $row)
+                @php
+                    $engine = $row['engine'];
+                    $overlay = $row['overlay'];
+                    $overlayTone = match ($overlay['status'] ?? null) {
+                        'critical', 'exhausted' => 'rose',
+                        'warning' => 'amber',
+                        default => 'sky',
+                    };
+                @endphp
+                <tr data-device-row="{{ $row['device_id'] }}">
+                    @if ($selectable)
+                        <td><input type="checkbox" name="device_ids[]" value="{{ $row['device_id'] }}" aria-label="Select {{ $row['hostname'] }}" class="rounded border-slate-300"></td>
+                    @endif
+                    <td>
+                        <a href="{{ route('admin.protection.devices.show', ['deviceId' => $row['device_id']]) }}" class="font-semibold text-slate-900 hover:underline">{{ $row['hostname'] }}</a>
+                        <p class="text-[11px] text-slate-500">{{ trim(($row['os_name'] ?? '').' '.($row['os_version'] ?? '')) ?: 'OS not reported' }}@if ($row['agent_version']) · agent {{ $row['agent_version'] }}@endif</p>
+                    </td>
+                    <td>
+                        <x-protection.status :status="$row['display_status']" />
+                        @if ($row['maintenance_phase'])
+                            <p class="mt-1 text-[11px] text-slate-500">phase: {{ $row['maintenance_phase'] }}</p>
+                        @endif
+                    </td>
+                    <td>
+                        <span class="text-slate-800">{{ \App\Support\Protection\ProtectionFormat::modeLabel($row['requested_mode'], $row['thaw_restarts_remaining']) }}</span>
+                        @if ($row['restart_required'] && $row['display_status'] !== 'offline')
+                            <p class="text-[11px] text-amber-700">restart needed to apply</p>
+                        @endif
+                    </td>
+                    <td>
+                        <span class="pr-mono text-xs">{{ $row['active_provider'] ?? 'no provider' }}</span>
+                        <p class="text-[11px] text-slate-500">
+                            @if ($engine['installed'] === true)
+                                engine {{ $engine['version'] ?? 'version unknown' }}@if ($engine['reachable'] === false) · not reachable @endif
+                            @elseif ($engine['installed'] === false)
+                                engine not installed
+                            @else
+                                engine not reported
+                            @endif
+                        </p>
+                    </td>
+                    <td>
+                        @if ($overlay['used_percent'] !== null)
+                            <x-protection.bar :percent="$overlay['used_percent']" :tone="$overlayTone" :label="\App\Support\Protection\ProtectionFormat::megabytes($overlay['used_mb']).' of '.\App\Support\Protection\ProtectionFormat::megabytes($overlay['max_mb'])" />
+                            @if (in_array($overlay['status'], ['warning', 'critical', 'exhausted'], true))
+                                <x-protection.badge :tone="$overlayTone" class="mt-1">{{ $overlay['status'] }}</x-protection.badge>
+                            @endif
+                        @else
+                            <span class="text-slate-400">{{ \App\Support\Protection\ProtectionFormat::EMPTY }}</span>
+                        @endif
+                    </td>
+                    <td><x-protection.time :value="$row['last_seen_at']" /></td>
+                    <td><x-protection.time :value="$row['reported_at']" /></td>
+                </tr>
+            @endforeach
+        </tbody>
+    </table>
+</div>

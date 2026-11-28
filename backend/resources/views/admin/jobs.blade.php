@@ -260,10 +260,12 @@
                                     <td class="px-3 py-2 align-top">
                                         <div class="flex flex-wrap items-center gap-1">
                                             <a href="{{ route('admin.jobs.show', $job->id) }}" class="rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-700">Details</a>
+                                            @unless(\App\Services\Protection\ProtectionActionCatalog::isProtectionJobType($job->job_type))
                                             <form method="POST" action="{{ route('admin.jobs.rerun', $job->id) }}" onsubmit="return confirm('Re-run this job with the same payload and target?');">
                                                 @csrf
                                                 <button class="rounded bg-skyline px-2 py-1 text-xs text-white">Re-run</button>
                                             </form>
+                                            @endunless
                                         </div>
                                     </td>
                                 </tr>

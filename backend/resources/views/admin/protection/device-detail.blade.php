@@ -1,0 +1,398 @@
+@php
+    use App\Services\Protection\ProtectionActionCatalog;
+    use App\Support\Protection\ProtectionFormat;
+
+    $device = $detail['device'];
+    $p = $detail['protection'];
+    $reported = (bool) ($p['reported'] ?? false);
+    $status = $p['display_status'];
+    $yesNo = fn ($value) => $value === null ? ProtectionFormat::EMPTY : ($value ? 'Yes' : 'No');
+    $onOff = fn ($value) => $value === null ? 'Unknown' : ($value ? 'On' : 'Off');
+    $permissionFlags = [
+        'protection.operate' => $can['operate'], 'protection.manage' => $can['manage'],
+        'protection.recovery' => $can['recovery'], 'protection.releases' => $can['releases'],
+    ];
+    $canCancel = fn (string $action) => $permissionFlags[ProtectionActionCatalog::permissionMap()[$action] ?? ''] ?? false;
+    $why = match ($status) {
+        'offline' => 'The device has not checked in within the offline threshold, so the server makes no claim about its protection. The values below are what its last report said.',
+        'unknown' => $reported ? 'The engine report does not allow a conclusion about the current session.' : 'No protection report has ever been received from this device. Install the engine, or wait for the agent to report.',
+        'unsupported' => 'No provider can protect this device (for example an edition the Windows Unified Write Filter does not support, and no native driver).',
+        'error' => 'The engine or provider reported a failure, or a critical error. See the errors below.',
+        'maintenance' => 'A maintenance session is running and the engine confirms the current session is thawed.',
+        'pending_restart' => 'The current session differs from what is configured for the next one. A restart is needed to apply the change.',
+        'protected' => 'The engine read back and confirmed that every volume configured for protection is protected in the current session.',
+        'unprotected' => 'The engine confirmed that protection is not active in the current session.',
+        default => '',
+    };
+    $volumes = $p['volumes'] ?? [];
+    $overlay = $p['overlay'] ?? null;
+    $overlayPercent = is_array($overlay) && ($overlay['max_size_mb'] ?? 0) > 0 && isset($overlay['used_mb']) ? round($overlay['used_mb'] / $overlay['max_size_mb'] * 100, 1) : null;
+    $overlayTone = match ($overlay['status'] ?? null) { 'critical', 'exhausted' => 'rose', 'warning' => 'amber', default => 'sky' };
+    $maintenance = $p['maintenance'] ?? null;
+    $recovery = $p['recovery_key'] ?? ['available' => false];
+    $desired = $p['desired_config'] ?? null;
+@endphp
+<x-protection.page :title="$device['hostname']" description="Protection status, configuration and history of one device.">
+    <x-slot:actions>
+        @if ($can['devices_read'])
+            <a href="{{ route('admin.devices.show', ['deviceId' => $device['id']]) }}" class="pr-btn pr-btn-secondary">Device page</a>
+        @endif
+        <a href="{{ route('admin.protection.events', ['device_id' => $device['id']]) }}" class="pr-btn pr-btn-secondary">Events</a>
+        <a href="{{ route('admin.protection.devices') }}" class="pr-btn pr-btn-secondary">All devices</a>
+    </x-slot:actions>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-device-status-card>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div class="min-w-0">
+                <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Status</p>
+                <p class="mt-2 flex flex-wrap items-center gap-3 text-lg"><x-protection.status :status="$status" />
+                    <span class="text-xs text-slate-500">{{ $device['online'] ? 'online' : 'offline' }} · last seen {{ ProtectionFormat::ago($device['last_seen_at']) ?? 'never' }}</span></p>
+                @if ($why !== '')<p class="mt-2 max-w-3xl text-sm text-slate-600">{{ $why }}</p>@endif
+            </div>
+            <div class="text-sm text-slate-600">
+                <p>{{ trim(($device['os_name'] ?? '').' '.($device['os_version'] ?? '')) ?: 'OS not reported' }}</p>
+                <p class="text-xs text-slate-500">agent {{ $device['agent_version'] ?? 'unknown' }}@if ($device['serial_number']) · serial {{ $device['serial_number'] }}@endif</p>
+                <p class="mt-1 flex flex-wrap gap-1">
+                    @forelse ($detail['groups'] as $group)
+                        <a href="{{ route('admin.protection.groups.show', ['groupId' => $group['id']]) }}"><x-protection.badge>{{ $group['name'] }}</x-protection.badge></a>
+                    @empty
+                        <span class="text-xs text-slate-400">not in any group</span>
+                    @endforelse
+                </p>
+            </div>
+        </div>
+
+        @if ($reported)
+            <dl class="mt-5 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Requested mode</dt><dd class="font-medium">{{ ProtectionFormat::modeLabel($p['requested_mode'], $p['thaw_restarts_remaining']) }}</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Engine state in last report</dt><dd class="font-medium"><code class="pr-mono text-xs">{{ $p['effective_state'] ?? 'not reported' }}</code></dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Restart needed</dt><dd class="font-medium">{{ $yesNo($p['restart_required']) }}</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Pending for next boot</dt><dd class="font-medium">@if (! empty($p['pending'])){{ ProtectionFormat::modeLabel($p['pending']['mode'] ?? null) }}@if (! empty($p['pending']['reason'])) <span class="text-xs font-normal text-slate-500">({{ $p['pending']['reason'] }})</span>@endif @else {{ ProtectionFormat::EMPTY }} @endif</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Provider</dt><dd class="font-medium pr-mono text-xs">{{ $p['active_provider'] ?? 'none active' }}</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Can be protected</dt><dd class="font-medium">{{ $yesNo($p['protection_capable']) }}</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Source</dt><dd class="font-medium">{{ $p['source'] ?? ProtectionFormat::EMPTY }}@if ($p['last_report_channel']) <span class="text-xs font-normal text-slate-500">via {{ $p['last_report_channel'] }}</span>@endif</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Report revision</dt><dd class="font-medium">{{ $p['state_revision'] ?? ProtectionFormat::EMPTY }}</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Collected on the device</dt><dd><x-protection.time :value="$p['collected_at']" /></dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Received by the server</dt><dd><x-protection.time :value="$p['reported_at']" /></dd></div>
+            </dl>
+        @else
+            <x-protection.empty title="No protection report yet" class="mt-5">The agent has not sent a protection report. The status stays Unknown until it does.</x-protection.empty>
+        @endif
+    </section>
+
+    @if (! empty($ops))
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-slate-900">Actions for this device</h3>
+            <form method="POST" action="{{ route('admin.protection.actions.start') }}" id="device-actions" class="mt-3">
+                @include('admin.protection.partials.action-bar', ['formId' => 'device-actions', 'fixedDevice' => $device['id']])
+            </form>
+        </section>
+    @endif
+
+    @if ($can['recovery'])
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-slate-900">Recovery code</h3>
+            <p class="mt-1 text-sm text-slate-600">For someone standing at this device: they read the 9-digit challenge from its screen, you give them the 10-digit response. A code works once and the engine rate-limits wrong guesses.</p>
+            @if ($recovery['available'])
+                <form method="POST" action="{{ route('admin.protection.recovery.respond') }}" class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr,1.4fr,2fr,auto]" autocomplete="off" onsubmit="return confirm('Get a recovery response for 1 device? The 10-digit response is shown once and cannot be shown again.');">
+                    @csrf
+                    <input type="hidden" name="device_id" value="{{ $device['id'] }}">
+                    <div>
+                        <label for="rc-challenge" class="pr-label">Challenge (9 digits)</label>
+                        <input id="rc-challenge" name="challenge" type="text" inputmode="numeric" autocomplete="off" maxlength="16" placeholder="123-456-789" class="pr-field pr-mono" required>
+                    </div>
+                    <div>
+                        <label for="rc-purpose" class="pr-label">Purpose</label>
+                        <select id="rc-purpose" name="purpose" class="pr-field">
+                            @foreach (\App\Http\Controllers\Web\Protection\ProtectionRecoveryController::PURPOSE_LABELS as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="rc-reason" class="pr-label">Reason (required, kept in the audit log)</label>
+                        <input id="rc-reason" name="reason" type="text" maxlength="500" minlength="5" class="pr-field" required>
+                    </div>
+                    <div class="flex items-end"><button type="submit" class="pr-btn pr-btn-primary">Get response</button></div>
+                </form>
+                @if ($refusedRecoveryKeyId)
+                <details class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-forget-recovery-key @if ($errors->forgetKey->any()) open @endif>
+                    <summary class="cursor-pointer font-medium">The device offered a different recovery key (<span class="pr-mono text-xs">{{ $refusedRecoveryKeyId }}</span>), which the server refused because the request was not signed</summary>
+                    <p class="mt-2">This happens after the engine was reinstalled with its data removed on a device that does not sign its requests, but a forged check-in looks the same. Forget the stored key <span class="pr-mono text-xs">{{ $recovery['key_id'] }}</span> only when you know the reinstall was yours. The next key the device delivers is then stored; until it arrives no code can be produced.</p>
+                    <form method="POST" action="{{ route('admin.protection.devices.recovery-key.forget', $device['id']) }}" class="mt-3 flex flex-wrap items-end gap-3" onsubmit="return confirm('Forget the stored recovery key of this device? No code can be produced until the engine delivers its next key.');">
+                        @csrf
+                        <div class="min-w-[16rem] flex-1">
+                            <label for="fk-reason" class="pr-label">Reason (required, kept in the audit log)</label>
+                            <input id="fk-reason" name="reason" type="text" maxlength="500" minlength="5" class="pr-field" required>
+                            @error('reason', 'forgetKey')<p class="pr-error">{{ $message }}</p>@enderror
+                        </div>
+                        <button type="submit" class="pr-btn pr-btn-danger">Forget stored key</button>
+                    </form>
+                </details>
+                @endif
+            @else
+                <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">No recovery key is stored for this device, so no code can be produced. The engine delivers its key with its first protection report after it is installed.</p>
+            @endif
+        </section>
+    @endif
+
+    <section class="grid gap-5 xl:grid-cols-2">
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-slate-900">Engine and providers</h3>
+            @if (! $reported)
+                <x-protection.empty title="Nothing reported" class="mt-3" />
+            @else
+                @php $engine = $p['engine']; @endphp
+                <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                    <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Installed</dt><dd class="font-medium">{{ $yesNo($engine['installed']) }}</dd></div>
+                    <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Reachable</dt><dd class="font-medium">{{ $yesNo($engine['reachable']) }}</dd></div>
+                    <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Version</dt><dd class="font-medium pr-mono text-xs">{{ $engine['version'] ?? ProtectionFormat::EMPTY }}</dd></div>
+                    <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Mode of operation</dt><dd class="font-medium">{{ $engine['operating_mode'] ?? ProtectionFormat::EMPTY }}</dd></div>
+                </dl>
+                <div class="mt-4 overflow-x-auto">
+                    <table class="pr-table min-w-[26rem]">
+                        <thead><tr><th>Provider</th><th>Available</th><th>Reason</th></tr></thead>
+                        <tbody>
+                            @forelse ($p['providers'] as $provider)
+                                <tr>
+                                    <td class="pr-mono text-xs">{{ $provider['id'] ?? '?' }}@if (($provider['id'] ?? null) === $p['active_provider']) <x-protection.badge tone="sky">active</x-protection.badge>@endif</td>
+                                    <td>{{ $yesNo($provider['available'] ?? null) }}</td>
+                                    <td>{{ $provider['reason'] ?? ProtectionFormat::EMPTY }}
+                                        @if (! empty($provider['details']))
+                                            <details class="mt-1"><summary class="pr-summary text-[11px] text-slate-500 underline">details</summary><pre class="pr-code mt-1">{{ ProtectionFormat::json($provider['details']) }}</pre></details>
+                                        @endif
+                                    </td>
+                                </tr>
+                            @empty
+                                <tr><td colspan="3" class="text-slate-400">No providers reported.</td></tr>
+                            @endforelse
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </article>
+
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-slate-900">Windows compatibility</h3>
+            @php $compat = $p['compatibility'] ?? null; @endphp
+            @if (empty($compat))
+                <x-protection.empty title="No compatibility data reported" class="mt-3" />
+            @else
+                <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                    @foreach ($compat as $key => $value)
+                        <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">{{ str_replace('_', ' ', $key) }}</dt>
+                            <dd class="font-medium">@if (is_bool($value)){{ $value ? 'Yes' : 'No' }}@elseif (is_array($value))<span class="pr-mono text-xs">{{ json_encode($value, JSON_UNESCAPED_SLASHES) }}</span>@else{{ $value ?? ProtectionFormat::EMPTY }}@endif</dd></div>
+                    @endforeach
+                </dl>
+            @endif
+        </article>
+    </section>
+
+    <section class="grid gap-5 xl:grid-cols-[1.3fr,0.7fr]">
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-slate-900">Volumes</h3>
+            <p class="mt-1 text-xs text-slate-500">Restore-on-restart as the engine last reported it, for the current session and for the next restart.@if ($status === 'offline') This device is offline, so these are the values of its last report and are not confirmed now.@endif</p>
+            @if (empty($volumes))
+                <x-protection.empty title="No volumes reported" class="mt-3" />
+            @else
+                <div class="mt-3 overflow-x-auto">
+                    <table class="pr-table min-w-[34rem]">
+                        <thead><tr><th>Volume</th><th>Now</th><th>Next restart</th><th>File system</th><th>Size</th><th>Free</th></tr></thead>
+                        <tbody>
+                            @foreach ($volumes as $volume)
+                                <tr>
+                                    <td class="pr-mono text-xs font-semibold">{{ $volume['volume'] ?? '?' }}</td>
+                                    <td>{{ $onOff($volume['protected_current'] ?? null) }}</td>
+                                    <td>{{ $onOff($volume['protected_next'] ?? null) }}@if (isset($volume['protected_current'], $volume['protected_next']) && $volume['protected_current'] !== $volume['protected_next']) <x-protection.badge tone="amber">changes at restart</x-protection.badge>@endif</td>
+                                    <td>{{ $volume['filesystem'] ?? ProtectionFormat::EMPTY }}</td>
+                                    <td>{{ ProtectionFormat::bytes($volume['size_bytes'] ?? null) }}</td>
+                                    <td>{{ ProtectionFormat::bytes($volume['free_bytes'] ?? null) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </article>
+
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-slate-900">Overlay</h3>
+            @if (empty($overlay))
+                <x-protection.empty title="No overlay reported" class="mt-3" />
+            @else
+                <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+                    <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Type</dt><dd class="font-medium">{{ $overlay['type'] ?? ProtectionFormat::EMPTY }}</dd></div>
+                    <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">State</dt><dd><x-protection.badge :tone="$overlayTone">{{ $overlay['status'] ?? 'unknown' }}</x-protection.badge></dd></div>
+                    <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Warning at</dt><dd class="font-medium">{{ ProtectionFormat::megabytes($overlay['warning_threshold_mb'] ?? null) }}</dd></div>
+                    <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Critical at</dt><dd class="font-medium">{{ ProtectionFormat::megabytes($overlay['critical_threshold_mb'] ?? null) }}</dd></div>
+                </dl>
+                <x-protection.bar class="mt-3" :percent="$overlayPercent" :tone="$overlayTone" :label="ProtectionFormat::megabytes($overlay['used_mb'] ?? null).' used of '.ProtectionFormat::megabytes($overlay['max_size_mb'] ?? null)" />
+            @endif
+        </article>
+    </section>
+
+    <section class="grid gap-5 xl:grid-cols-2">
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-slate-900">Exclusions and persistent spaces</h3>
+            @php
+                $files = $p['exclusions']['files'] ?? [];
+                $registry = $p['exclusions']['registry'] ?? [];
+                $spaces = $p['persistent_spaces'] ?? [];
+            @endphp
+            <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-3">
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">File exclusions</dt><dd class="font-medium">{{ count($files) }}</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Registry exclusions</dt><dd class="font-medium">{{ count($registry) }}</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Persistent spaces</dt><dd class="font-medium">{{ count($spaces) }}</dd></div>
+            </dl>
+            @if ($files !== [] || $registry !== [])
+                <details class="mt-3"><summary class="pr-summary text-xs text-slate-500 underline">Show exclusions</summary>
+                    <pre class="pr-code mt-2">{{ implode("\n", array_merge($files, $registry)) }}</pre></details>
+            @endif
+            @foreach ($spaces as $space)
+                <p class="mt-2 text-sm">{{ $space['label'] ?? 'Space' }} <span class="pr-mono text-xs">{{ $space['drive_letter'] ?? '' }}</span> <x-protection.badge>{{ $space['status'] ?? 'unknown' }}</x-protection.badge></p>
+            @endforeach
+        </article>
+
+        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-slate-900">Configuration and recovery key</h3>
+            <dl class="mt-3 space-y-3 text-sm">
+                <div>
+                    <dt class="text-[11px] uppercase tracking-wide text-slate-500">Last applied protection policy</dt>
+                    <dd>
+                        @if (! empty($desired))
+                            @if ($appliedPolicy)
+                                @if ($can['policies_read'])<a href="{{ route('admin.policies.show', ['policyId' => $appliedPolicy['policy_id']]) }}" class="font-medium underline">{{ $appliedPolicy['policy_name'] }}</a>@else<span class="font-medium">{{ $appliedPolicy['policy_name'] }}</span>@endif
+                                <span class="text-xs text-slate-500">version {{ $appliedPolicy['version_number'] }}</span>
+                            @else
+                                <span class="pr-mono text-xs">{{ $desired['policy_version_id'] ?? 'unknown version' }}</span>
+                            @endif
+                            <x-protection.badge :tone="($desired['status'] ?? null) === 'success' ? 'emerald' : 'amber'">{{ $desired['status'] ?? 'unknown' }}</x-protection.badge>
+                            <p class="text-xs text-slate-500">applied <x-protection.time :value="$desired['applied_at'] ?? null" :relative="false" class="inline" />@if (! empty($desired['config_sha256'])) · config {{ ProtectionFormat::shortHash($desired['config_sha256']) }}@endif</p>
+                        @else
+                            <span class="text-slate-400">No protection policy has been applied to this device.</span>
+                        @endif
+                    </dd>
+                </div>
+                <div>
+                    <dt class="text-[11px] uppercase tracking-wide text-slate-500">Recovery key</dt>
+                    <dd>
+                        @if ($recovery['available'])
+                            Stored. Key id <span class="pr-mono text-xs">{{ $recovery['key_id'] }}</span>, received <x-protection.time :value="$recovery['received_at'] ?? null" :relative="false" class="inline" />.
+                        @else
+                            <span class="text-amber-700">Not stored.</span> Recovery codes cannot be produced for this device.
+                        @endif
+                    </dd>
+                </div>
+            </dl>
+        </article>
+    </section>
+
+    @if (! empty($maintenance) || ! empty($detail['maintenance_executions']))
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-slate-900">Maintenance</h3>
+            @if (! empty($maintenance))
+                <div class="mt-3 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-active-maintenance>
+                    <p class="font-semibold">A maintenance session is reported: phase <span class="pr-mono">{{ $maintenance['phase'] ?? 'unknown' }}</span></p>
+                    <p class="text-xs">started <x-protection.time :value="$maintenance['started_at'] ?? null" :relative="false" class="inline" /> · deadline <x-protection.time :value="$maintenance['deadline_at'] ?? null" :relative="false" class="inline" /> · tasks {{ $maintenance['tasks_completed'] ?? 0 }}/{{ $maintenance['tasks_total'] ?? 0 }}@if (! empty($maintenance['last_error'])) · last error {{ $maintenance['last_error'] }}@endif</p>
+                    <p class="mt-1 text-xs">The engine owns the deadline: when it passes, the previous mode is re-requested for the next boot even if this server is unreachable.</p>
+                </div>
+            @endif
+            @if (! empty($detail['maintenance_executions']))
+                <div class="mt-3 overflow-x-auto">
+                    <table class="pr-table min-w-[36rem]">
+                        <thead><tr><th>Window</th><th>Schedule</th><th>Status</th><th>Outcome</th></tr></thead>
+                        <tbody>
+                            @foreach ($detail['maintenance_executions'] as $execution)
+                                <tr>
+                                    <td><x-protection.time :value="$execution['window_start']" :relative="false" /></td>
+                                    <td>@if ($execution['schedule_id'])<a href="{{ route('admin.protection.schedules.show', ['scheduleId' => $execution['schedule_id']]) }}" class="hover:underline">{{ $execution['schedule_name'] ?? 'Schedule' }}</a>@else <span class="text-slate-500">started by an operator</span>@endif</td>
+                                    <td><x-protection.badge :tone="ProtectionFormat::executionTone($execution['status'])">{{ $execution['status'] }}</x-protection.badge>@if ($execution['phase'])<span class="ml-1 text-[11px] text-slate-500">{{ $execution['phase'] }}</span>@endif</td>
+                                    <td class="text-xs text-slate-600">{{ ProtectionFormat::maintenanceOutcome($execution['outcome']) ?? ($execution['outcome'] ?? ProtectionFormat::EMPTY) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+        </section>
+    @endif
+
+    @if (! empty($p['errors']))
+        <section class="rounded-2xl border border-rose-200 bg-rose-50 p-5 shadow-sm" data-report-errors>
+            <h3 class="font-semibold text-rose-900">Errors in the last report</h3>
+            <ul class="mt-2 space-y-1 text-sm text-rose-900">
+                @foreach ($p['errors'] as $error)
+                    <li><x-protection.badge tone="rose" class="pr-mono">{{ $error['code'] ?? 'error' }}</x-protection.badge> <span class="text-xs uppercase text-rose-700">{{ $error['severity'] ?? '' }}</span> {{ $error['message'] ?? '' }}@if (ProtectionFormat::errorHint($error['code'] ?? null))<span class="block text-xs text-rose-700">{{ ProtectionFormat::errorHint($error['code'] ?? null) }}</span>@endif</li>
+                @endforeach
+            </ul>
+        </section>
+    @endif
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div class="flex items-start justify-between gap-3">
+            <h3 class="font-semibold text-slate-900">Recent events</h3>
+            <a href="{{ route('admin.protection.events', ['device_id' => $device['id']]) }}" class="pr-btn pr-btn-secondary pr-btn-sm">All events for this device</a>
+        </div>
+        @if (empty($detail['events']))
+            <x-protection.empty title="No events for this device yet" class="mt-3" />
+        @else
+            <div class="mt-3 overflow-x-auto">
+                <table class="pr-table min-w-[40rem]">
+                    <thead><tr><th>When</th><th>Severity</th><th>Event</th><th>Source</th></tr></thead>
+                    <tbody>
+                        @foreach ($detail['events'] as $event)
+                            <tr>
+                                <td><x-protection.time :value="$event['occurred_at']" /></td>
+                                <td><x-protection.severity :severity="$event['severity']" /></td>
+                                <td><span class="pr-mono text-xs">{{ $event['type'] }}</span>@if ($event['message'])<p class="text-xs text-slate-600">{{ $event['message'] }}</p>@endif
+                                    @if (! empty($event['details']))<details class="mt-1"><summary class="pr-summary text-[11px] text-slate-500 underline">details</summary><pre class="pr-code mt-1">{{ ProtectionFormat::json($event['details']) }}</pre></details>@endif</td>
+                                <td class="text-xs text-slate-500">{{ $event['source'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="commands">
+        <h3 class="font-semibold text-slate-900">Command history</h3>
+        @if ($commandHistory->total() === 0)
+            <x-protection.empty title="No commands have been sent to this device" class="mt-3" />
+        @else
+            <div class="mt-3 overflow-x-auto">
+                <table class="pr-table min-w-[48rem]">
+                    <thead><tr><th>Created</th><th>Command</th><th>Status</th><th>Requested by</th><th></th></tr></thead>
+                    <tbody>
+                        @foreach ($commandHistory as $command)
+                            @php
+                                $message = data_get($command['result_summary'], 'message');
+                                $cancellable = in_array($command['status'], ['pending_approval', 'queued', 'sent'], true) && $canCancel($command['action']);
+                            @endphp
+                            <tr data-command-row="{{ $command['id'] }}">
+                                <td><x-protection.time :value="$command['created_at']" /></td>
+                                <td>{{ ProtectionFormat::actionLabel($command['action']) }}<p class="text-[11px] text-slate-500">{{ ProtectionFormat::paramSummary($command['action'], $command['params']) }}</p>@if ($command['reason'])<p class="text-[11px] italic text-slate-500">"{{ $command['reason'] }}"</p>@endif</td>
+                                <td>
+                                    <x-protection.badge :tone="ProtectionFormat::commandTone($command['status'])">{{ ProtectionFormat::commandStatusLabel($command['status']) }}</x-protection.badge>
+                                    @if ($command['error_code'])<p class="mt-1 text-[11px] text-slate-600"><span class="pr-mono">{{ $command['error_code'] }}</span> {{ ProtectionFormat::errorHint($command['error_code']) }}</p>@endif
+                                    @if ($message)<p class="text-[11px] text-slate-500">{{ $message }}</p>@endif
+                                    @if ($command['finished_at'])<p class="text-[11px] text-slate-400">finished {{ ProtectionFormat::dateTime($command['finished_at']) }}</p>@endif
+                                </td>
+                                <td class="text-xs text-slate-600">{{ $command['requested_by'] ? ($users[$command['requested_by']] ?? 'User '.$command['requested_by']) : ucfirst($command['origin']) }}<p class="text-[11px] text-slate-400">{{ $command['origin'] }}@if ($command['batch_id']) · <a href="{{ route('admin.protection.batches.show', ['batchId' => $command['batch_id']]) }}" class="underline">batch</a>@endif</p></td>
+                                <td>
+                                    @if ($cancellable)
+                                        <form method="POST" action="{{ route('admin.protection.commands.cancel', ['commandId' => $command['id']]) }}" onsubmit="return confirm('Cancel this command? A command the device already received may still run.');">
+                                            @csrf
+                                            <button class="pr-btn pr-btn-secondary pr-btn-sm">Cancel</button>
+                                        </form>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-4">{{ $commandHistory->links() }}</div>
+        @endif
+    </section>
+</x-protection.page>

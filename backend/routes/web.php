@@ -4,6 +4,15 @@ use App\Http\Controllers\Web\AdminAuthController;
 use App\Http\Controllers\Web\AdminAutonomousResponseController;
 use App\Http\Controllers\Web\AdminConsoleController;
 use App\Http\Controllers\Web\AdminEndpointIntelligenceController;
+use App\Http\Controllers\Web\Protection\ProtectionActionController;
+use App\Http\Controllers\Web\Protection\ProtectionDeviceController;
+use App\Http\Controllers\Web\Protection\ProtectionEventController;
+use App\Http\Controllers\Web\Protection\ProtectionOverviewController;
+use App\Http\Controllers\Web\Protection\ProtectionPolicyController;
+use App\Http\Controllers\Web\Protection\ProtectionRecoveryController;
+use App\Http\Controllers\Web\Protection\ProtectionReleaseController;
+use App\Http\Controllers\Web\Protection\ProtectionScheduleController;
+use App\Http\Controllers\Web\Protection\ProtectionSettingsController;
 use Illuminate\Support\Facades\Route;
 
 $standaloneMode = (bool) config('dms.standalone_mode', true);
@@ -215,6 +224,64 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     Route::post('/intelligence/autonomous/decisions/{decisionId}/rollback', [AdminAutonomousResponseController::class, 'rollback'])->middleware('permission:autonomous.execute')->name('intelligence.autonomous.decisions.rollback');
     Route::get('/intelligence/tuning', [AdminEndpointIntelligenceController::class, 'engineTuning'])->middleware('permission:health.read')->name('intelligence.tuning');
     Route::get('/intelligence/executive/{deviceId}', [AdminEndpointIntelligenceController::class, 'executiveSummary'])->middleware('permission:health.read')->name('intelligence.executive');
+
+    // Workstation Protection (DMS Freeze). Every route carries its slug. Pages need protection.view; the routes that
+    // submit several kinds of action (actions.*, commands.cancel, approvals.*) also check ProtectionActionCatalog::permission()
+    // for the action in the controller.
+    Route::prefix('/protection')->name('protection.')->group(function () {
+        Route::get('/', [ProtectionOverviewController::class, 'overview'])->middleware('permission:protection.view')->name('overview');
+        Route::get('/reports', [ProtectionOverviewController::class, 'reports'])->middleware('permission:protection.view')->name('reports');
+
+        Route::get('/devices', [ProtectionDeviceController::class, 'devices'])->middleware('permission:protection.view')->name('devices');
+        Route::get('/devices/{deviceId}', [ProtectionDeviceController::class, 'deviceDetail'])->middleware('permission:protection.view')->name('devices.show');
+        Route::get('/groups', [ProtectionDeviceController::class, 'groups'])->middleware('permission:protection.view')->name('groups');
+        Route::get('/groups/{groupId}', [ProtectionDeviceController::class, 'groupDetail'])->middleware('permission:protection.view')->name('groups.show');
+        Route::get('/volumes', [ProtectionDeviceController::class, 'volumes'])->middleware('permission:protection.view')->name('volumes');
+        Route::get('/persistent-storage', [ProtectionDeviceController::class, 'storage'])->middleware('permission:protection.view')->name('storage');
+
+        Route::get('/policies', [ProtectionPolicyController::class, 'index'])->middleware('permission:protection.view')->name('policies');
+        Route::post('/policies/validate', [ProtectionPolicyController::class, 'validateConfig'])->middleware('permission:protection.manage')->name('policies.validate');
+
+        Route::post('/actions', [ProtectionActionController::class, 'start'])->middleware('permission:protection.view')->name('actions.start');
+        Route::get('/actions/review/{token}', [ProtectionActionController::class, 'review'])->middleware('permission:protection.view')->where('token', '[A-Za-z0-9]{40}')->name('actions.review');
+        Route::post('/actions/review/{token}', [ProtectionActionController::class, 'confirm'])->middleware('permission:protection.view')->where('token', '[A-Za-z0-9]{40}')->name('actions.confirm');
+        Route::get('/batches/{batchId}', [ProtectionActionController::class, 'batch'])->middleware('permission:protection.view')->name('batches.show');
+        Route::post('/commands/{commandId}/cancel', [ProtectionActionController::class, 'cancel'])->middleware('permission:protection.view')->name('commands.cancel');
+        Route::post('/approvals/{approvalId}/approve', [ProtectionActionController::class, 'approve'])->middleware('permission:protection.view')->name('approvals.approve');
+        Route::post('/approvals/{approvalId}/reject', [ProtectionActionController::class, 'reject'])->middleware('permission:protection.view')->name('approvals.reject');
+
+        Route::get('/schedules', [ProtectionScheduleController::class, 'index'])->middleware('permission:protection.view')->name('schedules');
+        Route::get('/schedules/create', [ProtectionScheduleController::class, 'create'])->middleware('permission:protection.manage')->name('schedules.create');
+        Route::post('/schedules', [ProtectionScheduleController::class, 'store'])->middleware('permission:protection.manage')->name('schedules.store');
+        // POST from the create form, PUT when the edit form (which spoofs PUT) asks for a preview.
+        Route::match(['post', 'put'], '/schedules/preview', [ProtectionScheduleController::class, 'preview'])->middleware('permission:protection.manage')->name('schedules.preview');
+        Route::get('/schedules/{scheduleId}', [ProtectionScheduleController::class, 'show'])->middleware('permission:protection.view')->name('schedules.show');
+        Route::get('/schedules/{scheduleId}/edit', [ProtectionScheduleController::class, 'edit'])->middleware('permission:protection.manage')->name('schedules.edit');
+        Route::put('/schedules/{scheduleId}', [ProtectionScheduleController::class, 'update'])->middleware('permission:protection.manage')->name('schedules.update');
+        Route::post('/schedules/{scheduleId}/toggle', [ProtectionScheduleController::class, 'toggle'])->middleware('permission:protection.manage')->name('schedules.toggle');
+        Route::delete('/schedules/{scheduleId}', [ProtectionScheduleController::class, 'destroy'])->middleware('permission:protection.manage')->name('schedules.destroy');
+        Route::post('/blackouts', [ProtectionScheduleController::class, 'storeBlackout'])->middleware('permission:protection.manage')->name('blackouts.store');
+        Route::put('/blackouts/{blackoutId}', [ProtectionScheduleController::class, 'updateBlackout'])->middleware('permission:protection.manage')->name('blackouts.update');
+        Route::delete('/blackouts/{blackoutId}', [ProtectionScheduleController::class, 'destroyBlackout'])->middleware('permission:protection.manage')->name('blackouts.destroy');
+
+        Route::get('/events', [ProtectionEventController::class, 'index'])->middleware('permission:protection.view')->name('events');
+
+        Route::get('/recovery', [ProtectionRecoveryController::class, 'index'])->middleware('permission:protection.view')->name('recovery');
+        Route::post('/recovery/response', [ProtectionRecoveryController::class, 'respond'])->middleware(['permission:protection.recovery', 'throttle:protection-recovery'])->name('recovery.respond');
+        Route::post('/devices/{deviceId}/recovery-key/forget', [ProtectionRecoveryController::class, 'forgetKey'])->middleware('permission:protection.recovery')->name('devices.recovery-key.forget');
+
+        Route::get('/releases', [ProtectionReleaseController::class, 'index'])->middleware('permission:protection.view')->name('releases');
+        Route::post('/releases', [ProtectionReleaseController::class, 'store'])->middleware('permission:protection.releases')->name('releases.store');
+        Route::patch('/releases/{releaseId}', [ProtectionReleaseController::class, 'update'])->middleware('permission:protection.releases')->name('releases.update');
+        Route::post('/releases/{releaseId}/activate', [ProtectionReleaseController::class, 'activate'])->middleware('permission:protection.releases')->name('releases.activate');
+        Route::post('/releases/{releaseId}/retire', [ProtectionReleaseController::class, 'retire'])->middleware('permission:protection.releases')->name('releases.retire');
+        Route::delete('/releases/{releaseId}', [ProtectionReleaseController::class, 'destroy'])->middleware('permission:protection.releases')->name('releases.destroy');
+
+        Route::get('/settings', [ProtectionSettingsController::class, 'index'])->middleware('permission:protection.view')->name('settings');
+        Route::post('/settings', [ProtectionSettingsController::class, 'update'])->middleware('permission:protection.manage')->name('settings.update');
+        Route::post('/settings/local-password', [ProtectionSettingsController::class, 'setPassword'])->middleware(['permission:protection.manage', 'throttle:protection-secret'])->name('settings.password');
+        Route::delete('/settings/local-password', [ProtectionSettingsController::class, 'clearPassword'])->middleware('permission:protection.manage')->name('settings.password.clear');
+    });
 });
 
 Route::get('/agent/releases/{releaseId}/download', [AdminConsoleController::class, 'downloadAgentRelease'])

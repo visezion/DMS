@@ -1,0 +1,36 @@
+<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <h3 class="font-semibold text-slate-900">Volume setting</h3>
+    <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        <div>
+            <label for="cv-volume" class="pr-label">Volume</label>
+            <input id="cv-volume" type="text" name="volume" value="{{ $v['volume'] ?? 'C:' }}" maxlength="2" pattern="[A-Za-z]:" class="pr-field pr-mono" required>
+            @error('volume')<p class="pr-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="cv-protect" class="pr-label">Restore-on-restart</label>
+            <select id="cv-protect" name="protect" class="pr-field"><option value="1" @selected((string) $v['protect'] === '1')>Turn on</option><option value="0" @selected((string) $v['protect'] === '0')>Turn off</option></select>
+            @error('protect')<p class="pr-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="cv-type" class="pr-label">Overlay type</label>
+            <select id="cv-type" name="overlay_type" class="pr-field"><option value="">unchanged</option><option value="disk" @selected(($v['overlay_type'] ?? '') === 'disk')>disk</option><option value="ram" @selected(($v['overlay_type'] ?? '') === 'ram')>ram</option></select>
+            @error('overlay_type')<p class="pr-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="cv-max" class="pr-label">Overlay size, MB (128-1048576)</label>
+            <input id="cv-max" type="number" name="overlay_max_mb" min="128" max="1048576" value="{{ $v['overlay_max_mb'] ?? '' }}" placeholder="unchanged" class="pr-field">
+            @error('overlay_max_mb')<p class="pr-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="cv-warn" class="pr-label">Warning at, MB</label>
+            <input id="cv-warn" type="number" name="overlay_warning_mb" min="64" max="1048576" value="{{ $v['overlay_warning_mb'] ?? '' }}" placeholder="unchanged" class="pr-field">
+            @error('overlay_warning_mb')<p class="pr-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label for="cv-crit" class="pr-label">Critical at, MB</label>
+            <input id="cv-crit" type="number" name="overlay_critical_mb" min="64" max="1048576" value="{{ $v['overlay_critical_mb'] ?? '' }}" placeholder="unchanged" class="pr-field">
+            @error('overlay_critical_mb')<p class="pr-error">{{ $message }}</p>@enderror
+        </div>
+    </div>
+    <p class="pr-hint">Only the setting above is sent. The warning threshold must be lower than the critical one, and neither may exceed the size. A device refuses an overlay change while its filter is active in the current session (state_conflict).</p>
+</section>

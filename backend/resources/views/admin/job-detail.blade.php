@@ -69,6 +69,11 @@
             'failed' => 0,
             'active' => 0,
         ];
+        $protectionNoticeRuns = $runs->filter(
+            fn ($r) => \App\Services\Protection\ProtectionPresenter::resultNotice(is_array($r->result_payload) ? $r->result_payload : null) !== null
+        )->count();
+        $canOpenProtection = auth()->user()?->hasPermission('protection.view') ?? false;
+        $isProtectionJob = \App\Services\Protection\ProtectionActionCatalog::isProtectionJobType($job->job_type);
         foreach ($runs as $r) {
             $rs = strtolower((string) ($r->status ?? ''));
             if ($rs === 'success') {
@@ -182,14 +187,24 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="rounded-full px-3 py-1 text-xs {{ $statusTone }}">{{ $job->status }}</span>
+                    @unless($isProtectionJob)
                     <form method="POST" action="{{ route('admin.jobs.rerun', $job->id) }}" onsubmit="return confirm('Re-run this job with the same payload and target?');">
                         @csrf
                         <button class="rounded-lg bg-skyline px-3 py-2 text-xs text-white">Re-run Job</button>
                     </form>
+                    @endunless
                     <a href="{{ route('admin.jobs') }}" class="jd-secondary-btn rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Back to Jobs</a>
                 </div>
             </div>
         </section>
+
+        @if($protectionNoticeRuns > 0)
+            <section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 jd-reveal" id="protection-notice-banner">
+                <p class="font-semibold">Workstation Protection: this change will be discarded at restart.</p>
+                <p class="mt-1 text-xs">{{ $protectionNoticeRuns }} of {{ $runs->count() }} {{ \Illuminate\Support\Str::plural('run', $runs->count()) }} reported that the device was protected while this ran. Everything written to a protected volume is thrown away at the next restart, so the change will not last. Use a maintenance window to make changes that stay.
+                    @if($canOpenProtection)<a href="{{ route('admin.protection.schedules', ['tab' => 'now']) }}" class="font-semibold underline">Open Maintenance Schedules</a>@endif</p>
+            </section>
+        @endif
 
         <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5 jd-reveal">
             <article class="jd-card rounded-xl p-3">
@@ -239,7 +254,7 @@
             <div class="jd-panel rounded-2xl p-4 xl:col-span-2">
                 <h3 class="font-semibold text-slate-900">Payload</h3>
                 <p class="mt-1 text-xs text-slate-500">Original payload dispatched with this job.</p>
-                <pre class="jd-pre mt-3 max-h-[24rem] overflow-auto whitespace-pre-wrap break-all rounded-xl border border-slate-200 bg-white p-3 text-xs">{{ json_encode($job->payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                <pre class="jd-pre mt-3 max-h-[24rem] overflow-auto whitespace-pre-wrap break-all rounded-xl border border-slate-200 bg-white p-3 text-xs">{{ json_encode(\App\Services\Protection\ProtectionPresenter::jobPayload($job->job_type, $job->payload), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
             </div>
         </section>
 
@@ -261,6 +276,7 @@
                         $rollbackAttempted = $extractValue($payload, ['rollback_attempted']);
                         $rollbackExitCode = $extractValue($payload, ['rollback_exit_code']);
                         $rollbackStdErr = $extractConsoleText($payload, ['rollback_stderr', 'result.rollback_stderr']);
+                        $protectionNotice = \App\Services\Protection\ProtectionPresenter::resultNotice($payload);
                         $errorHeadline = trim((string) ($run->last_error ?: $resultError));
                         $runStatus = strtolower((string) ($run->status ?? ''));
                         $isFailed = in_array($runStatus, ['failed', 'non_compliant'], true);
@@ -285,7 +301,10 @@
                                 </div>
                                 <div class="text-right">
                                     <p><span class="rounded-full px-2 py-1 text-xs {{ $runTone }}">{{ $run->status }}</span></p>
-                                    @if($isFailed)
+                                    @if($protectionNotice)
+                                        <p class="mt-1"><span class="rounded-full bg-amber-100 px-2 py-1 text-[11px] text-amber-800">discarded at restart</span></p>
+                                    @endif
+                                    @if($isFailed && ! $isProtectionJob)
                                         <form method="POST" action="{{ route('admin.job-runs.rerun', $run->id) }}" class="mt-2" onsubmit="return confirm('Re-run this failed run for this device?');">
                                             @csrf
                                             <button class="rounded bg-skyline px-2 py-1 text-[11px] text-white">Re-run This Run</button>
@@ -294,6 +313,15 @@
                                 </div>
                             </div>
                         </summary>
+
+                        @if($protectionNotice)
+                            <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900" data-protection-notice>
+                                <p class="font-semibold">This change will be discarded at restart. Use a maintenance window.</p>
+                                <p class="mt-1">{{ $protectionNotice['message'] ?? 'The device was protected while this job ran, so what it changed on a protected volume is thrown away at the next restart.' }}</p>
+                                <p class="mt-1 text-amber-800">Notice <span class="font-mono">{{ $protectionNotice['code'] }}</span>@if($protectionNotice['effective_state']), device state reported when it ran: <span class="font-mono">{{ $protectionNotice['effective_state'] }}</span>@endif.
+                                    @if($canOpenProtection)<a href="{{ route('admin.protection.schedules', ['tab' => 'now']) }}" class="font-semibold underline">Run it inside a maintenance window</a>@endif</p>
+                            </div>
+                        @endif
 
                         @if($isFailed)
                             <div class="jd-failure mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs">

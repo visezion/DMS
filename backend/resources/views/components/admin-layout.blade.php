@@ -142,6 +142,7 @@
         || $navCanApproveAutonomous
         || $navCanExecuteAutonomous
     );
+    $navCanViewProtection = $topbarCan('protection.view');
     $topbarUserAvatar = null;
     $profileSettingValue = [];
     if ($topbarUser) {
@@ -624,6 +625,9 @@
                             </div>
                         </details>
             @endif
+            @if($navCanViewProtection)
+                @include('admin.protection.partials.nav', ['mobile' => false])
+            @endif
             <details class="pt-2 group" {{ request()->routeIs('admin.agent*') ? 'open' : '' }}>
                 <summary class="list-none cursor-pointer rounded-lg px-3 py-1.5 flex items-center justify-between {{ request()->routeIs('admin.agent*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}">
                     <span>Deployment Center</span>
@@ -1020,6 +1024,10 @@
                                 @endif
                             </div>
                         </details>
+                    @endif
+
+                    @if($navCanViewProtection)
+                        @include('admin.protection.partials.nav', ['mobile' => true])
                     @endif
 
                     <details class="pt-1 group" {{ request()->routeIs('admin.agent*') ? 'open' : '' }}>
@@ -1634,6 +1642,7 @@
             'Policy Center': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4"><path d="M12 3 4 7v6c0 5 3.5 7.8 8 9 4.5-1.2 8-4 8-9V7l-8-4Z"/></svg>',
             'Autonomous Remediation': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4"><path d="M12 3 5 6v6c0 4.5 3 7.7 7 9 4-1.3 7-4 7-9V6l-7-3Z"/><path d="M8 12h8M12 8v8"/></svg>',
             'Deployment Center': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4"><path d="M12 2v20"/><path d="M5 7h14"/><path d="M7 12h10"/><path d="M9 17h6"/></svg>',
+            'Workstation Protection': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4"><path d="M12 3 5 6v6c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6l-7-3Z"/><path d="M9 12.5a3 3 0 1 0 1-2.2"/><path d="M8.5 8.5v2.2h2.2"/></svg>',
             'Endpoint Intelligence': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4"><circle cx="6" cy="12" r="1.5"/><circle cx="18" cy="6" r="1.5"/><circle cx="18" cy="18" r="1.5"/><path d="M7.5 12h5"/><path d="m14.5 12 2.2-4.1"/><path d="m14.5 12 2.2 4.1"/></svg>',
             'Fleet Health': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4"><path d="M4 12h3l2-5 4 10 2-5h5"/><path d="M12 21c5-3.2 8-6.3 8-10.4A4.6 4.6 0 0 0 12 7a4.6 4.6 0 0 0-8 3.6C4 14.7 7 17.8 12 21Z"/></svg>',
             'Fleet Health Overview': '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4"><path d="M4 12h3l2-5 4 10 2-5h5"/><path d="M12 21c5-3.2 8-6.3 8-10.4A4.6 4.6 0 0 0 12 7a4.6 4.6 0 0 0-8 3.6C4 14.7 7 17.8 12 21Z"/></svg>',

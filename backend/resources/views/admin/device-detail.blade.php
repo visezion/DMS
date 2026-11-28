@@ -188,6 +188,37 @@
                 <p class="text-sm font-medium text-slate-800">{{ $device->agent_version ?: 'Unknown' }}</p>
             </div>
         </div>
+        @if(!empty($protection_card))
+            @php $pc = $protection_card; @endphp
+            <div class="device-detail-subpanel mt-4 rounded-xl border border-slate-200 bg-white p-3" id="workstation-protection-card">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-[11px] uppercase tracking-wide text-slate-500">Workstation Protection</p>
+                    <a href="{{ route('admin.protection.devices.show', $device->id) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400">Open protection details</a>
+                </div>
+                <div class="mt-2 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-5">
+                    <div>
+                        <p class="text-[11px] text-slate-500">Status</p>
+                        <x-protection.status :status="$pc['display_status']" />
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500">Provider</p>
+                        <p class="font-medium text-slate-800">{{ $pc['active_provider'] ?? 'none active' }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500">Requested mode</p>
+                        <p class="font-medium text-slate-800">{{ \App\Support\Protection\ProtectionFormat::modeLabel($pc['requested_mode'], $pc['thaw_restarts_remaining']) }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500">Pending restart</p>
+                        <p class="font-medium text-slate-800">{{ $pc['restart_required'] ? 'Yes' : 'No' }}@if(!empty($pc['pending']['mode'])) <span class="text-xs font-normal text-slate-500">({{ \App\Support\Protection\ProtectionFormat::modeLabel($pc['pending']['mode']) }} next boot)</span>@endif</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500">Last report</p>
+                        <p class="font-medium text-slate-800">{{ \App\Support\Protection\ProtectionFormat::ago($pc['reported_at']) ?? 'never' }}</p>
+                    </div>
+                </div>
+            </div>
+        @endif
         @if($endpointIntelligenceEnabled)
             <div class="mt-4 flex flex-wrap gap-2">
                 <a href="{{ route('admin.intelligence.health.device', $device->id) }}" class="device-detail-subpanel rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-slate-400">
