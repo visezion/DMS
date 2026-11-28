@@ -7,10 +7,12 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsAdminRole;
 use Tests\TestCase;
 
 class SettingsTenantIsolationTest extends TestCase
 {
+    use GrantsAdminRole;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -30,12 +32,12 @@ class SettingsTenantIsolationTest extends TestCase
             'slug' => 'tenant-a',
             'status' => 'active',
         ]);
-        $user = User::query()->create([
+        $user = $this->grantTenantPermissions(User::query()->create([
             'name' => 'Tenant Admin',
             'email' => 'tenant-a-settings@example.com',
             'password' => 'password',
             'tenant_id' => $tenant->id,
-        ]);
+        ]), ['jobs.read', 'jobs.write']);
 
         $this->actingAs($user)
             ->withSession(['_token' => 'csrf-token'])
@@ -76,18 +78,18 @@ class SettingsTenantIsolationTest extends TestCase
             'status' => 'active',
         ]);
 
-        $userA = User::query()->create([
+        $userA = $this->grantTenantPermissions(User::query()->create([
             'name' => 'Tenant A Admin',
             'email' => 'tenant-a-reader@example.com',
             'password' => 'password',
             'tenant_id' => $tenantA->id,
-        ]);
-        $userB = User::query()->create([
+        ]), ['jobs.read']);
+        $userB = $this->grantTenantPermissions(User::query()->create([
             'name' => 'Tenant B Admin',
             'email' => 'tenant-b-reader@example.com',
             'password' => 'password',
             'tenant_id' => $tenantB->id,
-        ]);
+        ]), ['jobs.read']);
 
         ControlPlaneSetting::query()
             ->withoutGlobalScopes()

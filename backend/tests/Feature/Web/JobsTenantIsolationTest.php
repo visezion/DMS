@@ -9,10 +9,12 @@ use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsAdminRole;
 use Tests\TestCase;
 
 class JobsTenantIsolationTest extends TestCase
 {
+    use GrantsAdminRole;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -184,11 +186,11 @@ class JobsTenantIsolationTest extends TestCase
 
     private function createTenantUser(Tenant $tenant, string $email): User
     {
-        return User::query()->create([
+        return $this->grantTenantPermissions(User::query()->create([
             'name' => 'Tenant Admin',
             'email' => $email,
             'password' => 'password',
             'tenant_id' => $tenant->id,
-        ]);
+        ]), ['jobs.read', 'jobs.write']);
     }
 }
