@@ -64,8 +64,11 @@ reports `edition_unsupported`, cannot freeze the computer, and the device shows 
    to a small group.
 4. Change the seeded administrator password (`admin@example.com` / `admin123` if the seed variables were not set), enable MFA, and require
    MFA by policy. API tokens from `POST /api/v1/auth/login` skip MFA (finding F-14).
-5. Set `DMS_DEVICE_REQUEST_AUTH_MODE=required_for_all` so unsigned device requests are refused (finding F-03; the default is `required_for_signed_devices`). Confirm every enrolled
-   agent has a request-signing key first, or those devices will stop reporting.
+5. Keep `DMS_DEVICE_REQUEST_AUTH_MODE` at its default, `required_for_signed_devices`, for now. `required_for_all` refuses every unsigned device request (finding F-03), but a
+   device's request-signing key expires one year after its enrollment and nothing renews it (finding F-18), so in that mode each device would stop reporting a year after it
+   enrolled. Switch only after F-18 is fixed, and only when the Laravel log has no "Legacy unsigned device request accepted." warnings: each names a device (`device_id`,
+   `reason`) whose requests would then be refused. A device without a key gets one only by enrolling again, which creates a new device record; do that before the engine is
+   installed on it (`KNOWN_LIMITATIONS.md` section 6).
 6. Use HTTPS with a certificate the devices trust. The agent's default fallback URL is plain `http://localhost`. Over plain `http` to another computer the agent withholds the engine's
    recovery key (`KNOWN_LIMITATIONS.md` section 6).
 7. Build the engine release package with `freeze\scripts\build-release.ps1` (see section 3.3). In the dashboard open Workstation Protection, Engine & Driver Releases, and use

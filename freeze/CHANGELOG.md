@@ -99,7 +99,7 @@ read it before relying on any item below.
   challenge. Secrets never go to logs, audit entries, events or API lists. Job Detail and `GET /api/v1/admin/jobs` show the console password hash of a job as `[redacted]`; the device still
   receives it in its signed job (`docs/IMPLEMENTATION_STATUS.md` S-2).
 - A forged unsigned check-in can no longer replace a device's stored recovery key (S-5). A device without a registered request-signing key can still deliver a first key, and report state,
-  without a signature (F-03).
+  without a signature (F-03). Device request-signing keys expire one year after enrollment and are not renewed (F-18, older than DMS Freeze); after that a device counts as one without a key.
 - The server's exclusion check removes trailing dots and spaces from a path segment and refuses alternate data streams and names that look like 8.3 short names (S-3).
 - Protection jobs are verified against the server's signature before they run, are refused under `DMS_SIGNATURE_BYPASS`, and a command signed for another device is refused (`E_WRONG_DEVICE`).
   Repeats are stopped by `command_id` idempotency, also after an agent restart.
@@ -116,4 +116,5 @@ read it before relying on any item below.
 
 See [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md). The main ones: no validation on real hardware or in a VM, the kernel driver is blocked, the modes `thawed_locked` and `audit_only` and
 `lock_users` are refused, persistent spaces do not exist, a standalone engine cannot export its recovery secret, and a device without a registered request-signing key can still report state and
-deliver a first recovery key without a signature. The code findings S-1 to S-7 were fixed at integration (`docs/IMPLEMENTATION_STATUS.md`).
+deliver a first recovery key without a signature; device keys expire one year after enrollment and are not renewed (F-18). The code findings S-1 to S-7 were fixed at integration
+(`docs/IMPLEMENTATION_STATUS.md`).

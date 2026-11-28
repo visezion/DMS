@@ -14,7 +14,7 @@ hardware, in a virtual machine or in a browser. Section 6 lists what is not test
 | UWF | Not available: Microsoft documents UWF for Enterprise, Education and IoT Enterprise only |
 | Toolchain | .NET SDK 10.0.201 (projects target `net8.0-windows`); PHP 8.2.12 with Laravel 11.48.0 (tests use in-memory SQLite); Visual Studio Build Tools 2026 (18.12) for the storage engine |
 | Not available | A virtual machine, the Windows Driver Kit (WDK), a driver-signing certificate |
-| Antivirus | Norton with Behavioral Protection, which quarantined three existing backend test files during the work (section 5.3) |
+| Antivirus | Norton with Behavioral Protection, which deleted four backend test files during the work. All four were restored from its quarantine on 2026-11-28 and are in the results (section 5.3) |
 
 ## 2. Summary
 
@@ -27,8 +27,9 @@ hardware, in a virtual machine or in a browser. Section 6 lists what is not test
 | Agent: build | `dotnet build agent/Dms.Agent.sln --no-incremental` | 0 warnings, 0 errors |
 | Agent: tests | `dotnet test agent/Dms.Agent.sln` | 679 passed, 0 failed, 0 skipped |
 | Agent: package | `dotnet publish` of `Dms.Agent.Service`, self-contained `win-x64` (the flags `backend/scripts/build-agent.ps1` uses) | `Dms.Freeze.Client.dll` and `Dms.Freeze.Core.dll` are in the output and in `Dms.Agent.Service.deps.json` |
-| Backend: standalone mode (the default) | `php artisan test` | 854 passed, 0 failed, 23 skipped (8837 assertions) |
-| Backend: multi-tenant mode | `DMS_STANDALONE_MODE=false php artisan test` | 872 passed, 5 failed, 0 skipped (8949 assertions). The 5 failures are older than this work (section 5.2) |
+| Backend: standalone mode (the default) | `php artisan test` | 902 passed, 7 failed, 23 skipped (9357 assertions). The 7 failures are older than this work (section 5.2) |
+| Backend: multi-tenant mode | `DMS_STANDALONE_MODE=false php artisan test` | 920 passed, 12 failed, 0 skipped (9469 assertions). The 12 failures are older than this work (section 5.2) |
+| Backend: asset build | `vite build` (what `npm run build` runs), into a scratch folder | Succeeds (section 5.4) |
 
 ## 3. Engine (`freeze/`)
 
@@ -106,36 +107,50 @@ The integration work also reported two checks that the coordinator did not repea
 
 | Mode | Protection tests (`tests/*/Protection/`) | Existing tests |
 |---|---|---|
-| Standalone (default) | 799: 794 passed, 5 skipped | 78: 60 passed, 18 skipped |
-| Multi-tenant (`DMS_STANDALONE_MODE=false`) | 799: 799 passed | 78: 73 passed, 5 failed |
+| Standalone (default) | 829: 824 passed, 5 skipped | 103: 78 passed, 7 failed, 18 skipped |
+| Multi-tenant (`DMS_STANDALONE_MODE=false`) | 829: 829 passed | 103: 91 passed, 12 failed |
 
+- These are the runs of 2026-11-28, after the four test files deleted by the antivirus were restored (section 5.3). The runs before that had 799 protection
+  tests and 78 existing tests.
 - The protection numbers include the tests added with the fixes for findings S-1, S-2, S-3, S-5 and S-6 (`IMPLEMENTATION_STATUS.md`),
-  among them signed and unsigned check-ins that carry a different recovery key.
+  among them signed and unsigned check-ins that carry a different recovery key, and the 30 tests of the restored `ProtectionCommandApiTest`.
 - The skipped tests in standalone mode are tenant-isolation tests. They run only in multi-tenant mode, where all of them run.
-- The 5 multi-tenant failures are older than this work. The same 5 fail at the base commit: `JobsTenantIsolationTest` (3) and
-  `SettingsTenantIsolationTest` (2). Their fixtures create users without a role, so the permission middleware answers 403.
+- Every failure is older than this work. On 2026-11-28 each one was reproduced on the base commit (its `backend/` extracted with `git archive` and run with the
+  same `vendor/` and the same test files):
+  - in both modes, `PolicyAndSoftwareLifecycleTest` (5: two extensionless-installer tests, the Notepad++ architecture test, the recurring power-schedule
+    preset, and scheduled-task quote escaping) and `PolicyJobRerunNormalizationTest` (2: quote escaping);
+  - in multi-tenant mode only, `JobsTenantIsolationTest` (3) and `SettingsTenantIsolationTest` (2). Their fixtures create users without a role, so the
+    permission middleware answers 403.
 - At the base commit, `php artisan test` gave 52 passed, 33 failed, 18 skipped. Nearly every failure was the same 403 from users created
   without a role. Eight existing test files now grant a role through `tests/Support/GrantsAdminRole.php`. This changes test fixtures
   only, not product code.
 
-### 5.3 Test files quarantined by the antivirus
+### 5.3 Test files the antivirus deleted
 
-While the suite was running, Norton Behavioral Protection reported `IDP.Generic` (a false positive) on `php.exe` and deleted three
-existing test files from the working tree:
+While the suite was running on 2026-11-27, Norton Behavioral Protection reported `IDP.Generic` on `php.exe` and deleted four backend test files from the
+working tree. They are PHPUnit tests from this repository, so the detection is taken to be a false positive. The fourth file was not noticed missing at the
+time, so it was neither committed nor counted. On 2026-11-28 all four were restored from Norton's quarantine, run again and committed:
 
-| File | Tests | Last known result |
+| File | Tests | Result on 2026-11-28 |
 |---|---|---|
-| `backend/tests/Feature/PolicyAndSoftwareLifecycleTest.php` | 15 | 10 passed, 5 failed. The same 5 fail at the base commit (with the role fixture applied): two extensionless-installer tests, the Notepad architecture test, the recurring power-schedule preset, and scheduled-task quote escaping |
-| `backend/tests/Feature/Web/PolicyJobRerunNormalizationTest.php` | 2 | 2 failed. The same failures (quote escaping) happen at the base commit |
-| `backend/tests/Feature/Web/EndpointIntelligencePagesTest.php` | 8 | 8 failed at the base commit (403: users created without a role). The role fixture was added, but the file was deleted before it could be run again |
+| `backend/tests/Feature/Protection/ProtectionCommandApiTest.php` (written during this work) | 30 | 30 passed in both modes. It covers `/api/v1/protection/commands`: bulk creation, `Idempotency-Key` replays, duplicates and skipped devices, the error envelope, the permission each action needs, approvals, listing, filtering and cancelling |
+| `backend/tests/Feature/Web/EndpointIntelligencePagesTest.php` | 8 | 8 passed in both modes. At the base commit, without the role fixture, all 8 failed with 403 (users created without a role) |
+| `backend/tests/Feature/PolicyAndSoftwareLifecycleTest.php` | 15 | 10 passed, 5 failed; the same 5 fail on the base commit (section 5.2) |
+| `backend/tests/Feature/Web/PolicyJobRerunNormalizationTest.php` | 2 | 2 failed; the same 2 fail on the base commit (section 5.2) |
 
-These 25 tests are not part of the numbers above. The deletions are not committed. Copies of the three files, including the role
-fixture, are kept in the git ref `refs/backup/dms-freeze-wip-20261127-1608`. To bring them back after excluding the folder in Norton,
-or after restoring the files from its quarantine:
+A correction to the earlier version of this section: the backup ref `refs/backup/dms-freeze-wip-20261127-1608` did not hold the role fixture for
+`EndpointIntelligencePagesTest.php` (it held the file unchanged); only the quarantined copy had it. The fixture was applied again: the six tests that only
+render pages act as super-admin, and the two tests that grant specific permissions (`autonomy.manage`; `assistant.use` and three `remediation.*` permissions)
+keep exactly those permissions, with the user row reloaded so that the guard sees `is_active`.
 
-```
-git checkout refs/backup/dms-freeze-wip-20261127-1608 -- backend/tests/Feature/PolicyAndSoftwareLifecycleTest.php backend/tests/Feature/Web/PolicyJobRerunNormalizationTest.php backend/tests/Feature/Web/EndpointIntelligencePagesTest.php
-```
+### 5.4 Asset build
+
+The dashboard's CSS comes from Tailwind, which scans the Blade views when the assets are built. On 2026-11-28 the build was run into a scratch folder
+(`vite build --outDir`), so `public/build` was not touched. It succeeded with the local `node_modules` (Vite 5.4.21; `package-lock.json` pins Vite 8.0.8,
+which `npm ci` installs; that was not run). The fresh CSS has 54 classes that the asset build in the working copy, made before the protection pages existed,
+lacks (among them table minimum widths, grid layouts and status colours of the new pages), and it lacks none that the old build had. Every colour utility
+named in a view or PHP class changed by this work is in it. So a manual installation must run `npm run build` after updating; the Docker deployment runs
+`npm ci && npm run build` itself. The pages were not looked at in a browser (section 6).
 
 ## 6. Not tested
 
@@ -143,7 +158,7 @@ git checkout refs/backup/dms-freeze-wip-20261127-1608 -- backend/tests/Feature/P
 |---|---|
 | UWF on a supported edition (Enterprise, Education, IoT Enterprise) | No such machine or VM was available. All UWF behaviour is tested against fakes and the read-only probe. The acceptance tests in `TEST_PLAN.md` (T-01 to T-15, X-01 and others) are still to be run on a disposable VM |
 | Native kernel driver | It is not built. Building, signing and loading it needs the WDK, a signing certificate and test VMs. Secure Boot and driver signature enforcement were not, and must not be, bypassed |
-| Dashboard pages in a browser | The pages and forms (43 web routes) are covered by HTTP-level feature tests only. The Tailwind build (`npm run build`) and visual layout were not checked |
+| Dashboard pages in a browser | The pages and forms (43 web routes) are covered by HTTP-level feature tests only. The asset build was checked (section 5.4); the visual layout was not |
 | Installers and deployment scripts | `freeze/installer/install-engine.ps1`, `uninstall-engine.ps1`, `agent/installer/windows-service-install.ps1` and the `deploy/` scripts were checked by reading, parsing or a stubbed `dotnet` only. None was run on a real machine |
 | CI | The new Windows job in `.github/workflows/ci-cd.yml` has not run, because nothing was pushed |
 | Performance | No measurements on protected hardware. `PERFORMANCE_BENCHMARKS.md` describes the method only |
@@ -159,6 +174,7 @@ freeze\storage-engine\build.cmd
 cd backend
 php artisan test
 DMS_STANDALONE_MODE=false php artisan test      (PowerShell: $env:DMS_STANDALONE_MODE='false'; php artisan test)
+npm run build                                   (replaces public/build; to only check it: node_modules/.bin/vite build --outDir <empty folder>)
 ```
 
 Run the opt-in real-machine probes (`DMS_FREEZE_VM_TESTS=1`) only on a machine you can spare, preferably a disposable VM. They are
