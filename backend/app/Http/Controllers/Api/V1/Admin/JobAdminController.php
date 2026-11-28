@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Exceptions\ProtectionException;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\DmsJob;
 use App\Models\JobRun;
 use App\Services\AuditLogger;
+use App\Services\Protection\ProtectionActionCatalog;
+use App\Services\Protection\ProtectionPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -15,7 +18,13 @@ class JobAdminController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(DmsJob::query()->latest('created_at')->paginate(25));
+        $jobs = DmsJob::query()->latest('created_at')->paginate(25);
+        // A protection job's console password hash is for the device only; it is never listed.
+        $jobs->getCollection()->each(function (DmsJob $job): void {
+            $job->payload = ProtectionPresenter::jobPayload($job->job_type, $job->payload);
+        });
+
+        return response()->json($jobs);
     }
 
     public function store(Request $request, AuditLogger $auditLogger): JsonResponse
@@ -27,6 +36,12 @@ class JobAdminController extends Controller
             'target_id' => ['required', 'string'],
             'priority' => ['nullable', 'integer'],
         ]);
+
+        // Workstation Protection jobs carry their own permissions, approvals and idempotency (command_id): they are
+        // created only through /api/v1/protection/commands, never through the generic job endpoint.
+        if (ProtectionActionCatalog::isProtectionJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('protection_job_type_reserved', 'Protection jobs must be created through /api/v1/protection/commands.', 403);
+        }
 
         if ((string) $payload['job_type'] === 'uninstall_agent') {
             $payload['payload'] = $payload['payload'] + [

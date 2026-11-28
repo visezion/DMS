@@ -11,10 +11,12 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsAdminRole;
 use Tests\TestCase;
 
 class KioskLockdownBundleTest extends TestCase
 {
+    use GrantsAdminRole;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -31,7 +33,7 @@ class KioskLockdownBundleTest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $this->actingAs($user);
+        $this->actingAs($this->grantSuperAdmin($user));
 
         $group = DeviceGroup::query()->create([
             'id' => (string) Str::uuid(),
@@ -106,7 +108,7 @@ class KioskLockdownBundleTest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $this->actingAs($user);
+        $this->actingAs($this->grantSuperAdmin($user));
 
         $group = DeviceGroup::query()->create([
             'id' => (string) Str::uuid(),
@@ -225,7 +227,7 @@ class KioskLockdownBundleTest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $this->actingAs($user);
+        $this->actingAs($this->grantSuperAdmin($user));
 
         $group = DeviceGroup::query()->create([
             'id' => (string) Str::uuid(),
@@ -310,7 +312,7 @@ class KioskLockdownBundleTest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $this->actingAs($user);
+        $this->actingAs($this->grantSuperAdmin($user));
 
         $cases = [
             [

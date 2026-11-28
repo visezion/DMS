@@ -6,10 +6,12 @@ use App\Models\Device;
 use App\Models\ThreatFinding;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\GrantsAdminRole;
 use Tests\TestCase;
 
 class EndpointIntelligenceHealthViewTest extends TestCase
 {
+    use GrantsAdminRole;
     use RefreshDatabase;
 
     public function test_device_health_view_shows_only_active_findings(): void
@@ -49,7 +51,7 @@ class EndpointIntelligenceHealthViewTest extends TestCase
             'last_seen_at' => now()->subDays(14),
         ]);
 
-        $this->actingAs($user)
+        $this->actingAs($this->grantSuperAdmin($user))
             ->get(route('admin.intelligence.health.device', $device->id))
             ->assertOk()
             ->assertSee('Disk encryption is disabled.')

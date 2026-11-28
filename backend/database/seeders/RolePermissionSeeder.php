@@ -58,6 +58,7 @@ class RolePermissionSeeder extends Seeder
             'remediation.read', 'remediation.plan', 'remediation.execute', 'remediation.approve',
             'autonomy.manage',
             'autonomous.read', 'autonomous.manage', 'autonomous.approve', 'autonomous.execute',
+            'protection.view', 'protection.operate', 'protection.manage', 'protection.recovery', 'protection.releases',
         ];
 
         foreach ($permissionSlugs as $slug) {

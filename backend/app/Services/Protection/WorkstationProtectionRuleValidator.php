@@ -1,0 +1,452 @@
+<?php
+
+namespace App\Services\Protection;
+
+/**
+ * Validates the `config` of a `workstation_protection` policy rule (contract section 3) and the
+ * identical object carried by `protection_configure` jobs.
+ *
+ * Validation is strict about types (no coercion) because the stored rule config is sent to agents as-is.
+ * `normalize()` additionally returns a cleaned copy (trimmed strings, upper-case drive letters,
+ * de-duplicated exclusions) for callers that want to store the canonical form.
+ */
+class WorkstationProtectionRuleValidator
+{
+    public const RULE_TYPE = 'workstation_protection';
+
+    public const PROVIDERS = ['auto', 'uwf', 'native'];
+    public const OVERLAY_TYPES = ['ram', 'disk'];
+    public const PRESETS = ['dms_agent_state', 'domain_trust', 'defender_definitions'];
+    public const INITIAL_MODES = ['frozen', 'thawed', 'thawed_locked', 'audit_only'];
+
+    private const ALLOWED_KEYS = [
+        'provider', 'volumes', 'overlay', 'file_exclusions', 'registry_exclusions', 'exclusion_presets',
+        'persistent_spaces', 'disable_fast_startup', 'initial_mode',
+    ];
+
+    private const MAX_EXCLUSIONS = 500;
+    private const OVERLAY_MIN_MB = 128;
+    private const OVERLAY_MAX_MB = 1048576;
+    private const THRESHOLD_MIN_MB = 64;
+
+    /**
+     * @return array{valid:bool,errors:list<array{path:string,code:string,message:string}>,config:array<string,mixed>}
+     */
+    public function validate(mixed $config): array
+    {
+        $errors = [];
+        $normalized = [];
+
+        if (! is_array($config) || ($config !== [] && array_is_list($config))) {
+            return [
+                'valid' => false,
+                'errors' => [['path' => 'config', 'code' => 'invalid_type', 'message' => 'Workstation protection config must be a JSON object.']],
+                'config' => [],
+            ];
+        }
+
+        foreach (array_keys($config) as $key) {
+            if (! in_array($key, self::ALLOWED_KEYS, true)) {
+                $errors[] = $this->error((string) $key, 'unknown_key', sprintf('Unknown workstation_protection setting "%s".', $key));
+            }
+        }
+
+        if (array_key_exists('provider', $config)) {
+            if (! is_string($config['provider']) || ! in_array($config['provider'], self::PROVIDERS, true)) {
+                $errors[] = $this->error('provider', 'invalid_value', 'provider must be one of: '.implode(', ', self::PROVIDERS).'.');
+            } else {
+                $normalized['provider'] = $config['provider'];
+            }
+        }
+
+        if (array_key_exists('volumes', $config)) {
+            $volumes = $this->volumes($config['volumes'], $errors);
+            if ($volumes !== null) {
+                $normalized['volumes'] = $volumes;
+            }
+        }
+
+        if (array_key_exists('overlay', $config)) {
+            $overlay = $this->overlay($config['overlay'], $errors);
+            if ($overlay !== null) {
+                $normalized['overlay'] = $overlay;
+            }
+        }
+
+        if (array_key_exists('file_exclusions', $config)) {
+            $list = $this->exclusions($config['file_exclusions'], 'file_exclusions', $errors, fn (string $v) => ExclusionPolicy::denyFileExclusion($v), fn (string $v) => ExclusionPolicy::canonicalFileKey($v));
+            if ($list !== null) {
+                $normalized['file_exclusions'] = $list;
+            }
+        }
+
+        if (array_key_exists('registry_exclusions', $config)) {
+            $list = $this->exclusions($config['registry_exclusions'], 'registry_exclusions', $errors, fn (string $v) => ExclusionPolicy::denyRegistryExclusion($v), fn (string $v) => ExclusionPolicy::canonicalRegistryKey($v));
+            if ($list !== null) {
+                $normalized['registry_exclusions'] = $list;
+            }
+        }
+
+        if (array_key_exists('exclusion_presets', $config)) {
+            $presets = $this->presets($config['exclusion_presets'], $errors);
+            if ($presets !== null) {
+                $normalized['exclusion_presets'] = $presets;
+            }
+        }
+
+        if (array_key_exists('persistent_spaces', $config)) {
+            $spaces = $this->persistentSpaces($config['persistent_spaces'], $errors);
+            if ($spaces !== null) {
+                $normalized['persistent_spaces'] = $spaces;
+            }
+        }
+
+        if (array_key_exists('disable_fast_startup', $config)) {
+            if (! is_bool($config['disable_fast_startup'])) {
+                $errors[] = $this->error('disable_fast_startup', 'invalid_type', 'disable_fast_startup must be true or false.');
+            } else {
+                $normalized['disable_fast_startup'] = $config['disable_fast_startup'];
+            }
+        }
+
+        if (array_key_exists('initial_mode', $config)) {
+            if (! is_string($config['initial_mode']) || ! in_array($config['initial_mode'], self::INITIAL_MODES, true)) {
+                $errors[] = $this->error('initial_mode', 'invalid_value', 'initial_mode must be one of: '.implode(', ', self::INITIAL_MODES).'.');
+            } else {
+                $normalized['initial_mode'] = $config['initial_mode'];
+            }
+        }
+
+        return ['valid' => $errors === [], 'errors' => $errors, 'config' => $errors === [] ? $normalized : []];
+    }
+
+    /**
+     * First error message, for callers that report a single string (the existing policy forms).
+     */
+    public function firstError(mixed $config): ?string
+    {
+        $result = $this->validate($config);
+        if ($result['valid']) {
+            return null;
+        }
+
+        $first = $result['errors'][0];
+
+        return sprintf('workstation_protection: %s (%s)', $first['message'], $first['path']);
+    }
+
+    /**
+     * @param  list<array{path:string,code:string,message:string}>  $errors
+     * @return list<array{volume:string,protect:bool}>|null
+     */
+    private function volumes(mixed $value, array &$errors): ?array
+    {
+        if (! is_array($value) || ! array_is_list($value) || $value === []) {
+            $errors[] = $this->error('volumes', 'invalid_type', 'volumes must be a non-empty list of {"volume":"C:","protect":true}.');
+
+            return null;
+        }
+
+        $volumes = [];
+        $seen = [];
+        $valid = true;
+        foreach ($value as $index => $entry) {
+            $path = "volumes.$index";
+            if (! is_array($entry) || ($entry !== [] && array_is_list($entry))) {
+                $errors[] = $this->error($path, 'invalid_type', 'Each volume must be an object.');
+                $valid = false;
+                continue;
+            }
+
+            $unknown = array_diff(array_keys($entry), ['volume', 'protect']);
+            if ($unknown !== []) {
+                $errors[] = $this->error($path, 'unknown_key', 'Unknown volume setting "'.implode('", "', $unknown).'".');
+                $valid = false;
+                continue;
+            }
+
+            $letter = $entry['volume'] ?? null;
+            if (! is_string($letter) || preg_match('/^[A-Za-z]:$/', trim($letter)) !== 1) {
+                $errors[] = $this->error("$path.volume", 'invalid_value', 'volume must be a drive letter such as "C:".');
+                $valid = false;
+                continue;
+            }
+            $letter = strtoupper(trim($letter));
+            if (isset($seen[$letter])) {
+                $errors[] = $this->error("$path.volume", 'duplicate', "Volume $letter is listed more than once.");
+                $valid = false;
+                continue;
+            }
+            $seen[$letter] = true;
+
+            $protect = $entry['protect'] ?? true;
+            if (! is_bool($protect)) {
+                $errors[] = $this->error("$path.protect", 'invalid_type', 'protect must be true or false.');
+                $valid = false;
+                continue;
+            }
+
+            $volumes[] = ['volume' => $letter, 'protect' => $protect];
+        }
+
+        return $valid ? $volumes : null;
+    }
+
+    /**
+     * @param  list<array{path:string,code:string,message:string}>  $errors
+     * @return array<string,mixed>|null
+     */
+    private function overlay(mixed $value, array &$errors): ?array
+    {
+        if (! is_array($value) || ($value !== [] && array_is_list($value))) {
+            $errors[] = $this->error('overlay', 'invalid_type', 'overlay must be an object.');
+
+            return null;
+        }
+
+        $unknown = array_diff(array_keys($value), ['type', 'max_size_mb', 'warning_threshold_mb', 'critical_threshold_mb']);
+        if ($unknown !== []) {
+            $errors[] = $this->error('overlay', 'unknown_key', 'Unknown overlay setting "'.implode('", "', $unknown).'".');
+
+            return null;
+        }
+
+        $overlay = [];
+        $ok = true;
+
+        if (array_key_exists('type', $value)) {
+            if (! is_string($value['type']) || ! in_array($value['type'], self::OVERLAY_TYPES, true)) {
+                $errors[] = $this->error('overlay.type', 'invalid_value', 'overlay.type must be "ram" or "disk".');
+                $ok = false;
+            } else {
+                $overlay['type'] = $value['type'];
+            }
+        }
+
+        $max = null;
+        if (array_key_exists('max_size_mb', $value)) {
+            if (! is_int($value['max_size_mb']) || $value['max_size_mb'] < self::OVERLAY_MIN_MB || $value['max_size_mb'] > self::OVERLAY_MAX_MB) {
+                $errors[] = $this->error('overlay.max_size_mb', 'out_of_range', sprintf('overlay.max_size_mb must be an integer between %d and %d.', self::OVERLAY_MIN_MB, self::OVERLAY_MAX_MB));
+                $ok = false;
+            } else {
+                $max = $overlay['max_size_mb'] = $value['max_size_mb'];
+            }
+        }
+
+        $warning = $critical = null;
+        foreach (['warning_threshold_mb', 'critical_threshold_mb'] as $key) {
+            if (! array_key_exists($key, $value)) {
+                continue;
+            }
+            if (! is_int($value[$key]) || $value[$key] < self::THRESHOLD_MIN_MB || $value[$key] > self::OVERLAY_MAX_MB) {
+                $errors[] = $this->error("overlay.$key", 'out_of_range', sprintf('overlay.%s must be an integer between %d and %d.', $key, self::THRESHOLD_MIN_MB, self::OVERLAY_MAX_MB));
+                $ok = false;
+                continue;
+            }
+            $overlay[$key] = $value[$key];
+            if ($key === 'warning_threshold_mb') {
+                $warning = $value[$key];
+            } else {
+                $critical = $value[$key];
+            }
+        }
+
+        if ($ok && $warning !== null && $critical !== null && $warning >= $critical) {
+            $errors[] = $this->error('overlay.warning_threshold_mb', 'invalid_order', 'warning_threshold_mb must be lower than critical_threshold_mb.');
+            $ok = false;
+        }
+        if ($ok && $max !== null) {
+            foreach (['warning_threshold_mb' => $warning, 'critical_threshold_mb' => $critical] as $key => $threshold) {
+                if ($threshold !== null && $threshold > $max) {
+                    $errors[] = $this->error("overlay.$key", 'invalid_order', "$key cannot exceed max_size_mb.");
+                    $ok = false;
+                }
+            }
+        }
+
+        return $ok ? $overlay : null;
+    }
+
+    /**
+     * @param  list<array{path:string,code:string,message:string}>  $errors
+     * @param  callable(string):?string  $deny
+     * @param  callable(string):string  $canonical
+     * @return list<string>|null
+     */
+    private function exclusions(mixed $value, string $field, array &$errors, callable $deny, callable $canonical): ?array
+    {
+        if (! is_array($value) || ($value !== [] && ! array_is_list($value))) {
+            $errors[] = $this->error($field, 'invalid_type', "$field must be a list of strings.");
+
+            return null;
+        }
+        if (count($value) > self::MAX_EXCLUSIONS) {
+            $errors[] = $this->error($field, 'too_many', sprintf('%s may contain at most %d entries.', $field, self::MAX_EXCLUSIONS));
+
+            return null;
+        }
+
+        $clean = [];
+        $seen = [];
+        $ok = true;
+        foreach ($value as $index => $entry) {
+            if (! is_string($entry) || trim($entry) === '' || strlen($entry) > 1024) {
+                $errors[] = $this->error("$field.$index", 'invalid_value', 'Each exclusion must be a non-empty string of at most 1024 characters.');
+                $ok = false;
+                continue;
+            }
+
+            $denied = $deny($entry);
+            if ($denied !== null) {
+                // `exclusion_denied` is the same code the engine returns for the same condition (contract section 6).
+                $errors[] = $this->error("$field.$index", 'exclusion_denied', $denied);
+                $ok = false;
+                continue;
+            }
+
+            $key = $canonical($entry);
+            if (isset($seen[$key])) {
+                continue; // silently de-duplicate
+            }
+            $seen[$key] = true;
+            $clean[] = trim($entry);
+        }
+
+        return $ok ? $clean : null;
+    }
+
+    /**
+     * @param  list<array{path:string,code:string,message:string}>  $errors
+     * @return list<string>|null
+     */
+    private function presets(mixed $value, array &$errors): ?array
+    {
+        if (! is_array($value) || ($value !== [] && ! array_is_list($value))) {
+            $errors[] = $this->error('exclusion_presets', 'invalid_type', 'exclusion_presets must be a list of preset names.');
+
+            return null;
+        }
+
+        $presets = [];
+        $ok = true;
+        foreach ($value as $index => $preset) {
+            if (! is_string($preset) || ! in_array($preset, self::PRESETS, true)) {
+                $errors[] = $this->error("exclusion_presets.$index", 'invalid_value', 'Unknown exclusion preset; allowed: '.implode(', ', self::PRESETS).'.');
+                $ok = false;
+                continue;
+            }
+            $presets[$preset] = $preset;
+        }
+
+        return $ok ? array_values($presets) : null;
+    }
+
+    /**
+     * @param  list<array{path:string,code:string,message:string}>  $errors
+     * @return list<array<string,mixed>>|null
+     */
+    private function persistentSpaces(mixed $value, array &$errors): ?array
+    {
+        if (! is_array($value) || ($value !== [] && ! array_is_list($value))) {
+            $errors[] = $this->error('persistent_spaces', 'invalid_type', 'persistent_spaces must be a list of objects.');
+
+            return null;
+        }
+        if (count($value) > 64) {
+            $errors[] = $this->error('persistent_spaces', 'too_many', 'persistent_spaces may contain at most 64 entries.');
+
+            return null;
+        }
+
+        $spaces = [];
+        $ids = [];
+        $letters = [];
+        $ok = true;
+        foreach ($value as $index => $space) {
+            $path = "persistent_spaces.$index";
+            if (! is_array($space) || ($space !== [] && array_is_list($space))) {
+                $errors[] = $this->error($path, 'invalid_type', 'Each persistent space must be an object.');
+                $ok = false;
+                continue;
+            }
+
+            $unknown = array_diff(array_keys($space), ['id', 'label', 'drive_letter', 'size_mb', 'hidden']);
+            if ($unknown !== []) {
+                $errors[] = $this->error($path, 'unknown_key', 'Unknown persistent space setting "'.implode('", "', $unknown).'".');
+                $ok = false;
+                continue;
+            }
+
+            $entry = [];
+
+            if (array_key_exists('id', $space)) {
+                if (! is_string($space['id']) || preg_match('/^[A-Za-z0-9_-]{1,64}$/', $space['id']) !== 1) {
+                    $errors[] = $this->error("$path.id", 'invalid_value', 'id may contain letters, digits, "_" and "-" (max 64).');
+                    $ok = false;
+                    continue;
+                }
+                if (isset($ids[$space['id']])) {
+                    $errors[] = $this->error("$path.id", 'duplicate', 'Duplicate persistent space id.');
+                    $ok = false;
+                    continue;
+                }
+                $ids[$space['id']] = true;
+                $entry['id'] = $space['id'];
+            }
+
+            $label = $space['label'] ?? null;
+            if (! is_string($label) || trim($label) === '' || mb_strlen($label) > 64) {
+                $errors[] = $this->error("$path.label", 'invalid_value', 'label is required (1-64 characters).');
+                $ok = false;
+                continue;
+            }
+            $entry['label'] = trim($label);
+
+            if (array_key_exists('drive_letter', $space)) {
+                $letter = $space['drive_letter'];
+                if (! is_string($letter) || preg_match('/^[A-Za-z]:?$/', $letter) !== 1) {
+                    $errors[] = $this->error("$path.drive_letter", 'invalid_value', 'drive_letter must be a single letter such as "P" or "P:".');
+                    $ok = false;
+                    continue;
+                }
+                $letter = strtoupper(substr($letter, 0, 1)).':';
+                if ($letter === 'C:' || isset($letters[$letter])) {
+                    $errors[] = $this->error("$path.drive_letter", $letter === 'C:' ? 'invalid_value' : 'duplicate', $letter === 'C:' ? 'C: cannot be used for a persistent space.' : "Drive letter $letter is used more than once.");
+                    $ok = false;
+                    continue;
+                }
+                $letters[$letter] = true;
+                $entry['drive_letter'] = $letter;
+            }
+
+            $size = $space['size_mb'] ?? null;
+            if (! is_int($size) || $size < 64 || $size > 4194304) {
+                $errors[] = $this->error("$path.size_mb", 'out_of_range', 'size_mb must be an integer between 64 and 4194304.');
+                $ok = false;
+                continue;
+            }
+            $entry['size_mb'] = $size;
+
+            if (array_key_exists('hidden', $space)) {
+                if (! is_bool($space['hidden'])) {
+                    $errors[] = $this->error("$path.hidden", 'invalid_type', 'hidden must be true or false.');
+                    $ok = false;
+                    continue;
+                }
+                $entry['hidden'] = $space['hidden'];
+            }
+
+            $spaces[] = $entry;
+        }
+
+        return $ok ? $spaces : null;
+    }
+
+    /**
+     * @return array{path:string,code:string,message:string}
+     */
+    private function error(string $path, string $code, string $message): array
+    {
+        return ['path' => $path, 'code' => $code, 'message' => $message];
+    }
+}

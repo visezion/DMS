@@ -15,10 +15,12 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsAdminRole;
 use Tests\TestCase;
 
 class EndDeviceLifecycleE2ETest extends TestCase
 {
+    use GrantsAdminRole;
     use RefreshDatabase;
 
     protected function setUp(): void
@@ -35,7 +37,7 @@ class EndDeviceLifecycleE2ETest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $this->actingAs($admin);
+        $this->actingAs($this->grantSuperAdmin($admin));
 
         $rawEnrollmentToken = Str::random(48);
         EnrollmentToken::query()->create([

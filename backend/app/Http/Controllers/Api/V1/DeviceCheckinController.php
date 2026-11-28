@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Common\DeviceIngestionAuthService;
 use App\Domain\Common\DeviceIntelligenceDispatchService;
+use App\Domain\Remediation\ProtectionJobGuard;
 use App\Http\Controllers\Controller;
 use App\Models\ComplianceResult;
 use App\Models\ControlPlaneSetting;
@@ -19,6 +20,9 @@ use App\Models\PolicyVersion;
 use App\Models\RemediationActionResult;
 use App\Services\AuditLogger;
 use App\Services\CommandEnvelopeSigner;
+use App\Services\Protection\ProtectionActionCatalog;
+use App\Services\Protection\ProtectionIngestionService;
+use App\Services\Protection\ProtectionJobLifecycle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +33,8 @@ class DeviceCheckinController extends Controller
     public function __construct(
         private readonly DeviceIntelligenceDispatchService $dispatchService,
         private readonly DeviceIngestionAuthService $ingestionAuth,
+        private readonly ProtectionIngestionService $protectionIngestion,
+        private readonly ProtectionJobLifecycle $protectionLifecycle,
     ) {
     }
 
@@ -82,13 +88,19 @@ class DeviceCheckinController extends Controller
             $device->id,
             $this->shouldBuildIntelligenceImmediately($device->id, $payload)
         );
+        $protectionAck = $this->ingestProtectionReport($device, $request, ProtectionIngestionService::CHANNEL_HEARTBEAT);
         $bootstrap = $this->bootstrapPayload($device);
 
-        return response()->json([
+        $response = [
             'ok' => true,
             'server_time' => now()->toIso8601String(),
             'bootstrap' => $bootstrap,
-        ]);
+        ];
+        if ($protectionAck !== null) {
+            $response['protection_ack'] = $protectionAck;
+        }
+
+        return response()->json($response);
     }
 
     public function checkin(Request $request, CommandEnvelopeSigner $signer): JsonResponse
@@ -143,17 +155,23 @@ class DeviceCheckinController extends Controller
             $this->shouldBuildIntelligenceImmediately($device->id, $payload)
         );
 
+        $protectionAck = $this->ingestProtectionReport($device, $request, ProtectionIngestionService::CHANNEL_CHECKIN);
         $killSwitch = $this->settingBool('jobs.kill_switch', false);
         $bootstrap = $this->bootstrapPayload($device);
         if ($killSwitch) {
-            return response()->json([
+            $paused = [
                 'server_time' => now()->toIso8601String(),
                 'commands' => [],
                 'bootstrap' => $bootstrap,
                 'control' => [
                     'jobs_paused' => true,
                 ],
-            ]);
+            ];
+            if ($protectionAck !== null) {
+                $paused['protection_ack'] = $protectionAck;
+            }
+
+            return response()->json($paused);
         }
 
         $runs = JobRun::query()
@@ -162,6 +180,10 @@ class DeviceCheckinController extends Controller
             ->where('job_runs.status', 'pending')
             ->where(function ($query) {
                 $query->whereNull('job_runs.next_retry_at')->orWhere('job_runs.next_retry_at', '<=', now());
+            })
+            // Jobs with an expiry (protection commands, maintenance windows) are never handed out after it passed.
+            ->where(function ($query) {
+                $query->whereNull('jobs.expires_at')->orWhere('jobs.expires_at', '>', now());
             })
             ->orderByDesc('jobs.priority')
             ->orderBy('job_runs.created_at')
@@ -226,14 +248,21 @@ class DeviceCheckinController extends Controller
                 ],
             ]);
 
+            $this->notifyProtectionDispatched($run, $job);
+
             return $signed;
         })->filter()->values();
 
-        return response()->json([
+        $response = [
             'server_time' => now()->toIso8601String(),
             'commands' => $commands,
             'bootstrap' => $bootstrap,
-        ]);
+        ];
+        if ($protectionAck !== null) {
+            $response['protection_ack'] = $protectionAck;
+        }
+
+        return response()->json($response);
     }
 
     public function policies(Request $request): JsonResponse
@@ -315,6 +344,8 @@ class DeviceCheckinController extends Controller
             'event_payload' => ['at' => now()->toIso8601String()],
         ]);
 
+        $this->notifyProtectionAcked($run);
+
         $auditLogger->log('job.ack', 'job_run', $run->id, null, $run->toArray(), null, $run->device_id);
 
         return response()->json(['ok' => true]);
@@ -354,6 +385,16 @@ class DeviceCheckinController extends Controller
             'idempotency_key' => $payload['idempotency_key'] ?? null,
             'checkin_id' => $payload['checkin_id'] ?? null,
         ];
+        $protectionAck = null;
+        if (is_array($resultPayload) && ($job === null || ProtectionActionCatalog::isProtectionJobType($job->job_type) || array_key_exists('protection', $resultPayload))) {
+            // Ingest the post-operation protection report and strip recovery key material before the result is stored or audited.
+            try {
+                [$resultPayload, $protectionAck] = $this->protectionLifecycle->ingestResultReport($device, $resultPayload, $this->isSignedDeviceRequest($request));
+            } catch (\Throwable $e) {
+                report($e);
+                $resultPayload = ProtectionJobLifecycle::redactResult($resultPayload);
+            }
+        }
         if (is_array($resultPayload)) {
             $resultPayload['_agent_result_meta'] = array_filter($resultEvidence, fn ($value) => $value !== null && $value !== []);
         }
@@ -366,12 +407,28 @@ class DeviceCheckinController extends Controller
             [$status, $resultPayload, $exitCode] = $this->normalizeApplyPolicyUwfCompatibilityResult($status, $resultPayload, $exitCode);
         }
         $lastError = is_array($resultPayload) ? (string) ($resultPayload['error'] ?? '') : '';
+        // A device whose protection state forbids a job (uninstall_agent / protection_engine_install on a protected device)
+        // answers with the shared error code `state_conflict` (contract sections 4 and 6).
+        $protectionRefusal = $status === 'failed'
+            && is_array($resultPayload)
+            && (
+                (is_string($resultPayload['error_code'] ?? null) && strtolower(trim($resultPayload['error_code'])) === 'state_conflict')
+                || strtolower(trim($lastError)) === 'state_conflict'
+            );
+        if ($lastError === '' && is_array($resultPayload) && ($protectionRefusal || ($job && ProtectionActionCatalog::isProtectionJobType($job->job_type)))) {
+            $lastError = (string) ($resultPayload['error_code'] ?? '');
+        }
         $attempt = ((int) ($run->attempt_count ?? 0)) + 1;
         $isTransient = strtoupper($lastError) === 'E_TRANSIENT';
 
         $maxRetries = max(0, (int) ($this->settingInt('jobs.max_retries', 3)));
         $baseBackoffSeconds = max(5, (int) ($this->settingInt('jobs.base_backoff_seconds', 30)));
         $retryable = $status === 'failed' && ($attempt <= $maxRetries || $isTransient);
+        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && ProtectionActionCatalog::disablesAutoRetry($job->job_type)))) {
+            // Re-running a freeze/thaw, restart or maintenance window automatically would repeat disruptive actions, and a
+            // state conflict does not resolve by waiting: an operator has to thaw the device first.
+            $retryable = false;
+        }
 
         $fallbackJobId = null;
         $isUnsupportedAgentUninstall = $job
@@ -466,6 +523,8 @@ class DeviceCheckinController extends Controller
             $this->syncJobStatus($job->id);
         }
 
+        $this->notifyProtectionCompleted($run, $job, $status, $exitCode, is_array($resultPayload) ? $resultPayload : null, $retryable);
+
         if ($device) {
             $this->dispatchIntelligenceBuild($device->id);
         }
@@ -488,13 +547,18 @@ class DeviceCheckinController extends Controller
             }
         }
 
-        return response()->json([
+        $response = [
             'ok' => true,
             'retry_scheduled' => $retryable,
             'next_retry_at' => $run->next_retry_at?->toIso8601String(),
             'device_deleted' => $deviceDeleted,
             'fallback_job_id' => $fallbackJobId,
-        ]);
+        ];
+        if ($protectionAck !== null) {
+            $response['protection_ack'] = $protectionAck;
+        }
+
+        return response()->json($response);
     }
 
     public function complianceReport(Request $request): JsonResponse
@@ -543,6 +607,23 @@ class DeviceCheckinController extends Controller
 
         if (! $actionResult) {
             return;
+        }
+
+        // The rollback hint is whatever the device reports, and every rollback path (API, console, autonomous response)
+        // later turns it into a job. A hint that names a protection control (protection/power/Wake-on-LAN/notify job
+        // types, protection policy rules, freeze tooling) is stored as "no rollback possible" instead, so none of those
+        // paths can be tricked into creating it.
+        $reportedHint = is_array($payload['rollback_hint'] ?? null) ? $payload['rollback_hint'] : null;
+        if ($reportedHint !== null && ($reportedHint['possible'] ?? false)) {
+            $hintJobType = (string) ($reportedHint['job_type'] ?? 'manual_review');
+            $hintViolation = ProtectionJobGuard::violation(
+                $hintJobType === 'manual_review' ? 'run_command' : $hintJobType,
+                is_array($reportedHint['payload'] ?? null) ? $reportedHint['payload'] : []
+            );
+            if ($hintViolation !== null) {
+                $reportedHint = ['possible' => false, 'blocked' => $hintViolation['code'], 'blocked_job_type' => mb_substr($hintJobType, 0, 64)];
+                $payload['rollback_hint'] = $reportedHint;
+            }
         }
 
         $evidence = is_array($actionResult->evidence) ? $actionResult->evidence : [];
@@ -1032,6 +1113,69 @@ class DeviceCheckinController extends Controller
         ]);
 
         return (string) $job->id;
+    }
+
+    private function notifyProtectionDispatched(JobRun $run, DmsJob $job): void
+    {
+        try {
+            $this->protectionLifecycle->dispatched($run, $job);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function notifyProtectionAcked(JobRun $run): void
+    {
+        try {
+            $this->protectionLifecycle->acked($run);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * @param  array<string,mixed>|null  $result
+     */
+    private function notifyProtectionCompleted(JobRun $run, ?DmsJob $job, string $status, ?int $exitCode, ?array $result, bool $retryScheduled): void
+    {
+        try {
+            $this->protectionLifecycle->completed($run, $job, $status, $exitCode, $result, $retryScheduled);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Ingests the optional `protection` object. It is read from the raw input (not the strict validator)
+     * so that a malformed report can never fail the check-in; problems are recorded as server events.
+     *
+     * @return array{recovery_key_id:?string,event_ids:list<string>}|null
+     */
+    private function ingestProtectionReport(Device $device, Request $request, string $channel): ?array
+    {
+        $report = $request->input('protection');
+        if ($report === null) {
+            return null;
+        }
+
+        try {
+            return $this->protectionIngestion->ingest($device, $report, $channel, $this->isSignedDeviceRequest($request));
+        } catch (\Throwable $e) {
+            report($e);
+
+            // Nothing was acknowledged, so the engine keeps its events and recovery key for the next attempt.
+            return ['recovery_key_id' => null, 'event_ids' => []];
+        }
+    }
+
+    /**
+     * True when VerifyDeviceRequest verified this request with the device's registered Ed25519 key.
+     */
+    private function isSignedDeviceRequest(Request $request): bool
+    {
+        $auth = $request->attributes->get('device_request_auth');
+
+        return is_array($auth) && ($auth['auth_mode'] ?? null) === 'signature';
     }
 
     private function settingInt(string $key, int $default): int

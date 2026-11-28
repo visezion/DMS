@@ -9,18 +9,21 @@ use App\Models\ConfidenceThreshold;
 use App\Models\ControlPlaneSetting;
 use App\Models\DmsJob;
 use App\Models\JobRun;
+use App\Models\ProtectionCommand;
 use App\Models\RemediationAction;
 use App\Models\RemediationActionResult;
 use App\Models\RemediationPlan;
 use App\Models\User;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 class RemediationPlannerService
 {
     public function __construct(
-        private readonly GuardrailService $guardrails
+        private readonly GuardrailService $guardrails,
+        private readonly ProtectionActionExecutor $protectionActions
     ) {
     }
 
@@ -130,7 +133,12 @@ class RemediationPlannerService
         $queuedCount = 0;
 
         foreach ($plan->actions as $action) {
-            if ($action->status !== 'pending') {
+            // A protection action that has not been handed to the protection module yet (no result row) and was only held
+            // back for the plan approval is looked at again once the plan is approved; every other non-pending action stays.
+            $awaitingPlanApproval = $action->status === 'pending_approval'
+                && ProtectionAiActions::isVetted((string) $action->action_type)
+                && ! RemediationActionResult::query()->where('action_id', $action->id)->exists();
+            if ($action->status !== 'pending' && ! $awaitingPlanApproval) {
                 continue;
             }
 
@@ -143,6 +151,15 @@ class RemediationPlannerService
                         ['runtime_decision' => $runtimeDecision]
                     ),
                 ]);
+                continue;
+            }
+
+            // Workstation Protection actions never become raw jobs here: they go to the protection module as AI-origin
+            // commands (and are gated again by the module).
+            if (ProtectionAiActions::isVetted((string) $action->action_type)) {
+                if ($this->executeProtectionAction($plan, $action, $actor, $runtimeDecision)) {
+                    $queuedCount++;
+                }
                 continue;
             }
 
@@ -163,6 +180,29 @@ class RemediationPlannerService
                     'guardrail_snapshot' => array_merge(
                         is_array($action->guardrail_snapshot) ? $action->guardrail_snapshot : [],
                         ['runtime_decision' => array_merge($runtimeDecision, ['reason' => 'Action has no executable job mapping.'])],
+                    ),
+                ]);
+                continue;
+            }
+
+            // Generic job creation must never reach protection controls (protection_* job types, power/notify/Wake-on-LAN
+            // jobs, protection policy rules, freeze tooling): see ProtectionJobGuard.
+            $violation = ProtectionJobGuard::violation(
+                (string) ($blueprint['job_type'] ?? 'run_command'),
+                is_array($blueprint['payload'] ?? null) ? $blueprint['payload'] : []
+            );
+            if ($violation !== null) {
+                Log::warning('Remediation planner refused to create a protection-reserved job.', [
+                    'plan_id' => $plan->id,
+                    'action_id' => $action->id,
+                    'action_type' => $action->action_type,
+                    'code' => $violation['code'],
+                ]);
+                $action->update([
+                    'status' => 'blocked',
+                    'guardrail_snapshot' => array_merge(
+                        is_array($action->guardrail_snapshot) ? $action->guardrail_snapshot : [],
+                        ['runtime_decision' => array_merge($runtimeDecision, ['allowed' => false, 'reason' => $violation['message'], 'code' => $violation['code']])],
                     ),
                 ]);
                 continue;
@@ -229,6 +269,68 @@ class RemediationPlannerService
         }
 
         return $plan->fresh(['actions']);
+    }
+
+    /**
+     * Runs one vetted protection action (ProtectionAiActions) through ProtectionCommandService with origin "ai".
+     *
+     * The plan's approval is a precondition: unlike other actions, which stay pending when they need approval, a protection
+     * action runs only after a human approved the plan (or, for an autonomous decision, approved the decision). The
+     * protection module then applies its own gate on top: the re-freeze stays `pending_approval` until a user with
+     * `protection.operate` decides it. Returns true when the action was handed over to the protection module (a command
+     * exists, queued or waiting for that approval), false when it stays pending or was blocked.
+     *
+     * @param  array<string,mixed>  $runtimeDecision
+     */
+    private function executeProtectionAction(RemediationPlan $plan, RemediationAction $action, ?User $actor, array $runtimeDecision): bool
+    {
+        $approvedByHuman = $plan->approved_at !== null
+            && ($plan->approved_by !== null || (bool) data_get($plan->summary, 'approval_override', false));
+
+        if ((bool) ($runtimeDecision['approval_required'] ?? true) && ! $approvedByHuman) {
+            $action->update(['status' => 'pending_approval']);
+
+            return false;
+        }
+
+        $outcome = $this->protectionActions->execute($action, $plan, $actor);
+        if ($outcome['status'] !== 'submitted' || ! $outcome['command'] instanceof ProtectionCommand) {
+            $action->update([
+                'status' => 'blocked',
+                'guardrail_snapshot' => array_merge(
+                    is_array($action->guardrail_snapshot) ? $action->guardrail_snapshot : [],
+                    ['runtime_decision' => array_merge($runtimeDecision, ['allowed' => false, 'reason' => (string) $outcome['reason'], 'code' => $outcome['code']])],
+                ),
+            ]);
+
+            return false;
+        }
+
+        $command = $outcome['command'];
+        $awaitingApproval = $command->status === ProtectionCommand::STATUS_PENDING_APPROVAL;
+        $status = $awaitingApproval ? 'pending_approval' : 'queued';
+        $action->update(['status' => $status]);
+
+        $result = RemediationActionResult::query()->firstOrNew(['action_id' => $action->id, 'attempt_no' => 1]);
+        $result->fill([
+            'tenant_id' => $plan->tenant_id,
+            'job_id' => $command->job_id,
+            'job_run_id' => $command->job_run_id,
+            'status' => $status,
+            'evidence' => [
+                'protection' => [
+                    'command_id' => $command->id,
+                    'batch_id' => $outcome['batch_id'],
+                    'approval_request_id' => $outcome['approval_id'],
+                    'protection_action' => $command->action,
+                    'origin' => $command->origin,
+                    'command_status' => $command->status,
+                ],
+            ],
+            'started_at' => $result->started_at ?? now(),
+        ])->save();
+
+        return true;
     }
 
     /**
@@ -401,6 +503,8 @@ class RemediationPlannerService
             ],
             'schedule_reboot' => $this->blueprintScheduleReboot($args),
             'force_password_reset', 'notify_admin', 'create_ticket', 'require_manual_investigation' => null,
+            // Protection actions are executed by ProtectionActionExecutor, never as a generic job.
+            ProtectionAiActions::REFRESH_STATUS, ProtectionAiActions::COLLECT_DIAGNOSTICS, ProtectionAiActions::REFREEZE => null,
             default => $this->blueprintRunCommand($args),
         };
     }

@@ -5,6 +5,7 @@ use App\Models\ApprovalRequest;
 use App\Services\CommandEnvelopeSigner;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -40,3 +41,11 @@ Artisan::command('dms:approvals:sweep', function () {
     $this->info('Expired approvals: '.$expired);
     $this->info('Pending approvals past SLA: '.$breached);
 })->purpose('Expire old approval requests and report SLA breaches')->everyFiveMinutes();
+
+// Workstation Protection: open/dispatch/end maintenance windows every minute, prune old events daily.
+Schedule::command('dms:protection:dispatch-maintenance')
+    ->everyMinute()
+    ->withoutOverlapping(10)
+    ->runInBackground();
+
+Schedule::command('dms:protection:prune-events')->dailyAt('03:15');

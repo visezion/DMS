@@ -12,4 +12,17 @@ return [
         'en' => 'English',
         'tr' => 'Turkce',
     ],
+
+    // Workstation Protection signals of the risk engine (App\Domain\Risk\RiskScoringService). Durations are minutes.
+    'protection_risk' => [
+        // A device expected to be protected that reports "unprotected"/"error" for at least this long is a finding.
+        'not_enforced_after_minutes' => (int) env('DMS_PROTECTION_RISK_NOT_ENFORCED_AFTER_MINUTES', 240),
+        // ... and a worse one after this long.
+        'not_enforced_escalate_after_minutes' => (int) env('DMS_PROTECTION_RISK_NOT_ENFORCED_ESCALATE_AFTER_MINUTES', 1440),
+        // A restart that has been required (protection not converged) for at least this long.
+        'restart_pending_after_minutes' => (int) env('DMS_PROTECTION_RISK_RESTART_PENDING_AFTER_MINUTES', 1440),
+        // Consecutive failed/timed-out maintenance runs within the look-back window that count as "repeated".
+        'maintenance_failures_threshold' => (int) env('DMS_PROTECTION_RISK_MAINTENANCE_FAILURES', 2),
+        'maintenance_failure_window_days' => (int) env('DMS_PROTECTION_RISK_MAINTENANCE_WINDOW_DAYS', 14),
+    ],
 ];

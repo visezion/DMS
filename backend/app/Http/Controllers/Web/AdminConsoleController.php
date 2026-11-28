@@ -768,7 +768,33 @@ class AdminConsoleController extends Controller
                 ->get(),
             'effective_policies' => $effectivePolicies,
             'device_packages' => $devicePackages,
+            'protection_card' => $this->workstationProtectionCard($device),
         ]);
+    }
+
+    /**
+     * Compact Workstation Protection summary for the device page: the same effective status the protection pages show
+     * (offline computed, never derived from the legacy uwf policy), or null for users without protection.view.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function workstationProtectionCard(Device $device): ?array
+    {
+        $user = auth()->user();
+        if (! $user instanceof User || ! $user->hasPermission('protection.view')) {
+            return null;
+        }
+
+        $row = app(\App\Services\Protection\Queries\ProtectionDeviceQuery::class)->builder()->where('devices.id', $device->id)->first();
+        if ($row === null) {
+            return null;
+        }
+
+        $card = \App\Services\Protection\ProtectionPresenter::deviceRow($row->getAttributes());
+        $pending = \App\Models\DeviceProtectionState::query()->where('device_id', $device->id)->value('pending');
+        $card['pending'] = is_array($pending) ? $pending : null;
+
+        return $card;
     }
 
     public function removeDevicePolicyAssignment(Request $request, string $deviceId, string $assignmentId, AuditLogger $auditLogger): RedirectResponse
@@ -2805,12 +2831,12 @@ class AdminConsoleController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
-            'rule_type' => ['required', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf'],
+            'rule_type' => ['required', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
             'rule_json' => ['required', 'json'],
             'description' => ['nullable', 'string', 'max:240'],
             'applies_to' => ['nullable', 'in:device,group,both'],
             'remove_mode' => ['nullable', 'in:auto,json,command'],
-            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf'],
+            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
             'remove_rule_json' => ['nullable', 'json'],
             'remove_command' => ['nullable', 'string', 'max:15000'],
         ]);
@@ -2905,12 +2931,12 @@ class AdminConsoleController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
-            'rule_type' => ['required', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf'],
+            'rule_type' => ['required', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
             'rule_json' => ['required', 'json'],
             'description' => ['nullable', 'string', 'max:240'],
             'applies_to' => ['nullable', 'in:device,group,both'],
             'remove_mode' => ['nullable', 'in:auto,json,command'],
-            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf'],
+            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
             'remove_rule_json' => ['nullable', 'json'],
             'remove_command' => ['nullable', 'string', 'max:15000'],
         ]);
@@ -3204,7 +3230,7 @@ class AdminConsoleController extends Controller
         $data = $request->validate([
             'version_number' => ['required', 'integer', 'min:1'],
             'apply_mode' => ['nullable', 'in:json,command'],
-            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf'],
+            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
             'rule_json' => ['nullable', 'json'],
             'apply_command' => ['nullable', 'string', 'max:15000'],
             'apply_run_as' => ['nullable', 'in:default,elevated,system'],
@@ -3227,7 +3253,7 @@ class AdminConsoleController extends Controller
             'apply_uwf_overlay_warning_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
             'apply_uwf_overlay_critical_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
             'remove_mode' => ['nullable', 'in:auto,json,command'],
-            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf'],
+            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
             'remove_rule_json' => ['nullable', 'json'],
             'remove_command' => ['nullable', 'string', 'max:15000'],
             'target_type' => ['nullable', 'in:device,group'],
@@ -3303,7 +3329,7 @@ class AdminConsoleController extends Controller
             'version_number' => ['required', 'integer', 'min:1'],
             'status' => ['required', 'in:draft,active,retired'],
             'apply_mode' => ['nullable', 'in:json,command'],
-            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf'],
+            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
             'rule_json' => ['nullable', 'json'],
             'apply_command' => ['nullable', 'string', 'max:15000'],
             'apply_run_as' => ['nullable', 'in:default,elevated,system'],
@@ -3326,7 +3352,7 @@ class AdminConsoleController extends Controller
             'apply_uwf_overlay_warning_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
             'apply_uwf_overlay_critical_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
             'remove_mode' => ['nullable', 'in:auto,json,command'],
-            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf'],
+            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
             'remove_rule_json' => ['nullable', 'json'],
             'remove_command' => ['nullable', 'string', 'max:15000'],
             'enforce' => ['nullable', 'boolean'],
@@ -4501,7 +4527,7 @@ POWERSHELL;
         }
 
         $profile = strtolower(trim((string) ($config['profile'] ?? '')));
-        if (! in_array($profile, ['lab_fast', 'deepfreeze_fast', 'school_fast'], true)) {
+        if (! $this->isRebootRestoreProfile($profile)) {
             return $config;
         }
 
@@ -5026,9 +5052,27 @@ POWERSHELL;
         return back()->with('status', 'Job queued.');
     }
 
+    /**
+     * Workstation Protection jobs carry their own permission, approval, expiry and command_id, so they are sent again from the
+     * protection pages and never cloned here with the old payload.
+     */
+    private function protectionRerunRefusal(DmsJob $source): ?RedirectResponse
+    {
+        if (! \App\Services\Protection\ProtectionActionCatalog::isProtectionJobType((string) $source->job_type)) {
+            return null;
+        }
+
+        return back()->withErrors(['job' => 'Workstation Protection jobs cannot be re-run here. Send the action again from Workstation Protection, where its permissions and approvals apply.']);
+    }
+
     public function rerunJob(Request $request, string $jobId, AuditLogger $auditLogger): RedirectResponse
     {
         $source = DmsJob::query()->findOrFail($jobId);
+        $refusal = $this->protectionRerunRefusal($source);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
         $cloned = $this->cloneJobWithRuns(
             $source,
             (string) $source->target_type,
@@ -5051,6 +5095,11 @@ POWERSHELL;
     {
         $run = JobRun::query()->findOrFail($runId);
         $source = DmsJob::query()->findOrFail((string) $run->job_id);
+        $refusal = $this->protectionRerunRefusal($source);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
         $device = Device::query()->findOrFail((string) $run->device_id);
 
         $cloned = $this->cloneJobWithRuns(
@@ -8923,6 +8972,7 @@ CMD);
             'baseline_profile' => $this->validateBaselineProfileRuleConfig($config),
             'reboot_restore_mode' => $this->validateRebootRestoreModeRuleConfig($config),
             'uwf' => $this->validateUwfRuleConfig($config),
+            'workstation_protection' => app(\App\Services\Protection\WorkstationProtectionRuleValidator::class)->firstError($config),
             default => 'Unsupported rule type.',
         };
     }
@@ -9053,12 +9103,30 @@ CMD);
         return null;
     }
 
+    /**
+     * Profiles of the reboot_restore_mode rule that this console shows and accepts for new rules.
+     */
+    private const REBOOT_RESTORE_PROFILES = ['lab_fast', 'full_restore_fast', 'school_fast'];
+
+    /**
+     * A retired profile name that older policies may still carry. It keeps working exactly like the neutral name it maps
+     * to, but it is never shown or offered.
+     */
+    private const REBOOT_RESTORE_PROFILE_ALIASES = ['deepfreeze_fast' => 'full_restore_fast'];
+
+    private function isRebootRestoreProfile(string $profile): bool
+    {
+        $profile = strtolower(trim($profile));
+
+        return in_array(self::REBOOT_RESTORE_PROFILE_ALIASES[$profile] ?? $profile, self::REBOOT_RESTORE_PROFILES, true);
+    }
+
     private function validateRebootRestoreModeRuleConfig(array $config): ?string
     {
         if (array_key_exists('profile', $config)) {
             $profile = strtolower(trim((string) $config['profile']));
-            if (! in_array($profile, ['lab_fast', 'deepfreeze_fast', 'school_fast'], true)) {
-                return 'Reboot restore mode "profile" must be one of: lab_fast, deepfreeze_fast, school_fast.';
+            if (! $this->isRebootRestoreProfile($profile)) {
+                return 'Reboot restore mode "profile" must be one of: '.implode(', ', self::REBOOT_RESTORE_PROFILES).'.';
             }
         }
         if (array_key_exists('enabled', $config) && ! is_bool($config['enabled'])) {
@@ -9145,7 +9213,7 @@ CMD);
             $hasActions = ! empty($manifest['cleanup_paths'] ?? [])
                 || ! empty($manifest['steps'] ?? [])
                 || ! empty($manifest['restore_steps'] ?? []);
-            $hasProfile = in_array(strtolower(trim((string) ($config['profile'] ?? ''))), ['lab_fast', 'deepfreeze_fast', 'school_fast'], true);
+            $hasProfile = $this->isRebootRestoreProfile((string) ($config['profile'] ?? ''));
             if (! $hasActions && ! $hasProfile) {
                 return 'Reboot restore mode requires at least one action in manifest (steps, restore_steps, or cleanup_paths).';
             }
@@ -9888,6 +9956,7 @@ CMD);
             ['key' => 'lab_firewall_strict', 'label' => 'Lab: Strict Firewall', 'name' => 'Student Lab - Strict Firewall Baseline', 'slug' => 'lab-firewall-strict-baseline', 'category' => 'education/network_security', 'rule_type' => 'firewall', 'rule_json' => ['enabled' => true, 'profiles' => ['domain', 'private', 'public']], 'remove_mode' => 'json', 'remove_rules' => [['type' => 'firewall', 'config' => ['enabled' => false], 'enforce' => true]], 'source' => 'default'],
             ['key' => 'lab_local_admin_restriction', 'label' => 'Lab: Restrict Local Admins', 'name' => 'Student Lab - Local Admin Restriction', 'slug' => 'lab-restrict-local-admins', 'category' => 'education/local_accounts', 'rule_type' => 'local_group', 'rule_json' => ['group' => 'Administrators', 'allowed_members' => ['Administrator', 'DOMAIN\\Lab-IT-Admins']], 'remove_mode' => 'json', 'remove_rules' => [['type' => 'local_group', 'config' => ['group' => 'Administrators', 'ensure' => 'absent', 'restore_previous' => true, 'strict_restore' => true], 'enforce' => true]], 'source' => 'default'],
             ['key' => 'lab_non_persistent_uwf_enable', 'label' => 'Lab Non-Persistent: Enable UWF', 'name' => 'Non-Persistent Lab - Enable UWF Protection', 'slug' => 'lab-non-persistent-enable-uwf', 'category' => 'education/non_persistent', 'rule_type' => 'uwf', 'rule_json' => ['ensure' => 'present', 'enable_feature' => true, 'enable_filter' => true, 'protect_volume' => true, 'volume' => 'C:', 'reboot_now' => true, 'reboot_if_pending' => true, 'max_reboot_attempts' => 2, 'reboot_cooldown_minutes' => 30, 'reboot_command' => 'shutdown.exe /r /t 30 /c "Enabling UWF protection"', 'file_exclusions' => ['C:\\ProgramData\\DMS\\State', 'C:\\ProgramData\\DMS\\Logs', 'C:\\ProgramData\\DMS\\Uwf'], 'registry_exclusions' => ['HKLM\\SOFTWARE\\DMS'], 'fail_on_unsupported_edition' => false], 'source' => 'default'],
+            ['key' => 'workstation_protection_baseline', 'label' => 'Workstation Protection: Freeze C:', 'name' => 'Workstation Protection Baseline', 'slug' => 'workstation-protection-baseline', 'category' => 'education/non_persistent', 'rule_type' => 'workstation_protection', 'rule_json' => ['provider' => 'auto', 'volumes' => [['volume' => 'C:', 'protect' => true]], 'overlay' => ['type' => 'disk', 'max_size_mb' => 4096, 'warning_threshold_mb' => 3072, 'critical_threshold_mb' => 3584], 'exclusion_presets' => ['dms_agent_state', 'domain_trust'], 'disable_fast_startup' => true, 'initial_mode' => 'frozen'], 'description' => 'Configures Workstation Protection (restore-on-restart) for C: with a disk overlay. Configuration only: it never changes the current freeze/thaw mode of an initialised engine.', 'applies_to' => 'both', 'source' => 'default'],
             ['key' => 'lab_non_persistent_profile_purge', 'label' => 'Lab Non-Persistent: Purge Profiles', 'name' => 'Non-Persistent Lab - Purge Non-Admin Profiles', 'slug' => 'lab-non-persistent-purge-profiles', 'category' => 'education/non_persistent', 'rule_type' => 'scheduled_task', 'rule_json' => ['task_name' => 'PurgeLabProfilesOnStartup', 'ensure' => 'present', 'schedule' => 'daily', 'time' => '00:15', 'command' => 'powershell.exe -NoProfile -Command "Get-CimInstance Win32_UserProfile | Where-Object { -not $_.Special -and -not $_.Loaded -and $_.LocalPath -notmatch \'Administrator|Public|Default\' } | ForEach-Object { Remove-CimInstance $_ -ErrorAction SilentlyContinue }"'], 'source' => 'default'],
             ['key' => 'lab_non_persistent_downloads_cleanup', 'label' => 'Lab Non-Persistent: Cleanup Downloads', 'name' => 'Non-Persistent Lab - Cleanup Downloads Folder', 'slug' => 'lab-non-persistent-clean-downloads', 'category' => 'education/non_persistent', 'rule_type' => 'scheduled_task', 'rule_json' => ['task_name' => 'CleanupStudentDownloads', 'ensure' => 'present', 'schedule' => 'daily', 'time' => '00:20', 'command' => 'powershell.exe -NoProfile -Command "Get-ChildItem C:\\Users\\*\\Downloads -Recurse -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue"'], 'source' => 'default'],
             ['key' => 'lab_non_persistent_block_removable', 'label' => 'Lab Non-Persistent: Block Removable Storage', 'name' => 'Non-Persistent Lab - Block Removable Storage', 'slug' => 'lab-non-persistent-block-removable', 'category' => 'education/non_persistent', 'rule_type' => 'registry', 'rule_json' => ['path' => 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\USBSTOR', 'name' => 'Start', 'type' => 'DWORD', 'value' => 4], 'source' => 'default'],

@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Device extends Model
 {
@@ -35,5 +36,20 @@ class Device extends Model
     public function autonomousDecisions(): HasMany
     {
         return $this->hasMany(AutonomousDecision::class, 'device_id');
+    }
+
+    public function protectionState(): HasOne
+    {
+        return $this->hasOne(DeviceProtectionState::class, 'device_id');
+    }
+
+    public function protectionEvents(): HasMany
+    {
+        return $this->hasMany(ProtectionEvent::class, 'device_id');
+    }
+
+    public function protectionCommands(): HasMany
+    {
+        return $this->hasMany(ProtectionCommand::class, 'device_id');
     }
 }
