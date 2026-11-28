@@ -282,6 +282,39 @@
             'Use the AI Assistant when you need a faster explanation of what the signals mean or which operational step to take next.',
         ];
 
+        $protectionPages = [
+            ['title' => 'Overview', 'path' => '/admin/protection', 'permission' => 'protection.view', 'meaning' => 'Counts of devices per protection status, installed engine versions, upcoming maintenance windows, the latest commands and events. Every enrolled device is counted in exactly one status.'],
+            ['title' => 'Protected Devices', 'path' => '/admin/protection/devices', 'permission' => 'protection.view (actions need the permission of the action)', 'meaning' => 'Filter and sort devices, select some (or everything matching a filter) and act: freeze or thaw, thaw for N restarts, maintenance, status refresh, diagnostics, restart, shutdown, log off, lock, notify, Wake-on-LAN, deploy or uninstall the engine, push the console password. Device Detail shows the full report, history and command log.'],
+            ['title' => 'Groups', 'path' => '/admin/protection/groups', 'permission' => 'protection.view (actions need the permission of the action)', 'meaning' => 'Protection status per device group, and the same actions for every member of a group.'],
+            ['title' => 'Policies', 'path' => '/admin/protection/policies', 'permission' => 'protection.view; pushing and validating need protection.manage', 'meaning' => 'Lists the policies whose versions carry a workstation_protection rule. Create, version and assign them on the existing Policies pages; push a version straight to devices from here, or check a configuration without saving it.'],
+            ['title' => 'Volume Management', 'path' => '/admin/protection/volumes', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Restore-on-restart per volume as last reported (now and at the next restart), with free space and overlay state. Turn it on or off for selected devices and adjust the overlay.'],
+            ['title' => 'Persistent Storage', 'path' => '/admin/protection/persistent-storage', 'permission' => 'protection.view; requests need protection.manage', 'meaning' => 'Persistent spaces devices report. The current engine build refuses any non-empty list of persistent spaces, so requesting one is refused by the device.'],
+            ['title' => 'Maintenance Schedules', 'path' => '/admin/protection/schedules', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Recurring maintenance windows (once, daily, weekly, monthly in a time zone), their run history, blackout periods such as exam weeks, and maintenance started by hand.'],
+            ['title' => 'Protection Events', 'path' => '/admin/protection/events', 'permission' => 'protection.view', 'meaning' => 'Events from device engines and from the server (status changes, restarts needed, overlay warnings), with filters and a daily trend.'],
+            ['title' => 'Recovery Management', 'path' => '/admin/protection/recovery', 'permission' => 'protection.view for coverage and approvals; codes, their audit and engine uninstall need protection.recovery', 'meaning' => 'Recovery code responses for people standing at a locked device (shown once), the inbox of approvals for engine uninstalls and emergency recovery, and the audit of issued codes.'],
+            ['title' => 'Engine & Driver Releases', 'path' => '/admin/protection/releases', 'permission' => 'protection.view; registering, activating, retiring, deleting and deploying need protection.releases', 'meaning' => 'Engine packages devices install from. There is no driver release: the native kernel driver is blocked.'],
+            ['title' => 'Reports & Analytics', 'path' => '/admin/protection/reports', 'permission' => 'protection.view', 'meaning' => 'Maintenance and command outcomes in a date range, fullest overlays, and the devices that need attention now.'],
+            ['title' => 'Protection Settings', 'path' => '/admin/protection/settings', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Offline threshold, command expiry, maintenance concurrency, approval rules, retention, the artifact base URL, and the local console password.'],
+        ];
+
+        $protectionPermissions = [
+            ['slug' => 'protection.view', 'grants' => 'Every Workstation Protection page, read-only.'],
+            ['slug' => 'protection.operate', 'grants' => 'Freeze, thaw, restart, shutdown, log off, lock, notify, status, diagnostics, cancel maintenance, Wake-on-LAN.'],
+            ['slug' => 'protection.manage', 'grants' => 'Protection policy pushes, volumes and overlay, schedules, blackout periods, maintenance, settings and the console password.'],
+            ['slug' => 'protection.recovery', 'grants' => 'Recovery code responses, emergency recovery, engine uninstall, and deciding those approvals.'],
+            ['slug' => 'protection.releases', 'grants' => 'Engine releases and deploying the engine.'],
+        ];
+
+        $protectionSafety = [
+            'Everything written to a protected volume is discarded at the next restart. Software, scripts and updates that must last belong in a maintenance window; Job Detail warns when a result says a change will be discarded.',
+            'Freeze now, thaw, maintenance, restart, shutdown, log off, engine uninstall and recovery all pass a review step that shows the exact number of devices. Maintenance and engine uninstall also need a reason.',
+            'Engine uninstall and emergency recovery codes need an approval from someone with protection.recovery. Until it is granted, no job exists and no code is released. Tick the Protection Settings option "The person who asks for an uninstall or an emergency recovery code cannot approve their own request" to forbid self-approval.',
+            'A device is shown as Protected only when its engine read back and confirmed protection in the current session. A device that has not checked in recently is Offline whatever it last reported, and a device that never reported is Unknown. The legacy UWF policy compliance is never used for this.',
+            'A recovery response is shown once, on the page that answers your request. It is not stored, not logged and not in any URL: do not refresh that page.',
+            'The console password is stored only as a salted PBKDF2 hash. Pushing it sends the hash; devices keep the hash they already received until a new one arrives.',
+            'The current engine build refuses thawed_locked, audit_only, locking users out during maintenance, and non-empty persistent spaces. The pages show these disabled or say so; no request for them succeeds.',
+        ];
+
         $intelligenceImportance = [
             'It reduces alert noise by turning raw telemetry into prioritized health, risk, and incident views.',
             'It shortens response time because operators can move from detection to action without leaving the DMS control plane.',
@@ -303,6 +336,7 @@
                 <a href="#quick-start" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Quick Start</a>
                 <a href="#project-capabilities" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Capabilities</a>
                 <a href="#endpoint-intelligence" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Intelligence Guide</a>
+                <a href="#workstation-protection" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Workstation Protection</a>
                 <a href="#ui-updates" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">UI Updates</a>
                 <a href="#feature-playbooks" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Feature Guide</a>
                 <a href="#admin-functions" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Admin Functions</a>
@@ -319,7 +353,21 @@
     <section id="ui-updates" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 doc-shell">
         <div class="flex items-center justify-between gap-3">
             <h3 class="font-semibold text-lg text-slate-900">UI Update Log</h3>
-            <span class="doc-kbd">Last update: 2026-04-14</span>
+            <span class="doc-kbd">Last update: 2026-11-28</span>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-workstation-protection">
+            <p class="font-medium text-slate-900">Workstation Protection (DMS Freeze) pages added.</p>
+            <p>- New "Workstation Protection" sidebar section (desktop and mobile) with twelve pages: Overview, Protected Devices, Groups, Policies, Volume Management, Persistent Storage, Maintenance Schedules, Protection Events, Recovery Management, Engine &amp; Driver Releases, Reports &amp; Analytics and Protection Settings. It appears for users with the protection.view permission.</p>
+            <p>- Device actions that change protection, restart or remove software ask for confirmation first: the review page shows the exact number of devices and takes a reason. Results show what was created, duplicated, skipped and which approvals are pending.</p>
+            <p>- Device Detail has a compact Workstation Protection card. Job Detail warns when a result says the change will be discarded at restart.</p>
+            <p>- The reboot_restore_mode profile list now shows full_restore_fast. The older name is still accepted so existing policies keep working.</p>
+            <p>- The engine-install form (Protected Devices, Deploy engine, and the review step of a release deployment) has a new checkbox, "Allow a rollback to an older release". Without it, devices that already run a newer engine are skipped; with it, the older release is installed on them. A retired release must be activated again before it can be deployed.</p>
+            <p>- Maintenance schedules and "Start maintenance now" no longer request a user lock. The current engine build refuses it, so the pages always send "no lock", and a schedule that asks for it fails when its window starts.</p>
+            <p>- The Jobs page and Job Detail no longer offer "Re-run" for Workstation Protection jobs, and the server refuses such a re-run. Send the action again from Workstation Protection so its permission and approval apply.</p>
+            <p>- Job Detail and the jobs API show the console password hash of a "Push console password" job as [redacted].</p>
+            <p>- Engine uninstall and emergency recovery pages now say whether you may approve your own request. That depends on the Protection Settings option that stops a requester approving their own request (off by default).</p>
+            <p>- The Recovery code panel on a protected device's page has "Forget stored key". Use it only when the server refused a device's new recovery key (event recovery_key_refused) because the device does not sign its requests. The next key the engine delivers is then stored.</p>
+            <p class="text-xs text-slate-500">Run php artisan migrate after updating, and keep the Laravel scheduler running (php artisan schedule:run every minute) for maintenance schedules.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2">
             <p class="font-medium text-slate-900">Enrollment reverted to browser-based PowerShell install flow.</p>
@@ -441,6 +489,82 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">The platform recommends actions such as isolate device or collect forensic data.</div>
                     <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">If policy requires approval, the action waits in Approvals. If allowed, it moves into Remediation execution with audit logging and rollback tracking.</div>
                 </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="workstation-protection" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-5 doc-shell">
+        <div class="flex items-center justify-between gap-3">
+            <div>
+                <h3 class="font-semibold text-lg text-slate-900">Workstation Protection (DMS Freeze)</h3>
+                <p class="mt-1 text-sm text-slate-600">
+                    Reboot-to-restore protection for lab and school PCs: protected volumes return to their baseline at every restart. This module shows the state devices report, sends commands to them and schedules the maintenance windows in which changes may last.
+                </p>
+            </div>
+            <span class="doc-kbd">/admin/protection/*</span>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+            <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
+                <p class="font-semibold text-slate-900">Before you use it</p>
+                <div class="mt-2 space-y-2">
+                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><strong>Run <code>php artisan migrate</code>.</strong> The module adds its own tables and the five protection permissions; roles with super-admin receive them.</div>
+                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><strong>Keep the scheduler running.</strong> Add a cron job (Linux) or Task Scheduler entry (Windows) that runs <code>php artisan schedule:run</code> every minute. Without it maintenance schedules never open a window, and a window that was missed is recorded as missed, never run late.</div>
+                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><strong>Set the artifact base URL</strong> (Protection Settings) to an address client PCs can reach. Engine and package downloads use it, and a link to localhost is refused.</div>
+                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><strong>Grant the permissions</strong> to the roles that need them (below). Pages and buttons hide what a user may not do.</div>
+                </div>
+            </div>
+            <div class="doc-example-box rounded-xl p-4">
+                <p class="text-xs uppercase tracking-[0.18em] text-slate-500">What is not available</p>
+                <div class="mt-2 space-y-2">
+                    <div class="rounded-lg border border-rose-200 bg-white px-3 py-2 text-sm text-slate-700"><strong>The kernel driver is blocked.</strong> It needs the Windows Driver Kit, a signing certificate and test machines, none of which exist in this environment. It is not built, signed or tested, so there is no driver release to manage: only engine releases.</div>
+                    <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">Without the driver, protection comes from the Windows Unified Write Filter, which exists in Windows Enterprise, Education and IoT Enterprise only. Pro and Home devices show as Unsupported.</div>
+                    <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">Nothing has been validated on a physical Windows machine yet. Treat first deployments as pilots on a few devices.</div>
+                </div>
+            </div>
+        </div>
+
+        <div>
+            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">The twelve pages</p>
+            <div class="mt-3 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
+                @foreach($protectionPages as $page)
+                    <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
+                        <div class="flex items-start justify-between gap-3">
+                            <p class="font-semibold text-slate-900">{{ $page['title'] }}</p>
+                            <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-mono text-slate-500">{{ $page['path'] }}</span>
+                        </div>
+                        <p class="mt-2">{{ $page['meaning'] }}</p>
+                        <p class="mt-2 text-xs text-slate-500">Needs: {{ $page['permission'] }}</p>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+
+        <div class="grid gap-4 lg:grid-cols-2">
+            <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
+                <p class="font-semibold text-slate-900">Permissions</p>
+                <div class="mt-2 space-y-2">
+                    @foreach($protectionPermissions as $permission)
+                        <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><code>{{ $permission['slug'] }}</code>: {{ $permission['grants'] }}</div>
+                    @endforeach
+                </div>
+            </div>
+            <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
+                <p class="font-semibold text-slate-900">Safe operation</p>
+                <div class="mt-2 space-y-2">
+                    @foreach($protectionSafety as $note)
+                        <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">{{ $note }}</div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
+            <p class="font-semibold text-slate-900">Example: update software on a protected lab</p>
+            <div class="mt-2 space-y-2">
+                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">1. Add the package version on Software Packages, then create a schedule on Maintenance Schedules (target: the lab group, task: install that version, a window outside lesson time).</div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">2. Optionally add a blackout period for exam weeks. At the window each device thaws, installs, and is frozen again; the engine re-freezes it at the deadline even if this server is unreachable.</div>
+                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">3. Follow the run on the schedule's history, and on Protection Events. A device that was offline simply starts when it checks in inside the window.</div>
             </div>
         </div>
     </section>

@@ -1,0 +1,119 @@
+# Changelog
+
+All notable changes to DMS Freeze are recorded in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The version number comes from `Directory.Build.props`.
+
+## [0.1.0] - Unreleased
+
+The foundation iteration, built on branch `feature/dms-freeze-foundation`. The code is written and covered by automated tests that use fakes. **Nothing has been validated on a protected
+Windows machine, in a VM or in a browser**, and the kernel driver is blocked. Results of the test runs are in `docs/TEST_RESULTS.md`. The list of limits is in `docs/KNOWN_LIMITATIONS.md`;
+read it before relying on any item below.
+
+### Added
+
+#### Engine, client SDK and console (`src/`)
+
+- Windows service `DmsFreeze` with a local API on the named pipe `\\.\pipe\dms-freeze-v1` (API version 1): `hello`, `get_status`, `set_mode`, `configure`, `begin_maintenance`, `update_maintenance`,
+  `end_maintenance`, `get_events`, `ack_events`, `ack_recovery_key`, `recovery_challenge`, `recovery_redeem`, `set_local_password`, `diagnostics`, `schedule_restart`, `cancel_restart`, `commit_file`,
+  `commit_registry` (`docs/api/LOCAL_ENGINE_API.md`).
+- Modes `frozen`, `thawed`, `thawed_restarts` (1 to 50), `maintenance` with an engine-owned deadline, and `emergency_recovery` (only through a redeemed recovery code). Effective state is derived from
+  provider read-back only.
+- UWF provider: exact edition allow-list, CIM as the primary path and `uwfmgr.exe` as the fallback, feature install through DISM, overlay, exclusions with a deny-list and presets
+  (`dms_agent_state`, `domain_trust`, `defender_definitions`), `PersistDomainSecretKey`, servicing mode (local API only), file and registry commit, UWF's safe restart, and a report of UWF's
+  first-enable side effects.
+- Native provider that detects the driver service only.
+- Two-slot state files, an append-only event store, idempotency by `command_id`, restart scheduling with a reboot-loop guard, and a check that the engine's own directories are excluded in the current
+  session (`state_not_durable`).
+- Offline recovery codes (HMAC-SHA256, single use, 24-hour challenge, lockout after five failures for 15 minutes), a local console password (PBKDF2-SHA256), and a read-only probe for devices
+  without the engine.
+- Client SDK `Dms.Freeze.Client` (`FreezeEngineClient`, `ProtectionReportCollector`, typed exceptions).
+- Console `dmsfreeze.exe`: `status`, `freeze`, `thaw`, `freeze-next`, `thaw-next`, `thaw-restarts`, `maintenance begin|end`, `restart`, `diagnostics`, `events`, `recovery challenge|redeem`,
+  `password set`, `hello`, `version`.
+- `installer/install-engine.ps1` and `installer/uninstall-engine.ps1` (the uninstaller refuses while the computer is protected), and `scripts/build-release.ps1`, which builds, tests and packages a
+  self-contained `win-x64` release with `SHA256SUMS`.
+
+#### Storage engine (`storage-engine/`)
+
+- A portable C17 reference implementation of the block-level copy-on-write design: lazy block map, slot allocator, RAM and disk overlay backends, A/B control block with a fail-safe default of FROZEN,
+  overlay exhaustion that never writes the baseline, and discard. Tests, an AddressSanitizer build, a `cl /kernel` compile check and a user-mode micro-benchmark run from `build.cmd`.
+- The kernel driver is **not** part of this release: it is blocked (`driver/README.md`, `docs/DRIVER_DESIGN.md`).
+
+#### DMS server module (`backend/`)
+
+- Data model: device protection state, protection events, protection commands, maintenance schedules, executions and blackout periods, engine releases, recovery operations; five permissions
+  (`protection.view`, `.operate`, `.manage`, `.recovery`, `.releases`).
+- REST API under `/api/v1/protection` (`docs/api/DMS_PROTECTION_API.md`), report ingestion from check-in, heartbeat and job results with `protection_ack`, display-status derivation, and engine release
+  management with server-computed SHA-256 and signed download links.
+- Commands with idempotency keys, superseding and expiry; approvals; recovery code responses; the local console password hash and its push; maintenance schedules with time zones and DST, blackout periods
+  and waves (`dms:protection:dispatch-maintenance` every minute, `dms:protection:prune-events` daily); the `workstation_protection` policy rule with strict validation.
+- Maintenance windows no longer request a user lock (`lock_users` defaults to false). Engine install and `POST /releases/{id}/deploy` accept `allow_downgrade` for a rollback.
+- Twelve dashboard pages under `/admin/protection`, a review step before disruptive actions, a card on Device Detail, a warning on Job Detail, and a section and update log in `/admin/docs`. The
+  engine-install form has the checkbox "Allow a rollback to an older release".
+- AI integration limited to three fixed actions: refresh status, collect diagnostics and re-freeze; protection facts for the assistant; protection signals in the risk engine.
+- `POST /api/v1/protection/devices/{deviceId}/recovery-key/forget` and "Forget stored key" in the Recovery code panel of the device page (`protection.recovery`, a reason of 5 to 500
+  characters, audited; allowed only after the device offered a different key that was refused): the next key the engine delivers is stored as a first key. New server events `recovery_key_refused` and `recovery_key_forgotten`.
+
+#### DMS agent (`agent/`)
+
+- Handlers for `protection_set_mode`, `protection_configure`, `protection_status`, `protection_diagnostics`, `protection_maintenance`, `protection_maintenance_cancel`, `protection_engine_install`,
+  `protection_engine_uninstall`, `protection_set_local_password`, `power_action`, `notify_users` and `wake_on_lan`; the maintenance orchestrator; a durable command journal; the `protection` report in
+  every check-in; the `workstation_protection` rule inside `apply_policy`; the `protection_notice` on software, `run_command` and `update_agent` results while the session is protected.
+- The neutral reboot-restore profile name `full_restore_fast`.
+
+#### Deploy, CI and documentation
+
+- `deploy/`: `FREEZE_DIR` (mounted read-only at `/var/www/freeze`) for the agent build; `-FreezeRoot` and `--freeze-root` in the agent build scripts; a Windows CI job `test-agent-and-engine`.
+- This documentation set: contract, API references, architecture, security and threat models, driver and storage-engine design, guides, test plan and results, parity matrix, roadmap, limitations and the
+  implementation status.
+
+### Changed
+
+- Check-in no longer hands out a job whose `expires_at` has passed.
+- A failed job result with `error_code: state_conflict` is not retried and gets no legacy uninstall fallback.
+- `uninstall_agent` is refused on a device that is protected in the current session, never deletes `C:\ProgramData\DMS\Freeze`, validates `install_dir` and `data_dir`, and removes named agent folders
+  instead of the whole data directory.
+- The agent package contains `Dms.Freeze.Client.dll` and `Dms.Freeze.Core.dll`, and the agent build needs the `freeze/` sources next to the `agent/` folder.
+- The generic approval endpoints refuse protection approvals; the generic job endpoint refuses protection job types (`protection_job_type_reserved`).
+- The `reboot_restore_mode` profile list shows `lab_fast`, `full_restore_fast` and `school_fast`. The retired name is still accepted as an alias.
+- The existing `uwf` policy rule is unchanged. Its compliance is never used to judge protection.
+- Existing backend test fixtures that created users without a role now grant a role (`backend/tests/Support/GrantsAdminRole.php`).
+- A recovery key that differs from the stored one is accepted only from a request signed with the device's key. In an unsigned request it is refused and not acknowledged (the engine
+  keeps offering it), and a critical event `recovery_key_refused` is recorded. Contract section 2.1 was amended (finding S-5).
+- The Jobs page and Job Detail show no Re-run button for a protection job, and the server refuses such a re-run: the action is sent again from Workstation Protection (S-1).
+- Pushing the same `workstation_protection` rule again to a protected device succeeds. `configure` plans the overlay first: an overlay type or size that already is what the next session
+  uses is not sent to the provider, and a different one is refused up front with `state_conflict`, before Fast Startup, exclusions or servicing are touched (S-7).
+- The review step, Recovery Management and the recovery response page say whether the requester may approve their own request (the Protection Settings option is off by default). The purpose
+  label is "Emergency recovery (needs approval)" and the API's 202 message for it says "This purpose needs an approval. ..." (S-6).
+- The general help of `dmsfreeze` says that every command that talks to the engine needs an elevated administrator prompt, and which commands ask for the console password (S-4).
+
+### Security
+
+- A device is `protected` only when the provider has read the state back and confirmed it for the current boot session. A failed read is `unknown` or `error`, never `unprotected` by default.
+- The pipe is open to SYSTEM and Administrators only, refuses remote clients, claims the pipe name first, limits frame sizes and times, and checks the caller's token on every request. A local console
+  password (or a recovery session) is needed for state-changing commands from an administrator.
+- Exclusions that would let system changes persist are refused (volume roots, `\Windows`, driver stores, autorun keys, hive files, `BOOTSTAT.DAT`, paging files). The domain secret is kept with
+  `PersistDomainSecretKey`, not an exclusion. The engine's own directories are excluded first and read back, and recovery codes are refused (without being used up) while they are not durable.
+- Recovery codes are single use, expire after 24 hours and lock after five failures. The server stores the recovery key encrypted, shows a response once, and records only the last three digits of a
+  challenge. Secrets never go to logs, audit entries, events or API lists. Job Detail and `GET /api/v1/admin/jobs` show the console password hash of a job as `[redacted]`; the device still
+  receives it in its signed job (`docs/IMPLEMENTATION_STATUS.md` S-2).
+- A forged unsigned check-in can no longer replace a device's stored recovery key (S-5). A device without a registered request-signing key can still deliver a first key, and report state,
+  without a signature (F-03).
+- The server's exclusion check removes trailing dots and spaces from a path segment and refuses alternate data streams and names that look like 8.3 short names (S-3).
+- Protection jobs are verified against the server's signature before they run, are refused under `DMS_SIGNATURE_BYPASS`, and a command signed for another device is refused (`E_WRONG_DEVICE`).
+  Repeats are stopped by `command_id` idempotency, also after an agent restart.
+- The agent withholds the engine's recovery key over plain `http` to another computer unless `DMS_ALLOW_INSECURE_RECOVERY_KEY=true`.
+- Engine install requires `sha256` and `size_bytes`, checks both before unpacking, unpacks into an owner-only folder under Program Files, and refuses a lower version without `allow_downgrade`. Engine
+  uninstall and `uninstall_agent` refuse while the device is protected.
+- Engine uninstall and emergency recovery codes always need an approval; the requester may approve their own request unless the Protection Settings option that forbids it is on. The AI can
+  propose only refresh status, collect diagnostics and a re-freeze, and the re-freeze needs a plan approval and a command approval. Protection job types, protection rules and freeze tooling
+  are refused on every generic job, rollback and autonomy path.
+- The maintenance deadline belongs to the engine: it returns the device to its prior mode for the next boot even if the agent or the server is gone. Restarts the agent starts wait at least 10 seconds,
+  and a `force` in a job's restart request is ignored.
+
+### Known limitations
+
+See [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md). The main ones: no validation on real hardware or in a VM, the kernel driver is blocked, the modes `thawed_locked` and `audit_only` and
+`lock_users` are refused, persistent spaces do not exist, a standalone engine cannot export its recovery secret, and a device without a registered request-signing key can still report state and
+deliver a first recovery key without a signature. The code findings S-1 to S-7 were fixed at integration (`docs/IMPLEMENTATION_STATUS.md`).

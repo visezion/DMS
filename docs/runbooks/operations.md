@@ -141,6 +141,82 @@ Rollout is complete when:
 4. Validate recovery on pilot subset.
 5. Toggle kill switch OFF and continue staged recovery.
 
+## Workstation Protection (DMS Freeze)
+Pages: **Workstation Protection** in the sidebar (`/admin/protection`). Permissions: `protection.view`, `.operate`, `.manage`, `.recovery`, `.releases`.
+
+### Set-up checks
+1. `php artisan migrate` has run (the module adds its tables and the five permissions; super-admin receives them). The deploy scripts run `php artisan migrate --force`.
+2. The Laravel scheduler runs: a cron job or Task Scheduler entry runs `php artisan schedule:run` every minute. Without it no maintenance window opens. Symptom: a schedule shows "overdue: is the scheduler running?" on Maintenance Schedules, and runs end as `window_missed`. The Docker stack has a `scheduler` container; the supervisor template `deploy/supervisor/dms-scheduler.conf` runs `php artisan schedule:work`.
+3. Protection Settings -> Artifact base URL is an address the client PCs can reach. A link that points at localhost is refused, and the engine install or package task fails with `public_base_url_unreachable`.
+4. Roles that operate the module hold the right slugs. Pages hide controls a user may not use; a forced request is refused with 403.
+5. The front-end assets were built for this release: `npm ci` and `npm run build` in `backend/`. `deploy/scripts/docker-deploy.sh` always builds them; `deploy/scripts/deploy.sh` builds only with `ENABLE_ASSET_BUILD=1` (the default is 0). Without a fresh build the Workstation Protection pages can be missing styles.
+6. `FREEZE_DIR` (Docker deployments) points at the `freeze/` sources on the host. Default `${APP_BASE}/repo/freeze`, mounted read-only at `/var/www/freeze`. The agent project references `freeze/src/Dms.Freeze.Client`, so the agent build (Agent Delivery) needs it, and `docker-deploy.sh` stops with "FREEZE_DIR does not exist on host" or "DMS Freeze client project file missing" when it is wrong. Outside Docker, pass `-FreezeRoot <path>` to `backend/scripts/build-agent.ps1` or `--freeze-root <path>` to `build-agent.sh` (the default is the `freeze` folder next to the `agent` folder).
+7. The agents on the devices are a protection-aware build: build and activate a new agent release in Agent Delivery, then push the update. An older agent sends no `protection` report and shows as Unknown.
+
+### Reading a status
+The status of a device comes only from what its engine reported: **Protected** only when the engine confirmed protection in the current session; **Offline** whenever the device has not checked in within the offline threshold (default 15 minutes), whatever it last reported; **Unknown** when it never reported. Legacy UWF policy compliance is never used.
+
+### Safe changes
+- Changes made to a protected device are discarded at restart. Install and update software inside a maintenance window (Maintenance Schedules, or "Start maintenance now"). Job Detail warns when a result says a change will be discarded.
+- Every action that thaws, restarts, shuts down, logs off, runs maintenance or removes the engine passes a review that shows the exact device count. Maintenance and engine uninstall need a reason.
+- Engine uninstall and emergency recovery always need an approval from a user with `protection.recovery`. Approvals sit in Recovery Management and expire after 24 hours. By default the requester can approve their own request: tick the Protection Settings option "The person who asks for an uninstall or an emergency recovery code cannot approve their own request" (`protection.approvals.require_distinct_approver`, off by default) to force a second person. The review step, Recovery Management and the recovery response page say which applies.
+- A protection job is never re-run from the Jobs page: Job Detail and the Jobs list show no Re-run button for one, and the server refuses the request. To repeat an action, start it again from Workstation Protection, where its permission and approval apply.
+- An engine cannot be installed or upgraded while the current session is protected (`state_conflict`): thaw the device, install, freeze it again (see "Engine upgrade and rollback").
+- When a maintenance deadline passes, the engine returns the device to its prior mode for the next boot and asks for a restart: by default it keeps asking while somebody is signed in, and starts a restart with a 120-second countdown once nobody is. The restart-loop guard can drop it. Restarts and shutdowns started by the agent wait at least 10 seconds.
+- A device runs one software job or maintenance task at a time. A second software job gets a transient failure and is retried.
+- Use a blackout period (exam weeks) to keep maintenance away from devices; it is checked when the window opens and again at dispatch.
+
+### Engine upgrade and rollback
+1. Engine & Driver Releases: "Register an engine release" with the zip from `freeze\scripts\build-release.ps1` (version, channel, platform `windows-x64`). The server computes the SHA-256 and the size. Activate it. Start with a pilot group.
+2. **Thaw first.** An engine install is refused with `state_conflict` while the device's current session is protected, because the installation would be discarded at the next restart. For each device: "Thaw now (restart now)", wait until it reports Unprotected, run "Deploy engine" (Protected Devices, or "Review deployment" on the release), then freeze it again. An upgrade inside a maintenance window is not offered.
+3. Devices already on that version are skipped (`already_current`) unless "Install even where the same version already runs" is ticked.
+4. **Rollback.** Deploy the older release and tick "Allow a rollback to an older release" (`allow_downgrade`). Without it devices on a newer engine are skipped with `downgrade_not_allowed`, and a device that receives the job anyway refuses it (`state_conflict`). A retired release cannot be deployed: activate it again first.
+5. Check the result on the batch page and the device page: `install_failed`, `download_failed`, `artifact_hash_mismatch` and `verification_failed` are listed in `freeze/docs/INSTALLATION_GUIDE.md` section 8. The data of the engine (identity, recovery key, local password, state) survives an upgrade.
+
+### Incident: a device has no recovery key
+Symptom: a recovery code request answers `recovery_key_unavailable`, or the "Installed without a key" tile on Recovery Management is above zero.
+1. Open the device page. A warning with code `internal_error` ("The recovery key was withheld because the DMS server address is not https") means the agent withheld the key: its server address is plain `http` to another computer.
+2. Fix the address: use `https` for the address the agents use. Only on a closed network that cannot use https, set `DMS_ALLOW_INSECURE_RECOVERY_KEY=true` as a system environment variable on the device and restart the DMS agent service. The engine keeps the key until the server acknowledges it, so the key arrives with the next check-in after the fix.
+3. A device that has not checked in since the engine was installed has not delivered its key yet: wait for its first report.
+4. `recovery_key_unreadable` means the stored key cannot be decrypted because the application key changed since it was stored. Restore the previous application key. Until then no code can be computed for those devices.
+5. If a device must be recovered before its key arrives, use R3 of `freeze/docs/RECOVERY_GUIDE.md` (local administrator).
+
+### Incident: the server refused a device's new recovery key
+Symptom: Protection Events shows a critical `recovery_key_refused` for a device (details: `key_id` of the refused key and `stored_key_id`), or the engine rejects a recovery code that the server computed.
+Meaning: the engine delivered a key that differs from the one the server stores, in a request that was not signed with the device's key. The server keeps the stored key, does not acknowledge the new one (the engine keeps offering it with each report), records the event once per refused key id and applies the rest of the report. A different key in a signed request replaces the stored one without any action (`recovery_key_rotated`, a warning).
+1. Find out why the key changed. Usual causes: the engine was reinstalled with its data removed (`uninstall-engine.ps1 -RemoveData`), or it could not unprotect its secret and made a new one (the engine event `recovery_secret_regenerated`). A forged check-in looks the same.
+2. Ask whoever works on the device whether the engine was reinstalled. If nobody did, do not forget the key: collect diagnostics, treat the device as suspect, and look in the Laravel log for the warning "Legacy unsigned device request accepted" (it names the device id and the source address).
+3. If the change is expected, open the device page, open "Forget stored key" in the Recovery code panel, give a reason (5 to 500 characters) and confirm. It needs `protection.recovery` and is audited (`protection.recovery_key.forgotten`, with the reason). The API call is `POST /api/v1/protection/devices/{deviceId}/recovery-key/forget`. The panel appears, and the server allows the action, only after a `recovery_key_refused` event (otherwise `409 no_refused_recovery_key`): the engine sends a key only until the server acknowledges it, so a key that the engine already delivered would not come back.
+4. Do it while the device is online. Its next report stores the key the engine is still offering, as a first key. Until then no code can be produced (`recovery_key_unavailable`). Check that the device page shows the new key id.
+5. Long term: make every agent sign its requests (the current agent does, with the key it registers at enrollment), then set `DMS_DEVICE_REQUEST_AUTH_MODE=required_for_all`.
+
+### Incident: a device reports `state_not_durable`
+Meaning: the device is protected in the current session, and one of the engine's own directories (`C:\ProgramData\DMS\Freeze\state`, `events`, `logs`, `secrets`) is not excluded from the write filter in this session. What the engine writes there would be discarded at the next restart. The device shows Error (a critical report error). The engine refuses recovery codes with `state_conflict` (the code is not used up), queues the missing exclusions for the next boot, and commits its state files through the write filter meanwhile. A maintenance window will not open on a protected device whose agent state folder is not excluded either.
+1. Cause: usually an engine installed, or a configuration changed, on a device that was already protected. Write-filter exclusions become effective only after a restart.
+2. Restart the device once (Protected Devices, "Restart"), then "Refresh status". The error clears at the first restart after the exclusions were queued.
+3. If it comes back, run "Collect diagnostics" and read the checks `state_durability` and `engine_exclusions` and the events `state_not_durable` and `engine_exclusions_queued`. Do not delete `C:\ProgramData\DMS\Freeze`.
+4. Do not hand out recovery codes for the device until the error is gone.
+
+### Incident: a device is locked out of its console
+1. Open the device in Protected Devices (or Recovery Management) and use the recovery code form. The person at the device reads the 9-digit challenge from the screen.
+2. The 10-digit response is shown once, on the answer page; it is not stored. Do not refresh it. If it is lost, ask for a new challenge.
+3. A device with no stored recovery key cannot get a code; the engine delivers its key with its first report after install.
+4. Audit: Recovery Management lists who asked, why, and the last three digits of the challenge. Codes and secrets are never stored or logged.
+5. If the engine rejects a code that the server computed and the engine was reinstalled recently, the server may still hold the old key: see "Incident: the server refused a device's new recovery key". Each rejected code counts as a failed attempt (five lock code entry for 15 minutes).
+
+### Incident: commands are not reaching devices
+- Delivery needs the device to check in (the agent polls about once a minute). An offline device receives the command when it returns, until the command expires (Protection Settings, default 60 minutes).
+- The kill switch (`jobs.kill_switch`) stops check-in from handing out commands and stops the maintenance scheduler from dispatching.
+- A newer mode or configuration command for the same device replaces an older one that was not delivered (`superseded`).
+- Command results and error codes are on the device page (Command history) and on the batch page.
+
+### Known limits
+- The native kernel driver is blocked (no Windows Driver Kit, no signing certificate, no test machines). Only engine releases exist. Devices are protected through the Windows Unified Write Filter, which needs Windows Enterprise, Education or IoT Enterprise.
+- The current engine build refuses `thawed_locked`, `audit_only`, locking users out during maintenance and non-empty persistent spaces; the pages show these disabled or say so.
+- Nothing has been validated on a physical Windows machine yet: start with a pilot group. The pages were never opened in a browser during development.
+- There is no tray application and no status display for standard users. A standalone engine cannot export its recovery secret.
+- Full list: `freeze/docs/KNOWN_LIMITATIONS.md`.
+
 ## Remote install note
 Standalone IP deployment scripts were removed from this project.
 

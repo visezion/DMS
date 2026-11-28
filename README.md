@@ -7,6 +7,7 @@ Centralized Windows Device Management System (agent-based).
 - [System Architecture](#system-architecture)
 - [Windows Agent Internal Architecture](#windows-agent-internal-architecture)
 - [Documentation](#documentation)
+- [DMS Freeze (workstation protection)](#dms-freeze-workstation-protection)
 - [Admin Console Overview (Current)](#admin-console-overview-current)
 - [Quick Start: Backend](#quick-start-backend)
 - [Quick Start: Agent](#quick-start-agent)
@@ -167,6 +168,17 @@ Centralized Windows Device Management System (agent-based).
 - Documentation update policy: [docs/DOCS_MAINTENANCE_POLICY.md](docs/DOCS_MAINTENANCE_POLICY.md)
 - Architecture: [docs/architecture/architecture.md](docs/architecture/architecture.md)
 - Operations runbook: [docs/runbooks/operations.md](docs/runbooks/operations.md)
+
+## DMS Freeze (workstation protection)
+
+DMS Freeze is reboot-to-restore protection for Windows workstations: changes made to a protected volume are discarded at restart. It has two parts in this repository:
+
+- the **DMS Freeze engine** in `freeze/` (a Windows service, a client SDK for the agent, and the console `dmsfreeze.exe`), which protects one machine and works without a DMS server;
+- the **Workstation Protection** module in `backend/` (pages under `/admin/protection`, REST API under `/api/v1/protection`) and `agent/` (protection jobs and report), which adds fleet control, maintenance schedules, approvals and audit.
+
+Status: the code is written and covered by automated tests that use fakes. Nothing has been validated on a protected Windows machine. The native kernel driver is blocked, and protection uses the Windows Unified Write Filter, which needs Windows Enterprise, Education or IoT Enterprise. The agent project references `freeze/src/Dms.Freeze.Client`, so build the agent from a checkout that contains both folders.
+
+Start with [freeze/README.md](freeze/README.md). The limits are in [freeze/docs/KNOWN_LIMITATIONS.md](freeze/docs/KNOWN_LIMITATIONS.md).
 
 ## Admin Console Overview (Current)
 

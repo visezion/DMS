@@ -2,7 +2,7 @@
 
 Complete functional inventory for the DMS workspace.
 
-Last updated: 2026-04-14
+Last updated: 2026-11-28
 
 ## Scope
 This guide covers:
@@ -11,6 +11,7 @@ This guide covers:
 - Console/Artisan functions
 - Backend operational scripts (`backend/scripts`)
 - Agent runtime functions and supported job handlers
+- Workstation Protection (DMS Freeze): dashboard pages, the `/api/v1/protection` API, artisan commands and the agent's protection jobs
 
 ## 0. Project Capabilities (What DMS Can Do)
 Use this section as a quick map of what the platform does and why it exists.
@@ -45,6 +46,9 @@ Use this section as a quick map of what the platform does and why it exists.
 - **Endpoint intelligence (optional)**
   - Meaning: Collect health/behavior telemetry and surface incidents, risk, and remediation queues.
   - Example: Review a new incident, approve remediation, and track the action history.
+- **Workstation Protection (DMS Freeze)**
+  - Meaning: Reboot-to-restore protection for Windows PCs. Protected volumes return to their baseline at every restart. DMS shows the state each device confirmed, sends freeze, thaw and maintenance commands, and schedules the maintenance windows in which changes may last.
+  - Example: Protect `Student Lab - Floor 2`, then install new software in a Friday-evening maintenance window.
 
 ## 1. Web/Admin Functions
 Source: `backend/routes/web.php`
@@ -138,13 +142,14 @@ Supported policy rule types in current controller validation:
 - `baseline_profile`
 - `reboot_restore_mode`
 - `uwf`
+- `workstation_protection` (configuration only: it never changes the freeze or thaw mode of a device that already has one; see 1.12)
 
 ### 1.8 Jobs and Operations
 - `GET /admin/jobs` -> list jobs
 - `GET /admin/jobs/{jobId}` -> job detail
 - `POST /admin/jobs` -> create/queue job
-- `POST /admin/jobs/{jobId}/rerun` -> rerun whole job
-- `POST /admin/job-runs/{runId}/rerun` -> rerun specific run
+- `POST /admin/jobs/{jobId}/rerun` -> rerun whole job (refused for Workstation Protection jobs)
+- `POST /admin/job-runs/{runId}/rerun` -> rerun specific run (refused for Workstation Protection jobs)
 - `POST /admin/jobs/store-clear` -> snapshot and clear job history
 - `POST /admin/ops/settings` -> update runtime controls
 - `POST /admin/ops/rotate-signing-key` -> rotate command signing key
@@ -166,6 +171,9 @@ Supported UI job types in current validation:
 - `update_agent`
 - `uninstall_agent`
 - `reconcile_software_inventory`
+
+Protection job types (`protection_*`, `power_action`, `notify_users`, `wake_on_lan`) are not in this list. They cannot be created here or through `POST /api/v1/admin/jobs` (`403 protection_job_type_reserved`):
+use Workstation Protection (1.12), so that permissions, approvals and audit apply. The Jobs page and Job Detail show no Re-run button for a protection job, and the two re-run routes above refuse it with the error "Workstation Protection jobs cannot be re-run here. Send the action again from Workstation Protection, where its permissions and approvals apply." (`freeze/docs/IMPLEMENTATION_STATUS.md`, finding S-1). Job Detail and `GET /api/v1/admin/jobs` show the console password hash in the payload of a `protection_set_local_password` job as `[redacted]` (finding S-2).
 
 ### 1.9 Agent Delivery
 - `GET /admin/agent` -> agent delivery page
@@ -224,6 +232,28 @@ Supported UI job types in current validation:
 - `GET /packages/files/{packageFileId}/download` -> signed package file download
 - `GET /packages/files/{packageFileId}/download-public` -> public package file download
 
+### 1.12 Workstation Protection (DMS Freeze)
+Source: `backend/routes/web.php` (`admin.protection.*`), `backend/app/Http/Controllers/Web/Protection/*`.
+Every route carries a `permission:protection.*` slug. Pages need `protection.view`; actions need the permission of the action
+(`protection.operate`, `.manage`, `.recovery`, `.releases`). The REST equivalent is documented in `freeze/docs/api/DMS_PROTECTION_API.md`.
+- `GET /admin/protection` -> overview: devices per protection status, engine versions, upcoming maintenance, latest commands and events
+- `GET /admin/protection/devices` -> protected devices list (status tabs, filters, sorting, bulk actions) (`protection.view`)
+- `GET /admin/protection/devices/{deviceId}` -> one device: report, volumes, overlay, errors, events, command history, recovery code form and "Forget stored key"
+- `POST /admin/protection/devices/{deviceId}/recovery-key/forget` -> forget the stored recovery key of a device, so that the next key its engine delivers is stored as a first key (`protection.recovery`, a reason of 5 to 500 characters, audited; offered and allowed only after a `recovery_key_refused` event, see `freeze/docs/RECOVERY_GUIDE.md` R9)
+- `GET /admin/protection/groups` and `GET /admin/protection/groups/{groupId}` -> status per group and actions on group members
+- `GET /admin/protection/policies` -> protection policies (`workstation_protection` rules); `POST /admin/protection/policies/validate` checks a configuration without saving (`protection.manage`)
+- `GET /admin/protection/volumes` -> restore-on-restart per volume (changes need `protection.manage`)
+- `GET /admin/protection/persistent-storage` -> persistent spaces (the current engine build refuses non-empty lists)
+- `GET /admin/protection/schedules` (tabs: schedules, history, blackouts, now) -> maintenance schedules; `GET .../schedules/create`, `POST .../schedules`, `GET|PUT|DELETE .../schedules/{id}`, `POST .../schedules/{id}/toggle`, `POST .../schedules/preview`, `POST|PUT|DELETE .../blackouts` (`protection.manage`)
+- `GET /admin/protection/events` -> protection events with filters and a daily trend
+- `GET /admin/protection/recovery` -> key coverage, approvals inbox, issued codes; `POST /admin/protection/recovery/response` -> recovery code response, shown once (`protection.recovery`, throttled; emergency recovery needs an approval, and the pages say whether the requester may approve their own request)
+- `GET /admin/protection/releases` -> engine releases (there is no driver release); `POST .../releases`, `PATCH|DELETE .../releases/{id}`, `POST .../releases/{id}/activate|retire` (`protection.releases`)
+- `GET /admin/protection/reports` -> maintenance and command outcomes, attention counts
+- `GET /admin/protection/settings` -> limits, thresholds and the console password; `POST .../settings`, `POST|DELETE .../settings/local-password` (`protection.manage`)
+- `POST /admin/protection/actions` -> start an action on selected devices (runs at once, or opens a review); `GET|POST /admin/protection/actions/review/{token}` -> review (device count, impact, reason) and confirm
+- `GET /admin/protection/batches/{batchId}` -> everything one request created; `POST .../commands/{id}/cancel`; `POST .../approvals/{id}/approve|reject`
+- Hooks into existing pages: a Workstation Protection card on Device Detail, and a "discarded at restart" warning on Job Detail.
+
 ## 2. API Functions (`/api/v1`)
 Source: `backend/routes/api.php`
 
@@ -280,6 +310,21 @@ Each endpoint is permission-gated with middleware such as:
 - `permission:jobs.write`
 - `permission:audit.read`
 
+### 2.4 Workstation Protection API (`/api/v1/protection`)
+Source: `backend/routes/api.php` (the `/protection` group), `backend/app/Http/Controllers/Api/V1/Protection/*`. Full reference with request and response shapes: `freeze/docs/api/DMS_PROTECTION_API.md`.
+Authentication is the Sanctum bearer token. Every route has a `permission:protection.*` slug (`view`, `operate`, `manage`, `recovery`, `releases`); `POST /commands` checks the permission of the action in the controller.
+Errors use `{message, code, errors?, details?}`.
+- Overview and reports: `GET /overview`, `GET /reports/summary`
+- Devices, groups, volumes: `GET /devices`, `GET /devices/{deviceId}`, `GET /groups`, `GET /groups/{groupId}/devices`, `GET /volumes`, `GET /volumes/totals`, `GET /persistent-spaces`
+- Events: `GET /events`, `GET /events/types`, `GET /events/trend`
+- Policies: `GET /policies`, `POST /policies/validate` (checks a `workstation_protection` configuration without saving)
+- Commands: `POST /commands` (one command per target device; actions `set_mode`, `configure`, `status`, `diagnostics`, `maintenance`, `maintenance_cancel`, `engine_install`, `engine_uninstall`, `set_local_password`, `power`, `notify`, `wake_on_lan`; the `Idempotency-Key` header is supported), `GET /commands`, `GET /commands/catalog`, `GET /commands/{commandId}`, `GET /command-batches/{batchId}`, `POST /commands/{commandId}/cancel`, `POST /approvals/{approvalId}/approve|reject`
+- Maintenance: `GET|POST /schedules`, `POST /schedules/preview`, `GET|PUT|PATCH|DELETE /schedules/{id}`, `GET /schedules/{id}/executions`, `GET /maintenance-executions`, `GET|POST /blackouts`, `PUT|PATCH|DELETE /blackouts/{id}`
+- Engine releases: `GET|POST /releases`, `PUT|PATCH|DELETE /releases/{id}`, `POST /releases/{id}/activate|retire|deploy` (deploy accepts `force` and `allow_downgrade`)
+- Recovery: `POST /recovery/response` (throttled; returns the 10-digit code once), `POST /devices/{deviceId}/recovery-key/forget` (forgets the stored recovery key so the next key the engine delivers is stored; body `reason`, 5 to 500 characters; `409 recovery_key_unavailable` when no key is stored, `409 no_refused_recovery_key` when the device has not offered a different key), `GET /recovery/operations`, `GET /recovery/coverage`
+- Settings: `GET|PUT|PATCH /settings`, `PUT|DELETE /settings/local-password`, `POST /settings/local-password/push`
+- Device side (public group, device authentication): `POST /api/v1/device/checkin` and `/heartbeat` accept an optional `protection` object and answer with `protection_ack` (a recovery key that differs from the stored one is stored and acknowledged only when the request is signed with the device's key; otherwise it is refused, not acknowledged, and recorded as `recovery_key_refused`); `POST /api/v1/device/job-result` accepts `result.protection` and also answers with `protection_ack`; `GET /api/v1/protection/engine-releases/{releaseId}/download` streams an engine package and needs a relative signed URL.
+
 ## 3. Console/Artisan Functions
 Source: `backend/routes/console.php`
 
@@ -291,6 +336,11 @@ Source: `backend/routes/console.php`
   - Rebuilds local AI training dataset JSONL from stored behavior logs.
 - `php artisan dms:approvals:sweep`
   - Expires pending approval requests that crossed `expires_at` and reports SLA breaches.
+- `php artisan dms:protection:dispatch-maintenance [--now=<ISO-8601>] [--skip-housekeeping]`
+  - Workstation Protection scheduler tick (every minute, without overlapping): opens due maintenance windows, dispatches them in concurrency-limited waves, ends finished windows, expires undelivered commands. Needs `php artisan schedule:run` to run every minute (or the Docker `scheduler` container, or the `dms-scheduler` supervisor program).
+  - `--now` evaluates as of another instant (diagnostics: it dispatches real jobs). `--skip-housekeeping` skips the expiry of undelivered commands. Prints counters (windows opened, missed and ended, skipped, dispatched, failed, timed out, commands expired). While the jobs kill switch is on nothing is dispatched.
+- `php artisan dms:protection:prune-events [--days=N]`
+  - Deletes protection events and finished maintenance runs older than the retention (`--days`, default the setting `protection.events.retention_days`, 365). Commands and audit logs are kept. Scheduled daily at 03:15.
 
 ## 4. Backend Script Functions
 Source folder: `backend/scripts`
@@ -348,6 +398,22 @@ Primary sources:
 - `restore_snapshot`
 - `update_agent`
 - `uninstall_agent`
+- Protection job types (5.3): `protection_set_mode`, `protection_configure`, `protection_status`, `protection_diagnostics`, `protection_maintenance`, `protection_maintenance_cancel`, `protection_engine_install`, `protection_engine_uninstall`, `protection_set_local_password`, `power_action`, `notify_users`, `wake_on_lan`
+
+### 5.3 Workstation Protection (agent)
+Source: `agent/src/Dms.Agent.Core/Protection/**`, `agent/src/Dms.Agent.Core/Jobs/Handlers/RebootRestoreProfiles.cs`. Contract: `freeze/docs/INTEGRATION_CONTRACT.md` section 4.
+The agent talks to the DMS Freeze engine (Windows service `DmsFreeze`) over the named pipe `\\.\pipe\dms-freeze-v1` with the client SDK `Dms.Freeze.Client`. The agent runs as SYSTEM, and the engine trusts SYSTEM by identity.
+- Protection job types: `protection_set_mode`, `protection_configure`, `protection_status`, `protection_diagnostics`; `protection_maintenance` (the maintenance orchestrator: preflight, notify, thaw, tasks, re-freeze, verify; its state is in `C:\ProgramData\DMS\Agent\state\maintenance`) and `protection_maintenance_cancel`; `protection_engine_install` and `protection_engine_uninstall`; `protection_set_local_password`; `power_action` (`restart`, `shutdown`, `logoff`, `lock`), `notify_users` and `wake_on_lan`. Maintenance tasks may be the software job types and `run_command`.
+- Protection report: every check-in carries the optional `protection` object (the engine's report, or a read-only probe when the engine is not installed or not running). The server answers with `protection_ack`, and only then does the agent tell the engine to stop sending the recovery key and the acknowledged events. The agent signs its device requests with the key it registered at enrollment. The server relies on that signature before it replaces a stored recovery key by a different one; when it refuses a key, `protection_ack` carries no key id and the engine keeps offering it. Results of protection jobs carry a `protection` report taken after the operation.
+- Idempotency: a repeated `command_id` returns the original outcome. The engine keeps its own replay cache; `power_action`, `notify_users`, `wake_on_lan`, `protection_engine_install` and `protection_engine_uninstall` also use a durable journal, `C:\ProgramData\DMS\Agent\state\commands\journal.json` (200 entries, two days).
+- Minimum restart delay: every restart or shutdown the agent starts waits at least 10 seconds, whatever `delay_seconds` or `restart_delay_seconds` says (`power_action` results report `requested_delay_seconds`). A `force` inside the `restart` object of a job payload is ignored.
+- `apply_policy` routes the `workstation_protection` rule to the engine's `configure`. It is configuration only: it never changes a requested mode and never restarts. It is refused, like every protection job, while `DMS_SIGNATURE_BYPASS` is on.
+- `protection_engine_install` needs `version`, `artifact_url`, `sha256` and `size_bytes`, and takes an optional `allow_downgrade`. The agent downloads the release package, checks size and SHA-256, unpacks it in `C:\Program Files\DMS Agent\engine-staging\<guid>` (restricted to SYSTEM and Administrators), runs `installer\install-engine.ps1` and checks the engine's handshake. It is refused with `state_conflict` while the current session is protected, and for a version lower than the installed one unless `allow_downgrade` is true.
+- `DMS_ALLOW_INSECURE_RECOVERY_KEY`: the engine's recovery key is withheld when the server address is plain `http` to another computer (the report carries `recovery_key: null` and a warning). Set it to `true` on the agent (a system environment variable; restart the agent service) to send the key anyway. Default: not set.
+- `uninstall_agent` refusals: `state_conflict` while any volume is protected in the current session, or when the engine is installed but its state cannot be read; `invalid_request` for an unsafe `install_dir` or `data_dir`. It never deletes `C:\ProgramData\DMS\Freeze`.
+- Software jobs, `run_command` and `update_agent` keep their behaviour. While the current session is protected and not in maintenance, their result carries `protection_notice` (`changes_discarded_on_restart`).
+- One software job or maintenance task runs at a time; another software job gets the transient failure `E_TRANSIENT` and the server retries it. A command signed for another device is refused with `E_WRONG_DEVICE` (not acknowledged, not executed).
+- The `reboot_restore_mode` profile `full_restore_fast` is the neutral name; the older name is still accepted.
 
 ## 6. Function Ownership Map
 - Web/UI controllers:
@@ -364,6 +430,12 @@ Primary sources:
 - Agent command execution:
   - `agent/src/Dms.Agent.Core/Jobs/JobProcessor.cs`
   - `agent/src/Dms.Agent.Core/Jobs/Handlers/Handlers.cs`
+- Workstation Protection:
+  - API controllers: `backend/app/Http/Controllers/Api/V1/Protection/*`; web controllers: `backend/app/Http/Controllers/Web/Protection/*`; views: `backend/resources/views/admin/protection/*`
+  - Services and scheduler: `backend/app/Services/Protection/**`, `backend/app/Console/Commands/*Protection*.php`
+  - AI actions and guard: `backend/app/Domain/Remediation/Protection*.php`, `backend/app/Domain/Common/DeviceProtectionFactsBuilder.php`
+  - Agent: `agent/src/Dms.Agent.Core/Protection/**`
+  - Engine, client SDK and console: `freeze/src/**` (see `freeze/README.md`)
 
 ## 7. Update Rule
 When adding or changing any route/job type/script, update this file in the same PR so the functional inventory stays accurate.
@@ -379,6 +451,22 @@ When adding or changing any route/job type/script, update this file in the same 
 - Approval hygiene utility:
   - `php artisan dms:approvals:sweep`
   - Expires stale pending approval requests and surfaces pending requests past SLA.
+
+### 8.1 Workstation Protection and AI
+Source: `backend/app/Domain/Remediation/ProtectionAiActions.php`, `ProtectionActionExecutor.php`, `ProtectionJobGuard.php`, `backend/app/Domain/Common/DeviceProtectionFactsBuilder.php`.
+The assistant, the remediation planner and the autonomous response engine can propose exactly three protection actions. Their parameters are fixed in code and never taken from AI output.
+
+| Action | What it sends to the device | Approvals |
+|---|---|---|
+| `protection_refresh_status` | `protection_status` (read-only report) | none beyond the plan step |
+| `protection_collect_diagnostics` | `protection_diagnostics` (preflight checks, events, log tail; read-only) | none beyond the plan step |
+| `protection_refreeze` | `protection_set_mode` frozen with restart `none` (frozen at the next restart; nothing is restarted) | An approved remediation plan, then a second approval of the command by a user with `protection.operate` |
+
+- Never available to the AI: thaw in any variant, power actions, Wake-on-LAN, notifications, maintenance, configuration, engine install or uninstall, the console password, recovery codes. `ProtectionJobGuard` refuses protection job types and UWF, engine, disk and driver tooling on every generic remediation, rollback and autonomy path (`403 protection_job_type_reserved`).
+- A re-freeze is proposed only for a device that is online, expected to be protected, reports `unprotected`, is not in maintenance or emergency recovery, and has no other open mode or maintenance command. The check is repeated when the plan is executed. The jobs kill switch blocks it.
+- The autonomous engine treats the re-freeze as approval-required whatever the policy mode says. The generic approval endpoints refuse protection approvals (`409`): decide them on the Workstation Protection pages or with `POST /api/v1/protection/approvals/{id}/approve|reject`.
+- The assistant receives read-only protection facts. It must not call a device protected unless its status is exactly `protected`; a device that never reported is described as unknown.
+- Risk signals (`RiskScoringService`): protection not enforced (expected protected, but unprotected or error for 240 minutes, higher after 1440), overlay critical or exhausted, `state_not_durable`, engine installed but unreachable, repeated maintenance failures, a restart pending for 1440 minutes. Thresholds: `DMS_PROTECTION_RISK_NOT_ENFORCED_AFTER_MINUTES` (240), `DMS_PROTECTION_RISK_NOT_ENFORCED_ESCALATE_AFTER_MINUTES` (1440), `DMS_PROTECTION_RISK_RESTART_PENDING_AFTER_MINUTES` (1440), `DMS_PROTECTION_RISK_MAINTENANCE_FAILURES` (2) and `DMS_PROTECTION_RISK_MAINTENANCE_WINDOW_DAYS` (14). The autonomous-response seeder maps each signal to the actions above.
 
 ## 9. How Core Modules Work (Examples)
 
@@ -444,3 +532,9 @@ When adding or changing any route/job type/script, update this file in the same 
 - Settings define global safety rails, Access Control limits who can change what, and Audit Logs record important actions.
 - Example:
   - Enable kill switch before maintenance, create a read-only helpdesk role, then verify later in Audit Logs who changed a policy.
+
+### 9.12 Workstation Protection
+- Use it to keep lab PCs in a known state: protected volumes return to their baseline at every restart. A device is shown as Protected only when its engine confirmed it.
+- Example:
+  - Deploy the engine to `Student Lab - Floor 2` (Protected Devices, Deploy engine), assign a `workstation_protection` policy, and restart the devices. Confirm they show Protected.
+  - Install new software through a maintenance schedule: each device thaws, installs and is frozen again. A software job pushed to a protected device outside a window reports success and the change is gone after the next restart.
