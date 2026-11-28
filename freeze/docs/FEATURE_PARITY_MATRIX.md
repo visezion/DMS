@@ -227,4 +227,4 @@ Cloud service is probably older than Enterprise 10.20 (inference).
 - ThawSpace count in Cloud, ThawSpace file-system choice in the guides, resizing.
 - Any Enterprise or Cloud API; Windows edition-level support (Home, Pro, LTSC); full-disk BitLocker.
 - Cloud tier mapping and prices; Cloud service version.
-- Every DMS Freeze row above: none has been checked on a protected Windows machine, in a VM or in a browser.
+- Every DMS Freeze row above: none has been checked on a protected Windows machine or in a VM. The console pages were looked at in one browser engine only (`TEST_RESULTS.md` section 5.5).

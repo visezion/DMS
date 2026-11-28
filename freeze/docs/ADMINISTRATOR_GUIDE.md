@@ -268,7 +268,7 @@ treat it as tamper-proof evidence until a verifier exists.
 
 ## 11. Known limits (summary)
 
-No validation on real devices, in a VM or in a browser yet; the native driver is not implemented and cannot be built here; UWF supports only Enterprise, Education and IoT Enterprise;
+No validation on real devices or in a VM yet, and the pages were looked at in one browser engine only; the native driver is not implemented and cannot be built here; UWF supports only Enterprise, Education and IoT Enterprise;
 Pro and Pro Education are unsupported by UWF; `thawed_locked`, `audit_only`, `lock_users` and persistent spaces are refused by this engine build; there is no tray application; firmware,
 boot sector, removable media and network shares are not protected; the pagefile, hibernation file and crash dumps are outside the UWF filter; upgrading a protected device means thaw, install,
 freeze. See `KNOWN_LIMITATIONS.md`.

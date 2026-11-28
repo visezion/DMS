@@ -318,7 +318,7 @@ are in [`TEST_RESULTS.md`](TEST_RESULTS.md). This section does not repeat them.
 | D2 | Storage-engine reference (`freeze/storage-engine`) | Implemented, user mode only | C tests run by `storage-engine/build.cmd` | Not a driver; no real storage stack |
 | D3 | Kernel driver (`freeze/driver`) | **Blocked. No code.** | none | No WDK, no signing certificate, no test VMs |
 | D4 | Backend data model and API | Implemented | `backend/tests/Unit/Protection`, `backend/tests/Feature/Protection` | Run on SQLite only; no real engine or agent |
-| D5 | Dashboard pages | Implemented | `backend/tests/Feature/Protection/Web` | Never opened in a browser |
+| D5 | Dashboard pages | Implemented | `backend/tests/Feature/Protection/Web` | Looked at in one browser engine only (headless Edge) |
 | D6 | AI integration | Implemented (three fixed actions) | `ProtectionAi*Test`, `ProtectionAssistantTest`, `ProtectionRiskSignalsTest`, `ProtectionWebRollbackGuardTest` | No live model run |
 | D7 | Agent integration | Implemented | `agent/src/Dms.Agent.Tests/Protection` | Open items 3 to 6 below |
 | D8 | Deploy and CI | Implemented | Read, parsed, run with a stubbed `dotnet` | Deploy scripts never run on a host; the new CI job has not run |
@@ -425,7 +425,7 @@ Not done or not verified:
 - The server-side exclusion check cannot resolve an 8.3 short name or see a junction: it refuses names that look like short names and leaves junctions to the
   engine (finding S-3). The engine is the enforcement point.
 - Findings S-1 to S-7 were fixed at integration (the section "Findings recorded during the documentation pass" below). Automated tests cover the fixes; none of
-  them was checked on a device or in a browser.
+  them was checked on a device, and S-1, S-2 and S-6 were seen in a browser (`TEST_RESULTS.md` section 5.5).
 
 ### D5. Dashboard pages
 
@@ -442,8 +442,14 @@ page say whether the requester may approve their own request, and the purpose is
 Tested by `backend/tests/Feature/Protection/Web` (HTTP-level feature tests: access and permissions, pages, actions and the review flow,
 configure, schedules, releases, recovery, settings, hooks, rollback guard).
 
-Not done or not verified: nobody has opened the pages in a browser. The Tailwind build (`npm run build`) and the visual layout were not
-checked, and that includes the buttons and texts added for findings S-1, S-5 and S-6. No driver release exists, so the releases page manages engine releases only.
+Looked at in a browser on 2026-11-28 (`TEST_RESULTS.md` section 5.5): every page, the review step, the recovery response page, the Device Detail card and
+Job Detail, in headless Microsoft Edge at desktop and phone widths, in an isolated copy with sample data. That found layout defects, all fixed: the pages grew
+wider than the window and squeezed the sidebar, "select all" in the device tables did nothing, the pager of long lists overlapped itself, long names ran off
+cards on phones, and text was unreadable in the dark theme. Device Detail now names the schedule of each maintenance run.
+
+Not done or not verified: Firefox and Safari, tablet widths, keyboard and screen-reader use, a deployment behind Apache, and submitting the forms (no command
+was created). "Forget stored key" (S-5) was not seen, because it appears only after a refused key. The layout fixes need a browser with CSS `:has()` and
+`contain: inline-size`. No driver release exists, so the releases page manages engine releases only.
 
 ### D6. AI integration
 
@@ -507,8 +513,8 @@ it and what is still open.
 
 ### Resolution of S-1 to S-7 at integration (checked against the code, 2026-11-28)
 
-"Resolved" means the code now does what the row says and an automated test covers it. It does not mean the behaviour was seen on a real device or in a
-browser: none of it was.
+"Resolved" means the code now does what the row says and an automated test covers it. It does not mean the behaviour was seen on a real device: none of
+it was. In a browser, the pages of S-1, S-2 and S-6 were seen later (`TEST_RESULTS.md` section 5.5).
 
 | ID | Status | Resolution | Tests | Still open |
 |---|---|---|---|---|
@@ -542,6 +548,11 @@ The deployment and security notes handed over at integration were checked again 
   recovery code can be produced for the device (`recovery_key_unavailable`) until the engine is reinstalled with its data removed, which makes a new key. A device
   that needs a signing key should be enrolled again before the engine is installed on it. The agent also enrolls again by itself when the server answers its
   check-in with 404 and an enrollment token is still configured (`ApiClient`), so deleting a device that runs the engine in DMS has the same effect.
+- **Multi-tenant test failures fixed.** The five tenant-isolation tests that failed in multi-tenant mode (`JobsTenantIsolationTest`, `SettingsTenantIsolationTest`)
+  created users without a role. In that mode a tenant user's roles are read through the tenant scope, so they now get a role in their own tenant with only the
+  permissions the test needs (`GrantsAdminRole::grantTenantPermissions`). What they check did not change.
+- **Dashboard looked at in a browser.** The pages were rendered in headless Microsoft Edge for the first time (`TEST_RESULTS.md` section 5.5). The layout
+  defects it found were fixed in the views (D5 above), and Device Detail now names the schedule of a maintenance run (`ProtectionDeviceQuery::detail`).
 - **Deployment notes confirmed.** Five new migrations need `php artisan migrate`. The maintenance dispatcher runs every minute from the Laravel scheduler. The
   Docker deployment (its `scheduler` service) and the supervisor configuration (`dms-scheduler`, `schedule:work`) already run the scheduler; a manual installation
   needs `php artisan schedule:run` every minute (or `schedule:work`). The Docker deployment runs `npm ci && npm run build`; a manual installation must run
@@ -591,13 +602,13 @@ hardware: none of it was.
 - [x] Add a neutral replacement for the profile name `deepfreeze_fast`, keeping the old value as an alias. The agent accepts `full_restore_fast` and the old name (`RebootRestoreProfiles`). The backend lists `lab_fast`, `full_restore_fast` and `school_fast` for new rules, still accepts the old name, and expands either into the same steps at dispatch. A stored policy keeps the name it was saved with.
 - [x] Record every deviation from the contract in this file (A-1 to A-11 below, and the resolutions above).
 - [x] Contract amended at integration: the acknowledgement of a recovery key that differs from the stored one (section 2.1), the minimum restart delay and the ignored `force` (section 4), `allow_downgrade` (section 4), `lock_users: false` in the example (4.1), the engine's restart at the maintenance deadline according to `on_deadline` (4.1), and `E_WRONG_DEVICE`, the withheld recovery key and the `lock_users` refusal (section 6).
-- [x] Repair the existing backend test fixtures that created users without a role (`backend/tests/Support/GrantsAdminRole.php`). Some older tenant-isolation tests still fail in multi-tenant mode; see `TEST_RESULTS.md` section 5.2.
+- [x] Repair the existing backend test fixtures that created users without a role (`backend/tests/Support/GrantsAdminRole.php`). The older tenant-isolation tests that still failed in multi-tenant mode got the same repair on 2026-11-28 (a role in the user's own tenant); see `TEST_RESULTS.md` section 5.2.
 - [x] Add a Windows CI job for the agent and the engine tests (written; it has not run).
 - [ ] Run T-01 to T-21 and X-01 to X-17 on a disposable Windows Enterprise or Education VM (`TEST_PLAN.md`). Not started.
 - [ ] Shared contract fixtures asserted by both the .NET and the PHP suites (the recovery vector is asserted separately on each side; the report JSON and the display-status table have no shared file).
 - [ ] CI job for the storage-engine C tests (needs MSVC).
 - [ ] A reviewer who did not write the code reads `SECURITY_MODEL.md` and `THREAT_MODEL.md` against the implementation. An independent review of the agent was done (A-9); there is none of the whole system yet.
-- [x] Fix findings S-1 to S-7 above. Done 2026-11-28; see the resolution table above. S-5 is resolved with a deviation from SR-03: a different recovery key needs a signed request, and an administrator can forget the stored key. The fixes were not checked on a device or in a browser.
+- [x] Fix findings S-1 to S-7 above. Done 2026-11-28; see the resolution table above. S-5 is resolved with a deviation from SR-03: a different recovery key needs a signed request, and an administrator can forget the stored key. The fixes were not checked on a device; S-1, S-2 and S-6 were seen in a browser.
 - [ ] Commit `freeze/` (it is untracked) and merge the branch.
 
 ---

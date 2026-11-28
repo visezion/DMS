@@ -8,7 +8,7 @@ The version number comes from `Directory.Build.props`.
 ## [0.1.0] - Unreleased
 
 The foundation iteration, built on branch `feature/dms-freeze-foundation`. The code is written and covered by automated tests that use fakes. **Nothing has been validated on a protected
-Windows machine, in a VM or in a browser**, and the kernel driver is blocked. Results of the test runs are in `docs/TEST_RESULTS.md`. The list of limits is in `docs/KNOWN_LIMITATIONS.md`;
+Windows machine or in a VM**, the dashboard was looked at in one browser engine only, and the kernel driver is blocked. Results of the test runs are in `docs/TEST_RESULTS.md`. The list of limits is in `docs/KNOWN_LIMITATIONS.md`;
 read it before relying on any item below.
 
 ### Added
@@ -87,6 +87,15 @@ read it before relying on any item below.
 - The review step, Recovery Management and the recovery response page say whether the requester may approve their own request (the Protection Settings option is off by default). The purpose
   label is "Emergency recovery (needs approval)" and the API's 202 message for it says "This purpose needs an approval. ..." (S-6).
 - The general help of `dmsfreeze` says that every command that talks to the engine needs an elevated administrator prompt, and which commands ask for the console password (S-4).
+- The dashboard was looked at in a browser (headless Edge, `docs/TEST_RESULTS.md` section 5.5) and these defects were fixed:
+  - The pages grew wider than the window and squeezed the sidebar. The tab strip and wide tables now scroll inside their own boxes.
+  - "Select all" in the device tables did nothing.
+  - The pager of long lists overlapped itself. The lists now use a pager of their own.
+  - On phones, long names ran off their cards and the recovery response ran past its box.
+  - The note field of a recovery approval pushed its buttons onto other lines.
+  - Buttons, labels and three panels were unreadable in the dark theme.
+  - Device Detail showed "Schedule" instead of the schedule's name for a scheduled maintenance run.
+  - On phones, Job Detail's heading overflowed for a long job type.
 
 ### Security
 

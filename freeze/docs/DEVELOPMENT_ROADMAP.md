@@ -13,7 +13,7 @@ kernel driver is blocked. What is built, tested and missing is in `IMPLEMENTATIO
 
 **Next:** close the Phase 1 exit criteria that need no lab (shared contract fixtures, a CI job for the C tests, the first run of the Windows CI job, an independent review
 of the whole system, committing `freeze/` and merging the branch). The code findings S-1 to S-7 were fixed at integration (`IMPLEMENTATION_STATUS.md`); none of the fixes was
-checked on a device or in a browser. Then start Phase 2, which needs a VM lab with Windows Enterprise or Education media. Phases 4 to 7 stay blocked until a WDK, a signing
+checked on a device. The dashboard was looked at in headless Edge, and its layout defects were fixed (`TEST_RESULTS.md` section 5.5). Then start Phase 2, which needs a VM lab with Windows Enterprise or Education media. Phases 4 to 7 stay blocked until a WDK, a signing
 certificate and test VMs exist.
 
 ## Phase overview
@@ -43,7 +43,7 @@ Deliverables, and where each stands on 2026-11-28:
 | `INTEGRATION_CONTRACT.md` v1 and `freeze/docs/api/` (local engine API, API documentation) | Done. The contract was amended at integration (minimum restart delay, `allow_downgrade`, `lock_users`, the restart at the maintenance deadline, the acknowledgement of a recovery key, new error notes) |
 | Engine core, service, client SDK and console (`freeze/src`), unit-tested with fakes | Done in code. Never run against a real UWF; the installer scripts were never executed |
 | Storage-engine C reference and tests (`freeze/storage-engine`) | Done (user mode only) |
-| Backend module: data model, API, permissions, audit, report ingestion, scheduling model, UI pages | Done in code. Run on SQLite only; the pages were never opened in a browser |
+| Backend module: data model, API, permissions, audit, report ingestion, scheduling model, UI pages | Done in code. Run on SQLite only; the pages were looked at in one browser engine (headless Edge) |
 | Agent integration: job handlers, report, maintenance orchestrator | Done in code. Open items 3 to 6 of `IMPLEMENTATION_STATUS.md` remain |
 | AI integration (three fixed, approval-gated actions; risk signals) | Done in code. No live model was run |
 | This documentation set, kept consistent with the contract | Done at integration. The guides were checked against the code, not against a real installation |

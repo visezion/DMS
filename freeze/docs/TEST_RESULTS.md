@@ -2,7 +2,8 @@
 
 These are the results of the final integration runs on branch `feature/dms-freeze-foundation` (base commit `8d2a571`), recorded on
 2026-11-27 and 2026-11-28. Every number here comes from a run on the machine described below. Nothing was run on UWF-capable
-hardware, in a virtual machine or in a browser. Section 6 lists what is not tested.
+hardware or in a virtual machine. The dashboard pages were looked at in one browser engine, in an isolated copy of the backend
+(section 5.5). Section 6 lists what is not tested.
 
 ## 1. Test machine
 
@@ -27,9 +28,10 @@ hardware, in a virtual machine or in a browser. Section 6 lists what is not test
 | Agent: build | `dotnet build agent/Dms.Agent.sln --no-incremental` | 0 warnings, 0 errors |
 | Agent: tests | `dotnet test agent/Dms.Agent.sln` | 679 passed, 0 failed, 0 skipped |
 | Agent: package | `dotnet publish` of `Dms.Agent.Service`, self-contained `win-x64` (the flags `backend/scripts/build-agent.ps1` uses) | `Dms.Freeze.Client.dll` and `Dms.Freeze.Core.dll` are in the output and in `Dms.Agent.Service.deps.json` |
-| Backend: standalone mode (the default) | `php artisan test` | 902 passed, 7 failed, 23 skipped (9357 assertions). The 7 failures are older than this work (section 5.2) |
-| Backend: multi-tenant mode | `DMS_STANDALONE_MODE=false php artisan test` | 920 passed, 12 failed, 0 skipped (9469 assertions). The 12 failures are older than this work (section 5.2) |
+| Backend: standalone mode (the default) | `php artisan test` | 913 passed, 7 failed, 23 skipped (9418 assertions). The 7 failures are older than this work (section 5.2) |
+| Backend: multi-tenant mode | `DMS_STANDALONE_MODE=false php artisan test` | 936 passed, 7 failed, 0 skipped (9543 assertions). The same 7 failures (section 5.2) |
 | Backend: asset build | `vite build` (what `npm run build` runs), into a scratch folder | Succeeds (section 5.4) |
+| Dashboard: browser check | Headless Microsoft Edge 158 (Chromium) on an isolated copy with sample data (section 5.5) | 104 captures at 1440x900 and 390x844: no console error, every page answered 200. The layout defects found were fixed |
 
 ## 3. Engine (`freeze/`)
 
@@ -107,20 +109,27 @@ The integration work also reported two checks that the coordinator did not repea
 
 | Mode | Protection tests (`tests/*/Protection/`) | Existing tests |
 |---|---|---|
-| Standalone (default) | 829: 824 passed, 5 skipped | 103: 78 passed, 7 failed, 18 skipped |
-| Multi-tenant (`DMS_STANDALONE_MODE=false`) | 829: 829 passed | 103: 91 passed, 12 failed |
+| Standalone (default) | 830: 825 passed, 5 skipped | 113: 88 passed, 7 failed, 18 skipped |
+| Multi-tenant (`DMS_STANDALONE_MODE=false`) | 830: 830 passed | 113: 106 passed, 7 failed |
 
-- These are the runs of 2026-11-28, after the four test files deleted by the antivirus were restored (section 5.3). The runs before that had 799 protection
-  tests and 78 existing tests.
+- These are the last runs of 2026-11-28: after the four test files deleted by the antivirus were restored (section 5.3), after the fix for F-18, the repair
+  of the tenant-isolation fixtures (`IMPLEMENTATION_STATUS.md`) and the dashboard fixes of the browser check (section 5.5), whose Device Detail test is one
+  of the 830 protection tests. The runs before the restore had 799 protection tests and 78 existing tests.
+- The 113 existing tests include the 10 of `tests/Feature/Api/DeviceRequestSigningTest.php`, added with the F-18 fix: a verified request renews an expiring
+  key, unsigned and badly signed requests do not, a device with monthly check-ins is still accepted after 18 months with `required_for_all`, an expired key
+  is refused or logged with the reason `signing_key_expired`, and the `dms:device-keys:renew` command. With the renewal call removed, the two renewal tests fail.
 - The protection numbers include the tests added with the fixes for findings S-1, S-2, S-3, S-5 and S-6 (`IMPLEMENTATION_STATUS.md`),
   among them signed and unsigned check-ins that carry a different recovery key, and the 30 tests of the restored `ProtectionCommandApiTest`.
 - The skipped tests in standalone mode are tenant-isolation tests. They run only in multi-tenant mode, where all of them run.
 - Every failure is older than this work. On 2026-11-28 each one was reproduced on the base commit (its `backend/` extracted with `git archive` and run with the
   same `vendor/` and the same test files):
   - in both modes, `PolicyAndSoftwareLifecycleTest` (5: two extensionless-installer tests, the Notepad++ architecture test, the recurring power-schedule
-    preset, and scheduled-task quote escaping) and `PolicyJobRerunNormalizationTest` (2: quote escaping);
-  - in multi-tenant mode only, `JobsTenantIsolationTest` (3) and `SettingsTenantIsolationTest` (2). Their fixtures create users without a role, so the
-    permission middleware answers 403.
+    preset, and scheduled-task quote escaping) and `PolicyJobRerunNormalizationTest` (2: quote escaping). They test behaviour that the product code does not
+    have, in software deployment, inventory, the policy catalog and scheduled tasks, which this work does not touch, so they were left. CI runs
+    `php artisan test` in standalone mode (`.env.example`), so its backend job fails on these seven until they are fixed;
+  - in multi-tenant mode only, `JobsTenantIsolationTest` (3) and `SettingsTenantIsolationTest` (2) failed because their fixtures created users without a
+    role, so the permission middleware answered 403. Since the fixture repair of 2026-11-28 (a role in the user's own tenant with only `jobs.read` and
+    `jobs.write`, `GrantsAdminRole::grantTenantPermissions`) they pass.
 - At the base commit, `php artisan test` gave 52 passed, 33 failed, 18 skipped. Nearly every failure was the same 403 from users created
   without a role. Eight existing test files now grant a role through `tests/Support/GrantsAdminRole.php`. This changes test fixtures
   only, not product code.
@@ -150,7 +159,66 @@ The dashboard's CSS comes from Tailwind, which scans the Blade views when the as
 which `npm ci` installs; that was not run). The fresh CSS has 54 classes that the asset build in the working copy, made before the protection pages existed,
 lacks (among them table minimum widths, grid layouts and status colours of the new pages), and it lacks none that the old build had. Every colour utility
 named in a view or PHP class changed by this work is in it. So a manual installation must run `npm run build` after updating; the Docker deployment runs
-`npm ci && npm run build` itself. The pages were not looked at in a browser (section 6).
+`npm ci && npm run build` itself. The pages were then looked at in a browser (section 5.5).
+
+### 5.5 Browser check
+
+On 2026-11-28 the dashboard was rendered in a browser for the first time. The run used an isolated copy, so the working copy's `.env`, database and
+`public/build` and the XAMPP installation were not touched:
+
+- the backend of the committed tree, extracted with `git archive` into a scratch folder, with copies of `vendor/` and `node_modules/`, its own `.env`
+  (an SQLite file, file sessions and cache, standalone mode), `migrate --seed` and a fresh `npm run build`;
+- sample data made through the app's own services: 30 devices whose check-in reports went through the protection ingestion (every display status, an
+  exhausted overlay, a device protected on C: only, an unsupported edition, one that never reported, a 49-character host name), commands in every status
+  including one waiting for approval, a running maintenance, schedules with run history, blackout periods, three engine releases, recovery operations and
+  five groups;
+- `php artisan serve` on 127.0.0.1, and headless Microsoft Edge 158 with a throwaway profile, driven over the DevTools protocol by a small Node script that
+  logged in through the login form. The scripts stayed in the scratch folder and are not part of the repository.
+
+Looked at: the twelve pages and their sub-pages (device, group, schedule and batch pages, the create and edit forms, a filter, a second page, an empty
+result), the review step of five disruptive actions on a whole group, the recovery response page and the app's confirmation dialogs, the Workstation
+Protection card on Device Detail, Job Detail of protection jobs, the protection section of `/admin/docs`, and the sidebar and the phone menu. Each at
+1440x900 and 390x844 in the light theme (104 captures), and part of them in the dark theme, with a computed contrast scan of 24 pages. Most desktop
+captures and a part of the phone captures were looked at as images; the other phone captures were checked by measurement (page width, the elements that
+stick out, tables inside their scrolling box, CSS classes missing from the build, console).
+
+Defects found and fixed:
+
+| # | Where | What was wrong | Fix |
+|---|---|---|---|
+| 1 | Every protection page | The page grew to 2236 px in a 1440 px window (2034 px on a 390 px phone) and squeezed the sidebar. The tab strip and wide tables set the minimum width of the layout's `<main>`, so they never scrolled inside their own boxes | `contain: inline-size` on the page and `min-width: 0` on `<main>` for protection pages (`partials/theme.blade.php`) |
+| 2 | Protected Devices, group page | "Select all" did nothing: its script ran before the table existed | The box is looked up when it is used (`partials/action-bar.blade.php`) |
+| 3 | Every paginated list | The default pager's responsive classes are not in the Tailwind build (its view is in `vendor/`), so the phone and the desktop pager showed at once and overlapped | A pager of its own on the 14 lists (`partials/pagination.blade.php`) |
+| 4 | Device Detail, Reports (phone) | A table in a one-column grid stretched the column to 586 to 730 px | `min-width: 0` on grid items |
+| 5 | Policies, Device Detail, long titles (phone) | A long group name, policy target, schedule name or host name ran off its card or pushed the menu buttons off the screen | Badges that hold a typed name wrap; the phone top bar truncates the title |
+| 6 | Recovery approvals, batch page | The note field took the whole row and pushed Approve and Reject onto other lines | The field keeps its width class |
+| 7 | Recovery response (phone) | The 10-digit code ran past its box at 390 and 320 px | The digits follow the screen width, up to their desktop size |
+| 8 | Dark theme | Unreadable: secondary buttons (contrast 1.65:1), labels (2.3:1), hints and column heads (3.6:1), the active-release panel and two maintenance panels (about 1:1), the Protected badge on Device Detail (2.7:1) | Dark-theme rules with the app's theme colours |
+| 9 | Device Detail, maintenance runs | The Schedule column said "Schedule" instead of the schedule's name | `ProtectionDeviceQuery::detail` looks the names up, as the schedule pages do (test `test_the_detail_page_names_the_schedule_of_each_maintenance_run`) |
+| 10 | Job Detail (phone) | A long job type such as `protection_set_local_password` made the page 455 px wide | The heading breaks inside the name |
+
+Fixes 1 to 8 were confirmed by capturing the pages again: every protection page is then exactly as wide as the window (1425 of 1425 px and 390 of 390 px).
+Fix 10 was confirmed with the same flex layout in headless Edge (in a 350 px box, 359 px wide without the change and 350 px with it). Fix 9 is covered by
+its test.
+
+The fixes for findings S-1, S-2 and S-6 (`IMPLEMENTATION_STATUS.md`) were seen on the pages: Job Detail of a protection job has no Re-run button and shows the
+console password hash as `[redacted]`, and the engine-uninstall review step says that an approval is always needed and that the settings let the requester
+approve their own request. "Forget stored key" (S-5) was not seen, because it appears only after a refused key.
+
+Seen and left:
+
+- `/admin/docs` is 462 px wide on a phone because of sections outside Workstation Protection. The protection section fits.
+- The causes in the shared admin layout: `<main>` and the phone top bar need `min-w-0`, and Tailwind does not scan the vendor pagination views. Fixing them
+  there would change every admin page, so the protection pages work around them (fixes 1, 3 and 5).
+- Cosmetic: the "Delivery options" and "More filters" disclosures look like plain labels; the axis labels of the 30-day chart wrap; across the app the brand's
+  sky text on pale sky reaches only about 2.4 to 2.8:1 and white on amber-600 buttons 3.2:1; Job Detail's "failed" run chip is hard to read in the dark theme.
+
+Console and network: no console error and no uncaught exception on any capture, and every page answered 200. Three requests for the JavaScript bundle were
+reset by the single-threaded development server; they loaded when the pages were captured again.
+
+Not checked: Firefox and Safari, tablet widths, keyboard and screen-reader use, printing, a deployment behind Apache with the working copy's `public/build`,
+more than 30 devices, and submitting the forms. No command was created; the only submission was a recovery response for a sample device in the scratch
+database. The layout fixes use CSS `:has()` and `contain: inline-size`, which need Chrome or Edge 105, Safari 15.4 or Firefox 121 or later.
 
 ## 6. Not tested
 
@@ -158,7 +226,7 @@ named in a view or PHP class changed by this work is in it. So a manual installa
 |---|---|
 | UWF on a supported edition (Enterprise, Education, IoT Enterprise) | No such machine or VM was available. All UWF behaviour is tested against fakes and the read-only probe. The acceptance tests in `TEST_PLAN.md` (T-01 to T-15, X-01 and others) are still to be run on a disposable VM |
 | Native kernel driver | It is not built. Building, signing and loading it needs the WDK, a signing certificate and test VMs. Secure Boot and driver signature enforcement were not, and must not be, bypassed |
-| Dashboard pages in a browser | The pages and forms (43 web routes) are covered by HTTP-level feature tests only. The asset build was checked (section 5.4); the visual layout was not |
+| Dashboard pages beyond one browser engine | The pages were looked at in headless Edge (Chromium) only (section 5.5). Firefox, Safari, tablet widths, keyboard and screen-reader use, and submitting the forms were not checked |
 | Installers and deployment scripts | `freeze/installer/install-engine.ps1`, `uninstall-engine.ps1`, `agent/installer/windows-service-install.ps1` and the `deploy/` scripts were checked by reading, parsing or a stubbed `dotnet` only. None was run on a real machine |
 | CI | The new Windows job in `.github/workflows/ci-cd.yml` has not run, because nothing was pushed |
 | Performance | No measurements on protected hardware. `PERFORMANCE_BENCHMARKS.md` describes the method only |
