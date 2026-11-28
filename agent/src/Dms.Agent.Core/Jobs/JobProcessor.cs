@@ -1,3 +1,6 @@
+using Dms.Agent.Core.Protection;
+using Dms.Agent.Core.Protection.Handlers;
+using Dms.Agent.Core.Protection.Maintenance;
 using Dms.Agent.Core.Protocol;
 using Dms.Agent.Core.Security;
 using Dms.Agent.Core.Transport;
@@ -5,6 +8,7 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Dms.Agent.Core.Jobs;
 
@@ -14,19 +18,97 @@ public interface IJobHandler
     Task<(string Status, int ExitCode, object? Result)> ExecuteAsync(CommandEnvelopeDto envelope, CancellationToken cancellationToken);
 }
 
+/// <summary>A handler that needs the whole signed command, not only its envelope (the maintenance orchestrator persists it and verifies it again later).</summary>
+public interface ISignedCommandJobHandler : IJobHandler
+{
+    Task<(string Status, int ExitCode, object? Result)> ExecuteSignedAsync(SignedCommandDto command, CancellationToken cancellationToken);
+}
+
+/// <summary>Status values with a meaning to the job processor besides the ones that are posted as they are.</summary>
+public static class JobStatuses
+{
+    /// <summary>The handler continues in the background and posts its single result itself, later. Nothing is posted now.</summary>
+    public const string Deferred = "deferred";
+}
+
+/// <summary>What the job processor needs from the server connection (<see cref="ApiClient"/>); tests substitute a fake.</summary>
+public interface IDeviceJobApi
+{
+    /// <summary>The id of this device, or <c>null</c> when it is not enrolled. Commands signed for another device are refused.</summary>
+    string? CurrentDeviceId { get; }
+
+    Task<List<KeysetKeyDto>> GetKeysetAsync(CancellationToken cancellationToken);
+
+    Task AckAsync(string jobRunId, CancellationToken cancellationToken);
+
+    Task ResultAsync(
+        string jobRunId,
+        string status,
+        int? exitCode,
+        object? resultPayload,
+        Dictionary<string, object?>? resultMeta,
+        CancellationToken cancellationToken);
+}
+
+/// <summary>Wiring of a <see cref="JobProcessor"/> beyond the server connection. Production uses the defaults; tests inject fakes.</summary>
+internal sealed class JobProcessorOptions
+{
+    public required ProtectionRuntime Runtime { get; init; }
+
+    /// <summary>Handlers that replace (same job type) or extend the built-in ones.</summary>
+    public IEnumerable<IJobHandler>? Handlers { get; init; }
+
+    /// <summary>Whether <c>DMS_SIGNATURE_BYPASS</c> is on. Defaults to the verifier's own reading of the variable.</summary>
+    public Func<bool>? SignatureBypassActive { get; init; }
+
+    public MaintenanceOptions? Maintenance { get; init; }
+
+    /// <summary>How old the protection state used for <c>protection_notice</c> may be before it is refreshed.</summary>
+    public TimeSpan NoticeMaxAge { get; init; } = TimeSpan.FromSeconds(30);
+}
+
 public sealed class JobProcessor
 {
-    private readonly ApiClient _apiClient;
+    private readonly IDeviceJobApi _api;
     private readonly CommandEnvelopeVerifier _verifier;
+    private readonly CommandEnvelopeVerifier _resumeVerifier;
     private readonly Dictionary<string, IJobHandler> _handlers;
+    private readonly ProtectionRuntime _runtime;
+    private readonly MaintenanceOrchestrator _maintenance;
+    private readonly SemaphoreSlim _softwareGate = new(1, 1);
+    private readonly Func<bool> _signatureBypassActive;
+    private readonly TimeSpan _noticeMaxAge;
     private static readonly bool SignatureDebugEnabled =
         string.Equals(Environment.GetEnvironmentVariable("DMS_SIGNATURE_DEBUG"), "true", StringComparison.OrdinalIgnoreCase);
 
     public JobProcessor(ApiClient apiClient)
+        : this(apiClient, ProtectionRuntime.Default)
     {
-        _apiClient = apiClient;
+    }
+
+    public JobProcessor(ApiClient apiClient, ProtectionRuntime runtime)
+        : this((IDeviceJobApi)apiClient, new JobProcessorOptions { Runtime = runtime })
+    {
+    }
+
+    internal JobProcessor(IDeviceJobApi api, JobProcessorOptions options)
+    {
+        _api = api;
+        _runtime = options.Runtime;
         _verifier = new CommandEnvelopeVerifier(new ReplayProtector());
-        _handlers = new IJobHandler[]
+        _resumeVerifier = new CommandEnvelopeVerifier(new ReplayProtector());
+        _signatureBypassActive = options.SignatureBypassActive ?? (() => CommandEnvelopeVerifier.SignatureBypassActive);
+        _noticeMaxAge = options.NoticeMaxAge;
+
+        _maintenance = new MaintenanceOrchestrator(
+            _runtime,
+            new MaintenanceStateStore(_runtime.Paths.MaintenanceStateDirectory, _runtime.HardenDirectory),
+            new MaintenanceTaskExecutor(this),
+            new MaintenanceResultSink(this),
+            VerifyPersistedCommandAsync,
+            options.Maintenance);
+
+        var handlers = new List<IJobHandler>
         {
             new Handlers.WingetInstallHandler(),
             new Handlers.WingetUninstallHandler(),
@@ -38,39 +120,73 @@ public sealed class JobProcessor
             new Handlers.ExeUninstallHandler(),
             new Handlers.ArchiveUninstallHandler(),
             new Handlers.SoftwareInventoryReconcileHandler(),
-            new Handlers.PolicyApplyHandler(),
+            new Handlers.PolicyApplyHandler(new EngineWorkstationProtectionRule(_runtime), _signatureBypassActive),
             new Handlers.ScriptHandler(),
             new Handlers.SnapshotCreateHandler(),
             new Handlers.SnapshotRestoreHandler(),
             new Handlers.AgentUpdateHandler(),
-            new Handlers.AgentUninstallHandler(),
-        }.ToDictionary(x => x.JobType, StringComparer.OrdinalIgnoreCase);
+            new Handlers.AgentUninstallHandler(_runtime.Reports),
+
+            // DMS Freeze (contract section 4).
+            new ProtectionSetModeHandler(_runtime),
+            new ProtectionConfigureHandler(_runtime),
+            new ProtectionStatusHandler(_runtime),
+            new ProtectionDiagnosticsHandler(_runtime),
+            new ProtectionMaintenanceHandler(_maintenance),
+            new ProtectionMaintenanceCancelHandler(_runtime, _maintenance),
+            new ProtectionEngineInstallHandler(_runtime),
+            new ProtectionEngineUninstallHandler(_runtime),
+            new ProtectionSetLocalPasswordHandler(_runtime),
+            new PowerActionHandler(_runtime),
+            new NotifyUsersHandler(_runtime),
+            new WakeOnLanHandler(_runtime),
+        };
+
+        _handlers = new Dictionary<string, IJobHandler>(StringComparer.OrdinalIgnoreCase);
+        foreach (IJobHandler handler in handlers.Concat(options.Handlers ?? []))
+        {
+            _handlers[handler.JobType] = handler;
+        }
     }
+
+    /// <summary>The handlers by job type (tests look at what is registered).</summary>
+    internal IReadOnlyDictionary<string, IJobHandler> Handlers => _handlers;
+
+    /// <summary>The maintenance orchestrator (tests drive it directly).</summary>
+    internal MaintenanceOrchestrator Maintenance => _maintenance;
+
+    /// <summary>
+    /// Continues a maintenance run that was interrupted by a restart of the agent or of the device. It runs in the background and never
+    /// blocks the caller; the worker calls it when it starts and before every check-in, so the run goes on even while the server is not reachable.
+    /// </summary>
+    public void ResumePendingMaintenance(CancellationToken lifetime) => _maintenance.ResumeIfPending(lifetime);
 
     public async Task ProcessAsync(List<SignedCommandDto> commands, CancellationToken cancellationToken, DateTimeOffset? verificationNowUtc = null)
     {
-        _verifier.UpdateKeys(await _apiClient.GetKeysetAsync(cancellationToken));
+        ResumePendingMaintenance(cancellationToken);
+
+        _verifier.UpdateKeys(await _api.GetKeysetAsync(cancellationToken));
 
         foreach (var command in commands)
         {
             try
             {
-                _verifier.Verify(command, verificationNowUtc);
-                await _apiClient.AckAsync(command.Envelope.CommandId, cancellationToken);
-
-                if (!_handlers.TryGetValue(command.Envelope.Type, out var handler))
-                {
-                    await _apiClient.ResultAsync(command.Envelope.CommandId, "failed", 1, new { error = ErrorCodes.Unsupported }, BuildResultMeta(command.Envelope, "failed", 1, new { error = ErrorCodes.Unsupported }, 0L), cancellationToken);
-                    continue;
-                }
-
-                var stopwatch = Stopwatch.StartNew();
-                var result = await handler.ExecuteAsync(command.Envelope, cancellationToken);
-                stopwatch.Stop();
-                await _apiClient.ResultAsync(command.Envelope.CommandId, result.Status, result.ExitCode, result.Result, BuildResultMeta(command.Envelope, result.Status, result.ExitCode, result.Result, stopwatch.ElapsedMilliseconds), cancellationToken);
+                _verifier.Verify(command, verificationNowUtc, _api.CurrentDeviceId);
+                await _api.AckAsync(command.Envelope.CommandId, cancellationToken);
+                await ExecuteVerifiedAsync(command, cancellationToken);
             }
             catch (Exception ex)
             {
+                if (string.Equals(ex.Message, ErrorCodes.WrongDevice, StringComparison.Ordinal))
+                {
+                    // Signed for another device (a replayed or misrouted command): nothing is acknowledged or executed. The refusal is logged
+                    // here and reported for the run id; the server only accepts that report when the run really is this device's.
+                    string type = command.Envelope.Type.Length <= 64 ? command.Envelope.Type : command.Envelope.Type[..64];
+                    _runtime.Log.Warning($"Refused a command that was signed for another device (type {type}, run {command.Envelope.CommandId}).");
+                    await TryReportRefusalAsync(command, ex.Message, cancellationToken);
+                    continue;
+                }
+
                 if (string.Equals(ex.Message, ErrorCodes.Expired, StringComparison.Ordinal))
                 {
                     var result = new
@@ -81,7 +197,7 @@ public sealed class JobProcessor
                         issued_at_utc = command.Envelope.IssuedAt.ToUniversalTime().ToString("O"),
                         expires_at_utc = command.Envelope.ExpiresAt.ToUniversalTime().ToString("O"),
                     };
-                    await _apiClient.ResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
+                    await _api.ResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
                     continue;
                 }
 
@@ -93,7 +209,7 @@ public sealed class JobProcessor
                         error = ex.Message,
                         payload_hash_debug = diagnostics,
                     };
-                    await _apiClient.ResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
+                    await _api.ResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
                     continue;
                 }
 
@@ -105,19 +221,179 @@ public sealed class JobProcessor
                         error = ex.Message,
                         signature_debug = diagnostics,
                     };
-                    await _apiClient.ResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
+                    await _api.ResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
                     continue;
                 }
 
                 var failure = new { error = ex.Message };
-                await _apiClient.ResultAsync(command.Envelope.CommandId, "failed", 1, failure, BuildResultMeta(command.Envelope, "failed", 1, failure, 0L), cancellationToken);
+                await _api.ResultAsync(command.Envelope.CommandId, "failed", 1, failure, BuildResultMeta(command.Envelope, "failed", 1, failure, 0L), cancellationToken);
             }
         }
     }
 
-    private static Dictionary<string, object?> BuildResultMeta(CommandEnvelopeDto envelope, string status, int exitCode, object? result, long durationMs)
+    private async Task TryReportRefusalAsync(SignedCommandDto command, string code, CancellationToken cancellationToken)
     {
-        string serialized = SerializeForHash(result);
+        try
+        {
+            var failure = new { error = code };
+            await _api.ResultAsync(command.Envelope.CommandId, "failed", 1, failure, BuildResultMeta(command.Envelope, "failed", 1, failure, 0L), cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // The run belongs to another device, so the server will not take the report: that is the expected outcome here.
+            _runtime.Log.Info($"The refusal of a command for another device was not accepted by the server ({ex.GetType().Name}).");
+        }
+    }
+
+    /// <summary>Runs a command whose signature, expiry and replay check passed and which was acknowledged, and posts its result.</summary>
+    internal async Task ExecuteVerifiedAsync(SignedCommandDto command, CancellationToken cancellationToken)
+    {
+        CommandEnvelopeDto envelope = command.Envelope;
+        if (!_handlers.TryGetValue(envelope.Type, out var handler))
+        {
+            await _api.ResultAsync(envelope.CommandId, "failed", 1, new { error = ErrorCodes.Unsupported }, BuildResultMeta(envelope, "failed", 1, new { error = ErrorCodes.Unsupported }, 0L), cancellationToken);
+            return;
+        }
+
+        if (ProtectionJobTypes.IsProtectionJob(envelope.Type) && _signatureBypassActive())
+        {
+            // F-02: with DMS_SIGNATURE_BYPASS nothing proves who sent the command, so freeze, thaw, uninstall and power commands are refused.
+            var refused = new Dictionary<string, object?>
+            {
+                ["error_code"] = "unauthorized",
+                ["message"] = "Protection jobs are refused while DMS_SIGNATURE_BYPASS is enabled, because the command signature was not checked.",
+            };
+            await _api.ResultAsync(envelope.CommandId, "failed", 1, refused, BuildResultMeta(envelope, "failed", 1, refused, 0L), cancellationToken);
+            return;
+        }
+
+        // Software and scripts run one at a time on this device: the jobs of the check-in loop used to be sequential anyway, and the tasks of a
+        // maintenance window now run beside that loop. Installers, package folders and script folders do not like to run side by side, so a job
+        // that arrives while a window is running tasks is answered with a transient failure, which the server retries later. (The check-in
+        // loop is never made to wait for a window.)
+        bool gated = ProtectionJobTypes.MaintenanceTaskTypes.Contains(envelope.Type);
+        if (gated && !await _softwareGate.WaitAsync(0, cancellationToken))
+        {
+            var busy = new Dictionary<string, object?>
+            {
+                ["error"] = ErrorCodes.Transient,
+                ["message"] = "A maintenance window is running tasks on this device; the job is retried later.",
+            };
+            await _api.ResultAsync(envelope.CommandId, "failed", 1, busy, BuildResultMeta(envelope, "failed", 1, busy, 0L), cancellationToken);
+            return;
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        (string Status, int ExitCode, object? Result) result;
+        try
+        {
+            result = handler is ISignedCommandJobHandler signedHandler
+                ? await signedHandler.ExecuteSignedAsync(command, cancellationToken)
+                : await handler.ExecuteAsync(envelope, cancellationToken);
+        }
+        finally
+        {
+            if (gated)
+            {
+                _softwareGate.Release();
+            }
+
+            stopwatch.Stop();
+        }
+
+        if (string.Equals(result.Status, JobStatuses.Deferred, StringComparison.Ordinal))
+        {
+            return; // The handler posts its one result itself, later.
+        }
+
+        object? posted = await AddProtectionNoticeAsync(envelope, result.Result, cancellationToken);
+        await _api.ResultAsync(envelope.CommandId, result.Status, result.ExitCode, posted, BuildResultMeta(envelope, result.Status, result.ExitCode, result.Result, stopwatch.ElapsedMilliseconds), cancellationToken);
+    }
+
+    /// <summary>
+    /// Contract section 4, "Changes on a protected device": software jobs, <c>run_command</c> and <c>update_agent</c> keep their behaviour,
+    /// but while the current session is protected (and not in maintenance) their result says that the change is discarded at the next
+    /// restart. The state comes from the cached protection report and is refreshed when it is stale. Never fails the job.
+    /// </summary>
+    private async Task<object?> AddProtectionNoticeAsync(CommandEnvelopeDto envelope, object? result, CancellationToken cancellationToken)
+    {
+        if (result is null || !ProtectionJobTypes.NoticeJobTypes.Contains(envelope.Type))
+        {
+            return result;
+        }
+
+        try
+        {
+            ProtectionSnapshot snapshot = await _runtime.Reports.GetSnapshotAsync(_noticeMaxAge, cancellationToken);
+            if (!snapshot.ProtectedInCurrentSession || snapshot.MaintenanceActive)
+            {
+                return result;
+            }
+
+            if (JsonSerializer.SerializeToNode(result, ApiJson.RequestOptions) is not JsonObject payload)
+            {
+                return result;
+            }
+
+            string state = snapshot.EffectiveState == Dms.Freeze.Core.Models.EffectiveState.Partial ? "partial" : "protected";
+            payload["protection_notice"] = JsonSerializer.SerializeToNode(
+                new Dictionary<string, object?>
+                {
+                    ["code"] = "changes_discarded_on_restart",
+                    ["effective_state"] = state,
+                    ["message"] = state == "partial"
+                        ? "Part of this device is protected: changes made on the protected volumes by this job are discarded at the next restart. Run it inside a protection maintenance window to keep it."
+                        : "This device is protected: changes made by this job are discarded at the next restart. Run it inside a protection maintenance window to keep it.",
+                },
+                ApiJson.RequestOptions);
+            return payload;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _runtime.Log.Warning("The protection state could not be determined for a protection_notice.", ex);
+            return result;
+        }
+    }
+
+    /// <summary>
+    /// Checks the signature of a command that was persisted (a maintenance run continuing after a restart). <c>true</c>: valid. <c>false</c>: the
+    /// signature does not verify. Failing to fetch the keyset throws, which the caller treats as "cannot be checked yet" and retries.
+    /// </summary>
+    private async Task<bool> VerifyPersistedCommandAsync(SignedCommandDto command, CancellationToken cancellationToken)
+    {
+        _resumeVerifier.UpdateKeys(await _api.GetKeysetAsync(cancellationToken));
+        try
+        {
+            _resumeVerifier.VerifySignatureOnly(command);
+        }
+        catch (InvalidOperationException ex)
+        {
+            _runtime.Log.Warning($"A persisted command failed verification ({ex.Message}).");
+            return false;
+        }
+
+        // Signed for this device? A persisted command that was signed for another one is not ours to run.
+        if (_api.CurrentDeviceId is { } deviceId && !CommandEnvelopeVerifier.DeviceIdsMatch(command.Envelope.DeviceId, deviceId))
+        {
+            _runtime.Log.Warning("A persisted command was signed for another device.");
+            return false;
+        }
+
+        return true;
+    }
+
+    internal static Dictionary<string, object?> BuildResultMeta(CommandEnvelopeDto envelope, string status, int exitCode, object? result, long durationMs)
+    {
+        // The hash is taken over the result with secret fields masked: a protection report may carry the engine's recovery key.
+        string serialized = ProtectionLogRedactor.Sanitize(SerializeForHash(result));
         var rollbackHint = InferRollbackHint(envelope, result, status);
 
         return new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase)
@@ -262,5 +538,51 @@ public sealed class JobProcessor
     {
         byte[] bytes = SHA256.HashData(Encoding.UTF8.GetBytes(value));
         return Convert.ToHexString(bytes).ToLowerInvariant();
+    }
+
+    /// <summary>Runs maintenance tasks through the registered handlers, in this process, for the job types contract 4.1 allows.</summary>
+    private sealed class MaintenanceTaskExecutor(JobProcessor owner) : IMaintenanceTaskExecutor
+    {
+        public async Task<(string Status, int ExitCode, object? Result)> ExecuteAsync(
+            string jobType, Dictionary<string, object?> payload, string commandId, string deviceId, CancellationToken cancellationToken)
+        {
+            if (!ProtectionJobTypes.MaintenanceTaskTypes.Contains(jobType) || !owner._handlers.TryGetValue(jobType, out IJobHandler? handler))
+            {
+                return ("failed", 1, new { error = ErrorCodes.Unsupported, message = $"'{jobType}' cannot run as a maintenance task." });
+            }
+
+            var envelope = new CommandEnvelopeDto
+            {
+                Schema = "dms.command.v1",
+                CommandId = commandId,
+                DeviceId = deviceId,
+                Type = jobType,
+                Payload = payload,
+            };
+
+            // One software job at a time on this device (see ExecuteVerifiedAsync): a task waits for a running job instead of running beside it.
+            await owner._softwareGate.WaitAsync(cancellationToken);
+            try
+            {
+                return await handler.ExecuteAsync(envelope, cancellationToken);
+            }
+            finally
+            {
+                owner._softwareGate.Release();
+            }
+        }
+    }
+
+    /// <summary>Posts the final result of a maintenance run with the same evidence fields as any other job result.</summary>
+    private sealed class MaintenanceResultSink(JobProcessor owner) : IMaintenanceResultSink
+    {
+        public Task PostAsync(MaintenanceState state, string status, int exitCode, Dictionary<string, object?> result, CancellationToken cancellationToken)
+        {
+            CommandEnvelopeDto envelope = state.GetSignedCommand().Envelope;
+            DateTimeOffset end = state.FinishedAt ?? DateTimeOffset.UtcNow;
+            long durationMs = (long)Math.Max(0, (end - (state.StartedAt ?? state.CreatedAt)).TotalMilliseconds);
+            return owner._api.ResultAsync(
+                state.CommandId, status, exitCode, result, BuildResultMeta(envelope, status, exitCode, result, durationMs), cancellationToken);
+        }
     }
 }

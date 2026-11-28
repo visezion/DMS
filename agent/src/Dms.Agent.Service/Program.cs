@@ -1,4 +1,5 @@
 using Dms.Agent.Core.Jobs;
+using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Runtime;
 using Dms.Agent.Core.Telemetry;
 using Dms.Agent.Core.Transport;
@@ -25,8 +26,13 @@ builder.Logging.ClearProviders();
 builder.Logging.AddEventLog();
 
 builder.Services.AddWindowsService(options => options.ServiceName = "DMS Agent");
-builder.Services.AddSingleton<ApiClient>();
-builder.Services.AddSingleton<JobProcessor>();
+
+// DMS Freeze integration: one runtime (engine client, report service, platform services) shared by the API client and the job processor.
+builder.Services.AddSingleton<IProtectionLogger>(sp => new LoggerProtectionLogger(sp.GetRequiredService<ILoggerFactory>().CreateLogger("Dms.Agent.Protection")));
+builder.Services.AddSingleton(sp => ProtectionRuntime.CreateDefault(sp.GetRequiredService<IProtectionLogger>()));
+builder.Services.AddSingleton<IProtectionReporter>(sp => sp.GetRequiredService<ProtectionRuntime>().Reports);
+builder.Services.AddSingleton<ApiClient>(sp => new ApiClient(sp.GetRequiredService<IProtectionReporter>()));
+builder.Services.AddSingleton<JobProcessor>(sp => new JobProcessor(sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<ProtectionRuntime>()));
 builder.Services.AddSingleton<AutonomousRemediationLoop>();
 builder.Services.AddSingleton<StartupRestoreApplier>();
 builder.Services.AddSingleton<AgentTamperProtection>();

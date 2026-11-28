@@ -7,6 +7,8 @@ on:
     paths:
       - backend/**
       - deploy/**
+      - agent/**
+      - freeze/**
       - .github/workflows/ci-cd.yml
   push:
     branches:
@@ -50,6 +52,26 @@ jobs:
 
       - name: Run tests
         run: php artisan test --no-interaction
+
+  # The Windows agent and the DMS Freeze engine. Windows only: both are net8.0-windows and the tests load Windows assemblies.
+  # The deploy job below does not depend on this job.
+  test-agent-and-engine:
+    name: Agent and engine tests (Windows)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: agent/global.json
+
+      - name: Agent tests
+        run: dotnet test agent/Dms.Agent.sln --nologo
+
+      - name: DMS Freeze engine tests
+        run: dotnet test freeze/Dms.Freeze.sln --nologo
 
   deploy-production:
     name: Deploy production

@@ -1,4 +1,5 @@
 using Dms.Agent.Core.Jobs;
+using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Runtime;
 using Dms.Agent.Core.Telemetry;
 using Dms.Agent.Core.Transport;
@@ -57,6 +58,17 @@ public sealed class Worker(
             bool cycleSucceeded = false;
             try
             {
+                // A maintenance run that was interrupted by a restart continues in the background, with or without the server.
+                try
+                {
+                    jobProcessor.ResumePendingMaintenance(stoppingToken);
+                }
+                catch (Exception ex)
+                {
+                    // A state file that cannot be read right now must not cost this cycle its check-in.
+                    logger.LogWarning(ex, "A pending maintenance run could not be resumed; it is looked at again at the next cycle.");
+                }
+
                 bool completed = false;
                 Exception? lastException = null;
 
@@ -179,7 +191,9 @@ public sealed class Worker(
     {
         try
         {
-            File.WriteAllText(path, content);
+            // Diagnostics files are readable by operators: whatever ends up in them passes the secret redactor first (the engine's
+            // recovery key must never be written to disk).
+            File.WriteAllText(path, ProtectionLogRedactor.Sanitize(content));
         }
         catch
         {

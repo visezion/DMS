@@ -67,6 +67,10 @@ public sealed class CheckinResponseDto
 
     [JsonPropertyName("bootstrap")]
     public BootstrapDto? Bootstrap { get; init; }
+
+    /// <summary>Acknowledgement of the protection report of the check-in (contract 2.1); absent for older servers.</summary>
+    [JsonPropertyName("protection_ack")]
+    public Dms.Agent.Core.Protection.ProtectionAckDto? ProtectionAck { get; init; }
 }
 
 public sealed class KeysetResponseDto
@@ -123,6 +127,9 @@ public static class ErrorCodes
     public const string SigUnknownKid = "E_SIG_UNKNOWN_KID";
     public const string Expired = "E_EXPIRED";
     public const string Replay = "E_REPLAY";
+
+    /// <summary>The (validly signed) envelope is addressed to another device: a replayed or misrouted command.</summary>
+    public const string WrongDevice = "E_WRONG_DEVICE";
     public const string Schema = "E_SCHEMA";
     public const string PayloadHash = "E_PAYLOAD_HASH";
     public const string Unsupported = "E_UNSUPPORTED";

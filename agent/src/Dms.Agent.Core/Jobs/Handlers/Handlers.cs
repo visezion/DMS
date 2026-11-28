@@ -10,6 +10,9 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using Dms.Agent.Core.Protection;
+using Dms.Agent.Core.Protection.Handlers;
+using Dms.Agent.Core.Protection.Platform;
 using Dms.Agent.Core.Protocol;
 using Dms.Agent.Core.Runtime;
 using Dms.Agent.Core.Transport;
@@ -21,6 +24,26 @@ internal static class ProcessRunner
 {
     private const int MinDownloadTimeoutMinutes = 120;
     private const int MaxDownloadTimeoutMinutes = 400;
+
+    /// <summary>
+    /// A token that, when cancelled, ends (with everything it started) the processes that <see cref="RunAsync"/> starts in the current flow.
+    /// The maintenance orchestrator offers it for the task it runs: a maintenance window that closes, or an operator who cancels it, must not leave
+    /// an installer running into the restart. It is deliberately separate from the cancellation token of the call, which also fires when the
+    /// service stops (an installer that is already running is left to finish then, as it always was).
+    /// </summary>
+    internal static readonly AsyncLocal<CancellationToken> KillOnCancel = new();
+
+    private static void TryKillTree(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (Exception)
+        {
+            // Already gone, or not ours any more.
+        }
+    }
 
     public static async Task<(int ExitCode, string StdOut, string StdErr)> RunAsync(string fileName, string arguments, CancellationToken cancellationToken)
     {
@@ -38,6 +61,8 @@ internal static class ProcessRunner
         };
 
         process.Start();
+        CancellationToken kill = KillOnCancel.Value;
+        using CancellationTokenRegistration killRegistration = kill.CanBeCanceled ? kill.Register(() => TryKillTree(process)) : default;
         string stdout = await process.StandardOutput.ReadToEndAsync(cancellationToken);
         string stderr = await process.StandardError.ReadToEndAsync(cancellationToken);
         await process.WaitForExitAsync(cancellationToken);
@@ -810,6 +835,28 @@ public sealed class ExeUninstallHandler : IJobHandler
 
 public sealed class PolicyApplyHandler : IJobHandler
 {
+    private readonly IWorkstationProtectionRule? _workstationProtection;
+    private readonly Func<bool> _signatureBypassActive;
+
+    public PolicyApplyHandler()
+        : this(null, null)
+    {
+    }
+
+    /// <summary>Uses <paramref name="workstationProtection"/> for the <c>workstation_protection</c> rule (the default talks to the real engine).</summary>
+    public PolicyApplyHandler(IWorkstationProtectionRule workstationProtection)
+        : this(workstationProtection, null)
+    {
+    }
+
+    /// <param name="workstationProtection">The rule implementation (default: the real engine).</param>
+    /// <param name="signatureBypassActive">Whether <c>DMS_SIGNATURE_BYPASS</c> is on (default: the verifier's own reading of the variable).</param>
+    public PolicyApplyHandler(IWorkstationProtectionRule? workstationProtection, Func<bool>? signatureBypassActive)
+    {
+        _workstationProtection = workstationProtection;
+        _signatureBypassActive = signatureBypassActive ?? (() => CommandEnvelopeVerifier.SignatureBypassActive);
+    }
+
     public string JobType => "apply_policy";
 
     public async Task<(string Status, int ExitCode, object? Result)> ExecuteAsync(CommandEnvelopeDto envelope, CancellationToken cancellationToken)
@@ -849,6 +896,24 @@ public sealed class PolicyApplyHandler : IJobHandler
                         ["baseline_report"] = baseline.Report,
                         ["drift_count"] = baseline.DriftCount,
                     };
+                }
+                else if (string.Equals(type, "workstation_protection", StringComparison.OrdinalIgnoreCase))
+                {
+                    // Configuration only (contract section 3): routed to the engine's configure operation. An engine that is not installed
+                    // or does not answer makes the rule non-compliant, never compliant.
+                    if (_signatureBypassActive())
+                    {
+                        // F-02: with DMS_SIGNATURE_BYPASS nothing proves who sent this policy, and the rule decides what is protected.
+                        applied = (false, "workstation_protection: unauthorized: the rule is refused while DMS_SIGNATURE_BYPASS is enabled, because the command signature was not checked");
+                        extra = new Dictionary<string, object?> { ["error_code"] = "unauthorized" };
+                    }
+                    else
+                    {
+                        IWorkstationProtectionRule protectionRule = _workstationProtection ?? new EngineWorkstationProtectionRule(ProtectionRuntime.Default);
+                        WorkstationProtectionRuleResult protectionResult = await protectionRule.ApplyAsync(config, enforce, cancellationToken);
+                        applied = (protectionResult.Compliant, protectionResult.Message);
+                        extra = protectionResult.Extra;
+                    }
                 }
                 else
                 {
@@ -3788,7 +3853,9 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
             return new JsonObject();
         }
 
-        if (profile is not ("lab_fast" or "deepfreeze_fast" or "school_fast"))
+        // full_restore_fast is the neutral name; the older name is accepted as an alias so that stored policies keep working.
+        profile = RebootRestoreProfiles.Canonicalize(profile);
+        if (!RebootRestoreProfiles.IsSupported(profile))
         {
             return new JsonObject();
         }
@@ -5726,8 +5793,276 @@ public sealed class AgentUpdateHandler : IJobHandler
     }
 }
 
+/// <summary>Starts the detached clean-up script of <c>uninstall_agent</c>. Tests substitute a fake so that nothing is ever started.</summary>
+public interface ISelfUninstallLauncher
+{
+    void Launch(string scriptPath, string workingDirectory);
+}
+
+internal sealed class CmdSelfUninstallLauncher : ISelfUninstallLauncher
+{
+    public void Launch(string scriptPath, string workingDirectory)
+    {
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = $"/c start \"\" /min \"{scriptPath}\"",
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+            WorkingDirectory = workingDirectory,
+        });
+    }
+}
+
+/// <summary>
+/// The clean-up script of <c>uninstall_agent</c>. It removes the service, the install directory and what the agent itself keeps under
+/// the DMS data directory, and <b>never</b> touches <c>C:\ProgramData\DMS\Freeze</c> (the protection engine's data: its identity, recovery
+/// key, local password and events) nor any directory it does not know: the data directory is no longer deleted as a whole.
+/// </summary>
+internal static class AgentUninstallScript
+{
+    /// <summary>Directories under the data directory that the agent creates and owns. <c>Freeze</c> is deliberately not among them.</summary>
+    public static readonly string[] AgentDataDirectories =
+    [
+        "Telemetry", "Restore", "Diagnostics", "PolicyCommand", "Packages", "Updates", "ConfigPush",
+        "Security", "Uwf", "Logs", "State", "Agent", "Snapshots", "Interactive",
+    ];
+
+    /// <summary>The lines that remove the agent's data: its known directories, then the files at the top of the data directory.</summary>
+    public static string[] BuildDataCleanupLines(string dataDir, string logPath)
+    {
+        string data = Escape(dataDir.TrimEnd('\\'));
+        string log = Escape(logPath);
+        var lines = new List<string> { $"echo [%date% %time%] removing agent data from {data}>>\"{log}\"" };
+        foreach (string name in AgentDataDirectories)
+        {
+            lines.Add($"if exist \"{data}\\{name}\\\" rmdir /s /q \"{data}\\{name}\" >>\"{log}\" 2>&1");
+        }
+
+        // Files only (no recursion into directories): device id, tokens, keys and settings the agent wrote at the top level.
+        lines.Add($"del /f /q \"{data}\\*\" >>\"{log}\" 2>&1");
+
+        // Removes the data directory only when nothing else lives in it (rmdir without /s refuses a directory that still has content).
+        lines.Add($"rmdir \"{data}\" >>\"{log}\" 2>&1");
+        return lines.ToArray();
+    }
+
+    public static string Build(string serviceName, string installDir, string dataDir, string logPath, string scriptPath, string workDir)
+    {
+        string service = Escape(serviceName);
+        string install = Escape(installDir);
+        string log = Escape(logPath);
+
+        var lines = new List<string>
+        {
+            "@echo off",
+            "setlocal",
+            "timeout /t 8 /nobreak >nul",
+            $"echo [%date% %time%] stopping service {service}>>\"{log}\"",
+            $"sc stop \"{service}\" >>\"{log}\" 2>&1",
+            "timeout /t 3 /nobreak >nul",
+            $"echo [%date% %time%] deleting service {service}>>\"{log}\"",
+            $"sc delete \"{service}\" >>\"{log}\" 2>&1",
+            $"echo [%date% %time%] deleting install dir {install}>>\"{log}\"",
+            $"rmdir /s /q \"{install}\" >>\"{log}\" 2>&1",
+        };
+        lines.AddRange(BuildDataCleanupLines(dataDir, logPath));
+        lines.Add($"echo [%date% %time%] done>>\"{log}\"");
+        lines.AddRange(BuildFinalCleanupLines(dataDir, scriptPath, workDir));
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    /// <summary>
+    /// The last lines: remove this script and its work folder (which also holds the log, so nothing is written to it any more), then the data
+    /// directory if nothing else lives in it. Two things about a running batch file decide the shape of this:
+    /// the work folder is the current directory, which Windows does not let anybody remove, so the first line leaves it; and once the script's
+    /// own file is gone <c>cmd</c> cannot read the next line and stops, so nothing may follow a deletion of the script on a line of its own.
+    /// <c>(goto) 2&gt;nul &amp;</c> ends the batch run first, and the commands after it on the same line still execute, outside of the script.
+    /// </summary>
+    public static string[] BuildFinalCleanupLines(string dataDir, string scriptPath, string workDir) =>
+    [
+        "cd /d \"%SystemRoot%\"",
+        $"(goto) 2>nul & del /f /q \"{Escape(scriptPath)}\" >nul 2>&1 & rmdir /s /q \"{Escape(workDir)}\" >nul 2>&1 & rmdir \"{Escape(dataDir.TrimEnd('\\'))}\" >nul 2>&1",
+    ];
+
+    /// <summary>Two paths are the same, or one contains the other (case-insensitive, separators normalised).</summary>
+    public static bool Overlaps(string a, string b)
+    {
+        string x = Normalize(a);
+        string y = Normalize(b);
+        return x.Equals(y, StringComparison.OrdinalIgnoreCase)
+            || x.StartsWith(y + "\\", StringComparison.OrdinalIgnoreCase)
+            || y.StartsWith(x + "\\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>True when <paramref name="path"/> is the same as <paramref name="inside"/> or lies within it.</summary>
+    public static bool IsWithin(string path, string inside)
+    {
+        string x = Normalize(path);
+        string y = Normalize(inside);
+        return x.Equals(y, StringComparison.OrdinalIgnoreCase) || x.StartsWith(y + "\\", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string Normalize(string path) => path.Replace('/', '\\').TrimEnd('\\');
+
+    private static string Escape(string value) => value.Replace("\"", "\"\"");
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern uint GetLongPathNameW(string shortPath, StringBuilder longPath, uint bufferLength);
+
+    /// <summary>The path with its 8.3 short names written out (as far as it exists), so that <c>PROGRA~1</c> cannot hide a folder from the comparisons.</summary>
+    private static string ExpandShortNames(string path)
+    {
+        try
+        {
+            var buffer = new StringBuilder(1024);
+            uint length = GetLongPathNameW(path, buffer, (uint)buffer.Capacity);
+            return length > 0 && length < buffer.Capacity ? buffer.ToString() : path;
+        }
+        catch (Exception)
+        {
+            return path;
+        }
+    }
+
+    /// <summary>
+    /// Turns a path that came with the command into one that can be compared and put into the script: absolute on a local drive, no <c>..</c>,
+    /// no <c>%</c> (which <c>cmd</c> expands even inside quotes), no quotes or control characters, no drive root, short names written out.
+    /// </summary>
+    public static bool TryCanonicalize(string raw, out string canonical, out string problem)
+    {
+        canonical = string.Empty;
+        problem = string.Empty;
+        string text = (raw ?? string.Empty).Trim();
+        if (text.Length == 0)
+        {
+            problem = "is empty";
+            return false;
+        }
+
+        if (text.Any(char.IsControl) || text.Contains('%') || text.Contains('"'))
+        {
+            problem = "contains a character that is not allowed (%, a quote or a control character)";
+            return false;
+        }
+
+        if (!Regex.IsMatch(text, @"^[A-Za-z]:[\\/]"))
+        {
+            problem = "must be an absolute path on a local drive";
+            return false;
+        }
+
+        string full;
+        try
+        {
+            full = Path.GetFullPath(text);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            problem = "is not a valid path";
+            return false;
+        }
+
+        canonical = ExpandShortNames(full).TrimEnd('\\', '/');
+        if (canonical.Length <= 2)
+        {
+            problem = "must not be a drive root";
+            return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Checks the two folders a command names before a script is built around them. The engine's own folders are never touched
+    /// (<c>install_dir</c> may not be, contain or lie inside either of them, and <c>data_dir</c> may not be or lie inside them); an
+    /// <c>install_dir</c> may not be, or contain, a system folder; and <c>data_dir</c> has to be a folder called <c>DMS</c>, because the script
+    /// removes folders by name inside it. On success both come back canonical.
+    /// </summary>
+    public static bool ValidateTargets(
+        string installDir, string dataDir, ProtectionPaths paths, string programData,
+        out string install, out string data, out string problem)
+    {
+        install = data = string.Empty;
+        if (!TryCanonicalize(installDir, out install, out string why))
+        {
+            problem = $"install_dir {why}.";
+            return false;
+        }
+
+        if (!TryCanonicalize(dataDir, out data, out why))
+        {
+            problem = $"data_dir {why}.";
+            return false;
+        }
+
+        string engineProgram = Normalize(ExpandShortNames(Path.GetFullPath(paths.EngineInstallDirectory)));
+        string engineData = Normalize(ExpandShortNames(Path.GetFullPath(paths.EngineDataDirectory)));
+        if (Overlaps(install, engineProgram) || Overlaps(install, engineData))
+        {
+            problem = "install_dir must not include, or lie inside, the DMS Freeze engine's program or data directories.";
+            return false;
+        }
+
+        if (IsWithin(data, engineData) || Overlaps(data, engineProgram))
+        {
+            problem = "data_dir must not be, or lie inside, the DMS Freeze engine's program or data directories.";
+            return false;
+        }
+
+        string? windows = Path.GetDirectoryName(paths.SystemDirectory.TrimEnd('\\'));
+        foreach (string root in new[] { programData, paths.ProgramFiles, windows ?? string.Empty })
+        {
+            if (root.Length > 0 && IsWithin(Normalize(Path.GetFullPath(root)), install))
+            {
+                problem = "install_dir must not be, or contain, a system folder (Windows, Program Files or ProgramData).";
+                return false;
+            }
+        }
+
+        // Nobody installs the agent below the Windows folder, and a recursive removal there would break the device.
+        if (!string.IsNullOrEmpty(windows) && IsWithin(install, Normalize(Path.GetFullPath(windows))))
+        {
+            problem = "install_dir must not lie inside the Windows folder.";
+            return false;
+        }
+
+        if (!string.Equals(Path.GetFileName(data), "DMS", StringComparison.OrdinalIgnoreCase))
+        {
+            problem = "data_dir must be a folder named DMS: the clean-up removes folders by name inside it.";
+            return false;
+        }
+
+        problem = string.Empty;
+        return true;
+    }
+}
+
 public sealed class AgentUninstallHandler : IJobHandler
 {
+    private readonly IProtectionStateSource? _protectionState;
+    private readonly ISelfUninstallLauncher _launcher;
+    private readonly string? _programDataOverride;
+
+    public AgentUninstallHandler()
+        : this(null)
+    {
+    }
+
+    /// <summary>Uses <paramref name="protectionState"/> to refuse the uninstall while a volume is protected (the default asks the real engine and probe).</summary>
+    public AgentUninstallHandler(IProtectionStateSource? protectionState)
+        : this(protectionState, new CmdSelfUninstallLauncher(), null)
+    {
+    }
+
+    public AgentUninstallHandler(IProtectionStateSource? protectionState, ISelfUninstallLauncher launcher, string? programData)
+    {
+        _protectionState = protectionState;
+        _launcher = launcher;
+        _programDataOverride = programData;
+    }
+
     public string JobType => "uninstall_agent";
 
     public async Task<(string Status, int ExitCode, object? Result)> ExecuteAsync(CommandEnvelopeDto envelope, CancellationToken cancellationToken)
@@ -5741,6 +6076,32 @@ public sealed class AgentUninstallHandler : IJobHandler
         if (!authorization.Allowed)
         {
             return ("failed", 1, new { error = authorization.Error ?? "agent uninstall blocked", authorization = authorization.Details });
+        }
+
+        // While any volume is protected in the current session the removal would be reverted at the next restart (the agent would come
+        // back), so it is refused. Only positive evidence of protection refuses; an undetermined state does not block an uninstall.
+        IProtectionStateSource protectionState = _protectionState ?? ProtectionRuntime.Default.Reports;
+        ProtectionSnapshot snapshot = await protectionState.GetSnapshotAsync(TimeSpan.Zero, cancellationToken);
+        if (snapshot.ProtectedInCurrentSession)
+        {
+            return ("failed", 1, new Dictionary<string, object?>
+            {
+                ["error_code"] = "state_conflict",
+                ["message"] = "The device is protected in the current session: removing the agent would be reverted at the next restart. Thaw the device (and restart it) first.",
+                ["effective_state"] = ProtectionStatusHandler.EffectiveStateName(snapshot.EffectiveState),
+            });
+        }
+
+        // An engine that is installed but gave no usable answer is not "unprotected": the same removal could be reverted at the next restart,
+        // and the server may already be about to forget the device. Restore the engine, or remove it first.
+        if (snapshot.EngineInstalled && snapshot.Undetermined)
+        {
+            return ("failed", 1, new Dictionary<string, object?>
+            {
+                ["error_code"] = "state_conflict",
+                ["message"] = "The protection state of this device cannot be determined (the engine is installed but gave no usable answer), so the removal of the agent might be reverted at the next restart. Restore the engine or remove it first.",
+                ["effective_state"] = ProtectionStatusHandler.EffectiveStateName(snapshot.EffectiveState),
+            });
         }
 
         string serviceName = envelope.Payload.TryGetValue("service_name", out var serviceObj)
@@ -5759,10 +6120,31 @@ public sealed class AgentUninstallHandler : IJobHandler
             installDir = @"C:\Program Files\DMS Agent";
         }
 
-        string programData = Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData";
+        string programData = _programDataOverride ?? Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData";
         string dataDir = envelope.Payload.TryGetValue("data_dir", out var dataObj)
             ? dataObj?.ToString() ?? Path.Combine(programData, "DMS")
             : Path.Combine(programData, "DMS");
+        if (string.IsNullOrWhiteSpace(dataDir))
+        {
+            dataDir = Path.Combine(programData, "DMS");
+        }
+
+        // The protection engine is independent of the agent: its program files and its data directory are never part of an agent uninstall, and
+        // a path that came with the command is canonical (no .., no %, no short names, no ancestor of the engine) before a script is built around it.
+        ProtectionPaths paths = _programDataOverride is null
+            ? ProtectionPaths.FromEnvironment()
+            : new ProtectionPaths(_programDataOverride, Path.Combine(_programDataOverride, "Program Files"), Environment.SystemDirectory);
+        if (!AgentUninstallScript.ValidateTargets(installDir, dataDir, paths, programData, out string canonicalInstall, out string canonicalData, out string targetProblem))
+        {
+            return ("failed", 1, new Dictionary<string, object?>
+            {
+                ["error_code"] = "invalid_request",
+                ["message"] = targetProblem,
+            });
+        }
+
+        installDir = canonicalInstall;
+        dataDir = canonicalData;
 
         string workDir = Path.Combine(programData, "DMS", "SelfUninstall");
         Directory.CreateDirectory(workDir);
@@ -5770,43 +6152,10 @@ public sealed class AgentUninstallHandler : IJobHandler
         string scriptPath = Path.Combine(workDir, $"uninstall-agent-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}.cmd");
         string logPath = Path.Combine(workDir, "uninstall-agent.log");
 
-        string escapedService = serviceName.Replace("\"", "\"\"");
-        string escapedInstall = installDir.Replace("\"", "\"\"");
-        string escapedData = dataDir.Replace("\"", "\"\"");
-        string escapedScript = scriptPath.Replace("\"", "\"\"");
-
         // Launch delayed cleanup so job result can be posted before service is stopped/deleted.
-        string cmdBody = string.Join(Environment.NewLine, new[]
-        {
-            "@echo off",
-            "setlocal",
-            "timeout /t 8 /nobreak >nul",
-            $"echo [%date% %time%] stopping service {escapedService}>>\"{logPath}\"",
-            $"sc stop \"{escapedService}\" >>\"{logPath}\" 2>&1",
-            "timeout /t 3 /nobreak >nul",
-            $"echo [%date% %time%] deleting service {escapedService}>>\"{logPath}\"",
-            $"sc delete \"{escapedService}\" >>\"{logPath}\" 2>&1",
-            $"echo [%date% %time%] deleting install dir {escapedInstall}>>\"{logPath}\"",
-            $"rmdir /s /q \"{escapedInstall}\" >>\"{logPath}\" 2>&1",
-            $"if /I not \"{escapedData}\"==\"{escapedInstall}\" (",
-            $"  echo [%date% %time%] deleting data dir {escapedData}>>\"{logPath}\"",
-            $"  rmdir /s /q \"{escapedData}\" >>\"{logPath}\" 2>&1",
-            ")",
-            $"del /f /q \"{escapedScript}\" >nul 2>&1",
-            "exit /b 0",
-        });
-
+        string cmdBody = AgentUninstallScript.Build(serviceName, installDir, dataDir, logPath, scriptPath, workDir);
         await File.WriteAllTextAsync(scriptPath, cmdBody, cancellationToken);
-
-        Process.Start(new ProcessStartInfo
-        {
-            FileName = "cmd.exe",
-            Arguments = $"/c start \"\" /min \"{scriptPath}\"",
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            WindowStyle = ProcessWindowStyle.Hidden,
-            WorkingDirectory = workDir,
-        });
+        _launcher.Launch(scriptPath, workDir);
 
         return ("success", 0, new
         {
@@ -5816,6 +6165,7 @@ public sealed class AgentUninstallHandler : IJobHandler
             data_dir = dataDir,
             script_path = scriptPath,
             log_path = logPath,
+            engine_data_kept = true,
         });
     }
 }

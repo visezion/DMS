@@ -11,6 +11,8 @@ services:
     volumes:
       - ${BACKEND_DIR}:/var/www/html
       - ${AGENT_DIR:-/opt/dms/repo/agent}:/var/www/agent
+      # The agent project references the DMS Freeze client SDK (../freeze next to the agent folder); the build copies it to a writable work folder.
+      - ${FREEZE_DIR:-/opt/dms/repo/freeze}:/var/www/freeze:ro
       - ${APP_SHARED_DIR}/storage:/var/www/html/storage
       - ${APP_SHARED_DIR}/.env:/var/www/html/.env:ro
     depends_on:

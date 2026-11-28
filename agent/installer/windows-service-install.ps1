@@ -17,6 +17,8 @@ function Assert-AgentPackageLayout {
     "Dms.Agent.Service.exe",
     "Dms.Agent.Service.dll",
     "Dms.Agent.Core.dll",
+    "Dms.Freeze.Client.dll",
+    "Dms.Freeze.Core.dll",
     "Dms.Agent.Service.deps.json",
     "Dms.Agent.Service.runtimeconfig.json",
     "appsettings.json"
@@ -135,7 +137,7 @@ try {
   New-Item -ItemType Directory -Force -Path $securityRoot | Out-Null
   New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
 
-  $criticalFiles = @("Dms.Agent.Service.exe", "Dms.Agent.Service.dll", "Dms.Agent.Core.dll")
+  $criticalFiles = @("Dms.Agent.Service.exe", "Dms.Agent.Service.dll", "Dms.Agent.Core.dll", "Dms.Freeze.Client.dll", "Dms.Freeze.Core.dll")
   $manifestFiles = @{}
   foreach ($name in $criticalFiles) {
     $path = Join-Path $InstallDir $name

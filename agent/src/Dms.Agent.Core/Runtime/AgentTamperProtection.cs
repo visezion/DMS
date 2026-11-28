@@ -143,6 +143,8 @@ public sealed class AgentTamperProtection
             "Dms.Agent.Service.exe",
             "Dms.Agent.Service.dll",
             "Dms.Agent.Core.dll",
+            "Dms.Freeze.Client.dll",
+            "Dms.Freeze.Core.dll",
         };
 
         var criticalFiles = criticalRelative

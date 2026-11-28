@@ -9,6 +9,7 @@ GITHUB_REPO="${GITHUB_REPO:-}"
 DOCKER_BIN="${DOCKER_BIN:-docker}"
 DOCKER_ENV_FILE="${DOCKER_ENV_FILE:-$SHARED_DIR/docker.env}"
 AGENT_DIR="${AGENT_DIR:-}"
+FREEZE_DIR="${FREEZE_DIR:-}"
 LARAVEL_DB_CONNECTION="${LARAVEL_DB_CONNECTION:-}"
 LARAVEL_SQLITE_PATH="${LARAVEL_SQLITE_PATH:-/var/www/html/storage/database/database.sqlite}"
 AGENT_BACKEND_WORKDIR="${AGENT_BACKEND_WORKDIR:-}"
@@ -136,6 +137,7 @@ verify_agent_build_paths_access() {
 set -eu
 test -d /var/www/agent
 test -f /var/www/agent/src/Dms.Agent.Service/Dms.Agent.Service.csproj
+test -f /var/www/freeze/src/Dms.Freeze.Client/Dms.Freeze.Client.csproj
 test -d /var/www/html/storage/app/agent-releases/builds
 mkdir -p /var/www/html/storage/app/agent-releases/builds/.work
 touch /var/www/html/storage/app/agent-releases/builds/.work/.perm-check
@@ -309,6 +311,18 @@ if [[ ! -f "$AGENT_DIR/src/Dms.Agent.Service/Dms.Agent.Service.csproj" ]]; then
   fail "Agent source project file missing at: $AGENT_DIR/src/Dms.Agent.Service/Dms.Agent.Service.csproj"
 fi
 ensure_agent_build_permissions "$AGENT_DIR"
+
+# The agent project references the DMS Freeze client SDK, so the engine sources travel with the agent: they are mounted at /var/www/freeze.
+if [[ -z "$FREEZE_DIR" ]]; then
+  FREEZE_DIR="$REPO_DIR/freeze"
+fi
+ensure_env_kv "$DOCKER_ENV_FILE" "FREEZE_DIR" "$FREEZE_DIR"
+if [[ ! -d "$FREEZE_DIR" ]]; then
+  fail "FREEZE_DIR does not exist on host: $FREEZE_DIR (the agent build needs the DMS Freeze engine sources)"
+fi
+if [[ ! -f "$FREEZE_DIR/src/Dms.Freeze.Client/Dms.Freeze.Client.csproj" ]]; then
+  fail "DMS Freeze client project file missing at: $FREEZE_DIR/src/Dms.Freeze.Client/Dms.Freeze.Client.csproj"
+fi
 ensure_env_kv "$DOCKER_ENV_FILE" "APP_SHARED_DIR" "$SHARED_DIR"
 
 if [[ -n "${APP_PORT:-}" ]]; then

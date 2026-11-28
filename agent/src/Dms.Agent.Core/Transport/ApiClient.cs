@@ -8,6 +8,8 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
+using Dms.Agent.Core.Jobs;
+using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Protocol;
 using Dms.Agent.Core.Runtime;
 using Dms.Agent.Core.Telemetry;
@@ -16,10 +18,30 @@ using Org.BouncyCastle.Crypto.Signers;
 
 namespace Dms.Agent.Core.Transport;
 
-public sealed class ApiClient
+/// <summary>Wiring of an <see cref="ApiClient"/> beyond its defaults. Production uses the defaults; tests inject fakes.</summary>
+internal sealed class ApiClientOptions
+{
+    public required AgentBootstrapConfiguration Bootstrap { get; init; }
+
+    /// <summary>The HTTP client (its <c>BaseAddress</c> is the API root). Defaults to the production client.</summary>
+    public HttpClient? Http { get; init; }
+
+    public IProtectionReporter? Protection { get; init; }
+
+    /// <summary>The device inventory of a check-in (slow: WMI, registry, PowerShell). Defaults to <c>DeviceInventoryCollector</c>.</summary>
+    public Func<CancellationToken, Task<Dictionary<string, object?>>>? InventoryCollector { get; init; }
+
+    /// <summary>The runtime diagnostics of a check-in (runs dism and uwfmgr). Defaults to the production collector.</summary>
+    public Func<Dictionary<string, object?>>? RuntimeDiagnosticsCollector { get; init; }
+}
+
+public sealed class ApiClient : IDeviceJobApi
 {
     private readonly HttpClient _httpClient;
     private readonly AgentBootstrapConfiguration _bootstrapConfiguration;
+    private readonly IProtectionReporter? _protection;
+    private readonly Func<CancellationToken, Task<Dictionary<string, object?>>> _inventoryCollector;
+    private readonly Func<Dictionary<string, object?>> _runtimeDiagnosticsCollector;
     private readonly string _deviceIdPath;
     private readonly string _enrollmentTokenPath;
     private readonly string _behaviorIngestTokenPath;
@@ -37,11 +59,25 @@ public sealed class ApiClient
         HttpStatusCode.ServiceUnavailable,
         HttpStatusCode.GatewayTimeout,
     ];
-    private static readonly JsonSerializerOptions RequestJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions RequestJsonOptions = ApiJson.RequestOptions;
 
     public ApiClient()
+        : this(ProtectionRuntime.Default.Reports)
     {
-        _bootstrapConfiguration = AgentBootstrapConfiguration.Load();
+    }
+
+    /// <summary>Creates the client with the protection integration that builds the check-in <c>protection</c> object and forwards the server's acknowledgements.</summary>
+    public ApiClient(IProtectionReporter protectionReporter)
+        : this(new ApiClientOptions { Bootstrap = AgentBootstrapConfiguration.Load(), Protection = protectionReporter })
+    {
+    }
+
+    internal ApiClient(ApiClientOptions options)
+    {
+        _bootstrapConfiguration = options.Bootstrap;
+        _protection = options.Protection;
+        _inventoryCollector = options.InventoryCollector ?? DeviceInventoryCollector.CollectAsync;
+        _runtimeDiagnosticsCollector = options.RuntimeDiagnosticsCollector ?? CollectRuntimeDiagnostics;
         Directory.CreateDirectory(_bootstrapConfiguration.DmsDirectory);
 
         _deviceIdPath = _bootstrapConfiguration.DeviceIdPath;
@@ -52,8 +88,18 @@ public sealed class ApiClient
         _behaviorIngestToken = ResolveBehaviorIngestToken();
         _requestSigningPublicKeyBase64 = ResolveRequestSigningPublicKeyBase64();
 
-        _httpClient = CreateHttpClient(_bootstrapConfiguration.ResolvedApiBaseUrl);
+        _httpClient = options.Http ?? CreateHttpClient(_bootstrapConfiguration.ResolvedApiBaseUrl);
         _bootstrapConfiguration.WriteBootstrapState();
+    }
+
+    /// <inheritdoc/>
+    public string? CurrentDeviceId
+    {
+        get
+        {
+            string id = ResolveDeviceId();
+            return string.Equals(id, EmptyDeviceId, StringComparison.Ordinal) ? null : id;
+        }
     }
 
     public async Task<CheckinResponseDto> CheckinAsync(CancellationToken cancellationToken)
@@ -63,46 +109,46 @@ public sealed class ApiClient
         _lastCheckinId = checkinId;
         string agentVersion = ResolveAgentVersion();
         string agentBuild = ResolveAgentBuild();
-        var inventory = await DeviceInventoryCollector.CollectAsync(cancellationToken);
+        var inventory = await _inventoryCollector(cancellationToken);
         string? serialNumber = ResolveSerialNumber(inventory);
-        var runtimeDiagnostics = CollectRuntimeDiagnostics();
-        var requestPayload = new
+        var runtimeDiagnostics = _runtimeDiagnosticsCollector();
+
+        // The protection report is optional and must never break a check-in: the reporter swallows probe and engine failures.
+        JsonElement? protection = await CollectProtectionReportAsync(cancellationToken);
+
+        Dictionary<string, object?> BuildPayload(string currentDeviceId, Dictionary<string, object?> diagnostics)
         {
-            device_id = deviceId,
-            agent_version = agentVersion,
-            agent_build = agentBuild,
-            hostname = Environment.MachineName,
-            os_name = RuntimeInformation.OSDescription,
-            os_version = Environment.OSVersion.VersionString,
-            serial_number = serialNumber,
-            checkin_id = checkinId,
-            inventory,
-            runtime_diagnostics = runtimeDiagnostics,
-            uwf_status = BuildUwfStatus(runtimeDiagnostics),
-        };
-        HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, requestPayload, cancellationToken);
+            var payload = new Dictionary<string, object?>
+            {
+                ["device_id"] = currentDeviceId,
+                ["agent_version"] = agentVersion,
+                ["agent_build"] = agentBuild,
+                ["hostname"] = Environment.MachineName,
+                ["os_name"] = RuntimeInformation.OSDescription,
+                ["os_version"] = Environment.OSVersion.VersionString,
+                ["serial_number"] = serialNumber,
+                ["checkin_id"] = checkinId,
+                ["inventory"] = inventory,
+                ["runtime_diagnostics"] = diagnostics,
+                ["uwf_status"] = BuildUwfStatus(diagnostics),
+            };
+            if (protection is not null)
+            {
+                payload["protection"] = protection.Value;
+            }
+
+            return payload;
+        }
+
+        HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, BuildPayload(deviceId, runtimeDiagnostics), cancellationToken);
 
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound && !string.IsNullOrWhiteSpace(ResolveEnrollmentToken()))
         {
             response.Dispose();
             ClearPersistedDeviceId();
             deviceId = await EnsureEnrolledAsync(cancellationToken);
-            runtimeDiagnostics = CollectRuntimeDiagnostics();
-            requestPayload = new
-            {
-                device_id = deviceId,
-                agent_version = agentVersion,
-                agent_build = agentBuild,
-                hostname = Environment.MachineName,
-                os_name = RuntimeInformation.OSDescription,
-                os_version = Environment.OSVersion.VersionString,
-                serial_number = serialNumber,
-                checkin_id = checkinId,
-                inventory,
-                runtime_diagnostics = runtimeDiagnostics,
-                uwf_status = BuildUwfStatus(runtimeDiagnostics),
-            };
-            response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, requestPayload, cancellationToken);
+            runtimeDiagnostics = _runtimeDiagnosticsCollector();
+            response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, BuildPayload(deviceId, runtimeDiagnostics), cancellationToken);
         }
 
         response.EnsureSuccessStatusCode();
@@ -110,7 +156,55 @@ public sealed class ApiClient
         CheckinResponseDto? responsePayload = await response.Content.ReadFromJsonAsync<CheckinResponseDto>(cancellationToken: cancellationToken);
         _bootstrapConfiguration.PersistCheckinInterval(responsePayload?.Bootstrap?.CheckinIntervalSeconds);
         PersistBehaviorIngestToken(responsePayload?.Bootstrap?.BehaviorIngestToken);
+
+        // Tell the engine what the server stored (the recovery key and the events of the report above), so that it stops repeating them.
+        await ForwardProtectionAckAsync(responsePayload?.ProtectionAck, cancellationToken);
         return responsePayload ?? new CheckinResponseDto();
+    }
+
+    private async Task<JsonElement?> CollectProtectionReportAsync(CancellationToken cancellationToken)
+    {
+        if (_protection is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            JsonElement? report = await _protection.CollectForCheckinAsync(cancellationToken);
+
+            // The recovery key does not travel in clear text (https, or this computer itself, or an explicit opt-in).
+            return report is null ? null : RecoveryKeyGuard.Apply(report.Value, _httpClient.BaseAddress);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null; // Never break a check-in over the protection report.
+        }
+    }
+
+    private async Task ForwardProtectionAckAsync(ProtectionAckDto? acknowledgement, CancellationToken cancellationToken)
+    {
+        if (_protection is null || acknowledgement is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _protection.AcknowledgeAsync(acknowledgement, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // The engine keeps the key and events and the server acknowledges them again with the next report.
+        }
     }
 
     public async Task<List<KeysetKeyDto>> GetKeysetAsync(CancellationToken cancellationToken)
@@ -143,13 +237,14 @@ public sealed class ApiClient
         CancellationToken cancellationToken)
     {
         string deviceId = ResolveDeviceId();
+        object? sendable = RecoveryKeyGuard.ApplyToResult(resultPayload, _httpClient.BaseAddress); // the key is withheld on an unsafe transport
         using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/job-result", deviceId, new
         {
             job_run_id = jobRunId,
             device_id = deviceId,
             status,
             exit_code = exitCode,
-            result_payload = resultPayload,
+            result_payload = sendable,
             execution_duration_ms = resultMeta?.GetValueOrDefault("execution_duration_ms"),
             stdout_sha256 = resultMeta?.GetValueOrDefault("stdout_sha256"),
             stderr_sha256 = resultMeta?.GetValueOrDefault("stderr_sha256"),
@@ -160,7 +255,33 @@ public sealed class ApiClient
             checkin_id = _lastCheckinId,
         }, cancellationToken);
         response.EnsureSuccessStatusCode();
+
+        // A result that carried a protection report is acknowledged like a check-in (recovery key, events).
+        if (_protection is not null && ResultCarriesProtectionReport(resultPayload))
+        {
+            try
+            {
+                JobResultResponseDto? body = await response.Content.ReadFromJsonAsync<JobResultResponseDto>(cancellationToken: cancellationToken);
+                await ForwardProtectionAckAsync(body?.ProtectionAck, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                // An unreadable body never fails a result that was accepted.
+            }
+        }
     }
+
+    private static bool ResultCarriesProtectionReport(object? resultPayload) => resultPayload switch
+    {
+        IDictionary<string, object?> map => map.TryGetValue("protection", out object? report) && report is not null,
+        JsonElement { ValueKind: JsonValueKind.Object } element => element.TryGetProperty("protection", out JsonElement report) && report.ValueKind == JsonValueKind.Object,
+        System.Text.Json.Nodes.JsonObject node => node.TryGetPropertyValue("protection", out var report) && report is not null,
+        _ => false,
+    };
 
     public async Task PostBehaviorEventsAsync(IReadOnlyList<BehaviorEventDto> events, CancellationToken cancellationToken)
     {
@@ -223,8 +344,8 @@ public sealed class ApiClient
             throw new InvalidOperationException("DMS_ENROLLMENT_TOKEN is missing. Agent cannot enroll. Set env var or C:\\ProgramData\\DMS\\enrollment-token.txt");
         }
 
-        var runtimeDiagnostics = CollectRuntimeDiagnostics();
-        var inventory = await DeviceInventoryCollector.CollectAsync(cancellationToken);
+        var runtimeDiagnostics = _runtimeDiagnosticsCollector();
+        var inventory = await _inventoryCollector(cancellationToken);
         string? serialNumber = ResolveSerialNumber(inventory);
         var enrollPayload = new
         {
@@ -806,16 +927,9 @@ public sealed class ApiClient
         }
         static Dictionary<string, object?> ReadUwfDiagnostics()
         {
-            var result = new Dictionary<string, object?>
-            {
-                ["uwf_supported"] = RuntimeInformation.IsOSPlatform(OSPlatform.Windows),
-                ["uwf_feature_enabled"] = false,
-                ["uwf_tool_available"] = false,
-                ["uwf_filter_enabled"] = null,
-                ["uwf_filter_next_enabled"] = null,
-                ["uwf_volume_c_protected"] = null,
-                ["uwf_volume_c_next_protected"] = null,
-            };
+            // uwf_supported is the engine's exact EditionID allowlist (Enterprise, Education, IoT Enterprise and their N / LTSC variants),
+            // not "this is Windows": Pro and Pro Education cannot use the Unified Write Filter.
+            var result = UwfSupport.NewDiagnostics(UwfSupport.ReadEditionId(), RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
 
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {

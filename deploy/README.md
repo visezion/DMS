@@ -110,6 +110,7 @@ Optional flags:
 - `AGENT_BACKEND_HOST` (optional health check host, Docker default `agent-backend`)
 - `AGENT_BACKEND_PORT` (optional health check port, default `8000`)
 - `AGENT_DIR` (optional host path for DMS agent source repository; default `${APP_BASE}/repo/agent`)
+- `FREEZE_DIR` (optional host path for the DMS Freeze engine sources, which the agent project references; default `${APP_BASE}/repo/freeze`, mounted read-only at `/var/www/freeze`)
 - `RUN_SEEDERS=1|0` (default `1`, runs `php artisan db:seed --force`)
 
 Seeder admin defaults:
@@ -210,6 +211,7 @@ Service startup behavior:
   - Default host source is `${APP_BASE}/repo/agent`; override with `AGENT_DIR=/path/to/agent`.
   - Laravel runtime env is auto-corrected to `AGENT_BUILD_REPO_PATH=/var/www/agent` by default.
   - Deploy now fails fast if `${AGENT_DIR}/src/Dms.Agent.Service/Dms.Agent.Service.csproj` is missing.
+  - The agent project references `freeze/src/Dms.Freeze.Client`, so deploy also mounts `FREEZE_DIR` (default `${APP_BASE}/repo/freeze`) as `/var/www/freeze` and fails fast if its client project is missing. The build script copies the engine sources into its own work folder, so the mount can stay read-only.
 - Agent auto-build fails with `Permission denied` under `storage/app/agent-releases/builds/.work`
   - Deploy now auto-repairs permissions inside the running `app` container and verifies writable access as uid `82` before migrations/cache warmup.
   - This removes the need for manual `chown/chmod` after one-command install/update.

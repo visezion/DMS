@@ -13,8 +13,7 @@ namespace Dms.Agent.Core.Transport;
 public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
 {
     private readonly Dictionary<string, byte[]> _publicKeys = new(StringComparer.Ordinal);
-    private static readonly bool SignatureBypassEnabled =
-        string.Equals(Environment.GetEnvironmentVariable("DMS_SIGNATURE_BYPASS"), "true", StringComparison.OrdinalIgnoreCase);
+    private static readonly bool SignatureBypassEnabled = ReadFlag(Environment.GetEnvironmentVariable("DMS_SIGNATURE_BYPASS"));
     private static readonly bool EnforcePayloadHash =
         string.Equals(Environment.GetEnvironmentVariable("DMS_ENFORCE_PAYLOAD_HASH"), "true", StringComparison.OrdinalIgnoreCase);
     private static readonly int CommandExpiryGraceSeconds = ReadIntEnvironment("DMS_COMMAND_EXPIRY_GRACE_SECONDS", 900, 0, 86400);
@@ -42,7 +41,13 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
         }
     }
 
-    public void Verify(SignedCommandDto command, DateTimeOffset? verificationNowUtc = null)
+    /// <param name="command">The command as the server delivered it.</param>
+    /// <param name="verificationNowUtc">The time the expiry window is checked against (tests; default: now).</param>
+    /// <param name="expectedDeviceId">
+    /// The id of this device. The envelope carries the device it was signed for; a command signed for another device is refused with
+    /// <see cref="ErrorCodes.WrongDevice"/> (a captured command cannot be replayed against a different computer). <c>null</c> skips the check.
+    /// </param>
+    public void Verify(SignedCommandDto command, DateTimeOffset? verificationNowUtc = null, string? expectedDeviceId = null)
     {
         if (!string.Equals(command.Envelope.Schema, "dms.command.v1", StringComparison.Ordinal))
         {
@@ -69,10 +74,60 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
 
         if (SignatureBypassEnabled)
         {
+            AssertAddressedToDevice(command.Envelope, expectedDeviceId);
             replayProtector.AssertNotReplay(command.Envelope.CommandId, command.Envelope.Nonce, command.Envelope.Sequence);
             return;
         }
 
+        VerifySignatureCore(command);
+        AssertAddressedToDevice(command.Envelope, expectedDeviceId);
+        replayProtector.AssertNotReplay(command.Envelope.CommandId, command.Envelope.Nonce, command.Envelope.Sequence);
+    }
+
+    private static void AssertAddressedToDevice(CommandEnvelopeDto envelope, string? expectedDeviceId)
+    {
+        if (!string.IsNullOrWhiteSpace(expectedDeviceId) && !DeviceIdsMatch(envelope.DeviceId, expectedDeviceId))
+        {
+            throw new InvalidOperationException(ErrorCodes.WrongDevice);
+        }
+    }
+
+    /// <summary>Device ids are GUIDs; they match when they are the same GUID, whatever the casing or braces. Anything else must match exactly (ignoring case).</summary>
+    internal static bool DeviceIdsMatch(string? left, string? right) =>
+        Guid.TryParse(left, out Guid leftId) && Guid.TryParse(right, out Guid rightId)
+            ? leftId == rightId
+            : string.Equals(left?.Trim(), right?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>How the bypass flag is read: only the word <c>true</c>, in any case, switches it on (so <c>1</c>, <c>yes</c> or an empty value do not).</summary>
+    internal static bool ReadFlag(string? value) => string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// True when <c>DMS_SIGNATURE_BYPASS</c> is on: signatures are not checked at all. The protection job types are refused in that mode
+    /// (audit finding F-02), because a forged freeze, thaw, uninstall or power command would be accepted.
+    /// </summary>
+    public static bool SignatureBypassActive => SignatureBypassEnabled;
+
+    /// <summary>
+    /// Verifies the schema and the Ed25519 signature only: no expiry window and no replay bookkeeping. Used to verify a command again
+    /// that was persisted (a maintenance run continuing after a restart) before anything in it is executed. Never passes in bypass mode.
+    /// </summary>
+    public void VerifySignatureOnly(SignedCommandDto command)
+    {
+        if (!string.Equals(command.Envelope.Schema, "dms.command.v1", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(ErrorCodes.Schema);
+        }
+
+        if (SignatureBypassEnabled)
+        {
+            throw new InvalidOperationException(ErrorCodes.SigInvalid);
+        }
+
+        VerifySignatureCore(command);
+    }
+
+    private void VerifySignatureCore(SignedCommandDto command)
+    {
         if (!string.Equals(command.Signature.Alg, "Ed25519", StringComparison.Ordinal))
         {
             throw new InvalidOperationException(ErrorCodes.SigUnknownKid);
@@ -102,9 +157,10 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
         {
             throw new InvalidOperationException(ErrorCodes.SigInvalid);
         }
-
-        replayProtector.AssertNotReplay(command.Envelope.CommandId, command.Envelope.Nonce, command.Envelope.Sequence);
     }
+
+    /// <summary>The canonical text that is signed for an envelope (the first compatible form). Used by tests to sign envelopes.</summary>
+    internal static string CanonicalEnvelopeForSigning(CommandEnvelopeDto envelope) => BuildCanonicalCandidates(envelope).First();
 
     public Dictionary<string, object?> BuildSignatureDiagnostics(SignedCommandDto command)
     {
