@@ -317,7 +317,7 @@ public sealed class WindowsPersistentAreaFiles : IPersistentAreaFiles
 /// <c>ATTACH_VIRTUAL_DISK_FLAG_PERMANENT_LIFETIME</c> from virtdisk.dll; partitioning, formatting and access paths through the Windows Storage
 /// PowerShell module (Windows PowerShell 5.1). Never run by unit tests.
 /// </summary>
-public sealed class WindowsVirtualDiskService : IVirtualDiskService
+public sealed class WindowsVirtualDiskService : IVirtualDiskService, Vhdx.IDifferencingDiskService
 {
     private readonly PowerShellRunner _powerShell;
 
@@ -442,6 +442,136 @@ public sealed class WindowsVirtualDiskService : IVirtualDiskService
         PowerShellResult result = await _powerShell.RunAsync(
             Script, new { path, letter = mount.DriveLetter, folder = mount.FolderPath }, TimeSpan.FromMinutes(2), cancellationToken).ConfigureAwait(false);
         return result.Ok ? null : "mounting the virtual disk failed: " + result.Describe();
+    }
+
+    /// <inheritdoc />
+    public string? CreateDifferencing(string childPath, string parentPath)
+    {
+        if (string.IsNullOrWhiteSpace(childPath) || string.IsNullOrWhiteSpace(parentPath))
+        {
+            return "a differencing disk needs a child path and a parent path";
+        }
+
+        if (File.Exists(childPath))
+        {
+            return $"{childPath} already exists; a differencing child is never created over an existing file";
+        }
+
+        if (!File.Exists(parentPath))
+        {
+            return $"the parent disk {parentPath} does not exist";
+        }
+
+        var type = VirtDiskNative.VhdxType();
+        // ParentPath (offset 48) is a PCWSTR: the string is pinned for the duration of the call and its address goes into the parameter block.
+        GCHandle pinned = GCHandle.Alloc(parentPath + "\0", GCHandleType.Pinned);
+        try
+        {
+            byte[] parameters = VirtDiskNative.CreateDifferencingParametersV2(pinned.AddrOfPinnedObject());
+            int result = VirtDiskNative.CreateVirtualDisk(ref type, childPath, VirtDiskNative.AccessNone, IntPtr.Zero, 0, 0, parameters, IntPtr.Zero, out IntPtr handle);
+            if (result != 0)
+            {
+                return $"CreateVirtualDisk (differencing) failed for {childPath} over {parentPath}: {new Win32Exception(result).Message} (Win32 error {result})";
+            }
+
+            VirtDiskNative.CloseHandle(handle);
+            return null;
+        }
+        finally
+        {
+            pinned.Free();
+        }
+    }
+
+    /// <inheritdoc />
+    public Vhdx.VirtualDiskParentInfo GetParentInfo(string path)
+    {
+        int open = VirtDiskNative.OpenVhdx(path, infoOnly: true, out IntPtr handle);
+        if (open != 0)
+        {
+            return Vhdx.VirtualDiskParentInfo.Unknown($"OpenVirtualDisk failed for {path}: {new Win32Exception(open).Message} (Win32 error {open})");
+        }
+
+        try
+        {
+            var errors = new List<string>();
+            uint? subtype = ReadInfo(handle, Vhdx.VirtDiskInfoCodec.InfoProviderSubtype, 32, errors, out _) is { } sub ? Vhdx.VirtDiskInfoCodec.DecodeUInt32(sub) : null;
+            bool? isDifferencing = subtype is null ? null : subtype == Vhdx.VirtualDiskSubtype.Differencing;
+            if (isDifferencing == false)
+            {
+                return new Vhdx.VirtualDiskParentInfo(false, null, Array.Empty<string>(), null, null, errors);
+            }
+
+            bool? resolved = null;
+            IReadOnlyList<string> paths = Array.Empty<string>();
+            if (ReadInfo(handle, Vhdx.VirtDiskInfoCodec.InfoParentLocation, 1024, errors, out int used) is { } location
+                && Vhdx.VirtDiskInfoCodec.DecodeParentLocation(location, used) is { } decoded)
+            {
+                resolved = decoded.Resolved;
+                paths = decoded.Paths;
+            }
+
+            Guid? parentId = ReadInfo(handle, Vhdx.VirtDiskInfoCodec.InfoParentIdentifier, 32, errors, out _) is { } pid ? Vhdx.VirtDiskInfoCodec.DecodeGuid(pid) : null;
+            uint? stamp = ReadInfo(handle, Vhdx.VirtDiskInfoCodec.InfoParentTimestamp, 32, errors, out _) is { } ts ? Vhdx.VirtDiskInfoCodec.DecodeUInt32(ts) : null;
+            return new Vhdx.VirtualDiskParentInfo(isDifferencing, resolved, paths, parentId, stamp, errors);
+        }
+        finally
+        {
+            VirtDiskNative.CloseHandle(handle);
+        }
+    }
+
+    /// <inheritdoc />
+    public Vhdx.VirtualDiskIdentifiers GetIdentifiers(string path)
+    {
+        int open = VirtDiskNative.OpenVhdx(path, infoOnly: true, out IntPtr handle);
+        if (open != 0)
+        {
+            return Vhdx.VirtualDiskIdentifiers.Unknown($"OpenVirtualDisk failed for {path}: {new Win32Exception(open).Message} (Win32 error {open})");
+        }
+
+        try
+        {
+            var errors = new List<string>();
+            Guid? id = ReadInfo(handle, Vhdx.VirtDiskInfoCodec.InfoIdentifier, 32, errors, out _) is { } idBuffer ? Vhdx.VirtDiskInfoCodec.DecodeGuid(idBuffer) : null;
+            uint? subtype = ReadInfo(handle, Vhdx.VirtDiskInfoCodec.InfoProviderSubtype, 32, errors, out _) is { } sub ? Vhdx.VirtDiskInfoCodec.DecodeUInt32(sub) : null;
+            return new Vhdx.VirtualDiskIdentifiers(id, subtype, errors);
+        }
+        finally
+        {
+            VirtDiskNative.CloseHandle(handle);
+        }
+    }
+
+    /// <summary>One <c>GetVirtualDiskInformation</c> call (grows the buffer once on ERROR_INSUFFICIENT_BUFFER); <c>null</c> + an error text on failure.</summary>
+    private static byte[]? ReadInfo(IntPtr handle, uint version, int initialSize, List<string> errors, out int used)
+    {
+        used = 0;
+        int size = initialSize;
+        for (int attempt = 0; attempt < 2; attempt++)
+        {
+            byte[] buffer = Vhdx.VirtDiskInfoCodec.InfoRequest(version, size);
+            uint bufferSize = (uint)size;
+            uint sizeUsed = 0;
+            int result = VirtDiskNative.GetVirtualDiskInformation(handle, ref bufferSize, buffer, ref sizeUsed);
+            if (result == 0)
+            {
+                used = (int)sizeUsed;
+                return buffer;
+            }
+
+            if (result == 122 && bufferSize > size) // ERROR_INSUFFICIENT_BUFFER: bufferSize now holds what is needed
+            {
+                size = (int)bufferSize;
+                continue;
+            }
+
+            errors.Add($"GetVirtualDiskInformation(version {version}) failed: {new Win32Exception(result).Message} (Win32 error {result})");
+            return null;
+        }
+
+        errors.Add($"GetVirtualDiskInformation(version {version}) needed a larger buffer than offered");
+        return null;
     }
 
     public string? Detach(string path)
@@ -582,6 +712,29 @@ internal static class VirtDiskNative
         BinaryPrimitives.WriteInt64LittleEndian(parameters.AsSpan(24), sizeBytes);
         return parameters;
     }
+
+    /// <summary>
+    /// CREATE_VIRTUAL_DISK_PARAMETERS version 2 for a differencing child: <c>MaximumSize</c> 0 (the child takes the parent's size) and
+    /// <c>ParentPath</c> (a <c>PCWSTR</c>, x64 offset 48) set to <paramref name="parentPathPointer"/>, which the caller keeps pinned during the call.
+    /// With <paramref name="explicitParentType"/> the <c>ParentVirtualStorageType</c> (offset 68: DeviceId 3 = VHDX plus the Microsoft vendor id) is
+    /// filled in too; by default it stays zero (unknown) and VirtDisk reads the parent's format itself.
+    /// </summary>
+    internal static byte[] CreateDifferencingParametersV2(IntPtr parentPathPointer, bool explicitParentType = false)
+    {
+        var parameters = new byte[256];
+        BinaryPrimitives.WriteUInt32LittleEndian(parameters, 2);
+        BinaryPrimitives.WriteInt64LittleEndian(parameters.AsSpan(48), parentPathPointer.ToInt64());
+        if (explicitParentType)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(parameters.AsSpan(68), 3);
+            VhdxType().VendorId.TryWriteBytes(parameters.AsSpan(72));
+        }
+
+        return parameters;
+    }
+
+    [DllImport("virtdisk.dll")]
+    internal static extern int GetVirtualDiskInformation(IntPtr handle, ref uint sizeInBytes, byte[] info, ref uint sizeUsed);
 
     /// <summary>OPEN_VIRTUAL_DISK_PARAMETERS version 2: Version at 0, GetInfoOnly at 4.</summary>
     internal static byte[] OpenParametersV2(bool infoOnly)

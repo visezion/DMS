@@ -68,7 +68,7 @@
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Engine state in last report</dt><dd class="font-medium"><code class="pr-mono text-xs">{{ $p['effective_state'] ?? 'not reported' }}</code></dd></div>
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Restart needed</dt><dd class="font-medium">{{ $yesNo($p['restart_required']) }}</dd></div>
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Pending for next boot</dt><dd class="font-medium">@if (! empty($p['pending'])){{ ProtectionFormat::modeLabel($p['pending']['mode'] ?? null) }}@if (! empty($p['pending']['reason'])) <span class="text-xs font-normal text-slate-500">({{ $p['pending']['reason'] }})</span>@endif @else {{ ProtectionFormat::EMPTY }} @endif</dd></div>
-                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Provider</dt><dd class="font-medium pr-mono text-xs">{{ $p['active_provider'] ?? 'none active' }}</dd></div>
+                <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Provider</dt><dd class="font-medium text-xs">{{ ($p['active_provider'] ?? null) ? $p['provider_label'] : 'none active' }}@if (! empty($p['provider_stability']) && $p['provider_stability'] !== 'production') <x-protection.badge :tone="\App\Support\Protection\ProtectionProviders::stabilityTone($p['active_provider'])">{{ $p['provider_stability'] }}</x-protection.badge>@endif<span class="block pr-mono text-[11px] font-normal text-slate-500">{{ $p['active_provider'] ?? '' }}</span></dd></div>
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Can be protected</dt><dd class="font-medium">{{ $yesNo($p['protection_capable']) }}</dd></div>
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Source</dt><dd class="font-medium">{{ $p['source'] ?? ProtectionFormat::EMPTY }}@if ($p['last_report_channel']) <span class="text-xs font-normal text-slate-500">via {{ $p['last_report_channel'] }}</span>@endif</dd></div>
                 <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Report revision</dt><dd class="font-medium">{{ $p['state_revision'] ?? ProtectionFormat::EMPTY }}</dd></div>
@@ -79,6 +79,10 @@
             <x-protection.empty title="No protection report yet" class="mt-5">The agent has not sent a protection report. The status stays Unknown until it does.</x-protection.empty>
         @endif
     </section>
+
+    @if ($reported && ! empty($p['vhdx']) && ($p['vhdx']['present'] || $p['vhdx']['active']))
+        @include('admin.protection.partials.vhdx-card', ['vhdx' => $p['vhdx']])
+    @endif
 
     @if ($reported && ! empty($p['native_driver']) && ($p['native_driver']['present'] || $p['native_driver']['active']))
         @include('admin.protection.partials.native-driver', ['native' => $p['native_driver']])

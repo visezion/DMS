@@ -19,6 +19,8 @@ namespace App\Domain\Risk;
  *   protection_state_not_durable     14       the report carries the critical error state_not_durable
  *   protection_layout_moved          14       the report carries the critical error layout_moved (Phase 6, native)
  *   protection_state_space_unavailable 14     the report carries the critical error state_space_unavailable (Phase 6, native)
+ *   protection_host_volume_low_space / _boot_configuration_tampered / _baseline_integrity_failed / _child_rotation_failed / _native_boot_not_active
+ *                                    14       the report carries that error code (DMS Native Protection `vhdx`, experimental; diagnostic-first, report only)
  *   protection_system_volume_not_ready 6      the system volume is meant to be frozen natively but the readiness checklist is not met
  *   protection_engine_unreachable     8       the engine is installed but does not answer
  *   protection_provider_unsupported   6       protection is expected but no provider can protect the device (state unsupported)
@@ -234,7 +236,13 @@ class RiskScoringService
             ]);
         }
 
-        foreach (['layout_moved' => 'The native driver reports that the pass-through layout of a volume no longer matches the disk (layout_moved); that volume is not protected until the layout is rebuilt while thawed.', 'state_space_unavailable' => 'The state space (engine and agent state on a frozen system volume) could not be attached (state_space_unavailable); state writes fail closed.'] as $code => $summaryText) {
+        foreach (['layout_moved' => 'The native driver reports that the pass-through layout of a volume no longer matches the disk (layout_moved); that volume is not protected until the layout is rebuilt while thawed.', 'state_space_unavailable' => 'The state space (engine and agent state on a frozen system volume) could not be attached (state_space_unavailable); state writes fail closed.',
+            'host_volume_low_space' => 'The host volume of DMS Native Protection (experimental) is low on free space (host_volume_low_space); the next restart may not be able to start from a clean copy.',
+            'boot_configuration_tampered' => 'The boot configuration of DMS Native Protection (experimental) was changed outside the engine (boot_configuration_tampered); the next restart may not start from the protected copy.',
+            'baseline_integrity_failed' => 'The protected baseline of DMS Native Protection (experimental) failed its integrity check (baseline_integrity_failed).',
+            'child_rotation_failed' => 'DMS Native Protection (experimental) could not prepare a clean disposable disk for the next restart (child_rotation_failed).',
+            'native_boot_not_active' => 'DMS Native Protection (experimental) is configured but Windows is not running from the DMS virtual disk (native_boot_not_active); nothing is protected in this session.',
+        ] as $code => $summaryText) {
             if ($fresh && in_array($code, (array) ($protection['error_codes'] ?? []), true)) {
                 $addFactor('protection_'.$code, 14.0, [
                     'finding_type' => 'protection_'.$code,

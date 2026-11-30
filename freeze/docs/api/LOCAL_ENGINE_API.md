@@ -185,7 +185,7 @@ Errors: `invalid_request` (bad mode/restarts/unsupported mode), `maintenance_act
 
 ### 5.4 `configure`
 Args: a `workstation_protection` config (INTEGRATION_CONTRACT §3) plus `restart`, `command_id`, `recover_from_corrupt_state`:
-`provider` (`auto|uwf|native`), `volumes[{volume,protect}]`, `overlay{type: ram|disk, max_size_mb 128–1048576, warning_threshold_mb, critical_threshold_mb}`,
+`provider` (`auto|uwf|native|vhdx|recovery`; an unknown id is `invalid_request`), `volumes[{volume,protect}]`, `overlay{type: ram|disk, max_size_mb 128–1048576, warning_threshold_mb, critical_threshold_mb}`,
 `file_exclusions[]`, `registry_exclusions[]` (≤256 each, ≤1024 characters), `exclusion_presets[]` (absent = defaults), `persistent_spaces[]` (only `[]`
 is accepted), `disable_fast_startup`, `initial_mode`, and the additive `servicing_mode` (true/false). It **never changes an existing requested mode**: `initial_mode` applies
 only to an engine that never had one; otherwise the current mode is re-asserted against the new volumes/exclusions. The engine's own four directories are excluded first
@@ -314,7 +314,7 @@ Single use, 24 h expiry, 5 failures → 15 minutes lockout (state persisted).
 ## 7. Providers
 
 ### 7.1 Selection
-`provider: auto` = UWF if available, else native if available, else none. `uwf` / `native` force one. With no usable provider the effective state is `unsupported` and state-changing
+`provider: auto` = UWF if available, else native if available, else none (the order and the eligibility come from the engine's `ProviderCatalog`; `vhdx` and `recovery` are never chosen by `auto`). `uwf` / `native` / `vhdx` / `recovery` force one. With no usable provider the effective state is `unsupported` and state-changing
 operations return `provider_unavailable` / `edition_unsupported`.
 
 ### 7.2 UWF (Unified Write Filter)
@@ -426,6 +426,16 @@ a layout value in the driver's `Parameters\Layout` and a control block that carr
   `control.bin` and `overlay.bin` are deleted at the next service start, when the driver no longer reports a layout for the volume (the driver in this session still writes to those clusters directly). The state space, its junctions and the spaces stay.
 - **Report.** `volumes[]` additions (omitted when not reported): `is_system`, `overlay_type` (`ram|disk`), `session_mode` and `next_mode` (`frozen|thawed|thawed_restarts`), `thaw_restarts_remaining`, `control_status` (`ok|fail_safe_default|read_error|no_layout`), `overlay_encrypted`, `pass_through_mb`, `layout_valid`.
   `providers[native].details` additions: `boot_start` (the driver service `Start` is 0), `system_volume_readiness`, `system_volume_ready`, `state_space` (`{status: not_configured|attached|unavailable, size_mb}`), `persistent_spaces_supported`. Report-only errors: `layout_moved`, `state_space_unavailable` (both critical).
+
+### 7.3.2 `vhdx` provider (DMS Native Protection Provider, experimental)
+Certificate-free: Windows boots natively from a differencing child of a baseline VHDX on the host volume (`\DMSNative`), switched by the boot configuration. **Explicit only**
+(`provider: "vhdx"`; never part of `auto`). Protects the system volume only. Full contract: `native-protection/VHDX_PROVIDER_CONTRACT.md`; design and power-loss analysis: `native-protection/VHDX_PROVIDER_DESIGN.md`.
+- `providers[]` entry `vhdx`: available when Windows runs from a VHDX in `\DMSNative` and the edition can native boot; reasons `boot_environment_not_ready`, `edition_unsupported`, `probe_failed`, `not_windows`.
+- `set_mode frozen` from a frozen session re-arms the next child; from a thawed session it is the first of two refreeze steps (a restart into the transition session follows, then the provider asks for one more restart through the restart path; the loop guard applies). `set_mode thawed` / `thawed_restarts` / `maintenance` create the thaw child (the thaw starts at the restart).
+- Readiness refusals (`provider_unavailable` / `state_conflict`, `details.reason` = the failed check): `native_boot_not_active`, `edition`, `expand_on_mount`, `host_space`, `hibernation`, `bitlocker_host`, `state_durable`, `boot_entries`; `baseline_booted_directly`, `refreeze_in_progress`, `control_corrupt`, `layout_not_prepared`.
+- No exclusions (`file_exclusions` / `registry_exclusions` are refused), no overlay type/size, no commit, no servicing mode. Engine and agent state live on the host volume behind junctions; `status` reports them as durable.
+- `status.boot` (additive object) describes the session, the next boot, the baseline chain, boot entries, integrity and readiness; report errors `host_volume_low_space`, `boot_configuration_tampered`, `baseline_integrity_failed`, `child_rotation_failed`, `native_boot_not_active`.
+- Provider hook `MaintainAsync` (tamper repair, integrity, exhaustion) runs after engine start and in the verification loop; a restart it needs is recorded as an immediate pending restart.
 
 ### 7.4 First-enable side effects (amendment C-8)
 `providers[].details.first_enable_side_effects` (present for supported editions, even before the feature is installed) states what Microsoft documents: when the filter is first enabled Windows

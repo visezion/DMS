@@ -112,7 +112,7 @@ public sealed class EngineWorkstationProtectionRule(ProtectionRuntime runtime) :
         {
             drift.Add("no protection provider is active");
         }
-        else if (request.Provider is "uwf" or "native" && !string.Equals(request.Provider, report.ActiveProvider, StringComparison.OrdinalIgnoreCase))
+        else if (Dms.Freeze.Core.Providers.ProviderCatalog.IsKnown(request.Provider) && !string.Equals(request.Provider, report.ActiveProvider, StringComparison.OrdinalIgnoreCase))
         {
             drift.Add($"provider {report.ActiveProvider} is active, {request.Provider} is configured");
         }

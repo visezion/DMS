@@ -276,6 +276,46 @@ Command results: `result_summary` keeps `restart` (`{requested, scheduled, defer
 `set_mode` with `restart.when = now` that the engine did not schedule (`deferred_reason: restart_loop_guard`) is visible in the command object
 (`scheduled: false`) and the pages show an amber "Restart not scheduled" notice.
 
+#### 3.2.3 Providers and DMS Native Protection (`vhdx`) fields (draft v0, experimental, all optional and additive)
+
+Provider catalog (single source in the backend: `App\Support\Protection\ProtectionProviders`, mirrored from the engine `ProviderCatalog`). Wire ids never change:
+
+| id | Display name | Stability | In a rule / volume command | Rule fields beyond the common ones (`provider`, `volumes`, `initial_mode`, `disable_fast_startup`) |
+|---|---|---|---|---|
+| `uwf` | Microsoft UWF (optional) | production | yes | `overlay`, `file_exclusions`, `registry_exclusions`, `exclusion_presets`, `persistent_spaces` |
+| `native` | DMS Kernel Protection (research) | research | yes | `overlay`, `persistent_spaces` |
+| `vhdx` | DMS Native Protection (experimental) | experimental | yes | `baseline`, `host_space`, `persistent_folders` |
+| `recovery` | DMS Recovery (experimental) | experimental | no (refused with `provider_not_available`; later) | none |
+
+`auto` is also accepted in rules and volume commands. `GET /devices` accepts `provider` = `uwf|native|vhdx|recovery|none`; a device row also carries
+`provider_summary` (`{id, label, stability, stability_tone, summary}`, `summary` = `{text, warnings[], host_status}` for `vhdx`, else `null`). Unknown
+provider ids in a report are stored as received (bounded, redacted) and shown by their id.
+
+`boot` (top-level object, `null` or absent for other providers; a report from another active provider that omits it clears the stored one; stored in the
+nullable JSON column `device_protection_states.boot`, migration `2026_11_30_120000`): `provider`, `booted_from` (`child_a|child_b|base|other|unknown`),
+`session` (`frozen|thawed|unknown`), `next_boot` (`child_a|child_b|base|unknown`), `next_child_ready` (bool), `baseline {version, created_at, size_mb, identifier}`,
+`baselines[]` (max 16, `{version, created_at, size_mb, current}`), `host_free_mb`, `child_used_mb` (numbers >= 0), `boot_entries {frozen, baseline, default
+(frozen|baseline|other), consistent}`, `rotation {last_at, duration_ms, error}`, `integrity {baseline_unchanged_since_freeze, boot_configuration_expected}`.
+Unknown enum values degrade to `unknown`/`null`, wrong types to `null`, unknown keys are dropped. `providers[vhdx].details` is typed: `display_name`,
+`stability`, `implemented`, `native_boot`, `host_volume` (`X:`), `bitlocker_compatible`. The report's `overlay` may use `type: "vhdx_child"`.
+
+Report-only error codes (never returned by an operation; same handling as `state_not_durable`): `host_volume_low_space` (warning or critical as the report says),
+`boot_configuration_tampered`, `baseline_integrity_failed`, `child_rotation_failed`, `native_boot_not_active` (critical). A critical error makes the device show as
+`error`; nothing else about `boot` changes the display status (the device is Protected only while `effective_state` is `protected`). Plain-language hints on the pages
+(`ProtectionFormat::errorHint`), risk findings `protection_<code>` (high), and the assistant is diagnostic first for them (collect diagnostics, then refresh status):
+there is no new mutating AI action, and `bcdedit` and `DMSNative` paths are reserved tooling in `ProtectionJobGuard`.
+
+Derived facts (`VhdxProviderFacts`, under `GET /devices/{id}` `protection.vhdx` and `protection.boot`): `present`, `active`, `native_boot`, `has_boot`,
+`booted_from`, `session`, `next_boot`, `next_child_ready`, `baseline`, `baselines[]`, `host_free_mb`, `host_status` (`normal|warning|critical|unknown`, from the
+policy's `host_space` thresholds, defaults warning below 20480 MB and critical below 10240 MB), `child_used_mb`, `boot_entries`, `rotation`, `integrity`,
+`warnings[]` (`native_boot_not_active`, `next_child_not_ready`, `child_rotation_failed`, `boot_configuration_tampered`, `baseline_integrity_failed`,
+`host_volume_low_space`), `has_tamper_alert`, `low_host_space`, and the fixed `bitlocker_notice`. `GET /overview` and `GET /reports/summary` gain
+`provider_fleet` = `{providers[] {id,label,stability,devices,protected}, vhdx {native_boot_devices, low_host_space_devices, critical_host_space_devices,
+tamper_alert_devices, not_active_devices, rotation_problem_devices}}`.
+
+Limitation to show honestly: BitLocker is not available with this provider (Microsoft does not support BitLocker on the host volume or inside a VHDX that Windows
+boots from; ADR-0001). The provider is experimental, not production-ready and pending validation on lab devices.
+
 ### 3.3 The acknowledgement
 
 Every check-in/heartbeat that carried a `protection` object adds this key to its response (older agents ignore it):
@@ -606,7 +646,7 @@ Body `{"config": { ...workstation_protection config... }}`. Validates without sa
 ```
 On success `config` is the normalised copy (trimmed strings, upper-case drive letters, de-duplicated exclusions).
 
-Config rules (strict types, no coercion; unknown keys are errors): `provider` `auto|uwf|native`; `volumes[]`
+Config rules (strict types, no coercion; unknown keys are errors): `provider` `auto|uwf|native|vhdx` (`recovery` is refused with `provider_not_available`); `volumes[]`
 non-empty `{volume: "C:", protect: bool}` without duplicates; `overlay {type: ram|disk, max_size_mb 128-1048576,
 warning_threshold_mb, critical_threshold_mb}` (thresholds 64-1048576, `warning < critical`, neither above
 `max_size_mb`); `file_exclusions[]`, `registry_exclusions[]` (max 500 each, de-duplicated; code
@@ -627,7 +667,14 @@ these error codes: `volumes_required` (an explicit `volumes` list is needed; the
 volumes), `overlay_type_not_supported` (`overlay.type` other than `ram`), `out_of_range` (`overlay.max_size_mb` divided evenly
 across the protected volumes must give 16 to 16384 MiB each; the driver also caps the budget at a quarter of the RAM, which only
 the device can check), and `not_supported_by_provider` (any non-empty `file_exclusions`, `registry_exclusions`,
-`exclusion_presets` or `persistent_spaces`; empty lists are accepted). Drive letters must match `^[A-Za-z]:$`. `auto` and `uwf`
+`exclusion_presets` or `persistent_spaces`; empty lists are accepted). Drive letters must match `^[A-Za-z]:$`. With `provider: "vhdx"` (DMS Native Protection, experimental, draft contract v0): `volumes` may list `C:` only (`not_supported_by_provider` for another
+letter, `too_many` for more than one); `baseline {keep_versions: 1-5}` (`out_of_range`); `host_space {warning_free_mb, critical_free_mb}` (integers 1024-4194304,
+critical below warning, else `invalid_order`); `persistent_folders[]` (max 16, `{path, label?}`; `unsafe_path` unless the path is absolute on `C:`, below
+`C:\Users\<user>\<folder>` or `C:\ProgramData\<folder>`, without `.`/`..`/empty segments, wildcards, stream names or trailing dots or spaces, and outside Windows,
+Program Files, `C:\ProgramData\DMS` and `Microsoft`, `C:\DMSNative` and other system folders; `/` is accepted and normalised to `\`; labels are 1-32 of
+`[A-Za-z0-9_-]` and unique; paths are unique ignoring case; `duplicate`, `too_many`, `invalid_value`); non-empty `overlay`, `file_exclusions`,
+`registry_exclusions`, `exclusion_presets` or `persistent_spaces` are refused with `not_supported_by_provider` and a message saying what to use instead.
+`baseline`, `host_space` and `persistent_folders` with any other provider are `not_supported_by_provider`. `auto` and `uwf`
 configurations are validated exactly as before. The rule only configures; it never forces a
 mode change on an initialised engine. The server-side deny-list is a defence-in-depth mirror of the engine's
 `exclusion_denied` rules (contract section 3 incl. amendment C-3: the hive files under `\Windows\System32\config`

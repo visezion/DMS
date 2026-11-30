@@ -105,9 +105,9 @@
                             <div>
                                 <label for="cv-provider" class="pr-label">Provider</label>
                                 <select id="cv-provider" name="provider" class="pr-field">
-                                    <option value="auto" @selected(old('provider', 'auto') === 'auto')>Auto (as the device decides)</option>
-                                    <option value="uwf" @selected(old('provider') === 'uwf')>Windows UWF</option>
-                                    <option value="native" @selected(old('provider') === 'native')>Native driver (C: needs a capable driver)</option>
+                                    @foreach (\App\Support\Protection\ProtectionProviders::options() as $option)
+                                        <option value="{{ $option['value'] }}" @selected(old('provider', 'auto') === $option['value']) @disabled($option['disabled'])>{{ $option['label'] }}@if ($option['value'] === 'native') - C: needs a capable driver @endif @if ($option['hint']) ({{ $option['hint'] }}) @endif</option>
+                                    @endforeach
                                 </select>
                                 @error('provider')<p class="pr-error">{{ $message }}</p>@enderror
                             </div>
@@ -140,8 +140,9 @@
                                 <input id="cv-crit" type="number" name="overlay_critical_mb" min="64" max="1048576" class="pr-field" placeholder="unchanged">
                             </div>
                         </div>
+                        <div class="mt-3">@include('admin.protection.partials.provider-notice')</div>
                         <div class="mt-3 hidden rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950" data-native-notice>
-                            <p class="font-semibold">Native driver: what it can and cannot do</p>
+                            <p class="font-semibold">DMS Kernel Protection (research): what it can and cannot do</p>
                             <ul class="mt-1 list-disc space-y-0.5 pl-5">
                                 <li>Secondary volumes (D:, E:, ...) always. The system volume C: only when the device's driver reports the <span class="pr-mono">system_volume</span> capability and the system is ready; the engine prepares C: (paging file, hibernation, Fast Startup, System Restore, dump file, defragmentation) and a restart is required.</li>
                                 <li>RAM or disk overlay (disk needs the <span class="pr-mono">disk_overlay</span> capability; 4096 MiB is the default for C:). One overlay budget (the size above) is split evenly across the protected volumes, 16 MiB to 16 GiB each; a RAM overlay is also capped at a quarter of the RAM.</li>

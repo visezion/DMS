@@ -102,6 +102,7 @@
     </section>
 
     <section class="grid gap-5 xl:grid-cols-2">
+        @include('admin.protection.partials.provider-fleet', ['providerFleet' => $overview['provider_fleet']])
         @include('admin.protection.partials.native-fleet', ['nativeFleet' => $overview['native_driver']])
     </section>
 

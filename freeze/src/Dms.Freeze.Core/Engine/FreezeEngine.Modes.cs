@@ -37,7 +37,7 @@ public sealed partial class FreezeEngine
             ProtectionConfiguration configuration = working.Configuration ?? await DefaultConfigurationAsync(cancellationToken).ConfigureAwait(false);
             ProviderSelection selection = await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
             await HealProvidersAsync(cancellationToken).ConfigureAwait(false);
-            if (selection.Active is null && selection.PrimaryCapability?.Id == "native")
+            if (selection.Active is null && selection.PrimaryCapability is { } primaryCap && BehaviorOf(primaryCap.Id).InstallOnModeChange)
             {
                 selection = await TryInstallFeatureAsync(selection, configuration, request.Mode == RequestedMode.Frozen, cancellationToken).ConfigureAwait(false);
             }
@@ -523,8 +523,10 @@ public sealed partial class FreezeEngine
     private IProtectionProvider ProviderForRequest(ProviderSelection selection, bool wouldProtect)
     {
         if (selection.Active is null && !wouldProtect
-            && selection.PrimaryCapability is { Id: "native", Reason: ProviderReason.DriverNotInstalled } && selection.Requested == "native"
-            && _deps.Providers.FirstOrDefault(p => p.Id == "native") is { } native)
+            && selection.PrimaryCapability is { } unavailable
+            && BehaviorOf(unavailable.Id).ThawServedWhenReason is { } thawReason && unavailable.Reason == thawReason
+            && selection.Requested == unavailable.Id
+            && _deps.Providers.FirstOrDefault(p => p.Id == unavailable.Id) is { } native)
         {
             Emit("driver_not_installed_thaw", EventSeverity.Info, new Dictionary<string, object?>
             {
@@ -572,40 +574,36 @@ public sealed partial class FreezeEngine
         }
     }
 
+    /// <summary>The behaviours of a provider: the registered instance's, else the catalog's (never keyed on an id in the engine).</summary>
+    private ProviderBehavior BehaviorOf(string providerId) =>
+        _deps.Providers.FirstOrDefault(p => p.Id == providerId)?.Behavior ?? ProviderCatalog.BehaviorFor(providerId);
+
     private async Task<ProviderSelection> TryInstallFeatureAsync(ProviderSelection selection, ProtectionConfiguration configuration, bool wouldProtect, CancellationToken cancellationToken)
     {
         ProviderCapability? primary = selection.PrimaryCapability;
-        if (primary is { Id: "uwf", Reason: ProviderReason.FeatureNotInstalled } && selection.Requested is ProviderSelector.Auto or "uwf")
+        IProtectionProvider? candidate = primary is null ? null : _deps.Providers.FirstOrDefault(p => p.Id == primary.Id);
+        if (primary is null || candidate is null)
         {
-            IProtectionProvider? uwf = _deps.Providers.FirstOrDefault(p => p.Id == "uwf");
-            if (uwf is not null)
-            {
-                Emit("feature_install_requested", EventSeverity.Info, new Dictionary<string, object?> { ["feature"] = "Client-UnifiedWriteFilter" });
-                ProviderOpResult install = await uwf.EnsureFeatureInstalledAsync(cancellationToken).ConfigureAwait(false);
-                if (!install.Success)
-                {
-                    throw ProviderFailure(install);
-                }
-
-                return await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
-            }
+            return selection;
         }
 
-        if (wouldProtect && primary is { Id: "native", Reason: ProviderReason.DriverNotInstalled } && selection.Requested == "native"
-            && primary.Details.TryGetValue("driver_package_bundled", out object? bundled) && bundled is true)
+        ProviderBehavior behavior = candidate.Behavior;
+        bool requestMatches = behavior.InstallRequiresExplicitSelection
+            ? selection.Requested == primary.Id
+            : selection.Requested == ProviderSelector.Auto || selection.Requested == primary.Id;
+        if (behavior.PrerequisiteReason is { } reason && primary.Reason == reason && requestMatches
+            && (!behavior.InstallOnlyWhenProtecting || wouldProtect)
+            && (!behavior.InstallRequiresBundledPackage
+                || (primary.Details.TryGetValue("driver_package_bundled", out object? bundled) && bundled is true)))
         {
-            IProtectionProvider? native = _deps.Providers.FirstOrDefault(p => p.Id == "native");
-            if (native is not null)
+            Emit("feature_install_requested", EventSeverity.Info, new Dictionary<string, object?> { ["feature"] = behavior.PrerequisiteName ?? primary.Id });
+            ProviderOpResult install = await candidate.EnsureFeatureInstalledAsync(cancellationToken).ConfigureAwait(false);
+            if (!install.Success)
             {
-                Emit("feature_install_requested", EventSeverity.Info, new Dictionary<string, object?> { ["feature"] = "DmsFreezeFlt driver" });
-                ProviderOpResult install = await native.EnsureFeatureInstalledAsync(cancellationToken).ConfigureAwait(false);
-                if (!install.Success)
-                {
-                    throw ProviderFailure(install);
-                }
-
-                return await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
+                throw ProviderFailure(install);
             }
+
+            return await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
         }
 
         return selection;

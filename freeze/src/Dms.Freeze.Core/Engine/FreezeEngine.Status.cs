@@ -143,9 +143,9 @@ public sealed partial class FreezeEngine
             {
                 checks.Add(PreflightCheck.Pass($"provider_{capability.Id}", "available"));
             }
-            else if (capability.Id == "native")
+            else if (BehaviorOf(capability.Id).AdvisoryInPreflight)
             {
-                checks.Add(PreflightCheck.Warn("provider_native", $"{capability.Reason.ToWire()}{DetailSuffix(capability)}"));
+                checks.Add(PreflightCheck.Warn($"provider_{capability.Id}", $"{capability.Reason.ToWire()}{DetailSuffix(capability)}"));
             }
             else
             {
@@ -289,7 +289,7 @@ public sealed partial class FreezeEngine
 
         // C-8: what enabling the write filter turns off for good (Microsoft documented), and which of it is on right now.
         bool uwfRelevant = Providers.Uwf.UwfEditionPolicy.IsSupported(facts.EditionId)
-            || selection.Capabilities.Any(c => c.Id == "uwf" && c.Reason is not (ProviderReason.NotWindows or ProviderReason.EditionUnsupported));
+            || selection.Capabilities.Any(c => BehaviorOf(c.Id).ProbesWriteFilterSideEffects && c.Reason is not (ProviderReason.NotWindows or ProviderReason.EditionUnsupported));
         if (uwfRelevant)
         {
             List<Providers.Uwf.SideEffectState> enabled = Providers.Uwf.UwfSideEffects.Probe(_deps.Registry).Where(p => p.Enabled == true).ToList();

@@ -38,6 +38,15 @@ public enum ProviderReason
     DriverNotInstalled,
     DriverVersionMismatch,
     DisabledByPolicy,
+
+    /// <summary>The provider is registered but has no implementation yet (<c>vhdx</c>, <c>recovery</c>). Additive.</summary>
+    NotImplemented,
+
+    /// <summary>The provider is implemented but its experimental gate is off. Additive.</summary>
+    ExperimentalDisabled,
+
+    /// <summary>The provider is implemented but the boot environment is not ready for it (the vhdx provider: Windows is not running from a VHDX in DMSNative, or the edition cannot native boot). Additive.</summary>
+    BootEnvironmentNotReady,
 }
 
 /// <summary><c>overlay.status</c> (contract 2).</summary>
@@ -171,6 +180,9 @@ public static class ProviderReasonExtensions
         ProviderReason.DriverNotInstalled => "driver_not_installed",
         ProviderReason.DriverVersionMismatch => "driver_version_mismatch",
         ProviderReason.DisabledByPolicy => "disabled_by_policy",
+        ProviderReason.NotImplemented => "not_implemented",
+        ProviderReason.ExperimentalDisabled => "experimental_disabled",
+        ProviderReason.BootEnvironmentNotReady => "boot_environment_not_ready",
         _ => throw new ArgumentOutOfRangeException(nameof(reason)),
     };
 

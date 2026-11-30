@@ -152,7 +152,7 @@ class NativeDriverPagesTest extends TestCase
             ->assertSee('data-driver-state="protected"', false)
             ->assertSee('128 MB')
             ->assertSee('id="cv-provider"', false)
-            ->assertSee('Native driver (C: needs a capable driver)')
+            ->assertSee('DMS Kernel Protection (research) - C: needs a capable driver')
             ->assertSee('data-native-notice', false)
             ->assertSee('system_volume')
             ->assertSee('data-pick-volume="D:"', false)
@@ -173,7 +173,7 @@ class NativeDriverPagesTest extends TestCase
         $token = $this->tokenOf($this->post(route('admin.protection.actions.start'), [
             'op' => 'configure_volume', 'device_ids' => [$device->id], 'provider' => 'native', 'volume' => 'd:', 'protect' => '1', 'overlay_type' => 'ram', 'overlay_max_mb' => '1024',
         ]));
-        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('data-native-hint', false)->assertSee('Native driver (secondary volumes, C: with a capable driver)');
+        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('data-native-hint', false)->assertSee('DMS Kernel Protection (research) - secondary volumes, C: with a capable driver');
         $this->confirm($token, ['provider' => 'native', 'volume' => 'd:', 'protect' => '1', 'overlay_type' => 'ram', 'overlay_max_mb' => '1024', 'overlay_warning_mb' => '', 'overlay_critical_mb' => '', 'restart_when' => 'none'])
             ->assertSessionHasNoErrors();
 
@@ -213,7 +213,7 @@ class NativeDriverPagesTest extends TestCase
             ->assertSee('data-provider-guide', false)
             ->assertSee('Which provider should a policy use?')
             ->assertSee('system_volume')
-            ->assertSee('Native driver: freeze D: (RAM overlay)')
+            ->assertSee('DMS Kernel Protection (research): freeze D: (RAM overlay)')
             ->assertSee('freeze C: + D: with disk overlay and a persistent space')
             ->assertSee('data-provider-product', false)
             ->assertDontSee('data-uwf-recommendation', false);

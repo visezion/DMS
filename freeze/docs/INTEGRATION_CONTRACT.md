@@ -143,7 +143,15 @@ Field rules:
   `engine.installed` / `engine.reachable` tell which case applies and `requested_mode` is `null`.
 - `providers[].reason` values: `ok`, `not_windows`, `edition_unsupported`, `feature_not_installed`,
   `feature_pending_restart`, `tool_missing`, `not_elevated`, `probe_failed`, `driver_not_installed`,
-  `driver_version_mismatch`, `disabled_by_policy`.
+  `driver_version_mismatch`, `disabled_by_policy`, and (additive, provider catalog) `not_implemented` (a registered provider with no implementation yet: `vhdx`, `recovery`)
+  and `experimental_disabled` (implemented but its experimental gate is off). Both map to the error code `provider_unavailable`.
+- `providers[]` lists every registered provider in catalog order: `uwf`, `native`, `vhdx`, `recovery`. The ids and display names are fixed by the engine's `ProviderCatalog`:
+  `uwf` = "Microsoft UWF Provider" (production, optional), `native` = "DMS Kernel Protection Provider" (research; the wire id stays `native`),
+  `vhdx` = "DMS Native Protection Provider" (experimental, certificate-free), `recovery` = "DMS Recovery Provider" (experimental, offline/emergency). An unimplemented
+  provider reports `available: false`, `reason: "not_implemented"` and `details` `{ "display_name", "stability", "implemented": false }`.
+  *(Additive.)* The `vhdx` provider is now implemented (experimental, explicit only): it reports `available: true` (`reason: ok`) when Windows runs from a VHDX in `DMSNative`, otherwise `boot_environment_not_ready`, `edition_unsupported` or `probe_failed`;
+  `reason: "boot_environment_not_ready"` is a new additive value. The report gains the optional `boot` object and the report-only error codes `host_volume_low_space`, `boot_configuration_tampered`, `baseline_integrity_failed`, `child_rotation_failed`, `native_boot_not_active`
+  (see `native-protection/VHDX_PROVIDER_CONTRACT.md`). `recovery` stays `not_implemented`.
 - `maintenance` (when active): `{ "id": "uuid", "phase": "<phase>", "started_at": "...",
   "deadline_at": "...", "tasks_total": 3, "tasks_completed": 1, "last_error": null }`.
   Phases: `preflight`, `thaw_requested`, `thawed_verified`, `executing`, `refreeze_requested`,
@@ -219,7 +227,7 @@ already-initialised engine, so re-application cannot undo an operator's thaw or 
 }
 ```
 
-- `provider`: `auto` (UWF if available, else native if available, else none) | `uwf` | `native`.
+- `provider`: `auto` (UWF if available, else native if available, else none) | `uwf` | `native` | `vhdx` | `recovery`. *(Additive.)* `vhdx` and `recovery` are NOT part of `auto` until they pass acceptance; they are selectable only explicitly, and while unimplemented every state-changing call on them returns `provider_unavailable`.
 - *(Amended, native provider.)* With `provider: "native"` (or `auto` when UWF is unavailable and the driver answers): the system/boot volume cannot be protected
   (`invalid_request`, `details.reason = "driver_lacks_capability"` for a driver without `system_volume`; see the Phase 6 amendment below); a volume with a paging file or crash dump target is refused (`paging_or_dump_on_volume`);
   `overlay.type` `disk` needs the driver's `disk_overlay` (`driver_lacks_capability`) and `overlay.max_size_mb` is one budget shared by all protected volumes, split evenly (RAM: 16..16384 MiB each);

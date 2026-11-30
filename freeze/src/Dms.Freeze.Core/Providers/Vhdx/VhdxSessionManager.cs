@@ -1,0 +1,1655 @@
+using System.Diagnostics;
+using Dms.Freeze.Core.Abstractions;
+using Dms.Freeze.Core.Models;
+
+namespace Dms.Freeze.Core.Providers.Vhdx;
+
+/// <summary>What one look at the machine found. Built by <see cref="VhdxSessionManager"/>; never mutated.</summary>
+public sealed class VhdxObservation
+{
+    public required VhdxBootFacts Facts { get; init; }
+
+    public required VhdxSlot Slot { get; init; }
+
+    public VhdxPaths? Paths { get; init; }
+
+    public VhdxControlLoad? Control { get; init; }
+
+    /// <summary><c>null</c> when the store could not be read (<see cref="BcdError"/> says why).</summary>
+    public BootStoreSnapshot? Bcd { get; init; }
+
+    public string? BcdError { get; init; }
+
+    public VhdxControl? Value => Control?.Status == VhdxControlStatus.Ok ? Control.Value : null;
+}
+
+/// <summary>What the BCD and the files say compared with control.</summary>
+public sealed class VhdxFindings
+{
+    public List<string> BcdMismatches { get; } = new();
+
+    public List<string> IntegrityFailures { get; } = new();
+
+    public bool? BcdConsistent { get; set; }
+
+    public bool? BaselineUnchanged { get; set; }
+
+    public bool? NextChildReady { get; set; }
+
+    public string NextBoot { get; set; } = "unknown";
+
+    public string DefaultEntry { get; set; } = "unknown";
+}
+
+/// <summary>
+/// The state machine of the vhdx provider (design: <c>VHDX_PROVIDER_DESIGN.md</c>). Principle: <b>control is the intent, the BCD is converged to it</b>
+/// (never the other way round), every step is idempotent and re-run at engine start, and the running disk is never deleted or recreated.
+/// All operations are serialised by one lock. Everything touching the machine goes through interfaces, so the whole machine runs over fakes.
+/// </summary>
+public sealed class VhdxSessionManager
+{
+    private readonly IBootConfigurationStore _bcd;
+    private readonly IDifferencingDiskService _disks;
+    private readonly IVhdxHost _host;
+    private readonly ISystemInfo _systemInfo;
+    private readonly IRegistryAccess _registry;
+    private readonly IPlatform _platform;
+    private readonly IClock _clock;
+    private readonly VhdxStateLinks? _stateLinks;
+    private readonly VhdxOptions _options;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    private DateTimeOffset? _lastMaintain;
+    private IReadOnlyList<string> _durablePaths = Array.Empty<string>();
+    private IReadOnlyDictionary<string, string>? _bitLocker;
+    private DateTimeOffset? _bitLockerAt;
+    private string? _bitLockerLetter;
+
+    public VhdxSessionManager(
+        IBootConfigurationStore bcd, IDifferencingDiskService disks, IVhdxHost host, ISystemInfo systemInfo, IRegistryAccess registry,
+        IPlatform platform, IClock clock, VhdxStateLinks? stateLinks, VhdxOptions options)
+    {
+        _bcd = bcd;
+        _disks = disks;
+        _host = host;
+        _systemInfo = systemInfo;
+        _registry = registry;
+        _platform = platform;
+        _clock = clock;
+        _stateLinks = stateLinks;
+        _options = options;
+    }
+
+    public VhdxOptions Options => _options;
+
+    /// <summary>The engine directories that are durable right now (junctions into the persist folder), as last observed.</summary>
+    public IReadOnlyList<string> DurablePaths => _durablePaths;
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // Observation
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    public async Task<VhdxObservation> ObserveAsync(CancellationToken cancellationToken, bool readBcd = true)
+    {
+        VhdxBootFacts facts = await _host.ReadBootFactsAsync(cancellationToken).ConfigureAwait(false);
+        VhdxSlot slot = VhdxPaths.Classify(facts.RunningDiskLocation);
+        VhdxPaths? paths = facts.Readable && !string.IsNullOrEmpty(facts.HostRoot) ? new VhdxPaths(facts.HostRoot!) : null;
+        VhdxControlLoad? control = paths is null ? null : new VhdxControlStore(_host, paths).Load();
+
+        BootStoreSnapshot? snapshot = null;
+        string? bcdError = null;
+        if (readBcd && facts.Readable)
+        {
+            try
+            {
+                snapshot = await _bcd.ReadAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (BootStoreException ex)
+            {
+                bcdError = ex.Message;
+            }
+        }
+
+        if (paths is not null && _stateLinks is not null)
+        {
+            _durablePaths = _stateLinks.DurablePaths(paths.PersistDirectory);
+        }
+
+        return new VhdxObservation { Facts = facts, Slot = slot, Paths = paths, Control = control, Bcd = snapshot, BcdError = bcdError };
+    }
+
+    private VhdxControlStore StoreFor(VhdxPaths paths)
+    {
+        // A fresh store re-reads both slots, so a sequence number is never reused after a torn write.
+        var store = new VhdxControlStore(_host, paths);
+        store.Load();
+        return store;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // Readiness
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    public async Task<IReadOnlyList<BootReadinessCheck>> EvaluateReadinessAsync(VhdxObservation obs, CancellationToken cancellationToken)
+    {
+        var checks = new List<BootReadinessCheck>();
+        void Add(string id, bool? ok, string? detail) => checks.Add(new BootReadinessCheck { Id = id, Ok = ok, Detail = detail });
+
+        if (!obs.Facts.Readable)
+        {
+            Add("native_boot", null, obs.Facts.Error ?? "the boot facts could not be read");
+        }
+        else
+        {
+            Add("native_boot", obs.Slot != VhdxSlot.Other,
+                obs.Slot == VhdxSlot.Other ? "Windows is not running from a VHDX in the DMSNative folder" : $"running from {obs.Slot.ToString().ToLowerInvariant()}");
+        }
+
+        SystemFacts facts = await _systemInfo.GetFactsAsync(cancellationToken).ConfigureAwait(false);
+        bool? editionOk = facts.EditionId is null ? null : !IsHomeEdition(facts.EditionId);
+        Add("edition", editionOk, facts.EditionId is null ? "the edition could not be read" : editionOk == false ? $"{facts.EditionId} cannot boot from a VHDX" : facts.EditionId);
+
+        Add("layout", obs.Control is null ? null : obs.Control.Status != VhdxControlStatus.Corrupt,
+            obs.Control?.Status switch
+            {
+                VhdxControlStatus.Corrupt => "control is corrupt: " + string.Join("; ", obs.Control.Problems),
+                VhdxControlStatus.Empty => "the layout has not been prepared yet",
+                VhdxControlStatus.Ok => "control is valid",
+                _ => "the host volume could not be read",
+            });
+
+        int? expand = _registry.GetDword(VhdxOptions.RegistryKey, VhdxOptions.ExpandOnMountValue);
+        Add("expand_on_mount", expand == VhdxOptions.ExpandOnMountRequired,
+            expand is null ? $"{VhdxOptions.ExpandOnMountValue} is not set (it must be 4 in the baseline, set in a thawed session)" : $"{VhdxOptions.ExpandOnMountValue} = {expand}");
+
+        VolumeFacts? volume = obs.Facts.HostLetter is null ? null : _systemInfo.GetVolumeFacts(obs.Facts.HostLetter);
+        long? freeMb = volume?.FreeBytes is { } bytes ? bytes / (1024 * 1024) : null;
+        bool? spaceOk = freeMb is null ? null : freeMb >= _options.CriticalFreeMb;
+        Add("host_space", spaceOk,
+            freeMb is null ? "the host volume's free space could not be read"
+            : freeMb < _options.CriticalFreeMb ? $"{freeMb} MB free is below the critical level of {_options.CriticalFreeMb} MB"
+            : freeMb < _options.WarningFreeMb ? $"{freeMb} MB free (below the warning level of {_options.WarningFreeMb} MB)"
+            : $"{freeMb} MB free");
+
+        Add("hibernation", facts.HibernationEnabled is null ? null : !facts.HibernationEnabled,
+            facts.HibernationEnabled switch { true => "hibernation is on (unsupported for native boot)", false => "hibernation is off", _ => "hibernation state unknown" });
+
+        string? bitlocker = null;
+        if (obs.Facts.HostLetter is { } letter)
+        {
+            if (_bitLockerAt is null || _clock.UtcNow - _bitLockerAt > TimeSpan.FromMinutes(10) || _bitLockerLetter != letter)
+            {
+                _bitLocker = await _systemInfo.GetBitLockerAsync([letter], cancellationToken).ConfigureAwait(false);
+                _bitLockerAt = _clock.UtcNow;
+                _bitLockerLetter = letter;
+            }
+
+            IReadOnlyDictionary<string, string>? status = _bitLocker;
+            if (status is not null && status.TryGetValue(letter, out string? value))
+            {
+                bitlocker = value;
+            }
+        }
+
+        Add("bitlocker_host", bitlocker is null or "unknown" ? null : bitlocker != "on",
+            bitlocker switch { "on" => "BitLocker is on for the host volume (it cannot be)", "off" => "BitLocker is off for the host volume", _ => "the BitLocker state of the host volume is unknown" });
+
+        VhdxControl? control = obs.Value;
+        bool? entriesOk = null;
+        string entriesDetail = "the boot entries will be created from the current loader entry";
+        if (control is not null && obs.Bcd is not null)
+        {
+            string?[] ids = [control.EntryFrozen, control.EntryThaw, control.EntryTransition];
+            entriesOk = ids.All(id => id is not null && obs.Bcd.Find(id) is { Kind: BootEntryKind.OsLoader });
+            entriesDetail = entriesOk == true ? "the frozen, thaw and transition entries exist" : "an engine boot entry is missing from the BCD";
+        }
+        else if (obs.BcdError is not null)
+        {
+            entriesDetail = "the BCD could not be read: " + obs.BcdError;
+        }
+
+        Add("boot_entries", entriesOk, entriesDetail);
+
+        if (_stateLinks is not null && obs.Paths is not null)
+        {
+            IReadOnlyList<Native.StateLink> notDurable = _stateLinks.NotDurable(obs.Paths.PersistDirectory);
+            Add("state_durable", notDurable.Count == 0,
+                notDurable.Count == 0 ? "the engine and agent state directories are junctions into DMSNative\\persist"
+                : "not durable: " + string.Join("; ", notDurable.Select(l => l.Link)));
+        }
+        else
+        {
+            Add("state_durable", null, "the state directories could not be checked");
+        }
+
+        return checks;
+    }
+
+    private static bool IsHomeEdition(string edition) => edition.StartsWith("Core", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The engine's pre-check before a frozen configuration is applied (nothing has been changed yet). In a thawed session the settings that
+    /// <see cref="PrepareBaselineAsync"/> writes into the baseline (ExpandOnMount, state junctions, boot entries) are not blocking here: preparing
+    /// them is part of applying the configuration. In a frozen session they cannot be prepared, so they block.
+    /// </summary>
+    public async Task<ProviderOpResult> PreflightAsync(IReadOnlyCollection<string> protectVolumes, CancellationToken cancellationToken)
+    {
+        string system = _platform.SystemDrive.ToUpperInvariant();
+        string[] others = protectVolumes.Where(v => !string.Equals(v, system, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (others.Length > 0)
+        {
+            return ProviderOpResult.Fail(ErrorCodes.InvalidRequest,
+                $"The vhdx provider protects the system volume only ({system}); these volumes cannot be protected: {string.Join(", ", others)}.")
+                .WithDetails(new Dictionary<string, object?> { ["reason"] = "volume_not_supported", ["volumes"] = others });
+        }
+
+        VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<BootReadinessCheck> checks = await EvaluateReadinessAsync(obs, cancellationToken).ConfigureAwait(false);
+        string[] preparable = obs.Slot is VhdxSlot.Thaw or VhdxSlot.Base ? ["expand_on_mount", "state_durable", "boot_entries", "layout"] : [];
+        return Refusal(checks, preparable) ?? ProviderOpResult.Ok();
+    }
+
+    /// <summary>The refusal for a frozen configuration: the first blocking check, with the full list as details.</summary>
+    private static ProviderOpResult? Refusal(IReadOnlyList<BootReadinessCheck> checks, params string[] ignore)
+    {
+        BootReadinessCheck[] blocking = checks.Where(c => c.Ok == false && !ignore.Contains(c.Id)).ToArray();
+        if (blocking.Length == 0)
+        {
+            return null;
+        }
+
+        string code = blocking.Any(c => c.Id is "native_boot" or "edition") ? ErrorCodes.ProviderUnavailable : ErrorCodes.StateConflict;
+        return ProviderOpResult.Fail(code, "The vhdx provider is not ready: " + string.Join("; ", blocking.Select(c => $"{c.Id} ({c.Detail})")))
+            .WithDetails(new Dictionary<string, object?>
+            {
+                ["reason"] = blocking[0].Id,
+                ["failed_checks"] = blocking.Select(c => c.Id).ToArray(),
+            });
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // Engine start (FIRST thing): rotation / second refreeze step / thaw bookkeeping
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Runs once at engine start. In a frozen session it recreates the OTHER child and points the frozen entry at it, before anything else; in R it
+    /// runs the second refreeze step; in T it marks the thawed session started. Never throws; failures are recorded in control and reported.
+    /// </summary>
+    public async Task StartAsync(CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+            if (obs.Paths is null || obs.Control is null)
+            {
+                return;
+            }
+
+            if (obs.Control.Status == VhdxControlStatus.Empty)
+            {
+                if (obs.Slot == VhdxSlot.Base)
+                {
+                    await InitialiseControlAsync(obs, cancellationToken).ConfigureAwait(false);
+                }
+
+                return;
+            }
+
+            if (obs.Value is not { } control)
+            {
+                return; // corrupt: reported by ReadState, nothing is touched
+            }
+
+            VhdxControlStore store = StoreFor(obs.Paths);
+            switch (obs.Slot)
+            {
+                case VhdxSlot.ChildA or VhdxSlot.ChildB:
+                    await StartFrozenAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
+                    break;
+                case VhdxSlot.Thaw:
+                    if (control.Phase == VhdxPhase.ThawPending)
+                    {
+                        control.Phase = VhdxPhase.Thawed;
+                        Save(store, control);
+                    }
+
+                    break;
+                case VhdxSlot.Transition when control.Phase == VhdxPhase.RefreezePending:
+                    await RefreezeStepTwoAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
+                    break;
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+
+    /// <summary>
+    /// Service start, before the engine opens any file: in a session whose writes persist (thawed or the baseline) and with a prepared layout, switches
+    /// the engine and agent state directories to junctions into <c>DMSNative\persist</c>. Does nothing in a frozen session (the junction would be reverted).
+    /// </summary>
+    public async Task BootstrapStateLinksAsync(CancellationToken cancellationToken)
+    {
+        if (_stateLinks is null)
+        {
+            return;
+        }
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            VhdxObservation obs = await ObserveAsync(cancellationToken, readBcd: false).ConfigureAwait(false);
+            if (obs.Paths is not null && obs.Slot is VhdxSlot.Thaw or VhdxSlot.Base && obs.Control?.Status == VhdxControlStatus.Ok)
+            {
+                await _stateLinks.EnsureAsync(obs.Paths.PersistDirectory, cancellationToken).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task StartFrozenAsync(VhdxObservation obs, VhdxControl control, VhdxControlStore store, CancellationToken cancellationToken)
+    {
+        VhdxPaths paths = obs.Paths!;
+        if (control.Phase == VhdxPhase.Idle)
+        {
+            // Leftovers of a finished thaw or refreeze: the thaw child (discard) and the transition helper R. Neither is running.
+            if (control.DeleteThaw || _host.FileExists(paths.Thaw))
+            {
+                _host.DeleteFile(paths.Thaw);
+                control.DeleteThaw = false;
+                Save(store, control);
+            }
+
+            if (_host.FileExists(paths.Transition))
+            {
+                _host.DeleteFile(paths.Transition);
+            }
+        }
+
+        await RotateAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Recreates the child that is NOT running as an empty differencing child of the current version and points the frozen entry at it. Skipped when
+    /// the entry already points at a good other child. The running disk is never touched.
+    /// </summary>
+    private async Task RotateAsync(VhdxObservation obs, VhdxControl control, VhdxControlStore store, CancellationToken cancellationToken)
+    {
+        VhdxPaths paths = obs.Paths!;
+        char running = obs.Slot == VhdxSlot.ChildA ? 'a' : 'b';
+        char other = running == 'a' ? 'b' : 'a';
+        string otherPath = paths.Child(other);
+        VhdxVersion? version = control.Current;
+        if (version is null || !_host.FileExists(paths.Version(version)))
+        {
+            RecordRotation(store, control, 0, "the current baseline version file is missing");
+            return;
+        }
+
+        bool entryAtOther = obs.Bcd?.Find(control.EntryFrozen ?? string.Empty) is { } entry
+            && string.Equals(FileNameOf(entry.OsDeviceVhd), $"child-{other}.vhdx", StringComparison.OrdinalIgnoreCase);
+        if (control.FrozenChild == other.ToString() && entryAtOther && _host.FileExists(otherPath) && ParentIsCurrent(otherPath, version))
+        {
+            return; // already prepared (a service restart in the middle of a session)
+        }
+
+        var clock = Stopwatch.StartNew();
+        string? error = await CreateChildAsync(otherPath, paths.Version(version), cancellationToken).ConfigureAwait(false);
+        if (error is not null)
+        {
+            RecordRotation(store, control, clock.ElapsedMilliseconds, error);
+            return;
+        }
+
+        control.FrozenChild = other.ToString();
+        control.LastRotationAt = _clock.UtcNow;
+        control.LastRotationMs = clock.ElapsedMilliseconds;
+        control.LastRotationError = null;
+        string? saved = Save(store, control);
+        if (saved is not null)
+        {
+            RecordRotation(store, control, clock.ElapsedMilliseconds, saved);
+            return;
+        }
+
+        VhdxObservation fresh = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+        await ConvergeAsync(fresh, control, cancellationToken).ConfigureAwait(false);
+    }
+
+    private void RecordRotation(VhdxControlStore store, VhdxControl control, long ms, string error)
+    {
+        control.LastRotationAt = _clock.UtcNow;
+        control.LastRotationMs = ms;
+        control.LastRotationError = error;
+        Save(store, control);
+    }
+
+    /// <summary>Deletes whatever is at <paramref name="child"/> (never the running disk: callers pass only non-running paths) and creates a fresh child.</summary>
+    private async Task<string?> CreateChildAsync(string child, string parent, CancellationToken cancellationToken)
+    {
+        await Task.CompletedTask.ConfigureAwait(false);
+        if (_host.FileExists(child) && _host.DeleteFile(child) is { } deleteError)
+        {
+            return $"the old {Path.GetFileName(child)} could not be deleted: {deleteError}";
+        }
+
+        string? created = _disks.CreateDifferencing(child, parent);
+        if (created is not null)
+        {
+            return created;
+        }
+
+        return _host.FileExists(child) ? null : $"{Path.GetFileName(child)} does not exist after it was created";
+    }
+
+    private bool ParentIsCurrent(string child, VhdxVersion version)
+    {
+        VirtualDiskParentInfo info = _disks.GetParentInfo(child);
+        if (info.IsDifferencing is null)
+        {
+            return true; // unreadable (diskpart only): the file exists, which is all that can be said
+        }
+
+        return info.IsDifferencing == true && info.ParentPaths.Any(p => string.Equals(Path.GetFileName(p), version.File, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string? FileNameOf(VhdReference? vhd) => vhd is null ? null : vhd.Path[(vhd.Path.LastIndexOf('\\') + 1)..];
+
+    private string? Save(VhdxControlStore store, VhdxControl control)
+    {
+        control.UpdatedAt = _clock.UtcNow;
+        return store.Write(control);
+    }
+
+    private async Task InitialiseControlAsync(VhdxObservation obs, CancellationToken cancellationToken)
+    {
+        string? file = Path.GetFileName(obs.Facts.RunningDiskLocation);
+        if (file is null)
+        {
+            return;
+        }
+
+        var control = new VhdxControl { KeepVersions = _options.KeepVersions, CurrentVersion = 1, Mode = "thawed" };
+        control.Versions.Add(new VhdxVersion { N = 1, File = file, CreatedAt = _clock.UtcNow });
+        control.EntryOriginal = obs.Bcd?.CurrentId;
+        await Task.CompletedTask.ConfigureAwait(false);
+        Save(StoreFor(obs.Paths!), control);
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // Configure (the engine's set_mode / maintenance)
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    public async Task<ProviderOpResult> ConfigureAsync(NextSessionRequest request, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (request.FilterEnabled is null)
+            {
+                return ProviderOpResult.Ok();
+            }
+
+            string system = _platform.SystemDrive.ToUpperInvariant();
+            string[] others = request.VolumeProtection.Where(kv => kv.Value && !string.Equals(kv.Key, system, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToArray();
+            if (others.Length > 0)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.InvalidRequest,
+                    $"The vhdx provider protects the system volume only ({system}); these volumes cannot be protected: {string.Join(", ", others)}.")
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "volume_not_supported", ["volumes"] = others });
+            }
+
+            VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+            if (obs.Paths is null || obs.Slot == VhdxSlot.Other)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.ProviderUnavailable, "Windows is not running from a VHDX in the DMSNative layout.")
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "native_boot_not_active" });
+            }
+
+            if (obs.Control?.Status == VhdxControlStatus.Corrupt)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.StateConflict, "control is corrupt; nothing is changed: " + string.Join("; ", obs.Control.Problems))
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "control_corrupt" });
+            }
+
+            if (obs.Bcd is null)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.ProviderUnavailable, "The boot configuration could not be read: " + obs.BcdError)
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "bcd_unreadable" });
+            }
+
+            VhdxControlStore store = StoreFor(obs.Paths);
+            if (obs.Control?.Status == VhdxControlStatus.Empty)
+            {
+                if (obs.Slot != VhdxSlot.Base)
+                {
+                    return ProviderOpResult.Fail(ErrorCodes.StateConflict, "The DMSNative layout has not been prepared (no control record) and Windows is not running from the baseline.")
+                        .WithDetails(new Dictionary<string, object?> { ["reason"] = "layout_not_prepared" });
+                }
+
+                await InitialiseControlAsync(obs, cancellationToken).ConfigureAwait(false);
+                obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            VhdxControl control = obs.Value!;
+            control.KeepVersions = _options.KeepVersions;
+            var steps = new List<ProviderStep>();
+
+            bool frozen = request.FilterEnabled == true;
+            if (obs.Slot == VhdxSlot.Base)
+            {
+                return await ConfigureFromBaselineAsync(obs, control, store, frozen, steps, cancellationToken).ConfigureAwait(false);
+            }
+
+            return frozen
+                ? await FreezeAsync(obs, control, store, steps, cancellationToken).ConfigureAwait(false)
+                : await ThawAsync(obs, control, store, request, steps, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>The baseline booted directly (installation): it can be prepared but no child can be created while it is open read-write (lab fact 4).</summary>
+    private async Task<ProviderOpResult> ConfigureFromBaselineAsync(
+        VhdxObservation obs, VhdxControl control, VhdxControlStore store, bool frozen, List<ProviderStep> steps, CancellationToken cancellationToken)
+    {
+        string? prepared = await PrepareBaselineAsync(obs, control, store, steps, cancellationToken).ConfigureAwait(false);
+        if (!frozen)
+        {
+            return prepared is null ? ProviderOpResult.Ok(steps) : ProviderOpResult.Fail(ErrorCodes.StateConflict, prepared, steps);
+        }
+
+        return ProviderOpResult.Fail(ErrorCodes.StateConflict,
+            "Windows is running from the baseline itself (read-write). A differencing child of an open baseline cannot be created, so protection cannot be armed from here. "
+            + "Create the first frozen child while the baseline is closed (conversion step), then boot it." + (prepared is null ? string.Empty : " Also: " + prepared),
+            steps).WithDetails(new Dictionary<string, object?> { ["reason"] = "baseline_booted_directly" });
+    }
+
+    /// <summary>Settings that must be written into the baseline (a session whose writes persist): ExpandOnMount, the state junctions, the three boot entries.</summary>
+    private async Task<string?> PrepareBaselineAsync(
+        VhdxObservation obs, VhdxControl control, VhdxControlStore store, List<ProviderStep> steps, CancellationToken cancellationToken)
+    {
+        var problems = new List<string>();
+        if (_registry.GetDword(VhdxOptions.RegistryKey, VhdxOptions.ExpandOnMountValue) != VhdxOptions.ExpandOnMountRequired)
+        {
+            _registry.SetValue(VhdxOptions.RegistryKey, VhdxOptions.ExpandOnMountValue, VhdxOptions.ExpandOnMountRequired, RegistryValueType.DWord);
+            bool ok = _registry.GetDword(VhdxOptions.RegistryKey, VhdxOptions.ExpandOnMountValue) == VhdxOptions.ExpandOnMountRequired;
+            steps.Add(new ProviderStep("expand_on_mount", ok, ok ? "set to 4 in the baseline" : "could not be read back"));
+            if (!ok)
+            {
+                problems.Add("VirtualDiskExpandOnMount could not be set");
+            }
+        }
+
+        if (_stateLinks is not null && obs.Paths is not null)
+        {
+            IReadOnlyList<string> link = await _stateLinks.EnsureAsync(obs.Paths.PersistDirectory, cancellationToken).ConfigureAwait(false);
+            steps.Add(new ProviderStep("state_links", link.Count == 0, link.Count == 0 ? "engine and agent state are on the host volume" : string.Join("; ", link)));
+            problems.AddRange(link);
+        }
+
+        string? entries = await EnsureEntriesAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
+        steps.Add(new ProviderStep("boot_entries", entries is null, entries ?? "the frozen, thaw and transition entries exist"));
+        if (entries is not null)
+        {
+            problems.Add(entries);
+        }
+
+        return problems.Count == 0 ? null : string.Join("; ", problems);
+    }
+
+    /// <summary>Creates the three engine entries by copying the original loader entry when they are missing; ids are stored in control.</summary>
+    private async Task<string?> EnsureEntriesAsync(VhdxObservation obs, VhdxControl control, VhdxControlStore store, CancellationToken cancellationToken)
+    {
+        BootStoreSnapshot? snapshot = obs.Bcd;
+        if (snapshot is null)
+        {
+            return "the boot configuration could not be read";
+        }
+
+        string? source = control.EntryOriginal ?? snapshot.CurrentId;
+        if (source is null || snapshot.Find(source) is null)
+        {
+            return "no loader entry to copy the engine entries from";
+        }
+
+        control.EntryOriginal ??= source;
+        bool changed = false;
+        async Task<string?> Ensure(Func<string?> get, Action<string> set, string description)
+        {
+            string? id = get();
+            if (id is not null && snapshot.Find(id) is not null)
+            {
+                return null;
+            }
+
+            BootCopyResult copy = await _bcd.CopyEntryAsync(source, description, cancellationToken).ConfigureAwait(false);
+            if (!copy.Ok)
+            {
+                return copy.Error;
+            }
+
+            set(copy.NewId!);
+            changed = true;
+            return null;
+        }
+
+        string? error = await Ensure(() => control.EntryFrozen, v => control.EntryFrozen = v, "DMS Native Protection (frozen)").ConfigureAwait(false)
+            ?? await Ensure(() => control.EntryThaw, v => control.EntryThaw = v, "DMS Native Protection (thaw)").ConfigureAwait(false)
+            ?? await Ensure(() => control.EntryTransition, v => control.EntryTransition = v, "DMS Native Protection (transition)").ConfigureAwait(false);
+        if (changed)
+        {
+            string? saved = Save(store, control);
+            return error ?? saved; // the ids are durable before anything points at them
+        }
+
+        return error;
+    }
+
+    // ---- freeze ----
+
+    private async Task<ProviderOpResult> FreezeAsync(
+        VhdxObservation obs, VhdxControl control, VhdxControlStore store, List<ProviderStep> steps, CancellationToken cancellationToken)
+    {
+        // Readiness: everything that does not need a thawed session is checked now. Settings that must be written into the baseline are prepared
+        // first when this session persists its writes (thawed).
+        if (obs.Slot == VhdxSlot.Thaw)
+        {
+            string? prepared = await PrepareBaselineAsync(obs, control, store, steps, cancellationToken).ConfigureAwait(false);
+            if (prepared is not null)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.StateConflict, "The baseline could not be prepared for protection: " + prepared, steps)
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "baseline_not_prepared" });
+            }
+
+            obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+            control = obs.Value!;
+        }
+
+        IReadOnlyList<BootReadinessCheck> checks = await EvaluateReadinessAsync(obs, cancellationToken).ConfigureAwait(false);
+        if (Refusal(checks) is { } refusal)
+        {
+            return refusal;
+        }
+
+        switch (obs.Slot)
+        {
+            case VhdxSlot.Transition:
+                steps.Add(new ProviderStep("refreeze", true, "already in progress (second step runs in this session)"));
+                return ProviderOpResult.Ok(steps);
+
+            case VhdxSlot.Thaw:
+                return await RefreezeStepOneAsync(obs, control, store, steps, cancellationToken).ConfigureAwait(false);
+
+            default: // a frozen child
+                if (control.Phase is VhdxPhase.ThawPending or VhdxPhase.Thawed)
+                {
+                    control.Mode = "frozen";
+                    control.Phase = VhdxPhase.Idle;
+                    control.DeleteThaw = true;
+                    control.ThawRestarts = null;
+                    steps.Add(new ProviderStep("thaw_cancelled", true, "the pending thaw was cancelled; its child is deleted at the next frozen start"));
+                }
+                else
+                {
+                    control.Mode = "frozen";
+                }
+
+                if (Save(store, control) is { } error)
+                {
+                    return ProviderOpResult.Fail(ErrorCodes.InternalError, "control could not be written: " + error, steps);
+                }
+
+                string? ensured = await EnsureEntriesAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
+                if (ensured is not null)
+                {
+                    return ProviderOpResult.Fail(ErrorCodes.StateConflict, ensured, steps).WithDetails(new Dictionary<string, object?> { ["reason"] = "boot_entries_missing" });
+                }
+
+                await RotateAsync(await ObserveAsync(cancellationToken).ConfigureAwait(false), control, store, cancellationToken).ConfigureAwait(false);
+                return await ConvergeStepAsync("frozen", control, steps, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Step 1 of the refreeze, in T: create R, record the intent, point the transition entry at R and make it the default.</summary>
+    private async Task<ProviderOpResult> RefreezeStepOneAsync(
+        VhdxObservation obs, VhdxControl control, VhdxControlStore store, List<ProviderStep> steps, CancellationToken cancellationToken)
+    {
+        VhdxPaths paths = obs.Paths!;
+        VhdxVersion? version = control.Current;
+        if (version is null || !_host.FileExists(paths.Version(version)))
+        {
+            return ProviderOpResult.Fail(ErrorCodes.StateConflict, "The current baseline version file is missing.", steps)
+                .WithDetails(new Dictionary<string, object?> { ["reason"] = "baseline_missing" });
+        }
+
+        string? created = await CreateChildAsync(paths.Transition, paths.Version(version), cancellationToken).ConfigureAwait(false);
+        steps.Add(new ProviderStep("create_transition_child", created is null, created));
+        if (created is not null)
+        {
+            return ProviderOpResult.Fail(ErrorCodes.InternalError, "The refreeze helper child could not be created: " + created, steps)
+                .WithDetails(new Dictionary<string, object?> { ["reason"] = "child_creation_failed" });
+        }
+
+        control.Mode = "frozen";
+        control.Phase = VhdxPhase.RefreezePending;
+        if (Save(store, control) is { } error)
+        {
+            return ProviderOpResult.Fail(ErrorCodes.InternalError, "control could not be written: " + error, steps);
+        }
+
+        steps.Add(new ProviderStep("control_refreeze_pending", true, null));
+        return await ConvergeStepAsync("transition", control, steps, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Step 2 of the refreeze, in R (T is closed): promote T to the next baseline version, create the frozen child X with it as parent, point the frozen
+    /// entry at X and make it the default. Every sub-step is idempotent, so a power loss anywhere re-enters here at the next boot of R.
+    /// </summary>
+    private async Task RefreezeStepTwoAsync(VhdxObservation obs, VhdxControl control, VhdxControlStore store, CancellationToken cancellationToken)
+    {
+        VhdxPaths paths = obs.Paths!;
+        VhdxVersion? current = control.Current;
+        if (current is null)
+        {
+            return;
+        }
+
+        bool thawExists = _host.FileExists(paths.Thaw);
+        if (control.PromotingTo is not null || thawExists)
+        {
+            // a) promote T. The target number is written to control FIRST, so a power loss anywhere below re-enters with the same number.
+            if (control.PromotingTo is null)
+            {
+                control.PromotingTo = control.Versions.Max(v => v.N) + 1;
+                if (Save(store, control) is { } intentError)
+                {
+                    RecordRotation(store, control, 0, intentError);
+                    return;
+                }
+            }
+
+            int next = control.PromotingTo!.Value;
+            string promotedFile = Path.Combine(paths.BaseDirectory, VhdxPaths.VersionFileName(next));
+            bool nextExists = _host.FileExists(promotedFile);
+            if (thawExists && !nextExists)
+            {
+                if (!ParentIsCurrent(paths.Thaw, current))
+                {
+                    RecordRotation(store, control, 0, "the thaw child's parent is not the current baseline version; it is not promoted");
+                    return;
+                }
+
+                _host.EnsureDirectory(paths.BaseDirectory);
+                if (_host.MoveFile(paths.Thaw, promotedFile) is { } moveError)
+                {
+                    RecordRotation(store, control, 0, "the thaw child could not be promoted: " + moveError);
+                    return;
+                }
+            }
+            else if (!thawExists && !nextExists)
+            {
+                RecordRotation(store, control, 0, "neither the thaw child nor the next baseline version exists; the refreeze cannot continue");
+                return;
+            }
+
+            VirtualDiskIdentifiers ident = _disks.GetIdentifiers(promotedFile);
+            VhdxFileFact? fact = _host.GetFileFact(promotedFile);
+            if (control.Find(next) is null)
+            {
+                control.Versions.Add(new VhdxVersion
+                {
+                    N = next,
+                    File = Path.GetFileName(promotedFile),
+                    Parent = current.N,
+                    CreatedAt = _clock.UtcNow,
+                    Identifier = ident.Identifier?.ToString(),
+                    Length = fact?.Length,
+                    LastWrite = fact?.LastWriteUtc,
+                });
+            }
+
+            control.CurrentVersion = next;
+            control.PromotingTo = null;
+            if (Save(store, control) is { } saved)
+            {
+                RecordRotation(store, control, 0, saved);
+                return;
+            }
+        }
+
+        string nextFile = paths.Version(control.Current!);
+
+        // b) the frozen child X, child of the promoted version; both child files are free (R is running)
+        var clock = Stopwatch.StartNew();
+        _host.DeleteFile(paths.Child('b'));
+        string? created = await CreateChildAsync(paths.Child('a'), nextFile, cancellationToken).ConfigureAwait(false);
+        if (created is not null)
+        {
+            RecordRotation(store, control, clock.ElapsedMilliseconds, created);
+            return;
+        }
+
+        control.FrozenChild = "a";
+        control.Mode = "frozen";
+        control.Phase = VhdxPhase.Idle;
+        control.LastRotationAt = _clock.UtcNow;
+        control.LastRotationMs = clock.ElapsedMilliseconds;
+        control.LastRotationError = null;
+        PruneVersions(control, paths);
+        if (Save(store, control) is { } error)
+        {
+            RecordRotation(store, control, clock.ElapsedMilliseconds, error);
+            return;
+        }
+
+        // c) the BCD follows control (frozen entry -> X, default -> frozen entry); the restart into X is requested by MaintainAsync
+        await ConvergeAsync(await ObserveAsync(cancellationToken).ConfigureAwait(false), control, cancellationToken).ConfigureAwait(false);
+    }
+
+    // ---- thaw ----
+
+    private async Task<ProviderOpResult> ThawAsync(
+        VhdxObservation obs, VhdxControl control, VhdxControlStore store, NextSessionRequest request, List<ProviderStep> steps, CancellationToken cancellationToken)
+    {
+        VhdxPaths paths = obs.Paths!;
+        switch (obs.Slot)
+        {
+            case VhdxSlot.Transition:
+                return ProviderOpResult.Fail(ErrorCodes.StateConflict, "A refreeze is in progress in this session; thaw after the restart.", steps)
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "refreeze_in_progress" });
+
+            case VhdxSlot.Thaw:
+                // A refreeze that has not restarted yet is cancelled: R is unused, the default goes back to T.
+                control.Mode = "thawed";
+                control.Phase = VhdxPhase.Thawed;
+                control.ThawRestarts = request.ThawRestarts;
+                if (Save(store, control) is { } error)
+                {
+                    return ProviderOpResult.Fail(ErrorCodes.InternalError, "control could not be written: " + error, steps);
+                }
+
+                return await ConvergeStepAsync("thaw", control, steps, cancellationToken).ConfigureAwait(false);
+        }
+
+        // From a frozen child: create T as a fresh child of the current version (allowed: the version is open read-only).
+        IReadOnlyList<BootReadinessCheck> checks = await EvaluateReadinessAsync(obs, cancellationToken).ConfigureAwait(false);
+        if (Refusal(checks, "expand_on_mount", "state_durable", "hibernation", "bitlocker_host", "boot_entries", "layout") is { } refusal)
+        {
+            return refusal;
+        }
+
+        string? ensured = await EnsureEntriesAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
+        if (ensured is not null)
+        {
+            return ProviderOpResult.Fail(ErrorCodes.StateConflict, ensured, steps).WithDetails(new Dictionary<string, object?> { ["reason"] = "boot_entries_missing" });
+        }
+
+        VhdxVersion? version = control.Current;
+        if (version is null || !_host.FileExists(paths.Version(version)))
+        {
+            return ProviderOpResult.Fail(ErrorCodes.StateConflict, "The current baseline version file is missing.", steps)
+                .WithDetails(new Dictionary<string, object?> { ["reason"] = "baseline_missing" });
+        }
+
+        bool reuse = control.Phase == VhdxPhase.ThawPending && _host.FileExists(paths.Thaw); // requested before, never booted: nothing in it yet
+        if (!reuse)
+        {
+            string? created = await CreateChildAsync(paths.Thaw, paths.Version(version), cancellationToken).ConfigureAwait(false);
+            steps.Add(new ProviderStep("create_thaw_child", created is null, created));
+            if (created is not null)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.InternalError, "The thaw child could not be created: " + created, steps)
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "child_creation_failed" });
+            }
+        }
+
+        control.Mode = "thawed";
+        control.Phase = VhdxPhase.ThawPending;
+        control.DeleteThaw = false;
+        control.ThawRestarts = request.ThawRestarts;
+        if (Save(store, control) is { } saveError)
+        {
+            return ProviderOpResult.Fail(ErrorCodes.InternalError, "control could not be written: " + saveError, steps);
+        }
+
+        return await ConvergeStepAsync("thaw", control, steps, cancellationToken).ConfigureAwait(false);
+    }
+
+    // ---- discard / rollback ----
+
+    /// <summary>
+    /// Maintenance rollback: forgets everything done in the thaw child and goes back to frozen children of the current version. From a thawed
+    /// session a fresh frozen child is created (the version is open read-only) and T is deleted at the next frozen start.
+    /// </summary>
+    public async Task<ProviderOpResult> DiscardThawAsync(CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+            if (obs.Value is not { } control || obs.Paths is null)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.StateConflict, "The layout is not prepared.");
+            }
+
+            var steps = new List<ProviderStep>();
+            VhdxControlStore store = StoreFor(obs.Paths);
+            switch (obs.Slot)
+            {
+                case VhdxSlot.Thaw or VhdxSlot.ChildA or VhdxSlot.ChildB:
+                    break;
+                default:
+                    return ProviderOpResult.Fail(ErrorCodes.StateConflict, $"A thaw cannot be discarded from the {obs.Slot.ToString().ToLowerInvariant()} session.")
+                        .WithDetails(new Dictionary<string, object?> { ["reason"] = "wrong_session" });
+            }
+
+            VhdxVersion? version = control.Current;
+            if (version is null || !_host.FileExists(obs.Paths.Version(version)))
+            {
+                return ProviderOpResult.Fail(ErrorCodes.StateConflict, "The current baseline version file is missing.");
+            }
+
+            string? created = null;
+            if (obs.Slot == VhdxSlot.Thaw)
+            {
+                _host.DeleteFile(obs.Paths.Child('b'));
+                created = await CreateChildAsync(obs.Paths.Child('a'), obs.Paths.Version(version), cancellationToken).ConfigureAwait(false);
+                steps.Add(new ProviderStep("create_frozen_child", created is null, created));
+                if (created is not null)
+                {
+                    return ProviderOpResult.Fail(ErrorCodes.InternalError, "The frozen child could not be created: " + created, steps);
+                }
+
+                control.FrozenChild = "a";
+            }
+
+            control.Mode = "frozen";
+            control.Phase = VhdxPhase.Idle;
+            control.DeleteThaw = true;
+            control.ThawRestarts = null;
+            if (Save(store, control) is { } error)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.InternalError, "control could not be written: " + error, steps);
+            }
+
+            if (obs.Slot != VhdxSlot.Thaw)
+            {
+                await RotateAsync(await ObserveAsync(cancellationToken).ConfigureAwait(false), control, store, cancellationToken).ConfigureAwait(false);
+            }
+
+            return await ConvergeStepAsync("frozen", control, steps, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Baseline rollback: a new frozen child of version <paramref name="version"/> (an ancestor of the running chain is open read-only, so this is
+    /// allowed), the frozen entry points at it, the machine restarts into it. Only from a frozen session.
+    /// </summary>
+    public async Task<ProviderOpResult> RollbackBaselineAsync(int version, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+            if (obs.Value is not { } control || obs.Paths is null || obs.Slot is not (VhdxSlot.ChildA or VhdxSlot.ChildB) || control.Phase != VhdxPhase.Idle)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.StateConflict, "A baseline rollback needs a frozen session with nothing pending.")
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "wrong_session" });
+            }
+
+            VhdxVersion? target = control.Find(version);
+            if (target is null || version == control.CurrentVersion || !RollbackTargets(control).Contains(version) || !_host.FileExists(obs.Paths.Version(target)))
+            {
+                return ProviderOpResult.Fail(ErrorCodes.InvalidRequest, $"Baseline version {version} is not a rollback target.")
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "version_not_available", ["targets"] = RollbackTargets(control).ToArray() });
+            }
+
+            char running = obs.Slot == VhdxSlot.ChildA ? 'a' : 'b';
+            char other = running == 'a' ? 'b' : 'a';
+            var steps = new List<ProviderStep>();
+            string? created = await CreateChildAsync(obs.Paths.Child(other), obs.Paths.Version(target), cancellationToken).ConfigureAwait(false);
+            steps.Add(new ProviderStep("create_child_of_version", created is null, created));
+            if (created is not null)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.InternalError, "The child could not be created: " + created, steps);
+            }
+
+            control.CurrentVersion = version;
+            control.FrozenChild = other.ToString();
+            VhdxControlStore store = StoreFor(obs.Paths);
+            if (Save(store, control) is { } error)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.InternalError, "control could not be written: " + error, steps);
+            }
+
+            return await ConvergeStepAsync("frozen", control, steps, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>The versions a rollback may go to: the current version's chain (first <c>keep_versions</c>) plus the newest <c>keep_versions</c> versions overall.</summary>
+    public static IReadOnlyCollection<int> RollbackTargets(VhdxControl control)
+    {
+        int keep = Math.Clamp(control.KeepVersions, 1, 5);
+        var targets = new HashSet<int>(control.Chain().Take(keep).Select(v => v.N));
+        foreach (VhdxVersion v in control.Versions.OrderByDescending(v => v.N).Take(keep))
+        {
+            targets.Add(v.N);
+        }
+
+        targets.Remove(control.CurrentVersion);
+        return targets;
+    }
+
+    /// <summary>Deletes versions that are neither an ancestor of anything worth keeping nor within the newest <c>keep_versions</c> (abandoned branches after a rollback).</summary>
+    private void PruneVersions(VhdxControl control, VhdxPaths paths)
+    {
+        int keep = Math.Clamp(control.KeepVersions, 1, 5);
+        var keepSet = new HashSet<int>();
+        foreach (VhdxVersion root in new[] { control.Current! }.Concat(control.Versions.OrderByDescending(v => v.N).Take(keep)))
+        {
+            foreach (VhdxVersion v in control.Chain(root.N))
+            {
+                keepSet.Add(v.N);
+            }
+        }
+
+        foreach (VhdxVersion v in control.Versions.Where(v => !keepSet.Contains(v.N)).ToList())
+        {
+            if (_host.DeleteFile(paths.Version(v)) is null)
+            {
+                control.Versions.Remove(v);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // BCD convergence (control -> BCD)
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    private async Task<ProviderOpResult> ConvergeStepAsync(string targetDefault, VhdxControl control, List<ProviderStep> steps, CancellationToken cancellationToken)
+    {
+        VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+        IReadOnlyList<string> failures = await ConvergeAsync(obs, control, cancellationToken).ConfigureAwait(false);
+        steps.Add(new ProviderStep("boot_configuration", failures.Count == 0, failures.Count == 0 ? $"the default boot entry is {targetDefault}" : string.Join("; ", failures)));
+        return failures.Count == 0
+            ? ProviderOpResult.Ok(steps)
+            : ProviderOpResult.Fail(ErrorCodes.VerificationFailed, "The boot configuration could not be set: " + string.Join("; ", failures), steps)
+                .WithDetails(new Dictionary<string, object?> { ["reason"] = "boot_configuration_failed" });
+    }
+
+    /// <summary>The entry id that must be the boot manager's default for the control record.</summary>
+    private static string? ExpectedDefault(VhdxControl control) => control.Phase switch
+    {
+        VhdxPhase.ThawPending or VhdxPhase.Thawed => control.EntryThaw,
+        VhdxPhase.RefreezePending => control.EntryTransition,
+        _ => control.EntryFrozen,
+    };
+
+    /// <summary>The file (inside DMSNative) an entry must boot, or <c>null</c> when the entry is not in use in this phase.</summary>
+    private static string? ExpectedFile(VhdxControl control, string entryId)
+    {
+        if (BcdIds.Equal(entryId, control.EntryFrozen))
+        {
+            return $"child-{control.FrozenChild}.vhdx";
+        }
+
+        if (BcdIds.Equal(entryId, control.EntryThaw))
+        {
+            return control.Phase is VhdxPhase.ThawPending or VhdxPhase.Thawed ? "thaw.vhdx" : null;
+        }
+
+        if (BcdIds.Equal(entryId, control.EntryTransition))
+        {
+            return control.Phase == VhdxPhase.RefreezePending ? "transition.vhdx" : null;
+        }
+
+        return null;
+    }
+
+    private string RelativeOf(VhdxPaths paths, string file) => Path.Combine(paths.Root, file);
+
+    /// <summary>
+    /// Compares the BCD with control and fixes every difference, each one verified by readback, and NEVER points an entry or the default at a file that
+    /// does not exist. Returns the failures (empty = converged).
+    /// </summary>
+    private async Task<IReadOnlyList<string>> ConvergeAsync(VhdxObservation obs, VhdxControl control, CancellationToken cancellationToken)
+    {
+        var failures = new List<string>();
+        var fixes = new List<string>();
+        if (obs.Paths is null || obs.Bcd is null)
+        {
+            failures.Add(obs.BcdError ?? "the host volume could not be read");
+            return failures;
+        }
+
+        string? letter = obs.Facts.HostLetter;
+        foreach (string? entryId in new[] { control.EntryFrozen, control.EntryThaw, control.EntryTransition })
+        {
+            if (entryId is null || ExpectedFile(control, entryId) is not { } file)
+            {
+                continue;
+            }
+
+            BootEntry? entry = obs.Bcd.Find(entryId);
+            if (entry is null)
+            {
+                failures.Add($"the engine entry {entryId} is missing from the BCD");
+                continue;
+            }
+
+            if (string.Equals(FileNameOf(entry.OsDeviceVhd), file, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(FileNameOf(entry.DeviceVhd), file, StringComparison.OrdinalIgnoreCase)
+                && InDmsNativeRoot(entry.OsDeviceVhd))
+            {
+                continue;
+            }
+
+            if (!_host.FileExists(RelativeOf(obs.Paths, file)))
+            {
+                failures.Add($"{file} does not exist, so entry {entryId} is not pointed at it");
+                continue;
+            }
+
+            if (letter is null)
+            {
+                failures.Add("the host volume has no drive letter in this session; a BCD entry cannot be written");
+                continue;
+            }
+
+            string? error = await _bcd.SetVhdDeviceAsync(entryId, new VhdReference(letter, VhdxPaths.BcdPath(file)), cancellationToken).ConfigureAwait(false);
+            if (error is null)
+            {
+                fixes.Add($"entry {entryId} -> {file}");
+            }
+            else
+            {
+                failures.Add(error);
+            }
+        }
+
+        string? expected = ExpectedDefault(control);
+        if (expected is not null && !BcdIds.Equal(obs.Bcd.Manager.DefaultId, expected))
+        {
+            string? file = ExpectedFile(control, expected);
+            if (file is null || !_host.FileExists(RelativeOf(obs.Paths, file)))
+            {
+                failures.Add($"the default entry cannot be set to {expected}: its disk file does not exist");
+            }
+            else
+            {
+                string? error = await _bcd.SetDefaultAsync(expected, cancellationToken).ConfigureAwait(false);
+                if (error is null)
+                {
+                    fixes.Add($"default -> {expected}");
+                }
+                else
+                {
+                    failures.Add(error);
+                }
+            }
+        }
+
+        if (obs.Bcd.Manager.BootSequence.Count > 0 && !BootSequenceAllowed(obs.Bcd.Manager.BootSequence, control))
+        {
+            string? error = await _bcd.ClearBootSequenceAsync(cancellationToken).ConfigureAwait(false);
+            (error is null ? fixes : failures).Add(error ?? "a foreign bootsequence was cleared");
+        }
+
+        _ = fixes;
+        return failures;
+    }
+
+    private static bool BootSequenceAllowed(IReadOnlyList<string> sequence, VhdxControl control) =>
+        sequence.All(id => BcdIds.Equal(id, control.EntryFrozen) || BcdIds.Equal(id, control.EntryThaw) || BcdIds.Equal(id, control.EntryTransition));
+
+    private static bool InDmsNativeRoot(VhdReference? vhd) =>
+        vhd is not null && vhd.Path.StartsWith(@"\" + VhdxPaths.RootName + @"\", StringComparison.OrdinalIgnoreCase);
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // Analysis (read only) and maintenance (tamper repair, integrity, exhaustion, restart needs)
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    public VhdxFindings Analyse(VhdxObservation obs)
+    {
+        var findings = new VhdxFindings();
+        VhdxControl? control = obs.Value;
+        if (control is null || obs.Paths is null)
+        {
+            return findings;
+        }
+
+        if (obs.Bcd is not null)
+        {
+            string? expected = ExpectedDefault(control);
+            BootEntry? defaultEntry = obs.Bcd.Manager.DefaultId is null ? null : obs.Bcd.Find(obs.Bcd.Manager.DefaultId);
+            findings.DefaultEntry = defaultEntry is null ? "unknown"
+                : BcdIds.Equal(defaultEntry.Id, control.EntryFrozen) ? "frozen"
+                : BcdIds.Equal(defaultEntry.Id, control.EntryThaw) ? "thaw"
+                : BcdIds.Equal(defaultEntry.Id, control.EntryTransition) ? "transition"
+                : "other";
+            findings.NextBoot = defaultEntry is null ? "unknown" : NextBootName(FileNameOf(defaultEntry.OsDeviceVhd), findings.DefaultEntry);
+
+            foreach (string? entryId in new[] { control.EntryFrozen, control.EntryThaw, control.EntryTransition })
+            {
+                if (entryId is null || ExpectedFile(control, entryId) is not { } file)
+                {
+                    continue;
+                }
+
+                BootEntry? entry = obs.Bcd.Find(entryId);
+                if (entry is null)
+                {
+                    findings.BcdMismatches.Add($"entry {entryId} is missing");
+                }
+                else if (!string.Equals(FileNameOf(entry.OsDeviceVhd), file, StringComparison.OrdinalIgnoreCase)
+                    || !string.Equals(FileNameOf(entry.DeviceVhd), file, StringComparison.OrdinalIgnoreCase))
+                {
+                    findings.BcdMismatches.Add($"entry {entryId} boots {FileNameOf(entry.OsDeviceVhd) ?? "?"} instead of {file}");
+                }
+            }
+
+            if (expected is not null && !BcdIds.Equal(obs.Bcd.Manager.DefaultId, expected))
+            {
+                findings.BcdMismatches.Add($"the default entry is {obs.Bcd.Manager.DefaultId ?? "unset"} instead of {expected}");
+            }
+
+            if (obs.Bcd.Manager.BootSequence.Count > 0 && !BootSequenceAllowed(obs.Bcd.Manager.BootSequence, control))
+            {
+                findings.BcdMismatches.Add("a foreign bootsequence is set");
+            }
+
+            findings.BcdConsistent = findings.BcdMismatches.Count == 0;
+        }
+
+        if (control.Phase == VhdxPhase.Idle && obs.Slot is VhdxSlot.ChildA or VhdxSlot.ChildB or VhdxSlot.Transition)
+        {
+            string nextChild = Path.Combine(obs.Paths.Root, $"child-{control.FrozenChild}.vhdx");
+            bool isRunning = (obs.Slot == VhdxSlot.ChildA && control.FrozenChild == "a") || (obs.Slot == VhdxSlot.ChildB && control.FrozenChild == "b");
+            findings.NextChildReady = !isRunning && _host.FileExists(nextChild) && findings.DefaultEntry == "frozen";
+        }
+
+        // Baseline integrity: only versions that were sealed (identifier recorded) can be compared.
+        bool anySealed = false;
+        foreach (VhdxVersion v in control.Versions)
+        {
+            string path = obs.Paths.Version(v);
+            if (!_host.FileExists(path))
+            {
+                findings.IntegrityFailures.Add($"baseline version {v.N} ({v.File}) is missing");
+                continue;
+            }
+
+            if (v.Identifier is null)
+            {
+                continue;
+            }
+
+            anySealed = true;
+            VhdxFileFact? fact = _host.GetFileFact(path);
+            if (v.Length is { } length && fact is not null && fact.Length != length)
+            {
+                findings.IntegrityFailures.Add($"baseline version {v.N} changed size ({length} -> {fact.Length} bytes)");
+            }
+            else if (v.LastWrite is { } stamp && fact is not null && fact.LastWriteUtc != stamp)
+            {
+                findings.IntegrityFailures.Add($"baseline version {v.N} was written after it was sealed");
+            }
+            else
+            {
+                VirtualDiskIdentifiers ident = _disks.GetIdentifiers(path);
+                if (ident.Identifier is { } id && !string.Equals(id.ToString(), v.Identifier, StringComparison.OrdinalIgnoreCase))
+                {
+                    findings.IntegrityFailures.Add($"baseline version {v.N} has a different identifier");
+                }
+            }
+        }
+
+        findings.BaselineUnchanged = findings.IntegrityFailures.Count > 0 ? false : anySealed ? true : null;
+        return findings;
+    }
+
+    private static string NextBootName(string? file, string entry) => entry switch
+    {
+        "other" => "other",
+        _ => file?.ToLowerInvariant() switch
+        {
+            "child-a.vhdx" => "child_a",
+            "child-b.vhdx" => "child_b",
+            "thaw.vhdx" => "thaw",
+            "transition.vhdx" => "transition",
+            _ => "unknown",
+        },
+    };
+
+    /// <summary>
+    /// Upkeep. Repairs boot configuration tampering (control wins), seals versions that were not sealed yet (only while the baseline is closed),
+    /// checks integrity and the host volume, and returns the restart reason when a restart is needed now.
+    /// </summary>
+    public async Task<string?> MaintainAsync(CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            bool due = _lastMaintain is null || _clock.UtcNow - _lastMaintain >= _options.MaintainInterval;
+            VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+            if (obs.Value is not { } control || obs.Paths is null || obs.Slot == VhdxSlot.Other)
+            {
+                return null;
+            }
+
+            if (obs.Slot == VhdxSlot.Transition && control.Phase == VhdxPhase.RefreezePending)
+            {
+                // The second refreeze step failed at start (for example no space for the child): it is retried at every upkeep.
+                await RefreezeStepTwoAsync(obs, control, StoreFor(obs.Paths), cancellationToken).ConfigureAwait(false);
+                obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+                if (obs.Value is not { } refreshed)
+                {
+                    return null;
+                }
+
+                control = refreshed;
+            }
+
+            if (due && obs.Bcd is not null)
+            {
+                _lastMaintain = _clock.UtcNow;
+                VhdxFindings before = Analyse(obs);
+                if (before.BcdMismatches.Count > 0)
+                {
+                    IReadOnlyList<string> failures = await ConvergeAsync(obs, control, cancellationToken).ConfigureAwait(false);
+                    control.TamperRepairedAt = _clock.UtcNow;
+                    control.TamperDetail = string.Join("; ", before.BcdMismatches) + (failures.Count > 0 ? " | NOT repaired: " + string.Join("; ", failures) : string.Empty);
+                    Save(StoreFor(obs.Paths!), control);
+                }
+
+                if (obs.Slot is VhdxSlot.ChildA or VhdxSlot.ChildB or VhdxSlot.Transition && SealUnsealed(control, obs.Paths!))
+                {
+                    Save(StoreFor(obs.Paths!), control);
+                }
+
+                obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return RestartReason(obs, control);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Records identifier, size and timestamp of versions that have none (a version is only sealed while it is closed). Returns true when something changed.</summary>
+    private bool SealUnsealed(VhdxControl control, VhdxPaths paths)
+    {
+        bool changed = false;
+        foreach (VhdxVersion v in control.Versions.Where(v => v.Identifier is null))
+        {
+            string path = paths.Version(v);
+            VhdxFileFact? fact = _host.GetFileFact(path);
+            VirtualDiskIdentifiers ident = _disks.GetIdentifiers(path);
+            if (fact is null || ident.Identifier is null)
+            {
+                continue;
+            }
+
+            v.Identifier = ident.Identifier.ToString();
+            v.Length = fact.Length;
+            v.LastWrite = fact.LastWriteUtc;
+            changed = true;
+        }
+
+        return changed;
+    }
+
+    private string? RestartReason(VhdxObservation obs, VhdxControl control)
+    {
+        if (obs.Slot == VhdxSlot.Transition && control.Phase == VhdxPhase.Idle)
+        {
+            return "refreeze: start the new frozen session";
+        }
+
+
+
+        if (obs.Slot is VhdxSlot.ChildA or VhdxSlot.ChildB && control.Phase == VhdxPhase.Idle && obs.Facts.HostLetter is { } letter)
+        {
+            long? freeMb = _systemInfo.GetVolumeFacts(letter).FreeBytes is { } b ? b / (1024 * 1024) : null;
+            if (freeMb is { } free && free < _options.CriticalFreeMb)
+            {
+                return "host volume critically low: a restart discards this session";
+            }
+        }
+
+        return null;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // Report
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    public async Task<ProviderState> ReadStateAsync(IReadOnlyCollection<string> volumes, string? createMethod, CancellationToken cancellationToken)
+    {
+        VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+        if (!obs.Facts.Readable || obs.Paths is null)
+        {
+            return ProviderState.Failure(VhdxIds.Id, obs.Facts.Error ?? "the host volume could not be read", "vhdx");
+        }
+
+        string system = _platform.SystemDrive.ToUpperInvariant();
+        VhdxControl? control = obs.Value;
+        VhdxFindings findings = Analyse(obs);
+        var problems = new List<ProviderProblem>();
+        var issues = new List<string>();
+
+        bool? filterCurrent = obs.Slot switch
+        {
+            VhdxSlot.ChildA or VhdxSlot.ChildB or VhdxSlot.Transition => true,
+            VhdxSlot.Thaw or VhdxSlot.Base or VhdxSlot.Other => false,
+            _ => null,
+        };
+
+        if (obs.Slot == VhdxSlot.Other)
+        {
+            problems.Add(new ProviderProblem(ErrorCodes.NativeBootNotActive, "The vhdx provider is configured but Windows is not running from a VHDX in the DMSNative layout.", true));
+        }
+        else if (obs.Slot == VhdxSlot.Base)
+        {
+            problems.Add(new ProviderProblem(ErrorCodes.BaselineIntegrityFailed, "Windows is running from the baseline itself (read-write); changes are written into the baseline.", true));
+        }
+
+        bool? filterNext = null;
+        if (control is not null && obs.Bcd is not null)
+        {
+            filterNext = findings.DefaultEntry switch
+            {
+                "frozen" or "transition" => true,
+                "thaw" or "other" => false,
+                _ => null,
+            };
+        }
+        else if (obs.Control?.Status == VhdxControlStatus.Corrupt)
+        {
+            issues.Add("control is corrupt: " + string.Join("; ", obs.Control.Problems));
+        }
+        else if (obs.Control?.Status == VhdxControlStatus.Empty)
+        {
+            issues.Add("the layout has not been prepared");
+        }
+
+        if (obs.BcdError is not null)
+        {
+            issues.Add("the boot configuration could not be read: " + obs.BcdError);
+        }
+
+        if (findings.BcdMismatches.Count > 0)
+        {
+            problems.Add(new ProviderProblem(ErrorCodes.BootConfigurationTampered, "The boot configuration differs from control: " + string.Join("; ", findings.BcdMismatches), true));
+        }
+        else if (control?.TamperRepairedAt is { } at && _clock.UtcNow - at < _options.TamperReportWindow)
+        {
+            problems.Add(new ProviderProblem(ErrorCodes.BootConfigurationTampered, $"The boot configuration was changed outside the engine and was restored at {at:O}: {control.TamperDetail}", false));
+        }
+
+        foreach (string failure in findings.IntegrityFailures)
+        {
+            problems.Add(new ProviderProblem(ErrorCodes.BaselineIntegrityFailed, failure, true));
+        }
+
+        if (control?.LastRotationError is { } rotationError)
+        {
+            problems.Add(new ProviderProblem(ErrorCodes.ChildRotationFailed, "The next frozen child is not prepared, so the next boot would not start clean: " + rotationError, true));
+        }
+
+        VolumeFacts? hostVolume = obs.Facts.HostLetter is null ? null : _systemInfo.GetVolumeFacts(obs.Facts.HostLetter);
+        double? freeMb = hostVolume?.FreeBytes is { } freeBytes ? freeBytes / (1024.0 * 1024) : null;
+        OverlayStatus spaceStatus = OverlayStatus.Unknown;
+        if (freeMb is { } f)
+        {
+            spaceStatus = f < _options.CriticalFreeMb ? OverlayStatus.Critical : f < _options.WarningFreeMb ? OverlayStatus.Warning : OverlayStatus.Normal;
+            if (spaceStatus != OverlayStatus.Normal)
+            {
+                problems.Add(new ProviderProblem(ErrorCodes.HostVolumeLowSpace,
+                    $"The host volume has {f:F0} MB free ({(spaceStatus == OverlayStatus.Critical ? "critical" : "warning")} below {(spaceStatus == OverlayStatus.Critical ? _options.CriticalFreeMb : _options.WarningFreeMb)} MB).",
+                    spaceStatus == OverlayStatus.Critical));
+            }
+        }
+
+        string? runningFile = Path.GetFileName(obs.Facts.RunningDiskLocation);
+        double? childUsedMb = runningFile is not null && obs.Slot is not (VhdxSlot.Other or VhdxSlot.Base)
+            && _host.GetFileFact(Path.Combine(obs.Paths.Root, runningFile)) is { } childFact ? childFact.Length / (1024.0 * 1024) : null;
+
+        IReadOnlyList<BootReadinessCheck> readiness = await EvaluateReadinessAsync(obs, cancellationToken).ConfigureAwait(false);
+        BootReport boot = BuildBoot(obs, control, findings, freeMb, childUsedMb, readiness, createMethod);
+
+        string[] watched = volumes.Append(system).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var volumeStates = watched.Select(v => new VolumeProviderState(v.ToUpperInvariant(),
+            string.Equals(v, system, StringComparison.OrdinalIgnoreCase) ? filterCurrent : false,
+            string.Equals(v, system, StringComparison.OrdinalIgnoreCase) ? filterNext : false)).ToList();
+
+        return new ProviderState
+        {
+            ProviderId = VhdxIds.Id,
+            Outcome = filterNext is null || obs.BcdError is not null ? ProbeOutcome.Partial : ProbeOutcome.Ok,
+            Source = "vhdx",
+            FilterCurrent = filterCurrent,
+            FilterNext = filterNext,
+            Volumes = volumeStates,
+            Overlay = new OverlayProviderState
+            {
+                CurrentType = OverlayType.Disk,
+                NextType = OverlayType.Disk,
+                CurrentMaxSizeMb = freeMb is { } fm ? (int)Math.Min(int.MaxValue, fm + (childUsedMb ?? 0)) : null,
+                NextMaxSizeMb = freeMb is { } fm2 ? (int)Math.Min(int.MaxValue, fm2 + (childUsedMb ?? 0)) : null,
+                ConsumptionMb = childUsedMb,
+                AvailableMb = freeMb,
+                ReportedStatus = spaceStatus == OverlayStatus.Unknown ? null : spaceStatus,
+                IgnoreSizeInRestartCheck = true,
+            },
+            Exclusions = new ExclusionProviderState
+            {
+                FilesCurrent = Array.Empty<string>(),
+                FilesNext = Array.Empty<string>(),
+                RegistryCurrent = Array.Empty<string>(),
+                RegistryNext = Array.Empty<string>(),
+                PersistDomainSecretCurrent = false,
+                PersistDomainSecretNext = false,
+            },
+            DurablePathsCurrent = _durablePaths,
+            Problems = problems,
+            Issues = issues,
+            Boot = boot,
+        };
+    }
+
+    private BootReport BuildBoot(
+        VhdxObservation obs, VhdxControl? control, VhdxFindings findings, double? freeMb, double? childUsedMb, IReadOnlyList<BootReadinessCheck> readiness, string? createMethod)
+    {
+        var boot = new BootReport
+        {
+            BootedFrom = obs.Slot switch
+            {
+                VhdxSlot.ChildA => "child_a",
+                VhdxSlot.ChildB => "child_b",
+                VhdxSlot.Thaw => "thaw",
+                VhdxSlot.Transition => "transition",
+                VhdxSlot.Base => "base",
+                _ => obs.Facts.Readable ? "other" : "unknown",
+            },
+            Session = obs.Slot switch
+            {
+                VhdxSlot.ChildA or VhdxSlot.ChildB => "frozen",
+                VhdxSlot.Transition => "transition",
+                VhdxSlot.Thaw or VhdxSlot.Base => "thawed",
+                _ => "unknown",
+            },
+            NextBoot = findings.NextBoot,
+            NextChildReady = findings.NextChildReady,
+            Phase = control?.Phase,
+            HostFreeMb = freeMb,
+            ChildUsedMb = childUsedMb,
+            CreateMethod = createMethod,
+            Readiness = readiness.ToList(),
+        };
+
+        boot.BootEntries.Frozen = control?.EntryFrozen;
+        boot.BootEntries.Thaw = control?.EntryThaw;
+        boot.BootEntries.Transition = control?.EntryTransition;
+        boot.BootEntries.Default = findings.DefaultEntry;
+        boot.BootEntries.Consistent = findings.BcdConsistent;
+        boot.Integrity.BaselineUnchangedSinceFreeze = findings.BaselineUnchanged;
+        boot.Integrity.BootConfigurationExpected = findings.BcdConsistent;
+
+        if (control is not null)
+        {
+            IReadOnlyCollection<int> targets = RollbackTargets(control);
+            IReadOnlyList<VhdxVersion> chain = control.Chain();
+            boot.ChainDepth = chain.Count;
+            boot.ConsolidationRecommended = chain.Count >= _options.ConsolidationRecommendedDepth;
+            boot.Rotation.LastAt = control.LastRotationAt;
+            boot.Rotation.DurationMs = control.LastRotationMs;
+            boot.Rotation.Error = control.LastRotationError;
+            foreach (VhdxVersion v in control.Versions.OrderByDescending(v => v.N))
+            {
+                var item = new BootBaselineReport
+                {
+                    Version = v.N,
+                    Parent = v.Parent,
+                    CreatedAt = v.CreatedAt,
+                    SizeMb = v.Length is { } l ? l / (1024.0 * 1024) : null,
+                    Identifier = v.Identifier,
+                    Current = v.N == control.CurrentVersion,
+                    RollbackTarget = targets.Contains(v.N) && obs.Paths is not null && _host.FileExists(obs.Paths.Version(v)),
+                };
+                boot.Baselines.Add(item);
+                if (item.Current)
+                {
+                    boot.Baseline = item;
+                }
+            }
+        }
+
+        return boot;
+    }
+}
+
+/// <summary>The provider id, kept here so the manager does not depend on the provider class.</summary>
+internal static class VhdxIds
+{
+    public const string Id = ProviderCatalog.Vhdx;
+}

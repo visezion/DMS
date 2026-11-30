@@ -90,7 +90,17 @@ final class ProtectionStatus
      * until the layout is rebuilt in a thawed session. `state_space_unavailable` is critical: the state VHDX did not attach, so writes of the
      * engine and agent state fail closed.
      */
-    public const REPORT_ONLY_ERROR_CODES = ['state_not_durable', 'driver_filter_without_driver', 'layout_moved', 'state_space_unavailable'];
+    public const REPORT_ONLY_ERROR_CODES = [
+        'state_not_durable', 'driver_filter_without_driver', 'layout_moved', 'state_space_unavailable',
+        // DMS Native Protection (`vhdx`, experimental), draft contract v0: report only, never returned by an operation.
+        'host_volume_low_space', 'boot_configuration_tampered', 'baseline_integrity_failed', 'child_rotation_failed', 'native_boot_not_active',
+    ];
+
+    /**
+     * Report-only error codes of the `vhdx` provider with the finding they raise. `host_volume_low_space` is a warning or critical by the host free
+     * space thresholds (the severity comes from the report); the others are critical.
+     */
+    public const VHDX_ERROR_CODES = ['host_volume_low_space', 'boot_configuration_tampered', 'baseline_integrity_failed', 'child_rotation_failed', 'native_boot_not_active'];
 
     /**
      * Display status derivation, first match wins (contract 1.5).

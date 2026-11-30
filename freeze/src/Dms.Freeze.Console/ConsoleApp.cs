@@ -19,12 +19,15 @@ internal sealed partial class ConsoleApp
 
     private readonly IConsoleIo _io;
     private readonly Func<FreezeClientOptions, IFreezeEngineClient> _clientFactory;
+    private readonly Func<Dms.Freeze.Core.Providers.Vhdx.VhdxProvisioner> _vhdxFactory;
 
     /// <param name="io">The terminal.</param>
     /// <param name="clientFactory">Creates the engine client for the given credentials. Tests substitute a fake.</param>
-    public ConsoleApp(IConsoleIo io, Func<FreezeClientOptions, IFreezeEngineClient>? clientFactory = null)
+    /// <param name="vhdxFactory">Creates the vhdx provisioning tool (<c>dmsfreeze vhdx</c> works on the machine itself, not through the engine). Tests substitute fakes.</param>
+    public ConsoleApp(IConsoleIo io, Func<FreezeClientOptions, IFreezeEngineClient>? clientFactory = null, Func<Dms.Freeze.Core.Providers.Vhdx.VhdxProvisioner>? vhdxFactory = null)
     {
         _io = io;
+        _vhdxFactory = vhdxFactory ?? Dms.Freeze.Core.Providers.Vhdx.VhdxProvisioning.CreateDefault;
         _clientFactory = clientFactory ?? (options => new FreezeEngineClient(options));
     }
 
@@ -169,6 +172,9 @@ internal sealed partial class ConsoleApp
 
             case "password":
                 return await PasswordAsync(rest, cancellationToken).ConfigureAwait(false);
+
+            case "vhdx":
+                return await VhdxAsync(rest, cancellationToken).ConfigureAwait(false);
 
             default:
                 throw new UsageException($"Unknown command '{args[0]}'.");

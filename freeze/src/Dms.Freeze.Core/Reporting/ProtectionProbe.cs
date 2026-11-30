@@ -3,6 +3,8 @@ using Dms.Freeze.Core.Models;
 using Dms.Freeze.Core.Platform;
 using Dms.Freeze.Core.Providers;
 using Dms.Freeze.Core.Providers.Native;
+using Dms.Freeze.Core.Providers.Stub;
+using Dms.Freeze.Core.Providers.Vhdx;
 using Dms.Freeze.Core.Providers.Uwf;
 
 namespace Dms.Freeze.Core.Reporting;
@@ -62,6 +64,8 @@ public sealed class ProtectionProbe
         [
             new UwfProtectionProvider(runner, registry, platform, fileSystem, options: UwfProviderOptions.Probe),
             NativeProtectionProvider.CreateDefault(registry, platform, runner, fileSystem),
+            VhdxProtectionProvider.CreateDefault(runner, registry, platform, systemInfo, null, Path.Combine(platform.ProgramDataDirectory, "DMS", "Freeze")),
+            new StubProtectionProvider(ProviderCatalog.Recovery),
         ];
         return new ProtectionProbe(providers, systemInfo, registry, platform);
     }
@@ -91,7 +95,7 @@ public sealed class ProtectionProbe
             {
                 ProviderCapability capability = await provider.DetectAsync(budget.Token).ConfigureAwait(false);
                 capabilities.Add(capability);
-                if (active is null && capability.Available)
+                if (active is null && capability.Available && ProviderCatalog.AutoOrderOf(provider.Id) is not null)
                 {
                     active = provider;
                     activeCapability = capability;

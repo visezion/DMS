@@ -43,6 +43,7 @@ class DeviceProtectionState extends Model
             'overlay' => 'array',
             'exclusions' => 'array',
             'persistent_spaces' => 'array',
+            'boot' => 'array',
             'compatibility' => 'array',
             'errors' => 'array',
             'desired_config' => 'array',

@@ -14,10 +14,10 @@ public sealed class ProviderSelection
         PrimaryCapability = primary ?? (capabilities.Count > 0 ? capabilities[0] : null);
     }
 
-    /// <summary><c>auto</c>, <c>uwf</c> or <c>native</c>.</summary>
+    /// <summary><c>auto</c> or a provider id from <see cref="ProviderCatalog"/>.</summary>
     public string Requested { get; }
 
-    /// <summary>Every provider's capability in provider order (uwf, native), for the report.</summary>
+    /// <summary>Every provider's capability in provider list order (uwf, native, vhdx, recovery), for the report.</summary>
     public IReadOnlyList<ProviderCapability> Capabilities { get; }
 
     /// <summary>The capability that explains the outcome: the requested provider, or for <c>auto</c> the first (UWF).</summary>
@@ -57,7 +57,8 @@ public sealed class ProviderSelection
 
 /// <summary>
 /// Chooses the provider: <c>auto</c> picks UWF if it is available, else the native provider if it is available, else none
-/// (contract section 3). <c>uwf</c> and <c>native</c> force one provider and fail when it is unavailable.
+/// (contract section 3); the order comes from <see cref="ProviderCatalog"/> and <c>vhdx</c> and <c>recovery</c> are never chosen by <c>auto</c>.
+/// Any provider id forces that one provider and fails when it is unavailable.
 /// </summary>
 public sealed class ProviderSelector
 {
@@ -65,7 +66,7 @@ public sealed class ProviderSelector
 
     private readonly IReadOnlyList<IProtectionProvider> _providers;
 
-    /// <param name="providers">Providers in preference order (UWF first, then native).</param>
+    /// <param name="providers">The registered providers. <c>auto</c> picks by <see cref="ProviderCatalog"/> order (uwf, then native) among the providers the catalog allows <c>auto</c> to choose; list order breaks ties.</param>
     public ProviderSelector(IEnumerable<IProtectionProvider> providers)
     {
         _providers = providers.ToList();
@@ -73,14 +74,14 @@ public sealed class ProviderSelector
 
     public IReadOnlyList<IProtectionProvider> Providers => _providers;
 
-    public static bool IsValidPreference(string? preference) => preference is Auto or "uwf" or "native";
+    public static bool IsValidPreference(string? preference) => ProviderCatalog.IsValidPreference(preference);
 
     public async Task<ProviderSelection> SelectAsync(string? preference, CancellationToken cancellationToken)
     {
         string requested = string.IsNullOrWhiteSpace(preference) ? Auto : preference.Trim().ToLowerInvariant();
         if (!IsValidPreference(requested))
         {
-            throw new FreezeException(ErrorCodes.InvalidRequest, $"Unknown provider '{preference}'. Use auto, uwf or native.");
+            throw new FreezeException(ErrorCodes.InvalidRequest, $"Unknown provider '{preference}'. Use {ProviderCatalog.UsageList()}.");
         }
 
         var capabilities = new List<ProviderCapability>();
@@ -92,8 +93,13 @@ public sealed class ProviderSelector
             ProviderCapability capability = await provider.DetectAsync(cancellationToken).ConfigureAwait(false);
             capabilities.Add(capability);
 
-            bool eligible = requested == Auto || string.Equals(requested, provider.Id, StringComparison.Ordinal);
-            if (active is null && eligible && capability.Available)
+            // auto: only providers the catalog lets auto choose (vhdx and recovery never), best catalog order first, list order breaks ties.
+            // An explicit request considers only that provider.
+            bool eligible = requested == Auto
+                ? ProviderCatalog.AutoOrderOf(provider.Id) is not null
+                : string.Equals(requested, provider.Id, StringComparison.Ordinal);
+            if (eligible && capability.Available
+                && (active is null || (requested == Auto && ProviderCatalog.AutoOrderOf(provider.Id) < ProviderCatalog.AutoOrderOf(active.Id))))
             {
                 active = provider;
                 activeCapability = capability;

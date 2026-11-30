@@ -35,6 +35,11 @@ public sealed class FakeProvider : IProtectionProvider
 
     public int ReadCount { get; private set; }
 
+    /// <summary>When set, the provider's upkeep asks for a restart with this reason (like the vhdx provider after the second refreeze step).</summary>
+    public string? MaintainReason { get; set; }
+
+    public Task<string?> MaintainAsync(CancellationToken cancellationToken) => Task.FromResult(MaintainReason);
+
     // Session state (UWF semantics)
     public bool? FilterCurrent { get; set; } = false;
     public bool? FilterNext { get; set; } = false;

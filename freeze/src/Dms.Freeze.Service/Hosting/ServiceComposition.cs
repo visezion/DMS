@@ -7,6 +7,8 @@ using Dms.Freeze.Core.Platform;
 using Dms.Freeze.Core.Protocol;
 using Dms.Freeze.Core.Providers;
 using Dms.Freeze.Core.Providers.Native;
+using Dms.Freeze.Core.Providers.Stub;
+using Dms.Freeze.Core.Providers.Vhdx;
 using Dms.Freeze.Core.Providers.Uwf;
 using Dms.Freeze.Service.Logging;
 using Dms.Freeze.Service.Pipe;
@@ -61,6 +63,13 @@ internal static class ServiceComposition
         // The agent service depends on this service (DependOnService), so it starts only after this returns and the engine is running.
         NativeProtectionProvider native = CreateNativeProvider(platform, layout, security, productionRoot: dataRoot is null);
         StateSpaceInfo stateSpace = BootstrapStateSpace(native);
+
+        // The vhdx provider's state junctions (engine and agent state on the host volume) are switched here, before anything opens a file, and only in
+        // a session whose writes persist (thawed or the baseline). Never throws; the provider reports what is not durable.
+        if (dataRoot is null)
+        {
+            BootstrapVhdxStateLinks(platform, layout);
+        }
 
         // The log directory is one of the engine's protected directories; creating the layout first gives it the right ACL.
         try
@@ -128,6 +137,23 @@ internal static class ServiceComposition
             : new NativeProtectionProvider(registry, platform, new WindowsNativeDriverClient(), new WindowsVolumeDeviceAccess(), runner, fileSystem, driverDirectory);
     }
 
+    /// <summary>Switches the vhdx provider's state junctions before anything opens a file.</summary>
+    internal static void BootstrapVhdxStateLinks(IPlatform platform, EngineLayout layout)
+    {
+        try
+        {
+            var runner = new SystemProcessRunner();
+            var registry = new WindowsRegistryAccess();
+            var systemInfo = new WindowsSystemInfo(registry, runner, platform);
+            VhdxProtectionProvider.CreateDefault(runner, registry, platform, systemInfo, null, layout.Root)
+                .Manager.BootstrapStateLinksAsync(CancellationToken.None).GetAwaiter().GetResult();
+        }
+        catch (Exception ex)
+        {
+            Trace.TraceWarning("DMS Freeze: the vhdx state links could not be bootstrapped: " + ex.Message);
+        }
+    }
+
     /// <summary>
     /// Attaches the state space and finishes a pending state migration. A pending migration is finished only while the system volume is NOT frozen
     /// in this session: a junction made in a frozen session would be reverted at the restart and leave the old directories next to newer data.
@@ -171,6 +197,11 @@ internal static class ServiceComposition
         var registry = new WindowsRegistryAccess();
         var fileSystem = new WindowsFileSystem();
         var systemInfo = new WindowsSystemInfo(registry, runner, platform);
+        var restartExecutor = new ShutdownRestartExecutor(runner, platform);
+        // The vhdx provider (explicit only, never in auto). A test data root gets the inert stub: no PowerShell, bcdedit or VirtDisk work.
+        IProtectionProvider vhdx = string.Equals(layout.Root, Path.Combine(platform.ProgramDataDirectory, "DMS", "Freeze"), StringComparison.OrdinalIgnoreCase)
+            ? VhdxProtectionProvider.CreateDefault(runner, registry, platform, systemInfo, restartExecutor, layout.Root)
+            : new StubProtectionProvider(ProviderCatalog.Vhdx);
 
         return new FreezeEngine(new EngineDependencies
         {
@@ -184,11 +215,13 @@ internal static class ServiceComposition
             [
                 new UwfProtectionProvider(runner, registry, platform, fileSystem),
                 native,
+                vhdx,
+                new StubProtectionProvider(ProviderCatalog.Recovery),
             ],
             Layout = layout,
             SecretProtector = new DpapiSecretProtector(),
             FileSecurity = security,
-            RestartExecutor = new ShutdownRestartExecutor(runner, platform),
+            RestartExecutor = restartExecutor,
             Sessions = new WtsSessionEnumerator(),
             Version = Version,
             StateSpace = stateSpace,

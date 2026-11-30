@@ -10,7 +10,7 @@ namespace Dms.Freeze.Core.Models;
 /// </summary>
 public class ProtectionConfiguration
 {
-    /// <summary><c>auto</c> | <c>uwf</c> | <c>native</c>.</summary>
+    /// <summary><c>auto</c> or a provider id from <see cref="Dms.Freeze.Core.Providers.ProviderCatalog"/> (<c>uwf</c>, <c>native</c>, <c>vhdx</c>, <c>recovery</c>).</summary>
     [JsonPropertyName("provider")] public string Provider { get; set; } = "auto";
 
     [JsonPropertyName("volumes")] public List<VolumeConfig> Volumes { get; set; } = new();

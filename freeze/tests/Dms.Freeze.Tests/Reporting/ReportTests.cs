@@ -50,7 +50,7 @@ public class ReportShapeTests
     private static readonly HashSet<string> ReasonValues =
     [
         "ok", "not_windows", "edition_unsupported", "feature_not_installed", "feature_pending_restart", "tool_missing", "not_elevated",
-        "probe_failed", "driver_not_installed", "driver_version_mismatch", "disabled_by_policy",
+        "probe_failed", "driver_not_installed", "driver_version_mismatch", "disabled_by_policy", "not_implemented", "experimental_disabled", "boot_environment_not_ready",
     ];
 
     private static async Task<JsonElement> FullReportAsync(TestEngineHost host)

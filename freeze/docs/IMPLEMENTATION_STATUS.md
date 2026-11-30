@@ -468,6 +468,26 @@ Implemented:
   `protection_system_volume_not_ready`; no new mutating AI action. Decision: the server cannot see capabilities at validation time, so it
   accepts what the engine may refuse and the review step warns with device counts (`NativeTargetAdvisor`).
 
+Multi-provider and DMS Native Protection (`vhdx`, experimental; owner redirect to a certificate-free engine, 2026-11-30): one class,
+`App\Support\Protection\ProtectionProviders`, now holds the provider ids, display names ("Microsoft UWF (optional)", "DMS Kernel Protection (research)",
+"DMS Native Protection (experimental)", "DMS Recovery (experimental)"), stability and the rule fields each provider supports; the rule validator,
+`UiOperations`, the device filter and the pages read from it. `vhdx` rules are validated (C: only, `baseline.keep_versions` 1-5, `host_space`, safe
+`persistent_folders`; overlay, exclusions and persistent spaces refused), the report `boot` object is normalised and stored in a new nullable JSON column
+(`2026_11_30_120000_add_boot_to_device_protection_states`, plain `json()->nullable()`, guarded by `hasColumn`), and the five report-only error codes
+(`host_volume_low_space`, `boot_configuration_tampered`, `baseline_integrity_failed`, `child_rotation_failed`, `native_boot_not_active`) have hints, risk
+findings and a diagnostic-first assistant path. Decisions: display status is unchanged (Protected only when `effective_state` is `protected`; a critical
+error still makes `error`); `recovery` is in the catalog and the filters but cannot be selected in a rule (`provider_not_available`) until it exists;
+`native` keeps its wire id and its existing behaviour, only its display name changed; the rule types `uwf` / `workstation_protection` in the policy editor,
+`DeviceCheckinController` and `ProtectionJobGuard` are rule types, not provider ids, so they stay (the guard also reserves `bcdedit` and `DMSNative`); the
+default policy template "DMS Native Protection: freeze C:" is added next to the kernel one; a report from another active provider that omits `boot`
+clears the stored one; host space thresholds default to 20480/10240 MB when the policy sets none. API: section 3.2.3 of `api/DMS_PROTECTION_API.md`.
+Tests: `backend/tests/Feature/Protection/Web/VhdxProviderTest.php` (23 tests). Test wording that legitimately changed with the display names: three
+assertions in `NativeDriverPagesTest` (provider options and the "freeze D:" template) and the report-only error code list in
+`ProtectionNoticesAndRefusalsTest`.
+
+Not verified for the new provider: no real `vhdx` engine report exists yet (the `boot` object follows the draft contract and is built in tests), the new
+migration ran on SQLite only (not MySQL), and the fleet counters read each device's last report.
+
 Tested by `backend/tests/Unit/Protection` and `backend/tests/Feature/Protection` (the `Web` subfolder is D5), with fixtures in
 `backend/tests/Support`. They run on in-memory SQLite. The tenant-isolation tests skip in standalone mode (the default) and run with
 `DMS_STANDALONE_MODE=false`.
@@ -527,6 +547,15 @@ Looked at in a browser on 2026-11-28 (`TEST_RESULTS.md` section 5.5): every page
 Job Detail, in headless Microsoft Edge at desktop and phone widths, in an isolated copy with sample data. That found layout defects, all fixed: the pages grew
 wider than the window and squeezed the sidebar, "select all" in the device tables did nothing, the pager of long lists overlapped itself, long names ran off
 cards on phones, and text was unreadable in the dark theme. Device Detail now names the schedule of each maintenance run.
+
+Multi-provider pages: Volume Management, the "change a volume" review step and Policies list all four providers by catalog name with a
+stability suffix and, for `vhdx`, an amber "experimental, not production-ready, BitLocker is not available" notice and the starter template "DMS Native Protection:
+freeze C:"; Device Detail shows a DMS Native Protection card for a device that uses or reports `vhdx` (booted from, session, next boot, next child ready, baseline
+version and kept versions, host free space meter with warning and critical marks, child usage, boot entry consistency, last rotation, integrity, the BitLocker
+notice, warnings with hints) and the Provider field names the provider with its stability; Protected Devices shows a generic per-provider summary and filters by
+`vhdx`/`recovery`; Overview and Reports show devices per provider and the native-boot, low host space, tamper and not-running-protected counters; Settings and
+the `/admin/docs` update log describe the multi-provider model and that the certificate-free provider is experimental pending validation. Tested by
+`VhdxProviderTest`; not looked at in a browser (layout at phone width, dark theme and the provider-notice script need a look).
 
 Not done or not verified: Firefox and Safari, tablet widths, keyboard and screen-reader use, a deployment behind Apache, and submitting the forms (no command
 was created). "Forget stored key" (S-5) was not seen, because it appears only after a refused key. The layout fixes need a browser with CSS `:has()` and

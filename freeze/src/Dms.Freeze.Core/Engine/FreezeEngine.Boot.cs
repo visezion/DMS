@@ -94,6 +94,9 @@ public sealed partial class FreezeEngine
 
             bootCount = working.LastBoot?.BootCount ?? 0;
 
+            // A provider that needs a restart right now (the second refreeze step of the vhdx provider, an exhausted host volume).
+            await RunProviderMaintenanceAsync(working, cancellationToken).ConfigureAwait(false);
+
             if (newBoot && working.RequestedMode == RequestedMode.ThawedRestarts && working.ThawRestartsRemaining is { } remaining)
             {
                 decremented = true;
@@ -210,6 +213,43 @@ public sealed partial class FreezeEngine
                 Emit("provider_error", EventSeverity.Warning, new Dictionary<string, object?> { ["message"] = $"{provider.Id} start failed: {ex.Message}" });
             }
         }
+    }
+
+
+    /// <summary>
+    /// Gives every provider its periodic upkeep (<see cref="IProtectionProvider.MaintainAsync"/>). A provider that needs the machine restarted
+    /// (the vhdx provider after the second refreeze step, or when the host volume is exhausted) gets an immediate restart intent, carried out by
+    /// <see cref="ProcessPendingRestartAsync"/> behind the loop guard. Returns true when the intent was recorded. Never throws.
+    /// </summary>
+    private async Task<bool> RunProviderMaintenanceAsync(EngineState working, CancellationToken cancellationToken)
+    {
+        bool recorded = false;
+        foreach (IProtectionProvider provider in _deps.Providers)
+        {
+            try
+            {
+                string? reason = await provider.MaintainAsync(cancellationToken).ConfigureAwait(false);
+                if (reason is not null && working.PendingRestart is null)
+                {
+                    working.PendingRestart = new PendingRestartIntent
+                    {
+                        RequestedAt = _clock.UtcNow,
+                        DelaySeconds = 5,
+                        Message = $"DMS Freeze: this computer will restart ({reason}).",
+                        Reason = $"{provider.Id}: {reason}",
+                        Immediate = true,
+                    };
+                    Emit("provider_restart_requested", EventSeverity.Warning, new Dictionary<string, object?> { ["provider"] = provider.Id, ["reason"] = reason });
+                    recorded = true;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Emit("provider_error", EventSeverity.Warning, new Dictionary<string, object?> { ["message"] = $"{provider.Id} maintenance failed: {ex.Message}" });
+            }
+        }
+
+        return recorded;
     }
 
     /// <summary>Takes the mutation lock, runs <paramref name="body"/> on a clone of the state and commits it when the body returns true.</summary>
@@ -547,8 +587,9 @@ public sealed partial class FreezeEngine
                 changed |= working.Maintenance.Phase != before;
             }
 
+            bool restartRecorded = await RunProviderMaintenanceAsync(working, cancellationToken).ConfigureAwait(false);
             corrected = await VerifyDriftCoreAsync(working, cancellationToken).ConfigureAwait(false);
-            return changed || corrected;
+            return changed || corrected || restartRecorded;
         }, cancellationToken).ConfigureAwait(false);
         return corrected;
     }

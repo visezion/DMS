@@ -11,6 +11,8 @@ use App\Models\ProtectionEvent;
 use App\Services\Protection\NativeDriverFacts;
 use App\Services\Protection\ProtectionPresenter;
 use App\Services\Protection\ProtectionStatus;
+use App\Services\Protection\VhdxProviderFacts;
+use App\Support\Protection\ProtectionProviders;
 
 /**
  * Data behind the Protection Overview page: fleet metrics, engine version distribution, upcoming
@@ -31,6 +33,7 @@ class ProtectionOverviewQuery
             'metrics' => $this->metrics(),
             'engine_versions' => $this->engineVersionDistribution(),
             'native_driver' => $this->nativeFleet(),
+            'provider_fleet' => $this->providerFleet(),
             'upcoming_schedules' => $this->upcomingSchedules($upcomingSchedules),
             'recent_events' => $this->recentEvents($recentEvents),
             'generated_at' => \App\Services\Protection\ProtectionTime::iso(\App\Services\Protection\ProtectionTime::now()),
@@ -138,6 +141,57 @@ class ProtectionOverviewQuery
             'system_not_ready_devices' => $notReady,
             'layout_moved_devices' => $layoutMoved,
             'state_space_unavailable_devices' => $stateSpaceDown,
+        ];
+    }
+
+    /**
+     * Devices per protection provider (every provider of the catalog plus "no provider"), each with how many are confirmed protected
+     * right now (effective display status, so offline never counts), and the DMS Native Protection (`vhdx`, experimental) counters:
+     * devices actually booted from the DMS virtual disk, devices low on host free space and devices with a tamper alert
+     * (boot configuration or baseline integrity). Counters come from each device's last report.
+     *
+     * @return array<string,mixed>
+     */
+    public function providerFleet(): array
+    {
+        $providers = [];
+        foreach (array_merge(ProtectionProviders::ids(), [ProtectionProviders::NONE]) as $id) {
+            $counts = $this->devices->statusCounts(['provider' => $id]);
+            $providers[] = [
+                'id' => $id,
+                'label' => ProtectionProviders::label($id),
+                'stability' => ProtectionProviders::stability($id),
+                'stability_tone' => ProtectionProviders::stabilityTone($id),
+                'devices' => array_sum($counts),
+                'protected' => (int) ($counts['protected'] ?? 0),
+            ];
+        }
+
+        $nativeBoot = $lowSpace = $criticalSpace = $tamper = $notActive = $rotationFailed = 0;
+        DeviceProtectionState::query()
+            ->where(fn ($q) => $q->where('active_provider', ProtectionProviders::VHDX)->orWhereNotNull('boot'))
+            ->get(['device_id', 'active_provider', 'providers', 'boot', 'errors', 'desired_config'])
+            ->each(function (DeviceProtectionState $state) use (&$nativeBoot, &$lowSpace, &$criticalSpace, &$tamper, &$notActive, &$rotationFailed): void {
+                $facts = VhdxProviderFacts::summarize($state->active_provider, $state->providers, $state->boot, $state->errors, $state->desired_config);
+                $codes = array_column($facts['warnings'], 'code');
+                $nativeBoot += $facts['native_boot'] === true || ($facts['has_boot'] && in_array($facts['booted_from'], ['child_a', 'child_b', 'base'], true)) ? 1 : 0;
+                $lowSpace += $facts['low_host_space'] ? 1 : 0;
+                $criticalSpace += $facts['host_status'] === 'critical' ? 1 : 0;
+                $tamper += $facts['has_tamper_alert'] ? 1 : 0;
+                $notActive += in_array('native_boot_not_active', $codes, true) ? 1 : 0;
+                $rotationFailed += in_array('child_rotation_failed', $codes, true) || in_array('next_child_not_ready', $codes, true) ? 1 : 0;
+            });
+
+        return [
+            'providers' => $providers,
+            'vhdx' => [
+                'native_boot_devices' => $nativeBoot,
+                'low_host_space_devices' => $lowSpace,
+                'critical_host_space_devices' => $criticalSpace,
+                'tamper_alert_devices' => $tamper,
+                'not_active_devices' => $notActive,
+                'rotation_problem_devices' => $rotationFailed,
+            ],
         ];
     }
 

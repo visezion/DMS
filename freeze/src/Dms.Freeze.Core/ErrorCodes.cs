@@ -58,6 +58,21 @@ public static class ErrorCodes
     /// </summary>
     public const string DriverUpdatePending = "driver_update_pending";
 
+    /// <summary>Report-only (warning or critical by threshold, vhdx provider): the host volume of the DMSNative layout is low on free space.</summary>
+    public const string HostVolumeLowSpace = "host_volume_low_space";
+
+    /// <summary>Report-only (vhdx provider): the boot entries were changed outside the engine (critical when they could not be restored, warning once restored).</summary>
+    public const string BootConfigurationTampered = "boot_configuration_tampered";
+
+    /// <summary>Report-only (critical, vhdx provider): a baseline version file differs from what was recorded when it was sealed, or Windows runs from the baseline itself.</summary>
+    public const string BaselineIntegrityFailed = "baseline_integrity_failed";
+
+    /// <summary>Report-only (critical, vhdx provider): the next frozen child could not be prepared, so the next boot would not start clean.</summary>
+    public const string ChildRotationFailed = "child_rotation_failed";
+
+    /// <summary>Report-only (critical, vhdx provider): configured, but Windows is not running from a VHDX in the DMSNative layout.</summary>
+    public const string NativeBootNotActive = "native_boot_not_active";
+
     /// <summary>Every code defined by the contract, for validation and tests.</summary>
     public static readonly IReadOnlyList<string> All =
     [
@@ -66,6 +81,7 @@ public static class ErrorCodes
         RestartRequired, OverlayCritical, OverlayExhausted, VerificationFailed, Timeout, Unauthorized,
         RecoveryCodeInvalid, RecoveryLockedOut, ArtifactHashMismatch, DownloadFailed, InstallFailed,
         InternalError, StateNotDurable, DriverFilterWithoutDriver, LayoutMoved, StateSpaceUnavailable, DriverUpdatePending,
+        HostVolumeLowSpace, BootConfigurationTampered, BaselineIntegrityFailed, ChildRotationFailed, NativeBootNotActive,
     ];
 
     public static bool IsKnown(string? code) => code is not null && All.Contains(code);

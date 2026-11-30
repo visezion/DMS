@@ -2,12 +2,14 @@
     use App\Support\Protection\ProtectionFormat;
 
     $describe = function (array $s): string {
-        $parts = ['provider '.(($s['provider'] ?? 'auto') === 'native' ? 'native driver' : ($s['provider'] ?? 'auto'))];
+        $parts = ['provider '.(($s['provider'] ?? 'auto') === 'auto' ? 'auto' : \App\Support\Protection\ProtectionProviders::label($s['provider']))];
         $parts[] = ! empty($s['protected_volumes']) ? 'protects '.implode(', ', $s['protected_volumes']) : 'protects no volume';
         if (! empty($s['overlay_type'])) {
             $parts[] = $s['overlay_type'].' overlay'.(! empty($s['overlay_max_mb']) ? ' '.ProtectionFormat::megabytes($s['overlay_max_mb']) : '');
         }
-        if (($s['provider'] ?? 'auto') === 'native') {
+        if (($s['provider'] ?? 'auto') === 'vhdx') {
+            $parts[] = 'baseline + disposable child, no overlay or exclusions';
+        } elseif (($s['provider'] ?? 'auto') === 'native') {
             $parts[] = 'shared overlay budget, no exclusions';
         } else {
             $parts[] = ($s['file_exclusions'] ?? 0).' file / '.($s['registry_exclusions'] ?? 0).' registry exclusions';
@@ -38,7 +40,7 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h3 class="font-semibold text-slate-900">How a protection policy reaches a device</h3>
-        <ol class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-3">
+        <ol class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-3 xl:grid-cols-5">
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">1. Create.</span> Use the catalog preset <span class="pr-mono text-xs">workstation_protection_baseline</span> ("Workstation Protection: Freeze C:") or add a <span class="pr-mono text-xs">workstation_protection</span> rule to a policy version. Exclusions that would let system changes persist are rejected.</li>
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">2. Assign.</span> Assign the version to groups or devices on the Policies page; the existing policy system delivers it.</li>
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">3. Push now (optional).</span> Send the same configuration straight away as a protection command, with a review step and a command history.</li>
@@ -48,11 +50,19 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-provider-guide>
         <h3 class="font-semibold text-slate-900">Which provider should a policy use?</h3>
-        <p class="mt-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-provider-product><span class="font-semibold">The DMS Freeze native driver is the protection provider.</span> It works on Windows 10 and 11 Pro and every other edition, and protects C: and other volumes with a RAM or disk overlay. For production it needs an attestation-signed driver (EV certificate and Microsoft Partner Center); today&#39;s driver is test-signed and for lab VMs only.</p>
+        <p class="mt-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-provider-product><span class="font-semibold">DMS Freeze supports several protection providers.</span> The certificate-free provider, DMS Native Protection (<span class="pr-mono">vhdx</span>), is the primary candidate: it needs no driver certificate and no Microsoft UWF, but it is <span class="font-semibold">experimental, not production-ready and pending validation</span>, and BitLocker is not available with it. DMS Kernel Protection (<span class="pr-mono">native</span>) is a research track that needs an attestation-signed driver for production (EV certificate and Microsoft Partner Center); today&#39;s driver is test-signed and for lab VMs only. Microsoft UWF is optional, for editions that include it.</p>
         <div class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-3">
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="font-semibold">Auto <span class="pr-mono text-xs">"provider": "auto"</span></p><p class="mt-1 text-xs">The device picks. It prefers Windows UWF where the edition supports it, and uses the native driver where UWF is unavailable.</p></div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="font-semibold">Windows UWF <span class="pr-mono text-xs">"provider": "uwf"</span></p><p class="mt-1 text-xs">Optional, kept for editions that include the Unified Write Filter (Enterprise, Education, IoT). Protects C: and other volumes, disk or RAM overlay, file and registry exclusions, persistent spaces.</p></div>
-            <div class="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sky-950"><p class="font-semibold">Native driver <span class="pr-mono text-xs">"provider": "native"</span></p>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="font-semibold">Microsoft UWF (optional) <span class="pr-mono text-xs">"provider": "uwf"</span></p><p class="mt-1 text-xs">Optional, kept for editions that include the Unified Write Filter (Enterprise, Education, IoT). Protects C: and other volumes, disk or RAM overlay, file and registry exclusions, persistent spaces.</p></div>
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950" data-provider-vhdx><p class="font-semibold">DMS Native Protection (experimental) <span class="pr-mono text-xs">"provider": "vhdx"</span></p>
+                <ul class="mt-1 list-disc space-y-0.5 pl-4 text-xs">
+                    <li>Certificate-free: Windows boots from a protected VHDX baseline and a disposable differencing child; every restart returns C: to the baseline. Uses only Microsoft-signed boot components.</li>
+                    <li>Rule fields: <span class="pr-mono">volumes</span> (C: only), <span class="pr-mono">baseline.keep_versions</span> (1-5), <span class="pr-mono">host_space</span> (warning and critical free MB), <span class="pr-mono">persistent_folders</span> (folders kept outside the protected disk). No overlay, exclusions or persistent spaces.</li>
+                    <li class="font-semibold">BitLocker is not available with this provider. Experimental: not production-ready.</li>
+                </ul>
+            </div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3" data-provider-recovery><p class="font-semibold">DMS Recovery (experimental) <span class="pr-mono text-xs">"provider": "recovery"</span></p><p class="mt-1 text-xs">Offline revert through the device recovery environment. Planned for later: it is listed so the model is complete, but a policy cannot select it yet.</p></div>
+            <div class="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sky-950"><p class="font-semibold">DMS Kernel Protection (research) <span class="pr-mono text-xs">"provider": "native"</span></p>
                 <ul class="mt-1 list-disc space-y-0.5 pl-4 text-xs">
                     <li>Secondary volumes (D:, E:, ...), and the system volume C: when the device's driver reports the <span class="pr-mono">system_volume</span> capability and the system is ready (the engine prepares C: and asks for a restart).</li>
                     <li>RAM overlay, or a disk overlay when the driver reports <span class="pr-mono">disk_overlay</span> (4096 MiB default for C:); one budget (<span class="pr-mono">overlay.max_size_mb</span>) split evenly across the protected volumes, 16 MiB to 16 GiB each.</li>
@@ -143,12 +153,14 @@
                     <label for="p-starter" class="pr-label">Start from a template</label>
                     <select id="p-starter" class="pr-field" data-starter>
                         <option value="">Choose a provider...</option>
-                        <option value="native_system">Native driver: freeze C: + D: with disk overlay and a persistent space</option>
+                        <option value="native_system">DMS Kernel Protection (research): freeze C: + D: with disk overlay and a persistent space</option>
                         <option value="auto">Auto: freeze C:</option>
-                        <option value="uwf">Windows UWF: freeze C:</option>
-                        <option value="native">Native driver: freeze D: (RAM overlay)</option>
+                        <option value="uwf">Microsoft UWF (optional): freeze C:</option>
+                        <option value="native">DMS Kernel Protection (research): freeze D: (RAM overlay)</option>
+                        <option value="vhdx">DMS Native Protection: freeze C:</option>
                     </select>
                 </div>
+                <p class="max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950" data-vhdx-policy-notice role="note">DMS Native Protection (<span class="pr-mono">vhdx</span>) is experimental and not production-ready. BitLocker is not available with this provider.</p>
                 <textarea id="p-config" name="config" rows="9" class="pr-field pr-mono text-xs" placeholder='{"provider": "auto", "volumes": [{"volume": "C:", "protect": true}]}' required>{{ old('config') }}</textarea>
                 @error('config')<p class="pr-error">{{ $message }}</p>@enderror
                 <button type="submit" class="pr-btn pr-btn-secondary">Validate</button>
@@ -179,6 +191,7 @@
                     auto: { provider: 'auto', volumes: [{ volume: 'C:', protect: true }], overlay: { type: 'disk', max_size_mb: 4096 }, initial_mode: 'frozen' },
                     uwf: { provider: 'uwf', volumes: [{ volume: 'C:', protect: true }], overlay: { type: 'disk', max_size_mb: 4096 }, exclusion_presets: ['dms_agent_state', 'domain_trust'], initial_mode: 'frozen' },
                     native: { provider: 'native', volumes: [{ volume: 'D:', protect: true }], overlay: { type: 'ram', max_size_mb: 1024 }, initial_mode: 'frozen' },
+                    vhdx: { provider: 'vhdx', volumes: [{ volume: 'C:', protect: true }], baseline: { keep_versions: 2 }, host_space: { warning_free_mb: 20480, critical_free_mb: 10240 }, persistent_folders: [{ path: 'C:\\Users\\Public\\Persistent', label: 'Persistent' }], initial_mode: 'frozen' },
                     native_system: { provider: 'native', volumes: [{ volume: 'C:', protect: true }, { volume: 'D:', protect: true }], overlay: { type: 'disk', max_size_mb: 8192 }, persistent_spaces: [{ label: 'Data', size_mb: 10240, drive_letter: 'P:', hidden: false }], initial_mode: 'frozen' }
                 };
                 select.addEventListener('change', function () {

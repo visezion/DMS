@@ -196,6 +196,9 @@ public sealed class ProviderState
     /// <summary>Non-fatal read problems (one per section that could not be read).</summary>
     public IReadOnlyList<string> Issues { get; init; } = Array.Empty<string>();
 
+    /// <summary>The vhdx provider's boot facts (the report's <c>boot</c> object); <c>null</c> for every other provider.</summary>
+    public BootReport? Boot { get; init; }
+
     /// <summary>Set when <see cref="Outcome"/> is <see cref="ProbeOutcome.Failed"/>.</summary>
     public string? Error { get; init; }
 
@@ -295,7 +298,7 @@ public sealed record ExclusionEntry(ExclusionKind Kind, string Path)
 /// </summary>
 public interface IReadOnlyProtectionProvider
 {
-    /// <summary><c>uwf</c> or <c>native</c>.</summary>
+    /// <summary>The wire id (see <see cref="ProviderCatalog"/>): <c>uwf</c>, <c>native</c>, <c>vhdx</c> or <c>recovery</c>.</summary>
     string Id { get; }
 
     /// <summary>Capability detection with a contract reason code. Never throws for expected failures.</summary>
@@ -343,6 +346,13 @@ public interface IProtectionProvider : IReadOnlyProtectionProvider
 
     /// <summary>Enables/disables the provider's servicing mode for the next session.</summary>
     Task<ProviderOpResult> SetServicingModeAsync(bool enabled, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Engine-visible behaviours that used to be keyed on provider ids (preflight severity, prerequisite install, thaw without the prerequisite).
+    /// The default comes from <see cref="ProviderCatalog"/> by <see cref="IReadOnlyProtectionProvider.Id"/>, so uwf and native keep exactly today's
+    /// behaviour; a new provider overrides this or adds a catalog entry and needs no engine edit.
+    /// </summary>
+    ProviderBehavior Behavior => ProviderCatalog.BehaviorFor(Id);
 
     /// <summary>
     /// False for a block level provider that cannot exclude paths or registry keys (the native driver). The engine then does not ask it
@@ -398,6 +408,13 @@ public interface IProtectionProvider : IReadOnlyProtectionProvider
     /// layout (<c>layout_moved</c>), attaches the persistent spaces and finishes removals that were waiting for a restart. Never throws.
     /// </summary>
     Task OnEngineStartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
+
+    /// <summary>
+    /// Periodic upkeep, called after the provider's start hook and by the engine's verification loop (every few minutes): the vhdx provider repairs
+    /// boot configuration tampering, checks baseline integrity and the host volume's free space. Returns the reason why the machine must restart now
+    /// (the engine records an immediate restart intent, which goes through the normal restart path and its loop guard), or <c>null</c>. Never throws.
+    /// </summary>
+    Task<string?> MaintainAsync(CancellationToken cancellationToken) => Task.FromResult<string?>(null);
 
     /// <summary>Installs the provider's prerequisite (for UWF: the optional Windows feature; for native: the driver package). May require a restart.</summary>
     Task<ProviderOpResult> EnsureFeatureInstalledAsync(CancellationToken cancellationToken);

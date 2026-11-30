@@ -61,7 +61,19 @@
                         @endif
                     </td>
                     <td>
-                        <span class="pr-mono text-xs">{{ $row['active_provider'] ?? 'no provider' }}</span>
+                        @if (! empty($row['provider_summary']))
+                            @php $ps = $row['provider_summary']; @endphp
+                            <span class="text-xs font-medium text-slate-800" data-provider-name="{{ $ps['id'] }}">{{ $ps['label'] }}</span>
+                            @if ($ps['stability'] && $ps['stability'] !== 'production')<x-protection.badge :tone="$ps['stability_tone']">{{ $ps['stability'] }}</x-protection.badge>@endif
+                            @if (! empty($ps['summary']))
+                                <p class="text-[11px] text-slate-500" data-provider-summary>{{ $ps['summary']['text'] }}</p>
+                                @foreach (array_slice($ps['summary']['warnings'], 0, 2) as $warning)
+                                    <x-protection.badge :tone="$warning['severity'] === 'critical' ? 'rose' : 'amber'" class="mt-1" data-vhdx-warning="{{ $warning['code'] }}">{{ str_replace('_', ' ', $warning['code']) }}</x-protection.badge>
+                                @endforeach
+                            @endif
+                        @else
+                            <span class="pr-mono text-xs">{{ $row['active_provider'] ?? 'no provider' }}</span>
+                        @endif
                         @if (! empty($row['native_driver']))
                             @php $nd = $row['native_driver']; @endphp
                             <p class="text-[11px] text-slate-500" data-native-summary>driver {{ $nd['driver_version'] ?? 'version unknown' }}@if ($nd['protocol_version'] !== null) · protocol {{ $nd['protocol_version'] }}@endif @if ($nd['test_signing'] === true)· test signing on @elseif ($nd['test_signing'] === false)· test signing off @endif @if ($nd['control_device'] && $nd['control_device'] !== 'open')· control {{ str_replace('_', ' ', $nd['control_device']) }} @endif @if (($nd['attach_failures'] ?? 0) > 0)· {{ $nd['attach_failures'] }} attach failure(s) @endif</p>

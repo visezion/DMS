@@ -1,0 +1,910 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Dms.Freeze.Core.Abstractions;
+using Dms.Freeze.Core.Models;
+using Dms.Freeze.Core.Providers.Native;
+
+namespace Dms.Freeze.Core.Providers.Vhdx;
+
+/// <summary>What the provisioning needs from the machine it runs on (the service OS or a recovery environment), beyond the interfaces the provider already uses.</summary>
+public interface IProvisionHost
+{
+    /// <summary>The volume GUID path of a drive (<c>\\?\Volume{guid}\</c>), or <c>null</c> when it cannot be read.</summary>
+    Task<string?> GetVolumeGuidPathAsync(string driveLetter, CancellationToken cancellationToken);
+
+    /// <summary>True when the file cannot be opened exclusively (attached, booted, or opened by a process).</summary>
+    bool IsFileInUse(string path);
+
+    /// <summary>The <c>.vhdx</c> files directly inside a directory (empty when it does not exist).</summary>
+    IReadOnlyList<string> ListVhdx(string directory);
+}
+
+/// <summary>A baseline mounted offline: the root of its Windows volume (a folder the volume is mounted at), or an error.</summary>
+public sealed record OfflineSession(string? WindowsRoot, string? Error)
+{
+    public bool Ok => Error is null && WindowsRoot is not null;
+}
+
+/// <summary>
+/// An offline baseline: attached without booting it, its Windows volume mounted at a folder, its SYSTEM hive loadable. Real: VirtDisk attach, the Storage
+/// module for the mount, <c>reg.exe load/add/unload</c> with retries. Tests: a fake over an in-memory registry and directory table.
+/// </summary>
+public interface IOfflineImage
+{
+    Task<OfflineSession> OpenAsync(string vhdPath, CancellationToken cancellationToken);
+
+    /// <summary>Sets a DWORD under <c>HKLM\SYSTEM\ControlSet00N\<paramref name="keyBelowControlSet"/></c> of the offline SYSTEM hive (the current control set), verified by readback.</summary>
+    Task<string?> SetSystemDwordAsync(OfflineSession session, string keyBelowControlSet, string name, int value, CancellationToken cancellationToken);
+
+    /// <summary>Unmounts, detaches and verifies it is detached. Always called after <see cref="OpenAsync"/>.</summary>
+    Task<string?> CloseAsync(OfflineSession session, string vhdPath, CancellationToken cancellationToken);
+}
+
+/// <summary>What <c>dmsfreeze vhdx provision</c> was asked to do.</summary>
+public sealed record ProvisionRequest
+{
+    public required string BasePath { get; init; }
+
+    /// <summary>The host volume letter (<c>E:</c>); default: the volume of the base file.</summary>
+    public string? HostVolume { get; init; }
+
+    public int KeepVersions { get; init; } = 2;
+
+    public bool DryRun { get; init; }
+
+    /// <summary>The BCD loader entry the three DMS entries are copied from; default: the entry the service OS is running.</summary>
+    public string? SourceEntry { get; init; }
+
+    /// <summary>A folder with the engine and agent install files, copied into the baseline (<c>ProgramData\DMS\Setup</c>). Optional.</summary>
+    public string? StageDirectory { get; init; }
+}
+
+/// <summary>One step of a provisioning: <c>done</c> (already so), <c>planned</c> (dry run), <c>performed</c>, <c>skipped</c>, <c>failed</c>.</summary>
+public sealed record ProvisionStep(string Name, string Status, string Detail);
+
+public sealed class ProvisionResult
+{
+    public bool Ok => Error is null;
+
+    public bool DryRun { get; init; }
+
+    public string? Error { get; init; }
+
+    public List<ProvisionStep> Steps { get; } = new();
+}
+
+/// <summary>What provisioning changed, so that <c>--undo</c> can put the boot configuration back. Kept at <c>\DMSNative\provision.json</c>.</summary>
+public sealed class ProvisionRecord
+{
+    [JsonPropertyName("host_volume")] public string HostVolume { get; set; } = string.Empty;
+
+    [JsonPropertyName("provisioned_at")] public DateTimeOffset At { get; set; }
+
+    [JsonPropertyName("moved_from")] public string? MovedFrom { get; set; }
+
+    [JsonPropertyName("source_entry")] public string? SourceEntry { get; set; }
+
+    [JsonPropertyName("previous_default")] public string? PreviousDefault { get; set; }
+
+    [JsonPropertyName("previous_timeout")] public int? PreviousTimeout { get; set; }
+
+    [JsonPropertyName("entry_frozen")] public string? EntryFrozen { get; set; }
+
+    [JsonPropertyName("entry_thaw")] public string? EntryThaw { get; set; }
+
+    [JsonPropertyName("entry_transition")] public string? EntryTransition { get; set; }
+
+    [JsonPropertyName("offline_prepared")] public bool OfflinePrepared { get; set; }
+}
+
+/// <summary>
+/// <c>dmsfreeze vhdx provision</c>: builds the DMSNative layout around an existing baseline VHDX from a Windows that is NOT booted from it (the service OS today, a
+/// recovery environment later), because the engine cannot create the first frozen child from a directly booted baseline (a differencing child of an open read-write
+/// disk fails). Every step checks whether it is already done, so a re-run after any interruption continues; the order makes the baseline's last modification (the offline
+/// preparation) come BEFORE it is sealed and before any child records its identifier. Nothing is ever deleted from the base; undo never touches it.
+/// </summary>
+public sealed class VhdxProvisioner
+{
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
+
+    private readonly IBootConfigurationStore _bcd;
+    private readonly IDifferencingDiskService _disks;
+    private readonly IVirtualDiskService _virtualDisks;
+    private readonly IVhdxHost _host;
+    private readonly IProvisionHost _provisionHost;
+    private readonly IOfflineImage _offline;
+    private readonly IStateDirectoryOps _directories;
+    private readonly ISystemInfo _systemInfo;
+    private readonly IClock _clock;
+    private readonly VhdxOptions _options;
+    private readonly VhdxSessionManager? _status;
+    private readonly string _engineRootInImage;
+    private readonly string _agentStateInImage;
+
+    public VhdxProvisioner(
+        IBootConfigurationStore bcd, IDifferencingDiskService disks, IVirtualDiskService virtualDisks, IVhdxHost host, IProvisionHost provisionHost, IOfflineImage offline,
+        IStateDirectoryOps directories, ISystemInfo systemInfo, IClock clock, VhdxOptions options, VhdxSessionManager? statusManager = null)
+    {
+        _bcd = bcd;
+        _disks = disks;
+        _virtualDisks = virtualDisks;
+        _host = host;
+        _provisionHost = provisionHost;
+        _offline = offline;
+        _directories = directories;
+        _systemInfo = systemInfo;
+        _clock = clock;
+        _options = options;
+        _status = statusManager;
+        _engineRootInImage = Path.Combine("ProgramData", "DMS", "Freeze");
+        _agentStateInImage = Path.Combine("ProgramData", "DMS", "Agent", "state");
+    }
+
+    public const int MenuTimeoutSeconds = 10;
+
+    private static string RecordPath(VhdxPaths paths) => Path.Combine(paths.Root, "provision.json");
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // provision
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    public async Task<ProvisionResult> ProvisionAsync(ProvisionRequest request, CancellationToken cancellationToken)
+    {
+        var result = new ProvisionResult { DryRun = request.DryRun };
+        string Fail(string step, string detail)
+        {
+            result.Steps.Add(new ProvisionStep(step, "failed", detail));
+            return detail;
+        }
+
+        bool dry = request.DryRun;
+        string source = request.BasePath.Trim();
+
+        // ---- 1. preconditions (read only) ----
+        if (!dry && !_systemInfo.IsProcessElevated())
+        {
+            return Failed(result, Fail("preconditions", "this command needs an elevated prompt"));
+        }
+
+        if (!source.EndsWith(".vhdx", StringComparison.OrdinalIgnoreCase) || !Path.IsPathRooted(source))
+        {
+            return Failed(result, Fail("preconditions", "--base must be the full path of an existing .vhdx file"));
+        }
+
+        string? letter = NormalizeLetter(request.HostVolume) ?? NormalizeLetter(Path.GetPathRoot(source));
+        if (letter is null)
+        {
+            return Failed(result, Fail("preconditions", "the host volume could not be determined; pass --host-volume <letter>"));
+        }
+
+        var paths = new VhdxPaths(letter + @"\");
+        string layoutBase = Path.Combine(paths.BaseDirectory, VhdxPaths.VersionFileName(1));
+        if (!_host.FileExists(source) && _host.FileExists(layoutBase))
+        {
+            // An earlier run moved it: continue from the layout.
+            source = layoutBase;
+        }
+
+        bool alreadyInLayout = string.Equals(source, layoutBase, StringComparison.OrdinalIgnoreCase);
+
+        VolumeFacts volume = _systemInfo.GetVolumeFacts(letter);
+        if (!volume.Exists || !string.Equals(volume.FileSystem, "NTFS", StringComparison.OrdinalIgnoreCase))
+        {
+            return Failed(result, Fail("host_volume", $"{letter} is not an NTFS volume ({volume.FileSystem ?? "unreadable"})"));
+        }
+
+        IReadOnlyDictionary<string, string>? bitlocker = await _systemInfo.GetBitLockerAsync([letter], cancellationToken).ConfigureAwait(false);
+        string lockState = bitlocker is not null && bitlocker.TryGetValue(letter, out string? value) ? value : "unknown";
+        if (lockState == "on")
+        {
+            return Failed(result, Fail("host_volume", $"BitLocker is on for {letter}: a VHDX boot volume cannot be BitLocker protected. Turn it off and decrypt first."));
+        }
+
+        if (!_host.FileExists(source))
+        {
+            return Failed(result, Fail("base", $"{source} does not exist"));
+        }
+
+        VhdxFileFact baseFact = _host.GetFileFact(source)!;
+        bool crossVolume = !string.Equals(Path.GetPathRoot(source), Path.GetPathRoot(layoutBase), StringComparison.OrdinalIgnoreCase);
+        long needMb = _options.CriticalFreeMb + (crossVolume ? baseFact.Length / (1024 * 1024) : 0);
+        long freeMb = (volume.FreeBytes ?? 0) / (1024 * 1024);
+        if (freeMb < needMb)
+        {
+            return Failed(result, Fail("host_volume", $"{letter} has {freeMb} MB free; at least {needMb} MB are needed (critical level{(crossVolume ? " plus the base file" : string.Empty)})"));
+        }
+
+        if (!alreadyInLayout && _host.FileExists(layoutBase))
+        {
+            return Failed(result, Fail("base", $"{layoutBase} already exists; re-run with --base {layoutBase}"));
+        }
+
+        if (_provisionHost.IsFileInUse(source))
+        {
+            return Failed(result, Fail("base", "the base VHDX is in use (attached, booted or open in a process)"));
+        }
+
+        VirtualDiskStatus attach = _virtualDisks.Query(source);
+        if (attach.IsAttached)
+        {
+            return Failed(result, Fail("base", "the base VHDX is attached; detach it first (it must not be mounted or booted)"));
+        }
+
+        VirtualDiskIdentifiers ident = _disks.GetIdentifiers(source);
+        if (ident.IsDifferencing == true)
+        {
+            return Failed(result, Fail("base", "the base is a differencing disk; the baseline must be a standalone VHDX"));
+        }
+
+        foreach (string directory in new[] { Path.GetDirectoryName(source)!, paths.HostRoot, paths.Root }.Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            foreach (string other in _provisionHost.ListVhdx(directory))
+            {
+                if (string.Equals(other, source, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                VirtualDiskParentInfo info = _disks.GetParentInfo(other);
+                bool ours = alreadyInLayout && other.StartsWith(paths.Root + @"\", StringComparison.OrdinalIgnoreCase);
+                if (!ours && info.ParentPaths.Any(p => string.Equals(p, source, StringComparison.OrdinalIgnoreCase)))
+                {
+                    return Failed(result, Fail("base", $"{other} is a differencing child of this base; moving the base would break it"));
+                }
+            }
+        }
+
+        string? guidRoot = await _provisionHost.GetVolumeGuidPathAsync(letter, cancellationToken).ConfigureAwait(false);
+        if (guidRoot is null)
+        {
+            return Failed(result, Fail("host_volume", $"the volume GUID path of {letter} could not be read (the state junctions need it)"));
+        }
+
+        result.Steps.Add(new ProvisionStep("preconditions", "done",
+            $"{letter} NTFS, {freeMb} MB free, BitLocker {lockState}, base {baseFact.Length / (1024 * 1024)} MB, detached and not in use, no children elsewhere"));
+
+        // ---- state: what is already there ----
+        string? recordText = _host.ReadAllBytes(RecordPath(paths)) is { } bytes ? System.Text.Encoding.UTF8.GetString(bytes) : null;
+        ProvisionRecord record = recordText is null ? new ProvisionRecord() : JsonSerializer.Deserialize<ProvisionRecord>(recordText) ?? new ProvisionRecord();
+        record.HostVolume = letter;
+        VhdxControlStore controlStore = new(_host, paths);
+        VhdxControlLoad control = controlStore.Load();
+        if (control.Status == VhdxControlStatus.Corrupt)
+        {
+            return Failed(result, Fail("control", "control is corrupt; nothing is changed: " + string.Join("; ", control.Problems)));
+        }
+
+        string childA = paths.Child('a');
+        bool childPending = false;
+
+        // ---- 2. move the base into the layout ----
+        if (alreadyInLayout)
+        {
+            result.Steps.Add(new ProvisionStep("move_base", "done", $"the base is already {layoutBase}"));
+        }
+        else if (dry)
+        {
+            result.Steps.Add(new ProvisionStep("move_base", "planned", $"{source} -> {layoutBase}"));
+        }
+        else
+        {
+            _host.EnsureDirectory(paths.Root);
+            _host.EnsureDirectory(paths.BaseDirectory);
+            if (_host.MoveFile(source, layoutBase) is { } moveError)
+            {
+                return Failed(result, Fail("move_base", moveError));
+            }
+
+            record.MovedFrom = source;
+            result.Steps.Add(new ProvisionStep("move_base", "performed", $"{source} -> {layoutBase}"));
+        }
+
+        // ---- 3. offline preparation (the LAST change to the baseline) ----
+        if (record.OfflinePrepared || control.Status == VhdxControlStatus.Ok)
+        {
+            result.Steps.Add(new ProvisionStep("offline_prepare", "done", "the baseline was prepared before (ExpandOnMount, state junctions); it is never opened again once children exist"));
+        }
+        else if (dry)
+        {
+            result.Steps.Add(new ProvisionStep("offline_prepare", "planned",
+                $"attach {layoutBase} offline; set FsDepends\\Parameters\\{VhdxOptions.ExpandOnMountValue} = 4 in its SYSTEM hive; junction the engine and agent state into {guidRoot}DMSNative\\persist; detach"
+                + (request.StageDirectory is null ? string.Empty : $"; stage {request.StageDirectory}")));
+        }
+        else
+        {
+            string? offlineError;
+            try
+            {
+                offlineError = await PrepareOfflineAsync(layoutBase, paths, guidRoot, request.StageDirectory, cancellationToken).ConfigureAwait(false);
+            }
+            catch (InvalidOperationException ex)
+            {
+                offlineError = ex.Message;
+            }
+
+            if (offlineError is not null)
+            {
+                return Failed(result, Fail("offline_prepare", offlineError));
+            }
+
+            record.OfflinePrepared = true;
+            WriteRecord(paths, record);
+            result.Steps.Add(new ProvisionStep("offline_prepare", "performed", "ExpandOnMount = 4, engine and agent state junctions, persist directories; detached"));
+        }
+
+        // ---- seal the identifiers (after the last modification) ----
+        VhdxVersion? sealedVersion = control.Value?.Find(1);
+        VhdxFileFact? fact = dry && !_host.FileExists(layoutBase) ? baseFact : _host.GetFileFact(dry && !alreadyInLayout ? source : layoutBase);
+        VirtualDiskIdentifiers sealedIds = _disks.GetIdentifiers(dry && !alreadyInLayout ? source : layoutBase);
+        if (sealedVersion?.Identifier is { } recorded && sealedIds.Identifier is { } now && !string.Equals(recorded, now.ToString(), StringComparison.OrdinalIgnoreCase))
+        {
+            return Failed(result, Fail("seal", $"the baseline changed since it was sealed (identifier {recorded} -> {now}); refusing to continue"));
+        }
+
+        result.Steps.Add(new ProvisionStep("seal", sealedVersion?.Identifier is not null ? "done" : dry ? "planned" : "performed",
+            $"identifier {sealedIds.Identifier?.ToString() ?? "unreadable"}, {fact?.Length ?? 0} bytes, last write {fact?.LastWriteUtc:O}"));
+
+        // ---- 5. child-a ----
+        if (_host.FileExists(childA) && ParentIs(childA, layoutBase))
+        {
+            result.Steps.Add(new ProvisionStep("child_a", "done", "child-a.vhdx exists as a child of base-v1"));
+        }
+        else if (dry)
+        {
+            childPending = true;
+            result.Steps.Add(new ProvisionStep("child_a", "planned", $"create {childA} as a differencing child of {layoutBase} (VirtDisk v2, diskpart fallback)"));
+        }
+        else
+        {
+            if (_host.FileExists(childA) && _host.DeleteFile(childA) is { } deleteError)
+            {
+                return Failed(result, Fail("child_a", $"the stale child-a.vhdx could not be deleted: {deleteError}"));
+            }
+
+            if (_disks.CreateDifferencing(childA, layoutBase) is { } createError)
+            {
+                return Failed(result, Fail("child_a", createError));
+            }
+
+            if (!ParentIs(childA, layoutBase))
+            {
+                return Failed(result, Fail("child_a", "child-a.vhdx does not read back as a child of base-v1"));
+            }
+
+            result.Steps.Add(new ProvisionStep("child_a", "performed", $"{childA} created"));
+        }
+
+        _ = childPending;
+
+        // ---- 4. BCD entries ----
+        BootStoreSnapshot snapshot;
+        try
+        {
+            snapshot = await _bcd.ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (BootStoreException ex)
+        {
+            return Failed(result, Fail("boot_entries", "the boot configuration could not be read: " + ex.Message));
+        }
+
+        string? sourceEntry = request.SourceEntry ?? control.Value?.EntryOriginal ?? record.SourceEntry ?? snapshot.CurrentId;
+        BootEntry? sourceLoader = sourceEntry is null ? null : snapshot.Find(sourceEntry);
+        if (sourceLoader is null || sourceLoader.Kind != BootEntryKind.OsLoader
+            || sourceLoader.Path is null || !sourceLoader.Path.Contains("winload", StringComparison.OrdinalIgnoreCase))
+        {
+            return Failed(result, Fail("boot_entries",
+                "no usable Windows loader entry to copy (the current entry is not a normal Windows loader, for example in a recovery environment); pass --source-entry <guid> naming the service OS entry"));
+        }
+
+        record.SourceEntry = sourceEntry;
+        if (record.PreviousDefault is null)
+        {
+            record.PreviousDefault = snapshot.Manager.DefaultId;
+            record.PreviousTimeout = snapshot.Manager.TimeoutSeconds;
+        }
+
+        var wanted = new (string Role, string Description, Func<string?> Get, Action<string> Set, string File)[]
+        {
+            ("frozen", "DMS Native Protection (frozen)", () => record.EntryFrozen, v => record.EntryFrozen = v, "child-a.vhdx"),
+            ("thaw", "DMS Native Protection (thaw)", () => record.EntryThaw, v => record.EntryThaw = v, "thaw.vhdx"),
+            ("transition", "DMS Native Protection (transition)", () => record.EntryTransition, v => record.EntryTransition = v, "transition.vhdx"),
+        };
+
+        // Entries a previous control already owns are reused.
+        if (control.Value is { } existing)
+        {
+            record.EntryFrozen ??= existing.EntryFrozen;
+            record.EntryThaw ??= existing.EntryThaw;
+            record.EntryTransition ??= existing.EntryTransition;
+        }
+
+        foreach (var entry in wanted)
+        {
+            string? id = entry.Get();
+            if (id is not null && snapshot.Find(id) is not null)
+            {
+                continue;
+            }
+
+            // A copy made by an interrupted run (the machine lost power before its id was recorded) is adopted, never duplicated.
+            BootEntry? orphan = snapshot.OsLoaders.FirstOrDefault(e => e.Description == entry.Description && e.Id != sourceEntry);
+            if (orphan is not null)
+            {
+                entry.Set(orphan.Id);
+                if (!dry)
+                {
+                    WriteRecord(paths, record);
+                }
+
+                result.Steps.Add(new ProvisionStep($"entry_{entry.Role}", "done", $"{orphan.Id} (left by an earlier run)"));
+                continue;
+            }
+
+            if (dry)
+            {
+                result.Steps.Add(new ProvisionStep($"entry_{entry.Role}", "planned", $"copy {sourceEntry} as \"{entry.Description}\""));
+                continue;
+            }
+
+            BootCopyResult copy = await _bcd.CopyEntryAsync(sourceEntry!, entry.Description, cancellationToken).ConfigureAwait(false);
+            if (!copy.Ok)
+            {
+                WriteRecord(paths, record);
+                return Failed(result, Fail($"entry_{entry.Role}", copy.Error ?? "the entry could not be copied"));
+            }
+
+            entry.Set(copy.NewId!);
+            WriteRecord(paths, record); // the id is on disk before anything points at it, so undo finds it
+            result.Steps.Add(new ProvisionStep($"entry_{entry.Role}", "performed", $"{copy.NewId}"));
+        }
+
+        if (!dry)
+        {
+            snapshot = await _bcd.ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (var entry in wanted)
+        {
+            string? id = entry.Get();
+            BootEntry? loader = id is null ? null : snapshot.Find(id);
+            string stepName = $"entry_{entry.Role}_device";
+            if (loader is not null && loader.OsDeviceVhd is { } vhd && string.Equals(Path.GetFileName(vhd.Path), entry.File, StringComparison.OrdinalIgnoreCase))
+            {
+                result.Steps.Add(new ProvisionStep(stepName, "done", $"{entry.File}"));
+            }
+            else if (dry)
+            {
+                result.Steps.Add(new ProvisionStep(stepName, "planned", $"device/osdevice = vhd=[{letter}]{VhdxPaths.BcdPath(entry.File)}"));
+            }
+            else if (id is not null && await _bcd.SetVhdDeviceAsync(id, new VhdReference(letter, VhdxPaths.BcdPath(entry.File)), cancellationToken).ConfigureAwait(false) is { } deviceError)
+            {
+                return Failed(result, Fail(stepName, deviceError));
+            }
+            else
+            {
+                result.Steps.Add(new ProvisionStep(stepName, "performed", $"vhd=[{letter}]{VhdxPaths.BcdPath(entry.File)}"));
+            }
+        }
+
+        // ---- 6. control ----
+        if (control.Status == VhdxControlStatus.Ok && control.Value is { } current && current.EntryFrozen == record.EntryFrozen && current.Find(1) is not null)
+        {
+            result.Steps.Add(new ProvisionStep("control", "done", $"version {current.CurrentVersion}, mode {current.Mode}"));
+        }
+        else if (dry)
+        {
+            result.Steps.Add(new ProvisionStep("control", "planned", "version 1, mode frozen, the three entry ids, frozen child a"));
+        }
+        else
+        {
+            var fresh = new VhdxControl
+            {
+                Mode = "frozen",
+                Phase = VhdxPhase.Idle,
+                CurrentVersion = 1,
+                FrozenChild = "a",
+                KeepVersions = Math.Clamp(request.KeepVersions, 1, 5),
+                EntryFrozen = record.EntryFrozen,
+                EntryThaw = record.EntryThaw,
+                EntryTransition = record.EntryTransition,
+                EntryOriginal = sourceEntry,
+                UpdatedAt = _clock.UtcNow,
+            };
+            fresh.Versions.Add(new VhdxVersion
+            {
+                N = 1,
+                File = Path.GetFileName(layoutBase),
+                CreatedAt = _clock.UtcNow,
+                Identifier = sealedIds.Identifier?.ToString(),
+                Length = fact?.Length,
+                LastWrite = fact?.LastWriteUtc,
+            });
+            if (controlStore.Write(fresh) is { } writeError)
+            {
+                return Failed(result, Fail("control", writeError));
+            }
+
+            result.Steps.Add(new ProvisionStep("control", "performed", "version 1, mode frozen"));
+        }
+
+        // ---- 7. the default and the menu ----
+        bool defaultOk = record.EntryFrozen is not null && BcdIds.Equal(snapshot.Manager.DefaultId, record.EntryFrozen);
+        if (defaultOk)
+        {
+            result.Steps.Add(new ProvisionStep("default_entry", "done", "the frozen entry is the default"));
+        }
+        else if (dry)
+        {
+            result.Steps.Add(new ProvisionStep("default_entry", "planned", $"default = the frozen entry (previous default {record.PreviousDefault ?? "none"} is remembered for --undo)"));
+        }
+        else
+        {
+            WriteRecord(paths, record);
+            if (await _bcd.SetDefaultAsync(record.EntryFrozen!, cancellationToken).ConfigureAwait(false) is { } defaultError)
+            {
+                return Failed(result, Fail("default_entry", defaultError));
+            }
+
+            result.Steps.Add(new ProvisionStep("default_entry", "performed", "the frozen entry is the default"));
+        }
+
+        bool inMenu = snapshot.Manager.DisplayOrder.Any(id => BcdIds.Equal(id, sourceEntry));
+        if (!inMenu)
+        {
+            result.Steps.Add(new ProvisionStep("service_os_entry", "failed", "the service OS entry is not in the boot menu (displayorder); add it with bcdedit /displayorder before relying on the recovery path"));
+        }
+        else
+        {
+            result.Steps.Add(new ProvisionStep("service_os_entry", "done", $"{sourceEntry} stays in the boot menu as the recovery path"));
+        }
+
+        if (snapshot.Manager.TimeoutSeconds == MenuTimeoutSeconds)
+        {
+            result.Steps.Add(new ProvisionStep("menu_timeout", "done", $"{MenuTimeoutSeconds} s"));
+        }
+        else if (dry)
+        {
+            result.Steps.Add(new ProvisionStep("menu_timeout", "planned", $"{MenuTimeoutSeconds} s (now {snapshot.Manager.TimeoutSeconds?.ToString() ?? "unset"})"));
+        }
+        else if (await _bcd.SetTimeoutAsync(MenuTimeoutSeconds, cancellationToken).ConfigureAwait(false) is { } timeoutError)
+        {
+            return Failed(result, Fail("menu_timeout", timeoutError));
+        }
+        else
+        {
+            result.Steps.Add(new ProvisionStep("menu_timeout", "performed", $"{MenuTimeoutSeconds} s"));
+        }
+
+        if (!dry)
+        {
+            WriteRecord(paths, record);
+        }
+
+        return result;
+    }
+
+    private static ProvisionResult Failed(ProvisionResult result, string error) => new ProvisionResult { DryRun = result.DryRun, Error = error }.WithSteps(result.Steps);
+
+    private bool ParentIs(string child, string parent)
+    {
+        VirtualDiskParentInfo info = _disks.GetParentInfo(child);
+        if (info.IsDifferencing is null)
+        {
+            return _host.FileExists(child); // unreadable (diskpart only): existence is all that can be checked
+        }
+
+        return info.IsDifferencing == true && info.ParentPaths.Any(p => string.Equals(p, parent, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string? NormalizeLetter(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        string text = value.Trim().TrimEnd('\\');
+        if (text.Length == 1 && char.IsLetter(text[0]))
+        {
+            text += ":";
+        }
+
+        return text.Length == 2 && char.IsLetter(text[0]) && text[1] == ':' ? text.ToUpperInvariant() : null;
+    }
+
+    private void WriteRecord(VhdxPaths paths, ProvisionRecord record)
+    {
+        _host.EnsureDirectory(paths.Root);
+        byte[] bytes = System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(record, Json));
+        if (_host.ReadAllBytes(RecordPath(paths)) is { } existing && existing.AsSpan().SequenceEqual(bytes))
+        {
+            return; // unchanged: a repeated run writes nothing
+        }
+
+        _host.WriteAllBytes(RecordPath(paths), bytes);
+    }
+
+    /// <summary>Attach offline, set ExpandOnMount in the SYSTEM hive, make the state junctions, stage files, detach. Always detaches.</summary>
+    private async Task<string?> PrepareOfflineAsync(string layoutBase, VhdxPaths paths, string guidRoot, string? stage, CancellationToken cancellationToken)
+    {
+        OfflineSession session = await _offline.OpenAsync(layoutBase, cancellationToken).ConfigureAwait(false);
+        string? error = null;
+        try
+        {
+            if (!session.Ok)
+            {
+                error = session.Error ?? "the baseline could not be attached offline";
+                return error;
+            }
+
+            error = await _offline.SetSystemDwordAsync(session, @"Services\FsDepends\Parameters", VhdxOptions.ExpandOnMountValue, VhdxOptions.ExpandOnMountRequired, cancellationToken).ConfigureAwait(false);
+            if (error is not null)
+            {
+                return error;
+            }
+
+            string persistRoot = Path.Combine(guidRoot, VhdxPaths.RootName, "persist");
+            var links = new VhdxStateLinks(_directories,
+                Path.Combine(session.WindowsRoot!, _engineRootInImage), Path.Combine(session.WindowsRoot!, _agentStateInImage));
+            IReadOnlyList<string> problems = await links.EnsureAsync(persistRoot, cancellationToken).ConfigureAwait(false);
+            if (problems.Count > 0)
+            {
+                error = "the state junctions could not be created inside the baseline: " + string.Join("; ", problems);
+                return error;
+            }
+
+            if (stage is not null)
+            {
+                _directories.SyncTree(stage, Path.Combine(session.WindowsRoot!, "ProgramData", "DMS", "Setup"));
+            }
+
+            return null;
+        }
+        finally
+        {
+            string? closed = await _offline.CloseAsync(session, layoutBase, cancellationToken).ConfigureAwait(false);
+            if (closed is not null && error is null)
+            {
+                // The preparation worked but the baseline is still attached: the caller must see that, nothing can continue with an open baseline.
+                throw new InvalidOperationException("the baseline could not be detached after the preparation: " + closed);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // undo
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Restores the previous BCD default and menu timeout, removes the three DMS entries and the disposable files (children, control, record). The base files and
+    /// the persist folder are never touched.
+    /// </summary>
+    public async Task<ProvisionResult> UndoAsync(string hostVolume, bool dryRun, CancellationToken cancellationToken)
+    {
+        var result = new ProvisionResult { DryRun = dryRun };
+        string? letter = NormalizeLetter(hostVolume);
+        if (letter is null)
+        {
+            result.Steps.Add(new ProvisionStep("undo", "failed", "--host-volume <letter> is needed"));
+            return Failed(result, "--host-volume <letter> is needed");
+        }
+
+        var paths = new VhdxPaths(letter + @"\");
+        if (!dryRun && !_systemInfo.IsProcessElevated())
+        {
+            return Failed(result, "this command needs an elevated prompt");
+        }
+
+        if (_host.ReadAllBytes(RecordPath(paths)) is not { } bytes)
+        {
+            result.Steps.Add(new ProvisionStep("undo", "skipped", "no provisioning record: nothing was provisioned by this tool on " + letter));
+            return result;
+        }
+
+        ProvisionRecord record = JsonSerializer.Deserialize<ProvisionRecord>(System.Text.Encoding.UTF8.GetString(bytes)) ?? new ProvisionRecord();
+        string[] disposable = [paths.Child('a'), paths.Child('b'), paths.Thaw, paths.Transition];
+        if (disposable.Any(f => _host.FileExists(f) && _provisionHost.IsFileInUse(f)))
+        {
+            return Failed(result, "a DMS child disk is in use (booted or attached); undo from the service OS, not from the protected session");
+        }
+
+        BootStoreSnapshot snapshot;
+        try
+        {
+            snapshot = await _bcd.ReadAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (BootStoreException ex)
+        {
+            return Failed(result, "the boot configuration could not be read: " + ex.Message);
+        }
+
+        string?[] ours = [record.EntryFrozen, record.EntryThaw, record.EntryTransition];
+        bool defaultIsOurs = snapshot.Manager.DefaultId is { } def && ours.Any(id => BcdIds.Equal(id, def));
+        string? restoreTo = record.PreviousDefault is { } previous && snapshot.Find(previous) is not null ? previous : record.SourceEntry;
+        if (defaultIsOurs && restoreTo is not null && snapshot.Find(restoreTo) is not null)
+        {
+            if (dryRun)
+            {
+                result.Steps.Add(new ProvisionStep("default_entry", "planned", $"default = {restoreTo}"));
+            }
+            else if (await _bcd.SetDefaultAsync(restoreTo, cancellationToken).ConfigureAwait(false) is { } error)
+            {
+                return Failed(result, error);
+            }
+            else
+            {
+                result.Steps.Add(new ProvisionStep("default_entry", "performed", $"default = {restoreTo}"));
+            }
+        }
+        else if (defaultIsOurs)
+        {
+            return Failed(result, "the previous default entry no longer exists and no service OS entry is recorded; set the default with bcdedit first");
+        }
+        else
+        {
+            result.Steps.Add(new ProvisionStep("default_entry", "done", "the default is not a DMS entry"));
+        }
+
+        if (record.PreviousTimeout is { } timeout && snapshot.Manager.TimeoutSeconds != timeout)
+        {
+            if (dryRun)
+            {
+                result.Steps.Add(new ProvisionStep("menu_timeout", "planned", $"{timeout} s"));
+            }
+            else if (await _bcd.SetTimeoutAsync(timeout, cancellationToken).ConfigureAwait(false) is { } error)
+            {
+                return Failed(result, error);
+            }
+            else
+            {
+                result.Steps.Add(new ProvisionStep("menu_timeout", "performed", $"{timeout} s"));
+            }
+        }
+
+        foreach (string? id in ours.Where(id => id is not null))
+        {
+            if (snapshot.Find(id!) is null)
+            {
+                result.Steps.Add(new ProvisionStep("remove_entry", "done", $"{id} is already gone"));
+            }
+            else if (dryRun)
+            {
+                result.Steps.Add(new ProvisionStep("remove_entry", "planned", id!));
+            }
+            else if (await _bcd.DeleteEntryAsync(id!, cancellationToken).ConfigureAwait(false) is { } error)
+            {
+                return Failed(result, error);
+            }
+            else
+            {
+                result.Steps.Add(new ProvisionStep("remove_entry", "performed", id!));
+            }
+        }
+
+        string[] files = [.. disposable, paths.ControlSlot("a"), paths.ControlSlot("b"), RecordPath(paths)];
+        foreach (string file in files.Where(f => _host.FileExists(f)))
+        {
+            if (dryRun)
+            {
+                result.Steps.Add(new ProvisionStep("remove_file", "planned", file));
+            }
+            else if (_host.DeleteFile(file) is { } error)
+            {
+                return Failed(result, error);
+            }
+            else
+            {
+                result.Steps.Add(new ProvisionStep("remove_file", "performed", file));
+            }
+        }
+
+        result.Steps.Add(new ProvisionStep("base_files", "skipped", "the baseline versions and \\DMSNative\\persist are never deleted by undo"
+            + (record.MovedFrom is null ? string.Empty : $"; the base was moved from {record.MovedFrom} and stays in the layout")));
+        return result;
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // status
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Read only diagnostics: what the provider itself reports, plus the files and the provisioning record.</summary>
+    public async Task<VhdxStatus> StatusAsync(CancellationToken cancellationToken)
+    {
+        var status = new VhdxStatus();
+        if (_status is null)
+        {
+            status.Notes.Add("no provider manager is wired");
+            return status;
+        }
+
+        VhdxObservation obs = await _status.ObserveAsync(cancellationToken).ConfigureAwait(false);
+        status.HostRoot = obs.Facts.HostRoot;
+        status.HostLetter = obs.Facts.HostLetter;
+        status.Running = obs.Slot.ToString().ToLowerInvariant();
+        status.RunningLocation = obs.Facts.RunningDiskLocation;
+        if (obs.Paths is null)
+        {
+            status.Notes.Add(obs.Facts.Readable ? "no DMSNative folder was found on any NTFS volume: not provisioned" : "the host facts could not be read: " + obs.Facts.Error);
+            return status;
+        }
+
+        status.ControlStatus = obs.Control?.Status.ToString().ToLowerInvariant();
+        status.Control = obs.Value;
+        status.BcdError = obs.BcdError;
+        if (obs.Bcd is { } bcd)
+        {
+            status.Default = bcd.Manager.DefaultId;
+            status.Timeout = bcd.Manager.TimeoutSeconds;
+            status.CurrentEntry = bcd.CurrentId;
+            foreach (BootEntry e in bcd.OsLoaders)
+            {
+                status.Entries.Add($"{e.Id}  {e.Description}  osdevice={e.OsDevice}");
+            }
+        }
+
+        foreach (string file in new[] { obs.Paths.Child('a'), obs.Paths.Child('b'), obs.Paths.Thaw, obs.Paths.Transition }.Concat(obs.Value?.Versions.Select(v => obs.Paths.Version(v)) ?? []))
+        {
+            VhdxFileFact? fact = _host.GetFileFact(file);
+            VirtualDiskParentInfo info = fact is null ? VirtualDiskParentInfo.Unknown("missing") : _disks.GetParentInfo(file);
+            status.Files.Add(new VhdxFileStatus(file, fact is not null, fact?.Length, info.ParentPaths.FirstOrDefault()));
+        }
+
+        if (_host.ReadAllBytes(RecordPath(obs.Paths)) is { } recordBytes)
+        {
+            status.Record = JsonSerializer.Deserialize<ProvisionRecord>(System.Text.Encoding.UTF8.GetString(recordBytes));
+        }
+
+        status.Readiness.AddRange(await _status.EvaluateReadinessAsync(obs, cancellationToken).ConfigureAwait(false));
+        VhdxFindings findings = _status.Analyse(obs);
+        status.Findings.AddRange(findings.BcdMismatches.Select(m => "bcd: " + m));
+        status.Findings.AddRange(findings.IntegrityFailures.Select(m => "integrity: " + m));
+        return status;
+    }
+}
+
+public sealed record VhdxFileStatus(string Path, bool Exists, long? Length, string? Parent);
+
+/// <summary>The result of <c>dmsfreeze vhdx status</c>.</summary>
+public sealed class VhdxStatus
+{
+    public string? HostRoot { get; set; }
+
+    public string? HostLetter { get; set; }
+
+    public string? Running { get; set; }
+
+    public string? RunningLocation { get; set; }
+
+    public string? ControlStatus { get; set; }
+
+    public VhdxControl? Control { get; set; }
+
+    public string? BcdError { get; set; }
+
+    public string? Default { get; set; }
+
+    public int? Timeout { get; set; }
+
+    public string? CurrentEntry { get; set; }
+
+    public List<string> Entries { get; } = new();
+
+    public List<VhdxFileStatus> Files { get; } = new();
+
+    public ProvisionRecord? Record { get; set; }
+
+    public List<BootReadinessCheck> Readiness { get; } = new();
+
+    public List<string> Findings { get; } = new();
+
+    public List<string> Notes { get; } = new();
+}
+
+internal static class ProvisionResultExtensions
+{
+    public static ProvisionResult WithSteps(this ProvisionResult result, IEnumerable<ProvisionStep> steps)
+    {
+        result.Steps.AddRange(steps);
+        return result;
+    }
+}

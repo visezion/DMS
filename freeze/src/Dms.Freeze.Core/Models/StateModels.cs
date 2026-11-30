@@ -134,6 +134,9 @@ public sealed class PendingRestartIntent
 
     [JsonPropertyName("message")] public string? Message { get; set; }
 
+    /// <summary>A provider needs this restart (not "when nobody is signed in"): it is carried out as soon as the loop runs, still behind the loop guard.</summary>
+    [JsonPropertyName("immediate")] public bool Immediate { get; set; }
+
     [JsonPropertyName("reason")] public string Reason { get; set; } = string.Empty;
 }
 

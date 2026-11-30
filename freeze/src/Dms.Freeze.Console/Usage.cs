@@ -48,6 +48,9 @@ internal static class Usage
         "password" => Block("dmsfreeze password set [--password-stdin] [--new-password-stdin] [--recovery-token <token>]",
             "Sets the local console password that interactive administrators need for state changing commands (at least 8 characters).",
             "  --new-password-stdin   read the NEW password from standard input (after the current one, when both are given)"),
+        "vhdx" => Block("dmsfreeze vhdx provision --base <path.vhdx> [--host-volume <letter>] [--keep-versions N] [--source-entry <guid>] [--stage <folder>] [--dry-run] [--undo]\n       dmsfreeze vhdx status [--json]",
+            "Experimental, certificate-free DMS Native Protection. 'provision' builds the \\DMSNative layout around an existing baseline VHDX (move it to base-v1.vhdx, prepare it offline, create the first frozen child, the three boot entries, control) and makes the frozen entry the default. Run it from a Windows that is NOT booted from that baseline (the service OS or a recovery environment), elevated. It works on this machine only: it does not use the engine.",
+            "  --base <path>          the existing baseline .vhdx (detached, not in use, not a differencing disk)\n  --host-volume <letter> the NTFS volume that holds \\DMSNative (default: the base file's volume)\n  --keep-versions <n>    baseline versions that can be rolled back to, 1-5 (default 2)\n  --source-entry <guid>  the BCD loader entry of the service OS to copy (default: the entry running now)\n  --stage <folder>       copy engine/agent install files into the baseline (ProgramData\\DMS\\Setup)\n  --dry-run              print the plan, change nothing\n  --undo                 restore the previous boot default and menu timeout, remove the DMS entries, child disks and control (never the base files); needs --host-volume\n  status                 read only: control, boot entries, files, chain, readiness\n  --json                 status as JSON"),
         _ => General,
     };
 
@@ -75,6 +78,7 @@ internal static class Usage
           recovery redeem <challenge> <code>   complete it with the response code
           password set                         set the local console password
           hello [--json]                       engine version and capabilities
+          vhdx provision|status                experimental DMS Native Protection: build the VHDX layout, diagnostics (works on this machine, not via the engine)
           help [command]                       this text, or the help of one command
 
         Every command that talks to the engine needs an elevated administrator prompt ('Run as administrator'). The engine's pipe is closed

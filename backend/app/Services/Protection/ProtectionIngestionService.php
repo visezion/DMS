@@ -142,11 +142,16 @@ class ProtectionIngestionService
         $columns = [];
 
         foreach (['schema_version', 'source', 'active_provider', 'requested_mode', 'effective_state', 'restart_required',
-            'pending', 'thaw_restarts_remaining', 'volumes', 'exclusions', 'persistent_spaces', 'compatibility',
+            'pending', 'thaw_restarts_remaining', 'volumes', 'exclusions', 'persistent_spaces', 'boot', 'compatibility',
             'providers', 'errors', 'collected_at', 'state_revision'] as $key) {
             if (array_key_exists($key, $fields)) {
                 $columns[$key] = $fields[$key];
             }
+        }
+
+        // The boot object belongs to the vhdx provider only: a report from another active provider that omits it clears the stored one.
+        if (! array_key_exists('boot', $fields) && array_key_exists('active_provider', $fields) && $fields['active_provider'] !== \App\Support\Protection\ProtectionProviders::VHDX) {
+            $columns['boot'] = null;
         }
 
         if (array_key_exists('engine', $fields)) {

@@ -5,6 +5,25 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.4.0] - Unreleased
+
+- **Certificate-free DMS Native Protection provider (`vhdx`), experimental.** Windows boots natively from a differencing child of a baseline VHDX on the host volume
+  (`\DMSNative`), switched by the boot configuration: no driver, no certificate, Microsoft-signed components only. Explicit only (`provider: "vhdx"`), never part of `auto`.
+  Every frozen session starts from a clean child (the other child is recreated first thing at engine start); a thaw runs on a persistent thaw child that a two step
+  refreeze promotes to the next baseline version; discard and baseline rollback; tamper repair of the boot entries, baseline integrity sealing, host-volume exhaustion
+  handling; engine and agent state on the host volume behind junctions. Report: new optional `boot` object and report-only errors `host_volume_low_space`,
+  `boot_configuration_tampered`, `baseline_integrity_failed`, `child_rotation_failed`, `native_boot_not_active`. Design and power-loss analysis:
+  `docs/native-protection/VHDX_PROVIDER_DESIGN.md`; contract: `VHDX_PROVIDER_CONTRACT.md`. Verified over fakes only; the real bcdedit, VirtDisk differencing, diskpart and
+  junction calls are pending lab verification.
+- **`dmsfreeze vhdx provision|status`.** Builds the layout around an existing baseline from a Windows that is not booted from it (move to `base-v1.vhdx`, offline
+  `VirtualDiskExpandOnMount = 4` and state junctions, first frozen child, three boot entries, control, default entry, 10 s menu with the service OS kept as the recovery
+  path), `--dry-run`, `--undo`, idempotent and resumable after a power loss. See `docs/native-protection/PROVISIONING.md`.
+- **Provider catalog.** `ProviderCatalog` is the single source of provider ids, display names, `auto` order and stability; hard-coded `uwf`/`native` checks in the engine
+  became provider behaviours (no behaviour change). `vhdx` and `recovery` are registered; `recovery` is a stub (`not_implemented`). New provider reasons `not_implemented`,
+  `experimental_disabled`, `boot_environment_not_ready`.
+- Engine: new provider hook `MaintainAsync` (called after provider start and by the verification loop) and `pending_restart.immediate` for provider-requested restarts
+  (still behind the reboot-loop guard). The BCD store gains `/timeout`. No driver is needed for this provider; the release builds without `-DriverPackage`.
+
 ## [0.3.4] - Unreleased
 
 - Bundles driver 0.3.3-phase6: the disk overlay encrypts with the driver's own IEEE 1619 XTS over dispatch-level AES-ECB when CNG's XTS-AES is not

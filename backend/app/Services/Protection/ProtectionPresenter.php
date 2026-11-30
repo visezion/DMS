@@ -12,6 +12,7 @@ use App\Models\ProtectionCommand;
 use App\Models\ProtectionEngineRelease;
 use App\Models\ProtectionEvent;
 use App\Models\ProtectionRecoveryOperation;
+use App\Support\Protection\ProtectionProviders;
 
 /**
  * The single place that shapes protection data for API responses and UI pages. Every method builds
@@ -86,10 +87,38 @@ final class ProtectionPresenter
                 'used_percent' => $maxMb !== null && $maxMb > 0 && $usedMb !== null ? round($usedMb / $maxMb * 100, 1) : null,
             ],
             'native_driver' => self::nativeRow($row),
+            'provider_summary' => self::providerRow($row),
             'maintenance_phase' => $row->maintenance_phase ?? null,
             'recovery_key_available' => ! empty($row->recovery_key_id),
             'reported_at' => ProtectionTime::iso($row->reported_at ?? null),
             'collected_at' => ProtectionTime::iso($row->collected_at ?? null),
+        ];
+    }
+
+    /**
+     * Generic per-provider summary for list rows: the provider's catalog name and stability plus the provider's own compact facts
+     * (kernel driver facts for `native`, boot facts for `vhdx`). Null when the device reports no active provider.
+     *
+     * @return array<string,mixed>|null
+     */
+    private static function providerRow(object $row): ?array
+    {
+        $id = $row->active_provider ?? null;
+        if (! is_string($id) || $id === '') {
+            return null;
+        }
+        $decode = static fn (mixed $value): ?array => is_array($value) ? $value : (is_string($value) && $value !== '' ? (json_decode($value, true) ?: null) : null);
+        $summary = null;
+        if ($id === ProtectionProviders::VHDX) {
+            $summary = VhdxProviderFacts::rowSummary(VhdxProviderFacts::summarize($id, $decode($row->providers ?? null), $decode($row->boot ?? null), null, $decode($row->desired_config ?? null)));
+        }
+
+        return [
+            'id' => $id,
+            'label' => ProtectionProviders::label($id),
+            'stability' => ProtectionProviders::stability($id),
+            'stability_tone' => ProtectionProviders::stabilityTone($id),
+            'summary' => $summary,
         ];
     }
 
@@ -169,6 +198,10 @@ final class ProtectionPresenter
             'maintenance' => $state->maintenance,
             'volumes' => $state->volumes ?? [],
             'native_driver' => NativeDriverFacts::summarize($state->active_provider, $state->providers, $state->volumes, $state->overlay, $state->desired_config, $state->persistent_spaces),
+            'provider_label' => ProtectionProviders::label($state->active_provider),
+            'provider_stability' => ProtectionProviders::stability($state->active_provider),
+            'vhdx' => VhdxProviderFacts::summarize($state->active_provider, $state->providers, $state->boot, $state->errors, $state->desired_config),
+            'boot' => $state->boot,
             'overlay' => $state->overlay,
             'exclusions' => $state->exclusions ?? ['files' => [], 'registry' => []],
             'persistent_spaces' => $state->persistent_spaces ?? [],

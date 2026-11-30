@@ -178,6 +178,18 @@ public class WorkstationProtectionRuleTests
         Assert.DoesNotContain("configure", env.Engine.Calls); // read-only
     }
 
+    [Theory]
+    [InlineData("vhdx", true)]
+    [InlineData("recovery", true)]
+    [InlineData("native", true)]
+    [InlineData("auto", false)]
+    public void Drift_flags_a_provider_difference_for_every_catalog_provider_and_never_for_auto(string configured, bool drifts)
+    {
+        var report = new ProtectionReport { ActiveProvider = "uwf" };
+        var request = new ConfigureRequest { Provider = configured };
+        Assert.Equal(drifts, EngineWorkstationProtectionRule.Drift(report, request).Any(d => d.StartsWith("provider uwf is active")));
+    }
+
     [Fact]
     public async Task WithoutEnforce_AnEngineThatIsMissing_IsNonCompliant()
     {

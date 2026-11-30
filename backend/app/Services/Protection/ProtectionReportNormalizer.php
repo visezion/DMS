@@ -2,6 +2,8 @@
 
 namespace App\Services\Protection;
 
+use App\Support\Protection\ProtectionProviders;
+
 use Illuminate\Support\Str;
 
 /**
@@ -55,7 +57,7 @@ class ProtectionReportNormalizer
             'schema', 'collected_at', 'source', 'engine', 'active_provider', 'providers', 'requested_mode',
             'effective_state', 'restart_required', 'pending', 'thaw_restarts_remaining', 'maintenance', 'volumes',
             'overlay', 'exclusions', 'persistent_spaces', 'compatibility', 'recovery_key', 'events', 'errors',
-            'state_revision',
+            'state_revision', 'boot',
         ];
         if (array_intersect($knownKeys, array_keys($raw)) === []) {
             return $this->result(false, [['path' => '$', 'code' => 'empty_report', 'fatal' => true]], [], [], null);
@@ -292,6 +294,14 @@ class ProtectionReportNormalizer
             }
         }
 
+        if (array_key_exists('boot', $raw)) {
+            if ($raw['boot'] !== null && ! $this->isObject($raw['boot'])) {
+                $problems[] = $this->problem('boot', 'not_an_object');
+            } else {
+                $fields['boot'] = $raw['boot'] === null ? null : $this->boot($raw['boot']);
+            }
+        }
+
         if (array_key_exists('compatibility', $raw)) {
             if ($raw['compatibility'] !== null && ! $this->isObject($raw['compatibility'])) {
                 $problems[] = $this->problem('compatibility', 'not_an_object');
@@ -472,7 +482,13 @@ class ProtectionReportNormalizer
      */
     private function providerDetails(string $providerId, ?array $details): ?array
     {
-        if ($providerId !== 'native' || $details === null) {
+        if ($details === null) {
+            return $details;
+        }
+        if ($providerId === ProtectionProviders::VHDX) {
+            return $this->vhdxProviderDetails($details);
+        }
+        if ($providerId !== ProtectionProviders::NATIVE) {
             return $details;
         }
 
@@ -530,6 +546,133 @@ class ProtectionReportNormalizer
         }
 
         return $details;
+    }
+
+    /**
+     * Typed `details` of the `vhdx` provider (DMS Native Protection, experimental), draft contract v0 section 2.
+     *
+     * @param  array<string,mixed>  $details
+     * @return array<string,mixed>
+     */
+    private function vhdxProviderDetails(array $details): array
+    {
+        foreach (['implemented', 'native_boot', 'bitlocker_compatible'] as $key) {
+            if (array_key_exists($key, $details)) {
+                $details[$key] = $this->bool($details[$key]);
+            }
+        }
+        if (array_key_exists('display_name', $details)) {
+            $details['display_name'] = $this->string($details['display_name'], 64);
+        }
+        if (array_key_exists('stability', $details)) {
+            $stability = $this->string($details['stability'], 16);
+            $stability = $stability !== null ? strtolower($stability) : null;
+            $details['stability'] = $stability !== null && in_array($stability, ['production', 'experimental', 'research'], true) ? $stability : null;
+        }
+        if (array_key_exists('host_volume', $details)) {
+            $details['host_volume'] = $this->hostVolume($details['host_volume']);
+        }
+
+        return $details;
+    }
+
+    /**
+     * The `boot` object of the `vhdx` provider (draft contract v0 section 2). Bounded and typed; unknown enum values degrade to
+     * "unknown" or null, never to a protected-looking value.
+     *
+     * @param  array<string,mixed>  $boot
+     * @return array<string,mixed>
+     */
+    private function boot(array $boot): array
+    {
+        $enum = function (mixed $value, array $allowed, ?string $fallback) {
+            $text = $this->string($value, 32);
+            $text = $text !== null ? strtolower($text) : null;
+
+            return $text !== null && in_array($text, $allowed, true) ? $text : $fallback;
+        };
+        $mb = function (mixed $value) {
+            $number = $this->float($value);
+
+            return $number !== null && $number >= 0 ? $number : null;
+        };
+        $time = function (mixed $value) {
+            $parsed = ProtectionTime::parse($value);
+
+            return $parsed !== null ? ProtectionTime::iso($parsed) : null;
+        };
+        $version = function (mixed $value) {
+            $number = $this->int($value);
+
+            return $number !== null && $number >= 0 ? $number : null;
+        };
+        $locations = ['child_a', 'child_b', 'base'];
+        $provider = $this->string($boot['provider'] ?? null, 32);
+
+        $out = [
+            'provider' => $provider !== null ? strtolower($provider) : null,
+            'booted_from' => $enum($boot['booted_from'] ?? null, array_merge($locations, ['other', 'unknown']), 'unknown'),
+            'session' => $enum($boot['session'] ?? null, ['frozen', 'thawed', 'unknown'], 'unknown'),
+            'next_boot' => $enum($boot['next_boot'] ?? null, array_merge($locations, ['unknown']), 'unknown'),
+            'next_child_ready' => $this->bool($boot['next_child_ready'] ?? null),
+            'host_free_mb' => $mb($boot['host_free_mb'] ?? null),
+            'child_used_mb' => $mb($boot['child_used_mb'] ?? null),
+            'baseline' => null,
+            'baselines' => [],
+            'boot_entries' => null,
+            'rotation' => null,
+            'integrity' => null,
+        ];
+
+        if ($this->isObject($boot['baseline'] ?? null)) {
+            $b = $boot['baseline'];
+            $out['baseline'] = [
+                'version' => $version($b['version'] ?? null),
+                'created_at' => $time($b['created_at'] ?? null),
+                'size_mb' => $mb($b['size_mb'] ?? null),
+                'identifier' => $this->string($b['identifier'] ?? null, 64),
+            ];
+        }
+        if ($this->isList($boot['baselines'] ?? null)) {
+            foreach (array_slice($boot['baselines'], 0, 16) as $entry) {
+                if (! $this->isObject($entry)) {
+                    continue;
+                }
+                $out['baselines'][] = [
+                    'version' => $version($entry['version'] ?? null),
+                    'created_at' => $time($entry['created_at'] ?? null),
+                    'size_mb' => $mb($entry['size_mb'] ?? null),
+                    'current' => $this->bool($entry['current'] ?? null),
+                ];
+            }
+        }
+        if ($this->isObject($boot['boot_entries'] ?? null)) {
+            $e = $boot['boot_entries'];
+            $out['boot_entries'] = [
+                'frozen' => $this->string($e['frozen'] ?? null, 64),
+                'baseline' => $this->string($e['baseline'] ?? null, 64),
+                'default' => $enum($e['default'] ?? null, ['frozen', 'baseline', 'other'], null),
+                'consistent' => $this->bool($e['consistent'] ?? null),
+            ];
+        }
+        if ($this->isObject($boot['rotation'] ?? null)) {
+            $r = $boot['rotation'];
+            $duration = $this->int($r['duration_ms'] ?? null);
+            $out['rotation'] = [
+                'last_at' => $time($r['last_at'] ?? null),
+                'duration_ms' => $duration !== null && $duration >= 0 ? $duration : null,
+                'error' => $this->string($r['error'] ?? null, 64),
+            ];
+        }
+        if ($this->isObject($boot['integrity'] ?? null)) {
+            $i = $boot['integrity'];
+            $out['integrity'] = [
+                'baseline_unchanged_since_freeze' => $this->bool($i['baseline_unchanged_since_freeze'] ?? null),
+                'boot_configuration_expected' => $this->bool($i['boot_configuration_expected'] ?? null),
+            ];
+        }
+
+        return $out;
     }
 
     /**

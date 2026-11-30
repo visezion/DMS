@@ -40,12 +40,12 @@ final class ProtectionJobGuard
      *
      * @var list<string>
      */
-    private const TOOL_WORDS = ['uwfmgr', 'diskpart', 'pnputil', 'devcon'];
+    private const TOOL_WORDS = ['uwfmgr', 'diskpart', 'pnputil', 'devcon', 'bcdedit'];
 
     /**
      * @var list<string>
      */
-    private const TOOL_SUBSTRINGS = ['uwf_', 'unifiedwritefilter', 'standardcimv2\\embedded', 'dmsfreeze', 'dms-freeze', 'dms.freeze', 'dms\\freeze'];
+    private const TOOL_SUBSTRINGS = ['uwf_', 'unifiedwritefilter', 'standardcimv2\\embedded', 'dmsfreeze', 'dms-freeze', 'dms.freeze', 'dmsnative', 'dms\\freeze'];
 
     public static function isReservedJobType(?string $jobType): bool
     {

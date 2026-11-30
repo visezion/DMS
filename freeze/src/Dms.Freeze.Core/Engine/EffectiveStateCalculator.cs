@@ -55,6 +55,9 @@ public static class EffectiveStateCalculator
         ProviderReason.DriverNotInstalled,
         ProviderReason.DriverVersionMismatch,
         ProviderReason.DisabledByPolicy,
+        ProviderReason.NotImplemented,
+        ProviderReason.ExperimentalDisabled,
+        ProviderReason.BootEnvironmentNotReady,
     ];
 
     public static EffectiveStateResult Compute(EffectiveStateInputs input)
@@ -166,7 +169,14 @@ public static class EffectiveStateCalculator
     private static EffectiveStateResult NoProvider(EffectiveStateInputs input, bool isEngine)
     {
         IReadOnlyList<ProviderCapability> capabilities = input.Capabilities;
-        bool allDefinitive = capabilities.Count > 0 && capabilities.All(c => Definitive.Contains(c.Reason));
+        // Only the providers `auto` can choose decide "nothing here can protect this device"; vhdx and recovery (explicit only) never turn a device into error or unknown.
+        var considered = capabilities.Where(c => Providers.ProviderCatalog.AutoOrderOf(c.Id) is not null).ToList();
+        if (considered.Count == 0)
+        {
+            considered = capabilities.ToList();
+        }
+
+        bool allDefinitive = considered.Count > 0 && considered.All(c => Definitive.Contains(c.Reason));
         if (allDefinitive)
         {
             return new EffectiveStateResult { State = EffectiveState.Unsupported };

@@ -34,6 +34,7 @@ class ProtectionReportQuery
             'command_outcomes' => $this->commandOutcomes($from, $to),
             'event_trend' => $this->events->dailyTrend(max(1, min(365, (int) $start->startOfDay()->diffInDays($end->startOfDay()) + 1)), $end),
             'native_driver' => app(ProtectionOverviewQuery::class)->nativeFleet(),
+            'provider_fleet' => app(ProtectionOverviewQuery::class)->providerFleet(),
             'top_overlay_usage' => $this->topOverlayUsage(10),
             'devices_needing_attention' => $this->devicesNeedingAttention(),
         ];

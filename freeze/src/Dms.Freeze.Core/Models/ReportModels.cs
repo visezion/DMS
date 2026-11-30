@@ -32,6 +32,9 @@ public sealed class ProtectionReport
     [JsonPropertyName("events")] public List<EngineEvent> Events { get; set; } = new();
     [JsonPropertyName("errors")] public List<ReportError> Errors { get; set; } = new();
     [JsonPropertyName("state_revision")] public long? StateRevision { get; set; }
+
+    /// <summary>Additive: the vhdx provider's boot facts (absent for other providers).</summary>
+    [JsonPropertyName("boot")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public BootReport? Boot { get; set; }
 }
 
 /// <summary><c>engine</c> object of the report.</summary>

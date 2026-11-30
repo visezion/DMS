@@ -81,6 +81,7 @@ public static class ReportBuilder
             RecoveryKey = input.RecoveryKey,
             Events = input.Events.ToList(),
             StateRevision = state?.StateRevision,
+            Boot = input.ProviderState?.Boot,
         };
 
         if (input.Source == ReportSource.Engine && state is not null && effective.RestartRequired && state.RequestedMode is { } mode)

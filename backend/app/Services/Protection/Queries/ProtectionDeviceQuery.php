@@ -11,6 +11,7 @@ use App\Models\ProtectionCommand;
 use App\Models\ProtectionEvent;
 use App\Services\Protection\ProtectionPresenter;
 use App\Services\Protection\ProtectionSettings;
+use App\Support\Protection\ProtectionProviders;
 use App\Services\Protection\ProtectionStatus;
 use App\Services\Protection\ProtectionTime;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -23,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  * "Offline" is always computed here from devices.last_seen_at and protection.offline_after_minutes; the
  * status stored on device_protection_states is the last *reported* status (contract 1.5 rules 2-10).
  *
- * Filters (all optional): status (display status or list), group_id, search, provider (uwf|native|none),
+ * Filters (all optional): status (display status or list), group_id, search, provider (uwf|native|vhdx|recovery|none),
  * engine_version, engine_installed (bool), capable (bool), restart_required (bool), overlay_status,
  * requested_mode, has_recovery_key (bool).
  * Sorting: hostname, display_status, last_seen_at, reported_at, engine_version, overlay_used_percent,
@@ -31,8 +32,8 @@ use Illuminate\Support\Facades\DB;
  */
 class ProtectionDeviceQuery
 {
+    public const PROVIDERS = ProtectionProviders::FILTER_IDS;
     public const SORTABLE = ['hostname', 'display_status', 'last_seen_at', 'reported_at', 'engine_version', 'overlay_used_percent', 'os_name', 'agent_version'];
-    public const PROVIDERS = ['uwf', 'native', 'none'];
 
     public function __construct(private readonly ProtectionSettings $settings)
     {
@@ -70,7 +71,7 @@ class ProtectionDeviceQuery
                 'dps.engine_installed', 'dps.engine_reachable', 'dps.engine_version', 'dps.active_provider',
                 'dps.protection_capable', 'dps.requested_mode', 'dps.effective_state', 'dps.display_status',
                 'dps.restart_required', 'dps.thaw_restarts_remaining', 'dps.overlay_status', 'dps.overlay_used_mb',
-                'dps.overlay_max_mb', 'dps.maintenance_phase', 'dps.recovery_key_id', 'dps.providers', 'dps.volumes', 'dps.desired_config', 'dps.reported_at', 'dps.collected_at',
+                'dps.overlay_max_mb', 'dps.maintenance_phase', 'dps.recovery_key_id', 'dps.providers', 'dps.volumes', 'dps.boot', 'dps.desired_config', 'dps.reported_at', 'dps.collected_at',
             ])
             ->selectRaw($expression.' as effective_display_status', [$cutoff]);
 

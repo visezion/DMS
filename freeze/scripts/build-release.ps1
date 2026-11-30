@@ -203,7 +203,8 @@ try {
     Set-Content -LiteralPath (Join-Path $stage 'INSTALL.txt') -Encoding Ascii -Value @(
         "DMS Freeze engine $version ($RuntimeId)",
         'Install:   from an elevated PowerShell prompt, run  .\installer\install-engine.ps1   (add -Upgrade to replace an existing install).',
-        'Uninstall: .\installer\uninstall-engine.ps1  (refuses while the computer is protected; see its help).'
+        'Uninstall: .\installer\uninstall-engine.ps1  (refuses while the computer is protected; see its help).',
+        'vhdx:      the experimental certificate-free protection needs no driver. Plan the layout with  bin\dmsfreeze.exe vhdx provision --base <baseline.vhdx> --dry-run'
     )
     if ($null -ne $driverStage) {
         Add-Content -LiteralPath (Join-Path $stage 'INSTALL.txt') -Encoding Ascii -Value 'Driver:    driver\ holds the TEST-signed native volume filter. Installing the engine only copies it; the engine installs it when a native configuration is applied (needs test signing).'

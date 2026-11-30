@@ -263,7 +263,7 @@ public sealed partial class FreezeEngine
                 return;
             }
 
-            if (HasUsersSignedIn())
+            if (!intent.Immediate && HasUsersSignedIn())
             {
                 return;
             }

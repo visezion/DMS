@@ -8,9 +8,9 @@
     <div class="flex items-start justify-between gap-3">
         <div class="min-w-0">
             <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Providers</p>
-            <h3 class="mt-1 text-lg font-semibold text-slate-900">Native driver and UWF</h3>
+            <h3 class="mt-1 text-lg font-semibold text-slate-900">DMS Kernel Protection (research) and Microsoft UWF</h3>
         </div>
-        <a href="{{ route('admin.protection.devices', ['provider' => 'native']) }}" class="pr-btn pr-btn-secondary pr-btn-sm">Native devices</a>
+        <a href="{{ route('admin.protection.devices', ['provider' => 'native']) }}" class="pr-btn pr-btn-secondary pr-btn-sm">Kernel Protection devices</a>
     </div>
     <dl class="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
         <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Protected via native</dt><dd class="text-xl font-semibold" data-native-protected>{{ number_format($nativeFleet['native_protected']) }}</dd><dd class="text-[11px] text-slate-500">of {{ number_format($nativeFleet['native_devices']) }} on native</dd></div>
