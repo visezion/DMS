@@ -10,6 +10,7 @@ namespace Dms.Freeze.Tests.Support;
 public sealed class FakeBootConfigurationStore : IBootConfigurationStore
 {
     private readonly List<(string Id, string Description, string? Device, string? OsDevice)> _loaders = new();
+    private readonly Dictionary<string, string> _paths = new(StringComparer.OrdinalIgnoreCase);
 
     public string? DefaultId { get; set; }
 
@@ -30,10 +31,11 @@ public sealed class FakeBootConfigurationStore : IBootConfigurationStore
     public int Timeout { get; set; } = 30;
 
     /// <summary>Adds an OS loader (a physical one when <paramref name="device"/> is a partition value, a VHD when it is <c>vhd=[X:]\...</c>).</summary>
-    public string AddLoader(string description, string device = "partition=C:", string? id = null)
+    public string AddLoader(string description, string device = "partition=C:", string? id = null, string path = @"\Windows\system32\winload.efi")
     {
         id ??= "{" + Guid.NewGuid().ToString() + "}";
         _loaders.Add((id, description, device, device));
+        _paths[id] = path;
         DisplayOrder.Add(id);
         DefaultId ??= id;
         CurrentId ??= id;
@@ -53,7 +55,7 @@ public sealed class FakeBootConfigurationStore : IBootConfigurationStore
         };
         foreach ((string id, string description, string? device, string? osDevice) in _loaders)
         {
-            entries.Add(new BootEntry(id, BootEntryKind.OsLoader, description, device, osDevice, @"\Windows\system32\winload.efi",
+            entries.Add(new BootEntry(id, BootEntryKind.OsLoader, description, device, osDevice, _paths.TryGetValue(id, out string? loaderPath) ? loaderPath : @"\Windows\system32\winload.efi",
                 new Dictionary<string, IReadOnlyList<string>>()));
         }
 

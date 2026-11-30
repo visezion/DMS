@@ -5,6 +5,51 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.4.3] - Unreleased
+
+Lab findings of 0.4.2 (re-provision without --source-entry, the startup report, rotation and the dashboard all worked).
+
+- **Control ownership (fixed).** While the baseline was booted directly (the provisioning stage that installs the engine) the provider wrote a control record (`mode thawed`), the provisioning kept it as "done",
+  and the frozen child later ran with control saying thawed while the BCD default and the dashboard said frozen. Now: a baseline booted directly is only reported (`baseline_booted_directly`): the provider
+  never creates or writes control, never touches the BCD, the registry or the state directories there. `dmsfreeze vhdx provision` OWNS control: it writes it fresh as the last step before the default is set
+  (mode frozen, phase idle, version 1 = the base it sealed, the entry ids it created or adopted), never accepts a record that does not match its own entry ids and base, saves an existing one as
+  `control.prev.json` before replacing it, refuses (`--undo` first) a control that has history (more than version 1), and does not skip the offline preparation because a control record exists.
+  The sealed identifier is kept in `provision.json`.
+- **Entries that exist are never re-created (fixed).** In the frozen child session `set_mode frozen` failed with "no loader entry to copy the engine entries from" although the three entries existed. Entries whose
+  ids control names and the store has are left alone; a role without a valid id is ADOPTED from an existing DMS entry by its description (the id goes to control); only when none exists is one copied. The copy
+  source is found inside the VHDX OS too: `{current}` and the default are DMS entries there and are skipped, a non-DMS Windows loader whose osdevice is a partition (the service OS, upper-case path) qualifies.
+- **Tamper note.** A repaired boot configuration is reported as a warning that says "repaired at <time>" and that the entries are consistent now. NOTE for the backend: `VhdxProviderFacts` raises
+  `boot_configuration_tampered` as critical whenever the code is present in `errors[]`, ignoring its severity; it should honour `errors[].severity` (warning = repaired within 24 h).
+
+## [0.4.2] - Unreleased
+
+Lab findings of 0.4.1 (provision, undo, re-provision, dashboard status, restore after a restart, engine upgrade in the baseline and the thaw all passed).
+
+- **Fixed (critical): a refreeze left the device unbootable.** The thaw child was created as `\DMSNative\thaw.vhdx` and MOVED to `base\v2.vhdx` at promotion; the boot path resolves a child's parent through
+  the relative parent locator written at creation, which is wrong after a move, so the new frozen child never booted (a service OS could still attach the chain, which hid the problem; a chain created without a move
+  boots). Rule now enforced in code and tests: a VHDX that is part of a chain is never moved or renamed. The thaw child is created directly at `base\v<N+1>.vhdx` next to its parent (the thaw entry points there at thaw
+  time), promotion is a control change only, discard deletes the file, and the provisioned thaw entry is pre-pointed at `base\v2.vhdx`. The fake world fails any move of a disk that has a parent or a child. Engines
+  that already created a `thaw.vhdx` in a thaw session must discard it (it is not recognised by 0.4.2); a frozen 0.4.1 device is unaffected.
+- **Fixed: re-provision after `--undo` found no service OS entry.** The source entry is now resolved without depending on the entry order, `{current}` or the path's case (`\WINDOWS\system32\winload.efi`):
+  explicit, remembered, the running entry (also when bcdedit prints the alias `{current}` as the identifier: it is matched by what it says), the default entry, or the single physical Windows loader that is not a DMS
+  entry; otherwise the error lists what was tried and the candidates.
+- **Fixed: the dashboard showed the session from before the restart.** The agent now sends a lightweight protection report (identity and the protection object, no inventory) to `device/heartbeat` right after the
+  service starts, before the first check-in, whose inventory and telemetry take minutes the first time. Best effort: never breaks the start.
+
+## [0.4.1] - Unreleased
+
+Lab findings of 0.4.0 on the Windows 11 Pro VM (provisioning, boot into frozen child-a, automatic rotation and a durable engine log all worked).
+
+- **The layout is authoritative.** While Windows runs from a DMS frozen child, R or the thaw disk, the `vhdx` provider is the active provider whatever the configured one is (also on a device that was
+  never configured): effective state, `volumes[C:]` and the `boot` object come from its readback (frozen/transition = protected, thaw = unprotected, baseline booted directly = unprotected plus
+  `baseline_integrity_failed`). A conflicting configured provider (`uwf`, `native`) is not acted on and is reported as the new warning `provider_conflict`. This makes the agent's guards
+  (`SystemVolumeChangesDiscarded`: engine install, "changes discarded" notice, uninstall) correct on such a device; before, an engine install in a frozen session would have vanished at the restart.
+- **Engine updates under vhdx:** refused in a frozen or transition session (message: thaw, install, freeze), allowed in a thaw session where they become part of the next baseline at refreeze.
+- **Fixed: `exclusion_denied` "the path crosses a junction" on configure.** The state directories are junctions into the host volume by design; engine-required directories and the built-in presets are
+  validated as engine-defined paths (deny-list kept, junction check skipped); configured paths stay strict. A preset directory the provider keeps durable is no longer reported as volatile.
+- **Fixed: enum wire format.** `providers[vhdx].details.booted_from` was `childa`/`childb`; every vhdx enum on the wire (`booted_from`, `session`, `next_boot`, `boot_entries.default`, `phase`) now uses the
+  contract's snake_case strings (`child_a`, `child_b`, `thaw`, `transition`, `base`, `other`, `unknown`), pinned by tests; `dmsfreeze vhdx status` uses the same names.
+
 ## [0.4.0] - Unreleased
 
 - **Certificate-free DMS Native Protection provider (`vhdx`), experimental.** Windows boots natively from a differencing child of a baseline VHDX on the host volume

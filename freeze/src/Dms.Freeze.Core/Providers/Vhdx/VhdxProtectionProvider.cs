@@ -94,7 +94,7 @@ public sealed class VhdxProtectionProvider : IProtectionProvider
             return new ProviderCapability(Id, false, ProviderReason.BootEnvironmentNotReady, details);
         }
 
-        details["booted_from"] = obs.Slot.ToString().ToLowerInvariant();
+        details["booted_from"] = VhdxPaths.Wire(obs.Slot);
         return new ProviderCapability(Id, true, ProviderReason.Ok, details,
             ProviderFeatures.VolumeProtection | ProviderFeatures.Overlay | ProviderFeatures.SafeRestart);
     }

@@ -75,8 +75,13 @@ final class VhdxProviderFacts
         if ($hasBoot && ($rotation['error'] ?? null) !== null || isset($reported['child_rotation_failed'])) {
             $add('child_rotation_failed', 'critical', 'The last attempt to prepare the next clean disk failed'.(($rotation['error'] ?? null) ? ' ('.$rotation['error'].')' : '').'.');
         }
-        if (($entries['consistent'] ?? null) === false || ($integrity['boot_configuration_expected'] ?? null) === false || isset($reported['boot_configuration_tampered'])) {
-            $add('boot_configuration_tampered', 'critical', 'The boot entries are not what the engine set. They may have been changed outside DMS.');
+        $bootDiffers = ($entries['consistent'] ?? null) === false || ($integrity['boot_configuration_expected'] ?? null) === false;
+        if ($bootDiffers || isset($reported['boot_configuration_tampered'])) {
+            // The engine keeps a "repaired" note as a warning for 24 h after it restored the entries; critical only while they still differ.
+            $tamperCritical = $bootDiffers || ($reported['boot_configuration_tampered']['severity'] ?? null) === 'critical';
+            $add('boot_configuration_tampered', $tamperCritical ? 'critical' : 'warning', $tamperCritical
+                ? 'The boot entries are not what the engine set. They may have been changed outside DMS.'
+                : 'The boot entries were changed outside DMS and the engine restored them. '.($reported['boot_configuration_tampered']['message'] ?? ''));
         }
         if (($integrity['baseline_unchanged_since_freeze'] ?? null) === false || isset($reported['baseline_integrity_failed'])) {
             $add('baseline_integrity_failed', 'critical', 'The protected baseline no longer matches what was recorded when it was frozen.');

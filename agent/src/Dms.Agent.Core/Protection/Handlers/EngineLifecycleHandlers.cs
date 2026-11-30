@@ -65,7 +65,7 @@ public sealed partial class ProtectionEngineInstallHandler(ProtectionRuntime run
         {
             return await FailAsync(
                 FreezeErrors.StateConflict,
-                "The current session is protected: an engine installation would be discarded at the next restart. Thaw the device (protection_set_mode thawed with a restart), install, then freeze it again.",
+                "The current session is protected: an engine installation would be discarded at the next restart. Thaw the device (protection_set_mode thawed with a restart), install, then freeze it again. With the DMS native (vhdx) provider an installation made in the thawed session becomes part of the next baseline when the device is frozen again; one made in a frozen or transition session is lost.",
                 cancellationToken).ConfigureAwait(false);
         }
 

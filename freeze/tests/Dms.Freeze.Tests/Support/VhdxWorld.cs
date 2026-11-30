@@ -73,6 +73,9 @@ public sealed class VhdxWorld : IVhdxHost, IDifferencingDiskService
     /// <summary>Times something tried to delete, move or create over the running disk or its chain (must stay 0 for a correct provider).</summary>
     public int RunningTouches { get; private set; }
 
+    /// <summary>Attempts to move or rename a disk that has a parent or a child (must stay 0: such a disk would not boot).</summary>
+    public int ChainMoves { get; private set; }
+
     /// <summary>Differencing disks created so far.</summary>
     public int Creates { get; private set; }
 
@@ -305,6 +308,13 @@ public sealed class VhdxWorld : IVhdxHost, IDifferencingDiskService
         {
             RunningTouches++;
             return "the file is in use";
+        }
+
+        // A VHDX that is part of a chain (it has a parent or a child) is never moved or renamed: its parent locator is relative, so the moved disk would not boot.
+        if (_disks.TryGetValue(from, out Disk? chained) && (chained.Parent is not null || _disks.Values.Any(d => string.Equals(d.Parent, from, StringComparison.OrdinalIgnoreCase))))
+        {
+            ChainMoves++;
+            return "refusing to move a VHDX that is part of a differencing chain (its relative parent locator would be wrong)";
         }
 
         if (_disks.ContainsKey(to) || !_disks.TryGetValue(from, out Disk? disk))

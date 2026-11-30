@@ -54,4 +54,34 @@ public class ProtectionSnapshotTests
         Assert.True(Snapshot(EffectiveState.Protected, new VolumeReport { Volume = SystemDrive, ProtectedCurrent = null }).SystemVolumeChangesDiscarded);
         Assert.False(Snapshot(EffectiveState.Unprotected, new VolumeReport { Volume = SystemDrive, ProtectedCurrent = false }).SystemVolumeChangesDiscarded);
     }
+
+    // ----- the vhdx provider: the layout Windows runs from decides what is protected, whatever is configured -----
+
+    private static ProtectionReport VhdxReport(string session, bool? systemProtected, EffectiveState state) => new()
+    {
+        EffectiveState = state,
+        ActiveProvider = "vhdx",
+        RequestedMode = null, // never configured
+        Volumes = [new VolumeReport { Volume = SystemDrive, ProtectedCurrent = systemProtected, ProtectedNext = systemProtected, IsSystem = true }],
+        Boot = new BootReport { BootedFrom = session == "frozen" ? "child_a" : session == "transition" ? "transition" : "thaw", Session = session },
+    };
+
+    [Theory]
+    [InlineData("frozen")]
+    [InlineData("transition")]
+    public void An_unconfigured_device_booted_from_a_dms_frozen_or_transition_disk_discards_system_changes(string session)
+    {
+        ProtectionSnapshot snapshot = ProtectionSnapshot.From(VhdxReport(session, true, EffectiveState.Protected), DateTimeOffset.UnixEpoch);
+
+        Assert.True(snapshot.SystemVolumeChangesDiscarded);
+        Assert.Null(snapshot.RequestedMode);
+        Assert.False(snapshot.MaintenanceActive);
+    }
+
+    [Fact]
+    public void A_dms_thaw_session_keeps_system_changes_so_an_engine_install_is_allowed_there()
+    {
+        ProtectionSnapshot snapshot = ProtectionSnapshot.From(VhdxReport("thaw", false, EffectiveState.Unprotected), DateTimeOffset.UnixEpoch);
+        Assert.False(snapshot.SystemVolumeChangesDiscarded);
+    }
 }

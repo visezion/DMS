@@ -121,18 +121,39 @@ public sealed class ProviderCatalogTests
     }
 
     [Fact]
-    public async Task Auto_never_chooses_vhdx_or_recovery_even_when_they_claim_to_be_available()
+    public async Task Auto_never_chooses_recovery_and_an_available_vhdx_is_authoritative_because_Windows_runs_from_its_layout()
     {
         var vhdx = new FakeProvider("vhdx");
         var recovery = new FakeProvider("recovery");
         var selector = new ProviderSelector([new FakeProvider("uwf", available: false), new FakeProvider("native", available: false), vhdx, recovery]);
 
         ProviderSelection auto = await selector.SelectAsync("auto", CancellationToken.None);
-        Assert.Null(auto.Active);
+        Assert.Same(vhdx, auto.Active); // available = Windows is running from the DMS layout
+        Assert.Null(auto.OverriddenRequest);
         Assert.Equal(4, auto.Capabilities.Count);
+        Assert.Same(vhdx, (await selector.SelectAsync("recovery", CancellationToken.None)).Active); // the layout still wins
 
-        Assert.Same(vhdx, (await selector.SelectAsync("vhdx", CancellationToken.None)).Active);
-        Assert.Same(recovery, (await selector.SelectAsync("recovery", CancellationToken.None)).Active);
+        var without = new ProviderSelector([new FakeProvider("uwf", available: false), new FakeProvider("native", available: false), new FakeProvider("vhdx", available: false), recovery]);
+        Assert.Null((await without.SelectAsync("auto", CancellationToken.None)).Active); // recovery is never chosen by auto
+        Assert.Same(recovery, (await without.SelectAsync("recovery", CancellationToken.None)).Active);
+    }
+
+    [Theory]
+    [InlineData("uwf")]
+    [InlineData("native")]
+    public async Task A_configured_provider_that_conflicts_with_the_active_dms_layout_is_overridden_and_remembered(string requested)
+    {
+        var vhdx = new FakeProvider("vhdx");
+        ProviderSelection selection = await new ProviderSelector([new FakeProvider("uwf"), new FakeProvider("native"), vhdx]).SelectAsync(requested, CancellationToken.None);
+
+        Assert.Same(vhdx, selection.Active);
+        Assert.Equal(requested, selection.OverriddenRequest);
+        Assert.Equal("vhdx", selection.PrimaryCapability!.Id);
+        Assert.True(ProviderCatalog.BehaviorFor("vhdx").AuthoritativeWhenAvailable);
+        Assert.False(ProviderCatalog.BehaviorFor("uwf").AuthoritativeWhenAvailable);
+
+        ProviderSelection explicitVhdx = await new ProviderSelector([new FakeProvider("uwf"), new FakeProvider("native"), vhdx]).SelectAsync("vhdx", CancellationToken.None);
+        Assert.Null(explicitVhdx.OverriddenRequest);
     }
 
     [Fact]

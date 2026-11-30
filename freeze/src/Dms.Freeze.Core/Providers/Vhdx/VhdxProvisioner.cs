@@ -95,6 +95,9 @@ public sealed class ProvisionRecord
     [JsonPropertyName("entry_transition")] public string? EntryTransition { get; set; }
 
     [JsonPropertyName("offline_prepared")] public bool OfflinePrepared { get; set; }
+
+    /// <summary>The identifier of the baseline when it was sealed (after the offline preparation).</summary>
+    [JsonPropertyName("sealed_identifier")] public string? SealedIdentifier { get; set; }
 }
 
 /// <summary>
@@ -300,9 +303,9 @@ public sealed class VhdxProvisioner
         }
 
         // ---- 3. offline preparation (the LAST change to the baseline) ----
-        if (record.OfflinePrepared || control.Status == VhdxControlStatus.Ok)
+        if (record.OfflinePrepared || (_host.FileExists(childA) && ParentIs(childA, layoutBase)))
         {
-            result.Steps.Add(new ProvisionStep("offline_prepare", "done", "the baseline was prepared before (ExpandOnMount, state junctions); it is never opened again once children exist"));
+            result.Steps.Add(new ProvisionStep("offline_prepare", "done", "the baseline was prepared before (ExpandOnMount, state junctions) or has children; it is never opened again once children exist"));
         }
         else if (dry)
         {
@@ -333,15 +336,21 @@ public sealed class VhdxProvisioner
         }
 
         // ---- seal the identifiers (after the last modification) ----
-        VhdxVersion? sealedVersion = control.Value?.Find(1);
         VhdxFileFact? fact = dry && !_host.FileExists(layoutBase) ? baseFact : _host.GetFileFact(dry && !alreadyInLayout ? source : layoutBase);
         VirtualDiskIdentifiers sealedIds = _disks.GetIdentifiers(dry && !alreadyInLayout ? source : layoutBase);
-        if (sealedVersion?.Identifier is { } recorded && sealedIds.Identifier is { } now && !string.Equals(recorded, now.ToString(), StringComparison.OrdinalIgnoreCase))
+        if (record.SealedIdentifier is { } recorded && sealedIds.Identifier is { } now && !string.Equals(recorded, now.ToString(), StringComparison.OrdinalIgnoreCase))
         {
             return Failed(result, Fail("seal", $"the baseline changed since it was sealed (identifier {recorded} -> {now}); refusing to continue"));
         }
 
-        result.Steps.Add(new ProvisionStep("seal", sealedVersion?.Identifier is not null ? "done" : dry ? "planned" : "performed",
+        bool sealedBefore = record.SealedIdentifier is not null;
+        if (!dry && !sealedBefore && sealedIds.Identifier is { } sealedNow)
+        {
+            record.SealedIdentifier = sealedNow.ToString();
+            WriteRecord(paths, record);
+        }
+
+        result.Steps.Add(new ProvisionStep("seal", sealedBefore ? "done" : dry ? "planned" : "performed",
             $"identifier {sealedIds.Identifier?.ToString() ?? "unreadable"}, {fact?.Length ?? 0} bytes, last write {fact?.LastWriteUtc:O}"));
 
         // ---- 5. child-a ----
@@ -387,13 +396,10 @@ public sealed class VhdxProvisioner
             return Failed(result, Fail("boot_entries", "the boot configuration could not be read: " + ex.Message));
         }
 
-        string? sourceEntry = request.SourceEntry ?? control.Value?.EntryOriginal ?? record.SourceEntry ?? snapshot.CurrentId;
-        BootEntry? sourceLoader = sourceEntry is null ? null : snapshot.Find(sourceEntry);
-        if (sourceLoader is null || sourceLoader.Kind != BootEntryKind.OsLoader
-            || sourceLoader.Path is null || !sourceLoader.Path.Contains("winload", StringComparison.OrdinalIgnoreCase))
+        string? sourceEntry = BootEntryLocator.ResolveLoaderSource(request.SourceEntry, record.SourceEntry ?? control.Value?.EntryOriginal, [record.EntryFrozen, record.EntryThaw, record.EntryTransition], snapshot, out string? sourceError);
+        if (sourceEntry is null)
         {
-            return Failed(result, Fail("boot_entries",
-                "no usable Windows loader entry to copy (the current entry is not a normal Windows loader, for example in a recovery environment); pass --source-entry <guid> naming the service OS entry"));
+            return Failed(result, Fail("boot_entries", sourceError!));
         }
 
         record.SourceEntry = sourceEntry;
@@ -406,17 +412,11 @@ public sealed class VhdxProvisioner
         var wanted = new (string Role, string Description, Func<string?> Get, Action<string> Set, string File)[]
         {
             ("frozen", "DMS Native Protection (frozen)", () => record.EntryFrozen, v => record.EntryFrozen = v, "child-a.vhdx"),
-            ("thaw", "DMS Native Protection (thaw)", () => record.EntryThaw, v => record.EntryThaw = v, "thaw.vhdx"),
+            ("thaw", "DMS Native Protection (thaw)", () => record.EntryThaw, v => record.EntryThaw = v, @"base\v2.vhdx"),
             ("transition", "DMS Native Protection (transition)", () => record.EntryTransition, v => record.EntryTransition = v, "transition.vhdx"),
         };
 
-        // Entries a previous control already owns are reused.
-        if (control.Value is { } existing)
-        {
-            record.EntryFrozen ??= existing.EntryFrozen;
-            record.EntryThaw ??= existing.EntryThaw;
-            record.EntryTransition ??= existing.EntryTransition;
-        }
+        // Entries are the provisioning's own (the record, or adopted by description below); a control record's ids are never trusted without a match.
 
         foreach (var entry in wanted)
         {
@@ -468,7 +468,7 @@ public sealed class VhdxProvisioner
             string? id = entry.Get();
             BootEntry? loader = id is null ? null : snapshot.Find(id);
             string stepName = $"entry_{entry.Role}_device";
-            if (loader is not null && loader.OsDeviceVhd is { } vhd && string.Equals(Path.GetFileName(vhd.Path), entry.File, StringComparison.OrdinalIgnoreCase))
+            if (loader is not null && loader.OsDeviceVhd is { } vhd && string.Equals(vhd.Path, VhdxPaths.BcdPath(entry.File), StringComparison.OrdinalIgnoreCase))
             {
                 result.Steps.Add(new ProvisionStep(stepName, "done", $"{entry.File}"));
             }
@@ -486,17 +486,32 @@ public sealed class VhdxProvisioner
             }
         }
 
-        // ---- 6. control ----
-        if (control.Status == VhdxControlStatus.Ok && control.Value is { } current && current.EntryFrozen == record.EntryFrozen && current.Find(1) is not null)
+        // ---- 6. control: the provisioning OWNS it. It never accepts a record that does not match its own entry ids and base. ----
+        VhdxControl? existing = control.Status == VhdxControlStatus.Ok ? control.Value : null;
+        bool matches = existing is not null && existing.Mode == "frozen" && existing.Phase == VhdxPhase.Idle && existing.CurrentVersion == 1 && existing.ThawVersion is null
+            && existing.Versions.Count == 1 && existing.Versions[0].File == Path.GetFileName(layoutBase)
+            && string.Equals(existing.Versions[0].Identifier, sealedIds.Identifier?.ToString(), StringComparison.OrdinalIgnoreCase)
+            && BcdIds.Equal(existing.EntryFrozen, record.EntryFrozen) && BcdIds.Equal(existing.EntryThaw, record.EntryThaw) && BcdIds.Equal(existing.EntryTransition, record.EntryTransition);
+        if (existing is not null && !matches && (existing.Versions.Count > 1 || existing.CurrentVersion != 1))
         {
-            result.Steps.Add(new ProvisionStep("control", "done", $"version {current.CurrentVersion}, mode {current.Mode}"));
+            return Failed(result, Fail("control", $"the existing control record has history (version {existing.CurrentVersion} of {existing.Versions.Count}); provisioning would destroy it. Run --undo first if this layout is to be rebuilt."));
+        }
+
+        if (matches)
+        {
+            result.Steps.Add(new ProvisionStep("control", "done", $"version {existing!.CurrentVersion}, mode {existing.Mode}"));
         }
         else if (dry)
         {
-            result.Steps.Add(new ProvisionStep("control", "planned", "version 1, mode frozen, the three entry ids, frozen child a"));
+            result.Steps.Add(new ProvisionStep("control", "planned", (existing is null ? string.Empty : "an existing control record that does not match is saved as control.prev.json and replaced: ") + "version 1, mode frozen, phase idle, the three entry ids, frozen child a"));
         }
         else
         {
+            if (existing is not null)
+            {
+                _host.WriteAllBytes(Path.Combine(paths.Root, "control.prev.json"), JsonSerializer.SerializeToUtf8Bytes(existing, Json));
+            }
+
             var fresh = new VhdxControl
             {
                 Mode = "frozen",
@@ -524,7 +539,7 @@ public sealed class VhdxProvisioner
                 return Failed(result, Fail("control", writeError));
             }
 
-            result.Steps.Add(new ProvisionStep("control", "performed", "version 1, mode frozen"));
+            result.Steps.Add(new ProvisionStep("control", "performed", existing is null ? "version 1, mode frozen" : "replaced (the previous record is control.prev.json): version 1, mode frozen"));
         }
 
         // ---- 7. the default and the menu ----
@@ -702,7 +717,10 @@ public sealed class VhdxProvisioner
         }
 
         ProvisionRecord record = JsonSerializer.Deserialize<ProvisionRecord>(System.Text.Encoding.UTF8.GetString(bytes)) ?? new ProvisionRecord();
-        string[] disposable = [paths.Child('a'), paths.Child('b'), paths.Thaw, paths.Transition];
+        int? thawVersion = new VhdxControlStore(_host, paths).Load().Value?.ThawVersion;
+        string[] disposable = thawVersion is { } tv
+            ? [paths.Child('a'), paths.Child('b'), paths.Transition, paths.ThawFile(tv)]
+            : [paths.Child('a'), paths.Child('b'), paths.Transition];
         if (disposable.Any(f => _host.FileExists(f) && _provisionHost.IsFileInUse(f)))
         {
             return Failed(result, "a DMS child disk is in use (booted or attached); undo from the service OS, not from the protected session");
@@ -781,7 +799,7 @@ public sealed class VhdxProvisioner
             }
         }
 
-        string[] files = [.. disposable, paths.ControlSlot("a"), paths.ControlSlot("b"), RecordPath(paths)];
+        string[] files = [.. disposable, paths.ControlSlot("a"), paths.ControlSlot("b"), Path.Combine(paths.Root, "control.prev.json"), RecordPath(paths)];
         foreach (string file in files.Where(f => _host.FileExists(f)))
         {
             if (dryRun)
@@ -820,7 +838,7 @@ public sealed class VhdxProvisioner
         VhdxObservation obs = await _status.ObserveAsync(cancellationToken).ConfigureAwait(false);
         status.HostRoot = obs.Facts.HostRoot;
         status.HostLetter = obs.Facts.HostLetter;
-        status.Running = obs.Slot.ToString().ToLowerInvariant();
+        status.Running = VhdxPaths.Wire(obs.Slot);
         status.RunningLocation = obs.Facts.RunningDiskLocation;
         if (obs.Paths is null)
         {
@@ -842,7 +860,7 @@ public sealed class VhdxProvisioner
             }
         }
 
-        foreach (string file in new[] { obs.Paths.Child('a'), obs.Paths.Child('b'), obs.Paths.Thaw, obs.Paths.Transition }.Concat(obs.Value?.Versions.Select(v => obs.Paths.Version(v)) ?? []))
+        foreach (string file in new[] { obs.Paths.Child('a'), obs.Paths.Child('b'), obs.Paths.ThawFile(obs.Value?.ThawVersion ?? (obs.Value?.Versions.Count > 0 ? obs.Value.Versions.Max(v => v.N) + 1 : 2)), obs.Paths.Transition }.Concat(obs.Value?.Versions.Select(v => obs.Paths.Version(v)) ?? []))
         {
             VhdxFileFact? fact = _host.GetFileFact(file);
             VirtualDiskParentInfo info = fact is null ? VirtualDiskParentInfo.Unknown("missing") : _disks.GetParentInfo(file);

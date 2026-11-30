@@ -14,7 +14,7 @@ public enum VhdxSlot
     ChildA,
     ChildB,
 
-    /// <summary>The thaw child T (<c>thaw.vhdx</c>).</summary>
+    /// <summary>The thaw child T (<c>base\v&lt;N+1&gt;.vhdx</c>, decided with control: <see cref="VhdxControl.ThawVersion"/>).</summary>
     Thaw,
 
     /// <summary>The refreeze helper R (<c>transition.vhdx</c>).</summary>
@@ -106,7 +106,8 @@ public sealed class VhdxPaths
 
     public string Child(char which) => Path.Combine(Root, $"child-{char.ToLowerInvariant(which)}.vhdx");
 
-    public string Thaw => Path.Combine(Root, "thaw.vhdx");
+    /// <summary>The thaw child T for version <paramref name="n"/>: created DIRECTLY at its final path, next to its parent. A disk that is part of a chain is never moved or renamed (its parent locator is relative).</summary>
+    public string ThawFile(int n) => Path.Combine(BaseDirectory, VersionFileName(n));
 
     public string Transition => Path.Combine(Root, "transition.vhdx");
 
@@ -114,6 +115,17 @@ public sealed class VhdxPaths
 
     /// <summary>File name of baseline version <paramref name="n"/>: <c>base-v1.vhdx</c>, then <c>v2.vhdx</c>, ...</summary>
     public static string VersionFileName(int n) => n == 1 ? "base-v1.vhdx" : $"v{n}.vhdx";
+
+    /// <summary>The contract's wire name of a slot: <c>child_a</c>, <c>child_b</c>, <c>thaw</c>, <c>transition</c>, <c>base</c>, <c>other</c>.</summary>
+    public static string Wire(VhdxSlot slot) => slot switch
+    {
+        VhdxSlot.ChildA => "child_a",
+        VhdxSlot.ChildB => "child_b",
+        VhdxSlot.Thaw => "thaw",
+        VhdxSlot.Transition => "transition",
+        VhdxSlot.Base => "base",
+        _ => "other",
+    };
 
     /// <summary>The BCD path (<c>\DMSNative\child-a.vhdx</c>) of a file inside the layout; the drive letter is applied by the caller.</summary>
     public static string BcdPath(string relativeUnderRoot) => @"\" + RootName + @"\" + relativeUnderRoot.TrimStart('\\');
@@ -141,7 +153,6 @@ public sealed class VhdxPaths
             {
                 "child-a.vhdx" => VhdxSlot.ChildA,
                 "child-b.vhdx" => VhdxSlot.ChildB,
-                "thaw.vhdx" => VhdxSlot.Thaw,
                 "transition.vhdx" => VhdxSlot.Transition,
                 _ => VhdxSlot.Other,
             };
@@ -214,11 +225,11 @@ public sealed class VhdxControl
     /// <summary>The loader entry the three engine entries were copied from (kept untouched as the manual fallback).</summary>
     [JsonPropertyName("entry_original")] public string? EntryOriginal { get; set; }
 
-    /// <summary>A thaw child that must be deleted at the next frozen session start (set by discard).</summary>
-    [JsonPropertyName("delete_thaw")] public bool DeleteThaw { get; set; }
-
-    /// <summary>The version number T is being promoted to (written before T is moved, so a power loss re-enters with the same number).</summary>
-    [JsonPropertyName("promoting_to")] public int? PromotingTo { get; set; }
+    /// <summary>
+    /// The version number of the thaw child T (its file is <c>base\v&lt;n&gt;.vhdx</c>, created there directly and never moved). Set while a thaw is pending or running;
+    /// cleared when T is promoted (a control change only). Still set when the phase is back to <c>idle</c> means the thaw was abandoned and the file is deleted at the next frozen start.
+    /// </summary>
+    [JsonPropertyName("thaw_version")] public int? ThawVersion { get; set; }
 
     [JsonPropertyName("keep_versions")] public int KeepVersions { get; set; } = 2;
 

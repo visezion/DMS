@@ -38,6 +38,16 @@ public sealed partial class FreezeEngine
             extra.Add(new ReportError { Code = ErrorCodes.InternalError, Message = $"maintenance: {maintenanceError}", Severity = EventSeverity.Warning });
         }
 
+        if (selection.OverriddenRequest is { } overridden)
+        {
+            extra.Add(new ReportError
+            {
+                Code = ErrorCodes.ProviderConflict,
+                Message = $"The configured provider '{overridden}' conflicts with the DMS native layout Windows is running from. The {selection.Active!.Id} provider is authoritative and '{overridden}' is not acted on; fix the configuration.",
+                Severity = EventSeverity.Warning,
+            });
+        }
+
         foreach (ProviderProblem problem in providerState?.Problems ?? Array.Empty<ProviderProblem>())
         {
             extra.Add(new ReportError { Code = problem.Code, Message = problem.Message, Severity = problem.Critical ? EventSeverity.Critical : EventSeverity.Warning });

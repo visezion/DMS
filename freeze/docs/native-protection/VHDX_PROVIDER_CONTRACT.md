@@ -14,7 +14,7 @@ Windows boots natively from a VHDX on the physical system partition (the *host v
 \DMSNative\
     base\base-v1.vhdx, v2.vhdx, ...   baseline VERSIONS, a chain (v2 is a differencing child of v1, ...); never booted read-write in production
     child-a.vhdx, child-b.vhdx        frozen children of the current version
-    thaw.vhdx                         T, the thaw child
+    base\v<N+1>.vhdx                  T, the thaw child: created DIRECTLY here (next to its parent); promotion at refreeze is a control change, the file is never moved
     transition.vhdx                   R, the refreeze helper
     control.a.json, control.b.json    engine control record (two slots + checksum): mode, phase, current version, versions, boot entry ids
     persist\...                       engine and agent durable state (junction targets), persistent folders; outside the chain: never restored
@@ -34,7 +34,7 @@ Windows boots natively from a VHDX on the physical system partition (the *host v
 
 - `active_provider`: `"vhdx"` when this provider is in use (only by an explicit `provider: "vhdx"`; never chosen by `auto`). `providers[]` has `{ "id": "vhdx", ... }` with `details`:
   `display_name` ("DMS Native Protection Provider"), `stability` (`experimental`), `implemented` (true), `native_boot` (bool|null), `host_volume` (the letter as the running
-  Windows sees it, e.g. `"E:"`; may differ from the letter in the host Windows), `booted_from` (`base`, `childa`, `childb`, `thaw`, `transition`), `bitlocker_compatible: false`.
+  Windows sees it, e.g. `"E:"`; may differ from the letter in the host Windows), `booted_from` (`base`, `child_a`, `child_b`, `thaw`, `transition`), `bitlocker_compatible: false`.
   Reasons: `ok`, `not_windows`, `edition_unsupported` (Home), `probe_failed` (boot facts unreadable), `boot_environment_not_ready` (Windows is not running from a VHDX in DMSNative).
   While the provider is not implemented (older engines) it is `not_implemented`.
 - New top-level object `boot` (absent for other providers; every member `null` when it could not be read):
@@ -108,3 +108,13 @@ Existing actions keep their meaning: `set_mode` frozen / thawed / thawed_restart
 - `ProviderReason`: `not_implemented`, `experimental_disabled`, `boot_environment_not_ready` (additive wire values).
 - Provider hook `MaintainAsync` (default: nothing) and `pending_restart.immediate` (state field, additive) for provider-requested restarts.
 - Error codes (report only): `host_volume_low_space`, `boot_configuration_tampered`, `baseline_integrity_failed`, `child_rotation_failed`, `native_boot_not_active`.
+
+## 6. Authoritative layout and wire names (0.4.1)
+
+- When Windows runs from the DMS layout the vhdx provider is `active_provider` whatever is configured (also on a never-configured device); `effective_state`, `volumes[]` and `boot` come from it. A conflicting
+  configured provider is a report warning `provider_conflict` and is not acted on.
+- Wire strings (all lowercase snake_case): `booted_from` and `providers[vhdx].details.booted_from`: `child_a`, `child_b`, `thaw`, `transition`, `base`, `other`, `unknown`; `session`: `frozen`, `thawed`, `transition`, `unknown`;
+  `next_boot`: `child_a`, `child_b`, `thaw`, `transition`, `other`, `unknown`; `boot_entries.default`: `frozen`, `thaw`, `transition`, `other`, `unknown`; `phase`: `idle`, `thaw_pending`, `thawed`, `refreeze_pending`. While thawed, `booted_from` is `thaw` although the disk is `base\v<N+1>.vhdx` (recognised by the control record).
+  (0.4.0 wrote `childa`/`childb` in `providers[].details.booted_from`; fixed in 0.4.1.)
+- Report-only error `provider_conflict` (warning).
+- Engine install/updates: refused in a frozen or transition session, allowed in a thaw session (see `VHDX_PROVIDER_DESIGN.md` section 10).

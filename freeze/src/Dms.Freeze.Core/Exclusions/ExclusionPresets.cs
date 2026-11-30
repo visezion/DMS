@@ -115,7 +115,7 @@ public sealed class ExclusionPlanner
     /// <summary>Exclusions the engine always needs: its own state, events, logs and secrets directories.</summary>
     public IReadOnlyList<ExclusionEntry> EngineRequired(EngineLayout layout) =>
         layout.PersistentDirectories
-            .Select(directory => new ExclusionEntry(ExclusionKind.File, _policy.NormalizeFile(directory).Text)
+            .Select(directory => new ExclusionEntry(ExclusionKind.File, _policy.ValidateEngineDefinedFile(directory, "engine").Path)
             {
                 Source = "engine",
                 EngineRequired = true,
@@ -160,7 +160,7 @@ public sealed class ExclusionPlanner
                 string source = $"preset:{preset}";
                 if (presetEntry.Kind == ExclusionKind.File)
                 {
-                    ExclusionEntry entry = _policy.ValidateFile(presetEntry.Path, source);
+                    ExclusionEntry entry = _policy.ValidateEngineDefinedFile(presetEntry.Path, source);
                     if (!_fileSystem.DirectoryExists(entry.Path) && !_fileSystem.FileExists(entry.Path))
                     {
                         if (!presetEntry.CreateIfMissing)

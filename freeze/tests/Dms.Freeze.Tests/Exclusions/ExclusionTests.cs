@@ -566,6 +566,35 @@ public class ExclusionPlannerTests : IDisposable
     }
 
     [Fact]
+    public void Engine_directories_and_built_in_presets_may_be_junctions_but_configured_paths_may_not()
+    {
+        // DMS Native Protection keeps the engine and agent state on the host volume behind junctions on exactly these directories
+        // (seen on the lab VM: configure failed with exclusion_denied before this). A configured path through a junction stays denied.
+        foreach (string directory in _layout.PersistentDirectories)
+        {
+            _fs.ReparsePoints.Add(directory);
+        }
+
+        _fs.ReparsePoints.Add(@"C:\ProgramData\DMS\Telemetry");
+        _fs.ReparsePoints.Add(@"C:\Users\Public\link");
+
+        ExclusionPlan plan = _planner.Plan(new ProtectionConfiguration(), domainJoined: false, _layout);
+        Assert.Equal(4, plan.Files.Count(f => f.EngineRequired));
+        Assert.Contains(plan.Files, f => f.Path == @"C:\ProgramData\DMS\Telemetry");
+
+        FreezeException denied = Assert.Throws<FreezeException>(() =>
+            _planner.Plan(new ProtectionConfiguration { FileExclusions = [@"C:\Users\Public\link\inner"] }, domainJoined: false, _layout));
+        Assert.Equal(ErrorCodes.ExclusionDenied, denied.Code);
+    }
+
+    [Fact]
+    public void An_engine_defined_path_still_obeys_the_deny_list()
+    {
+        FreezeException denied = Assert.Throws<FreezeException>(() => _policy.ValidateEngineDefinedFile(@"C:\Windows\System32", "engine"));
+        Assert.Equal(ErrorCodes.ExclusionDenied, denied.Code);
+    }
+
+    [Fact]
     public void Without_presets_in_the_configuration_the_defaults_apply()
     {
         ExclusionPlan plain = _planner.Plan(new ProtectionConfiguration(), domainJoined: false, _layout);

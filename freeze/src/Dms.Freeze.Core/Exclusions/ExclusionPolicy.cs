@@ -243,6 +243,23 @@ public sealed class ExclusionPolicy
         return new ExclusionEntry(ExclusionKind.File, path.Text) { Source = source };
     }
 
+    /// <summary>
+    /// Validates an exclusion the ENGINE defines (its own data directories, built-in presets), never one from a configuration. The deny-list
+    /// still applies, but the path may cross a junction: providers that keep engine state outside the protected disk (DMS Native Protection)
+    /// put junctions on exactly these directories, and the junction check exists to stop user-supplied paths from escaping the deny-list.
+    /// </summary>
+    public ExclusionEntry ValidateEngineDefinedFile(string? raw, string source)
+    {
+        NormalizedPath path = PathNormalizer.NormalizeFile(raw, _platform, fileSystem: null);
+        PolicyDecision decision = EvaluateFile(path);
+        if (!decision.Allowed)
+        {
+            throw Denied("File", path.Text, decision);
+        }
+
+        return new ExclusionEntry(ExclusionKind.File, path.Text) { Source = source };
+    }
+
     /// <summary>Normalises and validates a registry exclusion; throws <c>exclusion_denied</c> or <c>invalid_request</c>.</summary>
     public ExclusionEntry ValidateRegistry(string? raw, string source)
     {

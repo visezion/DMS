@@ -47,6 +47,12 @@ public sealed record ProviderBehavior
     /// </summary>
     public ProviderReason? ThawServedWhenReason { get; init; }
 
+    /// <summary>
+    /// The provider's layout is authoritative: when it is available (Windows is running from it) the engine uses it as the active provider for reporting and safety
+    /// whatever provider is configured, and a conflicting configured provider is reported and never acted on. The disk Windows runs from decides what is protected.
+    /// </summary>
+    public bool AuthoritativeWhenAvailable { get; init; }
+
     /// <summary>The behaviour of a provider with no special handling.</summary>
     public static ProviderBehavior Default { get; } = new();
 }
@@ -110,7 +116,7 @@ public static class ProviderCatalog
             ThawServedWhenReason = ProviderReason.DriverNotInstalled,
         }),
         new(Vhdx, "DMS Native Protection Provider", ProviderStability.Experimental, AutoOrder: null, Optional: false,
-            new ProviderBehavior { AdvisoryInPreflight = true }),
+            new ProviderBehavior { AdvisoryInPreflight = true, AuthoritativeWhenAvailable = true }),
         new(Recovery, "DMS Recovery Provider", ProviderStability.Experimental, AutoOrder: null, Optional: false,
             new ProviderBehavior { AdvisoryInPreflight = true }),
     ];

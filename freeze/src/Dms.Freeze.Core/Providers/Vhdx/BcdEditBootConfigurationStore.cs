@@ -178,7 +178,17 @@ public sealed class BcdEditBootConfigurationStore : IBootConfigurationStore
         ProcessResult current = await RunAsync(["/enum", "{current}", "/v"], cancellationToken).ConfigureAwait(false);
         if (current.Succeeded)
         {
-            currentId = BcdEditParser.ParseEntries(current.StandardOutput).FirstOrDefault()?.Id;
+            BootEntry? running = BcdEditParser.ParseEntries(current.StandardOutput).FirstOrDefault();
+            currentId = running?.Id;
+
+            // bcdedit may print the alias ({current}) as the identifier even with /v: then the entry is found by what it says (description, devices, path).
+            if (running is not null && (!BcdIds.IsGuid(currentId) || entries.All(e => !BcdIds.Equal(e.Id, currentId))))
+            {
+                currentId = entries.FirstOrDefault(e => e.Kind == BootEntryKind.OsLoader
+                    && string.Equals(e.Description, running.Description, StringComparison.Ordinal)
+                    && string.Equals(e.OsDevice, running.OsDevice, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(e.Path, running.Path, StringComparison.OrdinalIgnoreCase))?.Id;
+            }
         }
 
         return new BootStoreSnapshot(entries, BcdEditParser.ParseManager(entries), currentId);

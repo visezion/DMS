@@ -75,10 +75,10 @@ public sealed class VhdxRig
     {
         World.AddBaseDisk(World.Version(1));
         World.CreateDifferencing(World.P("child-a.vhdx"), World.Version(1));
-        OriginalEntry = World.Bcd.AddLoader("Windows 11", @"vhd=[E:]\DMSNative\base\base-v1.vhdx");
-        string frozen = World.Bcd.AddLoader("DMS frozen", @"vhd=[E:]\DMSNative\child-a.vhdx");
-        string thaw = World.Bcd.AddLoader("DMS thaw", @"vhd=[E:]\DMSNative\base\base-v1.vhdx");
-        string transition = World.Bcd.AddLoader("DMS transition", @"vhd=[E:]\DMSNative\base\base-v1.vhdx");
+        OriginalEntry = World.Bcd.AddLoader("Windows 11", "partition=C:"); // the service OS loader: a physical partition
+        string frozen = World.Bcd.AddLoader("DMS Native Protection (frozen)", @"vhd=[E:]\DMSNative\child-a.vhdx");
+        string thaw = World.Bcd.AddLoader("DMS Native Protection (thaw)", @"vhd=[E:]\DMSNative\base\base-v1.vhdx");
+        string transition = World.Bcd.AddLoader("DMS Native Protection (transition)", @"vhd=[E:]\DMSNative\base\base-v1.vhdx");
         World.Bcd.DefaultId = frozen;
         var control = new VhdxControl
         {
@@ -290,14 +290,14 @@ public sealed class VhdxProviderTests
         VhdxControl control = rig.Control();
         Assert.Equal(VhdxPhase.ThawPending, control.Phase);
         Assert.Equal("thawed", control.Mode);
-        Assert.Equal(rig.World.Version(1), rig.World.ParentOf(rig.World.P("thaw.vhdx")));
+        Assert.Equal(rig.World.Version(1), rig.World.ParentOf(rig.World.Version(2)));
         ProviderState before = await rig.ReadAsync();
         Assert.True(before.FilterCurrent);
         Assert.False(before.FilterNext); // the next session is thawed: a restart is required
         Assert.True(Core.Providers.ProviderStateAnalysis.RestartRequired(before));
 
         await rig.BootAsync();
-        Assert.Equal("thaw.vhdx", rig.RunningName);
+        Assert.Equal("v2.vhdx", rig.RunningName);
         Assert.Equal(VhdxPhase.Thawed, rig.Control().Phase);
         ProviderState thawed = await rig.ReadAsync();
         Assert.False(thawed.FilterCurrent);
@@ -320,7 +320,7 @@ public sealed class VhdxProviderTests
         // The engine counts the restarts down and repeats the request with the new count; the thaw child stays.
         Assert.True((await rig.ConfigureAsync(VhdxRig.ThawRequest(restarts: 1))).Success);
         await rig.BootAsync();
-        Assert.Equal("thaw.vhdx", rig.RunningName);
+        Assert.Equal("v2.vhdx", rig.RunningName);
         Assert.Contains("installed-app", rig.VisibleNow());
         Assert.Equal(1, rig.Control().ThawRestarts);
         Assert.Equal(0, rig.World.RunningTouches);
@@ -348,12 +348,12 @@ public sealed class VhdxProviderTests
         Assert.True((await rig.ConfigureAsync(VhdxRig.FrozenRequest())).Success);
         VhdxControl control = rig.Control();
         Assert.Equal(VhdxPhase.Idle, control.Phase);
-        Assert.True(control.DeleteThaw);
+        Assert.NotNull(control.ThawVersion); // names the file deleted at the next frozen start
         BootStoreSnapshot bcd = await rig.World.Bcd.ReadAsync(CancellationToken.None);
         Assert.Equal(control.EntryFrozen, bcd.Manager.DefaultId);
 
         await rig.BootAsync();
-        Assert.False(rig.World.Exists(rig.World.P("thaw.vhdx")));
+        Assert.False(rig.World.Exists(rig.World.Version(2)));
         Assert.Equal(0, rig.World.RunningTouches);
     }
 
@@ -388,7 +388,7 @@ public sealed class VhdxProviderTests
         VhdxControl done = rig.Control();
         Assert.Equal(2, done.CurrentVersion);
         Assert.Equal(VhdxPhase.Idle, done.Phase);
-        Assert.False(rig.World.Exists(rig.World.P("thaw.vhdx")));
+        Assert.Equal(0, rig.World.ChainMoves); // promotion is a control change only
         Assert.True(rig.World.Exists(rig.World.Version(2)));
         Assert.Equal(rig.World.Version(2), rig.World.ParentOf(rig.World.P("child-a.vhdx")));
         Assert.Equal(rig.World.Version(1), rig.World.ParentOf(rig.World.Version(2)));
@@ -445,7 +445,8 @@ public sealed class VhdxProviderTests
             VhdxControl control = rig.Control();
             Assert.Equal(VhdxPhase.Idle, control.Phase);
             Assert.Equal(2, control.CurrentVersion);
-            Assert.False(rig.World.Exists(rig.World.P("thaw.vhdx")), $"crash {crash}");
+            Assert.True(rig.World.Exists(rig.World.Version(2)), $"crash {crash}: the promoted version exists");
+            Assert.Equal(0, rig.World.ChainMoves);
             Assert.Equal(0, rig.World.RunningTouches);
         }
     }
@@ -457,7 +458,7 @@ public sealed class VhdxProviderTests
         for (int i = 0; i < 8; i++)
         {
             reason = await rig.BootAsync();
-            if (rig.RunningName == "thaw.vhdx")
+            if (rig.RunningName == "v2.vhdx")
             {
                 // the engine's desired mode is frozen: it repeats the request (drift correction); the restart is then done by the user or the engine
                 await rig.ConfigureAsync(VhdxRig.FrozenRequest());
@@ -550,7 +551,7 @@ public sealed class VhdxProviderTests
         BootStoreSnapshot bcd = await rig.World.Bcd.ReadAsync(CancellationToken.None);
         Assert.Equal(control.EntryThaw, bcd.Manager.DefaultId);
         await rig.BootAsync();
-        Assert.Equal("thaw.vhdx", rig.RunningName);
+        Assert.Equal("v2.vhdx", rig.RunningName);
         Assert.Contains("maintenance-change", rig.VisibleNow());
     }
 
@@ -570,7 +571,7 @@ public sealed class VhdxProviderTests
         await rig.BootAsync();
         Assert.Equal("child-a.vhdx", rig.RunningName);
         Assert.DoesNotContain("maintenance-change", rig.VisibleNow());
-        Assert.False(rig.World.Exists(rig.World.P("thaw.vhdx")));
+        Assert.False(rig.World.Exists(rig.World.Version(2)));
         Assert.Equal(0, rig.World.RunningTouches);
     }
 
@@ -818,7 +819,7 @@ public sealed class VhdxProviderTests
         ProviderOpResult result = await rig.ConfigureAsync(VhdxRig.ThawRequest());
         Assert.False(result.Success);
         Assert.Equal("host_space", result.Details!["reason"]);
-        Assert.False(rig.World.Exists(rig.World.P("thaw.vhdx")));
+        Assert.False(rig.World.Exists(rig.World.Version(2)));
     }
 
     // ------------------------------------------------------------------ readiness
@@ -949,7 +950,7 @@ public sealed class VhdxProviderTests
     // ------------------------------------------------------------------ baseline session and control
 
     [Fact]
-    public async Task Booted_from_the_baseline_control_is_initialised_arming_is_refused_and_preparing_works()
+    public async Task Booted_from_the_baseline_the_provider_only_reports_it_writes_no_control_and_touches_no_bcd()
     {
         var rig = new VhdxRig(provisioned: false);
         rig.World.AddBaseDisk(rig.World.Version(1));
@@ -957,28 +958,135 @@ public sealed class VhdxProviderTests
         rig.World.Boot();
         rig.Registry.Set(VhdxOptions.RegistryKey, VhdxOptions.ExpandOnMountValue, 0);
         rig.NewService();
+        int ops = rig.World.Ops;
 
         await rig.Provider.OnEngineStartAsync(CancellationToken.None);
-        VhdxControl control = rig.Control();
-        Assert.Equal("base-v1.vhdx", control.Current!.File);
+        Assert.Equal(VhdxControlStatus.Empty, new VhdxControlStore(rig.World, rig.Paths).Load().Status); // control is the provisioning's, never created from the baseline
 
         ProviderOpResult freeze = await rig.ConfigureAsync(VhdxRig.FrozenRequest());
         Assert.False(freeze.Success);
         Assert.Equal("baseline_booted_directly", freeze.Details!["reason"]);
-        Assert.Equal(0, rig.World.RunningTouches);
-
         ProviderOpResult thaw = await rig.ConfigureAsync(VhdxRig.ThawRequest());
-        Assert.True(thaw.Success, thaw.Message);
-        VhdxControl prepared = rig.Control();
-        Assert.NotNull(prepared.EntryFrozen);
-        Assert.NotNull(prepared.EntryThaw);
-        Assert.NotNull(prepared.EntryTransition);
-        Assert.Equal(4, rig.Registry.GetDword(VhdxOptions.RegistryKey, VhdxOptions.ExpandOnMountValue));
+        Assert.True(thaw.Success, thaw.Message); // nothing to do: nothing is protected
+
+        Assert.Null(await rig.Provider.MaintainAsync(CancellationToken.None));
+        await rig.Provider.Manager.BootstrapStateLinksAsync(CancellationToken.None);
+
+        Assert.Equal(ops, rig.World.Ops); // no file, disk or BCD write at all
+        Assert.Equal(VhdxControlStatus.Empty, new VhdxControlStore(rig.World, rig.Paths).Load().Status);
+        Assert.Equal(0, rig.Registry.GetDword(VhdxOptions.RegistryKey, VhdxOptions.ExpandOnMountValue)); // the registry is not changed either
 
         ProviderState state = await rig.ReadAsync();
         Assert.False(state.FilterCurrent);
         Assert.Contains(state.Problems, p => p.Code == ErrorCodes.BaselineIntegrityFailed && p.Critical);
         Assert.Equal("base", state.Boot!.BootedFrom);
+    }
+
+    [Fact]
+    public async Task A_control_record_that_exists_is_not_written_while_the_baseline_is_booted_directly()
+    {
+        var rig = new VhdxRig(); // provisioned: control says frozen
+        VhdxControl before = rig.Control();
+        rig.World.Bcd.DefaultId = rig.World.Bcd.AddLoader("base direct", @"vhd=[E:]\DMSNative\base\base-v1.vhdx");
+        rig.World.Boot();
+        rig.NewService();
+        int ops = rig.World.Ops;
+
+        await rig.Provider.OnEngineStartAsync(CancellationToken.None);
+        rig.Clock.Advance(TimeSpan.FromMinutes(10));
+        await rig.Provider.MaintainAsync(CancellationToken.None);
+        await rig.ConfigureAsync(VhdxRig.ThawRequest());
+
+        Assert.Equal(ops, rig.World.Ops);
+        VhdxControl after = rig.Control();
+        Assert.Equal(before.Mode, after.Mode);
+        Assert.Equal(before.UpdatedAt, after.UpdatedAt);
+        Assert.Equal(before.EntryFrozen, (await rig.World.Bcd.ReadAsync(CancellationToken.None)).Find(before.EntryFrozen!)!.Id); // the BCD still has its entries
+    }
+
+    // ------------------------------------------------------------------ the entries already exist (lab 0.4.2, B)
+
+    [Fact]
+    public async Task In_the_vhdx_os_with_existing_entries_set_mode_frozen_needs_no_loader_to_copy()
+    {
+        var rig = new VhdxRig();
+        await rig.BootAsync();
+        // Inside the VHDX OS {current} is the DMS frozen entry and the service OS entry is a partition loader with an upper-case path.
+        string serviceOs = rig.World.Bcd.AddLoader("Windows 11 (service OS)", "partition=E:", path: @"\WINDOWS\system32\winload.efi");
+        VhdxControl control = rig.Control();
+        control.EntryOriginal = null; // an older record without the original entry
+        rig.SaveControl(control);
+        rig.World.Bcd.CurrentId = control.EntryFrozen;
+        int copies = rig.World.Bcd.Calls.Count(c => c.StartsWith("copy", StringComparison.Ordinal));
+
+        ProviderOpResult result = await rig.ConfigureAsync(VhdxRig.FrozenRequest());
+
+        Assert.True(result.Success, result.Message);
+        Assert.Equal(copies, rig.World.Bcd.Calls.Count(c => c.StartsWith("copy", StringComparison.Ordinal)));
+        Assert.NotNull(serviceOs);
+    }
+
+    [Fact]
+    public async Task A_control_without_entry_ids_adopts_the_existing_dms_entries_by_description_and_copies_nothing()
+    {
+        var rig = new VhdxRig();
+        await rig.BootAsync();
+        VhdxControl control = rig.Control();
+        string[] ids = [control.EntryFrozen!, control.EntryThaw!, control.EntryTransition!];
+        control.EntryFrozen = null;
+        control.EntryThaw = null;
+        control.EntryTransition = null;
+        control.EntryOriginal = null;
+        rig.SaveControl(control);
+        int copies = rig.World.Bcd.Calls.Count(c => c.StartsWith("copy", StringComparison.Ordinal));
+
+        ProviderOpResult result = await rig.ConfigureAsync(VhdxRig.FrozenRequest());
+
+        Assert.True(result.Success, result.Message);
+        VhdxControl adopted = rig.Control();
+        Assert.Equal(ids[0], adopted.EntryFrozen);
+        Assert.Equal(ids[1], adopted.EntryThaw);
+        Assert.Equal(ids[2], adopted.EntryTransition);
+        Assert.Equal(copies, rig.World.Bcd.Calls.Count(c => c.StartsWith("copy", StringComparison.Ordinal)));
+        BootStoreSnapshot bcd = await rig.World.Bcd.ReadAsync(CancellationToken.None);
+        Assert.Equal(4, bcd.OsLoaders.Count()); // service OS + the three, no duplicates
+    }
+
+    [Fact]
+    public async Task Missing_entries_are_copied_from_the_service_OS_loader_even_when_the_running_entry_is_a_dms_entry()
+    {
+        var rig = new VhdxRig();
+        await rig.BootAsync();
+        VhdxControl control = rig.Control();
+        await rig.World.Bcd.DeleteEntryAsync(control.EntryThaw!, CancellationToken.None);
+        await rig.World.Bcd.DeleteEntryAsync(control.EntryTransition!, CancellationToken.None);
+        rig.World.Bcd.CurrentId = control.EntryFrozen; // the running entry is a DMS entry: it must not be the copy source
+        control.EntryOriginal = null;
+        rig.SaveControl(control);
+
+        ProviderOpResult result = await rig.ConfigureAsync(VhdxRig.FrozenRequest());
+
+        Assert.True(result.Success, result.Message);
+        VhdxControl after = rig.Control();
+        BootStoreSnapshot bcd = await rig.World.Bcd.ReadAsync(CancellationToken.None);
+        Assert.NotNull(bcd.Find(after.EntryThaw!));
+        Assert.Equal(rig.OriginalEntry, after.EntryOriginal);
+    }
+
+    [Fact]
+    public async Task A_repaired_tamper_is_reported_as_a_warning_that_says_repaired_at_and_the_entries_are_consistent()
+    {
+        var rig = new VhdxRig();
+        await rig.BootAsync();
+        await rig.World.Bcd.SetDefaultAsync(rig.OriginalEntry, CancellationToken.None);
+        rig.Clock.Advance(TimeSpan.FromMinutes(5));
+        await rig.Provider.MaintainAsync(CancellationToken.None);
+
+        ProviderState state = await rig.ReadAsync();
+        ProviderProblem problem = Assert.Single(state.Problems, p => p.Code == ErrorCodes.BootConfigurationTampered);
+        Assert.False(problem.Critical);
+        Assert.Contains("repaired at", problem.Message);
+        Assert.True(state.Boot!.BootEntries.Consistent);
     }
 
     [Fact]

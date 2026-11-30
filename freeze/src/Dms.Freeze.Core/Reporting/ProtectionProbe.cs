@@ -95,7 +95,8 @@ public sealed class ProtectionProbe
             {
                 ProviderCapability capability = await provider.DetectAsync(budget.Token).ConfigureAwait(false);
                 capabilities.Add(capability);
-                if (active is null && capability.Available && ProviderCatalog.AutoOrderOf(provider.Id) is not null)
+                bool authoritative = capability.Available && ProviderCatalog.BehaviorFor(provider.Id).AuthoritativeWhenAvailable;
+                if (authoritative || (active is null && capability.Available && ProviderCatalog.AutoOrderOf(provider.Id) is not null))
                 {
                     active = provider;
                     activeCapability = capability;

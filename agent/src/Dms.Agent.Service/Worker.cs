@@ -52,6 +52,21 @@ public sealed class Worker(
             logger.LogError(ex, "Startup restore manifest apply failed");
         }
 
+        // The first check-in collects inventory and telemetry for minutes; the dashboard must not show the session from before the restart meanwhile.
+        try
+        {
+            using var startupBudget = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            startupBudget.CancelAfter(TimeSpan.FromSeconds(90));
+            if (await apiClient.SendStartupProtectionReportAsync(startupBudget.Token))
+            {
+                logger.LogInformation("Startup protection report sent.");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "The startup protection report was not sent; the first check-in carries it.");
+        }
+
         int consecutiveFailureCount = 0;
         while (!stoppingToken.IsCancellationRequested)
         {

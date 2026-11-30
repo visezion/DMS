@@ -162,6 +162,56 @@ public sealed class ApiClient : IDeviceJobApi
         return responsePayload ?? new CheckinResponseDto();
     }
 
+    /// <summary>
+    /// A lightweight report sent right after the service starts, BEFORE the first check-in (whose inventory and telemetry take minutes the first time): only the
+    /// identity and the protection report go to <c>device/heartbeat</c>, so the dashboard shows the session the device is in now (not the one before the restart).
+    /// Best effort and never throws: a device that is not enrolled yet, a missing report or a server error just skip it; the normal check-in follows.
+    /// Returns true when the server accepted it.
+    /// </summary>
+    public async Task<bool> SendStartupProtectionReportAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            string? deviceId = CurrentDeviceId;
+            if (deviceId is null || _protection is null)
+            {
+                return false;
+            }
+
+            JsonElement? protection = await CollectProtectionReportAsync(cancellationToken);
+            if (protection is null)
+            {
+                return false;
+            }
+
+            var payload = new Dictionary<string, object?>
+            {
+                ["device_id"] = deviceId,
+                ["agent_version"] = ResolveAgentVersion(),
+                ["agent_build"] = ResolveAgentBuild(),
+                ["hostname"] = Environment.MachineName,
+                ["protection"] = protection.Value,
+            };
+            using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/heartbeat", deviceId, payload, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return false;
+            }
+
+            CheckinResponseDto? body = await response.Content.ReadFromJsonAsync<CheckinResponseDto>(cancellationToken: cancellationToken);
+            await ForwardProtectionAckAsync(body?.ProtectionAck, cancellationToken);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return false; // never break the start of the agent over this
+        }
+    }
+
     private async Task<JsonElement?> CollectProtectionReportAsync(CancellationToken cancellationToken)
     {
         if (_protection is null)

@@ -101,3 +101,13 @@ Weaknesses
 ## Unverified items this ADR depends on
 
 See FEASIBILITY_INVESTIGATION.md section 8. Most important: edition matrix for native boot on Pro (community only), HVCI on VHD boot, feature-update behaviour, performance data, Windows EULA on VHD boot, WinPE redistribution terms, Deep Freeze's current BitLocker/Secure Boot behaviour.
+
+## Related documents (security, risk, delivery)
+
+- `THREAT_MODEL.md`: STRIDE threat model of the `vhdx` architecture.
+- `RISK_ASSESSMENT.md`: risk register.
+- `ROADMAP.md`: phases and exit gates to production.
+- `DEPLOYMENT_AND_MIGRATION.md`: deployment, migration, rollback, runbooks.
+- `SECURITY_AND_LICENSING_ASSESSMENT.md`: reliance, Secure Boot/HVCI, licensing questions.
+- `DEEP_FREEZE_COMPARISON.md`: feature comparison.
+- `PRODUCTION_READINESS_REPORT.md`: current status and open gates (verdict: EXPERIMENTAL).

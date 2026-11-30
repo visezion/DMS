@@ -58,7 +58,10 @@ public static class ErrorCodes
     /// </summary>
     public const string DriverUpdatePending = "driver_update_pending";
 
-    /// <summary>Report-only (warning or critical by threshold, vhdx provider): the host volume of the DMSNative layout is low on free space.</summary>
+    /// <summary>Report-only (warning): the configured provider conflicts with the DMS layout Windows is running from (vhdx is authoritative); the configured provider is not acted on.</summary>
+    public const string ProviderConflict = "provider_conflict";
+
+    /// <summary>Report-only (warning or critical, vhdx provider): the host volume of the DMSNative layout is low on free space.</summary>
     public const string HostVolumeLowSpace = "host_volume_low_space";
 
     /// <summary>Report-only (vhdx provider): the boot entries were changed outside the engine (critical when they could not be restored, warning once restored).</summary>
@@ -81,7 +84,7 @@ public static class ErrorCodes
         RestartRequired, OverlayCritical, OverlayExhausted, VerificationFailed, Timeout, Unauthorized,
         RecoveryCodeInvalid, RecoveryLockedOut, ArtifactHashMismatch, DownloadFailed, InstallFailed,
         InternalError, StateNotDurable, DriverFilterWithoutDriver, LayoutMoved, StateSpaceUnavailable, DriverUpdatePending,
-        HostVolumeLowSpace, BootConfigurationTampered, BaselineIntegrityFailed, ChildRotationFailed, NativeBootNotActive,
+        ProviderConflict, HostVolumeLowSpace, BootConfigurationTampered, BaselineIntegrityFailed, ChildRotationFailed, NativeBootNotActive,
     ];
 
     public static bool IsKnown(string? code) => code is not null && All.Contains(code);

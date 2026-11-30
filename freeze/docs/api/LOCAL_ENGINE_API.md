@@ -435,6 +435,7 @@ Certificate-free: Windows boots natively from a differencing child of a baseline
 - Readiness refusals (`provider_unavailable` / `state_conflict`, `details.reason` = the failed check): `native_boot_not_active`, `edition`, `expand_on_mount`, `host_space`, `hibernation`, `bitlocker_host`, `state_durable`, `boot_entries`; `baseline_booted_directly`, `refreeze_in_progress`, `control_corrupt`, `layout_not_prepared`.
 - No exclusions (`file_exclusions` / `registry_exclusions` are refused), no overlay type/size, no commit, no servicing mode. Engine and agent state live on the host volume behind junctions; `status` reports them as durable.
 - `status.boot` (additive object) describes the session, the next boot, the baseline chain, boot entries, integrity and readiness; report errors `host_volume_low_space`, `boot_configuration_tampered`, `baseline_integrity_failed`, `child_rotation_failed`, `native_boot_not_active`.
+- The DMS layout is authoritative (0.4.1): while Windows runs from a DMS child the `vhdx` provider is active whatever `provider` is configured (an unconfigured device reports `protected`); a conflicting configured provider is the report warning `provider_conflict` and is not acted on. An engine install is refused in a frozen/transition session and allowed in a thaw session.
 - Provider hook `MaintainAsync` (tamper repair, integrity, exhaustion) runs after engine start and in the verification loop; a restart it needs is recorded as an immediate pending restart.
 
 ### 7.4 First-enable side effects (amendment C-8)

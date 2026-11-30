@@ -12,7 +12,7 @@ on the host volume, `VirtualDiskExpandOnMount = 4` required. Contract of the rep
 <host volume>\DMSNative\
     base\base-v1.vhdx, v2.vhdx, ...   baseline versions: a CHAIN (v2 is a child of v1 ...). Never booted read-write in production.
     child-a.vhdx, child-b.vhdx        frozen children of the current version (one runs, the other is the prepared next one)
-    thaw.vhdx                         T, the thaw child (persistent while thawed)
+    base\v<N+1>.vhdx                  T, the thaw child, created DIRECTLY at its final path next to its parent (persistent while thawed); never moved
     transition.vhdx                   R, the refreeze helper (disposable)
     control.a.json / control.b.json   control: two alternating slots, header line (format, sequence, length, SHA-256) + JSON payload
     persist\freeze\..., persist\agent\...   engine and agent state (junction targets), never inside the chain
@@ -60,7 +60,7 @@ low in a frozen session); the engine records an immediate restart intent that go
 
 **Frozen session start (FIRST thing, `OnEngineStartAsync`).** If the frozen entry already points at an existing, correctly parented OTHER child: nothing
 (service restart). Otherwise delete the other child, `CreateDifferencing(other, current version)`, verify it exists, write control (`frozen_child = other`),
-point the frozen entry at it, make sure the default is the frozen entry. Stale `thaw.vhdx` (after discard) and `transition.vhdx` are deleted in an idle frozen session.
+point the frozen entry at it, make sure the default is the frozen entry. The abandoned thaw file (`thaw_version` still set while the phase is `idle`: cancel or discard) and `transition.vhdx` are deleted in an idle frozen session.
 
 **Thaw.** From a frozen child: readiness (native boot, edition, host space), ensure the three entries, create T as a child of the current version (allowed: the
 version is open read-only), control `mode=thawed, phase=thaw_pending`, point the thaw entry at T, default = thaw entry. T that was requested before but never
@@ -69,8 +69,8 @@ booted is reused. At T's first start `thaw_pending` becomes `thawed`.
 **Refreeze step 1 (in T).** Prepare the baseline (ExpandOnMount = 4, state junctions, entries - they travel into the new version), readiness, create R (child
 of the current version), control `phase=refreeze_pending`, transition entry -> R, default = transition entry.
 
-**Refreeze step 2 (at start in R; retried by the upkeep until it succeeds).** (a) write `promoting_to = max(version)+1` to control; move `thaw.vhdx` to
-`base\v<N+1>.vhdx` (T is closed); record identifier, length, last write; control `current_version = N+1, promoting_to = null` in ONE write. (b) delete
+**Refreeze step 2 (at start in R; retried by the upkeep until it succeeds).** (a) PROMOTION IS A CONTROL CHANGE ONLY (0.4.2): T was created at
+`base\v<N+1>.vhdx` (its number is `thaw_version` in control) and is never moved; record identifier, length, last write; control `current_version = N+1, thaw_version = null` in ONE write. (b) delete
 child-b, create child-a with the new version as parent. (c) control `phase=idle, frozen_child=a`, prune versions; converge the BCD (frozen entry -> child-a, default = frozen).
 Then `MaintainAsync` asks for the restart into the new frozen child; R is deleted at that start.
 
@@ -135,15 +135,15 @@ change survives, the final state is frozen on a child of the promoted version, n
 ### 5.4 Refreeze step 2 (in R)
 | Loss after | Next boot (always R: default = transition entry until the end) |
 |---|---|
-| `promoting_to` written | R: step 2 resumes with the same number |
-| T moved to `v<N+1>` | R: T is gone but `promoting_to` is set and the file exists: seal, add version, continue |
+| (nothing to resume before the control write) | R: step 2 re-runs from `thaw_version` |
+| control `current_version = N+1, thaw_version = null` (one write) | R: nothing to promote; child creation continues |
 | control `current_version = N+1` | R: nothing to promote; child creation continues |
 | child-b deleted / child-a created | R: both are recreated (parent = the new version) |
 | control `phase=idle` | R (default not yet changed): converge sets the frozen entry and default; the upkeep asks for the restart |
 | frozen entry -> child-a | R: converge sets the default |
 | default = frozen entry | boots the new frozen child; R deleted at its start |
 
-The thaw is never lost: before the move it is in `thaw.vhdx`, after it in `v<N+1>.vhdx`, and the number is persisted before the move.
+The thaw is never lost: it is in `base\v<N+1>.vhdx` from the moment it is created until the end, and the number is persisted with control the move.
 A failure of a step (no space, disk service error) is recorded in control (`last_rotation_error`), reported as `child_rotation_failed`, and retried by the upkeep.
 
 ### 5.5 Discard, rollback
@@ -175,7 +175,64 @@ readiness first. `OnEngineStartAsync` = rotation / step 2. `MaintainAsync` (new,
 3. VirtDisk `CreateVirtualDisk` v2 with `ParentPath` (and with `explicitParentType`) while the parent chain is open read-only; if it fails, the diskpart fallback is used and `create_method` says so. Partial child file left by a failed VirtDisk call (the fallback would then see "exists").
 4. `Get-Disk | ? IsBoot` Location for the running child/thaw/transition disk, `Get-Volume` GUID path with `Test-Path ...\DMSNative`, the drive letter inside the VHDX OS.
 5. Junction creation with a `\\?\Volume{guid}\DMSNative\persist\...` target (`mklink /J`), `IsJunction` target text normalisation (tail match), and the service bootstrap in a thawed/base session.
-6. T promotion by `File.Move` from `\DMSNative\thaw.vhdx` to `\DMSNative\base\v2.vhdx` and creation of a child of it in R; boot of the chain v1 <- v2 <- child; parent timestamp/identifier acceptance after the move.
+6. T created at `\DMSNative\base\v2.vhdx` (no move) and creation of a child of it in R; boot of the chain v1 <- v2 <- child; parent timestamp/identifier acceptance after the move.
 7. `GetVirtualDiskInformation` identifier/parent location decoding on a real disk (also while the disk is in the running chain).
 8. Timings: rotation (about 2 s), refreeze total, boot with chain depth 3-8; consolidation decision.
 9. Windows servicing that touches the BCD or the boot stack while thawed; the 3 minute tamper upkeep against a real `bcdedit` run time.
+
+## 9. The layout is authoritative (0.4.1, lab finding)
+
+While Windows runs from a DMS frozen child or R, the device IS frozen at the disk level, whatever the engine configuration says (the lab device was never configured, and its first
+configure failed, yet every write was discarded at the restart). Therefore:
+
+- `ProviderBehavior.AuthoritativeWhenAvailable` (catalog: `vhdx`). When the provider is available (Windows runs from a VHDX in `\DMSNative`), `ProviderSelector` returns it as the active
+  provider for every operation and for the report, whether the configured preference is `auto`, `uwf`, `native` or `vhdx`. The agent's read-only probe applies the same rule.
+- Effective state, `volumes[C:]`, `overlay`, `restart_required` and the `boot` object come from the vhdx readback: frozen child and transition = protected (`protected_current` true), thaw = unprotected,
+  baseline booted directly = unprotected plus the critical finding `baseline_integrity_failed`. An unconfigured device therefore reports `protected`, `active_provider = "vhdx"`, `requested_mode = null`.
+- A configured provider that conflicts (`uwf`, `native`) is not acted on (uwf and native never run under the layout; the engine's mode changes go to vhdx) and is reported as the warning
+  `provider_conflict` ("fix the configuration").
+- Agent guards (`SystemVolumeChangesDiscarded` from `volumes[C:].protected_current`) are therefore correct without any configuration.
+
+## 10. Engine and software updates under vhdx
+
+- **Frozen or transition session: refused.** An install of the engine (or of any software) would be discarded at the restart. The agent's `protection_engine_install` job refuses with `state_conflict`
+  ("thaw the device (protection_set_mode thawed with a restart), install, then freeze it again"); the message now says that, with the vhdx provider, an installation made in the thawed session becomes
+  part of the next baseline at refreeze.
+- **Thaw session: allowed.** The install lands in T and is promoted to the next baseline version by the two step refreeze; the engine upgrade restarts the service, the control record and BCD are untouched.
+- Because the engine's data lives on the host volume behind junctions, an engine upgrade keeps its state; the engine binaries themselves live in the baseline and are versioned with it (rollback to an older
+  version also rolls the engine back).
+
+## 11. Exclusions with a provider that has none
+
+`SupportsExclusions = false` providers (native, vhdx) still go through the exclusion planner: it validates the configured paths (deny-list, strict junction rules), creates the engine's directories and
+refuses explicit exclusions on a protected volume (they cannot be honoured). Engine-required entries and the built-in presets are engine-defined and skip only the user-path junction check
+(`ExclusionPolicy.ValidateEngineDefinedFile`), because the vhdx provider turns `C:\ProgramData\DMS\Freeze\*` and `Agent\state` into junctions on purpose. A preset directory that the provider keeps
+durable (`CanPersistEngineData`: a junction into the host volume) is not reported as volatile. Decision: keep building the entries (needed for the validation and the directories); they are never a reason to refuse.
+
+## 12. A VHDX that is part of a chain is never moved or renamed (0.4.2, lab finding)
+
+0.4.0/0.4.1 created the thaw child as `\DMSNative\thaw.vhdx` and MOVED it to `base\v2.vhdx` at promotion. Windows then did not boot the new frozen child (it stayed at 4 MB and the VM looped at
+the boot menu), although attaching the chain from the service OS worked: the boot path resolves a child's parent through the RELATIVE parent locator written at creation (`\DMSNative\thaw.vhdx` ->
+`.\base\base-v1.vhdx`), which is wrong after the file moved; a running OS finds it through the absolute volume path. A fresh two-level chain created without any move (`base\exp-mid.vhdx`, `\DMSNative\exp-leaf.vhdx`) boots.
+
+Rules (code and tests):
+- The thaw child is created directly at its final path `base\v<N+1>.vhdx`, in the same folder as its parent (`ThawVersion` in control; the thaw entry's `device`/`osdevice` are set to that path at thaw time).
+- Promotion at refreeze only adds the version to control (identifier, length, last write sealed) and clears `thaw_version`. No file operation.
+- Discard or a cancelled thaw: `thaw_version` stays while the phase is `idle`; the file is deleted at the next frozen start (a leaf is deleted, never renamed).
+- Rollback creates new children (never renames), retention and pruning delete leaves of abandoned branches, consolidation (TODO) must write a NEW base file and create new children of it.
+- The provisioning moves the base into the layout only while it has no children and no parent (preconditions refuse otherwise).
+- The fake world fails any move or rename of a disk that has a parent or a child and counts the attempts (`ChainMoves`, asserted 0 in the life-cycle tests).
+- While thawed the running disk is `base\v<N+1>.vhdx`; the slot is `thaw` because the control record names that version (a `base\*.vhdx` that is not `thaw_version` is a baseline booted directly).
+
+## 13. Who owns control, and the baseline booted directly (0.4.3, lab finding)
+
+- **Control belongs to the provisioning.** `dmsfreeze vhdx provision` writes it fresh (mode frozen, phase idle, version 1 = the sealed base, the entry ids it created or adopted) as the last step before the default
+  is set; the engine only maintains it afterwards (thaw, refreeze, rotation, rollback). Provisioning never accepts a record that does not match its own entry ids and base: a mismatch is saved as
+  `control.prev.json` and replaced; a record with history (more than version 1) stops the run.
+- **A baseline booted directly is only reported.** `ObserveAsync` marks the slot `base`; start, upkeep, `set_mode` and the state-link bootstrap do nothing there (no control, no BCD, no registry, no files);
+  `set_mode frozen` is refused with `baseline_booted_directly`, `set_mode thawed` is a no-op success. The report shows `boot.booted_from = base`, unprotected, plus the critical finding `baseline_integrity_failed`.
+  The engine may be installed into the baseline in this state (the provisioning stage); nothing it does changes the layout.
+- **Entries.** `EnsureEntries`: ids that control names and the store has are untouched; a role without a valid id is adopted from an existing entry whose description is
+  `DMS Native Protection (frozen|thaw|transition)`; only a role with neither is copied, from `BootEntryLocator.ResolveLoaderSource` (explicit, remembered, `{current}`, default, the single physical Windows
+  loader that is not a DMS entry; case-insensitive path; works inside the VHDX OS where `{current}` is a DMS entry and the service OS entry has `osdevice=partition=E:`).
+- **Tamper note.** The repaired-tamper problem is a warning ("repaired at <time>"), kept 24 h; it is critical only while the BCD differs from control or a repair failed.

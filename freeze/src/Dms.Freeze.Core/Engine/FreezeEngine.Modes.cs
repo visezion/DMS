@@ -999,6 +999,7 @@ public sealed partial class FreezeEngine
             .ToList();
         var volatilePresets = plan.Files
             .Where(f => protectedDrives.Contains(f.Path[..2]) && f.Source.StartsWith("preset:", StringComparison.Ordinal))
+            .Where(f => !provider.CanPersistEngineData(f.Path)) // a preset directory the provider keeps durable (vhdx: junction into the host volume) is not volatile
             .Select(f => f.Path)
             .ToList();
         if (onProtected.Count > 0)

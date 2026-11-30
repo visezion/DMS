@@ -36,10 +36,10 @@ Exit codes as the other commands: 0 done, 1 refused/failed, 2 wrong command line
 4. **Seal** the baseline's identifiers (VirtDisk identifier, length, last write) AFTER step 3, so the child created next accepts it. A later run that finds a different identifier stops.
 5. **child-a** as a differencing child of `base-v1.vhdx` (VirtDisk v2 `ParentPath`, diskpart fallback), read back as a child of the base.
 6. **Boot entries**: three copies of the service OS loader entry ("DMS Native Protection (frozen|thaw|transition)", `bcdedit /copy`), pointed (`device` and `osdevice`) at `child-a.vhdx`,
-   `thaw.vhdx` and `transition.vhdx`. Copying (rather than `/create /application osloader` from scratch) inherits a loader that is already valid for this machine (winload path, locale,
+   `base\v2.vhdx` (the thaw child is created there, next to its parent, when the first thaw is requested) and `transition.vhdx`. Copying (rather than `/create /application osloader` from scratch) inherits a loader that is already valid for this machine (winload path, locale,
    hypervisor and security settings); creating from scratch is not implemented. A copy left by an interrupted run is adopted, never duplicated. The previous default and menu timeout are
    recorded in `\DMSNative\provision.json` BEFORE anything changes.
-7. **control** (version 1, mode frozen, phase idle, frozen child a, the three entry ids, the service OS entry as `entry_original`, sealed identifier), two slots with a checksum.
+7. **control**, OWNED by the provisioning: written fresh as the last step before the default (version 1 = the sealed base, mode frozen, phase idle, frozen child a, the three entry ids, the service OS entry as `entry_original`), two slots with a checksum. A control record that does not match (another mode, other entry ids, another base) is saved as `control.prev.json` and replaced; one with history (versions above 1) stops the run (`--undo` first). A record never makes the offline preparation (step 3) or the seal (step 4) count as done: `provision.json` does.
 8. **Default entry** = the frozen entry; **menu timeout** = 10 s; the service OS entry stays in the boot menu as the recovery path (the step reports it if it is not in the display order).
 
 `--dry-run` prints the plan (`planned` / `done` per step) without touching anything. Not implemented: a first-boot install task for the engine and agent inside the baseline (a scheduled task

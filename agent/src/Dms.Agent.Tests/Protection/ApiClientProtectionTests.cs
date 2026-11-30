@@ -113,6 +113,54 @@ public sealed class ApiClientProtectionTests : IDisposable
     }
 
     [Fact]
+    public async Task StartupReport_SendsOnlyIdentityAndProtection_ToTheHeartbeatEndpoint_WithoutInventory()
+    {
+        var reporter = new FakeReporter { Report = Report("protected") };
+        _server.Custom = _ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"ok":true,"protection_ack":{"recovery_key_id":"key-1","event_ids":[]}}""", Encoding.UTF8, "application/json"),
+        };
+        ApiClient client = CreateClient(reporter);
+
+        bool sent = await client.SendStartupProtectionReportAsync(CancellationToken.None);
+
+        Assert.True(sent);
+        Assert.Single(_server.Requests);
+        Assert.EndsWith("device/heartbeat", _server.Requests[0].Path);
+        using JsonDocument body = _server.Body(0);
+        JsonElement root = body.RootElement;
+        Assert.Equal(_deviceId, root.GetProperty("device_id").GetString());
+        Assert.Equal("protected", root.GetProperty("protection").GetProperty("effective_state").GetString());
+        Assert.True(root.TryGetProperty("agent_version", out _));
+        Assert.False(root.TryGetProperty("inventory", out _)); // the heavy part waits for the normal check-in
+        Assert.Single(reporter.Acks); // the server's acknowledgement is forwarded like a check-in's
+    }
+
+    [Fact]
+    public async Task StartupReport_IsSkipped_WhenThereIsNoReport_OrNoDevice_OrTheServerRefuses()
+    {
+        Assert.False(await CreateClient(new FakeReporter { Report = null }).SendStartupProtectionReportAsync(CancellationToken.None));
+        Assert.False(await CreateClient(null).SendStartupProtectionReportAsync(CancellationToken.None));
+        Assert.Empty(_server.Requests);
+
+        _server.Custom = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
+        Assert.False(await CreateClient(new FakeReporter { Report = Report() }).SendStartupProtectionReportAsync(CancellationToken.None));
+
+        Environment.SetEnvironmentVariable("DMS_DEVICE_ID", null);
+        _server.Requests.Clear();
+        _server.Custom = null;
+        Assert.False(await CreateClient(new FakeReporter { Report = Report() }).SendStartupProtectionReportAsync(CancellationToken.None));
+        Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
+    public async Task StartupReport_NeverThrows_WhenTheReporterFails()
+    {
+        var reporter = new FakeReporter { Report = Report(), CollectFailure = new InvalidOperationException("engine busy") };
+        Assert.False(await CreateClient(reporter).SendStartupProtectionReportAsync(CancellationToken.None));
+    }
+
+    [Fact]
     public async Task Checkin_OmitsTheProtectionObject_WhenThereIsNoReport()
     {
         ApiClient client = CreateClient(new FakeReporter { Report = null });

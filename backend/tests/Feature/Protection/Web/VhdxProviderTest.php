@@ -362,6 +362,14 @@ class VhdxProviderTest extends TestCase
         $this->assertSame([], $clean['warnings']);
         $this->assertFalse($clean['has_tamper_alert']);
 
+        // A tamper the engine already repaired is reported as a warning for 24 h; critical only while the entries still differ (lab, 0.4.3).
+        $repaired = $facts(['boot_entries' => ['consistent' => true]], null, [['code' => 'boot_configuration_tampered', 'severity' => 'warning', 'message' => 'repaired at 18:20']]);
+        $tamper = collect($repaired['warnings'])->firstWhere('code', 'boot_configuration_tampered');
+        $this->assertSame('warning', $tamper['severity']);
+        $this->assertStringContainsString('restored', $tamper['message']);
+        $live = $facts(['boot_entries' => ['consistent' => true]], null, [['code' => 'boot_configuration_tampered', 'severity' => 'critical', 'message' => 'x']]);
+        $this->assertSame('critical', collect($live['warnings'])->firstWhere('code', 'boot_configuration_tampered')['severity']);
+
         $notActive = VhdxProviderFacts::summarize('vhdx', [['id' => 'vhdx', 'details' => ['native_boot' => false]]], null, [['code' => 'native_boot_not_active', 'severity' => 'critical']], null);
         $this->assertSame(['native_boot_not_active'], array_column($notActive['warnings'], 'code'));
         $this->assertFalse(VhdxProviderFacts::summarize('uwf', [['id' => 'uwf', 'details' => []]], null)['present']);

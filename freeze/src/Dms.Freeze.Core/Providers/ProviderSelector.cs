@@ -5,13 +5,14 @@ namespace Dms.Freeze.Core.Providers;
 /// <summary>Outcome of provider selection.</summary>
 public sealed class ProviderSelection
 {
-    public ProviderSelection(string requested, IReadOnlyList<ProviderCapability> capabilities, IProtectionProvider? active, ProviderCapability? activeCapability, ProviderCapability? primary)
+    public ProviderSelection(string requested, IReadOnlyList<ProviderCapability> capabilities, IProtectionProvider? active, ProviderCapability? activeCapability, ProviderCapability? primary, string? overriddenRequest = null)
     {
         Requested = requested;
         Capabilities = capabilities;
         Active = active;
         ActiveCapability = activeCapability;
         PrimaryCapability = primary ?? (capabilities.Count > 0 ? capabilities[0] : null);
+        OverriddenRequest = overriddenRequest;
     }
 
     /// <summary><c>auto</c> or a provider id from <see cref="ProviderCatalog"/>.</summary>
@@ -29,6 +30,12 @@ public sealed class ProviderSelection
     public ProviderCapability? ActiveCapability { get; }
 
     public bool HasProvider => Active is not null;
+
+    /// <summary>
+    /// Set when a provider whose layout is authoritative (the vhdx provider while Windows runs from the DMS layout) was used although another provider
+    /// was requested: the request that was NOT acted on. <c>null</c> otherwise.
+    /// </summary>
+    public string? OverriddenRequest { get; }
 
     /// <summary>
     /// When no provider is usable, the reason that explains it best: the requested provider's reason, or (for <c>auto</c>)
@@ -109,6 +116,16 @@ public sealed class ProviderSelector
         ProviderCapability? primary = requested == Auto
             ? null
             : capabilities.FirstOrDefault(c => string.Equals(c.Id, requested, StringComparison.Ordinal));
+
+        // The layout Windows is running from is authoritative: a device booted from a DMS frozen child IS frozen at the disk level, whatever is configured.
+        for (int i = 0; i < _providers.Count; i++)
+        {
+            if (_providers[i].Behavior.AuthoritativeWhenAvailable && capabilities[i].Available)
+            {
+                string? overridden = requested != Auto && !string.Equals(requested, _providers[i].Id, StringComparison.Ordinal) ? requested : null;
+                return new ProviderSelection(requested, capabilities, _providers[i], capabilities[i], capabilities[i], overridden);
+            }
+        }
 
         return new ProviderSelection(requested, capabilities, active, activeCapability, primary);
     }

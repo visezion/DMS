@@ -126,7 +126,7 @@ public sealed class ProvisionRig
 
     public VhdxProvisioner Provisioner { get; private set; } = null!;
 
-    public ProvisionRig()
+    public ProvisionRig(string loaderPath = @"\Windows\system32\winload.efi")
     {
         Info = new FakeSystemInfo(Clock);
         Info.Volumes["E:"] = new VolumeFacts("E:", true, "NTFS", 500L << 30, 200L << 30, true);
@@ -135,7 +135,7 @@ public sealed class ProvisionRig
         Disks = new StubVirtualDisks(Offline);
         Host = new FakeProvisionHost(World);
         World.AddBaseDisk(Source);
-        ServiceOs = World.Bcd.AddLoader("Windows 11 (service OS)", "partition=C:");
+        ServiceOs = World.Bcd.AddLoader("Windows 11 (service OS)", "partition=C:", path: loaderPath);
         World.Bcd.Timeout = 30;
         World.Running = null; // the physical Windows
         Rebuild();
@@ -189,7 +189,7 @@ public sealed class VhdxProvisioningTests
         BootStoreSnapshot bcd = await rig.World.Bcd.ReadAsync(CancellationToken.None);
         VhdxControl control = rig.Control()!;
         Assert.Equal("child-a.vhdx", Path.GetFileName(bcd.Find(control.EntryFrozen!)!.OsDeviceVhd!.Path));
-        Assert.Equal("thaw.vhdx", Path.GetFileName(bcd.Find(control.EntryThaw!)!.OsDeviceVhd!.Path));
+        Assert.Equal("v2.vhdx", Path.GetFileName(bcd.Find(control.EntryThaw!)!.OsDeviceVhd!.Path));
         Assert.Equal("transition.vhdx", Path.GetFileName(bcd.Find(control.EntryTransition!)!.OsDeviceVhd!.Path));
         Assert.Equal(control.EntryFrozen, bcd.Manager.DefaultId);
         Assert.Equal(10, bcd.Manager.TimeoutSeconds);
@@ -556,7 +556,7 @@ public sealed class VhdxProvisioningTests
         Assert.Equal(10, status.Timeout);
         Assert.Equal(4, status.Entries.Count);
         Assert.Contains(status.Files, f => f.Path.EndsWith("child-a.vhdx") && f.Exists && f.Parent!.EndsWith("base-v1.vhdx"));
-        Assert.Contains(status.Files, f => f.Path.EndsWith("thaw.vhdx") && !f.Exists);
+        Assert.Contains(status.Files, f => f.Path.EndsWith("v2.vhdx") && !f.Exists);
         Assert.NotNull(status.Record);
         Assert.Equal(rig.ServiceOs, status.Record!.SourceEntry);
         Assert.Contains(status.Readiness, c => c.Id == "native_boot" && c.Ok == false); // not running from the layout (yet)
@@ -570,5 +570,180 @@ public sealed class VhdxProvisioningTests
         VhdxStatus status = await rig.Provisioner.StatusAsync(CancellationToken.None);
         Assert.Equal("empty", status.ControlStatus);
         Assert.Null(status.Control);
+    }
+
+    // ---------------------------------------------------------------------------- source entry detection (lab 0.4.1)
+
+    [Fact]
+    public async Task A_service_OS_entry_with_an_upper_case_path_is_found_and_copied()
+    {
+        var rig = new ProvisionRig(@"\WINDOWS\system32\winload.efi");
+        ProvisionResult result = await rig.ProvisionAsync();
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal(rig.ServiceOs, rig.Control()!.EntryOriginal);
+    }
+
+    [Fact]
+    public async Task Re_provisioning_after_undo_finds_the_service_OS_entry_without_source_entry()
+    {
+        var rig = new ProvisionRig(@"\WINDOWS\system32\winload.efi");
+        Assert.True((await rig.ProvisionAsync()).Ok);
+        Assert.True((await rig.Provisioner.UndoAsync("E:", false, CancellationToken.None)).Ok);
+
+        // after the undo the running entry is not known to the store (the {current} quirk) and the default may be anything
+        rig.World.Bcd.CurrentId = null;
+        ProvisionResult again = await rig.ProvisionAsync(new ProvisionRequest { BasePath = LayoutBase });
+
+        Assert.True(again.Ok, again.Error);
+        Assert.Equal(rig.ServiceOs, rig.Control()!.EntryOriginal);
+    }
+
+    [Fact]
+    public async Task A_current_entry_that_is_not_in_the_store_falls_back_to_the_single_physical_loader()
+    {
+        var rig = new ProvisionRig();
+        rig.World.Bcd.CurrentId = "{99999999-9999-9999-9999-999999999999}";
+        Assert.True((await rig.ProvisionAsync()).Ok);
+    }
+
+    [Fact]
+    public async Task With_two_candidate_loaders_and_no_usable_current_entry_the_error_lists_them()
+    {
+        var rig = new ProvisionRig();
+        string second = rig.World.Bcd.AddLoader("Windows 10 (other)", "partition=D:");
+        rig.World.Bcd.CurrentId = null;
+        rig.World.Bcd.DefaultId = null;
+
+        ProvisionResult result = await rig.ProvisionAsync();
+
+        Assert.False(result.Ok);
+        Assert.Contains("2 candidate", result.Error);
+        Assert.Contains(second, result.Error);
+        Assert.Contains("--source-entry", result.Error);
+    }
+
+    [Fact]
+    public async Task The_bcdedit_store_resolves_the_current_entry_when_bcdedit_prints_the_alias()
+    {
+        const string All = "Windows Boot Manager\r\n--------------------\r\nidentifier              {9dea862c-5cdd-4e70-acc1-f32b344d4795}\r\ndefault                 {11111111-1111-1111-1111-111111111111}\r\n"
+            + "displayorder            {11111111-1111-1111-1111-111111111111}\r\ntimeout                 30\r\n\r\n"
+            + "Windows Boot Loader\r\n-------------------\r\nidentifier              {11111111-1111-1111-1111-111111111111}\r\ndevice                  partition=C:\r\n"
+            + "path                    \\WINDOWS\\system32\\winload.efi\r\ndescription             Windows 11\r\nosdevice                partition=C:\r\n\r\n";
+        const string Current = "Windows Boot Loader\r\n-------------------\r\nidentifier              {current}\r\ndevice                  partition=C:\r\n"
+            + "path                    \\WINDOWS\\system32\\winload.efi\r\ndescription             Windows 11\r\nosdevice                partition=C:\r\n";
+        var runner = new FakeProcessRunner();
+        runner.When(r => r.Arguments.Count > 1 && r.Arguments[1] == "all", ProcessResult.Ok(All));
+        runner.When(r => r.Arguments.Count > 1 && r.Arguments[1] == "{current}", ProcessResult.Ok(Current));
+        var store = new BcdEditBootConfigurationStore(runner, new FakePlatform());
+
+        BootStoreSnapshot snapshot = await store.ReadAsync(CancellationToken.None);
+
+        Assert.Equal("{11111111-1111-1111-1111-111111111111}", snapshot.CurrentId);
+        Assert.Equal(@"\WINDOWS\system32\winload.efi", snapshot.Find(snapshot.CurrentId!)!.Path);
+    }
+
+    // ---------------------------------------------------------------------------- control ownership (lab 0.4.2, A)
+
+    private static VhdxControl ForeignControl(ProvisionRig rig, string mode = "thawed")
+    {
+        // what an engine booted from the baseline used to write: mode thawed, no entries, the base as version 1
+        var foreign = new VhdxControl { Mode = mode, Phase = VhdxPhase.Idle, CurrentVersion = 1, KeepVersions = 2 };
+        foreign.Versions.Add(new VhdxVersion { N = 1, File = "base-v1.vhdx", CreatedAt = rig.Clock.UtcNow });
+        return foreign;
+    }
+
+    [Fact]
+    public async Task Provisioning_replaces_a_foreign_control_after_saving_it_as_control_prev_json()
+    {
+        var rig = new ProvisionRig();
+        // the baseline was booted directly and something wrote control into the layout (mode thawed, no entry ids)
+        Assert.Null(new VhdxControlStore(rig.World, rig.Paths).Write(ForeignControl(rig)));
+        rig.World.AddBaseDisk(LayoutBase); // already in the layout, as after the first provisioning stage
+        rig.World.DeleteFile(ProvisionRig.Source);
+
+        ProvisionResult result = await rig.ProvisionAsync(new ProvisionRequest { BasePath = LayoutBase });
+
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal("performed", ProvisionRig.Status(result, "control"));
+        VhdxControl control = rig.Control()!;
+        Assert.Equal("frozen", control.Mode);
+        Assert.Equal(VhdxPhase.Idle, control.Phase);
+        Assert.Equal(1, control.CurrentVersion);
+        Assert.NotNull(control.EntryFrozen);
+        Assert.NotNull(control.EntryThaw);
+        Assert.NotNull(control.EntryTransition);
+        Assert.Equal(rig.World.GetIdentifiers(LayoutBase).Identifier.ToString(), control.Versions.Single().Identifier);
+        byte[] prev = rig.World.ReadAllBytes(@"E:\DMSNative\control.prev.json")!;
+        Assert.Contains("\"mode\":\"thawed\"", System.Text.Encoding.UTF8.GetString(prev).Replace(" ", string.Empty));
+        // control was written BEFORE the default was set
+        BootStoreSnapshot bcd = await rig.World.Bcd.ReadAsync(CancellationToken.None);
+        Assert.Equal(control.EntryFrozen, bcd.Manager.DefaultId);
+    }
+
+    [Fact]
+    public async Task A_control_with_matching_entry_ids_but_the_wrong_mode_is_replaced_too()
+    {
+        var rig = new ProvisionRig();
+        await rig.ProvisionAsync();
+        VhdxControl control = rig.Control()!;
+        control.Mode = "thawed"; // the damage of the lab: control says thawed while the BCD default is frozen
+        var store = new VhdxControlStore(rig.World, rig.Paths);
+        store.Load();
+        store.Write(control);
+
+        ProvisionResult again = await rig.ProvisionAsync(new ProvisionRequest { BasePath = LayoutBase });
+
+        Assert.True(again.Ok, again.Error);
+        Assert.Equal("performed", ProvisionRig.Status(again, "control"));
+        Assert.Equal("frozen", rig.Control()!.Mode);
+    }
+
+    [Fact]
+    public async Task A_control_with_history_is_never_overwritten_by_provisioning()
+    {
+        var rig = new ProvisionRig();
+        await rig.ProvisionAsync();
+        VhdxControl control = rig.Control()!;
+        control.Versions.Add(new VhdxVersion { N = 2, File = "v2.vhdx", Parent = 1, CreatedAt = rig.Clock.UtcNow });
+        control.CurrentVersion = 2;
+        var store = new VhdxControlStore(rig.World, rig.Paths);
+        store.Load();
+        store.Write(control);
+
+        ProvisionResult again = await rig.ProvisionAsync(new ProvisionRequest { BasePath = LayoutBase });
+
+        Assert.False(again.Ok);
+        Assert.Contains("history", again.Error);
+        Assert.Equal(2, rig.Control()!.CurrentVersion);
+    }
+
+    [Fact]
+    public async Task A_dry_run_announces_the_control_replacement()
+    {
+        var rig = new ProvisionRig();
+        await rig.ProvisionAsync();
+        VhdxControl control = rig.Control()!;
+        control.Mode = "thawed";
+        var store = new VhdxControlStore(rig.World, rig.Paths);
+        store.Load();
+        store.Write(control);
+
+        ProvisionResult plan = await rig.ProvisionAsync(new ProvisionRequest { BasePath = LayoutBase, DryRun = true });
+        Assert.Equal("planned", ProvisionRig.Status(plan, "control"));
+        Assert.Contains("control.prev.json", plan.Steps.Single(s => s.Name == "control").Detail);
+        Assert.Equal("thawed", rig.Control()!.Mode); // nothing changed
+    }
+
+    [Fact]
+    public async Task A_stale_control_does_not_make_provisioning_skip_the_offline_preparation()
+    {
+        var rig = new ProvisionRig();
+        Assert.Null(new VhdxControlStore(rig.World, rig.Paths).Write(ForeignControl(rig)));
+
+        ProvisionResult result = await rig.ProvisionAsync();
+
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal("performed", ProvisionRig.Status(result, "offline_prepare"));
+        Assert.Equal(1, rig.Offline.Opens);
     }
 }
