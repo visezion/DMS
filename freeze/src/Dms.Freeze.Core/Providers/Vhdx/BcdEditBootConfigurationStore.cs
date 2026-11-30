@@ -313,6 +313,19 @@ public sealed class BcdEditBootConfigurationStore : IBootConfigurationStore
     }
 
 
+    public async Task<string?> SetDisplayOrderAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken)
+    {
+        if (ids.Count == 0 || ids.Any(i => !BcdIds.IsGuid(i)))
+        {
+            return "displayorder needs at least one boot entry identifier";
+        }
+
+        string? error = Describe("bcdedit /displayorder", await RunAsync(["/displayorder", .. ids], cancellationToken).ConfigureAwait(false));
+        return error ?? await ReadBack(
+            s => s.Manager.DisplayOrder.Count == ids.Count && s.Manager.DisplayOrder.Zip(ids).All(p => BcdIds.Equal(p.First, p.Second)),
+            "the boot manager does not read back the displayorder", cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<string?> SetTimeoutAsync(int seconds, CancellationToken cancellationToken)
     {
         if (seconds is < 0 or > 999)

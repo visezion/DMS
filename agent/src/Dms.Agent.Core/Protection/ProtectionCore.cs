@@ -194,6 +194,10 @@ public static class ProtectionJobTypes
     public const string MaintenanceCancel = "protection_maintenance_cancel";
     public const string EngineInstall = "protection_engine_install";
     public const string EngineUninstall = "protection_engine_uninstall";
+    public const string NativePreflight = "protection_native_preflight";
+    public const string NativeInstall = "protection_native_install";
+    public const string NativeUninstall = "protection_native_uninstall";
+    public const string NativeBootOnce = "protection_native_boot_once";
     public const string SetLocalPassword = "protection_set_local_password";
     public const string PowerAction = "power_action";
     public const string NotifyUsers = "notify_users";
@@ -203,7 +207,7 @@ public static class ProtectionJobTypes
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         SetMode, Configure, Status, Diagnostics, Maintenance, MaintenanceCancel, EngineInstall, EngineUninstall,
-        SetLocalPassword, PowerAction, NotifyUsers, WakeOnLan,
+        NativePreflight, NativeInstall, NativeUninstall, NativeBootOnce, SetLocalPassword, PowerAction, NotifyUsers, WakeOnLan,
     };
 
     /// <summary>Contract 4.1: the job types a maintenance task may use (the existing software handlers and <c>run_command</c>).</summary>

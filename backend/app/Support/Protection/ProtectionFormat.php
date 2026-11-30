@@ -140,6 +140,10 @@ final class ProtectionFormat
             'power' => 'Power action',
             'notify' => 'Notification',
             'wake_on_lan' => 'Wake-on-LAN',
+            'native_preflight' => 'Native Protection check',
+            'native_install' => 'Native Protection install',
+            'native_uninstall' => 'Native Protection uninstall',
+            'native_boot_once' => 'Recovery boot (once)',
         ][(string) $action] ?? self::humanize($action);
     }
 
@@ -209,6 +213,10 @@ final class ProtectionFormat
             'engine_install' => 'Release '.self::shortHash((string) ($params['release_id'] ?? ''), 8).(($params['force'] ?? false) ? ' (forced)' : '').(($params['allow_downgrade'] ?? false) ? ' (rollback allowed)' : ''),
             'diagnostics' => 'Diagnostics'.(($params['include_events'] ?? true) ? ' with events' : ''),
             'wake_on_lan' => 'Wake-on-LAN, port '.(int) ($params['port'] ?? 9),
+            'native_preflight' => 'Check whether this PC can be converted',
+            'native_install' => (($params['mode'] ?? 'convert') === 'image' ? 'Install from image' : 'Convert this PC').(($params['fixed_vhdx'] ?? false) ? ', fixed-size disk' : '').', '.$restartText,
+            'native_uninstall' => 'Remove DMS Native Protection',
+            'native_boot_once' => 'Boot the original Windows once',
             default => '',
         };
     }
@@ -251,6 +259,12 @@ final class ProtectionFormat
             'boot_configuration_tampered' => 'The boot configuration was changed outside DMS Native Protection (the boot entries are not what the engine set). The next restart may not start from the protected copy. Collect diagnostics; do not restart the PC until the boot entries are checked.',
             'baseline_integrity_failed' => 'The protected baseline image no longer matches what DMS recorded when it was frozen. Treat the baseline as untrusted: collect diagnostics and plan to rebuild it in a thawed maintenance session.',
             'child_rotation_failed' => 'The engine could not prepare a clean disposable disk for the next restart, so the next boot would not start from a clean state. Collect diagnostics before the PC restarts.',
+            'preflight_missing' => 'Run "Check this PC" first. An install is only created after a finished pre-flight check.',
+            'preflight_failed' => 'The last pre-flight check did not pass. Fix what it names (for example turn BitLocker off) and check the PC again.',
+            'preflight_stale' => 'The last pre-flight check is too old (the disk, BitLocker or pending updates may have changed). Check the PC again.',
+            'native_layout_present' => 'This PC already reports a DMS Native Protection layout.',
+            'native_layout_missing' => 'This PC does not report a DMS Native Protection layout, so there is nothing to uninstall or to boot into.',
+            'native_install_in_progress' => 'An install is already waiting for approval or running on this PC.',
             'native_boot_not_active' => 'DMS Native Protection is configured but Windows is not running from the DMS virtual disk, so nothing is being protected in this session. The device may have been started from another boot entry.',
             'cancelled' => 'Cancelled by an operator.',
             'superseded' => 'Replaced by a newer mode or configuration command for the same device.',

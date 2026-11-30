@@ -19,6 +19,21 @@ final class ProtectionActionCatalog
     public const POWER = 'power';
     public const NOTIFY = 'notify';
     public const WAKE_ON_LAN = 'wake_on_lan';
+    public const NATIVE_PREFLIGHT = 'native_preflight';
+    public const NATIVE_INSTALL = 'native_install';
+    public const NATIVE_UNINSTALL = 'native_uninstall';
+    public const NATIVE_BOOT_ONCE = 'native_boot_once';
+
+    /**
+     * DMS Native Protection (experimental) actions. Human-only: never offered to or proposed by AI, never created by the
+     * generic job paths (their job types start with `protection_`, see ProtectionJobGuard).
+     */
+    public const NATIVE_ACTIONS = [self::NATIVE_PREFLIGHT, self::NATIVE_INSTALL, self::NATIVE_UNINSTALL, self::NATIVE_BOOT_ONCE];
+
+    /**
+     * Actions whose approval must come from a second person, whatever the "distinct approver" setting says.
+     */
+    public const SECOND_PERSON_ACTIONS = [self::NATIVE_INSTALL, self::NATIVE_UNINSTALL];
 
     public const PERM_VIEW = 'protection.view';
     public const PERM_OPERATE = 'protection.operate';
@@ -51,6 +66,10 @@ final class ProtectionActionCatalog
         self::POWER => ['job_type' => 'power_action', 'permission' => self::PERM_OPERATE, 'requires_engine' => false, 'always_approval' => false, 'ai_approval' => true, 'priority' => 100, 'reason_required' => false, 'supersedes' => false],
         self::NOTIFY => ['job_type' => 'notify_users', 'permission' => self::PERM_OPERATE, 'requires_engine' => false, 'always_approval' => false, 'ai_approval' => false, 'priority' => 100, 'reason_required' => false, 'supersedes' => false],
         self::WAKE_ON_LAN => ['job_type' => 'wake_on_lan', 'permission' => self::PERM_OPERATE, 'requires_engine' => false, 'always_approval' => false, 'ai_approval' => true, 'priority' => 110, 'reason_required' => false, 'supersedes' => false],
+        self::NATIVE_PREFLIGHT => ['job_type' => 'protection_native_preflight', 'permission' => self::PERM_OPERATE, 'requires_engine' => true, 'always_approval' => false, 'ai_approval' => true, 'priority' => 90, 'reason_required' => false, 'supersedes' => false],
+        self::NATIVE_INSTALL => ['job_type' => 'protection_native_install', 'permission' => self::PERM_MANAGE, 'requires_engine' => true, 'always_approval' => true, 'ai_approval' => true, 'priority' => 100, 'reason_required' => false, 'supersedes' => false],
+        self::NATIVE_UNINSTALL => ['job_type' => 'protection_native_uninstall', 'permission' => self::PERM_MANAGE, 'requires_engine' => true, 'always_approval' => true, 'ai_approval' => true, 'priority' => 100, 'reason_required' => true, 'supersedes' => false],
+        self::NATIVE_BOOT_ONCE => ['job_type' => 'protection_native_boot_once', 'permission' => self::PERM_OPERATE, 'requires_engine' => true, 'always_approval' => false, 'ai_approval' => true, 'priority' => 100, 'reason_required' => false, 'supersedes' => false],
     ];
 
     /**

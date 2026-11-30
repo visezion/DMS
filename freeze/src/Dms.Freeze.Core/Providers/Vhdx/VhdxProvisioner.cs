@@ -88,6 +88,9 @@ public sealed class ProvisionRecord
 
     [JsonPropertyName("previous_timeout")] public int? PreviousTimeout { get; set; }
 
+    /// <summary>The boot menu's display order before provisioning (restored by <c>--undo</c>, minus entries that no longer exist).</summary>
+    [JsonPropertyName("previous_display_order")] public List<string>? PreviousDisplayOrder { get; set; }
+
     [JsonPropertyName("entry_frozen")] public string? EntryFrozen { get; set; }
 
     [JsonPropertyName("entry_thaw")] public string? EntryThaw { get; set; }
@@ -121,13 +124,15 @@ public sealed class VhdxProvisioner
     private readonly IClock _clock;
     private readonly VhdxOptions _options;
     private readonly VhdxSessionManager? _status;
+    private readonly IHostSecurity? _hostSecurity;
     private readonly string _engineRootInImage;
     private readonly string _agentStateInImage;
 
     public VhdxProvisioner(
         IBootConfigurationStore bcd, IDifferencingDiskService disks, IVirtualDiskService virtualDisks, IVhdxHost host, IProvisionHost provisionHost, IOfflineImage offline,
-        IStateDirectoryOps directories, ISystemInfo systemInfo, IClock clock, VhdxOptions options, VhdxSessionManager? statusManager = null)
+        IStateDirectoryOps directories, ISystemInfo systemInfo, IClock clock, VhdxOptions options, VhdxSessionManager? statusManager = null, IHostSecurity? hostSecurity = null)
     {
+        _hostSecurity = hostSecurity;
         _bcd = bcd;
         _disks = disks;
         _virtualDisks = virtualDisks;
@@ -143,7 +148,8 @@ public sealed class VhdxProvisioner
         _agentStateInImage = Path.Combine("ProgramData", "DMS", "Agent", "state");
     }
 
-    public const int MenuTimeoutSeconds = 10;
+    /// <summary>The boot menu does not wait and shows only the entry that boots next.</summary>
+    public const int MenuTimeoutSeconds = VhdxOptions.MenuTimeoutSeconds;
 
     private static string RecordPath(VhdxPaths paths) => Path.Combine(paths.Root, "provision.json");
 
@@ -302,6 +308,29 @@ public sealed class VhdxProvisioner
             result.Steps.Add(new ProvisionStep("move_base", "performed", $"{source} -> {layoutBase}"));
         }
 
+        // ---- the folder lock: \DMSNative is readable by SYSTEM and Administrators only (a standard user must not read or replace the baseline) ----
+        if (_hostSecurity is not null)
+        {
+            string aclPath = letter + @"\" + VhdxPaths.RootName;
+            DirectoryAclState acl = dry && !_host.FileExists(layoutBase) ? new DirectoryAclState(false, "the folder does not exist yet") : await _hostSecurity.ReadAclAsync(aclPath, cancellationToken).ConfigureAwait(false);
+            if (acl.Locked == true)
+            {
+                result.Steps.Add(new ProvisionStep("lock_folder", "done", $"{aclPath}: {acl.Detail}"));
+            }
+            else if (dry)
+            {
+                result.Steps.Add(new ProvisionStep("lock_folder", "planned", $"{aclPath}: SYSTEM and Administrators full control, nothing for Users or Authenticated Users ({acl.Detail})"));
+            }
+            else if (await _hostSecurity.LockDirectoryAsync(aclPath, cancellationToken).ConfigureAwait(false) is { } lockError)
+            {
+                return Failed(result, Fail("lock_folder", lockError));
+            }
+            else
+            {
+                result.Steps.Add(new ProvisionStep("lock_folder", "performed", $"{aclPath}: only SYSTEM and Administrators"));
+            }
+        }
+
         // ---- 3. offline preparation (the LAST change to the baseline) ----
         if (record.OfflinePrepared || (_host.FileExists(childA) && ParentIs(childA, layoutBase)))
         {
@@ -407,6 +436,7 @@ public sealed class VhdxProvisioner
         {
             record.PreviousDefault = snapshot.Manager.DefaultId;
             record.PreviousTimeout = snapshot.Manager.TimeoutSeconds;
+            record.PreviousDisplayOrder = snapshot.Manager.DisplayOrder.ToList();
         }
 
         var wanted = new (string Role, string Description, Func<string?> Get, Action<string> Set, string File)[]
@@ -563,23 +593,33 @@ public sealed class VhdxProvisioner
             result.Steps.Add(new ProvisionStep("default_entry", "performed", "the frozen entry is the default"));
         }
 
-        bool inMenu = snapshot.Manager.DisplayOrder.Any(id => BcdIds.Equal(id, sourceEntry));
-        if (!inMenu)
+        // No boot menu for students: only the entry that boots next is displayed, and the menu does not wait. The service OS entry (and the other DMS entries) stay in the
+        // store: dmsfreeze vhdx boot-once service-os boots it once through a boot sequence.
+        bool orderOk = record.EntryFrozen is not null && snapshot.Manager.DisplayOrder.Count == 1 && BcdIds.Equal(snapshot.Manager.DisplayOrder[0], record.EntryFrozen);
+        if (orderOk)
         {
-            result.Steps.Add(new ProvisionStep("service_os_entry", "failed", "the service OS entry is not in the boot menu (displayorder); add it with bcdedit /displayorder before relying on the recovery path"));
+            result.Steps.Add(new ProvisionStep("menu_order", "done", "the menu shows only the frozen entry"));
+        }
+        else if (dry)
+        {
+            result.Steps.Add(new ProvisionStep("menu_order", "planned", $"displayorder = [the frozen entry] only (now {snapshot.Manager.DisplayOrder.Count} entr{(snapshot.Manager.DisplayOrder.Count == 1 ? "y" : "ies")}; remembered for --undo)"));
+        }
+        else if (await _bcd.SetDisplayOrderAsync([record.EntryFrozen!], cancellationToken).ConfigureAwait(false) is { } orderError)
+        {
+            return Failed(result, Fail("menu_order", orderError));
         }
         else
         {
-            result.Steps.Add(new ProvisionStep("service_os_entry", "done", $"{sourceEntry} stays in the boot menu as the recovery path"));
+            result.Steps.Add(new ProvisionStep("menu_order", "performed", "the menu shows only the frozen entry"));
         }
 
         if (snapshot.Manager.TimeoutSeconds == MenuTimeoutSeconds)
         {
-            result.Steps.Add(new ProvisionStep("menu_timeout", "done", $"{MenuTimeoutSeconds} s"));
+            result.Steps.Add(new ProvisionStep("menu_timeout", "done", "0 s: no boot menu"));
         }
         else if (dry)
         {
-            result.Steps.Add(new ProvisionStep("menu_timeout", "planned", $"{MenuTimeoutSeconds} s (now {snapshot.Manager.TimeoutSeconds?.ToString() ?? "unset"})"));
+            result.Steps.Add(new ProvisionStep("menu_timeout", "planned", $"0 s (now {snapshot.Manager.TimeoutSeconds?.ToString() ?? "unset"})"));
         }
         else if (await _bcd.SetTimeoutAsync(MenuTimeoutSeconds, cancellationToken).ConfigureAwait(false) is { } timeoutError)
         {
@@ -587,8 +627,13 @@ public sealed class VhdxProvisioner
         }
         else
         {
-            result.Steps.Add(new ProvisionStep("menu_timeout", "performed", $"{MenuTimeoutSeconds} s"));
+            result.Steps.Add(new ProvisionStep("menu_timeout", "performed", "0 s: no boot menu"));
         }
+
+        bool serviceInStore = snapshot.Find(sourceEntry!) is not null;
+        result.Steps.Add(new ProvisionStep("service_os_entry", serviceInStore ? "done" : "failed",
+            serviceInStore ? $"{sourceEntry} stays in the boot configuration (not displayed); boot it once with: dmsfreeze vhdx boot-once service-os"
+                : "the service OS entry is not in the boot configuration; there is no recovery entry"));
 
         if (!dry)
         {
@@ -779,6 +824,28 @@ public sealed class VhdxProvisioner
             }
         }
 
+        if (record.PreviousDisplayOrder is { Count: > 0 } previousOrder)
+        {
+            string[] restore = previousOrder.Where(id => snapshot.Find(id) is not null && !ours.Any(o => BcdIds.Equal(o, id))).ToArray();
+            bool same = snapshot.Manager.DisplayOrder.Count == restore.Length && snapshot.Manager.DisplayOrder.Zip(restore).All(p => BcdIds.Equal(p.First, p.Second));
+            if (restore.Length == 0 || same)
+            {
+                result.Steps.Add(new ProvisionStep("menu_order", "done", "the boot menu order is already what it was"));
+            }
+            else if (dryRun)
+            {
+                result.Steps.Add(new ProvisionStep("menu_order", "planned", $"displayorder = {string.Join(", ", restore)}"));
+            }
+            else if (await _bcd.SetDisplayOrderAsync(restore, cancellationToken).ConfigureAwait(false) is { } orderError)
+            {
+                return Failed(result, orderError);
+            }
+            else
+            {
+                result.Steps.Add(new ProvisionStep("menu_order", "performed", $"displayorder = {string.Join(", ", restore)}"));
+            }
+        }
+
         foreach (string? id in ours.Where(id => id is not null))
         {
             if (snapshot.Find(id!) is null)
@@ -820,6 +887,12 @@ public sealed class VhdxProvisioner
             + (record.MovedFrom is null ? string.Empty : $"; the base was moved from {record.MovedFrom} and stays in the layout")));
         return result;
     }
+
+    /// <summary>Boots recovery once: <c>service-os</c> sets the boot sequence to the remembered original loader entry (the menu is hidden, the entry is still in the store).</summary>
+    public Task<ProviderOpResult> BootOnceAsync(string target, CancellationToken cancellationToken) =>
+        _status is null
+            ? Task.FromResult(ProviderOpResult.Fail(ErrorCodes.InternalError, "no provider manager is wired"))
+            : _status.BootOnceAsync(target, cancellationToken);
 
     // ------------------------------------------------------------------------------------------------------------------------
     // status

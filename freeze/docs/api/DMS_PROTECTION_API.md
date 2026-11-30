@@ -138,6 +138,8 @@ installs, `RolePermissionSeeder` for fresh installs; both idempotent). Permissio
 | `configure`, `maintenance`, `set_local_password` | `protection.manage` | no |
 | `engine_install` | `protection.releases` | no |
 | `engine_uninstall` | `protection.recovery` | **yes** (every origin) |
+| `native_preflight`, `native_boot_once` | `protection.operate` | no |
+| `native_install`, `native_uninstall` | `protection.manage` | **yes**, by a **second person** with `protection.manage` (every origin; the "distinct approver" setting does not matter: the requester can never approve these) |
 
 AI-originated commands (`origin: "ai"`, possible only through the PHP service, never through this REST
 endpoint, which always records `origin: "human"`) need a human approval for every mutating action; read-only
@@ -379,7 +381,7 @@ Properties common to every protection job:
 - `jobs.expires_at` = creation (or approval) time + `expires_in_minutes` (default `protection.commands.default_expiry_minutes` = 60).
   Check-in never delivers it afterwards; housekeeping marks the command `expired`.
 - `jobs.priority`: `protection_maintenance_cancel` 120, `wake_on_lan` 110, `protection_status` and
-  `protection_diagnostics` 80, everything else 100 (higher is delivered first).
+  `protection_diagnostics` 80, `protection_native_preflight` 90, everything else 100 (higher is delivered first).
 - No automatic generic retry: a failed protection job (and `power_action`, `notify_users`, `wake_on_lan`) is not
   re-run by the generic retry loop, because re-running a freeze/thaw, restart or maintenance would repeat a
   disruptive action. The agent's explicit `E_TRANSIENT` retry request is still honoured.
@@ -404,6 +406,10 @@ Properties common to every protection job:
 | `power` -> `power_action` | `{action, delay_seconds, message, only_if_no_users, force}` |
 | `notify` -> `notify_users` | `{title, message, timeout_seconds}` |
 | `wake_on_lan` -> `wake_on_lan` | `{targets:[{device_id, mac, broadcast, port, command_id}]}` (section 4.3) |
+| `native_preflight` -> `protection_native_preflight` | `{}` (section 4.4) |
+| `native_install` -> `protection_native_install` | `{mode, fixed_vhdx, restart{when,delay_seconds,message}, image?{url, sha256, index}}` (section 4.4) |
+| `native_uninstall` -> `protection_native_uninstall` | `{reason}` (section 4.4) |
+| `native_boot_once` -> `protection_native_boot_once` | `{target:"service-os", restart?{...}}` (section 4.4) |
 
 Real examples (emitted by the code):
 
@@ -504,6 +510,71 @@ never pretends a wake-up can happen.
 
 ---
 
+### 4.4 DMS Native Protection install jobs (experimental)
+
+Installation of DMS Native Protection (`vhdx`) on a real PC, driven from the dashboard (design: `native-protection/NATIVE_INSTALL_DESIGN.md`).
+Experimental, not production-ready: test on a spare lab PC with a full disk backup first. All four actions are **human only**
+(never offered to or proposed by AI; `native_*`, `boot_once` and `vhdx` keys are reserved in `ProtectionAiActions`, the job types are reserved by
+`ProtectionJobGuard`) and require the engine (devices that report it as not installed are skipped with `engine_not_installed`).
+
+**`native_preflight`** (P: `protection.operate`, no approval) -> `protection_native_preflight`, payload `{command_id}`. Result:
+
+```json
+{ "checks": [ { "id": "bitlocker", "status": "pass|warn|fail", "detail": "BitLocker is off on C:." } ],
+  "can_convert": true, "estimate": { "temp_mb": 22000, "minutes": 35 } }
+```
+
+Stored (bounded: 40 checks, `detail` 400 characters, unknown statuses dropped) in `result_summary.native = {checks, can_convert, estimate}`. A device
+that answers `can_convert: true` next to a `fail` check is not believed. Check ids the page has labels for: `edition`, `uefi`, `secure_boot`, `tpm`,
+`bitlocker`, `ntfs`, `host_volume`, `free_space`, `existing_layout`, `native_boot`, `pending_reboot`, `disk_health`, `dynamic_disk`, `domain`,
+`fast_startup`; any other id is shown humanised.
+
+**`native_install`** (P: `protection.manage`, **always approval by a second person**, `critical` approval risk) -> `protection_native_install`.
+Params (validated, strict types):
+
+| Param | Rule |
+|---|---|
+| `mode` | required, `convert` or `image` |
+| `image` | required for `image` (`422 params.image`), refused for `convert`: `{url, sha256, index}`; `url` http(s) up to 1000 characters and not localhost, `sha256` 64 hex (stored lower case), `index` 1..99 (default 1) |
+| `fixed_vhdx` | bool, default `false` |
+| `restart` | `{when: none|now|if_no_users, delay_seconds 0..3600, message}`, default no restart |
+
+Payload: `{mode, fixed_vhdx, restart, image?{url, sha256, index}, command_id}`. The job is long running. It reports progress as engine events
+`native_install_progress` with `details {phase, percent 0..100, message?}` (through the check-in `protection.events` or the job result `events`, section 3.4),
+and/or as running job results carrying `{phase, percent, message?}`. Phases of the convert path: `preflight`, `snapshot`, `capture`, `create-vhdx`, `apply`,
+`bcd-ready`, `provision`, `service-os`, `cleanup`, `done` (any `[a-z0-9_.-]{1,48}` is accepted and shown humanised). Result on success `{restart_scheduled: bool}` (kept in
+`result_summary.native.restart_scheduled`). A refusal by the device is `state_conflict` (`details.reason`), never retried automatically.
+
+Refusals by the server (the device is **skipped**, no command, no approval; `skipped[].code`):
+
+| Code | When |
+|---|---|
+| `preflight_missing` | no finished `native_preflight` command exists for the device |
+| `preflight_failed` | the latest pre-flight failed to run, returned no checks, reported `can_convert: false` or has a `fail` check (`reason` names the failed checks) |
+| `preflight_stale` | the latest pre-flight finished more than 24 hours ago |
+| `native_layout_present` | the device reports a vhdx layout: `active_provider` `vhdx`, a `boot` object of provider `vhdx`, or `providers[vhdx].details.native_boot = true` (a provider list entry alone is not a layout) |
+| `native_install_in_progress` | another `native_install` (different params) is waiting for approval, queued or running on the device; an identical open request is returned as a duplicate |
+| `engine_not_installed` | the engine is reported as not installed |
+
+The same rules are checked again when the job is built (after the approval): a device that became ineligible meanwhile gets a `failed` command with the code
+(`409`-style `preflight_*` / `native_layout_present`) and no job.
+
+Delivery: besides `stagger_seconds`, `POST /commands` accepts `wave_size` (1..500) and `wave_gap_minutes` (1..1440), given together: the n-th device (in resolution order) becomes
+deliverable `floor(n / wave_size) * wave_gap_minutes` minutes after the approval, and its delivery window starts then. Waves are timed, not confirmed: the server does not wait for the
+previous wave to finish, so choose a gap longer than the expected time per PC.
+
+**`native_uninstall`** (P: `protection.manage`, **always approval by a second person**, `reason` required) -> `protection_native_uninstall`, payload `{reason, command_id}`. Skipped with
+`native_layout_missing` when the device reports no vhdx layout. The agent requests the service-OS undo and restarts; the device then checks in from the original Windows as unprotected.
+
+**`native_boot_once`** (P: `protection.operate`, no approval) -> `protection_native_boot_once`, params `{target: "service-os", restart?}` (`target` is the only value, else `422 params.target`).
+Payload `{target: "service-os", command_id}` plus `restart` only when the operator asked for one (additive to the design; without it the recovery boot happens at the next
+restart). Skipped with `native_layout_missing` without a layout.
+
+**Install facts and progress** are derived from stored commands and events (no extra table): `GET /devices/{deviceId}` `native` (section 5.2) and, for the dashboard,
+`GET /admin/protection/devices/{deviceId}/native` (same object, `protection.view`, polled every 5 seconds while an install or a check is active). `install` is
+`{command_id, batch_id, approval_id, status, state(awaiting_approval|queued|running|succeeded|failed|expired|cancelled|rejected), mode, phase, phase_label, percent, progress_message, progress_at, restart_scheduled, error_code, message, created_at, finished_at}`;
+progress is the newest `native_install_progress` event since the install command was created, else the progress of the last running result; a succeeded install reports `phase: done`, `percent: 100`.
+
 ## 5. Endpoint reference
 
 All paths are relative to `/api/v1/protection`. `P:` = permission. Unless stated, errors are those of section
@@ -575,6 +646,7 @@ status tabs).
 `device{id,hostname,os_name,os_version,agent_version,serial_number,status,last_seen_at,online}`,
 `protection{reported,display_status,display_label,last_reported_display_status,effective_state,requested_mode,restart_required,pending,thaw_restarts_remaining,source,schema,engine{installed,reachable,version,api_version,install_id,operating_mode},active_provider,providers[],protection_capable,maintenance,volumes[],overlay,exclusions,persistent_spaces[],compatibility,errors[],state_revision,collected_at,reported_at,last_report_channel,desired_config,recovery_key{available,key_id,received_at}}`,
 `groups[{id,name}]`, `events[]` (latest 25), `commands[]` (latest 15), `maintenance_executions[]` (latest 10).
+`native` (DMS Native Protection install facts, section 4.4): `{layout_present, engine_installed, preflight{state,checking,command_id,checked_at,checks[],can_convert,estimate,counts,message,error_code}, install|null, uninstall|null, boot_once|null, can_install, install_block{code,message}|null, active}`.
 A device that never reported has `protection: {reported:false, display_status, display_label}`. Recovery key
 material is never part of the response (only `recovery_key.available/key_id/received_at`).
 `desired_config` is `{policy_version_id, config_sha256, status, applied_at, job_id, job_run_id}` once a
@@ -668,7 +740,7 @@ volumes), `overlay_type_not_supported` (`overlay.type` other than `ram`), `out_o
 across the protected volumes must give 16 to 16384 MiB each; the driver also caps the budget at a quarter of the RAM, which only
 the device can check), and `not_supported_by_provider` (any non-empty `file_exclusions`, `registry_exclusions`,
 `exclusion_presets` or `persistent_spaces`; empty lists are accepted). Drive letters must match `^[A-Za-z]:$`. With `provider: "vhdx"` (DMS Native Protection, experimental, draft contract v0): `volumes` may list `C:` only (`not_supported_by_provider` for another
-letter, `too_many` for more than one); `baseline {keep_versions: 1-5}` (`out_of_range`); `host_space {warning_free_mb, critical_free_mb}` (integers 1024-4194304,
+letter, `too_many` for more than one); `baseline {keep_versions: 1-5}` (`out_of_range`); `host_space {warning_free_mb, critical_free_mb, reserve_mb}` (thresholds integers 1024-4194304; `reserve_mb` 0 = off or 256-1048576, default 4096 in the engine,
 critical below warning, else `invalid_order`); `persistent_folders[]` (max 16, `{path, label?}`; `unsafe_path` unless the path is absolute on `C:`, below
 `C:\Users\<user>\<folder>` or `C:\ProgramData\<folder>`, without `.`/`..`/empty segments, wildcards, stream names or trailing dots or spaces, and outside Windows,
 Program Files, `C:\ProgramData\DMS` and `Microsoft`, `C:\DMSNative` and other system folders; `/` is accepted and normalised to `\`; labels are 1-32 of
@@ -699,6 +771,7 @@ Creates one command per target device (bulk). Body:
 | `idempotency_key` | string | or the `Idempotency-Key` header |
 | `expires_in_minutes` | int 1-10080 | default `protection.commands.default_expiry_minutes` |
 | `stagger_seconds` | int 0-3600 | delays the i-th device's delivery by `i * stagger_seconds` |
+| `wave_size`, `wave_gap_minutes` | int 1-500, int 1-1440 (together) | staged delivery: wave `floor(i / wave_size)` becomes deliverable `wave * wave_gap_minutes` minutes later (section 4.4; meant for `native_install`) |
 | `public_base_url` | url | base for artifact links (`engine_install`, `maintenance`) |
 
 `params` per action (validation errors are keyed `params.<field>`):
@@ -1192,6 +1265,12 @@ The contract is implemented as written. These are the additions and interpretati
     is the authority. New risk factors `protection_layout_moved` and `protection_state_space_unavailable` (14 each), and
     `protection_system_volume_not_ready` (6); read-only for the assistant, no new mutating AI action. `result_summary.restart` and `.warnings`
     as in 3.2.2.
+
+15. **DMS Native Protection install from the dashboard (experimental, 2026-11-30).** Actions `native_preflight`, `native_install`, `native_uninstall`,
+    `native_boot_once` and their jobs (section 4.4), the second-person approval rule (also when `require_distinct_approver` is off), the server refusal
+    codes, `wave_size` / `wave_gap_minutes` delivery, `GET /devices/{id}` `native`, the `native_install_progress` engine event, and the Device Detail
+    section, confirmation screen and fleet actions. `GET /commands/catalog` lists 16 actions. Engine and agent implement the jobs in parallel; until they do, no real
+    device answers them.
 ---
 
 ## 13. Verification status

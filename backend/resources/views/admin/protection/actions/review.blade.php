@@ -25,7 +25,7 @@
         <p class="mt-1">{{ $op->summary }}</p>
         @if ($op->warning)<p class="mt-2 font-medium">{{ $op->warning }}</p>@endif
         @if ($op->alwaysNeedsApproval())
-            <p class="mt-2 rounded-lg border border-rose-300 bg-white p-2 text-xs text-rose-900">This always needs an approval from someone with the {{ $op->permission() }} permission before any job is created. {{ $distinctApprover ? 'You cannot approve your own request.' : 'The protection settings let you approve your own request.' }} Until then nothing is sent.</p>
+            <p class="mt-2 rounded-lg border border-rose-300 bg-white p-2 text-xs text-rose-900">This always needs an approval from someone with the {{ $op->permission() }} permission before any job is created. @php($secondPerson = in_array($op->action, \App\Services\Protection\ProtectionActionCatalog::SECOND_PERSON_ACTIONS, true)){{ $secondPerson ? 'A second person must approve it. ' : '' }}{{ $distinctApprover || $secondPerson ? 'You cannot approve your own request.' : 'The protection settings let you approve your own request.' }} Until then nothing is sent.</p>
         @endif
         @if (\App\Services\Protection\ProtectionActionCatalog::definition($op->action)['requires_engine'])
             <p class="mt-2 text-xs opacity-80">Devices that report the engine as not installed are skipped and listed in the result.</p>

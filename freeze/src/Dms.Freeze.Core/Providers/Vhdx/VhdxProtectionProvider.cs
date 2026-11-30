@@ -14,7 +14,7 @@ namespace Dms.Freeze.Core.Providers.Vhdx;
 /// BCD's default entry, <c>FilterCurrent</c> from the disk Windows is actually running from).
 /// </para>
 /// </summary>
-public sealed class VhdxProtectionProvider : IProtectionProvider
+public sealed class VhdxProtectionProvider : IProtectionProvider, IProviderEventSource, IProviderTunables
 {
     private readonly VhdxSessionManager _manager;
     private readonly IPlatform _platform;
@@ -47,7 +47,7 @@ public sealed class VhdxProtectionProvider : IProtectionProvider
         var bcd = new BcdEditBootConfigurationStore(runner, platform);
         var disks = new FallbackDifferencingDiskService(new Native.WindowsVirtualDiskService(runner, platform), new DiskpartDifferencingDiskService(runner, platform));
         var links = new VhdxStateLinks(new Native.WindowsStateDirectoryOps(runner, platform), engineRoot, Path.Combine(platform.ProgramDataDirectory, "DMS", "Agent", "state"));
-        var manager = new VhdxSessionManager(bcd, disks, host, systemInfo, registry, platform, SystemClock.Instance, links, options ?? new VhdxOptions());
+        var manager = new VhdxSessionManager(bcd, disks, host, systemInfo, registry, platform, SystemClock.Instance, links, options ?? new VhdxOptions(), new WindowsHostSecurity(runner, platform));
         return new VhdxProtectionProvider(manager, platform, systemInfo, restart, disks);
     }
 
@@ -75,8 +75,21 @@ public sealed class VhdxProtectionProvider : IProtectionProvider
         }
 
         VhdxObservation obs = await _manager.ObserveAsync(cancellationToken, readBcd: false).ConfigureAwait(false);
+        details["host_space"] = new Dictionary<string, object?>
+        {
+            ["warning_free_mb"] = _manager.Options.WarningFreeMb,
+            ["critical_free_mb"] = _manager.Options.CriticalFreeMb,
+            ["reserve_mb"] = _manager.Options.ReserveMb,
+            ["reserve_mb_present"] = _manager.Guard.ReservePresent(obs.Paths),
+            ["updates_paused"] = _manager.Guard.UpdatesPaused(obs.Paths),
+        };
+        details["baseline"] = new Dictionary<string, object?> { ["keep_versions"] = _manager.Options.KeepVersions };
         details["native_boot"] = obs.Facts.Readable ? obs.Slot != VhdxSlot.Other : null;
         details["host_volume"] = obs.Facts.HostLetter;
+        if ((await _manager.ReadServiceOpResultAsync(false, cancellationToken).ConfigureAwait(false)).Result is { } serviceOp)
+        {
+            details["service_op"] = ServiceOpDetails(serviceOp);
+        }
         if (!obs.Facts.Readable)
         {
             details["error"] = obs.Facts.Error;
@@ -149,10 +162,46 @@ public sealed class VhdxProtectionProvider : IProtectionProvider
 
     public Task OnEngineStartAsync(CancellationToken cancellationToken) => _manager.StartAsync(cancellationToken);
 
+    /// <summary>The policy's thresholds and kept versions, effective at once (<c>null</c> = the defaults).</summary>
+    public void ApplyTunables(HostSpaceConfig? hostSpace, BaselineConfig? baseline)
+    {
+        var defaults = new VhdxOptions();
+        _manager.Options.WarningFreeMb = hostSpace?.WarningFreeMb ?? defaults.WarningFreeMb;
+        _manager.Options.CriticalFreeMb = hostSpace?.CriticalFreeMb ?? defaults.CriticalFreeMb;
+        _manager.Options.ReserveMb = hostSpace?.ReserveMb ?? defaults.ReserveMb;
+        _manager.Options.KeepVersions = baseline?.KeepVersions ?? defaults.KeepVersions;
+    }
+
+    private static Dictionary<string, object?> ServiceOpDetails(Install.ServiceOpResult result) => new()
+    {
+        ["op"] = result.Op,
+        ["ok"] = result.Ok,
+        ["message"] = result.Message,
+        ["finished_at"] = FreezeJson.FormatTimestamp(result.FinishedAt),
+        ["requested_by"] = result.RequestedBy,
+        ["reported"] = result.ReportedAt is not null,
+    };
+
+    /// <summary>The result of a service-OS operation (the helper task of a converted PC), once: the engine records it as the event <c>native_service_op</c>.</summary>
+    public async Task<IReadOnlyList<ProviderEventNote>> TakeEventsAsync(CancellationToken cancellationToken)
+    {
+        var notes = new List<ProviderEventNote>(_manager.Guard.Drain());
+        (Install.ServiceOpResult? result, bool fresh) = await _manager.ReadServiceOpResultAsync(true, cancellationToken).ConfigureAwait(false);
+        if (result is not null && fresh)
+        {
+            notes.Add(new ProviderEventNote("native_service_op", result.Ok ? EventSeverity.Info : EventSeverity.Warning, ServiceOpDetails(result)));
+        }
+
+        return notes;
+    }
+
     public Task<string?> MaintainAsync(CancellationToken cancellationToken) => _manager.MaintainAsync(cancellationToken);
 
     /// <summary>Maintenance rollback: forget the thaw child and return to frozen children of the current version.</summary>
     public Task<ProviderOpResult> DiscardThawAsync(CancellationToken cancellationToken) => _manager.DiscardThawAsync(cancellationToken);
+
+    /// <summary>Boots recovery once (<c>service-os</c>): the next restart boots the remembered original loader entry, which is not displayed in the (hidden) boot menu.</summary>
+    public Task<ProviderOpResult> BootOnceAsync(string target, CancellationToken cancellationToken) => _manager.BootOnceAsync(target, cancellationToken);
 
     /// <summary>Baseline rollback to an older version (frozen session only).</summary>
     public Task<ProviderOpResult> RollbackBaselineAsync(int version, CancellationToken cancellationToken) => _manager.RollbackBaselineAsync(version, cancellationToken);

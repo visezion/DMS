@@ -61,13 +61,19 @@ class ProtectionCommandService
             throw ProtectionException::validation(['stagger_seconds' => ['stagger_seconds must be between 0 and 3600.']]);
         }
 
+        if (($submission->waveSize === null) !== ($submission->waveGapMinutes === null)
+            || ($submission->waveSize !== null && ($submission->waveSize < 1 || $submission->waveSize > 500))
+            || ($submission->waveGapMinutes !== null && ($submission->waveGapMinutes < 1 || $submission->waveGapMinutes > 1440))) {
+            throw ProtectionException::validation(['wave_size' => ['wave_size (1-500) and wave_gap_minutes (1-1440) must be given together.']]);
+        }
+
         $params = $this->validator->normalize($action, $submission->params);
         $this->assertActionPreconditions($action, $params);
 
         $devices = $this->resolveDevices($submission);
         $states = DeviceProtectionState::query()
             ->whereIn('device_id', $devices->keys()->all())
-            ->get(['device_id', 'engine_installed', 'engine_version'])
+            ->get(['device_id', 'engine_installed', 'engine_version', 'active_provider', 'providers', 'boot', 'errors', 'desired_config'])
             ->keyBy('device_id');
 
         $release = $action === ProtectionActionCatalog::ENGINE_INSTALL ? $this->loadRelease((string) $params['release_id']) : null;
@@ -122,6 +128,8 @@ class ProtectionCommandService
             'delivery' => [
                 'expires_in_minutes' => $expiresIn,
                 'stagger_seconds' => $stagger ?? 0,
+                'wave_size' => $submission->waveSize,
+                'wave_gap_minutes' => $submission->waveGapMinutes,
                 'public_base_url' => $submission->publicBaseUrl,
             ],
         ];
@@ -435,6 +443,8 @@ class ProtectionCommandService
     {
         $expiresIn = (int) ($delivery['expires_in_minutes'] ?? $this->settings->defaultCommandExpiryMinutes());
         $stagger = (int) ($delivery['stagger_seconds'] ?? 0);
+        $waveSize = isset($delivery['wave_size']) ? (int) $delivery['wave_size'] : 0;
+        $waveGap = isset($delivery['wave_gap_minutes']) ? (int) $delivery['wave_gap_minutes'] : 0;
 
         $wol = $commands->filter(fn (ProtectionCommand $c) => $c->action === ProtectionActionCatalog::WAKE_ON_LAN);
         if ($wol->isNotEmpty()) {
@@ -458,7 +468,12 @@ class ProtectionCommandService
             }
 
             $payload['command_id'] = $command->id;
-            $this->createJob($command, $device, $payload, $expiresIn, $stagger > 0 ? $index * $stagger : 0);
+            // Waves ("N devices every M minutes") keep a bulk install from running everywhere at once; a later wave must not
+            // expire before it is due, so its delivery window starts when it becomes deliverable.
+            $delay = $waveSize > 0 && $waveGap > 0
+                ? intdiv($index, $waveSize) * $waveGap * 60 + ($index % $waveSize) * max(0, $stagger)
+                : ($stagger > 0 ? $index * $stagger : 0);
+            $this->createJob($command, $device, $payload, $waveSize > 0 ? $expiresIn + intdiv($delay, 60) : $expiresIn, $delay);
             $index++;
 
             if ($command->action === ProtectionActionCatalog::MAINTENANCE) {
@@ -602,6 +617,10 @@ class ProtectionCommandService
             ProtectionActionCatalog::POWER, ProtectionActionCatalog::NOTIFY => $params,
             ProtectionActionCatalog::ENGINE_INSTALL => $this->engineInstallPayload($params, $delivery, $expiresIn),
             ProtectionActionCatalog::MAINTENANCE => $this->maintenancePayload($params, $delivery),
+            ProtectionActionCatalog::NATIVE_PREFLIGHT => [],
+            ProtectionActionCatalog::NATIVE_INSTALL => $this->nativeInstallPayload($params, $device),
+            ProtectionActionCatalog::NATIVE_UNINSTALL => ['reason' => (string) ($command->reason ?? '')],
+            ProtectionActionCatalog::NATIVE_BOOT_ONCE => $this->nativeBootOncePayload($params),
             default => throw ProtectionException::rule('unsupported_action', 'This action cannot be dispatched.'),
         };
     }
@@ -632,6 +651,47 @@ class ProtectionCommandService
         // The link must stay valid for the whole delivery window plus the download itself.
         return $this->releases->installPayload($release, $expiresIn + 120, $base)
             + ['allow_downgrade' => (bool) ($params['allow_downgrade'] ?? false)];
+    }
+
+    /**
+     * Payload of `protection_native_install` (design section 3). The preflight/layout rules are checked again here, at the
+     * moment of dispatch (for example after the approval): a PC that failed a newer check, or changed since, is not sent a job.
+     *
+     * @param  array<string,mixed>  $params
+     * @return array<string,mixed>
+     */
+    private function nativeInstallPayload(array $params, Device $device): array
+    {
+        $block = NativeInstallFacts::installBlock($device, DeviceProtectionState::query()->where('device_id', $device->id)->first());
+        if ($block !== null && $block[0] !== 'native_install_in_progress') {
+            throw ProtectionException::conflict($block[0], $block[1]);
+        }
+
+        $payload = [
+            'mode' => (string) $params['mode'],
+            'fixed_vhdx' => (bool) ($params['fixed_vhdx'] ?? false),
+            'restart' => $params['restart'] ?? ['when' => 'none', 'delay_seconds' => 0, 'message' => ''],
+        ];
+        if ($payload['mode'] === 'image') {
+            $payload['image'] = $params['image'];
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @param  array<string,mixed>  $params
+     * @return array<string,mixed>
+     */
+    private function nativeBootOncePayload(array $params): array
+    {
+        $payload = ['target' => 'service-os'];
+        $restart = $params['restart'] ?? null;
+        if (is_array($restart) && ($restart['when'] ?? 'none') !== 'none') {
+            $payload['restart'] = $restart;
+        }
+
+        return $payload;
     }
 
     /**
@@ -732,6 +792,20 @@ class ProtectionCommandService
             && $state->engine_installed === true && ! ($params['allow_downgrade'] ?? false)
             && self::isOlderEngineVersion($release->version, $state->engine_version)) {
             return ['downgrade_not_allowed', sprintf('The device runs engine %s, which is newer than %s. Set allow_downgrade to roll it back.', $state->engine_version, $release->version)];
+        }
+
+        // DMS Native Protection (experimental): refuse what cannot work, with a code the page and the API can show.
+        if ($action === ProtectionActionCatalog::NATIVE_INSTALL) {
+            $block = NativeInstallFacts::installBlock($device, $state, $params);
+            if ($block !== null) {
+                return $block;
+            }
+        }
+        if (in_array($action, [ProtectionActionCatalog::NATIVE_UNINSTALL, ProtectionActionCatalog::NATIVE_BOOT_ONCE], true)) {
+            $block = NativeInstallFacts::layoutRequiredBlock($state);
+            if ($block !== null) {
+                return $block;
+            }
         }
 
         if ($action === ProtectionActionCatalog::WAKE_ON_LAN
@@ -933,7 +1007,7 @@ class ProtectionCommandService
             'tenant_id' => $tenantId,
             'request_type' => 'protection_batch',
             'request_ref_id' => $batchId,
-            'risk_level' => in_array($action, [ProtectionActionCatalog::ENGINE_UNINSTALL], true) ? 'critical' : 'high',
+            'risk_level' => in_array($action, [ProtectionActionCatalog::ENGINE_UNINSTALL, ...ProtectionActionCatalog::SECOND_PERSON_ACTIONS], true) ? 'critical' : 'high',
             'reason' => mb_substr(sprintf(
                 'Protection action "%s" on %d device(s) requested by %s%s',
                 $action,
@@ -966,9 +1040,19 @@ class ProtectionCommandService
             throw ProtectionException::forbidden('You need the '.$required.' permission to decide this approval.');
         }
 
-        if ($this->settings->requireDistinctApprover() && $approval->requested_by !== null && (int) $approval->requested_by === (int) $approver->id) {
+        if (($this->settings->requireDistinctApprover() || $this->batchNeedsSecondPerson($approval)) && $approval->requested_by !== null && (int) $approval->requested_by === (int) $approver->id) {
             throw new ProtectionException('The requester cannot approve their own request.', 'self_approval_not_allowed', 403);
         }
+    }
+
+    /**
+     * Installing or removing DMS Native Protection is approved by a second person whatever the protection settings say.
+     */
+    private function batchNeedsSecondPerson(ApprovalRequest $approval): bool
+    {
+        $action = ProtectionCommand::query()->where('batch_id', $approval->request_ref_id)->value('action');
+
+        return is_string($action) && in_array($action, ProtectionActionCatalog::SECOND_PERSON_ACTIONS, true);
     }
 
     private function expirePendingApproval(ApprovalRequest $approval): void

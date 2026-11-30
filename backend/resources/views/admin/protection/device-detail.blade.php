@@ -80,6 +80,10 @@
         @endif
     </section>
 
+    @if (! empty($detail['native']))
+        @include('admin.protection.partials.native-install-card', ['native' => $detail['native']])
+    @endif
+
     @if ($reported && ! empty($p['vhdx']) && ($p['vhdx']['present'] || $p['vhdx']['active']))
         @include('admin.protection.partials.vhdx-card', ['vhdx' => $p['vhdx']])
     @endif

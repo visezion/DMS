@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Web\Protection;
 
 use App\Exceptions\ProtectionException;
 use App\Models\ApprovalRequest;
+use App\Models\Device;
+use App\Models\DeviceProtectionState;
 use App\Models\PackageModel;
 use App\Models\PackageVersion;
 use App\Models\PolicyRule;
@@ -14,6 +16,7 @@ use App\Models\ProtectionRecoveryOperation;
 use App\Models\User;
 use App\Services\Packages\PackagePayloadBuilder;
 use App\Services\Protection\MaintenanceTaskBuilder;
+use App\Services\Protection\NativeInstallFacts;
 use App\Services\Protection\ProtectionActionCatalog;
 use App\Services\Protection\ProtectionApprovalGuard;
 use App\Services\Protection\ProtectionCommandService;
@@ -121,6 +124,7 @@ class ProtectionActionController extends ProtectionWebController
                 ? ProtectionEngineRelease::query()->where('status', '!=', ProtectionEngineRelease::STATUS_RETIRED)->orderByDesc('created_at')->limit(50)->get(['id', 'version', 'channel', 'platform', 'status'])
                 : collect(),
             'packageOptions' => $op->key === 'maintenance_now' ? $this->packageOptions() : [],
+            'nativeInstall' => $op->key === 'native_install' ? $this->nativeInstallReview(array_values(array_map('strval', (array) $payload['device_ids']))) : null,
             'nativeAdvice' => in_array($op->key, ['configure_volume', 'configure_persistent'], true)
                 ? \App\Support\Protection\NativeTargetAdvisor::assess(array_values(array_map('strval', (array) $payload['device_ids'])))
                 : null,
@@ -178,6 +182,8 @@ class ProtectionActionController extends ProtectionWebController
                     'expires_in_minutes' => $input['expires_in_minutes'] ?? null,
                     'stagger_seconds' => $input['stagger_seconds'] ?? null,
                     'public_base_url' => $input['public_base_url'] ?? null,
+                    'wave_size' => $input['wave_size'] ?? null,
+                    'wave_gap_minutes' => $input['wave_gap_minutes'] ?? null,
                 ],
                 'ui:'.$token,
                 $groupId,
@@ -284,6 +290,42 @@ class ProtectionActionController extends ProtectionWebController
         }
 
         return redirect()->back(302, [], route('admin.protection.recovery'))->with('status', $status);
+    }
+
+    /**
+     * What the review page of an install shows about the chosen devices: how many passed the pre-flight, which are blocked
+     * (and why), and the largest estimate among the ready ones.
+     *
+     * @param  list<string>  $deviceIds
+     * @return array<string,mixed>
+     */
+    private function nativeInstallReview(array $deviceIds): array
+    {
+        $devices = Device::query()->whereIn('id', $deviceIds)->get();
+        $states = DeviceProtectionState::query()->whereIn('device_id', $deviceIds)->get()->keyBy('device_id');
+        $ready = 0;
+        $blocked = [];
+        $minutes = 0;
+        $temp = 0;
+        foreach ($devices as $device) {
+            $block = NativeInstallFacts::installBlock($device, $states->get($device->id));
+            if ($block !== null && $block[0] !== 'native_install_in_progress') {
+                $blocked[] = ['hostname' => $device->hostname, 'code' => $block[0], 'reason' => $block[1]];
+                continue;
+            }
+            $ready++;
+            $estimate = NativeInstallFacts::preflight($device->id)['estimate'] ?? null;
+            $minutes = max($minutes, (int) ($estimate['minutes'] ?? 0));
+            $temp = max($temp, (int) ($estimate['temp_mb'] ?? 0));
+        }
+
+        return [
+            'ready' => $ready,
+            'blocked' => array_slice($blocked, 0, 10),
+            'blocked_total' => count($blocked),
+            'minutes' => $minutes > 0 ? $minutes : null,
+            'temp_mb' => $temp > 0 ? $temp : null,
+        ];
     }
 
     /**

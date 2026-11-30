@@ -20,14 +20,18 @@ internal sealed partial class ConsoleApp
     private readonly IConsoleIo _io;
     private readonly Func<FreezeClientOptions, IFreezeEngineClient> _clientFactory;
     private readonly Func<Dms.Freeze.Core.Providers.Vhdx.VhdxProvisioner> _vhdxFactory;
+    private readonly Func<Dms.Freeze.Core.Providers.Vhdx.VhdxOptions, Dms.Freeze.Core.Providers.Vhdx.Install.NativeInstallation> _installFactory;
 
     /// <param name="io">The terminal.</param>
     /// <param name="clientFactory">Creates the engine client for the given credentials. Tests substitute a fake.</param>
+    /// <param name="installFactory">Creates the convert/preflight/service-op tools (<c>dmsfreeze vhdx convert</c>). Tests substitute fakes.</param>
     /// <param name="vhdxFactory">Creates the vhdx provisioning tool (<c>dmsfreeze vhdx</c> works on the machine itself, not through the engine). Tests substitute fakes.</param>
-    public ConsoleApp(IConsoleIo io, Func<FreezeClientOptions, IFreezeEngineClient>? clientFactory = null, Func<Dms.Freeze.Core.Providers.Vhdx.VhdxProvisioner>? vhdxFactory = null)
+    public ConsoleApp(IConsoleIo io, Func<FreezeClientOptions, IFreezeEngineClient>? clientFactory = null, Func<Dms.Freeze.Core.Providers.Vhdx.VhdxProvisioner>? vhdxFactory = null,
+        Func<Dms.Freeze.Core.Providers.Vhdx.VhdxOptions, Dms.Freeze.Core.Providers.Vhdx.Install.NativeInstallation>? installFactory = null)
     {
         _io = io;
         _vhdxFactory = vhdxFactory ?? Dms.Freeze.Core.Providers.Vhdx.VhdxProvisioning.CreateDefault;
+        _installFactory = installFactory ?? (options => Dms.Freeze.Core.Providers.Vhdx.Install.NativeInstallation.CreateDefault(options));
         _clientFactory = clientFactory ?? (options => new FreezeEngineClient(options));
     }
 

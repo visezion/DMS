@@ -55,6 +55,9 @@ public interface IVhdxHost
 
     /// <summary>Writes (create or replace) with write-through and flush. Returns an error text, or <c>null</c>.</summary>
     string? WriteAllBytes(string path, byte[] data);
+
+    /// <summary>Allocates a file of <paramref name="sizeBytes"/> that really takes the space (the host-exhaustion reserve). Returns an error text, or <c>null</c>.</summary>
+    string? CreateReserve(string path, long sizeBytes) => "not supported by this host";
 }
 
 /// <summary>Tunables of the provider (the policy rule's <c>baseline</c> and <c>host_space</c> objects).</summary>
@@ -67,6 +70,9 @@ public sealed class VhdxOptions
 
     public long CriticalFreeMb { get; set; } = 10240;
 
+    /// <summary>The reserve file <c>\DMSNative\reserve.bin</c> in MB (0 = off): released when the host volume falls below the critical level, so that a refreeze or discard still has room.</summary>
+    public long ReserveMb { get; set; } = 4096;
+
     /// <summary>The tamper and integrity check runs at most this often (the engine's verification loop calls more often).</summary>
     public TimeSpan MaintainInterval { get; set; } = TimeSpan.FromMinutes(3);
 
@@ -75,6 +81,13 @@ public sealed class VhdxOptions
 
     /// <summary>The chain depth from which consolidation is recommended (report only; consolidation itself is a documented TODO).</summary>
     public int ConsolidationRecommendedDepth { get; set; } = 8;
+
+    /// <summary>The boot menu does not wait: the entry that boots next boots at once (students never see a menu).</summary>
+    public const int MenuTimeoutSeconds = 0;
+
+    /// <summary>Machine wide Explorer policy that hides drives (one bit per letter, A = bit 0).</summary>
+    public const string NoDrivesKey = @"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+    public const string NoDrivesValue = "NoDrives";
 
     public const string RegistryKey = @"HKLM\SYSTEM\CurrentControlSet\Services\FsDepends\Parameters";
     public const string ExpandOnMountValue = "VirtualDiskExpandOnMount";

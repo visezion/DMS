@@ -192,9 +192,10 @@ public static class VhdxProvisioning
         var bcd = new BcdEditBootConfigurationStore(runner, platform);
         var directories = new WindowsStateDirectoryOps(runner, platform);
         var options = new VhdxOptions();
+        var hostSecurity = new WindowsHostSecurity(runner, platform);
         var manager = new VhdxSessionManager(bcd, differencing, host, systemInfo, registry, platform, SystemClock.Instance,
-            new VhdxStateLinks(directories, Path.Combine(platform.ProgramDataDirectory, "DMS", "Freeze"), Path.Combine(platform.ProgramDataDirectory, "DMS", "Agent", "state")), options);
+            new VhdxStateLinks(directories, Path.Combine(platform.ProgramDataDirectory, "DMS", "Freeze"), Path.Combine(platform.ProgramDataDirectory, "DMS", "Agent", "state")), options, hostSecurity);
         return new VhdxProvisioner(bcd, differencing, virtualDisks, host, new WindowsProvisionHost(runner, platform),
-            new WindowsOfflineImage(virtualDisks, runner, platform), directories, systemInfo, SystemClock.Instance, options, manager);
+            new WindowsOfflineImage(virtualDisks, runner, platform), directories, systemInfo, SystemClock.Instance, options, manager, hostSecurity);
     }
 }

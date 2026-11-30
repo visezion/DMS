@@ -425,6 +425,19 @@ class ProtectionJobLifecycle
             'events_received' => isset($result['events']) && is_array($result['events']) ? count($result['events']) : null,
         ], fn ($v) => $v !== null);
 
+        // DMS Native Protection: the pre-flight checks, and install progress / restart outcome, kept typed and bounded.
+        if ($command->action === ProtectionActionCatalog::NATIVE_PREFLIGHT) {
+            $native = NativeInstallFacts::sanitizePreflight($result);
+            if ($native !== null) {
+                $summary['native'] = $native;
+            }
+        } elseif ($command->action === ProtectionActionCatalog::NATIVE_INSTALL) {
+            $native = NativeInstallFacts::sanitizeInstallResult($result);
+            if ($native !== null) {
+                $summary['native'] = $native;
+            }
+        }
+
         if ($command->action === ProtectionActionCatalog::MAINTENANCE) {
             foreach (['phases', 'tasks', 'log'] as $key) {
                 if (isset($result[$key]) && is_array($result[$key])) {

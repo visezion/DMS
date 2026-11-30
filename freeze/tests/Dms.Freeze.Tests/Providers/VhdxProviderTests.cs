@@ -32,7 +32,9 @@ public sealed class VhdxRig
 
     public FakeRestartExecutor Restart { get; } = new();
 
-    public VhdxOptions Options { get; } = new();
+    public VhdxOptions Options { get; } = new() { ReserveMb = 0 }; // the reserve file is tested on its own (HostGuardTests)
+
+    public FakeHostSecurity Security { get; } = new() { Locked = true };
 
     /// <summary>Replaces the disk service the provider uses (failure injection).</summary>
     public IDifferencingDiskService? DiskOverride { get; set; }
@@ -66,7 +68,7 @@ public sealed class VhdxRig
     /// <summary>A service start: new objects over the same machine.</summary>
     public void NewService()
     {
-        var manager = new VhdxSessionManager(World.CrashingBcd, DiskOverride ?? World, World, Info, Registry, Platform, Clock, Links(), Options);
+        var manager = new VhdxSessionManager(World.CrashingBcd, DiskOverride ?? World, World, Info, Registry, Platform, Clock, Links(), Options, Security);
         Provider = new VhdxProtectionProvider(manager, Platform, Info, Restart);
     }
 
@@ -80,6 +82,9 @@ public sealed class VhdxRig
         string thaw = World.Bcd.AddLoader("DMS Native Protection (thaw)", @"vhd=[E:]\DMSNative\base\base-v1.vhdx");
         string transition = World.Bcd.AddLoader("DMS Native Protection (transition)", @"vhd=[E:]\DMSNative\base\base-v1.vhdx");
         World.Bcd.DefaultId = frozen;
+        World.Bcd.DisplayOrder.Clear(); // no boot menu: only the entry that boots next, no timeout
+        World.Bcd.DisplayOrder.Add(frozen);
+        World.Bcd.Timeout = 0;
         var control = new VhdxControl
         {
             Mode = Frozen,
@@ -698,7 +703,8 @@ public sealed class VhdxProviderTests
         await rig.BootAsync();
         VhdxControl control = rig.Control();
         await rig.World.Bcd.SetVhdDeviceAsync(control.EntryFrozen!, new VhdReference("E:", @"\DMSNative\base\base-v1.vhdx"), CancellationToken.None);
-        await rig.World.Bcd.SetBootSequenceAsync([rig.OriginalEntry], CancellationToken.None);
+        string foreign = rig.World.Bcd.AddLoader("Foreign OS", "partition=D:");
+        await rig.World.Bcd.SetBootSequenceAsync([foreign], CancellationToken.None);
 
         rig.Clock.Advance(TimeSpan.FromMinutes(5));
         await rig.Provider.MaintainAsync(CancellationToken.None);

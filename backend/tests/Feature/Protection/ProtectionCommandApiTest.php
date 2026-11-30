@@ -246,6 +246,10 @@ class ProtectionCommandApiTest extends TestCase
             'power' => ['action' => 'power', 'params' => ['action' => 'restart']],
             'notify' => ['action' => 'notify', 'params' => ['title' => 'a', 'message' => 'b']],
             'wake_on_lan' => ['action' => 'wake_on_lan'],
+            'native_preflight' => ['action' => 'native_preflight'],
+            'native_install' => ['action' => 'native_install', 'params' => ['mode' => 'convert']],
+            'native_uninstall' => ['action' => 'native_uninstall', 'reason' => 'decommission'],
+            'native_boot_once' => ['action' => 'native_boot_once', 'params' => ['target' => 'service-os']],
         ];
         $required = ProtectionActionCatalog::permissionMap();
         $this->assertSame(array_keys($bodies), array_keys($required), 'every catalog action is covered');
@@ -329,7 +333,11 @@ class ProtectionCommandApiTest extends TestCase
         $response = $this->getJson('/api/v1/protection/commands/catalog', $this->operator())->assertOk();
 
         $actions = collect($response->json('actions'))->keyBy('action');
-        $this->assertCount(12, $actions);
+        $this->assertCount(16, $actions);
+        $this->assertTrue($actions['native_install']['requires_approval']);
+        $this->assertFalse($actions['native_install']['allowed'], 'needs protection.manage');
+        $this->assertTrue($actions['native_preflight']['allowed']);
+        $this->assertFalse($actions['native_preflight']['requires_approval']);
         $this->assertTrue($actions['set_mode']['allowed']);
         $this->assertTrue($actions['power']['allowed']);
         $this->assertFalse($actions['configure']['allowed'], 'needs protection.manage');

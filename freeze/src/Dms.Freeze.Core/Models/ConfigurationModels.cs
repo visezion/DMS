@@ -44,8 +44,31 @@ public class ProtectionConfiguration
     /// </summary>
     [JsonPropertyName("servicing_mode")] public bool? ServicingMode { get; set; }
 
+    /// <summary>vhdx provider: free-space thresholds of the host volume. <c>null</c> = the defaults (20480 / 10240 MB).</summary>
+    [JsonPropertyName("host_space")] public HostSpaceConfig? HostSpace { get; set; }
+
+    /// <summary>vhdx provider: baseline versions kept for rollback. <c>null</c> = the default (2).</summary>
+    [JsonPropertyName("baseline")] public BaselineConfig? Baseline { get; set; }
+
     public ProtectionConfiguration Clone() =>
         FreezeJson.Deserialize<ProtectionConfiguration>(FreezeJson.Serialize(this))!;
+}
+
+/// <summary>The <c>host_space</c> object: <c>critical_free_mb</c> at least 1024 and below <c>warning_free_mb</c>.</summary>
+public sealed class HostSpaceConfig
+{
+    [JsonPropertyName("warning_free_mb")] public long WarningFreeMb { get; set; } = 20480;
+
+    [JsonPropertyName("critical_free_mb")] public long CriticalFreeMb { get; set; } = 10240;
+
+    /// <summary>Size of the reserve file in MB; 0 = off, otherwise 256 to 1048576 (default 4096).</summary>
+    [JsonPropertyName("reserve_mb")] public long ReserveMb { get; set; } = 4096;
+}
+
+/// <summary>The <c>baseline</c> object: <c>keep_versions</c> 1 to 5.</summary>
+public sealed class BaselineConfig
+{
+    [JsonPropertyName("keep_versions")] public int KeepVersions { get; set; } = 2;
 }
 
 /// <summary>One entry of <c>volumes</c> in the configuration.</summary>

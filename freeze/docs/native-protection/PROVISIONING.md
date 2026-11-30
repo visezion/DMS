@@ -100,3 +100,51 @@ The provisioning needs an existing baseline VHDX that contains the PC's own Wind
   control exist.
 - `bcdedit /copy` output parsing, entry copy of a loader that has a physical `device`, and the boot of `child-a` with a firmware (UEFI) BCD are lab-verified items; Secure Boot was off in the first lab runs.
 - Provisioning does not make an unsupported edition supported: Home cannot native boot; BitLocker cannot be used on the host volume or inside the VHDX.
+
+## Boot menu and folder lock (0.4.4)
+
+Steps added to the provisioning: `lock_folder` (`\DMSNative`: SYSTEM and Administrators only, after the move), `menu_order` (displayorder = the frozen entry only; the previous order is remembered) and
+`menu_timeout` (0 s; the previous value is remembered). The service OS entry stays in the boot configuration but is NOT displayed: boot it once with `dmsfreeze vhdx boot-once service-os`, or from the firmware
+boot selection. `--undo` restores the previous default, display order and timeout (and does not unlock the folder). The lab procedure's step "the menu shows for 10 s" no longer applies: the frozen
+entry boots at once; keep a way back (the firmware boot menu, or run `boot-once` from the protected Windows as an administrator) before provisioning a machine you cannot reach.
+
+## Easy installation: `preflight`, `convert`, `build-baseline`, `uninstall` (engine 0.5.0)
+
+Status: experimental. Verified over fakes (`NativeInstallTests`, `ConsoleVhdxInstallTests`); the real calls (WMI `Win32_ShadowCopy`, `dism.exe`, diskpart/VirtDisk/Storage, `schtasks`, `sc config`)
+have **not** been run on any machine yet. Design: `NATIVE_INSTALL_DESIGN.md`. Everything below ends in the same layout and the same `provision` as the manual procedure above.
+
+```
+dmsfreeze vhdx preflight [--json] [--fixed] [--host-volume <letter>]
+dmsfreeze vhdx convert [--fixed] [--dry-run] [--abort] [--host-volume <letter>] [--keep-versions N]
+dmsfreeze vhdx build-baseline --wim <file> --index <n> [--unattend <xml>] [--stage <folder>] [--size-gb N] [--fixed] [--dry-run]
+dmsfreeze vhdx uninstall --request
+dmsfreeze vhdx service-op          (run by the helper task; not for operators)
+```
+
+**preflight** (read only, exit 0 = can convert): edition (Home refused), firmware, Secure Boot (either state is fine), TPM (info), **BitLocker on the system or host volume (refused: DMS never turns it off;
+`manage-bde -off` and wait for the decryption)**, NTFS fixed host volume, dynamic disk (refused), free space, no DMS layout and no VHDX session, no pending restart, disk health, domain join (warning), Fast Startup.
+Space: `used x 1.7 + critical host-space threshold (10 GB) + page file` (a fixed VHDX: the larger of that and WIM + disk size, the disk being used x 1.25 + 10 GB). Example: 40 GB used needs 68 + 10 + 2 = 80 GB free
+on the host volume. The default host volume is the system volume; `--host-volume` picks another NTFS volume. `--critical-free-mb` / `--warning-free-mb` change the thresholds used for the planning.
+
+**convert** (from the original, physical Windows, elevated; phases and percent ranges in `VHDX_PROVIDER_CONTRACT.md` section 9):
+1. preflight; 2. VSS snapshot of the system volume (exposed through a directory link at `\DMSNative\tmp\shadow`); 3. `dism /Capture-Image` into `\DMSNative\tmp\capture.wim` (excluding `\DMSNative\`, the page file, the hibernation file,
+the recycle bin); 4. create `\DMSNative\base\base-v1.vhdx` (dynamic by default, virtual size = the source volume; `--fixed`: used x 1.25 + 10 GB), GPT + NTFS, mounted at `\DMSNative\tmp\mnt`; 5. `dism /Apply-Image`;
+6. offline: Fast Startup and hibernation off in the baseline (`ExpandOnMount` follows in step 7); 7. `provision` (unchanged); 8. the helper task "DMS Native Service OS Helper" is installed and the services
+`DMSAgent` and `DmsFreeze` are **disabled in the physical Windows** (the captured copy keeps them enabled, so the device has one identity, in the protected Windows); 9. the WIM and the snapshot are removed.
+Then restart: the frozen entry boots. `--dry-run` prints the plan and changes nothing.
+
+*Safety*: every step checks `\DMSNative\install-state.json`, so a run interrupted anywhere (power, console, agent) continues from where it stopped (the capture and the disk are redone completely if they were not
+finished; a half-applied disk is never trusted). A failure **before** the provisioning (any exit, Ctrl+C) removes the snapshot, the WIM, the new disk and the state: the PC is exactly as it was. A failure after it is
+not rolled back (the layout exists and works): run `convert` again to finish, or undo with `provision --undo`. After 4 interrupted attempts the run is cleaned up instead of continued. `convert --abort` cleans
+up an interrupted run that has not reached the provisioning. The only changes to the original Windows are the helper task and the disabled services, both made last.
+
+**build-baseline** is the same from a WIM you already have (official media or your own capture): `--index` selects the image, `--unattend` is copied to `Windows\Panther\unattend.xml`, `--stage` is
+passed to `provision` (copied to `ProgramData\DMS\Setup`), `--size-gb` is the virtual size (default 64). The WIM is never deleted.
+
+**uninstall --request** (from the protected Windows): writes `\DMSNative\pending-service-op.json` and sets the one-time boot into the service OS; restart. The helper task in the service OS runs `provision --undo`, enables the
+agent and engine again, removes its task, records `\DMSNative\persist\service-op-result.json` (the engine reports it as the event `native_service_op`) and restarts into the original Windows. The baseline files stay in
+`\DMSNative\`; delete them to get the space back.
+
+Not covered: the capture is crash consistent (VSS without application writers), so databases that were writing during the snapshot recover as after a power loss; a converted Windows keeps its machine identity
+(SID, domain machine account), both Windows copies exist side by side but only one runs; drivers of other hardware are not touched (convert on the PC that will be protected). Whether DISM follows a directory link to the
+shadow copy device on every build is an open lab item, with the Windows licensing question of `FEASIBILITY_INVESTIGATION.md` section 7.

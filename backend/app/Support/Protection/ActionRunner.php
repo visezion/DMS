@@ -54,6 +54,8 @@ final class ActionRunner
             expiresInMinutes: self::nullableInt($delivery['expires_in_minutes'] ?? null),
             staggerSeconds: self::nullableInt($delivery['stagger_seconds'] ?? null),
             publicBaseUrl: is_string($delivery['public_base_url'] ?? null) && trim($delivery['public_base_url']) !== '' ? trim($delivery['public_base_url']) : null,
+            waveSize: self::nullableInt($delivery['wave_size'] ?? null),
+            waveGapMinutes: self::nullableInt($delivery['wave_gap_minutes'] ?? null),
         ));
     }
 

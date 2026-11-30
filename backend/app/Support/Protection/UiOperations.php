@@ -25,6 +25,7 @@ final class UiOperations
         'message' => 'Messages and wake-up',
         'engine' => 'Engine',
         'console' => 'Console password',
+        'native' => 'DMS Native Protection (experimental)',
     ];
 
     public const ENGINE_BUILD_NOTE = 'Not supported in this build of the engine: it refuses the request.';
@@ -112,6 +113,21 @@ final class UiOperations
             new UiOperation('set_local_password', 'Push console password', 'set_local_password', 'console', true,
                 'Sends the stored local console password hash (never the password) to the devices.', null, 'caution'),
 
+            new UiOperation('native_preflight', 'Check PC for DMS Native Protection', 'native_preflight', 'native', false,
+                'Read-only check on the PC: Windows edition, UEFI and Secure Boot, BitLocker, free disk space, disk health and more. It changes nothing.'),
+            new UiOperation('native_install', 'Install DMS Native Protection', 'native_install', 'native', true,
+                'Experimental. Moves Windows into a protected virtual disk (convert this PC, or build it from a Windows image). The original Windows stays on the PC as the recovery system.',
+                'The PC restarts and then boots from the protected disk. Experimental: test on a spare lab PC with a full disk backup first. BitLocker must be off. Always needs an approval from a second person.',
+                'danger', null, 'native-install', ['if_no_users', 'now', 'none']),
+            new UiOperation('native_uninstall', 'Uninstall DMS Native Protection', 'native_uninstall', 'native', true,
+                'Removes DMS Native Protection and returns the PC to its original Windows. The PC restarts into the recovery system to do it.',
+                'Everything stored only inside the protected disk since the last baseline is lost. Always needs an approval from a second person.',
+                'danger'),
+            new UiOperation('native_boot_once', 'Recovery boot (once)', 'native_boot_once', 'native', true,
+                'Starts the original Windows (recovery system) on the next boot only. The following restart returns to the protected disk.',
+                'The PC is not protected while it runs the recovery system.',
+                'caution', null, null, ['now', 'if_no_users', 'none']),
+
             // Launched from their own pages (policies, volumes, persistent storage); not part of the generic picker.
             new UiOperation('configure_policy', 'Push policy configuration', 'configure', null, true,
                 'Sends the configuration of a protection policy version to the devices.',
@@ -196,6 +212,16 @@ final class UiOperations
             'task_script_timeout' => 300,
             'task_inventory' => false,
             'task_continue_on_error' => false,
+            'mode' => 'convert',
+            'image_url' => '',
+            'image_sha256' => '',
+            'image_index' => 1,
+            'fixed_vhdx' => false,
+            'ack_backup' => false,
+            'ack_bitlocker' => false,
+            'ack_experimental' => false,
+            'wave_size' => '',
+            'wave_gap_minutes' => '',
             'provider' => 'auto',
             'protect' => '1',
             'ps_mode' => 'set',
@@ -251,6 +277,20 @@ final class UiOperations
                 $rules['force'] = ['nullable', 'boolean'];
                 $rules['allow_downgrade'] = ['nullable', 'boolean'];
                 $rules['public_base_url'] = ['nullable', 'url', 'max:255'];
+                break;
+
+            case 'native_install':
+                $rules['mode'] = ['required', Rule::in(['convert', 'image'])];
+                $rules['image_url'] = ['nullable', 'required_if:mode,image', 'url', 'max:1000'];
+                $rules['image_sha256'] = ['nullable', 'required_if:mode,image', 'regex:/^[A-Fa-f0-9]{64}$/'];
+                $rules['image_index'] = ['nullable', 'integer', 'min:1', 'max:99'];
+                $rules['fixed_vhdx'] = ['nullable', 'boolean'];
+                // Written confirmations: the operator states the preconditions the engine cannot check for them.
+                $rules['ack_backup'] = ['accepted'];
+                $rules['ack_bitlocker'] = ['accepted'];
+                $rules['ack_experimental'] = ['accepted'];
+                $rules['wave_size'] = ['nullable', 'integer', 'min:1', 'max:500', 'required_with:wave_gap_minutes'];
+                $rules['wave_gap_minutes'] = ['nullable', 'integer', 'min:1', 'max:1440', 'required_with:wave_size'];
                 break;
 
             case 'maintenance_now':
@@ -332,6 +372,9 @@ final class UiOperations
 
             'maintenance_now' => self::maintenance($input),
             'maintenance_cancel', 'status', 'engine_uninstall', 'set_local_password' => [],
+            'native_preflight', 'native_uninstall' => [],
+            'native_boot_once' => ['target' => 'service-os', 'restart' => self::restart($op, $input)],
+            'native_install' => self::nativeInstall($op, $input),
             'diagnostics' => ['include_events' => true, 'max_events' => 200],
 
             'restart', 'shutdown', 'logoff' => [
@@ -414,6 +457,25 @@ final class UiOperations
         $notify = MaintenanceInput::notify($input, 'maintenance_notify_title', 'maintenance_notify_message');
         if ($notify !== null) {
             $params['notify'] = $notify;
+        }
+
+        return $params;
+    }
+
+    /**
+     * @param  array<string,mixed>  $input
+     * @return array<string,mixed>
+     */
+    private static function nativeInstall(UiOperation $op, array $input): array
+    {
+        $mode = ($input['mode'] ?? 'convert') === 'image' ? 'image' : 'convert';
+        $params = ['mode' => $mode, 'fixed_vhdx' => self::bool($input['fixed_vhdx']), 'restart' => self::restart($op, $input)];
+        if ($mode === 'image') {
+            $params['image'] = [
+                'url' => trim((string) ($input['image_url'] ?? '')),
+                'sha256' => strtolower(trim((string) ($input['image_sha256'] ?? ''))),
+                'index' => self::int($input['image_index'] ?? 1, 1),
+            ];
         }
 
         return $params;

@@ -88,7 +88,12 @@ Windows boots natively from a VHDX on the physical system partition (the *host v
 
 - Only the system volume (`C:`) in v1 (any other `protect: true` volume is `invalid_request`, `details.reason = volume_not_supported`). `overlay` type/size, `file_exclusions`, `registry_exclusions`,
   `exclusion_presets` and `persistent_spaces` are not used by this provider (overlay type/size and exclusions are refused with a clear message; overlay thresholds are ignored).
-- `baseline.keep_versions` 1–5 (default 2), `host_space` thresholds in MB, critical < warning. (Engine-side options `VhdxOptions`; wiring of the rule fields into the engine configuration is the next step.)
+- `baseline.keep_versions` 1-5 (default 2), `host_space` thresholds in MB (`critical_free_mb` at least 1024 and below `warning_free_mb`; `reserve_mb` 0 or 256 to 1048576, default 4096: the host-exhaustion reserve file of section 10). *(Engine 0.5.0, wired.)* `configure` accepts both keys
+  (also with another provider selected: they only matter to `vhdx`), validates them (`invalid_config` otherwise, nothing is changed), persists them with the engine configuration, applies them to the
+  provider at once (no restart) and again at every engine start. A configuration without the keys returns to the defaults (20480 / 10240 MB, 2 versions). The effective values are reported in the
+  provider details: `details.host_space {warning_free_mb, critical_free_mb}` and `details.baseline {keep_versions}`. `keep_versions` reaches the control record at the next mode change; the
+  thresholds act at the next readiness check or upkeep. The console tools (`vhdx preflight|convert|build-baseline`) do not read the engine configuration: they use the defaults unless
+  `--critical-free-mb` / `--warning-free-mb` are given.
 - `persistent_folders` (optional, max 16): folders redirected to `\DMSNative\persist\folders\<label>` on the host volume, so their content survives restores (not implemented yet).
 
 ## 4. Commands and errors
@@ -118,3 +123,45 @@ Existing actions keep their meaning: `set_mode` frozen / thawed / thawed_restart
   (0.4.0 wrote `childa`/`childb` in `providers[].details.booted_from`; fixed in 0.4.1.)
 - Report-only error `provider_conflict` (warning).
 - Engine install/updates: refused in a frozen or transition session, allowed in a thaw session (see `VHDX_PROVIDER_DESIGN.md` section 10).
+
+## 7. Student-facing hardening (0.4.4)
+
+- **No boot menu:** `{bootmgr} timeout 0` and `displayorder` = only the entry that boots next. The engine maintains it at every default switch (frozen, thaw, transition, rollback, discard); a longer
+  `displayorder` or a non-zero timeout is BCD drift: repaired and reported as `boot_configuration_tampered` (warning once repaired). `boot_entries.consistent` includes it.
+- **Recovery without a menu:** `dmsfreeze vhdx boot-once service-os` (a boot sequence to the remembered original loader, `control.entry_original`). The upkeep allows a boot sequence naming that entry. Engine API:
+  `VhdxProtectionProvider.BootOnceAsync("service-os")`; **no wire command yet** (list for the backend/agent: a protection command `vhdx_boot_once` with `{ "target": "service-os" }`, refused with
+  `state_conflict` / `details.reason` = `baseline_booted_directly`, `layout_not_prepared`, `original_entry_missing`, or `invalid_request` / `unknown_target`).
+- **Readiness items (advisory, never blocking):** `host_volume_hidden` (the `NoDrives` bit of the host letter; set in a thaw session and by the refreeze preparation, a frozen session reports "not hidden yet") and
+  `dmsnative_acl_locked` (SYSTEM and Administrators only, inheritance blocked; re-applied at every start and by the upkeep, also in frozen sessions).
+- **Provisioning** sets the menu (order + timeout 0), locks the folder, and records the previous `displayorder` and timeout in `provision.json`; `--undo` restores them.
+
+## 9. Easy installation: service-OS operations and result *(engine 0.5.0, experimental)*
+
+`NATIVE_INSTALL_DESIGN.md` describes the whole flow; the contract parts the dashboard and the agent depend on:
+
+- **Request** `\DMSNative\pending-service-op.json` (written by `dmsfreeze vhdx uninstall --request` from the protected Windows, together with the one-time boot into the service OS):
+  `{ "op": "undo", "requested_at": "<iso>", "requested_by": "<identity>" }`. Only `undo` exists (`rebuild` / `rollback` later; an unknown op is answered with `ok: false`).
+- **Helper**: a startup task "DMS Native Service OS Helper" (SYSTEM) in the physical Windows runs `dmsfreeze vhdx service-op`. Without a request it does nothing; inside a protected (VHDX)
+  session it leaves the request alone. For `undo` it runs `provision --undo` (never deletes the baseline files), re-enables the services `DMSAgent` and `DmsFreeze`, removes its own task,
+  writes the result, deletes the request and restarts into the original Windows. A failed undo keeps the services disabled (one identity), deletes the request (no boot loop) and still restarts.
+- **Result** `\DMSNative\persist\service-op-result.json`: `{ "op", "ok", "message", "requested_at", "requested_by", "started_at", "finished_at", "steps": [..], "reported_at"? }`.
+- **The engine reports it**: at start the vhdx provider reads the result; if it has no `reported_at` the engine records the event `native_service_op` (severity `info` when `ok`, `warning` when
+  not; details `op, ok, message, finished_at, requested_by, provider`) once and writes `reported_at`. The provider details carry `service_op {op, ok, message, finished_at, requested_by, reported}`
+  as long as the file exists.
+- **Install state** `\DMSNative\install-state.json` (mode, phase, percent, flags per phase, attempts): while it exists and its phase is not `done`, an installation was interrupted;
+  `vhdx convert` continues it, `vhdx convert --abort` removes its temporary files (refused after the provisioning). `phase=done` marks a finished installation.
+- **Console progress**: `phase=<name> percent=<0-100>` lines on standard output. Phases and percent ranges: preflight 0-3, snapshot 3-6, capture 6-45, create_vhdx 45-50, apply 50-85, bcd_ready 85-88,
+  provision 88-94, service_os 94-97, cleanup 97-100, done 100.
+- **Preflight JSON** (`vhdx preflight --json`): `{ "schema", "checks": [ { "id", "status": "pass|warn|fail", "detail" } ], "can_convert", "host_volume", "estimate": { "temp_mb", "minutes", "used_mb", "vhdx_mb", "required_free_mb", "free_mb", "fixed_vhdx" }, "resumable_phase"?, "already_installed" }`.
+  Check ids: `elevated, edition, firmware, secure_boot, tpm, bitlocker, host_volume, dynamic_disk, free_space, booted_from_vhd, existing_layout, pending_reboot, disk_health, domain_join, fast_startup`.
+  Space rule: `required_free_mb = used x 1.7 + critical host-space threshold + page file` (a fixed VHDX: the larger of that and WIM + disk size). Exit code 0 when it can convert, 1 when not.
+
+## 10. Host-exhaustion guard: events and details *(engine 0.5.1)*
+
+- `details.host_space`: `{ warning_free_mb, critical_free_mb, reserve_mb, reserve_mb_present, updates_paused }`.
+- Events (engine events, `details.provider = "vhdx"`): `host_volume_reserve_released` (critical; `free_mb`, `released_mb`, `critical_free_mb`, `session`, `message`), `maintenance_updates_paused` (warning; `free_mb`,
+  `warning_free_mb`, `session`, `message`), `host_volume_low_space` (critical, in a thaw / maintenance / transition session below the critical level; `message` carries "refreeze or discard maintenance now; an update in
+  maintenance can fill the disk"), `maintenance_updates_resumed` (info). Each is raised once per episode.
+- `errors[]` (report): `host_volume_low_space` (the message adds the advice in a persisting session) and the non-critical `maintenance_updates_paused`.
+- Thaw (`set_mode thawed`, maintenance) is refused with `state_conflict`, `details.reason = host_space` (`free_mb`, `warning_free_mb`) below the warning level; refreeze below the critical level stays refused;
+  discarding the thaw is never refused for space.

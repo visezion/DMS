@@ -75,6 +75,7 @@ public sealed partial class FreezeEngine
             await HealProvidersAsync(cancellationToken).ConfigureAwait(false);
 
             // Then the providers' own start: the native provider verifies its persistent area against the layout and attaches the persistent spaces.
+            ApplyProviderTunables(working.Configuration);
             await StartProvidersAsync(cancellationToken).ConfigureAwait(false);
 
             BootInfo boot = _deps.SystemInfo.GetBootInfo();
@@ -207,6 +208,13 @@ public sealed partial class FreezeEngine
             try
             {
                 await provider.OnEngineStartAsync(cancellationToken).ConfigureAwait(false);
+                if (provider is IProviderEventSource source)
+                {
+                    foreach (ProviderEventNote note in await source.TakeEventsAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        Emit(note.Type, note.Severity, new Dictionary<string, object?>(note.Details) { ["provider"] = provider.Id });
+                    }
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -229,6 +237,14 @@ public sealed partial class FreezeEngine
             try
             {
                 string? reason = await provider.MaintainAsync(cancellationToken).ConfigureAwait(false);
+                if (provider is IProviderEventSource source)
+                {
+                    foreach (ProviderEventNote note in await source.TakeEventsAsync(cancellationToken).ConfigureAwait(false))
+                    {
+                        Emit(note.Type, note.Severity, new Dictionary<string, object?>(note.Details) { ["provider"] = provider.Id });
+                    }
+                }
+
                 if (reason is not null && working.PendingRestart is null)
                 {
                     working.PendingRestart = new PendingRestartIntent

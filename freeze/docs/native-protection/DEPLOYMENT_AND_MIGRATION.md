@@ -125,3 +125,56 @@ Dashboard action names follow the existing contract (`set_mode` frozen / thawed 
 2. In the service OS: `dmsfreeze vhdx status` (shows BCD default, loader entries, layout files with parents, readiness and findings). Typical causes: missing child (re-run `provision`, idempotent), parent mismatch (child's parent changed: recreate the child; never modify a sealed baseline), host space exhausted, Mark-of-the-Web ADS on the VHDX, a Windows update that changed boot behaviour.
 3. Repair: `dmsfreeze vhdx provision --base <layout base>` to complete a half-built layout; else `--undo` then provision again.
 4. If the service OS is not available: WinRE command prompt (section 5, row 4). If nothing boots: restore the disk image backup. Open an incident; record the build number and the last servicing event (RISK R-10).
+
+## 7. Required hardening (student-facing deployments) [engine 0.4.4]
+
+DMS hides the boot menu and the host volume and locks `\DMSNative`, but **DMS cannot defend a PC against somebody who controls the firmware or the boot device**. These measures are part of a deployment and
+are required before the PCs are handed to students; they are verified by the operator, not by DMS.
+
+1. **Firmware (UEFI) administrator password** on every PC (and a different one per site/batch): no access to the setup, the boot menu key or the boot order without it.
+2. **Boot order locked to the internal disk**; **USB, network (PXE) and optical boot disabled**; the one-time boot menu key disabled or password-gated.
+3. **Secure Boot on** (the lab runs without it so far: it must be turned on and the native VHD boot re-verified with it on before a pilot).
+4. **Standard (non-admin) student accounts.** Students never get a local administrator account; UAC at the default level or higher. An administrator can read and write the host volume, edit the BCD and run diskpart.
+5. **App Control for Business / WDAC (or AppLocker) policy denying `bcdedit.exe`, `diskpart.exe`, `reagentc.exe`, `mountvol.exe`, `vssadmin.exe`, `reg.exe`/PowerShell script execution for non-administrators** (and `shutdown` options as the site requires). The DMS engine runs as SYSTEM and is not affected.
+6. **BitLocker cannot be used** (host volume and VHDX): the firmware measures above are the substitute, and the dashboard says so.
+7. Do not leave an unprotected local administrator password policy: use LAPS or equivalent for the staff account.
+
+What DMS does itself in a frozen/protected device (and what it does NOT do):
+- **No boot menu.** `{bootmgr} timeout 0` and `displayorder` contains only the entry that boots next; the engine re-applies this at every default switch and repairs any drift (report: `boot_configuration_tampered`, warning once repaired).
+  The service OS loader and the other DMS entries stay in the store. Recovery without a menu: `dmsfreeze vhdx boot-once service-os` (as an administrator, in any DMS session or in the service OS) sets a one-shot
+  boot sequence to the remembered service OS loader; the next restart boots it once. Out of band (a PC that does not boot): the firmware boot selection with the firmware password, or Windows RE.
+- **Host volume hidden** from Explorer with the machine wide `NoDrives` policy for its letter (set in a thaw session so it persists into the baseline; report `host_volume_hidden`). This hides it from the shell only: it is not
+  a security boundary (the path is still reachable) - the ACL below is. A letter-free host volume (no drive letter) was NOT chosen: the page file of a native-boot system lives on the host volume by letter and the engine
+  addresses it by letter in the BCD, so removing the letter is not verified to be safe; verify on the lab VM before using it.
+- **`\DMSNative` locked**: SYSTEM and Administrators full control, nothing for Users or Authenticated Users, inheritance blocked; re-applied at every engine start and by the upkeep (the host volume is not reverted by a
+  restore); applied by the provisioning too (report `dmsnative_acl_locked`). Administrators can still change it: see item 4.
+- Both items are advisory in the readiness list: they never block freezing (a frozen device cannot fix them); `status` shows them.
+
+## 8. Real-device procedure: convert a PC (engine 0.5.0, experimental)
+
+Use this to put DMS Native Protection on a **real, already installed** PC without building an image by hand. It is experimental and has not been run on a physical PC yet: the first device must be a **spare lab PC that
+you can reimage**, never a production or student machine, and only after the owner has approved that device.
+
+1. **Back up first.** A full disk image of the whole disk (Macrium, Veeam, `dism /Capture-Image` of every volume from WinPE, or a vendor tool), restored once on a test to prove it works. Keep the recovery media at hand.
+2. **Prepare Windows**: Pro, Education or Enterprise; UEFI (Secure Boot on is fine); **BitLocker off and fully decrypted** (`manage-bde -status`; DMS never turns it off for you); a basic (not dynamic) disk; Windows Update finished and
+   restarted (no pending restart); the DMS agent and the engine installed and enrolled **as the device you want to keep** (the identity is captured with the OS; see section 4); software installed that must be in the baseline.
+   Free space on the system volume (or the volume you pass with `--host-volume`): `used x 1.7 + 10 GB + page file` (about 80 GB for 40 GB used).
+3. **Preflight**: `dmsfreeze vhdx preflight` (or the dashboard's "Install DMS Native Protection" -> preflight, job `protection_native_preflight`). Fix every `fail`; read every `warn`. Add `--json` for tooling.
+4. **Plan**: `dmsfreeze vhdx convert --dry-run`; decide dynamic (default) or `--fixed`.
+5. **Convert**: `dmsfreeze vhdx convert` (elevated; or the dashboard job `protection_native_install`, mode `convert`, which needs `protection.manage` and an approval). It takes 20 to 60 minutes for a typical PC and prints
+   `phase=<name> percent=<n>`. The PC stays usable but should not be used for real work meanwhile. An interruption is safe: run it again (the agent does this itself up to three times), or `convert --abort`.
+6. **Restart** (the command or the agent does it). The PC boots the frozen entry straight into the desktop: no boot menu. The device checks in from the protected Windows.
+7. **Verify** (before anything else): `dmsfreeze status --json` shows `provider vhdx`, `effective_state protected`, `boot.booted_from child_a`, all readiness items ok; make a change, restart, confirm it is gone; thaw,
+   change, refreeze (two restarts), confirm it stayed; pull the power once while frozen and once while thawed (lab only); `dmsfreeze vhdx boot-once service-os` and the restart reach the original Windows, and the agent
+   and engine services there are **disabled** (`sc qc DMSAgent` start type DISABLED); the dashboard shows exactly one device. Apply the hardening of section 7 before the PC leaves the bench.
+8. **Uninstall path** (also to be tested on the spare PC): from the protected Windows `dmsfreeze vhdx uninstall --request` (dashboard job `protection_native_uninstall`), restart. The PC boots the service OS once, the helper
+   removes the layout and restarts into the original Windows, the agent and engine are enabled again and the device reports unprotected plus the event `native_service_op`. Free the space by deleting
+   `\DMSNative\` afterwards. If nothing works: the firmware boot selection -> the original Windows entry, then `dmsfreeze vhdx provision --undo --host-volume <letter>`; last resort: the disk image of step 1.
+
+**From an image instead** (labs that reimage from a standard WIM): `dmsfreeze vhdx build-baseline --wim D:\images\lab.wim --index 1 --unattend D:\images\unattend.xml --stage D:\dms-setup` on the PC that will run it
+(job `protection_native_install`, mode `image`: the agent downloads the WIM with a SHA-256 and size check). The unattend file must create the local administrator and install the DMS agent and engine at first logon
+(the first boot is the protected child, so install them in a thaw session and refreeze to make them part of the baseline).
+
+What can go wrong, and what the tools do: BitLocker on (preflight refuses); low space (preflight refuses; a converted PC with less than the critical threshold free refuses to refreeze); VSS disabled or DISM failing
+(the run stops and cleans up, PC unchanged); power loss (state file, continue or abort); the agent stops (it resumes, then fails clean); a service that cannot be disabled (the run stops after the provisioning with a clear
+message; the layout works; fix and run again); an OEM licence question for a virtualised copy (`PROVIDER_CATALOG_AND_VHDX_PREP.md`, `FEASIBILITY_INVESTIGATION.md` section 7: clear it with legal before a fleet).

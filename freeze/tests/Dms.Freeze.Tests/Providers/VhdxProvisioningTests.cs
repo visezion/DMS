@@ -122,6 +122,8 @@ public sealed class ProvisionRig
 
     public FakeStateDirectoryOps Dirs { get; } = new();
 
+    public FakeHostSecurity Security { get; } = new();
+
     public string ServiceOs { get; }
 
     public VhdxProvisioner Provisioner { get; private set; } = null!;
@@ -142,7 +144,7 @@ public sealed class ProvisionRig
     }
 
     public void Rebuild() =>
-        Provisioner = new VhdxProvisioner(World.CrashingBcd, World, Disks, World, Host, Offline, Dirs, Info, Clock, new VhdxOptions(), StatusManager());
+        Provisioner = new VhdxProvisioner(World.CrashingBcd, World, Disks, World, Host, Offline, Dirs, Info, Clock, new VhdxOptions(), StatusManager(), Security);
 
     private VhdxSessionManager StatusManager() =>
         new(World.CrashingBcd, World, World, Info, new FakeRegistry(), new FakePlatform(), Clock, null, new VhdxOptions());
@@ -168,7 +170,7 @@ public sealed class VhdxProvisioningTests
         ProvisionResult result = await rig.ProvisionAsync();
 
         Assert.True(result.Ok, result.Error);
-        Assert.All(new[] { "move_base", "offline_prepare", "seal", "child_a", "entry_frozen", "entry_thaw", "entry_transition", "control", "default_entry", "menu_timeout" },
+        Assert.All(new[] { "move_base", "offline_prepare", "seal", "child_a", "entry_frozen", "entry_thaw", "entry_transition", "control", "default_entry", "menu_order", "menu_timeout", "lock_folder" },
             name => Assert.Equal("performed", ProvisionRig.Status(result, name)));
 
         // 2. the base is in the layout, the original path is empty
@@ -192,8 +194,10 @@ public sealed class VhdxProvisioningTests
         Assert.Equal("v2.vhdx", Path.GetFileName(bcd.Find(control.EntryThaw!)!.OsDeviceVhd!.Path));
         Assert.Equal("transition.vhdx", Path.GetFileName(bcd.Find(control.EntryTransition!)!.OsDeviceVhd!.Path));
         Assert.Equal(control.EntryFrozen, bcd.Manager.DefaultId);
-        Assert.Equal(10, bcd.Manager.TimeoutSeconds);
-        Assert.Contains(rig.ServiceOs, bcd.Manager.DisplayOrder);
+        Assert.Equal(0, bcd.Manager.TimeoutSeconds);
+        Assert.Equal(new[] { control.EntryFrozen }, bcd.Manager.DisplayOrder.ToArray()); // no menu: only the frozen entry
+        Assert.NotNull(bcd.Find(rig.ServiceOs)); // the service OS entry stays in the store
+        Assert.True(rig.Security.Locked);
         Assert.Equal(rig.ServiceOs, control.EntryOriginal);
         Assert.Equal(1, control.CurrentVersion);
         Assert.Equal("frozen", control.Mode);
@@ -315,6 +319,7 @@ public sealed class VhdxProvisioningTests
         BootStoreSnapshot bcd = await rig.World.Bcd.ReadAsync(CancellationToken.None);
         Assert.Equal(rig.ServiceOs, bcd.Manager.DefaultId);
         Assert.Equal(30, bcd.Manager.TimeoutSeconds);
+        Assert.False(rig.Security.Locked);
         Assert.Equal(1, bcd.Entries.Count(e => e.Kind == BootEntryKind.OsLoader));
         Assert.All(new[] { "move_base", "offline_prepare", "child_a", "entry_frozen", "entry_thaw", "entry_transition", "control", "default_entry", "menu_timeout" },
             name => Assert.Equal("planned", ProvisionRig.Status(plan, name)));
@@ -553,7 +558,7 @@ public sealed class VhdxProvisioningTests
         Assert.Equal("ok", status.ControlStatus);
         Assert.Equal("other", status.Running); // the service OS, not a DMS session
         Assert.Equal(rig.Control()!.EntryFrozen, status.Default);
-        Assert.Equal(10, status.Timeout);
+        Assert.Equal(0, status.Timeout);
         Assert.Equal(4, status.Entries.Count);
         Assert.Contains(status.Files, f => f.Path.EndsWith("child-a.vhdx") && f.Exists && f.Parent!.EndsWith("base-v1.vhdx"));
         Assert.Contains(status.Files, f => f.Path.EndsWith("v2.vhdx") && !f.Exists);

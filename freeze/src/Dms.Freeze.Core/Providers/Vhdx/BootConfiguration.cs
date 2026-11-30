@@ -122,6 +122,9 @@ public interface IBootConfigurationStore
     /// <summary>Removes the <c>bootsequence</c> value. Succeeds when there was none.</summary>
     Task<string?> ClearBootSequenceAsync(CancellationToken cancellationToken);
 
+    /// <summary>Replaces the boot manager's <c>displayorder</c> (the entries shown in the boot menu; the others stay in the store and can still be booted with a bootsequence), read back.</summary>
+    Task<string?> SetDisplayOrderAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken);
+
     /// <summary>Sets the boot menu timeout in seconds (<c>bcdedit /timeout</c>), read back.</summary>
     Task<string?> SetTimeoutAsync(int seconds, CancellationToken cancellationToken);
 }

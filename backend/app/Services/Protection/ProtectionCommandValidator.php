@@ -15,6 +15,7 @@ class ProtectionCommandValidator
 {
     public const SET_MODE_MODES = ['frozen', 'thawed', 'thawed_locked', 'thawed_restarts', 'audit_only'];
     public const RESTART_WHEN = ['none', 'now', 'if_no_users'];
+    public const NATIVE_INSTALL_MODES = ['convert', 'image'];
     public const POWER_ACTIONS = ['restart', 'shutdown', 'logoff', 'lock'];
 
     public function __construct(
@@ -38,6 +39,9 @@ class ProtectionCommandValidator
             ProtectionActionCatalog::MAINTENANCE_CANCEL => $this->maintenanceCancel($params),
             ProtectionActionCatalog::ENGINE_INSTALL => $this->engineInstall($params),
             ProtectionActionCatalog::ENGINE_UNINSTALL => $this->empty($params),
+            ProtectionActionCatalog::NATIVE_PREFLIGHT, ProtectionActionCatalog::NATIVE_UNINSTALL => $this->empty($params),
+            ProtectionActionCatalog::NATIVE_INSTALL => $this->nativeInstall($params),
+            ProtectionActionCatalog::NATIVE_BOOT_ONCE => $this->nativeBootOnce($params),
             ProtectionActionCatalog::SET_LOCAL_PASSWORD => $this->empty($params),
             ProtectionActionCatalog::POWER => $this->power($params),
             ProtectionActionCatalog::NOTIFY => $this->notify($params),
@@ -201,6 +205,88 @@ class ProtectionCommandValidator
             // The agent refuses a release older than the installed engine unless the job says so (contract 4).
             'allow_downgrade' => (bool) ($params['allow_downgrade'] ?? false),
         ];
+    }
+
+    /**
+     * `native_install` (DMS Native Protection, experimental): mode convert|image, image {url, sha256, index} for mode image,
+     * fixed_vhdx, restart. The image reference is checked here (https/http URL a client PC can reach, 64-hex SHA-256).
+     *
+     * @param  array<string,mixed>  $params
+     * @return array<string,mixed>
+     */
+    private function nativeInstall(array $params): array
+    {
+        $errors = [];
+        $mode = $params['mode'] ?? null;
+        if (! is_string($mode) || ! in_array($mode, self::NATIVE_INSTALL_MODES, true)) {
+            $errors['params.mode'][] = 'mode must be one of: '.implode(', ', self::NATIVE_INSTALL_MODES).'.';
+        }
+
+        $fixed = $params['fixed_vhdx'] ?? false;
+        if (! is_bool($fixed)) {
+            $errors['params.fixed_vhdx'][] = 'fixed_vhdx must be true or false.';
+        }
+
+        $image = null;
+        if ($mode === 'image') {
+            $raw = $params['image'] ?? null;
+            if (! is_array($raw) || ($raw !== [] && array_is_list($raw))) {
+                $errors['params.image'][] = 'image {url, sha256, index} is required when mode is image.';
+            } else {
+                $url = $raw['url'] ?? null;
+                $sha = $raw['sha256'] ?? null;
+                $index = $raw['index'] ?? 1;
+                if (! is_string($url) || strlen($url) > 1000 || filter_var($url, FILTER_VALIDATE_URL) === false || ! in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+                    $errors['params.image.url'][] = 'image.url must be an http(s) link to a WIM image (max 1000 characters).';
+                } elseif (\App\Services\Packages\PackagePayloadBuilder::isLocalOnlyHost($url)) {
+                    $errors['params.image.url'][] = 'image.url cannot point to localhost: use a LAN IP or DNS name the client PC can reach.';
+                }
+                if (! is_string($sha) || preg_match('/^[A-Fa-f0-9]{64}$/', $sha) !== 1) {
+                    $errors['params.image.sha256'][] = 'image.sha256 must be the 64-character SHA-256 of the image.';
+                }
+                if (! is_int($index) || $index < 1 || $index > 99) {
+                    $errors['params.image.index'][] = 'image.index must be an integer between 1 and 99.';
+                }
+                if ($errors === []) {
+                    $image = ['url' => $url, 'sha256' => strtolower($sha), 'index' => $index];
+                }
+            }
+        } elseif ($mode === 'convert' && isset($params['image'])) {
+            $errors['params.image'][] = 'image is only allowed when mode is image.';
+        }
+
+        $restart = $this->restart($params['restart'] ?? null, $errors);
+        if ($errors !== []) {
+            throw ProtectionException::validation($errors);
+        }
+
+        $normalized = ['mode' => $mode, 'fixed_vhdx' => $fixed, 'restart' => $restart];
+        if ($image !== null) {
+            $normalized['image'] = $image;
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * `native_boot_once`: one recovery boot into the original Windows (service OS). An optional restart is additive.
+     *
+     * @param  array<string,mixed>  $params
+     * @return array<string,mixed>
+     */
+    private function nativeBootOnce(array $params): array
+    {
+        $errors = [];
+        $target = $params['target'] ?? null;
+        if ($target !== 'service-os') {
+            $errors['params.target'][] = 'target must be service-os.';
+        }
+        $restart = $this->restart($params['restart'] ?? null, $errors);
+        if ($errors !== []) {
+            throw ProtectionException::validation($errors);
+        }
+
+        return ['target' => 'service-os', 'restart' => $restart];
     }
 
     /**

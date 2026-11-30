@@ -40,3 +40,9 @@ Owners are roles, to be named by the product owner. Evidence references: `FEASIB
 8. R-05 host free-space exhaustion.
 9. R-16 recovery path not yet proven (Recovery Provider is a stub).
 10. R-18 identity/enrolment/activation behaviour of a fresh Windows instance per boot.
+
+## R-HOST: host volume exhausted in a persisting session (engine 0.5.1)
+
+Likelihood high on small disks with Windows Update in maintenance (lab, real); impact high (hang, possible baseline damage, no remote recovery without the boot-once path). Controls: reserve file, update pause, thaw
+admission at the warning level, discard at any level, critical events (see `VHDX_PROVIDER_DESIGN.md`, "Host-exhaustion guard"). Residual: medium. Verify on the lab VM: fill the host volume in a thaw session
+with the reserve on and off, confirm the release, the pause and the discard.

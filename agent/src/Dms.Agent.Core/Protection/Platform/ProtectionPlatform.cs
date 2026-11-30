@@ -244,6 +244,15 @@ public sealed class ProtectionPaths
     /// <summary>The engine's own data directory. The agent never deletes it.</summary>
     public string EngineDataDirectory => Path.Combine(DmsDirectory, "Freeze");
 
+    /// <summary>The engine's console (<c>dmsfreeze.exe</c>), which the native-protection jobs run as SYSTEM.</summary>
+    public string EngineConsoleExe => Path.Combine(EngineInstallDirectory, "dmsfreeze.exe");
+
+    /// <summary>The durable record of a running <c>protection_native_install</c> (survives an agent restart; the engine's agent-state exclusion keeps it).</summary>
+    public string NativeInstallStateDirectory => Path.Combine(AgentStateDirectory, "native-install");
+
+    /// <summary>Where an image path baseline (WIM) is downloaded to: Program Files, like the engine staging, so that a standard user cannot swap the file after its hash was checked.</summary>
+    public string NativeStagingRoot => Path.Combine(ProgramFiles, "DMS Agent", "native-staging");
+
     /// <summary>
     /// Where an engine package is unpacked before its installer runs as SYSTEM. It is under Program Files, where a standard user cannot create
     /// folders: a place under <c>C:\ProgramData</c> could be created in advance by a user (or made a junction to somewhere else) and would let

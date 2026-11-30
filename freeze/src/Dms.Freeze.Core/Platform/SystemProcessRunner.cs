@@ -59,8 +59,8 @@ public sealed class SystemProcessRunner : IProcessRunner
 
         var stdout = new StringBuilder();
         var stderr = new StringBuilder();
-        Task outTask = PumpAsync(process.StandardOutput, stdout);
-        Task errTask = PumpAsync(process.StandardError, stderr);
+        Task outTask = PumpAsync(process.StandardOutput, stdout, request.OnOutput);
+        Task errTask = PumpAsync(process.StandardError, stderr, request.OnOutput);
 
         if (request.StandardInput is not null)
         {
@@ -97,9 +97,10 @@ public sealed class SystemProcessRunner : IProcessRunner
         return new ProcessResult(process.ExitCode, stdout.ToString(), stderr.ToString());
     }
 
-    private static async Task PumpAsync(StreamReader reader, StringBuilder sink)
+    private static async Task PumpAsync(StreamReader reader, StringBuilder sink, Action<string>? onLine = null)
     {
         var buffer = new char[4096];
+        var line = new StringBuilder();
         int read;
         while ((read = await reader.ReadAsync(buffer.AsMemory()).ConfigureAwait(false)) > 0)
         {
@@ -107,6 +108,44 @@ public sealed class SystemProcessRunner : IProcessRunner
             {
                 sink.Append(buffer, 0, Math.Min(read, MaxCapturedChars - sink.Length));
             }
+
+            if (onLine is null)
+            {
+                continue;
+            }
+
+            for (int i = 0; i < read; i++)
+            {
+                if (buffer[i] == (char)13 || buffer[i] == (char)10)
+                {
+                    if (line.Length > 0)
+                    {
+                        Notify(onLine, line.ToString());
+                        line.Clear();
+                    }
+                }
+                else if (line.Length < 2000)
+                {
+                    line.Append(buffer[i]);
+                }
+            }
+        }
+
+        if (onLine is not null && line.Length > 0)
+        {
+            Notify(onLine, line.ToString());
+        }
+    }
+
+    private static void Notify(Action<string> onLine, string text)
+    {
+        try
+        {
+            onLine(text);
+        }
+        catch (Exception)
+        {
+            // A progress callback must never break the process pump.
         }
     }
 

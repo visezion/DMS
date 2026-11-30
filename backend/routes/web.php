@@ -234,6 +234,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
 
         Route::get('/devices', [ProtectionDeviceController::class, 'devices'])->middleware('permission:protection.view')->name('devices');
         Route::get('/devices/{deviceId}', [ProtectionDeviceController::class, 'deviceDetail'])->middleware('permission:protection.view')->name('devices.show');
+        Route::get('/devices/{deviceId}/native', [ProtectionDeviceController::class, 'native'])->middleware('permission:protection.view')->name('devices.native');
         Route::get('/groups', [ProtectionDeviceController::class, 'groups'])->middleware('permission:protection.view')->name('groups');
         Route::get('/groups/{groupId}', [ProtectionDeviceController::class, 'groupDetail'])->middleware('permission:protection.view')->name('groups.show');
         Route::get('/volumes', [ProtectionDeviceController::class, 'volumes'])->middleware('permission:protection.view')->name('volumes');

@@ -1,6 +1,7 @@
 using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Protection.Handlers;
 using Dms.Agent.Core.Protection.Maintenance;
+using Dms.Agent.Core.Protection.Native;
 using Dms.Agent.Core.Protocol;
 using Dms.Agent.Core.Security;
 using Dms.Agent.Core.Transport;
@@ -63,6 +64,8 @@ internal sealed class JobProcessorOptions
 
     public MaintenanceOptions? Maintenance { get; init; }
 
+    public NativeInstallOptions? NativeInstall { get; init; }
+
     /// <summary>How old the protection state used for <c>protection_notice</c> may be before it is refreshed.</summary>
     public TimeSpan NoticeMaxAge { get; init; } = TimeSpan.FromSeconds(30);
 }
@@ -75,6 +78,7 @@ public sealed class JobProcessor
     private readonly Dictionary<string, IJobHandler> _handlers;
     private readonly ProtectionRuntime _runtime;
     private readonly MaintenanceOrchestrator _maintenance;
+    private readonly NativeInstallRunner _nativeInstall;
     private readonly SemaphoreSlim _softwareGate = new(1, 1);
     private readonly Func<bool> _signatureBypassActive;
     private readonly TimeSpan _noticeMaxAge;
@@ -108,6 +112,17 @@ public sealed class JobProcessor
             VerifyPersistedCommandAsync,
             options.Maintenance);
 
+        _nativeInstall = new NativeInstallRunner(
+            _runtime,
+            new NativeInstallStore(_runtime.Paths.NativeInstallStateDirectory, _runtime.HardenDirectory),
+            new NativeInstallResultSink(this),
+            VerifyPersistedCommandAsync,
+            options.NativeInstall);
+        _runtime.Reports.NativeInstallReport = _nativeInstall.CurrentReport;
+        _runtime.Reports.NativeInstallEvents = _nativeInstall.PendingEvents;
+        _runtime.Reports.NativeInstallEventsAcknowledged = _nativeInstall.AcknowledgeEvents;
+        _runtime.Reports.IsAgentEventId = _nativeInstall.IsAgentEventId;
+
         var handlers = new List<IJobHandler>
         {
             new Handlers.WingetInstallHandler(),
@@ -136,6 +151,10 @@ public sealed class JobProcessor
             new ProtectionMaintenanceCancelHandler(_runtime, _maintenance),
             new ProtectionEngineInstallHandler(_runtime),
             new ProtectionEngineUninstallHandler(_runtime),
+            new ProtectionNativePreflightHandler(_runtime),
+            new ProtectionNativeInstallHandler(_nativeInstall),
+            new ProtectionNativeUninstallHandler(_runtime),
+            new ProtectionNativeBootOnceHandler(_runtime),
             new ProtectionSetLocalPasswordHandler(_runtime),
             new PowerActionHandler(_runtime),
             new NotifyUsersHandler(_runtime),
@@ -159,7 +178,14 @@ public sealed class JobProcessor
     /// Continues a maintenance run that was interrupted by a restart of the agent or of the device. It runs in the background and never
     /// blocks the caller; the worker calls it when it starts and before every check-in, so the run goes on even while the server is not reachable.
     /// </summary>
-    public void ResumePendingMaintenance(CancellationToken lifetime) => _maintenance.ResumeIfPending(lifetime);
+    public void ResumePendingMaintenance(CancellationToken lifetime)
+    {
+        _maintenance.ResumeIfPending(lifetime);
+        _nativeInstall.ResumeIfPending(lifetime);
+    }
+
+    /// <summary>The native install runner (tests drive it directly).</summary>
+    internal NativeInstallRunner NativeInstall => _nativeInstall;
 
     public async Task ProcessAsync(List<SignedCommandDto> commands, CancellationToken cancellationToken, DateTimeOffset? verificationNowUtc = null)
     {
@@ -570,6 +596,17 @@ public sealed class JobProcessor
             {
                 owner._softwareGate.Release();
             }
+        }
+    }
+
+    /// <summary>Posts the final result of a native install with the same evidence fields as any other job result.</summary>
+    private sealed class NativeInstallResultSink(JobProcessor owner) : INativeInstallResultSink
+    {
+        public Task PostAsync(NativeInstallJob job, string status, int exitCode, Dictionary<string, object?> result, CancellationToken cancellationToken)
+        {
+            CommandEnvelopeDto envelope = job.GetSignedCommand().Envelope;
+            long durationMs = (long)Math.Max(0, (job.UpdatedAt - job.StartedAt).TotalMilliseconds);
+            return owner._api.ResultAsync(job.CommandId, status, exitCode, result, BuildResultMeta(envelope, status, exitCode, result, durationMs), cancellationToken);
         }
     }
 

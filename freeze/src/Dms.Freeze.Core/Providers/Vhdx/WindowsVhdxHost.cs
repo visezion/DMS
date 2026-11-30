@@ -83,6 +83,37 @@ public sealed class WindowsVhdxHost : IVhdxHost
         }
     }
 
+    public string? CreateReserve(string path, long sizeBytes)
+    {
+        try
+        {
+            string? directory = Path.GetDirectoryName(path);
+            if (directory is not null)
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            // SetLength extends the allocation (the clusters are taken; reading returns zeros): no SetFileValidData, so no privilege and no write of the whole file.
+            using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.WriteThrough);
+            stream.SetLength(sizeBytes);
+            stream.Flush(flushToDisk: true);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            try
+            {
+                File.Delete(path);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                // best effort: a half-made reserve is deleted
+            }
+
+            return ex.Message;
+        }
+    }
+
     public string? MoveFile(string from, string to)
     {
         try

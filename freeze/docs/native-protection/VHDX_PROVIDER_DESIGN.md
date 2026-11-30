@@ -236,3 +236,36 @@ Rules (code and tests):
   `DMS Native Protection (frozen|thaw|transition)`; only a role with neither is copied, from `BootEntryLocator.ResolveLoaderSource` (explicit, remembered, `{current}`, default, the single physical Windows
   loader that is not a DMS entry; case-insensitive path; works inside the VHDX OS where `{current}` is a DMS entry and the service OS entry has `osdevice=partition=E:`).
 - **Tamper note.** The repaired-tamper problem is a warning ("repaired at <time>"), kept 24 h; it is critical only while the BCD differs from control or a repair failed.
+
+## 14. Hardening for students (0.4.4)
+
+- Menu: `ConvergeAsync` sets `displayorder = [expected default]` and timeout 0 after the default is switched (only when the default's disk file exists, never hiding the last bootable entry); `Analyse` reports the
+  drift. Power loss between the default switch and the menu update is harmless: the default entry boots (timeout 0) and the next upkeep repairs the menu.
+- Boot once: `BootOnceAsync` writes a boot sequence naming `control.entry_original`; `BootSequenceAllowed` accepts the three engine entries and the original entry.
+- Hiding: `NoDrives` is written in the thaw session (start of the thaw session and refreeze step 1), because the registry of a frozen session is discarded. Letter-free hiding was not chosen (the page file and the BCD
+  use the host letter; removing it is unverified). The ACL lock is not session dependent: the host volume is not reverted.
+- None of this is applied while the baseline is booted directly (rule of section 13).
+
+## Host-exhaustion guard (engine 0.5.1)
+
+**Incident (lab, real).** A thaw session (baseline v3, host volume E:, a 78 GB disk) ran Windows Update: a .NET cumulative update, a Defender platform update and 2 GB of `SoftwareDistribution`. The thaw child
+grew and the host volume went from 8.5 GB to 119 MB free in about an hour; Windows then hung and the VMware Tools heartbeat was lost. The refreeze had been refused correctly (8.5 GB < the 10240 MB critical level),
+but a restart does not free space in a thaw (its writes persist), so `RestartReason` only restarts frozen children, and **nothing protected a thaw or maintenance session**.
+
+**Design.** `VhdxHostGuard` runs at every upkeep (the engine's verification loop) in every session of the layout (not in a directly booted baseline or the service OS). Three independent measures:
+
+1. *Reserve* `\DMSNative\reserve.bin`: `host_space.reserve_mb` (default 4096, 0 = off). Created while free stays at least the warning level (so: free >= warning + reserve), with `FileStream.SetLength` - the clusters are
+   taken, nothing is written, no `SetFileValidData` privilege. Below the critical level, in any session, it is deleted immediately: the space buys time for a discard, a refreeze or the user (critical event
+   `host_volume_reserve_released`, once per episode); it comes back only at free >= warning + reserve. The reserve is never counted as free (it occupies the space the volume reports as used) and is reported as
+   `details.host_space.reserve_mb_present`.
+2. *Update pause* in a session that persists its writes (thaw, maintenance, transition), below the warning level: Windows Update is paused for 24 hours with the documented `HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings`
+   Pause* values and `HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU\NoAutoUpdate = 1`; `wuauserv`, `BITS` and `UsoSvc` are stopped best effort (they restart on a trigger, the pause is what holds). Every
+   previous value is recorded in `\DMSNative\persist\wu-pause.json` first and restored exactly when the space recovers and **before the refreeze's baseline preparation** (the thaw child becomes the next baseline, so a leftover
+   pause would be baked into it). Warning event `maintenance_updates_paused` (plain language, once per episode); below the critical level also critical `host_volume_low_space` with "refreeze or discard maintenance now;
+   an update in maintenance can fill the disk".
+3. *Admission*: a thaw / maintenance session starts only with at least the **warning** level free (not just the critical level): maintenance sessions grow. Refreeze below the critical level stays refused (its
+   child and the promoted version need room). **Discard of the thaw is allowed at any free level**; if its new frozen child cannot be created the reserve is released and the creation retried once.
+
+*Limits.* The guard cannot stop a process that writes faster than the upkeep interval (the verification loop, seconds to minutes); the reserve is the margin for that. Pausing updates does not stop other writers
+(installers, a user copying files); a thaw session on a small host volume stays dangerous: size the host volume for the baseline plus child growth, and keep thaw sessions short. The policy values (`warning_free_mb`,
+`critical_free_mb`, `reserve_mb`) reach the provider through `configure` (0.4.5/0.5.0); the lab needs lower thresholds for its small disks.

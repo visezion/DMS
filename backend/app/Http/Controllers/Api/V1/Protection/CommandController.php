@@ -39,6 +39,8 @@ class CommandController extends ProtectionApiController
             'idempotency_key' => ['nullable', 'string', 'max:128'],
             'expires_in_minutes' => ['nullable', 'integer', 'min:1', 'max:10080'],
             'stagger_seconds' => ['nullable', 'integer', 'min:0', 'max:3600'],
+            'wave_size' => ['nullable', 'integer', 'min:1', 'max:500', 'required_with:wave_gap_minutes'],
+            'wave_gap_minutes' => ['nullable', 'integer', 'min:1', 'max:1440', 'required_with:wave_size'],
             'public_base_url' => ['nullable', 'url', 'max:255'],
         ]);
 
@@ -67,6 +69,8 @@ class CommandController extends ProtectionApiController
             expiresInMinutes: isset($data['expires_in_minutes']) ? (int) $data['expires_in_minutes'] : null,
             staggerSeconds: isset($data['stagger_seconds']) ? (int) $data['stagger_seconds'] : null,
             publicBaseUrl: $data['public_base_url'] ?? null,
+            waveSize: isset($data['wave_size']) ? (int) $data['wave_size'] : null,
+            waveGapMinutes: isset($data['wave_gap_minutes']) ? (int) $data['wave_gap_minutes'] : null,
         ));
 
         $status = $result->pendingApproval() ? 202 : ($result->createdCount() > 0 ? 201 : 200);

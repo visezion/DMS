@@ -14,7 +14,7 @@ internal sealed partial class ConsoleApp
     {
         if (rest.Length == 0)
         {
-            throw new UsageException("vhdx needs a subcommand: provision or status.", "vhdx");
+            throw new UsageException("vhdx needs a subcommand: provision, status, boot-once, preflight, convert, build-baseline or uninstall.", "vhdx");
         }
 
         string sub = rest[0].ToLowerInvariant();
@@ -112,6 +112,28 @@ internal sealed partial class ConsoleApp
 
                 return ExitCodes.Success;
             }
+
+            case "boot-once":
+            {
+                ParsedArgs args = ParsedArgs.Parse(tail, NoNames, NoNames, "vhdx");
+                if (args.Positionals.Count != 1)
+                {
+                    throw new UsageException("vhdx boot-once needs one target: service-os.", "vhdx");
+                }
+
+                Dms.Freeze.Core.Providers.ProviderOpResult result = await _vhdxFactory().BootOnceAsync(args.Positionals[0], cancellationToken).ConfigureAwait(false);
+                if (!result.Success)
+                {
+                    _io.Error.WriteLine($"Failed: {result.Message}");
+                    return ExitCodes.Refused;
+                }
+
+                _io.Out.WriteLine("The next restart boots the service OS once (the boot menu stays hidden for everybody else). Restart now with: dmsfreeze restart");
+                return ExitCodes.Success;
+            }
+
+            case "preflight" or "convert" or "build-baseline" or "uninstall" or "service-op":
+                return await VhdxInstallAsync(sub, tail, cancellationToken).ConfigureAwait(false);
 
             default:
                 throw new UsageException($"Unknown vhdx subcommand '{rest[0]}'.", "vhdx");

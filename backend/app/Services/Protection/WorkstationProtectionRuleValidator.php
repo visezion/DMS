@@ -38,6 +38,10 @@ class WorkstationProtectionRuleValidator
     public const VHDX_HOST_SPACE_MIN_MB = 1024;
     public const VHDX_HOST_SPACE_MAX_MB = 4194304;
 
+    /** Reserve file the engine keeps on the host volume and releases at the critical level (engine 0.5.1); 0 turns it off. */
+    public const VHDX_RESERVE_MIN_MB = 256;
+    public const VHDX_RESERVE_MAX_MB = 1048576;
+
     /** Native kernel driver limits (Phase 5/6): C: only with the system_volume capability (engine decides), RAM or disk overlay, one shared overlay budget. */
     public const NATIVE_MAX_VOLUMES = 16;
     public const NATIVE_VOLUME_OVERLAY_MIN_MB = 16;
@@ -299,7 +303,7 @@ class WorkstationProtectionRuleValidator
 
     /**
      * @param  list<array{path:string,code:string,message:string}>  $errors
-     * @return array{warning_free_mb?:int,critical_free_mb?:int}|null
+     * @return array{warning_free_mb?:int,critical_free_mb?:int,reserve_mb?:int}|null
      */
     private function hostSpace(mixed $value, array &$errors): ?array
     {
@@ -308,7 +312,7 @@ class WorkstationProtectionRuleValidator
 
             return null;
         }
-        $unknown = array_diff(array_keys($value), ['warning_free_mb', 'critical_free_mb']);
+        $unknown = array_diff(array_keys($value), ['warning_free_mb', 'critical_free_mb', 'reserve_mb']);
         if ($unknown !== []) {
             $errors[] = $this->error('host_space', 'unknown_key', 'Unknown host_space setting "'.implode('", "', $unknown).'".');
 
@@ -326,6 +330,15 @@ class WorkstationProtectionRuleValidator
                 continue;
             }
             $out[$key] = $value[$key];
+        }
+        if (array_key_exists('reserve_mb', $value)) {
+            $reserve = $value['reserve_mb'];
+            if (! is_int($reserve) || ($reserve !== 0 && ($reserve < self::VHDX_RESERVE_MIN_MB || $reserve > self::VHDX_RESERVE_MAX_MB))) {
+                $errors[] = $this->error('host_space.reserve_mb', 'out_of_range', sprintf('host_space.reserve_mb must be 0 (off) or an integer number of MB between %d and %d (space the engine holds back and releases when the host volume is critically low).', self::VHDX_RESERVE_MIN_MB, self::VHDX_RESERVE_MAX_MB));
+                $ok = false;
+            } else {
+                $out['reserve_mb'] = $reserve;
+            }
         }
         if ($ok && isset($out['warning_free_mb'], $out['critical_free_mb']) && $out['critical_free_mb'] >= $out['warning_free_mb']) {
             $errors[] = $this->error('host_space.critical_free_mb', 'invalid_order', 'critical_free_mb must be lower than warning_free_mb (the critical level is reached when less space is left).');

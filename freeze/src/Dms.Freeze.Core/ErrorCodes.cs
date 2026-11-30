@@ -12,6 +12,9 @@ public static class ErrorCodes
     public const string EditionUnsupported = "edition_unsupported";
     public const string NotElevated = "not_elevated";
     public const string InvalidRequest = "invalid_request";
+
+    /// <summary>A provider tunable (host_space, baseline) is out of range or inconsistent.</summary>
+    public const string InvalidConfig = "invalid_config";
     public const string ExclusionDenied = "exclusion_denied";
     public const string StateConflict = "state_conflict";
     public const string MaintenanceActive = "maintenance_active";
@@ -64,6 +67,9 @@ public static class ErrorCodes
     /// <summary>Report-only (warning or critical, vhdx provider): the host volume of the DMSNative layout is low on free space.</summary>
     public const string HostVolumeLowSpace = "host_volume_low_space";
 
+    /// <summary>Report-only (vhdx): Windows Update was paused in a thaw session because the host volume is running out of space.</summary>
+    public const string MaintenanceUpdatesPaused = "maintenance_updates_paused";
+
     /// <summary>Report-only (vhdx provider): the boot entries were changed outside the engine (critical when they could not be restored, warning once restored).</summary>
     public const string BootConfigurationTampered = "boot_configuration_tampered";
 
@@ -80,11 +86,11 @@ public static class ErrorCodes
     public static readonly IReadOnlyList<string> All =
     [
         EngineUnavailable, UnsupportedApiVersion, ProviderUnavailable, EditionUnsupported, NotElevated,
-        InvalidRequest, ExclusionDenied, StateConflict, MaintenanceActive, MaintenanceNotFound,
+        InvalidRequest, InvalidConfig, ExclusionDenied, StateConflict, MaintenanceActive, MaintenanceNotFound,
         RestartRequired, OverlayCritical, OverlayExhausted, VerificationFailed, Timeout, Unauthorized,
         RecoveryCodeInvalid, RecoveryLockedOut, ArtifactHashMismatch, DownloadFailed, InstallFailed,
         InternalError, StateNotDurable, DriverFilterWithoutDriver, LayoutMoved, StateSpaceUnavailable, DriverUpdatePending,
-        ProviderConflict, HostVolumeLowSpace, BootConfigurationTampered, BaselineIntegrityFailed, ChildRotationFailed, NativeBootNotActive,
+        ProviderConflict, HostVolumeLowSpace, MaintenanceUpdatesPaused, BootConfigurationTampered, BaselineIntegrityFailed, ChildRotationFailed, NativeBootNotActive,
     ];
 
     public static bool IsKnown(string? code) => code is not null && All.Contains(code);

@@ -162,6 +162,18 @@ public sealed class FakeBootConfigurationStore : IBootConfigurationStore
         return Task.FromResult(error);
     }
 
+    public Task<string?> SetDisplayOrderAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken)
+    {
+        string? error = Gate("displayorder " + string.Join(' ', ids));
+        if (error is null && !IgnoreWrites)
+        {
+            DisplayOrder.Clear();
+            DisplayOrder.AddRange(ids);
+        }
+
+        return Task.FromResult(error);
+    }
+
     public Task<string?> SetTimeoutAsync(int seconds, CancellationToken cancellationToken)
     {
         string? error = Gate("timeout " + seconds);
@@ -243,4 +255,47 @@ public sealed class FakeDifferencingDiskService : IDifferencingDiskService
         _disks.TryGetValue(path, out Disk? disk)
             ? new VirtualDiskIdentifiers(disk.Id, disk.Subtype, Array.Empty<string>())
             : VirtualDiskIdentifiers.Unknown($"{path} does not exist");
+}
+
+/// <summary>An in-memory <see cref="IHostSecurity"/>: the folder is either locked or open to Users; locking can be made to fail.</summary>
+public sealed class FakeHostSecurity : IHostSecurity
+{
+    public bool Locked { get; set; }
+
+    public string? LockError { get; set; }
+
+    public int Locks { get; private set; }
+
+    public List<string> StoppedServices { get; } = new();
+
+    public Task<string?> StopServicesAsync(IReadOnlyList<string> names, CancellationToken cancellationToken)
+    {
+        StoppedServices.AddRange(names);
+        return Task.FromResult<string?>(null);
+    }
+
+    public int Reads { get; private set; }
+
+    public List<string> Paths { get; } = new();
+
+    public Task<DirectoryAclState> ReadAclAsync(string directory, CancellationToken cancellationToken)
+    {
+        Reads++;
+        Paths.Add(directory);
+        return Task.FromResult(Locked ? DmsNativeAcl.Evaluate(true, [new AclRule(DmsNativeAcl.System, "FullControl", true, false), new AclRule(DmsNativeAcl.Administrators, "FullControl", true, false)])
+            : DmsNativeAcl.Evaluate(true, [new AclRule(DmsNativeAcl.System, "FullControl", true, false), new AclRule("S-1-5-32-545", "ReadAndExecute", true, false)]));
+    }
+
+    public Task<string?> LockDirectoryAsync(string directory, CancellationToken cancellationToken)
+    {
+        Locks++;
+        Paths.Add(directory);
+        if (LockError is not null)
+        {
+            return Task.FromResult<string?>(LockError);
+        }
+
+        Locked = true;
+        return Task.FromResult<string?>(null);
+    }
 }

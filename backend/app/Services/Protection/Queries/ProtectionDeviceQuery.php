@@ -9,6 +9,7 @@ use App\Models\MaintenanceExecution;
 use App\Models\MaintenanceSchedule;
 use App\Models\ProtectionCommand;
 use App\Models\ProtectionEvent;
+use App\Services\Protection\NativeInstallFacts;
 use App\Services\Protection\ProtectionPresenter;
 use App\Services\Protection\ProtectionSettings;
 use App\Support\Protection\ProtectionProviders;
@@ -200,6 +201,8 @@ class ProtectionDeviceQuery
             'events' => $events,
             'commands' => $commands,
             'maintenance_executions' => $executions,
+            // DMS Native Protection (experimental): pre-flight result, install progress and outcome, what may be done next.
+            'native' => NativeInstallFacts::forDevice($device, $state),
         ];
     }
 

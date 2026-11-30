@@ -44,7 +44,7 @@ final class ProtectionAiActions
      * Action keys that belong to the protection namespace. A key matching this pattern may exist in the catalog only
      * when it is vetted above: rows added to autonomous_action_definitions cannot introduce new ones.
      */
-    private const RESERVED_KEY_PATTERN = '/(^protection_|thaw|freeze|unfreeze|uwf|wake_on_lan|power_action|reboot_restore)/';
+    private const RESERVED_KEY_PATTERN = '/(^protection_|thaw|freeze|unfreeze|uwf|wake_on_lan|power_action|reboot_restore|native_(preflight|install|uninstall|boot_once)|boot_once|vhdx)/';
 
     /**
      * @var array<string,array{action:string,mutating:bool}>
@@ -70,6 +70,10 @@ final class ProtectionAiActions
         ProtectionActionCatalog::POWER,
         ProtectionActionCatalog::NOTIFY,
         ProtectionActionCatalog::WAKE_ON_LAN,
+        ProtectionActionCatalog::NATIVE_PREFLIGHT,
+        ProtectionActionCatalog::NATIVE_INSTALL,
+        ProtectionActionCatalog::NATIVE_UNINSTALL,
+        ProtectionActionCatalog::NATIVE_BOOT_ONCE,
     ];
 
     /**

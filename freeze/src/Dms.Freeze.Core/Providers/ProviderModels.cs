@@ -432,3 +432,19 @@ public interface IProtectionProvider : IReadOnlyProtectionProvider
         return ProviderStateAnalysis.RestartRequired(state);
     }
 }
+
+/// <summary>An event a provider wants the engine to record (the engine adds the id and the time).</summary>
+public sealed record ProviderEventNote(string Type, Models.EventSeverity Severity, IReadOnlyDictionary<string, object?> Details);
+
+/// <summary>Optional: a provider whose tunables come from the policy (applied at start and at every configure, no restart needed).</summary>
+public interface IProviderTunables
+{
+    /// <summary>Applies the configuration's <c>host_space</c> and <c>baseline</c> (<c>null</c> = defaults).</summary>
+    void ApplyTunables(Models.HostSpaceConfig? hostSpace, Models.BaselineConfig? baseline);
+}
+
+/// <summary>Optional: a provider that has things to report on its own (the engine asks once at start).</summary>
+public interface IProviderEventSource
+{
+    Task<IReadOnlyList<ProviderEventNote>> TakeEventsAsync(CancellationToken cancellationToken);
+}

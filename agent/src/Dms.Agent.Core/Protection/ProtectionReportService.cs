@@ -58,6 +58,18 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
     private DateTimeOffset? _probeFailedAt;
     private static readonly TimeSpan ProbeFailureBackoff = TimeSpan.FromMinutes(1);
 
+    /// <summary>The <c>native_install</c> object of a running or just finished native install (agent job <c>protection_native_install</c>); <c>null</c> = nothing to report.</summary>
+    public Func<System.Text.Json.Nodes.JsonObject?>? NativeInstallReport { get; set; }
+
+    /// <summary>The agent's own <c>native_install_progress</c> events (the engine does not run the install, so they do not come from its event log).</summary>
+    public Func<IReadOnlyList<Native.NativeProgressEvent>>? NativeInstallEvents { get; set; }
+
+    /// <summary>Told which agent-made event ids the server acknowledged (they must not be sent to the engine).</summary>
+    public Action<IEnumerable<string>>? NativeInstallEventsAcknowledged { get; set; }
+
+    /// <summary>Whether an event id was made by the agent (not by the engine); such acknowledgements are not forwarded to the engine.</summary>
+    public Func<string, bool>? IsAgentEventId { get; set; }
+
     public ProtectionReportService(
         Dms.Freeze.Client.IFreezeEngineClient engine,
         IProtectionReportSource source,
@@ -229,10 +241,17 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
             }
         }
 
-        string[] eventIds = (acknowledgement.EventIds ?? [])
+        string[] allIds = (acknowledgement.EventIds ?? [])
             .Where(id => !string.IsNullOrWhiteSpace(id))
             .Distinct(StringComparer.Ordinal)
             .ToArray();
+        string[] agentIds = allIds.Where(id => IsAgentEventId?.Invoke(id) == true).ToArray();
+        if (agentIds.Length > 0)
+        {
+            NativeInstallEventsAcknowledged?.Invoke(agentIds);
+        }
+
+        string[] eventIds = allIds.Except(agentIds).ToArray();
         for (int offset = 0; offset < eventIds.Length; offset += 1000)
         {
             string[] chunk = eventIds.Skip(offset).Take(1000).ToArray();
@@ -259,7 +278,7 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
         {
             try
             {
-                return ProtectionJson.ToElement(report);
+                return WithNativeInstall(ProtectionJson.ToElement(report));
             }
             catch (Exception ex) when (ex is JsonException or NotSupportedException)
             {
@@ -284,6 +303,61 @@ public sealed class ProtectionReportService : IProtectionReporter, IProtectionSt
                 },
             },
         });
+    }
+
+    /// <summary>Adds <c>native_install</c> and the agent's <c>native_install_progress</c> events to a report (additive keys; nothing else changes).</summary>
+    private JsonElement WithNativeInstall(JsonElement element)
+    {
+        try
+        {
+            System.Text.Json.Nodes.JsonObject? native = NativeInstallReport?.Invoke();
+            IReadOnlyList<Native.NativeProgressEvent> events = NativeInstallEvents?.Invoke() ?? [];
+            if ((native is null && events.Count == 0) || element.ValueKind != JsonValueKind.Object)
+            {
+                return element;
+            }
+
+            if (System.Text.Json.Nodes.JsonNode.Parse(element.GetRawText()) is not System.Text.Json.Nodes.JsonObject root)
+            {
+                return element;
+            }
+
+            if (native is not null)
+            {
+                root["native_install"] = native;
+            }
+
+            if (events.Count > 0)
+            {
+                var array = root["events"] as System.Text.Json.Nodes.JsonArray ?? new System.Text.Json.Nodes.JsonArray();
+                foreach (Native.NativeProgressEvent e in events)
+                {
+                    var details = new System.Text.Json.Nodes.JsonObject { ["phase"] = e.Phase, ["percent"] = e.Percent };
+                    if (e.Message is not null)
+                    {
+                        details["message"] = e.Message;
+                    }
+
+                    array.Add(new System.Text.Json.Nodes.JsonObject
+                    {
+                        ["id"] = e.Id,
+                        ["type"] = "native_install_progress",
+                        ["severity"] = e.Severity,
+                        ["occurred_at"] = Dms.Freeze.Core.FreezeJson.FormatTimestamp(e.At),
+                        ["details"] = details,
+                    });
+                }
+
+                root["events"] = array;
+            }
+
+            return JsonSerializer.SerializeToElement(root);
+        }
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
+        {
+            _log.Warning("The native install progress could not be added to the report.", ex);
+            return element;
+        }
     }
 
     private ProtectionReport? GetFreshProbeReport()

@@ -173,3 +173,23 @@ Relied on (Microsoft-signed, inbox): `bootmgfw.efi`, `winload.efi`, `vhdmp.sys`,
 ## 9. Residual risk accepted by the design
 
 Administrator and offline attackers defeat the protection; confidentiality at rest is absent on the OS and host volumes; the early-boot window before child rotation (seconds) boots the same child once more after a power loss in that window; recovery paths exist by design. These must be shown to customers plainly.
+
+## 10. Physical boot-menu and firmware attacks (engine 0.4.4)
+
+| ID | Threat | Actor | Disposition | How |
+|---|---|---|---|---|
+| VH-20 | Student picks another boot entry from the Windows boot menu (the service OS, the thaw entry, the baseline) | T1 | **MITIGATED by DMS** | The menu is hidden: `timeout 0`, `displayorder` = only the entry that boots next, re-applied at every switch and repaired when it drifts (`boot_configuration_tampered`, warning once repaired). Entries stay in the store (boot-once recovery by an administrator). |
+| VH-21 | Student boots another medium (USB, PXE, optical) or opens the firmware boot menu / setup | T1 | **NOT MITIGATED BY DMS** | Mitigated only by firmware hardening: UEFI administrator password, boot order locked to the internal disk, USB/network boot disabled, boot menu key gated, Secure Boot on. See DEPLOYMENT_AND_MIGRATION.md section 7. DMS cannot see or prevent a boot that never reaches the Windows boot manager. |
+| VH-22 | Anyone with physical access reads or replaces the unencrypted host volume (baseline, children, control, BCD) from another OS or by removing the disk | T6 | **NOT MITIGATED** (already VH-4) | BitLocker cannot be used with this design; physical custody and firmware hardening are the controls. |
+| VH-23 | Student with a local administrator account edits the BCD, runs diskpart, opens `\DMSNative` | T3 | **NOT MITIGATED BY DMS** (detected) | Standard accounts only; WDAC/AppLocker denying `bcdedit`/`diskpart`/`mountvol` for non-admins. DMS detects BCD changes (repair + warning) and baseline changes (`baseline_integrity_failed`), and locks `\DMSNative` to SYSTEM/Administrators, but an administrator is outside the model. |
+| VH-24 | Standard user browses the host volume in Explorer | T1 | **MITIGATED (shell only)** + **ACL** | `NoDrives` hides the drive letter in Explorer (not a boundary); the ACL on `\DMSNative` denies Users read/list. The rest of the host volume root is not DMS's. |
+| VH-25 | A boot-once service-OS sequence left set by an administrator | T3 | **DETECTED** | The sequence is allowed only for the remembered service OS entry and is consumed by the boot manager at the next boot; any other entry in a sequence is repaired and reported. |
+
+Rule of thumb: **anything that happens before the Windows boot manager runs, or with administrator rights, is outside what DMS can defend; the deployment's firmware and account hardening is what carries it.**
+
+## Host exhaustion in a thaw or maintenance session (engine 0.5.1)
+
+*Threat / accident:* an update, an installer or a user fills the host volume while the session persists its writes; Windows hangs or crashes and the baseline under construction may be corrupt. Seen in the lab
+(Windows Update, 8.5 GB to 119 MB in an hour). *Mitigations:* reserve file released at the critical level, Windows Update paused below the warning level (and undone at the refreeze), a thaw only starts with the warning
+level free, discard always allowed; critical events for the dashboard. *Residual:* a fast writer beats the upkeep interval; a deliberate local administrator can delete the reserve or re-enable updates (the
+engine re-pauses at the next upkeep, it does not fight an administrator); a baseline built from a session that hung must be verified or rolled back (`RollbackBaselineAsync`).

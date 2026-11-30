@@ -57,7 +57,10 @@ public sealed class VhdxSessionManager
     private readonly IClock _clock;
     private readonly VhdxStateLinks? _stateLinks;
     private readonly VhdxOptions _options;
+    private readonly IHostSecurity? _hostSecurity;
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private DirectoryAclState? _aclState;
+    private DateTimeOffset? _aclAt;
 
     private DateTimeOffset? _lastMaintain;
     private IReadOnlyList<string> _durablePaths = Array.Empty<string>();
@@ -67,8 +70,9 @@ public sealed class VhdxSessionManager
 
     public VhdxSessionManager(
         IBootConfigurationStore bcd, IDifferencingDiskService disks, IVhdxHost host, ISystemInfo systemInfo, IRegistryAccess registry,
-        IPlatform platform, IClock clock, VhdxStateLinks? stateLinks, VhdxOptions options)
+        IPlatform platform, IClock clock, VhdxStateLinks? stateLinks, VhdxOptions options, IHostSecurity? hostSecurity = null)
     {
+        _hostSecurity = hostSecurity;
         _bcd = bcd;
         _disks = disks;
         _host = host;
@@ -78,9 +82,13 @@ public sealed class VhdxSessionManager
         _clock = clock;
         _stateLinks = stateLinks;
         _options = options;
+        Guard = new VhdxHostGuard(host, systemInfo, registry, hostSecurity, clock, options);
     }
 
     public VhdxOptions Options => _options;
+
+    /// <summary>The host-exhaustion guard (reserve file, Windows Update pause).</summary>
+    public VhdxHostGuard Guard { get; }
 
     /// <summary>The engine directories that are durable right now (junctions into the persist folder), as last observed.</summary>
     public IReadOnlyList<string> DurablePaths => _durablePaths;
@@ -227,6 +235,32 @@ public sealed class VhdxSessionManager
             Add("state_durable", null, "the state directories could not be checked");
         }
 
+        // Student-facing hardening (advisory): the host volume is hidden from Explorer (NoDrives, set in a thaw session because it must persist into the baseline) and
+        // \DMSNative is readable by SYSTEM and Administrators only (the host volume is not reverted, so this persists once applied).
+        if (obs.Facts.HostLetter is { } hostLetter && hostLetter.Length >= 1 && char.IsLetter(hostLetter[0]))
+        {
+            int bit = 1 << (char.ToUpperInvariant(hostLetter[0]) - 'A');
+            int? mask = _registry.GetDword(VhdxOptions.NoDrivesKey, VhdxOptions.NoDrivesValue);
+            bool hidden = mask is { } m && (m & bit) != 0;
+            Add("host_volume_hidden", hidden,
+                hidden ? $"{hostLetter} is hidden from Explorer (NoDrives)"
+                : obs.Slot is VhdxSlot.ChildA or VhdxSlot.ChildB or VhdxSlot.Transition ? $"{hostLetter} is not hidden yet; it is hidden in a thaw session (a frozen session cannot persist it)" : $"{hostLetter} is not hidden from Explorer yet");
+        }
+        else
+        {
+            Add("host_volume_hidden", null, "the host volume has no drive letter in this session");
+        }
+
+        if (_hostSecurity is not null && obs.Paths is not null)
+        {
+            DirectoryAclState acl = await ReadAclCachedAsync(obs, cancellationToken).ConfigureAwait(false);
+            Add("dmsnative_acl_locked", acl.Locked, acl.Detail);
+        }
+        else
+        {
+            Add("dmsnative_acl_locked", null, "the folder security was not checked");
+        }
+
         return checks;
     }
 
@@ -257,7 +291,8 @@ public sealed class VhdxSessionManager
     /// <summary>The refusal for a frozen configuration: the first blocking check, with the full list as details.</summary>
     private static ProviderOpResult? Refusal(IReadOnlyList<BootReadinessCheck> checks, params string[] ignore)
     {
-        BootReadinessCheck[] blocking = checks.Where(c => c.Ok == false && !ignore.Contains(c.Id)).ToArray();
+        // host_volume_hidden and dmsnative_acl_locked are reported, never blocking: they cannot be fixed in a frozen session and an older device must still be able to freeze.
+        BootReadinessCheck[] blocking = checks.Where(c => c.Ok == false && !ignore.Contains(c.Id) && c.Id is not ("host_volume_hidden" or "dmsnative_acl_locked")).ToArray();
         if (blocking.Length == 0)
         {
             return null;
@@ -319,6 +354,9 @@ public sealed class VhdxSessionManager
                     await RefreezeStepTwoAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
                     break;
             }
+
+            // After the rotation (which is first): the folder lock is re-applied at every start, the drive hiding in the thaw session.
+            await HardenAsync(obs, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -576,6 +614,13 @@ public sealed class VhdxSessionManager
             problems.AddRange(link);
         }
 
+        string? hidden = EnsureHostHidden(obs);
+        steps.Add(new ProviderStep("host_volume_hidden", hidden is null, hidden ?? "the host volume is hidden from Explorer (NoDrives)"));
+        if (hidden is not null)
+        {
+            problems.Add(hidden);
+        }
+
         string? entries = await EnsureEntriesAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
         steps.Add(new ProviderStep("boot_entries", entries is null, entries ?? "the frozen, thaw and transition entries exist"));
         if (entries is not null)
@@ -673,6 +718,12 @@ public sealed class VhdxSessionManager
         // first when this session persists its writes (thawed).
         if (obs.Slot == VhdxSlot.Thaw)
         {
+            // What the guard wrote to pause Windows Update must not become part of the next baseline.
+            if (obs.Paths is not null)
+            {
+                await Guard.ResumeUpdatesAsync(obs.Paths, cancellationToken).ConfigureAwait(false);
+            }
+
             string? prepared = await PrepareBaselineAsync(obs, control, store, steps, cancellationToken).ConfigureAwait(false);
             if (prepared is not null)
             {
@@ -887,6 +938,15 @@ public sealed class VhdxSessionManager
             return refusal;
         }
 
+        // A thaw or maintenance session persists its writes and grows (an update can take gigabytes): it starts only with at least the warning level free, not just the critical level.
+        if (obs.Facts.HostLetter is { } hostLetter && _systemInfo.GetVolumeFacts(hostLetter).FreeBytes is { } hostFree && hostFree / (1024 * 1024) < _options.WarningFreeMb)
+        {
+            long freeNow = hostFree / (1024 * 1024);
+            return ProviderOpResult.Fail(ErrorCodes.StateConflict,
+                    $"The host volume has {freeNow} MB free; a thaw or maintenance session grows and needs at least {_options.WarningFreeMb} MB (the warning level). Free space on {hostLetter} first.", steps)
+                .WithDetails(new Dictionary<string, object?> { ["reason"] = "host_space", ["free_mb"] = freeNow, ["warning_free_mb"] = _options.WarningFreeMb });
+        }
+
         string? ensured = await EnsureEntriesAsync(obs, control, store, cancellationToken).ConfigureAwait(false);
         if (ensured is not null)
         {
@@ -965,6 +1025,11 @@ public sealed class VhdxSessionManager
             {
                 _host.DeleteFile(obs.Paths.Child('b'));
                 created = await CreateChildAsync(obs.Paths.Child('a'), obs.Paths.Version(version), cancellationToken).ConfigureAwait(false);
+                if (created is not null && Guard.ReleaseReserveNow(obs.Paths))
+                {
+                    // a discard frees space, so it must not fail for lack of it: the reserve is given up and the child created again
+                    created = await CreateChildAsync(obs.Paths.Child('a'), obs.Paths.Version(version), cancellationToken).ConfigureAwait(false);
+                }
                 steps.Add(new ProviderStep("create_frozen_child", created is null, created));
                 if (created is not null)
                 {
@@ -1206,6 +1271,23 @@ public sealed class VhdxSessionManager
             }
         }
 
+        // No boot menu for students: the menu shows ONLY the entry that boots next and does not wait. The other entries stay in the store (a bootsequence still boots them).
+        if (expected is not null && ExpectedFile(control, expected) is { } expectedFile && _host.FileExists(RelativeOf(obs.Paths, expectedFile)))
+        {
+            IReadOnlyList<string> order = obs.Bcd.Manager.DisplayOrder;
+            if (!(order.Count == 1 && BcdIds.Equal(order[0], expected)))
+            {
+                string? error = await _bcd.SetDisplayOrderAsync([expected], cancellationToken).ConfigureAwait(false);
+                (error is null ? fixes : failures).Add(error ?? "displayorder -> the next entry only");
+            }
+
+            if (obs.Bcd.Manager.TimeoutSeconds != VhdxOptions.MenuTimeoutSeconds)
+            {
+                string? error = await _bcd.SetTimeoutAsync(VhdxOptions.MenuTimeoutSeconds, cancellationToken).ConfigureAwait(false);
+                (error is null ? fixes : failures).Add(error ?? "timeout -> 0");
+            }
+        }
+
         if (obs.Bcd.Manager.BootSequence.Count > 0 && !BootSequenceAllowed(obs.Bcd.Manager.BootSequence, control))
         {
             string? error = await _bcd.ClearBootSequenceAsync(cancellationToken).ConfigureAwait(false);
@@ -1216,8 +1298,136 @@ public sealed class VhdxSessionManager
         return failures;
     }
 
+    /// <summary>Re-applies the host hardening of this session. Never throws; what could not be done shows as a failed readiness item.</summary>
+    private async Task HardenAsync(VhdxObservation obs, CancellationToken cancellationToken)
+    {
+        try
+        {
+            if (obs.Slot is VhdxSlot.ChildA or VhdxSlot.ChildB or VhdxSlot.Thaw or VhdxSlot.Transition)
+            {
+                await EnsureAclLockedAsync(obs, cancellationToken).ConfigureAwait(false);
+            }
+
+            if (obs.Slot == VhdxSlot.Thaw)
+            {
+                EnsureHostHidden(obs);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // reported by the readiness items
+        }
+    }
+
+    private static string AclPath(VhdxObservation obs) =>
+        obs.Facts.HostLetter is { } letter ? letter + @"\" + VhdxPaths.RootName : obs.Paths!.Root;
+
+    private async Task<DirectoryAclState> ReadAclCachedAsync(VhdxObservation obs, CancellationToken cancellationToken)
+    {
+        if (_aclState is null || _aclAt is null || _clock.UtcNow - _aclAt > TimeSpan.FromMinutes(5))
+        {
+            _aclState = await _hostSecurity!.ReadAclAsync(AclPath(obs), cancellationToken).ConfigureAwait(false);
+            _aclAt = _clock.UtcNow;
+        }
+
+        return _aclState;
+    }
+
+    /// <summary>Locks <c>\DMSNative</c> to SYSTEM and Administrators when it is not (every start and every upkeep; verified by readback). Returns an error text or <c>null</c>.</summary>
+    private async Task<string?> EnsureAclLockedAsync(VhdxObservation obs, CancellationToken cancellationToken)
+    {
+        if (_hostSecurity is null || obs.Paths is null)
+        {
+            return null;
+        }
+
+        DirectoryAclState state = await _hostSecurity.ReadAclAsync(AclPath(obs), cancellationToken).ConfigureAwait(false);
+        _aclState = state;
+        _aclAt = _clock.UtcNow;
+        if (state.Locked == true)
+        {
+            return null;
+        }
+
+        string? error = await _hostSecurity.LockDirectoryAsync(AclPath(obs), cancellationToken).ConfigureAwait(false);
+        if (error is not null)
+        {
+            return error;
+        }
+
+        _aclState = await _hostSecurity.ReadAclAsync(AclPath(obs), cancellationToken).ConfigureAwait(false);
+        return _aclState.Locked == true ? null : "the folder security could not be verified after it was set: " + _aclState.Detail;
+    }
+
+    /// <summary>
+    /// Hides the host volume from Explorer: the host drive's bit in the machine wide <c>NoDrives</c> policy (existing bits are kept). Only meaningful in a session whose
+    /// registry persists into the baseline (the thaw session): callers pass only that. Returns an error text or <c>null</c>.
+    /// </summary>
+    private string? EnsureHostHidden(VhdxObservation obs)
+    {
+        if (obs.Facts.HostLetter is not { Length: >= 1 } letter || !char.IsLetter(letter[0]))
+        {
+            return "the host volume has no drive letter in this session";
+        }
+
+        int bit = 1 << (char.ToUpperInvariant(letter[0]) - 'A');
+        int mask = _registry.GetDword(VhdxOptions.NoDrivesKey, VhdxOptions.NoDrivesValue) ?? 0;
+        if ((mask & bit) != 0)
+        {
+            return null;
+        }
+
+        _registry.SetValue(VhdxOptions.NoDrivesKey, VhdxOptions.NoDrivesValue, mask | bit, RegistryValueType.DWord);
+        return ((_registry.GetDword(VhdxOptions.NoDrivesKey, VhdxOptions.NoDrivesValue) ?? 0) & bit) != 0 ? null : "the NoDrives policy could not be read back";
+    }
+
+    /// <summary>
+    /// Boots recovery once: the boot sequence names the remembered original (service OS) loader entry, which is not displayed (the menu shows only the entry that
+    /// boots next) but is still in the store. The next restart boots it; the boot manager then forgets the sequence. Never from a baseline booted directly.
+    /// </summary>
+    public async Task<ProviderOpResult> BootOnceAsync(string target, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            if (!string.Equals(target, "service-os", StringComparison.OrdinalIgnoreCase))
+            {
+                return ProviderOpResult.Fail(ErrorCodes.InvalidRequest, "the only boot-once target is service-os")
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "unknown_target" });
+            }
+
+            VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+            if (obs.Slot == VhdxSlot.Base)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.StateConflict, "Windows runs from the baseline itself; nothing is changed there.")
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "baseline_booted_directly" });
+            }
+
+            if (obs.Value is not { } control || obs.Bcd is null)
+            {
+                return ProviderOpResult.Fail(ErrorCodes.StateConflict, obs.BcdError ?? "the layout has not been prepared (no control record)")
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "layout_not_prepared" });
+            }
+
+            if (control.EntryOriginal is not { } original || !BootEntryLocator.IsWindowsLoader(obs.Bcd.Find(original)))
+            {
+                return ProviderOpResult.Fail(ErrorCodes.StateConflict, "the original (service OS) loader entry is not remembered or no longer in the boot configuration")
+                    .WithDetails(new Dictionary<string, object?> { ["reason"] = "original_entry_missing" });
+            }
+
+            string? error = await _bcd.SetBootSequenceAsync([original], cancellationToken).ConfigureAwait(false);
+            return error is null
+                ? ProviderOpResult.Ok([new ProviderStep("boot_sequence", true, $"the next restart boots {original} once")])
+                : ProviderOpResult.Fail(ErrorCodes.VerificationFailed, error);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     private static bool BootSequenceAllowed(IReadOnlyList<string> sequence, VhdxControl control) =>
-        sequence.All(id => BcdIds.Equal(id, control.EntryFrozen) || BcdIds.Equal(id, control.EntryThaw) || BcdIds.Equal(id, control.EntryTransition));
+        sequence.All(id => BcdIds.Equal(id, control.EntryFrozen) || BcdIds.Equal(id, control.EntryThaw) || BcdIds.Equal(id, control.EntryTransition) || BcdIds.Equal(id, control.EntryOriginal));
 
     private static bool InDmsNativeRoot(VhdReference? vhd) =>
         vhd is not null && vhd.Path.StartsWith(@"\" + VhdxPaths.RootName + @"\", StringComparison.OrdinalIgnoreCase);
@@ -1268,6 +1478,20 @@ public sealed class VhdxSessionManager
             if (expected is not null && !BcdIds.Equal(obs.Bcd.Manager.DefaultId, expected))
             {
                 findings.BcdMismatches.Add($"the default entry is {obs.Bcd.Manager.DefaultId ?? "unset"} instead of {expected}");
+            }
+
+            if (expected is not null && ExpectedFile(control, expected) is { } expectedPath && _host.FileExists(RelativeOf(obs.Paths, expectedPath)))
+            {
+                IReadOnlyList<string> order = obs.Bcd.Manager.DisplayOrder;
+                if (!(order.Count == 1 && BcdIds.Equal(order[0], expected)))
+                {
+                    findings.BcdMismatches.Add($"the boot menu shows {order.Count} entr{(order.Count == 1 ? "y" : "ies")} instead of only the next one");
+                }
+
+                if (obs.Bcd.Manager.TimeoutSeconds != VhdxOptions.MenuTimeoutSeconds)
+                {
+                    findings.BcdMismatches.Add($"the boot menu timeout is {obs.Bcd.Manager.TimeoutSeconds?.ToString() ?? "unset"} instead of {VhdxOptions.MenuTimeoutSeconds}");
+                }
             }
 
             if (obs.Bcd.Manager.BootSequence.Count > 0 && !BootSequenceAllowed(obs.Bcd.Manager.BootSequence, control))
@@ -1349,6 +1573,7 @@ public sealed class VhdxSessionManager
         {
             bool due = _lastMaintain is null || _clock.UtcNow - _lastMaintain >= _options.MaintainInterval;
             VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
+            await Guard.RunAsync(obs, cancellationToken).ConfigureAwait(false); // at every upkeep: a thaw session can fill the disk within the hour
             if (obs.Value is not { } control || obs.Paths is null || obs.Slot is VhdxSlot.Other or VhdxSlot.Base)
             {
                 return null; // a baseline booted directly is only reported
@@ -1384,6 +1609,7 @@ public sealed class VhdxSessionManager
                     Save(StoreFor(obs.Paths!), control);
                 }
 
+                await HardenAsync(obs, cancellationToken).ConfigureAwait(false);
                 obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
             }
 
@@ -1442,6 +1668,42 @@ public sealed class VhdxSessionManager
     // ------------------------------------------------------------------------------------------------------------------------
     // Report
     // ------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// The result of the service-OS helper (<c>\DMSNative\persist\service-op-result.json</c>), or <c>null</c>. With <paramref name="markReported"/> the file is rewritten
+    /// with <c>reported_at</c> (so the engine reports it once), unless it was reported already. Reading never throws.
+    /// </summary>
+    public async Task<(Install.ServiceOpResult? Result, bool NewlyMarked)> ReadServiceOpResultAsync(bool markReported, CancellationToken cancellationToken)
+    {
+        try
+        {
+            VhdxObservation obs = await ObserveAsync(cancellationToken, readBcd: false).ConfigureAwait(false);
+            if (obs.Paths is null)
+            {
+                return (null, false);
+            }
+
+            string file = Path.Combine(obs.Paths.PersistDirectory, Install.ServiceOsHelper.ResultFileName);
+            if (_host.ReadAllBytes(file) is not { } bytes)
+            {
+                return (null, false);
+            }
+
+            Install.ServiceOpResult? result = System.Text.Json.JsonSerializer.Deserialize<Install.ServiceOpResult>(System.Text.Encoding.UTF8.GetString(bytes));
+            if (result is null || !markReported || result.ReportedAt is not null)
+            {
+                return (result, false);
+            }
+
+            result.ReportedAt = _clock.UtcNow;
+            _host.WriteAllBytes(file, System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(result, new System.Text.Json.JsonSerializerOptions { WriteIndented = true })));
+            return (result, true);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+        {
+            return (null, false);
+        }
+    }
 
     public async Task<ProviderState> ReadStateAsync(IReadOnlyCollection<string> volumes, string? createMethod, CancellationToken cancellationToken)
     {
@@ -1524,9 +1786,16 @@ public sealed class VhdxSessionManager
             spaceStatus = f < _options.CriticalFreeMb ? OverlayStatus.Critical : f < _options.WarningFreeMb ? OverlayStatus.Warning : OverlayStatus.Normal;
             if (spaceStatus != OverlayStatus.Normal)
             {
+                bool persisting = obs.Slot is VhdxSlot.Thaw or VhdxSlot.Transition;
                 problems.Add(new ProviderProblem(ErrorCodes.HostVolumeLowSpace,
-                    $"The host volume has {f:F0} MB free ({(spaceStatus == OverlayStatus.Critical ? "critical" : "warning")} below {(spaceStatus == OverlayStatus.Critical ? _options.CriticalFreeMb : _options.WarningFreeMb)} MB).",
+                    $"The host volume has {f:F0} MB free ({(spaceStatus == OverlayStatus.Critical ? "critical" : "warning")} below {(spaceStatus == OverlayStatus.Critical ? _options.CriticalFreeMb : _options.WarningFreeMb)} MB)."
+                    + (spaceStatus == OverlayStatus.Critical && persisting ? " Refreeze or discard maintenance now; an update in maintenance can fill the disk." : string.Empty),
                     spaceStatus == OverlayStatus.Critical));
+                if (persisting && Guard.UpdatesPaused(obs.Paths))
+                {
+                    problems.Add(new ProviderProblem(ErrorCodes.MaintenanceUpdatesPaused,
+                        "Windows Update was paused for 24 hours and its services stopped because the host volume is running out of space; it resumes when the space recovers or at the refreeze.", false));
+                }
             }
         }
 

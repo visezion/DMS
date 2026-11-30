@@ -46,6 +46,7 @@ public sealed class VhdxWorld : IVhdxHost, IDifferencingDiskService
 
     private readonly Dictionary<string, Disk> _disks = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, byte[]> _plain = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, long> _reserved = new(StringComparer.OrdinalIgnoreCase);
     private int _ops;
 
     public VhdxWorld()
@@ -280,8 +281,15 @@ public sealed class VhdxWorld : IVhdxHost, IDifferencingDiskService
 
     public bool FileExists(string path) => Exists(path);
 
+    public string? CreateReserve(string path, long sizeBytes)
+    {
+        _plain[path] = [0];
+        _reserved[path] = sizeBytes;
+        return null;
+    }
+
     public VhdxFileFact? GetFileFact(string path) =>
-        _disks.TryGetValue(path, out Disk? d) ? new VhdxFileFact(d.Length, d.Stamp) : _plain.TryGetValue(path, out byte[]? bytes) ? new VhdxFileFact(bytes.Length, d?.Stamp ?? DateTimeOffset.UnixEpoch) : null;
+        _reserved.TryGetValue(path, out long reservedSize) ? new VhdxFileFact(reservedSize, DateTimeOffset.UnixEpoch) : _disks.TryGetValue(path, out Disk? d) ? new VhdxFileFact(d.Length, d.Stamp) : _plain.TryGetValue(path, out byte[]? bytes) ? new VhdxFileFact(bytes.Length, d?.Stamp ?? DateTimeOffset.UnixEpoch) : null;
 
     public void EnsureDirectory(string path)
     {
@@ -298,6 +306,7 @@ public sealed class VhdxWorld : IVhdxHost, IDifferencingDiskService
 
         _disks.Remove(path);
         _plain.Remove(path);
+        _reserved.Remove(path);
         return null;
     }
 
@@ -391,6 +400,12 @@ public sealed class VhdxWorld : IVhdxHost, IDifferencingDiskService
         {
             _world.Tick();
             return _inner.SetBootSequenceAsync(ids, cancellationToken);
+        }
+
+        public Task<string?> SetDisplayOrderAsync(IReadOnlyList<string> ids, CancellationToken cancellationToken)
+        {
+            _world.Tick();
+            return _inner.SetDisplayOrderAsync(ids, cancellationToken);
         }
 
         public Task<string?> SetTimeoutAsync(int seconds, CancellationToken cancellationToken)

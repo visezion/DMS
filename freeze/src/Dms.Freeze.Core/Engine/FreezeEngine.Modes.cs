@@ -254,6 +254,7 @@ public sealed partial class FreezeEngine
             }
 
             working.Configuration = configuration;
+            ApplyProviderTunables(configuration);
 
             ProviderState? finalState = null;
             RequestedMode? mode = working.RequestedMode;
@@ -364,6 +365,8 @@ public sealed partial class FreezeEngine
         }
 
         configuration.PersistentSpaces = ValidatePersistentSpaces(input.PersistentSpaces);
+        configuration.HostSpace = ValidateHostSpace(input.HostSpace);
+        configuration.Baseline = ValidateBaseline(input.Baseline);
 
         if (configuration.InitialMode is { } initial)
         {
@@ -389,6 +392,51 @@ public sealed partial class FreezeEngine
         }
 
         return configuration;
+    }
+
+    private static HostSpaceConfig? ValidateHostSpace(HostSpaceConfig? input)
+    {
+        if (input is null)
+        {
+            return null;
+        }
+
+        if (input.CriticalFreeMb < 1024 || input.CriticalFreeMb >= input.WarningFreeMb)
+        {
+            throw new FreezeException(ErrorCodes.InvalidConfig,
+                $"host_space: critical_free_mb must be at least 1024 and below warning_free_mb (got critical {input.CriticalFreeMb}, warning {input.WarningFreeMb}).");
+        }
+
+        if (input.ReserveMb != 0 && (input.ReserveMb < 256 || input.ReserveMb > 1_048_576))
+        {
+            throw new FreezeException(ErrorCodes.InvalidConfig, $"host_space: reserve_mb must be 0 (off) or 256 to 1048576 (got {input.ReserveMb}).");
+        }
+
+        return new HostSpaceConfig { WarningFreeMb = input.WarningFreeMb, CriticalFreeMb = input.CriticalFreeMb, ReserveMb = input.ReserveMb };
+    }
+
+    private static BaselineConfig? ValidateBaseline(BaselineConfig? input)
+    {
+        if (input is null)
+        {
+            return null;
+        }
+
+        if (input.KeepVersions is < 1 or > 5)
+        {
+            throw new FreezeException(ErrorCodes.InvalidConfig, $"baseline: keep_versions must be 1 to 5 (got {input.KeepVersions}).");
+        }
+
+        return new BaselineConfig { KeepVersions = input.KeepVersions };
+    }
+
+    /// <summary>Gives the providers that take tunables from the policy the configuration's <c>host_space</c> and <c>baseline</c>.</summary>
+    private void ApplyProviderTunables(ProtectionConfiguration? configuration)
+    {
+        foreach (IProviderTunables provider in _deps.Providers.OfType<IProviderTunables>())
+        {
+            provider.ApplyTunables(configuration?.HostSpace, configuration?.Baseline);
+        }
     }
 
     /// <summary>Normalises and validates <c>persistent_spaces</c>: ids, sizes (64 MiB to 1 TiB), letters, at most 8 per host volume, no duplicates.</summary>

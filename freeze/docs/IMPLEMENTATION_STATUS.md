@@ -485,6 +485,16 @@ Tests: `backend/tests/Feature/Protection/Web/VhdxProviderTest.php` (23 tests). T
 assertions in `NativeDriverPagesTest` (provider options and the "freeze D:" template) and the report-only error code list in
 `ProtectionNoticesAndRefusalsTest`.
 
+**DMS Native Protection install from the dashboard (2026-11-30, experimental).** Actions `native_preflight`, `native_install`, `native_uninstall`,
+`native_boot_once` in `ProtectionActionCatalog` / `ProtectionCommandValidator` / `ProtectionCommandService` with their jobs (`protection_native_*`,
+`DMS_PROTECTION_API.md` section 4.4): permissions `operate` / `manage`, install and uninstall always approved by a second person (the requester can never
+approve, whatever the distinct-approver setting says), server refusals `preflight_missing|failed|stale`, `native_layout_present`,
+`native_layout_missing`, `native_install_in_progress` (also re-checked when the job is built after the approval), `wave_size` / `wave_gap_minutes`
+staged delivery, typed storage of the pre-flight result and of install progress (`native_install_progress` events and running results) read by
+`NativeInstallFacts`, `GET /devices/{id}` `native`, AI reserved list extended. No migration. Tested by `NativeInstallTest`. Not verified: no engine or agent
+answers these jobs yet (they are implemented in parallel in `freeze/` and `agent/`), so the payloads, the result shapes and the progress events were exercised
+with simulated device calls only; nothing was run on a real PC.
+
 Not verified for the new provider: no real `vhdx` engine report exists yet (the `boot` object follows the draft contract and is built in tests), the new
 migration ran on SQLite only (not MySQL), and the fleet counters read each device's last report.
 
@@ -508,6 +518,15 @@ Not done or not verified:
   them was checked on a device, and S-1, S-2 and S-6 were seen in a browser (`TEST_RESULTS.md` section 5.5).
 
 ### D5. Dashboard pages
+
+**DMS Native Protection install (2026-11-30, experimental).** Device Detail has a "DMS Native Protection" section: for a PC without a layout, "Check this PC" (runs the
+pre-flight), a results table (pass / warn / fail with plain-language details and the estimate), "Install (convert this PC)" and "Install from image" enabled only after
+a passing, fresh check; a confirmation screen (what happens, original Windows kept as the recovery system, BitLocker off, expected time and disk space, restart, written
+confirmations, image link / SHA-256 / index, fixed disk, restart timing, staged waves for several PCs); the pending approval; a live progress bar and the outcome (the
+page polls `GET /admin/protection/devices/{id}/native` every 5 seconds while a check or install is active). For a protected PC: "Recovery boot (once)" and "Uninstall DMS
+Native Protection" (reason + approval). The DMS Native Protection group in the action picker gives the bulk check and the staged install on Protected Devices and
+Group pages. Every screen carries the experimental notice ("test on a spare lab PC with a full disk backup first"). Tested by `NativeInstallPagesTest`; not looked at in a
+browser, not run against a real device.
 
 Implemented: twelve pages under `/admin/protection` (Overview, Protected Devices, Groups, Policies, Volume Management, Persistent Storage,
 Maintenance Schedules, Protection Events, Recovery Management, Engine & Driver Releases, Reports & Analytics, Protection Settings), a review

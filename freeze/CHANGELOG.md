@@ -5,6 +5,55 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.5.1] - Unreleased
+
+Lab finding (real): in a THAW session of baseline v3 Windows Update downloaded and installed updates (.NET CU, Defender platform, 2 GB SoftwareDistribution, CBS reboot pending); the host volume (78 GB disk) fell
+from 8.5 GB to 119 MB free within about an hour and Windows hung (VMware Tools heartbeat lost). Only frozen children were protected (a restart frees nothing in a thaw), so nothing guarded the thaw / maintenance
+session. Host-exhaustion guard for every vhdx session (`VhdxHostGuard`, run by every upkeep):
+
+- **Reserve file** `\DMSNative\reserve.bin` (policy `host_space.reserve_mb`, default 4096, 0 = off, else 256 to 1048576, `invalid_config` otherwise): allocated with `FileStream.SetLength` (no `SetFileValidData`) only
+  while the free space stays at least the warning level; deleted at once when free falls below the critical level in ANY session (critical event `host_volume_reserve_released`), recreated only when free is at
+  least warning + reserve. It occupies the space, so it is never counted as free; `details.host_space.reserve_mb_present` reports it (and `reserve_mb`, `updates_paused`).
+- **Windows Update pause** in thaw, maintenance and transition sessions below the warning level: `UX\Settings` Pause* values for 24 hours plus the automatic-update policy `NoAutoUpdate=1`, `wuauserv`, `BITS` and
+  `UsoSvc` stopped best effort; the previous values are recorded in `\DMSNative\persist\wu-pause.json` and put back when the space recovers (event `maintenance_updates_resumed`) and **before every refreeze** (so the
+  pause never becomes part of the next baseline). Warning event `maintenance_updates_paused`; below the critical level also the critical event `host_volume_low_space` with "refreeze or discard maintenance now; an
+  update in maintenance can fill the disk" (also in the report's `errors[]` message). Events are raised once per episode and recorded by the engine at every upkeep.
+- **A thaw or maintenance session starts only with at least the warning level free** (`state_conflict`, `details.reason = host_space`); a refreeze below the critical level is still refused; a **discard of the thaw
+  stays allowed at any free level**, and when its new frozen child cannot be created for lack of space the reserve is given up and the creation retried once.
+- Engine 0.5.1 requires nothing new from the console; the agent and the dashboard can show the three events and `details.host_space`.
+
+## [0.5.0] - Unreleased
+
+Easy installation of DMS Native Protection on a real PC (`native-protection/NATIVE_INSTALL_DESIGN.md`). Experimental; verified over fakes only. Nothing was run on a real device.
+
+- **Console**: `dmsfreeze vhdx preflight [--json]`, `convert [--fixed] [--dry-run] [--abort]`, `build-baseline --wim --index [--unattend] [--stage] [--size-gb]`, `uninstall --request`, `service-op`.
+  `convert` takes a VSS snapshot (WMI `Win32_ShadowCopy`), captures it with DISM into a temporary WIM on the host volume, creates a GPT/NTFS VHDX (fixed or dynamic), applies the image, sets Fast Startup
+  and hibernation off offline, runs the existing `provision`, installs the service-OS helper task and disables the DMS agent and engine services in the physical Windows, and cleans up. Resumable by phase
+  (`\DMSNative\install-state.json`); progress lines `phase=<p> percent=<n>`; a failure before the provisioning removes everything it created (the PC is as it was), after it nothing is rolled back and
+  `provision --undo` works. Refuses BitLocker (never turned off for you), dynamic disks, a pending restart, a non-NTFS host volume, too little space (`used x 1.7 + critical threshold + page file`), an existing
+  layout and a VHDX session. A named semaphore keeps two installations from running at once.
+- **Service-OS helper**: startup task (SYSTEM) processing `\DMSNative\pending-service-op.json` (`undo`); result in `\DMSNative\persist\service-op-result.json`; the engine reports it once as the event
+  `native_service_op` and in the provider details (`details.service_op`).
+- **Policy wiring**: `host_space {warning_free_mb, critical_free_mb}` and `baseline {keep_versions}` of the rule now reach the vhdx provider (new error `invalid_config`), persisted with the configuration,
+  applied at configure and at start, reported in `details.host_space` / `details.baseline`.
+- `ProcessRequest.OnOutput` (line callback, carriage returns end a line) for DISM percentages.
+- Agent (same release train): jobs `protection_native_preflight`, `protection_native_install` (convert|image, resumable, deferred result), `protection_native_uninstall`, `protection_native_boot_once`
+  (INTEGRATION_CONTRACT.md section 4).
+
+## [0.4.4] - Unreleased
+
+Student-facing UX and hardening of the `vhdx` provider (lab 0.4.3: the full cycle from the dashboard, provision with control replacement, thaw, refreeze and a hard power off all passed).
+
+- **No boot menu.** Provisioning sets `{bootmgr} timeout 0` and a `displayorder` that contains only the entry that boots next. The engine maintains this at every default switch (frozen, thaw, transition, rollback,
+  discard); other entries in the display order or a non-zero timeout are BCD drift, repaired and reported through the tamper path (warning once repaired). The service OS loader and the other DMS entries stay in the
+  store. `--undo` restores the previous default, display order and timeout (recorded in `provision.json`). New `IBootConfigurationStore.SetDisplayOrderAsync` (`bcdedit /displayorder`, read back).
+- **Recovery without a menu: `dmsfreeze vhdx boot-once service-os`** sets a one-shot boot sequence to the remembered original loader (allowed by the upkeep, consumed by the boot manager); engine API
+  `BootOnceAsync`. No dashboard/wire command yet: documented for the backend agent (`vhdx_boot_once`).
+- **The host volume is hidden from standard users.** The machine wide `NoDrives` policy for the host letter is set in a thaw session (and by the refreeze preparation) so it persists into the baseline; a frozen
+  session reports "not hidden yet". Letter-free hiding was not chosen (page file and BCD use the letter; unverified) and is documented. **`\DMSNative` is locked** to SYSTEM and Administrators (inheritance blocked,
+  nothing for Users or Authenticated Users), re-applied at every engine start and by the upkeep and by the provisioning. Readiness items `host_volume_hidden` and `dmsnative_acl_locked` (advisory: they never block freezing).
+- Docs: required firmware/account hardening (`DEPLOYMENT_AND_MIGRATION.md` section 7) and the physical boot-menu/firmware threats (`THREAT_MODEL.md` section 10).
+
 ## [0.4.3] - Unreleased
 
 Lab findings of 0.4.2 (re-provision without --source-entry, the startup report, rotation and the dashboard all worked).

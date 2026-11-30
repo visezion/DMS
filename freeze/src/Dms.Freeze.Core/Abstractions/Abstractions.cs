@@ -24,6 +24,9 @@ public sealed record ProcessRequest(string FileName, IReadOnlyList<string> Argum
 
     public string? StandardInput { get; init; }
 
+    /// <summary>Called with every output line (standard output and error; a carriage return also ends a line, which is how DISM prints its percentages) while the process runs. Optional.</summary>
+    public Action<string>? OnOutput { get; init; }
+
     /// <summary>Single line description for logs and test assertions. Environment values are never included.</summary>
     public string Describe() => Arguments.Count == 0 ? FileName : $"{FileName} {string.Join(' ', Arguments)}";
 }

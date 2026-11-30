@@ -8,6 +8,7 @@ use App\Models\DeviceProtectionState;
 use App\Models\Policy;
 use App\Models\PolicyVersion;
 use App\Models\User;
+use App\Services\Protection\NativeInstallFacts;
 use App\Services\Protection\ProtectionStatus;
 use App\Services\Protection\Queries\ProtectionCommandQuery;
 use App\Services\Protection\Queries\ProtectionDeviceQuery;
@@ -16,6 +17,7 @@ use App\Services\Protection\Queries\ProtectionVolumeQuery;
 use App\Services\Protection\RecoveryCodeService;
 use App\Support\Protection\UiOperations;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
@@ -74,6 +76,18 @@ class ProtectionDeviceController extends ProtectionWebController
             // A key the device offered and the server refused; only then can the stored key be forgotten.
             'refusedRecoveryKeyId' => $access->recovery() ? $recovery->refusedKeyId(Device::query()->findOrFail($deviceId)) : null,
         ]);
+    }
+
+    /**
+     * Polled by the Device Detail page while a pre-flight check or an install runs (progress bar, phase, outcome).
+     */
+    public function native(Request $request, string $deviceId): JsonResponse
+    {
+        abort_unless(Str::isUuid($deviceId), 404);
+        $device = Device::query()->find($deviceId);
+        abort_if($device === null, 404);
+
+        return response()->json(NativeInstallFacts::forDevice($device))->header('Cache-Control', 'no-store');
     }
 
     public function groups(Request $request, ProtectionGroupQuery $groups): View

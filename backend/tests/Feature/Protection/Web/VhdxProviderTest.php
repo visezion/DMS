@@ -173,6 +173,10 @@ class VhdxProviderTest extends TestCase
         $this->assertSame(['out_of_range'], $this->codes($this->vhdx(['host_space' => ['warning_free_mb' => 10]])));
         $this->assertSame(['out_of_range'], $this->codes($this->vhdx(['host_space' => ['critical_free_mb' => '5000']])));
         $this->assertSame(['unknown_key'], $this->codes($this->vhdx(['host_space' => ['warn' => 1]])));
+        $this->assertSame([], $this->codes($this->vhdx(['host_space' => ['reserve_mb' => 4096]])));
+        $this->assertSame([], $this->codes($this->vhdx(['host_space' => ['reserve_mb' => 0]])));
+        $this->assertSame(['out_of_range'], $this->codes($this->vhdx(['host_space' => ['reserve_mb' => 100]])));
+        $this->assertSame(['out_of_range'], $this->codes($this->vhdx(['host_space' => ['reserve_mb' => '4096']])));
     }
 
     public function test_persistent_folders_follow_the_safe_path_rules(): void
