@@ -340,7 +340,16 @@ Implemented:
 - `configure` decides the overlay before it changes anything else (`PlanOverlayAsync`). While the write filter is on in the current session, an overlay type or
   size equal to the next-session value is not sent to the provider, and a different or unreadable one is refused up front with `state_conflict`
   (`details.filter_enabled_in_current_session`, `details.conflicts`). Pushing the same rule again to a protected device therefore succeeds (finding S-7).
-- Native provider: detection only (`driver_not_installed`, `driver_version_mismatch`). It cannot freeze anything.
+- Native provider (written 2026-11-30, engine 0.2.0; `Providers/Native`): a real driver client (`CreateFileW` + `DeviceIoControl` on `\\.\DmsFreezeFlt`, protocol 2, exact struct
+  decoding pinned by tests: `DMSFZ_DRIVER_STATUS` 112 bytes, `DMSFZ_VOLUME_STATUS` 464 bytes, `DMSFZ_VOLUME_LIST` 7432 bytes), detection from positive evidence, tri-state state readback
+  (current session from the control device, next session from `Parameters\Volumes` plus the device's `UpperFilters`), `ConfigureNextSession` (drive letter to volume instance id through
+  `QueryDosDevice` + `CM_DRP_PHYSICAL_DEVICE_OBJECT_NAME`, per-device `UpperFilters` append through `CM_Set_DevNode_Registry_Property`, registry value, readback), refusals (system volume, paging/dump volume,
+  disk overlay, exclusions on a protected volume), one shared RAM-overlay budget split evenly, and driver installation from the bundled package with `pnputil`. Exclusions, commits and servicing mode
+  are `provider_unavailable` by design; `configure` with provider `native` and empty exclusions works end to end, and the engine's state on the unprotected system volume counts as durable. Release
+  `dms-freeze-0.2.0-win-x64.zip` can bundle the test-signed driver (`build-release.ps1 -DriverPackage`). Contract fields added: see `INTEGRATION_CONTRACT.md` section 2 (amended).
+  0.2.1 (lab-found): "driver installed" is the SCM + type + binary (not a registry key), engine settings moved to `HKLM\SOFTWARE\DMS\Freeze\NativeProvider`, install-verify-then-attach ordering, dangling `UpperFilters` detection and heal, a thaw that always works,
+  uninstall removes filter entries before the package.
+  **Everything native is verified only against fakes** (driver client, Device Manager, registry, `pnputil`): no real CfgMgr call, no real driver load and no real control-device call has been made.
 - Recovery codes (HMAC-SHA256, shared test vector `2687275063`), the local console password (PBKDF2-SHA256, at least 100,000 iterations,
   lockout after five failures for 15 minutes) and the read-only probe the agent uses when the engine is not installed or not running.
 - Client SDK `Dms.Freeze.Client` (`FreezeEngineClient`, `ProtectionReportCollector`, typed exceptions).
@@ -359,7 +368,7 @@ Not done or not verified:
 - No UWF call has run on a real machine: feature install, overlay, exclusions, volume protection, filter enable, safe restart, commit. What a
   real UWF returns is unknown. `api/LOCAL_ENGINE_API.md` section 13 lists the points that Microsoft's documents do not settle.
 - Not supported in this build: `thawed_locked`, `audit_only`, `lock_users` (all refused with `invalid_request`), persistent spaces
-  (refused with `provider_unavailable`) and a tray application. The console has no `configure` command, and it never prints the recovery key,
+  (refused with `provider_unavailable`) and a tray application. The native provider has no exclusions, commit or servicing mode (a block level RAM overlay cannot offer them). The console has no `configure` command, and it never prints the recovery key,
   so a standalone install cannot export it (`STANDALONE_DEPLOYMENT.md` section 5).
 - The service has never been started as a Windows service. The installer scripts have never been executed. The binaries are not code-signed.
 - The data-directory ACL code (`WindowsFileSecurity`) has no test: the tests use a null implementation. The pipe ACL is read back from a real pipe
@@ -397,7 +406,17 @@ helpers of the VM scripts were run on the host, and the host's real volume stack
 Not done: the driver has **not been loaded on any machine**. The VM steps (install, `Test-PassThrough.ps1`, Driver Verifier, removal from a running
 system and from Windows RE, the stack on each Windows 11 build) are Phase 4's exit criteria and wait for the development VM. Copy-on-write
 (Phase 5), the system volume (Phase 6), a Microsoft release signature (Phase 7, needs the university's EV certificate and Hardware Dev Center
-account), CodeQL and HLK are not started. The engine's native provider still detects only and never reports protection.
+account), CodeQL and HLK are not started.
+
+Lab (0.2.1): the driver loaded on the Win11 VM and the dashboard-to-engine path ran; the dangling-filter bug above was found there and fixed (E: was recovered by hand).
+
+Phase 5 (2026-11-30): the driver protocol is 2 (`DMSFZ_CAP_RAM_OVERLAY`, version string `0.2.0-phase5`): a configured secondary volume is frozen, its writes go into a RAM overlay that is discarded when the
+volume stops. The engine side is written (see D1, "Native provider"): `NativeProtectionProvider` drives it end to end (dashboard, backend, agent, engine service, driver) in code and over fakes. **No part
+of it has run against a loaded driver.** The VM lab must still verify, at least: that `pnputil /add-driver` + the per-device `UpperFilters` append attach the filter after a restart; that the control
+device answers protocol 2 and the instance id the driver reports equals the id the engine wrote (`STORAGE\VOLUME\{...}#...`, case); that the value name format is the one the driver parses; that
+a restart discards the overlay; the exhausted-overlay behaviour; a volume that fails to protect (fail open) and `protection_failed`; that the engine's own report of `protected_current` matches an actual
+write test; thaw (value removed, restart); removal; and that the 1/4-RAM cap shows as `overlay.max_size_mb` below `next_max_size_mb`. Not covered by Phase 5: the system volume (Phase 6), Safe Mode, a release signature
+(the package is test-signed, `driver.json` says `"signing": "test"`), persistent spaces, a disk overlay.
 
 ### D4. Backend data model and API
 
@@ -424,12 +443,25 @@ Implemented:
 - `lock_users` defaults to false for maintenance (API, schedules, migration column). `engine_install` and `POST /releases/{id}/deploy` accept
   `allow_downgrade`; devices on a newer engine are skipped with `downgrade_not_allowed` unless it is set.
 
+- Native kernel driver (Phase 5), additive and backward compatible (2026-11-30): the report normaliser keeps the per-volume driver fields
+  (`instance_id`, `driver_state`, `overlay_max_mb`, `overlay_used_mb`, `overlay_status`, `writes_redirected`, `writes_failed`, `reads_served`,
+  `last_error`) and types the `native` provider details (`driver_version`, `protocol_version`, `test_signing`, `control_device`, `attach_failures`,
+  ...) inside the existing JSON columns (no migration for reports). `NativeDriverFacts` derives warnings once for pages, API, reports and AI.
+  The rule validator enforces the native limits (no `C:`, RAM overlay only, shared budget 16 MiB to 16 GiB per volume, at most 16 volumes, no
+  exclusions, presets or persistent spaces). Engine releases read `driver/driver.json` from an uploaded zip (new nullable columns, migration
+  `2026_11_30_100000`). A volume that newly reports `protection_failed` records the server event `driver_volume_failed`; the display status is
+  untouched (still derived from `effective_state` only). Risk factor `protection_volume_failed` (weight 14, mapped to diagnostics and refresh only),
+  per-volume overlay status feeds the existing overlay factors, and the assistant context carries `native_driver` facts. No new mutating AI action.
+
 Tested by `backend/tests/Unit/Protection` and `backend/tests/Feature/Protection` (the `Web` subfolder is D5), with fixtures in
 `backend/tests/Support`. They run on in-memory SQLite. The tenant-isolation tests skip in standalone mode (the default) and run with
 `DMS_STANDALONE_MODE=false`.
 
 Not done or not verified:
 
+- The Phase 5 release-driver migration (`2026_11_30_100000`, four nullable columns) ran on SQLite only. The server does not check the driver's own
+  limits that only a device can see: the quarter-of-RAM cap on the overlay and paging or crash-dump files on a volume (the engine refuses those with
+  `invalid_request`). The real engine and driver were not run against this server: every native report in the tests is built from the field list.
 - The new migrations ran on SQLite only, not on MySQL (the Docker stack) or PostgreSQL.
 - No real engine, agent or device: the payloads and reports in the tests are built from the contract. No load test (T-21).
 - Signed device requests are not enforced for a device without a registered signing key (`DMS_DEVICE_REQUEST_AUTH_MODE=required_for_signed_devices`,
@@ -452,8 +484,22 @@ Job Detail shows the console password hash of a push job as `[redacted]` (findin
 (needs `protection.recovery`, a reason of 5 to 500 characters and a confirmation; finding S-5). The review step, Recovery Management and the recovery response
 page say whether the requester may approve their own request, and the purpose is labelled "Emergency recovery (needs approval)" (finding S-6).
 
+Native kernel driver support (Phase 5, 2026-11-30): Policies explains the three providers (Auto, UWF, Native driver) and validates a configuration from a
+template; Volume Management has a provider selector (Auto, UWF, Native), the volume field offers the secondary volumes the fleet reports, and choosing Native
+disables the disk overlay, shows what the driver cannot do (no `C:`, RAM overlay only with one shared budget, no exclusions, no persistent spaces, effective at the
+next restart) and warns when `C:` is typed; the table shows driver state, overlay meter, failed writes and last error per volume and filters by driver state. The
+review step of "Change volume protection" has the same provider field, and the server refuses a native request for `C:` or a disk overlay before any command is
+created. Device Detail (and the compact card on the device page, and the Protected Devices table) shows the driver version, protocol, test signing, control
+device state and attach failures, a per-volume table (driver state, overlay used and maximum with a meter and level, writes redirected and failed, reads served,
+last error) and warnings for `protection_failed`, a critical or exhausted overlay, test signing off while the driver is required, an unreachable control device
+and a missing driver. Overview and Reports show devices protected through native and through UWF, driver versions in the fleet and devices with a failed volume.
+Engine & Driver Releases replaced the "no kernel driver" notice with a "test-signed, lab only" notice and shows, per release, the bundled driver version,
+protocol, signing and the `.sys` hash read from `driver/driver.json`, with a "test-signed: lab only" badge. The handbook (`/admin/docs`) has an update-log entry and
+the Protection Settings operating notes describe the native provider. A catalog preset "Workstation Protection: Native driver, freeze D:" exists. Job results show
+the engine's `details.reason` with a plain-language hint.
+
 Tested by `backend/tests/Feature/Protection/Web` (HTTP-level feature tests: access and permissions, pages, actions and the review flow,
-configure, schedules, releases, recovery, settings, hooks, rollback guard).
+configure, schedules, releases, recovery, settings, hooks, rollback guard; `NativeDriverPagesTest` for the Phase 5 pages).
 
 Looked at in a browser on 2026-11-28 (`TEST_RESULTS.md` section 5.5): every page, the review step, the recovery response page, the Device Detail card and
 Job Detail, in headless Microsoft Edge at desktop and phone widths, in an isolated copy with sample data. That found layout defects, all fixed: the pages grew
@@ -462,7 +508,7 @@ cards on phones, and text was unreadable in the dark theme. Device Detail now na
 
 Not done or not verified: Firefox and Safari, tablet widths, keyboard and screen-reader use, a deployment behind Apache, and submitting the forms (no command
 was created). "Forget stored key" (S-5) was not seen, because it appears only after a refused key. The layout fixes need a browser with CSS `:has()` and
-`contain: inline-size`. No driver release exists, so the releases page manages engine releases only.
+`contain: inline-size`. The Phase 5 pages were checked by feature tests only, not yet in a browser (layout at phone width, the dark theme and the provider-selector script of Volume Management need a look). A driver is registered only as part of an engine release package; there is no separate driver release or deployment, and no production-signed driver exists (test-signed, lab only).
 
 ### D6. AI integration
 

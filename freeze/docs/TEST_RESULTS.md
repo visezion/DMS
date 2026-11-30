@@ -111,8 +111,48 @@ Run on 2026-11-30 on the development host. **The driver was not loaded, installe
 | VM scripts | PowerShell parser on all scripts; the read-only helpers run on the host | No parse error. On the host: the guard refuses (not elevated, not a VM), the system volume is refused, the volume lookup and the status query work, and `DEVPKEY_Device_Stack` of a data volume reads `volsnap > volume > iorate > fvevol > volmgr` (`DRIVER_DESIGN.md` section 3.2) |
 | Independent review | A reviewer read the driver, INF and IOCTL header against the WDM filter rules | No definite bug. Taken up: compile-time layout checks. Recorded: the control device cannot be recreated while a handle to the previous one is open (`KNOWN_LIMITATIONS.md`) |
 
-Not run: everything that needs the development VM (install, `Test-PassThrough.ps1`, Driver Verifier, removal, the stack on Windows 11), CodeQL,
-HLK.
+Not run at that time: everything that needs the development VM. Section 4b has the first VM runs.
+
+## 4b. Kernel driver on the lab VM (Phase 5 RAM overlay, 2026-11-30)
+
+**Machine:** VMware Workstation VM, Windows 11 Education build 26300, 4 vCPU, 7.9 GB RAM, UEFI with Secure Boot **off**, test signing **on**
+(checked in the running kernel: `CodeIntegrityOptions` 0x280207), BitLocker device encryption turned off, data disk `E:` (NTFS, 10 GB, label
+`DMSDATA`). Driver `DmsFreezeFlt.sys` 0.2.0-phase5, protocol 2, test-signed with an end-entity certificate (`BUILD.md` section 3), SHA-256
+`c9b260bb7237429491417646d88f703d31e9f627cc825a6ee75d820a7e4cd9ee`. A snapshot was taken before the first load. Nothing ran on the development host.
+
+**Driver alone (lab scripts):**
+
+| Step | Command | Result |
+|---|---|---|
+| First load | a temporary kernel service on the `.sys` (removed again) | Loaded (`RUNNING`); `sc stop` answers 1052, as for any PnP driver. First attempt failed with 577 because the first restart after `bcdedit` had not applied test signing |
+| Install and attach | `Install-TestFilter.ps1 -Volume E:` | Package `oem3.inf`; `UpperFilters` of E: = `DmsFreezeFlt`; stack top first `volsnap > DmsFreezeFlt > volume > iorate > fvevol > volmgr`; status IOCTL: protocol 2, 1 attached, 0 failures, version `0.2.0-phase5` |
+| Freeze | `Test-RamOverlay.ps1 -Stage Freeze` (256 MiB) after a device restart | `protected`, overlay 268435456 bytes, level normal, LastError 0 |
+| Write in the frozen session | `-Stage Write`: 1 MiB of a 4 MiB baseline overwritten, a new file created | Visible in the session; 13 writes redirected, 1.07 MiB overlay used, 0 failed |
+| Restart, restored | `-Stage VerifyRestored` | Baseline SHA-256 identical to the original (`366C7592...C5E0`), new file gone, volume protected again |
+| Thaw | `-Stage Thaw`, `-Stage VerifyThawed` | Removing the value needed a VM restart (pnputil: reboot required, 3010); then `pass_through`, and a file written in that session survived the next restart |
+| Removal | `Remove-TestFilter.ps1` | `UpperFilters` empty, package deleted |
+
+The evidence file of `Test-RamOverlay.ps1` is `C:\ProgramData\DmsFreezeFltTest\overlay-test.json` on the VM.
+
+**Through the product (lab dashboard → agent 1.5.0 → engine → driver):** the VM ran the dashboard's one-click agent installer and enrolled.
+Every step below was a dashboard command (`/api/v1/protection`, the same services as the pages):
+
+| Step | Result |
+|---|---|
+| Engine install 0.2.0, upgrades to 0.2.1, 0.2.2, 0.2.3 | Each succeeded within one check-in; the release page reads the bundled driver from `driver/driver.json` |
+| `configure` provider `native`, E: protected, RAM overlay, `disable_fast_startup` | Succeeded; Fast Startup off |
+| `set_mode frozen` (0.2.0) | **Failed**: E: did not resolve to a device (`CM_DRP` code 0x0E instead of 0x0F). Fixed in 0.2.1 |
+| `set_mode frozen` + restart (0.2.1) | **E: went offline** after the restart (problem code 32): the filter was attached but the driver was never installed, because a registry key the engine itself had created was taken for "installed". E: was recovered by removing the entry; no data lost. Fixed in 0.2.2 (CHANGELOG) |
+| `set_mode thawed` without a driver (0.2.1) | Refused (`driver_not_installed`). Fixed in 0.2.2: verified no-op |
+| `set_mode frozen` (0.2.2), then a dashboard restart | Driver installed by the engine first (driver store, service, binary), then the filter, then the value (1024 MiB). After the restart the dashboard showed E: `protected` via the native driver, control device open, 0 attach failures |
+| Writes in the frozen session | Dashboard: overlay 2.09 MB used, 59 writes redirected, 0 failed |
+| Dashboard restart | E: restored: baseline SHA-256 back to the original, the session's file gone; reported `protected` again |
+| Display status | `error` on 0.2.2 from a false `driver_filter_without_driver`; fixed in 0.2.3 |
+| `set_mode thawed` + restart, upgrade to 0.2.3, `set_mode frozen` + restart | Thawed: E: `pass_through`; after the upgrade and freeze the dashboard shows `protected` with no error |
+| Pages with this device | Overview, Protected Devices, Device Detail, Volume Management, Policies, Releases, Reports, Events render (HTTP 200) with the native-driver card, fleet block and release driver |
+
+Not run yet: Driver Verifier, overlay exhaustion and the `protection_failed` fail-open path, a paging file or crash dump on a protected volume,
+hibernation, Windows 10, removal from Windows RE, a real browser session on the new native-driver page sections, CodeQL, HLK.
 
 ## 5. DMS integration
 
