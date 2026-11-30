@@ -1,6 +1,18 @@
 # DMS Freeze kernel driver
 
-## Status: Phase 4 pass-through prototype. Built and statically checked; never loaded on any machine yet.
+## Status: Phase 5 (protocol 2, `0.2.0-phase5`): RAM overlay on secondary volumes. Built; **never loaded on any machine**. The engine side now exists.
+
+Phase 5 turns the pass-through filter into a frozen volume: a volume configured in `HKLM\SYSTEM\CurrentControlSet\Services\DmsFreezeFlt\Parameters\Volumes`
+(one REG_DWORD per volume, value name = the volume's device instance id, data = overlay MiB) sends its writes into a RAM overlay that is discarded when the volume stops.
+The engine's native provider (`freeze/src/Dms.Freeze.Core/Providers/Native`, engine 0.2.0) is the user mode half: it resolves a drive letter to that instance id, appends `DmsFreezeFlt`
+to that one device's `UpperFilters`, writes the value, and reads the driver back through `IOCTL_DMSFZ_GET_STATUS` / `GET_VOLUMES` (the structure sizes, 112 / 464 / 7432 bytes, are pinned
+by engine tests and by `C_ASSERT`s here). A release built with `scripts/build-release.ps1 -DriverPackage <package dir>` carries the package in `driver\` with `driver.json`
+(`"signing": "test"`); the engine installs it with `pnputil` when a configuration asks for the native provider. Limits: secondary volumes only (the engine refuses the system volume and any
+volume with a paging or crash-dump file), RAM overlay only, one shared budget, no exclusions, test-signed, Safe Mode unprotected (`docs/KNOWN_LIMITATIONS.md` section 4).
+**Everything about the engine/driver pair has been checked only against fakes.** What the VM lab must verify is listed in `docs/IMPLEMENTATION_STATUS.md` D3. The Phase 4 text below
+describes the structure of the filter (attach, pass-through dispatch, PnP, power, control device), which Phase 5 keeps.
+
+### Phase 4 history: pass-through prototype. Built and statically checked.
 
 `src/DmsFreezeFlt.c` is a WDM volume upper filter that attaches to one secondary volume, passes every request down unchanged, counts what
 it passed, and detaches cleanly (Phase 4 of `docs/DEVELOPMENT_ROADMAP.md`). **It does not protect anything**: there is no copy-on-write

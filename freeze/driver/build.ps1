@@ -46,8 +46,8 @@ Set-StrictMode -Version Latest
 $WdkVersion = '10.0.26100.6584'
 $KitVersion = '10.0.26100.0'
 $DriverVersion = '0.1.0.4'
-# Windows 10 1809 and later, Windows 11 21H2, 22H2 and 24H2.
-$CatalogOs = '10_RS5_X64,10_VB_X64,10_CO_X64,10_NI_X64,10_GE_X64'
+# Windows 10 2004 and later (ExAllocatePool2), Windows 11 21H2, 22H2 and 24H2.
+$CatalogOs = '10_VB_X64,10_CO_X64,10_NI_X64,10_GE_X64'
 
 function Fail([string] $message) {
     Write-Host "FAILED: $message" -ForegroundColor Red
@@ -71,7 +71,9 @@ if (-not $WdkPackages) {
 
 $wdk = Join-Path $WdkPackages "microsoft.windows.wdk.x64.$WdkVersion\c"
 $buildTools = Join-Path $WdkPackages "microsoft.windows.sdk.buildtools.$WdkVersion\bin\$KitVersion\x64"
-foreach ($path in @($wdk, $buildTools)) {
+# The WDK package carries the kernel headers (km, km\crt); the shared storage and device-property headers come from the SDK package.
+$sharedInclude = Join-Path $WdkPackages "microsoft.windows.sdk.cpp.$WdkVersion\c\Include\$KitVersion\shared"
+foreach ($path in @($wdk, $buildTools, $sharedInclude)) {
     if (-not (Test-Path $path)) {
         Fail "not found: $path"
     }
@@ -110,7 +112,7 @@ foreach ($dir in @($obj, $package)) {
 
 $optimize = if ($Configuration -eq 'Release') { @('/O2', '/Oi-') } else { @('/Od') }
 $defines = @(
-    '/D_WIN64', '/D_AMD64_', '/DAMD64', '/D_NT_TARGET_VERSION=0xA000000', '/DNTDDI_VERSION=0x0A000006', '/D_WIN32_WINNT=0x0A00',
+    '/D_WIN64', '/D_AMD64_', '/DAMD64', '/D_NT_TARGET_VERSION=0xA000000', '/DNTDDI_VERSION=0x0A000008', '/D_WIN32_WINNT=0x0A00',
     '/DWINVER=0x0A00', '/DWINNT=1', '/DPOOL_NX_OPTIN=1', '/DDEPRECATE_DDK_FUNCTIONS=1', '/DMSC_NOOPT'
 )
 if ($Configuration -eq 'Debug') {
@@ -119,22 +121,38 @@ if ($Configuration -eq 'Debug') {
 
 $compile = @('/nologo', '/c', '/kernel', '/std:c17', '/W4', '/WX', '/GS', '/Gy', '/guard:cf', '/Zi', '/Zp8', '/GF', '/GR-',
     '/Zc:wchar_t', '/Zc:inline', '/FS', "/Fo$obj\", "/Fd$obj\DmsFreezeFlt.pdb",
-    "/external:I$include\km\crt", "/external:I$include\km", "/external:I$include\shared", '/external:W0') + $optimize + $defines
+    # /X: ignore the INCLUDE variable that vcvars fills with the installed user-mode SDK. stdint.h comes from the compiler's own folder.
+    '/X', "/external:I$include\km\crt", "/external:I$include\km", "/external:I$sharedInclude",
+    "/external:I$($env:VCToolsInstallDir)include", '/external:W0') + $optimize + $defines
 
+# The copy-on-write core is the storage-engine reference itself (freeze/storage-engine), compiled into the driver unchanged. Only the
+# parts the RAM overlay needs are linked: no control block and no disk overlay (decision OQ-D4).
+$engineRoot = Join-Path (Split-Path $PSScriptRoot -Parent) 'storage-engine'
+$engineSources = 'dmsfz_blockmap.c', 'dmsfz_engine.c', 'dmsfz_overlay_ram.c', 'dmsfz_slots.c', 'dmsfz_status.c' |
+    ForEach-Object { Join-Path $engineRoot "src\$_" }
+$driverSources = 'DmsFreezeFlt.c', 'DmsFreezeFltProtect.c', 'DmsFreezeFltPlatform.c' | ForEach-Object { Join-Path $src $_ }
+$compile += @("/I$engineRoot\include", "/I$engineRoot\src")
+
+$driverCompile = $compile
+$engineCompile = $compile
 if ($Analyze) {
-    # The kit headers are external: only this driver's own code is analysed, and with /WX a finding in it fails the build.
-    $compile += @('/analyze', "/analyze:plugin$wdkBin\x64\WindowsPrefast.dll", '/analyze:external-')
+    # The kit headers are external: only this project's code is analysed, and with /WX a finding in it fails the build. The driver files
+    # get the WDK driver rules; the portable engine gets the compiler's own analysis, as in its own build (storage-engine/build.cmd).
+    $driverCompile += @('/analyze', "/analyze:plugin$wdkBin\x64\WindowsPrefast.dll", '/analyze:external-')
+    $engineCompile += @('/analyze', '/analyze:external-')
 }
 
 Step "Compile ($Configuration)"
-Invoke-Tool 'cl.exe' ($compile + @((Join-Path $src 'DmsFreezeFlt.c')))
+Invoke-Tool 'cl.exe' ($driverCompile + $driverSources)
+Invoke-Tool 'cl.exe' ($engineCompile + $engineSources)
 
 Step 'Link'
 $sys = Join-Path $package 'DmsFreezeFlt.sys'
-Invoke-Tool 'link.exe' @('/nologo', '/DRIVER', '/SUBSYSTEM:NATIVE,10.00', '/ENTRY:GsDriverEntry', '/NODEFAULTLIB', '/RELEASE',
+$objects = @($driverSources + $engineSources) | ForEach-Object { Join-Path $obj ([IO.Path]::GetFileNameWithoutExtension($_) + '.obj') }
+Invoke-Tool 'link.exe' (@('/nologo', '/DRIVER', '/SUBSYSTEM:NATIVE,10.00', '/ENTRY:GsDriverEntry', '/NODEFAULTLIB', '/RELEASE',
     '/DEBUG', '/OPT:REF', '/OPT:ICF', '/GUARD:CF', '/DYNAMICBASE', '/NXCOMPAT', '/MANIFEST:NO', '/SECTION:INIT,d',
-    "/OUT:$sys", "/PDB:$package\DmsFreezeFlt.pdb", "/LIBPATH:$kmLib",
-    (Join-Path $obj 'DmsFreezeFlt.obj'), 'BufferOverflowFastFailK.lib', 'ntoskrnl.lib', 'hal.lib', 'wdmsec.lib')
+    "/OUT:$sys", "/PDB:$package\DmsFreezeFlt.pdb", "/LIBPATH:$kmLib") + $objects +
+    @('BufferOverflowFastFailK.lib', 'ntoskrnl.lib', 'hal.lib', 'wdmsec.lib'))
 
 Step 'PE layout (HVCI rules: no section both writable and executable, 0x1000 alignment, NX compatible)'
 $headers = & dumpbin.exe /nologo /headers $sys

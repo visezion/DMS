@@ -55,17 +55,37 @@ The package is `<OutDir>\package\<Configuration>`: `DmsFreezeFlt.sys`, `.inf`, `
 A test signature loads only where test signing is on, and test signing needs Secure Boot off. That is a disposable development VM,
 never a real computer, and never the release route (`docs/DRIVER_DESIGN.md` sections 9.1 and 12, item 2).
 
-Create a throwaway code-signing certificate as files, without touching any certificate store (OpenSSL ships with Git for Windows):
+Create a throwaway code-signing certificate as files, without touching any certificate store (OpenSSL ships with Git for Windows).
+It must be an **end-entity** certificate (`CA:FALSE`): OpenSSL's default `req -x509` profile marks it as a CA, and `pnputil` then refuses
+the package with `0x80096019` (`TRUST_E_BASIC_CONSTRAINTS`, "A certificate's basic constraint extension has not been observed"), seen on
+the lab VM on 2026-11-30. Use an explicit extension section:
 
 ```bash
-openssl req -x509 -newkey rsa:3072 -sha256 -days 365 -nodes -keyout test.key -out test.pem \
-  -subj "/CN=DMS Freeze Test Signing (development VMs only)" -addext "extendedKeyUsage=codeSigning"
+cat > testcert.cnf <<'EOF'
+[ req ]
+distinguished_name = dn
+x509_extensions = codesign
+prompt = no
+[ dn ]
+CN = DMS Freeze Test Signing (development VMs only)
+[ codesign ]
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature
+extendedKeyUsage = codeSigning
+subjectKeyIdentifier = hash
+EOF
+openssl req -x509 -newkey rsa:3072 -sha256 -days 365 -nodes -config testcert.cnf -keyout test.key -out test.pem
 openssl pkcs12 -export -out DmsFreezeTest.pfx -inkey test.key -in test.pem -passout pass:<password>
 openssl x509 -in test.pem -outform der -out DmsFreezeTest.cer
 ```
 
-Then `.\build.ps1 ... -TestSignPfx DmsFreezeTest.pfx -TestSignPassword <password>`. Keep the `.pfx` out of the repository
-(`freeze/driver/.gitignore`). Only the `.cer` goes to the VM.
+Then `.\build.ps1 ... -TestSignPfx DmsFreezeTest.pfx -TestSignPassword <password>`; without `-TestSignPfx` the package is unsigned.
+Keep the `.pfx` out of the repository (`freeze/driver/.gitignore`). Only the `.cer` goes to the VM, into **both** `Root` and
+`TrustedPublisher` of the local machine (`certutil -addstore Root DmsFreezeTest.cer` and `certutil -addstore TrustedPublisher DmsFreezeTest.cer`);
+without `TrustedPublisher` a non-interactive `pnputil` fails with "The publisher of an Authenticode(tm) signed catalog has not yet been
+established as trusted". After `bcdedit /set testsigning on`, check that the running kernel really has it
+(`NtQuerySystemInformation(SystemCodeIntegrityInformation)` option `0x2`): on the lab VM the first restart after the change did not apply it
+and a second one did.
 
 ## 4. The development VM
 
