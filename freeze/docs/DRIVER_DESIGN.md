@@ -542,7 +542,7 @@ Likelihood and impact are reviewer judgements for planning (L = low, M = medium,
 | R-13 | Windows feature update removes or disables the driver or blocks the upgrade | M | M | Compatibility check before upgrade; maintenance procedure; announced limitation | lab |
 | R-14 | The IOCTL channel becomes an attack surface or a blocklist candidate | L | H | SDDL to SYSTEM and Administrators, `METHOD_BUFFERED`, no raw access, security checklist | review, HLK security tests |
 | R-15 | Misleading "protected" report | L | H | Report only from driver read-back; probe failure is unknown or error | unit and VM tests |
-| R-16 | Kernel crypto for a disk overlay is slow or unsafe at elevated IRQL | M | M | Not in the first release; RAM overlay or an unprotected volume medium | design review |
+| R-16 | Kernel crypto for a disk overlay is slow or unsafe at elevated IRQL | M | M | Phase 5: RAM overlay only. Phase 6: CNG in its dispatch-level (resident) mode, preallocated buffers, section 16.4 | design review, Verifier, lab |
 | R-17 | Test environment gap: no WDK, signing or VMs | H | H | This document, the C reference tests, `KNOWN_LIMITATIONS.md` | n/a |
 
 ## 14. Open questions (decide before code)
@@ -568,14 +568,188 @@ Taken so that the Phase 4 prototype could be written. Each is revisited when lab
 | OQ-D1 | Option A: a small dedicated unprotected partition, created at provisioning, holds the control block and the engine's `events`, `logs` and `secrets` for the native provider. Option E (raw sectors outside every partition) is not used in the first release. Phase 4 has no state, so nothing is implemented yet | A is the only option that is visible to the operating system and its tools, survives partitioning tools, and holds all of the engine state; E holds only the control block and can be overwritten by partitioning tools |
 | OQ-D2 | The driver is **not** registered in the SafeBoot keys, and it never attaches when `InitSafeBootMode` is non-zero (implemented in `DmsfzAddDevice`). Safe Mode is documented as unprotected | Safe Mode stays a recovery route where an administrator can remove the filter; the trade-off goes into `KNOWN_LIMITATIONS.md` when protection exists |
 | OQ-D3 | Phase 4: a device-specific `UpperFilters` entry on one secondary test volume, written by a VM-only test script through the configuration manager, with a primitive driver package that only installs the service. Phase 5 and later: the class-wide route is chosen in the lab between the documented installer-application route and an extension INF with `AddFilter`, by `InfVerif /h` and Dashboard acceptance | A per-device entry cannot touch any other volume, needs no boot-start and no class-key change, and is removable with Safe Mode or offline; it is a lab route only, never the product installer |
-| OQ-D4 | No disk overlay in the first release of the native provider: RAM overlay only. Disk overlay and its ephemeral-key encryption are deferred together | Avoids cryptography in the data path (R-16) and the recursion risk of rule 4 in section 7 |
+| OQ-D4 | No disk overlay in the first release of the native provider: RAM overlay only. Disk overlay and its ephemeral-key encryption are deferred together. **Superseded in Phase 6: see section 16** (disk overlay on the volume's own raw extents, per-boot AES-XTS key) | Avoids cryptography in the data path (R-16) and the recursion risk of rule 4 in section 7 |
 | OQ-D5 | One overlay budget shared by all protected volumes, with per-volume usage reported | Matches the contract, whose overlay settings are not per volume, and UWF's single overlay |
 | OQ-D6 | No dump filter. Policy: paging file and crash dump stay off protected volumes, or crash dumps are disabled; the engine is to report a critical error when a paging or dump file is on a protected volume (Phase 5) | A dump filter cannot redirect (the offset may not change) and adds a boot-critical component that can break hibernation |
 | OQ-D7 | The native provider refuses `audit_only`, as the UWF provider does (`invalid_request`, "not supported in this build") | No engine-wide audit mode exists; reporting a mode that is not enforced is forbidden |
-| OQ-D8, OQ-D9 | Decided in Phase 5, when the write path exists and can be tested | They depend on the overlay implementation and lab observation |
+| OQ-D8 | **Decided in Phase 6 (2026-11-30): a TRIM on a frozen volume is dropped from the overlay and never forwarded.** The driver keeps reporting TRIM support (it does not veto the data-set-management IOCTL), the worker shrinks each range to whole sectors and calls the engine's discard, which drops the overlay copy of every block the range covers completely; those blocks then read as the baseline again. Every other destructive data-set action (offload write, copy offload, scrub) is refused with `STATUS_INVALID_DEVICE_REQUEST`; non-destructive actions are forwarded | NTFS trims clusters it frees; with "complete without effect" a frozen volume that deletes temporary files (updates, installers) keeps their overlay blocks until the restart and runs the overlay full sooner, which matters most for a RAM overlay on the system volume. Dropping an overlay block of a freed cluster is the same as what a real TRIM allows (the content is undefined afterwards: NTFS zero-fills beyond the valid data length and never reads a free cluster). The engine's discard needs no memory and no I/O (`STORAGE_ENGINE_DESIGN.md` section 18, item 7) and is covered by its tests. The worker, not the dispatch routine, does it, because the engine's locks need PASSIVE_LEVEL. Only overlay copies are dropped: pass-through extents and the baseline are untouched. Alternative if the lab shows a problem: `DMSFZ_ENGINE_FLAG_DISCARD_NOOP` (one line in `DmsfzCreateFrozen`) |
+| OQ-D9 | **Decided in Phase 6: inventory below (section 16.5).** Every write-capable path on the volume stack is redirected, absorbed or refused; the only accepted bypasses are those that cannot be seen from a volume filter and are administrator-level or off by readiness rules | A complete list with the decision for each path, so that no path is "forgotten" |
 
 ## 15. What this review does not claim
 
 - That any placement, ordering or IRP behaviour above has been observed. Nothing here ran on a Windows machine with a filter.
 - That the C reference performs acceptably inside a kernel. It has user-mode tests only.
 - That the signing route works for production without HLK. That depends on a Microsoft policy that was still changing in 2026.
+
+## 16. Protocol 3 (Phase 6): system volume, disk overlay, pass-through extents, control block
+
+The interface and the on-disk formats are in `PHASE6_DESIGN.md` (sections 2 to 4, 7, 8); this section records how the driver implements them
+and the decisions taken. Code: `freeze/driver/src`. Nothing here has run yet (the VM lab is the next step, `driver/BUILD.md`).
+
+### 16.1 Where each piece lives
+
+| File | Content |
+|---|---|
+| `DmsFreezeFltLayout.c/.h` | Portable: the layout blob validation (magic, version, header size, count 1 to 1024, exact size, CRC32C, overlay type, size, flags, sector size equal to the volume's, extents sector aligned and non-empty with a known kind and zero reserved field, inside the volume, no overlap, exactly one control extent of at least 8 KiB, disk overlay needs an overlay extent) and the request splitting (`DmsfzLayoutNextSegment`). Tested in user mode by `driver/tests/test_layout.c` (run by `build.ps1`) |
+| `DmsFreezeFltIo.c` | I/O to the device below the filter (`IoBuildSynchronousFsdRequest` to `LowerDevice`, never to the filter's own device) and the raw-extent medium: one logical byte range over the extents of one kind (the engine's `dmsfz_file_ops`) |
+| `DmsFreezeFltCrypto.c` | The per-boot key and the encrypting overlay backend (16.4) |
+| `DmsFreezeFltProtect.c` | Layout and control block at volume start, the frozen session, the worker, the data path, the status |
+| `DmsFreezeFltPlatform.c` | The engine's platform shim; a preallocated pair of scratch images |
+
+### 16.2 Volume start
+
+`IRP_MN_START_DEVICE` (after the volume below started, before any file system mounts): read the instance id; read `Parameters\Layout\<id>` from
+the SYSTEM hive (registry only: no file system, no user mode, so it works for a boot-start driver, and `DriverEntry` never fails); a volume
+without a layout falls back to the protocol 2 `Parameters\Volumes` DWORD (RAM overlay, always frozen); a layout that fails validation leaves
+the volume passing through with state `PROTECTION_FAILED`, `LastError = STATUS_INVALID_PARAMETER` and the flag `LAYOUT_INVALID`. With a valid
+layout the driver builds the control medium (the one control extent), opens the engine's `dmsfz_ctl`, runs `dmsfz_ctl_boot` (reads both
+slots, commits generation + 1, applies the transition: frozen stays frozen, thawed stays thawed, thawed for N counts down and becomes frozen at
+0) and keeps the control block open for the whole session. **Neither slot valid** gives the engine's fail-safe FROZEN session (flag
+`CONTROL_FAILSAFE`, `ControlStatus` 1, or 2 when a slot could not be read), and `dmsfz_ctl_boot` re-initialises the medium. A commit that fails
+makes a thaw countdown degrade to a frozen session (the engine's rule). A volume that owns a control block, frozen or thawed, **refuses
+`IRP_MN_QUERY_REMOVE_DEVICE` and `QUERY_STOP_DEVICE`** (`STATUS_DEVICE_BUSY`): restarting the volume's device would commit another
+generation and decrement a countdown without a boot. Layout changes and countdowns therefore take effect at a restart of the machine.
+
+### 16.2a Deferred decision (0.3.1; found in the first lab run)
+
+`IRP_MN_START_DEVICE` reaches the volume stack while a volume can still be **offline**: volumes go online with `IOCTL_VOLUME_ONLINE`, sent later in the boot
+(mount manager, partmgr). Raw reads of the control extent below the filter fail until then, so reading the control block at START (0.3.0) gave
+`ControlStatus` read error and the fail-safe default on every boot, while a later device restart worked. The registry read at START is unaffected.
+
+From 0.3.1 START only does what needs no volume I/O: instance id, layout (registry), geometry, validation, building the raw media (no I/O), and starting the
+worker. The control-block read, the boot commit (generation + 1, countdown) and the disk-overlay open (which reads the previous header) run **on the worker,
+once, when the volume answers**:
+- **Hold.** While the decision is pending (`Pending`, reported as flag `DECISION_PENDING` 0x40) every read, write and flush is queued (`DmsfzProtectionHoldsIo`
+  covers `Pending || Frozen`; `Pending` is read first and `Frozen` is always set before `Pending` is cleared). Nothing is served and nothing is written to the
+  baseline before the state is known. The driver's own raw control and overlay I/O never goes through the queue.
+- **Attempts.** The worker retries every second (timer) and for every held request. An attempt reads both slots; a slot that cannot be *read* (not the same as
+  invalid) means "not ready": nothing is committed, the ctl object is closed, and held requests fail with `STATUS_DEVICE_NOT_READY` (the offline volume below would
+  fail them as well). A volume that is simply not online sends no I/O, so the timer finds the moment it comes up. Only after 3 attempts triggered by real
+  I/O does the driver accept the read errors and apply the engine's fail-safe FROZEN (`ControlStatus` 2, flag `CONTROL_FAILSAFE`), so a disk with a bad control
+  sector cannot hold a volume pending forever.
+- **Decision.** `dmsfz_ctl_boot` (commit), the session mode, and for a frozen session the overlay (RAM committed, or disk: header write, key, engine) happen in
+  the worker; then `Frozen`/engine are published and `Pending` cleared, and the worker answers the held requests: frozen: engine; thawed (or overlay failed,
+  fail open): forwarded down unchanged (`DmsfzProcessRequest`). Requests that arrive after the decision of a thawed volume are forwarded in the dispatch routine.
+  Held requests are not reordered against new ones for a frozen volume (one FIFO); for a thawed volume ordering among outstanding I/O is not guaranteed by Windows anyway.
+- **Once per boot.** The decision runs once; a volume that owns a control block refuses `QUERY_REMOVE`/`QUERY_STOP`, so `IOCTL_VOLUME_OFFLINE`/`ONLINE` cycles
+  and device restarts cannot cause a second generation commit or countdown decrement. `SET_NEXT_STATE` while pending returns `STATUS_DEVICE_NOT_READY`.
+- **Diagnostics.** The failure is visible in the status: flags `CONTROL_READ_A_FAILED` 0x80, `CONTROL_READ_B_FAILED` 0x100, `CONTROL_COMMIT_FAILED` 0x200 and `LastError` =
+  the NTSTATUS of the failed raw transfer (also `DbgPrintEx` at error level). `ControlStatus` is `read error` while pending with a failed read.
+- **The system volume.** C: is online when the boot-start filter starts it, so the first attempt (triggered by the first request, normally the file system mount
+  reading the boot sector) succeeds at once: the decision needs only the device below (one or two raw reads, one write, a flush, and for a disk overlay the header
+  write), no file system, no memory manager waits on this volume and no user mode, so holding the first requests cannot deadlock the boot: nothing that
+  decision depends on is itself held (its I/O bypasses the queue, goes to the lower device, uses non-paged buffers and the worker's own thread). Paging reads
+  that arrive before the decision wait in the queue behind it; the decision does not page. If the volume were not ready, held boot I/O would fail with
+  `STATUS_DEVICE_NOT_READY` exactly as the unfiltered volume would.
+### 16.4a Overlay cipher: root cause of the first disk-overlay failure (0.3.2)
+
+In the first lab run with a disk overlay every write failed (`WritesFailed` grew, nothing was redirected, NTFS could not mount). Cause, reproduced in user mode with CNG:
+`BCryptEncrypt`/`BCryptDecrypt` of `XTS-AES` answer `STATUS_INVALID_PARAMETER` unless **both** (a) the data unit size is set on the key
+(`BCryptSetProperty(key, BCRYPT_MESSAGE_BLOCK_LENGTH, 512)`) and (b) the IV is the **8-byte** little-endian data unit number (not a 16-byte tweak block). 0.3.0/0.3.1 did neither.
+From 0.3.2 the key gets the property, the tweak is 8 bytes, and the wrapper proves the cipher at overlay creation (encrypt and decrypt a test pattern, which fails the overlay
+setup with the real NTSTATUS instead of failing every write later). If the dispatch-level provider mode failed, secondary volumes fall back to the ordinary provider (flag `CRYPTO_PASSIVE_MODE`);
+the system volume never does. Per-step failure diagnostics (`DMSFZ_IO_DIAG`: first failing step and its NTSTATUS in `LastError`, one flag per step 0x400..0x10000) show the cause of
+any later overlay failure directly. The chain (encrypting backend, raw-extent medium, the engine's disk backend and engine) is now tested in user mode against a fake sector-only device
+(`driver\tests\test_overlay_io.c`, built from the driver's own sources through `tests\kshim.h`), including: baseline never written, never-written blocks read as baseline, ciphertext only on the medium,
+stale-session header classification, exhaustion, failure attribution, 512- and 4096-byte sectors.
+### 16.4b Dispatch-level cipher without CNG XTS (0.3.3)
+
+In the kernel lab run of 0.3.2 the preferred mode (CNG `XTS-AES` with `BCRYPT_PROV_DISPATCH`) failed its self-test and the driver fell back to the ordinary provider
+(`CRYPTO_PASSIVE_MODE`), which is refused for the system volume. 0.3.3 therefore tries, in order: mode 0 CNG XTS at dispatch level; **mode 1 our own XTS (IEEE 1619, `DmsFreezeFltXts.c`) over CNG
+`AES` in ECB mode opened with `BCRYPT_PROV_DISPATCH`** (resident, allowed for the system volume, flag `CRYPTO_OWN_XTS`); mode 2/3 CNG XTS with the ordinary provider (secondary volumes only).
+The own XTS is byte-identical to CNG's XTS-AES (random keys and data, 512-byte units, several units per call, high unit numbers) and to IEEE 1619 vectors 1 to 3; every mode runs the whole overlay chain in the
+host test. **Why mode 0 fails in the kernel is not known yet**: the driver now records every failed trial as mode, failing call and NTSTATUS in `LastError` (while a fallback runs), in the debugger
+(`DmsFreezeFlt: overlay cipher: ...`) and in `HKLM\SYSTEM\CurrentControlSet\Services\DmsFreezeFlt\Parameters\Diagnostics\<instance id>` (REG_SZ, written by the worker at PASSIVE_LEVEL). Call ids: 1 open provider, 2 object length,
+3 allocate, 4 random, 5 generate key, 6 set block length, 7 encrypt, 8 decrypt, 9 round trip mismatch, 10 set chaining mode. If the AES-ECB dispatch provider fails too, the system volume's disk overlay still cannot start
+(RAM overlay is unaffected) and the same diagnostics say where.
+### 16.3 The data path of a frozen volume
+
+Dispatch (non-paged, DISPATCH_LEVEL safe, allocation free): a read or write **entirely inside the pass-through ranges** (the extents
+coalesced into sorted runs; binary search) is sent straight down, unchanged, in the caller's context (also paging I/O), and a write counts
+`PassThroughWrites`. Everything else is queued to the volume's worker (a system thread, PASSIVE_LEVEL). The worker maps the request's MDL
+once and walks it in segments (`DmsfzLayoutNextSegment` yields the longest run entirely inside or entirely outside the extents): an
+outside segment goes to the engine (writes into the overlay, reads return the overlay view), an inside segment goes to the device below
+with the corresponding part of the mapped buffer. A request that straddles one or more extent boundaries is therefore split into two or more
+segments of one request, completed once; if a segment fails the request completes with that status and `Information` = the bytes that did
+complete (the partial-completion contract of block devices). The worker counts the write as redirected when any segment went through the engine
+and as a pass-through write when any went to the device. Flush: the engine flushes the overlay medium; when a layout exists the device below is
+also flushed (the file system's pass-through writes must be durable too).
+
+Writes of the *engine* to the base are impossible by construction (the base interface has only a read callback). The only volume bytes the
+driver ever writes are the layout's extents: the control block, the overlay medium, and the pass-through writes of the file system.
+
+### 16.4 Disk overlay and encryption (resolves OQ-D4; R-16)
+
+The overlay medium is the layout's overlay extents in blob order, as one logical byte range, used through the engine's disk backend: it writes
+a fresh 4 KiB header (volume id = hash of the instance id, geometry, **session generation from the control block**, a **random boot id** from
+`BCryptGenRandom`) and discards whatever the file held; the slot map lives in RAM only, so **nothing of a previous session is ever served**
+(the next session classifies the old header only for statistics). The capacity is the layout's MiB or what the medium holds after the header,
+whichever is less, in whole 4 KiB blocks.
+
+Every byte of overlay data is encrypted, always, whether or not the layout's encrypt flag is set (a disk overlay in clear is never created; the
+flag is accepted and the status reports `OVERLAY_ENCRYPTED`): **AES-256-XTS (CNG `XTS-AES`)**, 512-bit key from the system RNG at overlay
+creation, data unit 512 bytes numbered by the byte offset in the overlay medium, so any sector-aligned engine request works. The key exists only
+in the key object CNG fills in a non-paged buffer, is never stored, and is wiped (`RtlSecureZeroMemory`) when the volume stops; after a restart
+the old key is gone and the old blocks are unreadable. Equal plaintext at equal offsets in one session gives equal ciphertext (XTS has no
+authentication or per-write nonce): that is accepted for a session-lifetime key on a medium nobody else can read without the key, and no
+integrity is claimed. **Metadata:** the block map and slot map are RAM only (never on disk), so the only metadata on disk is the 4 KiB
+header (volume id, sizes, generation, boot id, capacity): identification, no user data, no key material, deliberately in the clear so a later
+session can classify and discard the file; the engine's `dmsfz_ctl` block is not encrypted either (mode and counters only).
+Kernel rules: the provider is opened with `BCRYPT_PROV_DISPATCH` (resident, dispatch-level capable CNG code: the worker never faults on pageable
+code) and `BCRYPT_BUFFERS_LOCKED_FLAG`; read decrypts in the caller's buffer, write encrypts in 64 KiB chunks through a preallocated buffer.
+A crash dump of the machine would contain the key (non-paged memory): dumps are off the protected volume by the readiness rules and a dump is
+written only after a crash, outside the filter. If CNG or the overlay cannot be set up the volume passes through and reports the failure
+(fail open).
+
+### 16.5 OQ-D9: the inventory of write-capable paths
+
+| Path | Where it comes from | Decision |
+|---|---|---|
+| `IRP_MJ_WRITE` | file system, paging, raw volume handle | Redirected into the overlay; inside pass-through extents sent down |
+| TRIM (`IOCTL_STORAGE_MANAGE_DATA_SET_ATTRIBUTES`, action trim) | NTFS free-space trim, `Optimize-Volume -ReTrim` | OQ-D8: dropped from the overlay, never forwarded |
+| Offload write (ODX, `DeviceDsmAction_OffloadWrite`), copy offload, scrub, any other destructive data-set action | `FSCTL_OFFLOAD_WRITE`, copy engines | Refused (`STATUS_INVALID_DEVICE_REQUEST`): the caller falls back to ordinary reads and writes |
+| WRITE SAME, UNMAP, secure erase | SRBs below the class driver; storage firmware/protocol commands | Not reachable from a volume filter; the user-reachable forms (below) are refused |
+| `IOCTL_SCSI_PASS_THROUGH` (all four forms), `IOCTL_ATA_PASS_THROUGH(_DIRECT)`, `IOCTL_SCSI_MINIPORT`, `IOCTL_STORAGE_PROTOCOL_COMMAND`, `IOCTL_STORAGE_FIRMWARE_DOWNLOAD/ACTIVATE`, `IOCTL_STORAGE_REINITIALIZE_MEDIA` | administrator tools | Refused with `STATUS_ACCESS_DENIED` while frozen |
+| `IOCTL_DISK_SET_DRIVE_LAYOUT(_EX)`, `CREATE_DISK`, `DELETE_DRIVE_LAYOUT`, `GROW_PARTITION`, `SET_PARTITION_INFO(_EX)`, `FORMAT_TRACKS(_EX)`, `REASSIGN_BLOCKS(_EX)`, `COPY_DATA` | partitioning tools | Refused with `STATUS_ACCESS_DENIED` while frozen (which of them reach a volume filter is still to be lab-verified) |
+| `IOCTL_STORAGE_MANAGE_BYPASS_IO` (BypassIO) | NTFS on Windows 11 | Vetoed (`STATUS_NOT_SUPPORTED`) so every read reaches the filter; check with `fsutil bypassio state /v` |
+| Raw writes to the *physical disk* (`\\.\PhysicalDriveN`) | administrator tools, other OS | **Accepted bypass**, administrator level: invisible to a volume filter. Windows refuses direct writes to sectors of a mounted volume (since Windows Vista), which covers the common case; offline modification is out of scope (`PHASE6_DESIGN.md` section 1) |
+| Crash dump, hibernation, paging file | kernel | **Accepted bypass, closed by readiness rules**: no paging file, dump file or hibernation file on a frozen volume (the filter also refuses `IRP_MN_DEVICE_USAGE_NOTIFICATION` for them); the dump stack bypasses every filter |
+| Writes by other drivers *below* the filter (volume manager metadata, BitLocker, storage drivers) | below the filter | Not seen: accepted; the filter sits above them |
+| Writes during early boot before the filter attaches | boot loader, `autochk` before the boot-start filter | Boot-start closes this for the system volume (the filter attaches when the volume starts, before the file system mounts); the boot loader's own writes (BCD) are outside the system volume's protected content or accepted |
+| The filter's own writes | control block commit, overlay medium | The only intentional baseline-area writes; confined to the layout's extents (`DmsfzMediumTransfer` bounds-checks every offset) |
+
+### 16.6 System volume memory rules (`PHASE6_DESIGN.md` section 8)
+
+A frozen volume's reads and writes are answered by the worker, so for the system volume the worker itself must never block on the volume it
+serves (it would wait for a page-in that only it can satisfy). The rules and how they hold:
+1. **No pageable code or data**: no `alloc_text(PAGE)`/`data_seg(PAGE)` anywhere; `build.ps1` fails if any object file of the driver or the
+   engine has a `PAGE*` section. (The linked image has a PAGE section from `wdmsec.lib`, the static `IoCreateDeviceSecure` helper that runs only when
+   the control device is created, on a PnP thread, never on the worker. Its code would at worst be read in through the worker.) The
+   `INIT` section holds `DriverEntry` only.
+2. **No allocation that can wait for the memory manager**: only `POOL_FLAG_NON_PAGED` allocations, which are served from non-paged pool and
+   fail (never wait for paging I/O) when memory is exhausted; the request then fails with `STATUS_INSUFFICIENT_RESOURCES` and the engine leaves
+   its state unchanged (its write path obtains everything a chunk needs before changing anything).
+3. **Reserved at volume start for the system volume**: a RAM overlay is committed completely (`dmsfz_overlay_ram_preallocate`, new in the
+   storage engine; failure means the volume stays unprotected and says so); the engine's two read-modify-write images come from a preallocated
+   pair (`DMSFZ_SCRATCH_POOL`); the disk overlay's encryption buffer, the key object, the raw-I/O contexts and the layout are allocated
+   once. The block map's nodes (256 bytes per 64 blocks, 4 KiB interior nodes) remain lazily allocated from non-paged pool by the engine: they
+   are the one write-path allocation that is not reserved (about 4 bytes per redirected block when dense), and a failure fails the request.
+   Not reserving them is a conscious limit: a map reserve would have to be sized for the worst case (about 8% of the overlay) up front.
+4. **Paging I/O**: reads of the volume's own image and data sections (`IRP_PAGING_IO`, `IRP_SYNCHRONOUS_PAGING_IO`) are ordinary reads for the
+   worker and take the same path; paging writes of other volumes' files are unaffected. The MDL of a paging request is mapped with
+   `HighPagePriority`; if the mapping fails the request fails rather than waits. The worker never touches user-mode memory.
+5. **No re-entry**: all raw I/O goes to the device below the filter. All completion of queued requests is on the worker.
+6. **Crypto**: CNG in its dispatch-level mode (16.4).
+7. **The dump stack bypasses every filter**: with no paging file and no dedicated dump file on C:, no crash dump is written there; if
+   one existed it would land at its physical offsets.
+
+### 16.7 Boot start and Safe Mode
+
+The package keeps `StartType = 3` (demand) and the engine changes the service to `Start = 0` through the Service Control Manager when it
+protects the system volume. Reasons: a boot-start default in the INF would make `pnputil /add-driver /install` load the filter at the next boot
+on *every* machine that merely installs the package (the filter is inert without a layout, but an unconfigured boot-start driver is still a boot
+dependency), and `InfVerif /h` passes either way. Consequence the engine must handle: re-installing or updating the package can reset the
+start type, so the engine verifies `Start` at every run and corrects it while the volume is thawed. The driver reads its own `Start` value to
+set the boot flag. A boot-start driver needs an embedded signature (`SIGNING.md`). `ErrorControl` stays NORMAL, `DriverEntry` always returns
+success (without its configuration path no volume is protected and everything passes through), and `DmsfzAddDevice` still never attaches when
+`InitSafeBootMode` is non-zero (OQ-D2): **Safe Mode stays unprotected and is the recovery route**; WinRE removal is in `RECOVERY_GUIDE.md`.

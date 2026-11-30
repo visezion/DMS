@@ -109,6 +109,27 @@ class ProtectionJobLifecycleTest extends TestCase
         $this->assertNotNull($command->acked_at);
     }
 
+    public function test_a_restart_the_engine_did_not_schedule_is_kept_in_the_summary_and_shown_to_the_operator(): void
+    {
+        $device = $this->makeDevice();
+        $command = $this->submit('set_mode', ['mode' => 'thawed', 'restart' => ['when' => 'now']], $device);
+        $this->postCheckin($device)->assertOk();
+        $this->postJson('/api/v1/device/job-ack', ['job_run_id' => $command->job_run_id, 'device_id' => $device->id])->assertOk();
+
+        $this->postResult($command, 'success', [
+            'message' => 'Mode thawed requested and verified for the next session.',
+            'restart' => ['requested' => 'now', 'scheduled' => false, 'deferred_reason' => 'restart_loop_guard'],
+            'warnings' => ['A restart was requested but not scheduled (restart_loop_guard). The change applies at the next restart.'],
+        ])->assertOk();
+
+        $command->refresh();
+        $this->assertSame('succeeded', $command->status);
+        $this->assertSame(['requested' => 'now', 'scheduled' => false, 'deferred_reason' => 'restart_loop_guard'], $command->result_summary['restart']);
+        $this->assertCount(1, $command->result_summary['warnings']);
+        $this->assertStringContainsString('Restart not scheduled: restart-loop guard', \App\Support\Protection\ProtectionFormat::restartNotice($command->result_summary));
+        $this->assertNull(\App\Support\Protection\ProtectionFormat::restartNotice(['restart' => ['requested' => 'now', 'scheduled' => true]]));
+    }
+
     public function test_a_successful_result_with_a_report_finishes_the_command_and_updates_device_state(): void
     {
         $device = $this->makeDevice();

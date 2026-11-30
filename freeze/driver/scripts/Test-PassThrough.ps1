@@ -42,7 +42,7 @@ if (-not $before.Reachable) {
     Write-Host $before.Error
     exit 1
 }
-Check ($before.ProtocolVersion -eq 1) "protocol version is 1 (got $($before.ProtocolVersion))"
+Check ($before.ProtocolVersion -ge 1) "protocol version is reported (got $($before.ProtocolVersion))"
 Check $before.PassThroughOnly 'the driver says it is pass-through only'
 Check ($before.AttachedVolumes -ge 1) "at least one volume is attached (got $($before.AttachedVolumes))"
 $stack = Get-DmsfzDeviceStack $device.InstanceId

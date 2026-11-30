@@ -41,6 +41,23 @@ public static class ErrorCodes
     /// </summary>
     public const string DriverFilterWithoutDriver = "driver_filter_without_driver";
 
+    /// <summary>
+    /// Report-only (critical, PHASE6_DESIGN.md section 2): a persistent area file of a natively protected volume is not where the published layout
+    /// says. The engine refuses to freeze that volume until the layout is rebuilt in a thawed session.
+    /// </summary>
+    public const string LayoutMoved = "layout_moved";
+
+    /// <summary>
+    /// Report-only (critical, PHASE6_DESIGN.md section 5): the state space could not be attached or mounted. The engine's and the agent's state
+    /// directories lead nowhere, so the engine fails closed and refuses every change.
+    /// </summary>
+    public const string StateSpaceUnavailable = "state_space_unavailable";
+
+    /// <summary>
+    /// Report-only (warning): the bundled driver is newer than the installed one but cannot be staged because the system volume is frozen; thaw it to update the driver.
+    /// </summary>
+    public const string DriverUpdatePending = "driver_update_pending";
+
     /// <summary>Every code defined by the contract, for validation and tests.</summary>
     public static readonly IReadOnlyList<string> All =
     [
@@ -48,7 +65,7 @@ public static class ErrorCodes
         InvalidRequest, ExclusionDenied, StateConflict, MaintenanceActive, MaintenanceNotFound,
         RestartRequired, OverlayCritical, OverlayExhausted, VerificationFailed, Timeout, Unauthorized,
         RecoveryCodeInvalid, RecoveryLockedOut, ArtifactHashMismatch, DownloadFailed, InstallFailed,
-        InternalError, StateNotDurable, DriverFilterWithoutDriver,
+        InternalError, StateNotDurable, DriverFilterWithoutDriver, LayoutMoved, StateSpaceUnavailable, DriverUpdatePending,
     ];
 
     public static bool IsKnown(string? code) => code is not null && All.Contains(code);

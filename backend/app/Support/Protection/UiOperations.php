@@ -123,7 +123,7 @@ final class UiOperations
                 'caution', null, 'configure-volume', $restartAny),
             new UiOperation('configure_persistent', 'Configure persistent spaces', 'configure', null, true,
                 'Asks the devices to create persistent spaces, or removes all of them.',
-                'The current engine build refuses non-empty persistent space lists (provider_unavailable). The request is accepted by the server and refused by the device.',
+                'Native driver: needs the host volume thawed (a frozen device refuses with persistent_space_requires_thawed). UWF refuses non-empty lists (provider_unavailable). The server accepts the request; the device decides.',
                 'caution', null, 'configure-persistent', $restartAny),
         ];
 

@@ -35,7 +35,7 @@ $ErrorActionPreference = 'Stop'
 
 # CTL_CODE(0x8F5A, 0x801, METHOD_BUFFERED, FILE_READ_ACCESS) and the layout of DMSFZ_VOLUME_LIST, see include\DmsFreezeFltIoctl.h.
 $script:DmsfzIoctlGetVolumes = [Convert]::ToUInt32('8F5A6004', 16)
-$script:DmsfzVolumeEntrySize = 464
+$script:DmsfzVolumeEntrySize = 512  # protocol 3: the entry grew from 464 bytes, the fields read here keep their offsets
 $script:DmsfzVolumeListSize = 8 + 16 * $script:DmsfzVolumeEntrySize
 $script:DmsfzVolumesKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\DmsFreezeFlt\Parameters\Volumes'
 $script:EvidenceFile = Join-Path $script:DmsfzStateDir 'overlay-test.json'

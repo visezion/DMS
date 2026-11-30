@@ -132,11 +132,20 @@ public sealed record ProtectionSnapshot(
     bool? AnyVolumeProtectedNext,
     bool RestartRequired,
     DateTimeOffset CapturedAt,
-    string? EngineVersion = null)
+    string? EngineVersion = null,
+    bool? SystemVolumeProtectedCurrent = null)
 {
     /// <summary>True only on positive evidence that writes of the current session are discarded at the next restart.</summary>
     public bool ProtectedInCurrentSession =>
         EffectiveState is EffectiveState.Protected or EffectiveState.Partial || AnyVolumeProtectedCurrent == true;
+
+    /// <summary>
+    /// True when changes on the system volume (programs, the engine, the agent) are discarded at the next restart. With the native provider a
+    /// frozen data volume (D:, E:) leaves the system volume writable, so installs there stay; only when the report does not say which volume is
+    /// the system volume does this fall back to <see cref="ProtectedInCurrentSession"/>.
+    /// </summary>
+    public bool SystemVolumeChangesDiscarded =>
+        SystemVolumeProtectedCurrent ?? ProtectedInCurrentSession;
 
     /// <summary>True when the provider says a volume will be protected from the next session on.</summary>
     public bool ProtectedInNextSession => AnyVolumeProtectedNext == true;
@@ -155,7 +164,16 @@ public sealed record ProtectionSnapshot(
         report.Volumes.Count == 0 ? null : report.Volumes.Any(v => v.ProtectedNext == true) ? true : report.Volumes.All(v => v.ProtectedNext == false) ? false : null,
         report.RestartRequired,
         now,
-        report.Engine.Version);
+        report.Engine.Version,
+        SystemVolumeProtected(report));
+
+    private static bool? SystemVolumeProtected(ProtectionReport report)
+    {
+        string systemDrive = (Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\").TrimEnd('\\');
+        VolumeReport? system = report.Volumes.FirstOrDefault(v => v.IsSystem == true)
+            ?? report.Volumes.FirstOrDefault(v => string.Equals(v.Volume.TrimEnd('\\'), systemDrive, StringComparison.OrdinalIgnoreCase));
+        return system?.ProtectedCurrent;
+    }
 }
 
 /// <summary>Source of a recent <see cref="ProtectionSnapshot"/> (cached and refreshed when stale).</summary>

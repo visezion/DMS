@@ -26,6 +26,7 @@ class ProtectionEngineRelease extends Model
     {
         return [
             'size_bytes' => 'integer',
+            'driver_capabilities' => 'array',
             'activated_at' => 'datetime',
         ];
     }

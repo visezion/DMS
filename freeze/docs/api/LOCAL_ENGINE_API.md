@@ -331,13 +331,14 @@ operations return `provider_unavailable` / `edition_unsupported`.
 - **Commit:** `UWF_Volume.CommitFile` / `UWF_RegistryFilter.CommitRegistry` (and the `uwfmgr file/registry commit` equivalents).
 
 ### 7.3 Native provider
-The native provider drives the DMS Freeze volume filter driver (`DmsFreezeFlt.sys`, `freeze/driver`, protocol 2): writes of a protected volume go into a **RAM overlay** that is discarded
-when the volume stops (at restart). **Nothing in this section has run on a real machine with the driver loaded** (see `KNOWN_LIMITATIONS.md` section 4). Phase 5 scope:
+The native provider drives the DMS Freeze volume filter driver (`DmsFreezeFlt.sys`, `freeze/driver`, protocol 2 and 3): writes of a protected volume go into a **RAM overlay** that is discarded
+when the volume stops (at restart), or, with protocol 3, into an encrypted overlay file of the volume itself. **Nothing in this section has run on a real machine with the driver loaded**
+(see `KNOWN_LIMITATIONS.md` section 4). Section 7.3.1 is the Phase 6 (protocol 3, engine 0.3.0) part; this part describes what a protocol 2 driver and the legacy volumes do and is still true for them. Phase 5 scope:
 
-- **Volumes:** secondary (non-system) volumes only. The system/boot volume is refused (`invalid_request`, `details.reason = "system_volume_not_supported"`, `details.volume`). A volume holding a paging
+- **Volumes:** with a protocol 2 driver (or a driver without the `system_volume` capability) secondary (non-system) volumes only. The system/boot volume is refused (`invalid_request`, `details.reason = "driver_lacks_capability"`, `details.volume`; before 0.3.0: `system_volume_not_supported`). A volume holding a paging
   file, hibernation file or crash-dump target is refused (`details.reason = "paging_or_dump_on_volume"`). A drive letter that cannot be resolved to a volume device is refused
   (`details.reason = "volume_not_found"`). These refusals happen before anything is changed (`configure` calls the provider's preflight right after selection).
-- **Overlay:** `type` must be `ram` (or absent). `disk` is refused (`invalid_request`, `details.reason = "overlay_type_not_supported"`). `max_size_mb` is ONE budget shared by every protected volume, split evenly
+- **Overlay:** `type` `ram` (or absent) is the default of a secondary volume; `disk` needs the driver's `disk_overlay` capability, otherwise it is refused (`invalid_request`, `details.reason = "driver_lacks_capability"`; before 0.3.0: `overlay_type_not_supported`). `max_size_mb` is ONE budget shared by every protected volume, split evenly
   (the first `budget mod n` volumes get one MiB more, so the sum is exact) and clamped by the driver to 16..16384 MiB per volume (the driver also caps the overlay at a quarter of RAM; a smaller value
   in force shows in `overlay.max_size_mb` against `overlay.next_max_size_mb`, and `restart_required` stays true until they agree). A budget above 16384 MiB x volumes, or below 16 MiB x volumes, is refused
   (`details.reason = "overlay_size_out_of_range"`). Thresholds are kept by the engine (`EngineWarningThresholdMb`/`EngineCriticalThresholdMb` under the driver's `Parameters` key; the driver has none);
@@ -374,6 +375,57 @@ when the volume stops (at restart). **Nothing in this section has run on a real 
 - **Volumes in the report** (native only, otherwise omitted): `instance_id`, `driver_state` (`pass_through|protected|protection_failed|not_attached`), `overlay_max_mb`, `overlay_used_mb`, `overlay_status`, `writes_redirected`,
   `writes_failed`, `reads_served`, `last_error` (for example `"0xC000009A"`).
 - Safe Mode is not protected (the driver is not registered for Safe Mode, decision OQ-D2): a reboot into Safe Mode is an unprotected session.
+
+### 7.3.1 Native provider, Phase 6 (driver protocol 3, engine 0.3.0)
+Contract: `PHASE6_DESIGN.md`. A volume that needs more than a RAM overlay (the system volume, a disk overlay, persistent spaces) is run **from a layout**: a persistent area on the volume,
+a layout value in the driver's `Parameters\Layout` and a control block that carries the mode of the next boot. All of it is created in a thawed session.
+
+- **Capabilities.** The engine accepts a driver of protocol 2 or 3. `providers[native].details.capabilities` lists `ram_overlay`, `disk_overlay`, `system_volume`, `pass_through_ranges`, `control_block`,
+  `overlay_encryption`; `system_volume_supported` is true when the driver has `system_volume`, `overlay_types` lists `ram` and (with `disk_overlay`) `disk`. The control device does not exist before a volume
+  is filtered, so the last protocol and capability mask seen are kept in `HKLM\SOFTWARE\DMS\Freeze\NativeProvider` (`DriverProtocol`, `DriverCapabilities`, written from the control device and, at the install of
+  the package, from `driver\driver.json`); an unknown capability counts as missing. A request that needs one the driver lacks fails with `invalid_request`, `details.reason = "driver_lacks_capability"`
+  (`details.required`, `details.capabilities`, `details.protocol_version`, `details.capabilities_known`) before anything is changed.
+- **Which volumes use a layout.** The system volume; a volume that already has one; any volume when `overlay.type` is `disk`; the host of a persistent space. Any other volume keeps the legacy `Volumes` value and a RAM
+  overlay (protocol 2 behaviour). Writing a layout removes the legacy value of that volume. Overlay sizing: `max_size_mb` is the budget, split over the layout volumes; default 4096 MiB (disk) for the system
+  volume when none was configured, 1024 MiB (RAM) otherwise; a disk overlay is 256 to 1048576 MiB per volume and its size is the size of `overlay.bin`.
+- **The persistent area** `<volume>\DMSFreeze\` (hidden, system, ACL SYSTEM + Administrators): `control.bin` (1 MiB; zero filled; slot A holds the first record, written by the engine in the format of
+  `dmsfz_ctl.h`), `overlay.bin` (disk overlay only), `state.vhdx` (system volume: fixed 256 MiB), `spaces\<id>.vhdx`, `spaces\spaces.json`. Created while the volume is thawed, never sparse or compressed, with valid data length = size
+  (`SetFileValidData`, zero fill when the privilege or the call is not usable), clusters protected (`FSCTL_MARK_HANDLE`, handles held for the life of the service), extents from `FSCTL_GET_RETRIEVAL_POINTERS`. The layout blob
+  (magic `DFZL`, version 1, extents, CRC32C) is published only after the files hold a valid control block. At every service start the extents are read again and compared: a difference is the report error `layout_moved` (critical)
+  and a request to freeze that volume is refused (`details.reason = "layout_moved"`) while it is frozen; applying the configuration in a thawed session rebuilds the layout. Changes to the area need a thawed volume
+  (`state_conflict`, `details.reason = "provisioning_requires_thawed"`, or `"persistent_space_requires_thawed"` when a space is created or deleted); the same plan again changes nothing and is accepted while frozen.
+  Other refusals: `insufficient_space`, `filesystem_not_supported` (NTFS only), `volume_not_readable`, `provisioning_failed` (`internal_error`).
+- **Modes.** For a volume with a layout the next boot's mode is written with `IOCTL_DMSFZ_SET_NEXT_STATE` (`0x8F5AA040`, 416 byte input, the volume's `DMSFZ_VOLUME_STATUS` read back) when the driver runs that layout, and through
+  `control.bin` (inactive slot, sequence + 1) when it does not (the layout was just published, or the driver is not loaded). `frozen` = mode 1; `thawed`, `thawed_locked`, `audit_only`, `maintenance`, `emergency_recovery` = mode 2 with the
+  control flags `0x1` locked, `0x4` audit, `0x2` maintenance, `0x8` emergency; `thawed_restarts` N = mode 3 with N. A thaw does not need the layout to be right and does not need the driver (file path). The DRIVER counts the thaw-N boots: at a new boot
+  the engine reads the driver's remaining count (`next_mode` / `thaw_restarts_remaining`) and adopts it (event `thaw_restarts_decremented`, `details.counted_by = "driver"`); `next_mode = frozen` completes the countdown
+  (`thaw_restarts_completed`) without a second request to the driver. Volumes without a layout are counted by the engine (`counted_by = "engine"`). `protected_next` of a layout volume is true only when the filter is in its `UpperFilters`
+  AND the control block says frozen.
+- **System volume.** `configure` / `set_mode frozen` for the system drive first applies the preparation (idempotent, thawed only): the paging file moved to the first unprotected fixed NTFS volume with 4 GiB free
+  (`PagingFiles` = `<X>:\pagefile.sys 0 0`, automatic management off), else disabled; `powercfg /h off`; `HiberbootEnabled` 0; `Disable-ComputerRestore` for the volume; the `\Microsoft\Windows\Defrag\ScheduledDefrag` task disabled;
+  `DedicatedDumpFile` removed when it is on the volume; driver service `Start` 0; `DependOnService` of the `DMSAgent` service includes `DmsFreeze`; then the persistent area, the layout (with the state space), the filter attachment and a
+  THAWED control block. The request is then refused with `invalid_request`, `details.reason = "system_volume_not_ready"` unless this session is ready: `details.readiness` (the six members of `providers[native].details.system_volume_readiness`,
+  each `true|false|null`), `details.blocking`, `details.unknown`, `details.state_migration_pending`, `details.restart_required`. Readiness is read from the CURRENT session (`ExistingPageFiles` = what Windows opened at boot, `hiberfil.sys`,
+  `pagefile.sys`/`swapfile.sys` on the volume, `HibernateEnabled`, `HiberbootEnabled` and its policy, the System Protection client list, `DedicatedDumpFile`, `schtasks /Query`); unknown is never "off". After the restart the same request is accepted.
+- **State space.** `state.vhdx` is attached (permanent lifetime) by the service before anything else and mounted at `C:\ProgramData\DMS\Persist` (marker `.dmsfz-state-space`). The engine's `state`, `events`, `logs`, `secrets` and the agent's `Agent\state`
+  are junctions into `Persist\freeze\...` and `Persist\agent\state`: preparation copies, the next start in a thawed session swaps (`StateMigrationPending` in `HKLM\SOFTWARE\DMS\Freeze\NativeProvider`; see `PHASE6_DESIGN.md` section 5). A directory that is in use or a junction that cannot be
+  verified is rolled back and retried at the next start. With the state space attached the engine's directories are durable on a frozen volume (no `state_not_durable`); the engine's exclusion entries on a natively protected system volume are
+  satisfied by it (`CanPersistEngineData`), preset exclusions on a protected volume are warnings, explicit ones are refused as before. **Ordering:** `Dms.Freeze.Service` attaches the state space in `ServiceComposition.AddFreezeEngine`, before the log directory is created and
+  before `FreezeEngine.InitializeAsync`; the agent service waits for it through `DependOnService = DmsFreeze` (the service control manager starts `DMSAgent` only when `DmsFreeze` reports running, which is after the attach and the engine's initialisation). If the
+  state space cannot be attached the engine starts in a failed-closed mode: it does not touch the dangling directories, keeps a scratch event store outside the data root, reports the critical error `state_space_unavailable`, and refuses every change and every operation that needs its
+  secrets with `state_conflict` (`details.reason = "state_space_unavailable"`); restart the service or the computer.
+- **Persistent spaces.** `persistent_spaces[{id, label, size_mb 64 to 1048576, drive_letter|null, hidden, host_volume}]` in `configure` is the COMPLETE list for the host volume (default: the system volume when protected, else the first protected volume; at most 8 per volume):
+  missing spaces are created (fixed VHDX through VirtDisk, attached permanent, initialised GPT + NTFS, given the letter or no access path), spaces that are no longer listed are deleted. `provider_unavailable` (`details.reason = "persistent_spaces_not_supported"`) for UWF; `driver_lacks_capability` without
+  `pass_through_ranges` + `control_block`. Spaces are attached again at every service start. The report lists them in `persistent_spaces[]` (`id`, `label`, `size_mb`, `drive_letter`, `hidden`, `status` = `attached|detached|missing|error`, `host_volume`, `kind` = `user`) and the state space with
+  `kind = "state"`, `id = "state"`.
+- **Driver upgrade (0.3.3).** The engine stages a bundled driver that is newer than the installed one with `pnputil /add-driver <inf> /install`, at start and before a configuration. Versions are `major.minor.patch` of `driver.json` against the running driver's
+  `DriverVersion` (else `DriverVersionInstalled` in the engine's settings key); equal, older or unknown: nothing. Not while the system volume is frozen in this session: the report error `driver_update_pending` (warning, "thaw the system volume to update the driver"). Not when
+  the bundled protocol is lower than the layouts in use or the installed driver (the new driver must read the existing layouts and control blocks). After staging: `restart_required`, `details.driver_update = {installed, bundled, staged: true}`; details also carry
+  `driver_version_installed`, `driver_version_bundled`, `driver_update_pending`. A failed pnputil is a step, not an error of the request.
+- **Removing native protection:** `volumes[{volume, protect: false, remove_layout: true}]` while the volume is thawed (`state_conflict`, `details.reason = "native_protection_requires_thawed"` otherwise): control block thawed, layout deleted, driver `Start` 3 and the agent dependency removed (system volume). The files
+  `control.bin` and `overlay.bin` are deleted at the next service start, when the driver no longer reports a layout for the volume (the driver in this session still writes to those clusters directly). The state space, its junctions and the spaces stay.
+- **Report.** `volumes[]` additions (omitted when not reported): `is_system`, `overlay_type` (`ram|disk`), `session_mode` and `next_mode` (`frozen|thawed|thawed_restarts`), `thaw_restarts_remaining`, `control_status` (`ok|fail_safe_default|read_error|no_layout`), `overlay_encrypted`, `pass_through_mb`, `layout_valid`.
+  `providers[native].details` additions: `boot_start` (the driver service `Start` is 0), `system_volume_readiness`, `system_volume_ready`, `state_space` (`{status: not_configured|attached|unavailable, size_mb}`), `persistent_spaces_supported`. Report-only errors: `layout_moved`, `state_space_unavailable` (both critical).
 
 ### 7.4 First-enable side effects (amendment C-8)
 `providers[].details.first_enable_side_effects` (present for supported editions, even before the feature is installed) states what Microsoft documents: when the filter is first enabled Windows
@@ -525,7 +577,7 @@ A stopped service gives: "The DMS Freeze engine is not running. Start the servic
 
 ## 13. Limitations and what is not verified
 
-- **Not supported in this build:** `thawed_locked`, `audit_only`, `lock_users`, persistent spaces (native provider), a tray application.
+- **Not supported in this build:** `thawed_locked`, `audit_only`, `lock_users`, a tray application. Persistent spaces need the native provider and a driver with `pass_through_ranges` (section 7.3.1).
 - **UWF output formats:** the `uwfmgr.exe` text output is not specified by Microsoft; the fallback parser is tolerant and tested against synthetic samples only. The CIM path is primary because it is structured.
 - **Not verifiable from Microsoft documentation without a UWF machine:** creating `UWF_Volume` instances through `New-CimInstance` for a volume not yet listed; the semantics of `CommitRegistry` with an empty value name; when threshold changes take effect relative to the next boot; the System Restore interval probe used for the side-effect warning.
 - **Never run on the development host:** feature enabling, any mutating UWF call, service registration, `shutdown`, `sc`, `bcdedit`. The unit suite uses fakes (process runner, registry, CIM/WMI output, clock, file system, sessions); tests that touch the real machine are read-only and opt-in (`DMS_FREEZE_VM_TESTS=1`).

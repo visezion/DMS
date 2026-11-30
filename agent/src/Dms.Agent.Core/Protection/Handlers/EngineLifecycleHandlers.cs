@@ -58,9 +58,10 @@ public sealed partial class ProtectionEngineInstallHandler(ProtectionRuntime run
             throw new PayloadException("'artifact_url' must be an http(s) URL.");
         }
 
-        // 1. Anything installed while the session is protected is discarded at the next restart: refuse instead of reporting a false success.
+        // 1. Anything installed while the system volume is protected is discarded at the next restart: refuse instead of reporting a false success.
+        // A frozen data volume (native provider, D:/E:) does not matter: the engine lives on the system volume.
         ProtectionSnapshot snapshot = await Runtime.Reports.GetSnapshotAsync(TimeSpan.Zero, cancellationToken).ConfigureAwait(false);
-        if (snapshot.ProtectedInCurrentSession && !snapshot.MaintenanceActive)
+        if (snapshot.SystemVolumeChangesDiscarded && !snapshot.MaintenanceActive)
         {
             return await FailAsync(
                 FreezeErrors.StateConflict,

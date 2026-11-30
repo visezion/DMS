@@ -1471,7 +1471,7 @@ class AssistantService
         $refresh = $action(ProtectionAiActions::REFRESH_STATUS, 'Confirm the current protection state of the device with a fresh report before anything is changed.');
         $diagnostics = $action(ProtectionAiActions::COLLECT_DIAGNOSTICS, 'Collect protection preflight checks, engine events and the engine log to find out why protection is not healthy.');
 
-        $diagnosticFirst = in_array($findingType, ['protection_overlay_critical', 'protection_overlay_exhausted', 'protection_volume_failed', 'protection_state_not_durable', 'protection_maintenance_failures'], true)
+        $diagnosticFirst = in_array($findingType, ['protection_overlay_critical', 'protection_overlay_exhausted', 'protection_volume_failed', 'protection_state_not_durable', 'protection_layout_moved', 'protection_state_space_unavailable', 'protection_maintenance_failures'], true)
             || ($device['display_status'] ?? '') === 'error';
 
         $actions = $diagnosticFirst ? [$diagnostics, $refresh] : [$refresh];

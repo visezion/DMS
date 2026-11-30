@@ -329,7 +329,7 @@ public sealed class JobProcessor
         try
         {
             ProtectionSnapshot snapshot = await _runtime.Reports.GetSnapshotAsync(_noticeMaxAge, cancellationToken);
-            if (!snapshot.ProtectedInCurrentSession || snapshot.MaintenanceActive)
+            if (!snapshot.SystemVolumeChangesDiscarded || snapshot.MaintenanceActive)
             {
                 return result;
             }

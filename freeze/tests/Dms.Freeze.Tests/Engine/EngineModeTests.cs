@@ -633,7 +633,7 @@ public class EngineValidationTests
     public async Task Persistent_spaces_need_the_native_provider()
     {
         using var host = await TestEngineHost.CreateAsync();
-        ConfigureRequest request = FreezeJson.Deserialize<ConfigureRequest>("""{"persistent_spaces":[{"id":"x"}]}""")!;
+        ConfigureRequest request = FreezeJson.Deserialize<ConfigureRequest>("""{"persistent_spaces":[{"id":"x","size_mb":128,"drive_letter":"P:"}]}""")!;
 
         await EngineTestExtensions.ThrowsAsync(() => host.Engine.ConfigureAsync(request, CancellationToken.None), ErrorCodes.ProviderUnavailable);
         Assert.Empty(host.Uwf.MutatingCalls);

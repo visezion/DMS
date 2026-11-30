@@ -145,7 +145,7 @@ cannot undo a thaw or a running maintenance session.
 | `overlay` | `type` (RAM or disk), `max_size_mb`, `warning_threshold_mb`, `critical_threshold_mb` |
 | `file_exclusions`, `registry_exclusions` | Paths and keys that must persist. Dangerous ones are refused (`exclusion_denied`). |
 | `exclusion_presets` | `dms_agent_state` (DMS data directories, never binaries and never `C:\ProgramData\DMS\Security`), `domain_trust`, `defender_definitions` (optional). If the key is left out the engine uses `dms_agent_state` plus `domain_trust` on a domain-joined device. An explicit list, even an empty one, replaces those defaults. Keep `dms_agent_state` in the list: a maintenance window will not open on a protected device without it |
-| `persistent_spaces` | Not available in this build: the engine refuses a non-empty list with `provider_unavailable` |
+| `persistent_spaces` | Native provider only (driver 0.3.0 or later): `[{ "id", "label", "size_mb" (64 to 1048576), "drive_letter" or null, "hidden", "host_volume" }]`, the COMPLETE list (a space that is not listed is deleted, with its data). UWF refuses a non-empty list with `provider_unavailable`. See "Native protection of the system volume and persistent spaces" below |
 | `disable_fast_startup` | If the key is left out the engine does not touch Fast Startup (the default is false). Set it to true: with Fast Startup on, a shutdown does not clear the overlay. The catalog preset "Workstation Protection: Freeze C:" sets it to true |
 | `initial_mode` | Applied only when the engine has never had a requested mode. Use `frozen` or `thawed`: the server also accepts `thawed_locked` and `audit_only`, which the engine refuses |
 
@@ -158,6 +158,24 @@ that is protected now, the engine compares them with what is configured for the 
 applied), so the same rule, the catalog preset included, can be pushed to a protected device again. A different type or size is refused up front with `state_conflict` (`details.filter_enabled_in_current_session` and
 `details.conflicts`): nothing is changed, not Fast Startup, exclusions or servicing. To change the type or size, thaw the device first ("Thaw now (restart now)", then wait until it reports Unprotected), push the rule, and freeze the device again; or leave `type` and
 `max_size_mb` out of the rule (`IMPLEMENTATION_STATUS.md`, finding S-7). With the filter off, the values are applied as before. This was tested against a fake provider only, not against a real UWF.
+
+### Native protection of the system volume and persistent spaces (engine 0.3.0, driver protocol 3; never run on a real machine)
+
+With `provider: "native"` and a driver that reports `system_volume` (`providers[native].details.system_volume_supported`), `volumes: [{"volume": "C:", "protect": true}]` freezes the system volume.
+
+1. **The first request prepares the machine and is refused on purpose.** The engine moves the paging file to an unprotected volume (or disables it), turns hibernation, Fast Startup, System Restore for C: and the scheduled defragmentation off, removes a
+   dedicated dump file on C:, sets the driver to boot start, makes the DMS agent service depend on the engine, creates the persistent area (`C:\DMSFreeze`: control block, a disk overlay of 4096 MiB by default, a 256 MiB state space) and copies the engine's and the agent's state into the state space.
+   It then answers `invalid_request` / `system_volume_not_ready` with the readiness of the CURRENT session (`details.readiness`). Nothing is frozen and the computer is not restarted by it.
+2. **Restart (still thawed), then send the same rule again.** At that start the engine finishes the move (junctions from its own and the agent's state folders into `C:\ProgramData\DMS\Persist`). The rule is then accepted and the next boot is frozen
+   (`restart_required`). The report shows the readiness in `providers[native].details.system_volume_readiness`; only the paging file really needs the restart.
+3. **Frozen C:.** The engine's state, its recovery data and the agent's state live in the state space, which is not restored; everything else on C: is. If the state space cannot be attached the engine fails closed (`state_space_unavailable`, every change
+   refused): restart the service, then the computer; offline recovery is `RECOVERY_GUIDE.md`.
+4. **Thawing a frozen C:** `set_mode thawed`, `thawed_restarts` and maintenance work as before; the next boot's mode is written into the driver's control block, so the change survives the restore of the registry. The driver counts the thaw-N boots.
+5. **Removing the protection:** `volumes: [{"volume": "C:", "protect": false, "remove_layout": true}]` in a thawed session. The state space, its junctions and the persistent spaces are kept (they hold state and user data); see `KNOWN_LIMITATIONS.md` to remove them by hand.
+
+A **disk overlay** (`overlay.type: "disk"`, any protected volume, driver `disk_overlay`) is a file of the volume itself, encrypted by the driver; its size is `max_size_mb` and it can only change while the volume is thawed.
+**Persistent spaces** are fixed virtual disks (VHDX) that keep their content across restores of the volume that holds them: list them in `persistent_spaces`, with a drive letter or hidden. They can only be created or deleted while the host volume is thawed
+(`state_conflict`, `persistent_space_requires_thawed`); the same list sent again to a frozen device changes nothing and is accepted. The report lists them (`persistent_spaces[]`, status `attached|detached|missing|error`) and shows the state space as `kind: "state"`.
 
 ### Choosing the overlay
 
@@ -269,6 +287,6 @@ treat it as tamper-proof evidence until a verifier exists.
 ## 11. Known limits (summary)
 
 No validation on real devices or in a VM yet, and the pages were looked at in one browser engine only; the native driver is only a pass-through prototype for test VMs and protects nothing; UWF supports only Enterprise, Education and IoT Enterprise;
-Pro and Pro Education are unsupported by UWF; `thawed_locked`, `audit_only`, `lock_users` and persistent spaces are refused by this engine build; there is no tray application; firmware,
+Pro and Pro Education are unsupported by UWF; `thawed_locked`, `audit_only` and `lock_users` are refused by this engine build (persistent spaces only with the native driver, which is itself unproven); there is no tray application; firmware,
 boot sector, removable media and network shares are not protected; the pagefile, hibernation file and crash dumps are outside the UWF filter; upgrading a protected device means thaw, install,
 freeze. See `KNOWN_LIMITATIONS.md`.

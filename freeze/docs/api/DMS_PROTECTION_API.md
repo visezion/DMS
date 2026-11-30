@@ -241,9 +241,40 @@ signals show it as a problem instead. When a report newly shows a volume in `pro
 critical server event `driver_volume_failed` (`details.volumes`).
 
 Engine refusals of a native request reach the server as a job result with `error_code` `invalid_request` and
-`details.reason` one of `system_volume_not_supported`, `paging_or_dump_on_volume`, `overlay_type_not_supported`; unsupported
+`details.reason` one of `system_volume_not_supported`, `paging_or_dump_on_volume`, `overlay_type_not_supported` (and the Phase 6 reasons of 3.2.2); unsupported
 operations (commit, servicing mode, exclusions, persistent spaces) are `provider_unavailable`. The command's
 `result_summary.reason` carries the machine-readable reason (`[a-z0-9_]{1,64}` only) next to `error_code`.
+
+#### 3.2.2 Native driver protocol 3 fields (Phase 6, all optional and additive)
+
+Same rules as 3.2.1 (missing stays missing, unknown keys ignored, wrong values degrade to `null`).
+
+`volumes[]` entries gain: `is_system` (bool), `overlay_type` (`ram|disk`), `session_mode` and `next_mode` (`frozen|thawed|thawed_restarts`; `next_mode`
+is the control block), `thaw_restarts_remaining` (int >= 0), `control_status` (`ok|fail_safe_default|read_error|no_layout`), `overlay_encrypted`
+(bool), `pass_through_mb` (number >= 0), `layout_valid` (bool|null).
+
+`providers[native].details` gains: `capabilities` may list `disk_overlay`, `system_volume`, `pass_through_ranges`, `control_block`,
+`overlay_encryption`; `boot_start` (bool); `system_volume_readiness` `{paging_file_on_volume, hibernation_enabled, fast_startup_enabled,
+system_restore_enabled, dedicated_dump_on_volume, defrag_task_enabled}` (each bool|null, `true` = still in effect, so C: is ready only when
+all are `false`; other keys are dropped); `state_space` `{status (attached|detached|missing|error), size_mb}`.
+
+`persistent_spaces[]` entries gain `host_volume` (drive letter, normalised to `X:`) and `kind` (`user|state`); `drive_letter` may be `null` (hidden).
+
+Report-only error codes `layout_moved` and `state_space_unavailable` (next to `state_not_durable` and `driver_filter_without_driver`): critical,
+the device shows as `error`; plain-language hints on the pages. Refusal reasons in `result_summary.reason`: `system_volume_not_ready`,
+`layout_moved`, `persistent_space_requires_thawed` (error code `state_conflict`), `driver_lacks_capability`, plus the Phase 5 ones
+(`system_volume_not_supported` now only means an older driver build).
+
+Display status is unchanged (only `effective_state` protected means protected). Derived facts (`NativeDriverFacts`, shown under
+`GET /devices/{id}` `protection.native_driver` and the fleet blocks): `has_system_volume_capability`, `has_disk_overlay_capability`,
+`system_volume_readiness`, `readiness_problems[]`, `system_volume_wanted|protected|not_ready`, `control_problem_volumes[]`,
+`layout_invalid_volumes[]`, `state_space`, `persistent_spaces[]`, and warnings `system_volume_not_ready`, `control_block_fail_safe`,
+`layout_invalid`, `state_space_detached|missing|error`. `GET /overview` and `GET /reports/summary` `native_driver` also carry
+`system_protected_devices`, `system_not_ready_devices`, `layout_moved_devices`, `state_space_unavailable_devices`.
+
+Command results: `result_summary` keeps `restart` (`{requested, scheduled, deferred_reason}`) and `warnings[]` from the engine result, so a
+`set_mode` with `restart.when = now` that the engine did not schedule (`deferred_reason: restart_loop_guard`) is visible in the command object
+(`scheduled: false`) and the pages show an amber "Restart not scheduled" notice.
 
 ### 3.3 The acknowledgement
 
@@ -805,9 +836,9 @@ Object: `{id, name, starts_at, ends_at, target{type,id,name}, reason, enabled, c
 
 Release object: `{id, version, channel, platform, file_name, size_bytes, sha256, driver, notes, status, uploaded_by, activated_at, created_at}`;
 `status` is `draft` -> `active` -> `retired`. `driver` is `null`, or the kernel driver bundled in the package:
-`{version, protocol_version, signing, sys_sha256, test_signed}`. When a package is registered (upload or `artifact_path`)
+`{version, protocol_version, signing, sys_sha256, capabilities[], test_signed}`. When a package is registered (upload or `artifact_path`)
 and is a zip containing `driver/driver.json` (`{"version": "0.2.0-phase5", "protocol_version": 2, "signing": "test",
-"sys_sha256": "<64 hex>"}`, <= 16 KiB), the server reads that manifest (never the driver binary) and stores it on the release
+"sys_sha256": "<64 hex>", "capabilities": ["disk_overlay", "system_volume"]}`, <= 16 KiB; `capabilities` optional, <= 16 names of `[a-z0-9_]`, stored in `driver_capabilities`, migration `2026_11_30_110000`), the server reads that manifest (never the driver binary) and stores it on the release
 (columns `driver_version`, `driver_protocol_version`, `driver_signing`, `driver_sys_sha256`). A missing, unreadable or malformed manifest (no
 `version`, not a JSON object, not a zip) means no bundled driver, and the registration still succeeds. `signing` is `test`,
 `production` or `unknown` (any other value); `test_signed` is true for everything except `production`, and the pages show a
@@ -1105,6 +1136,15 @@ The contract is implemented as written. These are the additions and interpretati
     own limit of a quarter of the RAM, and paging or crash-dump files on a volume (`paging_or_dump_on_volume`, only the
     device can see them).
 
+
+14. **Native driver protocol 3 (Phase 6, 2026-11-30).** The fields of 3.2.2; the native validation now allows `C:` with `protect: true`, overlay
+    `disk` and `persistent_spaces` (`label`, `size_mb` 64..1048576, `drive_letter` A-Z or null, `hidden`, optional `id`; at most 8 per volume),
+    while file and registry exclusions and presets stay refused (`not_supported_by_provider`); auto and uwf validation is unchanged. The server
+    cannot know the driver capabilities of a device when it validates, so it accepts C: and disk overlays and the review steps count the
+    targeted devices that report no `system_volume` or `disk_overlay` capability, readiness problems, or a frozen volume (spaces); the engine
+    is the authority. New risk factors `protection_layout_moved` and `protection_state_space_unavailable` (14 each), and
+    `protection_system_volume_not_ready` (6); read-only for the assistant, no new mutating AI action. `result_summary.restart` and `.warnings`
+    as in 3.2.2.
 ---
 
 ## 13. Verification status

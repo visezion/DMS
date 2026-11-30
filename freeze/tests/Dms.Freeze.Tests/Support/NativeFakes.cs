@@ -23,6 +23,76 @@ public sealed class FakeNativeDriverClient : INativeDriverClient
 
     public int StatusCalls { get; private set; }
 
+    /// <summary>Every SET_NEXT_STATE the engine sent.</summary>
+    public List<NativeNextState> NextStateCalls { get; } = new();
+
+    /// <summary>When set, SET_NEXT_STATE fails with this text.</summary>
+    public string? SetNextStateError { get; set; }
+
+    /// <summary>The driver of this fake speaks protocol 3 after <see cref="Reboot"/> (layouts, control blocks); false is a protocol 2 driver.</summary>
+    public bool Protocol3 { get; set; }
+
+    /// <summary>The version string a protocol 3 driver reports after <see cref="Reboot"/>.</summary>
+    public string DriverVersion { get; set; } = "0.3.0-phase6";
+
+    /// <summary>Capability mask a protocol 3 driver reports after <see cref="Reboot"/>: RAM, disk, system volume, pass-through ranges, control block, overlay encryption.</summary>
+    public uint DriverCapabilities { get; set; } = 0x7E;
+
+    private FakeRegistry? _registry;
+    private FakeVolumeDeviceAccess? _devices;
+    private FakePersistentAreaFiles? _files;
+
+    /// <summary>Gives the fake the world the real driver reads: the registry, the devices and the control files (for protocol 3).</summary>
+    public FakeNativeDriverClient InWorld(FakeRegistry registry, FakeVolumeDeviceAccess devices, FakePersistentAreaFiles files)
+    {
+        _registry = registry;
+        _devices = devices;
+        _files = files;
+        return this;
+    }
+
+    private string? LetterOf(string instanceId) =>
+        _devices?.Letters.FirstOrDefault(kv => string.Equals(kv.Value, instanceId, StringComparison.OrdinalIgnoreCase)).Key;
+
+    public Task<NativeDriverReply<NativeVolumeStatus>> SetNextStateAsync(NativeNextState request, CancellationToken cancellationToken)
+    {
+        NextStateCalls.Add(request);
+        if (Device != NativeControlDevice.Open)
+        {
+            return Task.FromResult(NativeDriverReply<NativeVolumeStatus>.Failed(Device, Error ?? "failed"));
+        }
+
+        if (SetNextStateError is not null)
+        {
+            return Task.FromResult(NativeDriverReply<NativeVolumeStatus>.Failed(NativeControlDevice.Error, SetNextStateError));
+        }
+
+        int index = Volumes.FindIndex(v => string.Equals(v.InstanceId, request.InstanceId, StringComparison.OrdinalIgnoreCase));
+        if (index < 0)
+        {
+            return Task.FromResult(NativeDriverReply<NativeVolumeStatus>.Failed(NativeControlDevice.Error, "STATUS_NOT_FOUND"));
+        }
+
+        if (!Volumes[index].HasControlBlock)
+        {
+            return Task.FromResult(NativeDriverReply<NativeVolumeStatus>.Failed(NativeControlDevice.Error, "STATUS_INVALID_DEVICE_STATE"));
+        }
+
+        // The driver commits the control block: the inactive slot, sequence + 1, generation as it is.
+        if (_files is not null && LetterOf(request.InstanceId) is { } letter)
+        {
+            string path = PersistentAreaPaths.Control(letter);
+            byte[] region = _files.ReadAt(path, 0, ControlBlock.RegionSize);
+            var current = ControlBlock.Read(region);
+            (int offset, byte[] slot) = ControlBlock.NextCommit(region, new ControlState(request.Mode, request.ThawRestarts, current?.State.Generation ?? 0, request.Flags));
+            _files.WriteAt(path, offset, slot);
+        }
+
+        NativeVolumeStatus updated = Volumes[index] with { NextMode = request.Mode, ThawRestartsRemaining = request.ThawRestarts };
+        Volumes[index] = updated;
+        return Task.FromResult(NativeDriverReply<NativeVolumeStatus>.Ok(updated));
+    }
+
     public static NativeDriverStatus StatusOf(uint protocol, uint capabilities, uint attached, uint failures = 0, string version = "0.2.0-phase5") =>
         new(NativeDriverProtocol.DriverStatusSize, protocol, capabilities, attached, failures, 0, 0, 0, version);
 
@@ -54,7 +124,11 @@ public sealed class FakeNativeDriverClient : INativeDriverClient
     public NativeServiceInfo QueryServiceInfo() =>
         new(Service, Service == NativeServiceState.NotInstalled ? null : ServiceType, Service == NativeServiceState.NotInstalled ? null : ImagePath);
 
-    /// <summary>The machine restarted: the driver loads and attaches to every volume whose UpperFilters list it, protecting those with a value.</summary>
+    /// <summary>
+    /// The machine restarted: the driver loads and attaches to every volume whose UpperFilters list it. A volume with a valid layout (protocol 3) is
+    /// run from its control block: the driver reads it, decides the session, commits the boot transition (N - 1 for thawed restarts, generation + 1)
+    /// and reports the next mode; any other volume with a value is protected with a RAM overlay.
+    /// </summary>
     public void Reboot(FakeRegistry registry, FakeVolumeDeviceAccess devices)
     {
         Volumes = new List<NativeVolumeStatus>();
@@ -66,15 +140,67 @@ public sealed class FakeNativeDriverClient : INativeDriverClient
                 continue;
             }
 
+            if (Protocol3 && _files is not null
+                && registry.GetValue(NativeProtectionProvider.ParametersKey + @"\Layout", id) is byte[] blob
+                && NativeLayout.TryParse(blob, out NativeLayout? layout, out _))
+            {
+                Volumes.Add(BootLayoutVolume(letter, id, layout!));
+                continue;
+            }
+
             int? mb = registry.GetValue(NativeProtectionProvider.VolumesKey, id) is int value ? value : null;
-            Volumes.Add(mb is > 0
+            NativeVolumeStatus legacy = mb is > 0
                 ? Volume(id, NativeVolumeState.Protected, (ulong)mb.Value)
-                : Volume(id, NativeVolumeState.PassThrough));
+                : Volume(id, NativeVolumeState.PassThrough);
+            Volumes.Add(Protocol3 ? legacy with { Protocol3 = true, OverlayType = mb is > 0 ? 1u : 0u, ControlStatus = 3 } : legacy);
         }
 
         Device = Volumes.Count > 0 ? NativeControlDevice.Open : NativeControlDevice.Absent;
         Service = Volumes.Count > 0 ? NativeServiceState.Running : NativeServiceState.Stopped;
-        Status = StatusOf(2, 2, (uint)Volumes.Count);
+        Status = Protocol3 ? StatusOf(3, DriverCapabilities, (uint)Volumes.Count, version: DriverVersion) : StatusOf(2, 2, (uint)Volumes.Count);
+    }
+
+    private NativeVolumeStatus BootLayoutVolume(string letter, string id, NativeLayout layout)
+    {
+        string path = PersistentAreaPaths.Control(letter);
+        byte[] region = _files!.ReadAt(path, 0, ControlBlock.RegionSize);
+        var read = ControlBlock.Read(region);
+        ControlState state = read?.State ?? ControlState.FailSafe;
+
+        // dmsfz_ctl_boot_transition
+        (uint session, ControlState next) = state.Mode switch
+        {
+            ControlState.ModeThawed => (2u, state),
+            ControlState.ModeThawedRestarts when state.ThawRestartsRemaining >= 1 =>
+                state.ThawRestartsRemaining - 1 == 0
+                    ? (3u, new ControlState(ControlState.ModeFrozen, 0, state.Generation, state.Flags))
+                    : (3u, state with { ThawRestartsRemaining = state.ThawRestartsRemaining - 1 }),
+            _ => (1u, state),
+        };
+        next = next with { Generation = state.Generation + 1 };
+        (int offset, byte[] slot) = ControlBlock.NextCommit(region, next);
+        _files.WriteAt(path, offset, slot);
+
+        bool frozen = session == 1;
+        uint flags = NativeDriverProtocol.VolFlagLayoutPresent
+            | (layout.IsSystemVolume ? NativeDriverProtocol.VolFlagSystemVolume | NativeDriverProtocol.VolFlagBootVolume : 0)
+            | (layout.IsDiskOverlay ? NativeDriverProtocol.VolFlagOverlayEncrypted : 0)
+            | (read is null ? NativeDriverProtocol.VolFlagControlFailSafe : 0);
+        NativeVolumeStatus volume = frozen
+            ? Volume(id, NativeVolumeState.Protected, layout.OverlayMb)
+            : Volume(id, NativeVolumeState.PassThrough);
+        return volume with
+        {
+            Protocol3 = true,
+            OverlayType = layout.OverlayType,
+            Flags = flags,
+            SessionMode = session,
+            NextMode = next.Mode,
+            ThawRestartsRemaining = next.ThawRestartsRemaining,
+            ControlStatus = read is null ? 1u : 0u,
+            Generation = next.Generation,
+            PassThroughBytes = layout.PassThroughBytes,
+        };
     }
 }
 

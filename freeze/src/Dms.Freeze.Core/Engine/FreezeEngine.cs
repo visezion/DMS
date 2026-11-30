@@ -47,6 +47,7 @@ public sealed partial class FreezeEngine
 
     private volatile EngineState _state = new();
     private volatile bool _stateCorrupt;
+    private volatile bool _stateSpaceUnavailable;
     private volatile bool _initialised;
     private IReadOnlyList<string> _stateProblems = Array.Empty<string>();
 
@@ -99,7 +100,10 @@ public sealed partial class FreezeEngine
 
     public IReadOnlyList<string> StateProblems => _stateProblems;
 
-    public bool IsPasswordConfigured => _auth.IsPasswordConfigured;
+    public bool IsPasswordConfigured => _auth?.IsPasswordConfigured ?? false;
+
+    /// <summary>True when the state space could not be attached at start: the engine refuses every change (fail closed).</summary>
+    public bool IsStateSpaceUnavailable => _stateSpaceUnavailable;
 
     public EngineLayout Layout => _deps.Layout;
 
@@ -137,6 +141,12 @@ public sealed partial class FreezeEngine
         {
             if (_initialised)
             {
+                return;
+            }
+
+            if (_deps.StateSpace is { IsUnavailable: true } unavailable)
+            {
+                InitializeDegraded(unavailable);
                 return;
             }
 
@@ -210,11 +220,44 @@ public sealed partial class FreezeEngine
         await FlushDurabilityAsync(cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// The state space could not be attached, so the engine's state directories (junctions into it) lead nowhere. The engine does not open them and
+    /// does not create new state next to them (a fresh identity or recovery secret would be delivered to the server and lost at the next restart):
+    /// it keeps a scratch event store outside the data root, reports <c>state_space_unavailable</c> (critical) and refuses every change.
+    /// </summary>
+    private void InitializeDegraded(Providers.Native.StateSpaceInfo unavailable)
+    {
+        string scratch = _deps.Layout.Root.TrimEnd('\\') + ".unavailable";
+        _events = new EventStore(Path.Combine(scratch, "events"), _clock) { ActorProvider = () => CurrentActor.Value };
+        _stateCorrupt = true;
+        _stateSpaceUnavailable = true;
+        _stateProblems = [unavailable.Detail ?? "the state space is unavailable"];
+        _state = new EngineState { InstallId = "unknown", CreatedAt = _clock.UtcNow, UpdatedAt = _clock.UtcNow };
+        _events.Append("state_space_unavailable", EventSeverity.Critical, new Dictionary<string, object?>
+        {
+            ["detail"] = unavailable.Detail,
+            ["path"] = unavailable.Path,
+            ["action"] = "the engine's and the agent's state are not reachable; every change is refused until the state space can be attached (restart the service or the computer)",
+        });
+        _initialised = true;
+    }
+
     private void EnsureInitialised()
     {
         if (!_initialised)
         {
             throw new InvalidOperationException("The engine has not been initialised.");
+        }
+    }
+
+    /// <summary>Everything that needs the engine's secrets and records refuses while the state space is unavailable (they do not exist then).</summary>
+    private void RequireOperational()
+    {
+        if (_stateSpaceUnavailable)
+        {
+            throw new FreezeException(ErrorCodes.StateConflict,
+                "The state space could not be attached, so the engine's state is not reachable and this operation is refused: " + string.Join("; ", _stateProblems),
+                new Dictionary<string, object?> { ["reason"] = "state_space_unavailable" });
         }
     }
 
@@ -260,6 +303,13 @@ public sealed partial class FreezeEngine
 
             if (_stateCorrupt)
             {
+                if (_stateSpaceUnavailable)
+                {
+                    throw new FreezeException(ErrorCodes.StateConflict,
+                        "The state space could not be attached, so the engine's state is not reachable and no change is accepted: " + string.Join("; ", _stateProblems),
+                        new Dictionary<string, object?> { ["reason"] = "state_space_unavailable" });
+                }
+
                 if (!recoverFromCorruptState)
                 {
                     throw new FreezeException(ErrorCodes.StateConflict,
@@ -644,7 +694,7 @@ public sealed partial class FreezeEngine
             OperatingMode = _state.OperatingMode,
             Operations = operations.ToList(),
             MaxRequestBytes = maxRequestBytes,
-            PasswordConfigured = _auth.IsPasswordConfigured,
+            PasswordConfigured = _auth?.IsPasswordConfigured ?? false,
             SupportedModes = SupportedModes.ToList(),
         };
     }
@@ -670,6 +720,7 @@ public sealed partial class FreezeEngine
     public async Task<AckEventsResult> AckEventsAsync(AckEventsRequest request, CancellationToken cancellationToken)
     {
         EnsureInitialised();
+        RequireOperational();
         if (request.Ids is null || request.Ids.Count == 0)
         {
             throw new FreezeException(ErrorCodes.InvalidRequest, "ids must list at least one event id.");
@@ -688,6 +739,7 @@ public sealed partial class FreezeEngine
     public async Task<AckRecoveryKeyResult> AckRecoveryKeyAsync(AckRecoveryKeyRequest request, CancellationToken cancellationToken)
     {
         EnsureInitialised();
+        RequireOperational();
         if (string.IsNullOrWhiteSpace(request.KeyId))
         {
             throw new FreezeException(ErrorCodes.InvalidRequest, "key_id is required.");
@@ -708,6 +760,7 @@ public sealed partial class FreezeEngine
     public void AuthorizeInteractive(string? password, string? sessionToken)
     {
         EnsureInitialised();
+        RequireOperational();
         _auth.Authorize(password, sessionToken);
     }
 
@@ -718,6 +771,7 @@ public sealed partial class FreezeEngine
     public async Task AuthorizeInteractiveAsync(string? password, string? sessionToken, CancellationToken cancellationToken)
     {
         EnsureInitialised();
+        RequireOperational();
         try
         {
             _auth.Authorize(password, sessionToken);
@@ -732,6 +786,7 @@ public sealed partial class FreezeEngine
     public Task<SetLocalPasswordResult> SetLocalPasswordAsync(SetLocalPasswordRequest request, CancellationToken cancellationToken)
     {
         EnsureInitialised();
+        RequireOperational();
         return ExecuteAsync("set_local_password", request.CommandId, false, _ =>
         {
             _auth.SetPasswordHash(request.PasswordHash);

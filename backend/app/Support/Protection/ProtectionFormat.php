@@ -245,6 +245,8 @@ final class ProtectionFormat
             'download_failed' => 'The device could not download the file.',
             'install_failed' => 'The installation failed on the device.',
             'internal_error' => 'The engine reported an unexpected failure.',
+            'layout_moved' => 'The pass-through layout of a volume no longer matches the disk (the volume was defragmented, resized or moved while the driver was not watching). The driver protects nothing on it until the layout is rebuilt in a thawed session.',
+            'state_space_unavailable' => 'The state space (a small virtual disk holding the engine and agent state on a frozen system volume) did not attach. State writes fail closed; restart the PC thawed and check the engine log.',
             'cancelled' => 'Cancelled by an operator.',
             'superseded' => 'Replaced by a newer mode or configuration command for the same device.',
             'expired' => 'The device did not pick the command up in time.',
@@ -261,14 +263,35 @@ final class ProtectionFormat
     }
 
     /**
+     * Operator-facing notice when the engine did not schedule a requested restart (result.restart.scheduled === false), or null.
+     *
+     * @param  array<string,mixed>|null  $summary  a command's result_summary
+     */
+    public static function restartNotice(?array $summary): ?string
+    {
+        $restart = $summary['restart'] ?? null;
+        if (! is_array($restart) || ($restart['scheduled'] ?? null) !== false || ($restart['requested'] ?? 'none') === 'none') {
+            return null;
+        }
+        $reason = (string) ($restart['deferred_reason'] ?? '');
+        $why = $reason === 'restart_loop_guard' ? 'restart-loop guard' : ($reason !== '' ? str_replace('_', ' ', $reason) : 'the engine declined');
+
+        return 'Restart not scheduled: '.$why.'. The change applies at the next restart; use Power, Restart to restart the device now.';
+    }
+
+    /**
      * Plain-language text for the `details.reason` an engine attaches to an invalid_request / provider_unavailable refusal.
      */
     public static function reasonHint(?string $reason): ?string
     {
         return [
-            'system_volume_not_supported' => 'The native driver protects secondary volumes only, never the system volume (C:).',
+            'system_volume_not_supported' => 'This driver build protects secondary volumes only, never the system volume (C:). Update the driver, or use the UWF provider for C:.',
+            'system_volume_not_ready' => 'The system volume is not ready to be frozen in this session: paging file, hibernation, Fast Startup, System Restore, a dedicated dump file or scheduled defragmentation is still in effect. Restart the PC thawed so the engine can apply its changes, then freeze again.',
+            'layout_moved' => 'The pass-through layout of the volume no longer matches the disk. Thaw the volume and let the engine rebuild the layout before freezing again.',
+            'persistent_space_requires_thawed' => 'Creating or deleting a persistent space changes the volume layout, so it needs the host volume thawed. Thaw the device, change the spaces, then freeze again.',
+            'driver_lacks_capability' => 'The installed driver does not have a capability this configuration needs (system volume or disk overlay). Update the driver or choose a different setup.',
             'paging_or_dump_on_volume' => 'The volume holds the paging file or a crash dump file, so the driver refuses to protect it. Move them to an unprotected volume.',
-            'overlay_type_not_supported' => 'The native driver supports a RAM overlay only; disk overlays need the UWF provider.',
+            'overlay_type_not_supported' => 'This driver build supports a RAM overlay only (older protocol); update the driver to use a disk overlay.',
         ][(string) $reason] ?? null;
     }
 

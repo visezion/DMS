@@ -205,9 +205,9 @@ Symptom: domain logons fail or the secure channel is broken after one or more re
 Sources: https://learn.microsoft.com/en-us/troubleshoot/windows-server/windows-security/disable-machine-account-password ,
 https://learn.microsoft.com/en-us/windows/client-management/mdm/unifiedwritefilter-csp
 
-### R11 Native provider (design stage, cannot be executed today)
+### R11 Native provider (driver protocol 3 written, never run: these steps are unproven)
 
-The protecting driver does not exist yet; the Phase 4 pass-through prototype has its own VM removal steps (`freeze/driver/BUILD.md` section 7). This is the intended offline removal when Windows will not start, to be proved in the lab. Microsoft's own
+The protecting driver (`DmsFreezeFlt`, protocol 3) exists but has never run on a real Windows volume stack; when the **system volume** is frozen it is a boot-start filter, so a fault in it can stop Windows from starting. The VM lab steps for the test filter are in `freeze/driver/BUILD.md` section 7. This is the offline removal when Windows will not start, to be proved in the lab (the exact commands are in R11a). Microsoft's own boot-failure guidance for stop code 0x7B is to delete non-Microsoft lower and upper filter entries.
 boot-failure guidance for stop code 0x7B is to delete non-Microsoft lower and upper filter entries under the class key.
 
 1. Have the BitLocker recovery key. Boot the Windows Recovery Environment (Shift+Restart, recovery media, or after two failed starts).
@@ -223,6 +223,52 @@ boot-failure guidance for stop code 0x7B is to delete non-Microsoft lower and up
 8. **Safe Mode:** unless the driver is listed under `SafeBoot\Minimal` it is not loaded in Safe Mode, so the system volume is unprotected there
    and the driver can be removed from a Safe Mode session. This is a design decision still open (OQ-D2 in `DRIVER_DESIGN.md`).
 
+#### R11a Exact commands from the Windows Recovery Environment (remove `DmsFreezeFlt` offline)
+
+The filter is attached by a **device-specific** `UpperFilters` value on the protected volume's device (not by the class key). The engine writes it; the
+lab scripts write it too. Remove the name from every volume that lists it **first**, because a volume whose `UpperFilters` names a service that does not
+start can itself fail to start (`INACCESSIBLE_BOOT_DEVICE`); setting the service to disabled is the second, additional step. In WinRE (command prompt):
+
+```
+:: 1. find the Windows volume (letters in WinRE differ) and unlock it if BitLocker is on
+diskpart
+  list volume
+  exit
+manage-bde -unlock D: -recoverypassword <48-digit recovery key>
+
+:: 2. load the offline SYSTEM hive
+reg load HKLM\OFFLINE D:\Windows\System32\config\SYSTEM
+
+:: 3. which control set is current? (Select\Current = 1 means ControlSet001)
+reg query HKLM\OFFLINE\Select /v Current
+
+:: 4. list every volume device that names the filter
+reg query HKLM\OFFLINE\ControlSet001\Enum\STORAGE\Volume /s /v UpperFilters
+
+:: 5. for each instance that lists DmsFreezeFlt: show it, then write back the list WITHOUT it
+reg query "HKLM\OFFLINE\ControlSet001\Enum\STORAGE\Volume\<instance id>" /v UpperFilters
+reg add "HKLM\OFFLINE\ControlSet001\Enum\STORAGE\Volume\<instance id>" /v UpperFilters /t REG_MULTI_SZ /d "<other filter 1>\0<other filter 2>" /f
+::    when DmsFreezeFlt was the only entry, delete the value instead:
+reg delete "HKLM\OFFLINE\ControlSet001\Enum\STORAGE\Volume\<instance id>" /v UpperFilters /f
+
+:: 6. disable the service (boot start -> disabled)
+reg add HKLM\OFFLINE\ControlSet001\Services\DmsFreezeFlt /v Start /t REG_DWORD /d 4 /f
+
+:: 7. optional, so a later start of the driver does not pick the layout up again
+reg delete HKLM\OFFLINE\ControlSet001\Services\DmsFreezeFlt\Parameters\Layout /f
+
+:: 8. unload and restart
+reg unload HKLM\OFFLINE
+wpeutil reboot
+```
+
+Notes: the `<instance id>` is the key name under `Enum\STORAGE\Volume` (for example `{GUID}#0000000000100000`); `reg add ... /d "a\0b"` separates the multi-string
+entries with `\0`. If the machine also has a `CurrentControlSet` other than 1, repeat for it (`reg query HKLM\OFFLINE` lists `ControlSet00N`). A system volume that
+was frozen in its last session comes up with everything written in that session gone (that is the product working, not damage); the control block
+(`C:\DMSFreeze\control.bin`) still says "frozen" and nothing re-freezes the volume while the filter is gone. When Windows is back, let the engine
+(or `scripts\Remove-TestFilter.ps1` in a lab VM) remove the package properly; do not re-enable `Start` by hand. From Safe Mode (the filter never attaches there) the same
+values can be edited with `regedit` or `reg add` against the live `HKLM\SYSTEM\CurrentControlSet`, and `sc config DmsFreezeFlt start= disabled` works there too.
+**Last resort:** the snapshot (VM) or `DISM /Image:D:\ /Remove-Driver /Driver:<oemNN.inf>` (R11 step 7).
 Sources: https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/windows-recovery-environment--windows-re--technical-reference ,
 https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/manage-bde-unlock ,
 https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/reg-load ,

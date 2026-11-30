@@ -354,7 +354,7 @@ class ProtectionNoticesAndRefusalsTest extends TestCase
         // Once the engine stops reporting it, the device is protected again.
         $this->postCheckin($device, $this->protectionReport(['state_revision' => 44, 'errors' => []]))->assertOk();
         $this->assertSame('protected', DeviceProtectionState::query()->where('device_id', $device->id)->value('display_status'));
-        $this->assertSame(['state_not_durable', 'driver_filter_without_driver'], \App\Services\Protection\ProtectionStatus::REPORT_ONLY_ERROR_CODES);
+        $this->assertSame(['state_not_durable', 'driver_filter_without_driver', 'layout_moved', 'state_space_unavailable'], \App\Services\Protection\ProtectionStatus::REPORT_ONLY_ERROR_CODES);
     }
 
     public function test_state_not_durable_is_not_a_code_an_operation_may_return(): void

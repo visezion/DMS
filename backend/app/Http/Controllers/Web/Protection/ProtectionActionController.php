@@ -121,6 +121,9 @@ class ProtectionActionController extends ProtectionWebController
                 ? ProtectionEngineRelease::query()->where('status', '!=', ProtectionEngineRelease::STATUS_RETIRED)->orderByDesc('created_at')->limit(50)->get(['id', 'version', 'channel', 'platform', 'status'])
                 : collect(),
             'packageOptions' => $op->key === 'maintenance_now' ? $this->packageOptions() : [],
+            'nativeAdvice' => in_array($op->key, ['configure_volume', 'configure_persistent'], true)
+                ? \App\Support\Protection\NativeTargetAdvisor::assess(array_values(array_map('strval', (array) $payload['device_ids'])))
+                : null,
             'policyVersion' => $op->key === 'configure_policy' ? $this->policyVersionInfo((string) ($values['policy_version_id'] ?? ''), $policies) : null,
         ]);
     }

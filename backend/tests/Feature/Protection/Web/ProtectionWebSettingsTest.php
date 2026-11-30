@@ -200,6 +200,6 @@ class ProtectionWebSettingsTest extends TestCase
             ->assertSee('php artisan migrate')
             ->assertSee('php artisan schedule:run')
             ->assertSee('every minute')
-            ->assertSee('The native kernel driver (Phase 5) is test-signed and lab only');
+            ->assertSee('The native kernel driver is test-signed and lab only');
     }
 }

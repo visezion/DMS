@@ -74,6 +74,9 @@ public sealed partial class FreezeEngine
             // First thing at every start: a volume filter entry without its driver would keep a volume from starting at the next boot.
             await HealProvidersAsync(cancellationToken).ConfigureAwait(false);
 
+            // Then the providers' own start: the native provider verifies its persistent area against the layout and attaches the persistent spaces.
+            await StartProvidersAsync(cancellationToken).ConfigureAwait(false);
+
             BootInfo boot = _deps.SystemInfo.GetBootInfo();
             newBoot = IsNewBoot(working.LastBoot, boot);
             if (newBoot)
@@ -94,8 +97,17 @@ public sealed partial class FreezeEngine
             if (newBoot && working.RequestedMode == RequestedMode.ThawedRestarts && working.ThawRestartsRemaining is { } remaining)
             {
                 decremented = true;
-                int left = Math.Max(0, remaining - 1);
-                Emit("thaw_restarts_decremented", EventSeverity.Info, new Dictionary<string, object?> { ["remaining"] = left });
+
+                // A volume with a layout is counted by the DRIVER (it commits N - 1 to the control block at every boot): the engine adopts that number
+                // and never counts those boots itself, so a boot is never counted twice. Volumes without a layout are counted here, as before.
+                DriverCountdown? driver = await ReadDriverCountdownAsync(working, cancellationToken).ConfigureAwait(false);
+                int left = driver?.Remaining ?? Math.Max(0, remaining - 1);
+                bool alreadyFrozen = driver is { Frozen: true };
+                Emit("thaw_restarts_decremented", EventSeverity.Info, new Dictionary<string, object?>
+                {
+                    ["remaining"] = left,
+                    ["counted_by"] = driver is null ? "engine" : "driver",
+                });
                 if (left == 0)
                 {
                     // Boots 1..N after the command were thawed; this one (boot N+1 is next) re-freezes.
@@ -107,7 +119,10 @@ public sealed partial class FreezeEngine
                         ["mode"] = "frozen",
                         ["note"] = "the next restart will be protected",
                     });
-                    await TryApplyRequestedModeAsync(working, "thaw restarts exhausted", cancellationToken).ConfigureAwait(false);
+                    if (!alreadyFrozen)
+                    {
+                        await TryApplyRequestedModeAsync(working, "thaw restarts exhausted", cancellationToken).ConfigureAwait(false);
+                    }
                 }
                 else
                 {
@@ -134,6 +149,67 @@ public sealed partial class FreezeEngine
             MaintenanceDeadlineEnforced = deadline,
             DriftCorrected = drift,
         };
+    }
+
+    /// <summary>What the driver's control block says about a thaw-N countdown: <c>Frozen</c> (it reached zero and the next boot is frozen) or the restarts left.</summary>
+    private sealed record DriverCountdown(bool Frozen, int? Remaining);
+
+    /// <summary>
+    /// The countdown of the volumes that have a control block (the native provider reports <c>next_mode</c> and <c>thaw_restarts_remaining</c> for them).
+    /// <c>null</c> when no configured volume has one, or the answer is not conclusive (the engine then counts itself).
+    /// </summary>
+    private async Task<DriverCountdown?> ReadDriverCountdownAsync(EngineState working, CancellationToken cancellationToken)
+    {
+        try
+        {
+            ProtectionConfiguration configuration = working.Configuration ?? await DefaultConfigurationAsync(cancellationToken).ConfigureAwait(false);
+            ProviderSelection selection = await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
+            if (selection.Active is null)
+            {
+                return null;
+            }
+
+            IReadOnlyList<VolumeConfig> volumes = EffectiveVolumes(configuration).Where(v => v.Protect).ToList();
+            ProviderState state = await ReadFreshAsync(selection.Active, VolumesToRead(configuration).Concat(volumes.Select(v => v.Volume)).Distinct().ToList(), cancellationToken).ConfigureAwait(false);
+            if (state.Outcome == ProbeOutcome.Failed)
+            {
+                return null;
+            }
+
+            var details = volumes.Select(v => state.FindVolume(v.Volume)?.Driver).Where(d => d?.NextMode is not null).Select(d => d!).ToList();
+            if (details.Count == 0)
+            {
+                return null;
+            }
+
+            if (details.All(d => d.NextMode == "frozen"))
+            {
+                return new DriverCountdown(true, 0);
+            }
+
+            var counting = details.Where(d => d.NextMode == "thawed_restarts" && d.ThawRestartsRemaining is >= 1).ToList();
+            return counting.Count > 0 ? new DriverCountdown(false, counting.Min(d => d.ThawRestartsRemaining!.Value)) : null;
+        }
+        catch (FreezeException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Gives every provider its start hook (the native provider: layout verification, persistent spaces). Never throws.</summary>
+    private async Task StartProvidersAsync(CancellationToken cancellationToken)
+    {
+        foreach (IProtectionProvider provider in _deps.Providers)
+        {
+            try
+            {
+                await provider.OnEngineStartAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Emit("provider_error", EventSeverity.Warning, new Dictionary<string, object?> { ["message"] = $"{provider.Id} start failed: {ex.Message}" });
+            }
+        }
     }
 
     /// <summary>Takes the mutation lock, runs <paramref name="body"/> on a clone of the state and commits it when the body returns true.</summary>

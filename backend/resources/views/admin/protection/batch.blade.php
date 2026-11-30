@@ -75,6 +75,7 @@
                                 @if ($command['error_code'])<p><span class="pr-mono">{{ $command['error_code'] }}</span> {{ ProtectionFormat::errorHint($command['error_code']) }}</p>@endif
                                 @if (data_get($command['result_summary'], 'reason'))<p><span class="pr-mono">{{ data_get($command['result_summary'], 'reason') }}</span> {{ ProtectionFormat::reasonHint(data_get($command['result_summary'], 'reason')) }}</p>@endif
                                 @if ($message)<p class="text-slate-500">{{ $message }}</p>@endif
+                                @include('admin.protection.partials.restart-notice', ['summary' => $command['result_summary']])
                             </td>
                             <td><x-protection.time :value="$command['created_at']" /></td>
                             <td>

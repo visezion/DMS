@@ -44,7 +44,7 @@ public sealed partial class FreezeEngine
 
             IProtectionProvider provider = ProviderForRequest(selection, wouldProtect: request.Mode == RequestedMode.Frozen);
 
-            ProviderState verified = await ApplyModeAsync(provider, request.Mode, configuration, working, ensureExclusions: true, cancellationToken)
+            ProviderState verified = await ApplyModeAsync(provider, request.Mode, configuration, working, ensureExclusions: true, cancellationToken, request.Restarts)
                 .ConfigureAwait(false);
 
             RequestedMode? previous = working.RequestedMode;
@@ -183,6 +183,41 @@ public sealed partial class FreezeEngine
                 }
             }
 
+            // Persistent spaces (native): the complete list; a space that is not in it is deleted. Only possible while the host volume is thawed.
+            var spaceHosts = configuration.Volumes.Where(v => v.Protect).Select(v => v.Volume.ToUpperInvariant()).ToList();
+            if (configuration.PersistentSpaces.Count > 0 && !provider.SupportsPersistentSpaces)
+            {
+                throw new FreezeException(ErrorCodes.ProviderUnavailable,
+                    $"Persistent spaces are not supported by the {provider.Id} provider (they need the native driver with the pass_through_ranges capability).",
+                    new Dictionary<string, object?> { ["reason"] = "persistent_spaces_not_supported", ["provider"] = provider.Id });
+            }
+
+            if (provider.SupportsPersistentSpaces && (configuration.PersistentSpaces.Count > 0 || working.Configuration?.PersistentSpaces.Count > 0))
+            {
+                ProviderOpResult spaces = await provider.ConfigurePersistentSpacesAsync(
+                    new PersistentSpacesRequest(
+                        configuration.PersistentSpaces.Select(s => new PersistentSpaceRequest(s.Id, s.Label, s.SizeMb, s.DriveLetter, s.Hidden, s.HostVolume)).ToList(),
+                        spaceHosts),
+                    cancellationToken).ConfigureAwait(false);
+                if (!spaces.Success)
+                {
+                    throw ProviderFailure(spaces);
+                }
+
+                applied.Add($"persistent spaces ({configuration.PersistentSpaces.Count})");
+            }
+
+            foreach (VolumeConfig release in configuration.Volumes.Where(v => !v.Protect && v.RemoveLayout))
+            {
+                ProviderOpResult released = await provider.ReleaseVolumeAsync(release.Volume, cancellationToken).ConfigureAwait(false);
+                if (!released.Success)
+                {
+                    throw ProviderFailure(released);
+                }
+
+                applied.Add($"native protection of {release.Volume} removed (files are deleted at the next start)");
+            }
+
             // What the provider will be asked about the overlay is decided BEFORE anything is changed: a refusal (type or size that
             // cannot change while the write filter is on) must leave fast startup, exclusions and servicing as they were.
             OverlayPlan? overlayPlan = configuration.Overlay is { } requestedOverlay
@@ -301,7 +336,7 @@ public sealed partial class FreezeEngine
                 throw new FreezeException(ErrorCodes.InvalidRequest, $"volume {drive} is listed twice.");
             }
 
-            configuration.Volumes.Add(new VolumeConfig { Volume = drive, Protect = volume.Protect });
+            configuration.Volumes.Add(new VolumeConfig { Volume = drive, Protect = volume.Protect, RemoveLayout = volume.RemoveLayout && !volume.Protect });
         }
 
         if (input.Overlay is { } overlay)
@@ -328,11 +363,7 @@ public sealed partial class FreezeEngine
             }
         }
 
-        if (input.PersistentSpaces is { Count: > 0 })
-        {
-            throw new FreezeException(ErrorCodes.ProviderUnavailable,
-                "Persistent spaces are not supported in this build (the native provider protects secondary volumes with a RAM overlay only; persistent spaces are not part of Phase 5).");
-        }
+        configuration.PersistentSpaces = ValidatePersistentSpaces(input.PersistentSpaces);
 
         if (configuration.InitialMode is { } initial)
         {
@@ -358,6 +389,72 @@ public sealed partial class FreezeEngine
         }
 
         return configuration;
+    }
+
+    /// <summary>Normalises and validates <c>persistent_spaces</c>: ids, sizes (64 MiB to 1 TiB), letters, at most 8 per host volume, no duplicates.</summary>
+    private static List<PersistentSpaceConfig> ValidatePersistentSpaces(List<PersistentSpaceConfig>? input)
+    {
+        var result = new List<PersistentSpaceConfig>();
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var letters = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (PersistentSpaceConfig space in input ?? new List<PersistentSpaceConfig>())
+        {
+            string id = (space.Id ?? string.Empty).Trim();
+            if (!Providers.Native.PersistentAreaPaths.IsValidSpaceId(id))
+            {
+                throw new FreezeException(ErrorCodes.InvalidRequest,
+                    $"persistent_spaces: '{space.Id}' is not a valid id (1 to 32 letters, digits, dash or underscore; 'state' is reserved).");
+            }
+
+            if (!ids.Add(id))
+            {
+                throw new FreezeException(ErrorCodes.InvalidRequest, $"persistent_spaces: id '{id}' is listed twice.");
+            }
+
+            if (space.SizeMb < Providers.Native.PersistentAreaPaths.MinSpaceMb || space.SizeMb > Providers.Native.PersistentAreaPaths.MaxSpaceMb)
+            {
+                throw new FreezeException(ErrorCodes.InvalidRequest,
+                    $"persistent_spaces: size_mb of '{id}' must be between {Providers.Native.PersistentAreaPaths.MinSpaceMb} and {Providers.Native.PersistentAreaPaths.MaxSpaceMb} (1 TiB).");
+            }
+
+            string? letter = null;
+            if (!string.IsNullOrWhiteSpace(space.DriveLetter))
+            {
+                letter = NormalizeVolume(space.DriveLetter) ?? throw new FreezeException(ErrorCodes.InvalidRequest, $"persistent_spaces: '{space.DriveLetter}' is not a drive letter such as P:.");
+                if (!letters.Add(letter))
+                {
+                    throw new FreezeException(ErrorCodes.InvalidRequest, $"persistent_spaces: drive letter {letter} is used twice.");
+                }
+            }
+
+            string? host = null;
+            if (!string.IsNullOrWhiteSpace(space.HostVolume))
+            {
+                host = NormalizeVolume(space.HostVolume) ?? throw new FreezeException(ErrorCodes.InvalidRequest, $"persistent_spaces: host_volume '{space.HostVolume}' is not a drive letter.");
+            }
+
+            if (space.Label is { Length: > 32 })
+            {
+                throw new FreezeException(ErrorCodes.InvalidRequest, $"persistent_spaces: the label of '{id}' is too long (32 characters at most).");
+            }
+
+            result.Add(new PersistentSpaceConfig
+            {
+                Id = id,
+                Label = string.IsNullOrWhiteSpace(space.Label) ? null : space.Label.Trim(),
+                SizeMb = space.SizeMb,
+                DriveLetter = letter,
+                Hidden = space.Hidden || letter is null,
+                HostVolume = host,
+            });
+        }
+
+        if (result.GroupBy(s => s.HostVolume ?? string.Empty, StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > Providers.Native.PersistentAreaPaths.MaxSpacesPerVolume))
+        {
+            throw new FreezeException(ErrorCodes.InvalidRequest, $"persistent_spaces: at most {Providers.Native.PersistentAreaPaths.MaxSpacesPerVolume} spaces per volume.");
+        }
+
+        return result;
     }
 
     private static OverlayConfig ValidateOverlay(OverlayConfig overlay)
@@ -707,7 +804,8 @@ public sealed partial class FreezeEngine
         ProtectionConfiguration configuration,
         EngineState working,
         bool ensureExclusions,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? thawRestarts = null)
     {
         bool frozen = mode == RequestedMode.Frozen;
         IReadOnlyList<VolumeConfig> volumes = EffectiveVolumes(configuration);
@@ -722,7 +820,10 @@ public sealed partial class FreezeEngine
         }
 
         Dictionary<string, bool> protection = volumes.ToDictionary(v => v.Volume, v => frozen && v.Protect, StringComparer.OrdinalIgnoreCase);
-        ProviderOpResult result = await provider.ConfigureNextSessionAsync(new NextSessionRequest(frozen, protection), cancellationToken).ConfigureAwait(false);
+        // The mode and the restart count travel with the request: the native provider writes them into the control block of each volume.
+        int? restarts = mode == RequestedMode.ThawedRestarts ? thawRestarts ?? working.ThawRestartsRemaining : null;
+        ProviderOpResult result = await provider.ConfigureNextSessionAsync(
+            new NextSessionRequest(frozen, protection) { Mode = mode, ThawRestarts = restarts }, cancellationToken).ConfigureAwait(false);
         if (!result.Success)
         {
             throw ProviderFailure(result);
@@ -889,7 +990,19 @@ public sealed partial class FreezeEngine
         }
 
         var protectedDrives = configuration.Volumes.Where(v => v.Protect).Select(v => v.Volume.ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var onProtected = plan.Files.Where(f => protectedDrives.Contains(f.Path[..2])).ToList();
+
+        // The engine's own directories on a volume the provider protects are kept durable by the provider itself (the native state space), and a
+        // preset entry on such a volume is volatile but not a reason to refuse: the preset is a default, not something the operator asked for.
+        // Anything the operator listed explicitly is still refused.
+        var onProtected = plan.Files
+            .Where(f => protectedDrives.Contains(f.Path[..2]))
+            .Where(f => !(f.EngineRequired && provider.CanPersistEngineData(f.Path)))
+            .Where(f => !f.Source.StartsWith("preset:", StringComparison.Ordinal))
+            .ToList();
+        var volatilePresets = plan.Files
+            .Where(f => protectedDrives.Contains(f.Path[..2]) && f.Source.StartsWith("preset:", StringComparison.Ordinal))
+            .Select(f => f.Path)
+            .ToList();
         if (onProtected.Count > 0)
         {
             throw new FreezeException(ErrorCodes.InvalidRequest,
@@ -904,6 +1017,11 @@ public sealed partial class FreezeEngine
         }
 
         var warnings = new List<string>(plan.Skipped);
+        if (volatilePresets.Count > 0)
+        {
+            warnings.Add($"the {provider.Id} provider has no exclusions: these preset directories are on a protected volume and do not survive a restart: {string.Join("; ", volatilePresets)}");
+        }
+
         if (plan.Files.Count + plan.Registry.Count > 0)
         {
             warnings.Add($"the {provider.Id} provider has no exclusions: {plan.Files.Count} file and {plan.Registry.Count} registry exclusion(s) are on volumes that are not protected "

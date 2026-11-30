@@ -283,6 +283,9 @@ class ProtectionReportNormalizer
                         'size_mb' => $this->float($space['size_mb'] ?? null),
                         'hidden' => $this->bool($space['hidden'] ?? null),
                         'status' => $status !== null ? strtolower($status) : null,
+                        // Phase 6: the volume that hosts the space and whether it is the engine's own state space.
+                        'host_volume' => $this->hostVolume($space['host_volume'] ?? null),
+                        'kind' => $this->spaceKind($space['kind'] ?? null),
                     ];
                 }
                 $fields['persistent_spaces'] = $spaces;
@@ -435,6 +438,28 @@ class ProtectionReportNormalizer
             $out['last_error'] = $this->string($volume['last_error'], 64);
         }
 
+        // Phase 6 (protocol 3): all optional; unknown enum values degrade to null, never to a protected-looking value.
+        foreach (['is_system', 'overlay_encrypted', 'layout_valid'] as $key) {
+            if (array_key_exists($key, $volume)) {
+                $out[$key] = $this->bool($volume[$key]);
+            }
+        }
+        foreach (['overlay_type' => ProtectionStatus::OVERLAY_TYPES, 'session_mode' => ProtectionStatus::SESSION_MODES, 'next_mode' => ProtectionStatus::SESSION_MODES, 'control_status' => ProtectionStatus::CONTROL_STATUSES] as $key => $allowed) {
+            if (array_key_exists($key, $volume)) {
+                $value = $this->string($volume[$key], 32);
+                $value = $value !== null ? strtolower($value) : null;
+                $out[$key] = $value !== null && in_array($value, $allowed, true) ? $value : null;
+            }
+        }
+        if (array_key_exists('thaw_restarts_remaining', $volume)) {
+            $count = $this->int($volume['thaw_restarts_remaining']);
+            $out['thaw_restarts_remaining'] = $count !== null && $count >= 0 ? $count : null;
+        }
+        if (array_key_exists('pass_through_mb', $volume)) {
+            $number = $this->float($volume['pass_through_mb']);
+            $out['pass_through_mb'] = $number !== null && $number >= 0 ? $number : null;
+        }
+
         return $out;
     }
 
@@ -473,6 +498,34 @@ class ProtectionReportNormalizer
         foreach (['capabilities', 'overlay_types'] as $key) {
             if (array_key_exists($key, $details)) {
                 $details[$key] = $this->stringList($details[$key], 16, 64);
+            }
+        }
+        if (array_key_exists('boot_start', $details)) {
+            $details['boot_start'] = $this->bool($details['boot_start']);
+        }
+        if (array_key_exists('system_volume_readiness', $details)) {
+            $readiness = $this->isObject($details['system_volume_readiness']) ? $details['system_volume_readiness'] : null;
+            if ($readiness !== null) {
+                $typed = [];
+                foreach (ProtectionStatus::READINESS_KEYS as $key) {
+                    $typed[$key] = $this->bool($readiness[$key] ?? null);
+                }
+                $readiness = $typed;
+            }
+            $details['system_volume_readiness'] = $readiness;
+        }
+        if (array_key_exists('state_space', $details)) {
+            $space = $this->isObject($details['state_space']) ? $details['state_space'] : null;
+            if ($space === null) {
+                $details['state_space'] = null;
+            } else {
+                $status = $this->string($space['status'] ?? null, 16);
+                $status = $status !== null ? strtolower($status) : null;
+                $size = $this->float($space['size_mb'] ?? null);
+                $details['state_space'] = [
+                    'status' => $status !== null && in_array($status, ProtectionStatus::SPACE_STATUSES, true) ? $status : null,
+                    'size_mb' => $size !== null && $size >= 0 ? $size : null,
+                ];
             }
         }
 
@@ -580,6 +633,21 @@ class ProtectionReportNormalizer
         }
 
         return mb_substr($value, 0, $max);
+    }
+
+    private function hostVolume(mixed $value): ?string
+    {
+        $string = $this->string($value, 8);
+
+        return $string !== null && preg_match('/^[A-Za-z]:?$/', $string) === 1 ? strtoupper($string[0]).':' : null;
+    }
+
+    private function spaceKind(mixed $value): ?string
+    {
+        $string = $this->string($value, 16);
+        $string = $string !== null ? strtolower($string) : null;
+
+        return in_array($string, ['user', 'state'], true) ? $string : null;
     }
 
     private function bool(mixed $value): ?bool

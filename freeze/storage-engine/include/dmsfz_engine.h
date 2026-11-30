@@ -95,6 +95,13 @@ dmsfz_status dmsfz_overlay_ram_create(const dmsfz_platform *platform,
                                       dmsfz_overlay_backend *out_backend);
 
 /*
+ * Commits every chunk of a RAM backend now, so that no later write can fail for lack of memory or has to allocate (used for the system
+ * volume, whose write path must not depend on the memory manager).  OK, INSUFFICIENT_RESOURCES (chunks allocated so far stay owned by
+ * the backend; destroy it) or INVALID_PARAMETER (not a RAM backend).  Idempotent.
+ */
+dmsfz_status dmsfz_overlay_ram_preallocate(dmsfz_overlay_backend *backend);
+
+/*
  * Disk backend: slot store over a file-like medium.
  *
  *   offset 0                : 128-byte header (+ zero padding to 4096)

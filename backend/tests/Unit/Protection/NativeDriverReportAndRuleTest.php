@@ -174,14 +174,12 @@ class NativeDriverReportAndRuleTest extends TestCase
         $this->assertSame([['volume' => 'D:', 'protect' => true]], $result['config']['volumes']);
     }
 
-    public function test_native_refuses_the_system_volume_with_a_clear_message(): void
+    public function test_native_allows_the_system_volume_because_the_engine_checks_the_capability(): void
     {
         $result = (new WorkstationProtectionRuleValidator())->validate($this->nativeRule(['volumes' => [['volume' => 'C:', 'protect' => true]]]));
 
-        $this->assertFalse($result['valid']);
-        $this->assertSame('system_volume_not_supported', $result['errors'][0]['code']);
-        $this->assertSame('volumes.0.volume', $result['errors'][0]['path']);
-        $this->assertStringContainsString('system volume C:', $result['errors'][0]['message']);
+        $this->assertTrue($result['valid']);
+        $this->assertSame([['volume' => 'C:', 'protect' => true]], $result['config']['volumes']);
     }
 
     public function test_native_allows_listing_c_only_to_leave_it_unprotected(): void
@@ -191,13 +189,12 @@ class NativeDriverReportAndRuleTest extends TestCase
         $this->assertTrue($result['valid']);
     }
 
-    public function test_native_refuses_a_disk_overlay_exclusions_presets_and_persistent_spaces(): void
+    public function test_native_allows_a_disk_overlay_and_refuses_exclusions_and_presets(): void
     {
-        $this->assertSame(['overlay_type_not_supported'], $this->codes($this->nativeRule(['overlay' => ['type' => 'disk', 'max_size_mb' => 1024]])));
+        $this->assertSame([], $this->codes($this->nativeRule(['overlay' => ['type' => 'disk', 'max_size_mb' => 1024]])));
         $this->assertSame(['not_supported_by_provider'], $this->codes($this->nativeRule(['file_exclusions' => ['D:\\Cache']])));
         $this->assertSame(['not_supported_by_provider'], $this->codes($this->nativeRule(['registry_exclusions' => ['HKLM\\SOFTWARE\\Acme']])));
         $this->assertSame(['not_supported_by_provider'], $this->codes($this->nativeRule(['exclusion_presets' => ['dms_agent_state']])));
-        $this->assertSame(['not_supported_by_provider'], $this->codes($this->nativeRule(['persistent_spaces' => [['label' => 'Data', 'size_mb' => 1024]]])));
         // Empty lists say "none" and stay valid.
         $this->assertSame([], $this->codes($this->nativeRule(['file_exclusions' => [], 'persistent_spaces' => []])));
     }

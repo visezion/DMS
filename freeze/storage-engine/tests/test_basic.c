@@ -699,8 +699,73 @@ static void engine_config_validation(void)
     TF_CHECK(tp_env_check_clean(&c.env, "engine_config_validation") == 0);
 }
 
+/* ---- RAM overlay preallocation (system volume write path) -------------------- */
+
+static void ram_preallocate(void)
+{
+    tp_env env;
+    dmsfz_ram_overlay_config rc;
+    dmsfz_overlay_backend be;
+    dmsfz_overlay_backend fake;
+    uint8_t pattern[512];
+    uint8_t back[512];
+    LONG64 before;
+    LONG64 k;
+    uint64_t off;
+
+    memset(&rc, 0, sizeof(rc));
+    memset(pattern, 0xA5, sizeof(pattern));
+
+    /* Success: every chunk exists, later writes never allocate, data round-trips, destroy frees all. */
+    tp_env_init(&env, 1, 0);
+    rc.capacity_bytes = 256u * 4096u;
+    rc.chunk_bytes = 4096;
+    TF_OK(dmsfz_overlay_ram_create(&env.plat, &rc, &be));
+    TF_EQ_U64(be.memory_bytes(be.context), 256u * sizeof(void *));
+    TF_OK(dmsfz_overlay_ram_preallocate(&be));
+    TF_EQ_U64(be.memory_bytes(be.context), 256u * sizeof(void *) + 256u * 4096u);
+    before = tp_env_attempts(&env);
+    for (off = 0; off < rc.capacity_bytes; off += 4096u * 7u) {
+        TF_OK(be.write(be.context, off, pattern, sizeof(pattern)));
+        memset(back, 0, sizeof(back));
+        TF_OK(be.read(be.context, off, back, sizeof(back)));
+        TF_CHECK(memcmp(back, pattern, sizeof(back)) == 0);
+    }
+    TF_EQ_U64((uint64_t)tp_env_attempts(&env), (uint64_t)before);
+    /* Idempotent. */
+    TF_OK(dmsfz_overlay_ram_preallocate(&be));
+    TF_EQ_U64(be.memory_bytes(be.context), 256u * sizeof(void *) + 256u * 4096u);
+    be.destroy(be.context);
+    TF_CHECK(tp_env_check_clean(&env, "ram_preallocate/ok") == 0);
+
+    /* Allocation failure part way: reported, nothing leaks after destroy. */
+    for (k = 1; k <= 4; k++) {
+        tp_env_init(&env, 1, 0);
+        TF_OK(dmsfz_overlay_ram_create(&env.plat, &rc, &be));
+        env.fail_at = tp_env_attempts(&env) + 1 + (k * 50);
+        TF_STATUS(DMSFZ_STATUS_INSUFFICIENT_RESOURCES, dmsfz_overlay_ram_preallocate(&be));
+        tp_env_clear_faults(&env);
+        TF_CHECK(be.memory_bytes(be.context) > 256u * sizeof(void *));
+        TF_CHECK(be.memory_bytes(be.context) < 256u * sizeof(void *) + 256u * 4096u);
+        /* A retry completes the job. */
+        TF_OK(dmsfz_overlay_ram_preallocate(&be));
+        TF_EQ_U64(be.memory_bytes(be.context), 256u * sizeof(void *) + 256u * 4096u);
+        be.destroy(be.context);
+        TF_CHECK(tp_env_check_clean(&env, "ram_preallocate/fail") == 0);
+    }
+
+    /* Not a RAM backend, or no backend at all. */
+    memset(&fake, 0, sizeof(fake));
+    TF_STATUS(DMSFZ_STATUS_INVALID_PARAMETER, dmsfz_overlay_ram_preallocate(NULL));
+    TF_STATUS(DMSFZ_STATUS_INVALID_PARAMETER, dmsfz_overlay_ram_preallocate(&fake));
+    fake.context = &env;
+    fake.read = NULL;
+    TF_STATUS(DMSFZ_STATUS_INVALID_PARAMETER, dmsfz_overlay_ram_preallocate(&fake));
+}
+
 void register_basic_tests(void)
 {
+    TF_REGISTER(ram_preallocate);
     TF_REGISTER(crc32c_vectors);
     TF_REGISTER(sha256_selfcheck);
     TF_REGISTER(status_strings);

@@ -51,8 +51,9 @@ public sealed record NativeDriverReply<T>(NativeControlDevice Device, T? Value, 
 }
 
 /// <summary>
-/// The engine's connection to the driver's control device (<c>\\.\DmsFreezeFlt</c>) and to the driver's service state. Both IOCTLs are
-/// read only. Implementations never throw for expected failures; "device absent" and "access denied" are distinct results.
+/// The engine's connection to the driver's control device (<c>\\.\DmsFreezeFlt</c>) and to the driver's service state. The two queries
+/// are read only; <see cref="INativeDriverClient.SetNextStateAsync"/> writes one volume's control block. Implementations never throw for
+/// expected failures; "device absent" and "access denied" are distinct results.
 /// </summary>
 public interface INativeDriverClient
 {
@@ -61,6 +62,12 @@ public interface INativeDriverClient
 
     /// <summary>IOCTL_DMSFZ_GET_VOLUMES.</summary>
     Task<NativeDriverReply<IReadOnlyList<NativeVolumeStatus>>> GetVolumesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// IOCTL_DMSFZ_SET_NEXT_STATE (protocol 3): commits the next boot's mode in the control block of one filtered volume and returns that volume's
+    /// status read back after the commit. The only call of this interface that changes anything; the control device is opened for write for it.
+    /// </summary>
+    Task<NativeDriverReply<NativeVolumeStatus>> SetNextStateAsync(NativeNextState request, CancellationToken cancellationToken);
 
     /// <summary>The service control manager's view of the driver (read only).</summary>
     NativeServiceState QueryServiceState();
@@ -79,6 +86,9 @@ public sealed class UnavailableNativeDriverClient : INativeDriverClient
 
     public Task<NativeDriverReply<IReadOnlyList<NativeVolumeStatus>>> GetVolumesAsync(CancellationToken cancellationToken) =>
         Task.FromResult(NativeDriverReply<IReadOnlyList<NativeVolumeStatus>>.Failed(NativeControlDevice.Error, Why));
+
+    public Task<NativeDriverReply<NativeVolumeStatus>> SetNextStateAsync(NativeNextState request, CancellationToken cancellationToken) =>
+        Task.FromResult(NativeDriverReply<NativeVolumeStatus>.Failed(NativeControlDevice.Error, Why));
 
     public NativeServiceState QueryServiceState() => NativeServiceState.Unknown;
 
@@ -111,7 +121,8 @@ public sealed class WindowsNativeDriverClient : INativeDriverClient
 
     public Task<NativeDriverReply<IReadOnlyList<NativeVolumeStatus>>> GetVolumesAsync(CancellationToken cancellationToken)
     {
-        NativeDriverReply<byte[]> raw = Call(NativeDriverProtocol.IoctlGetVolumes, NativeDriverProtocol.VolumeListSize);
+        // The buffer is the protocol 3 size; a protocol 2 driver answers with its shorter list (StructSize tells which).
+        NativeDriverReply<byte[]> raw = Call(NativeDriverProtocol.IoctlGetVolumes, NativeDriverProtocol.VolumeListSize, null, NativeDriverProtocol.VolumeListSizeV2);
         if (raw.Value is null)
         {
             return Task.FromResult(NativeDriverReply<IReadOnlyList<NativeVolumeStatus>>.Failed(raw.Device, raw.Error ?? "failed", raw.Win32Error));
@@ -121,6 +132,30 @@ public sealed class WindowsNativeDriverClient : INativeDriverClient
         return Task.FromResult(list is null
             ? NativeDriverReply<IReadOnlyList<NativeVolumeStatus>>.Failed(NativeControlDevice.Error, "the driver's volume list does not match what this engine expects")
             : NativeDriverReply<IReadOnlyList<NativeVolumeStatus>>.Ok(list));
+    }
+
+    public Task<NativeDriverReply<NativeVolumeStatus>> SetNextStateAsync(NativeNextState request, CancellationToken cancellationToken)
+    {
+        byte[] input;
+        try
+        {
+            input = NativeDriverProtocol.BuildSetNextState(request);
+        }
+        catch (ArgumentException ex)
+        {
+            return Task.FromResult(NativeDriverReply<NativeVolumeStatus>.Failed(NativeControlDevice.Error, ex.Message));
+        }
+
+        NativeDriverReply<byte[]> raw = Call(NativeDriverProtocol.IoctlSetNextState, NativeDriverProtocol.VolumeStatusSize, input, NativeDriverProtocol.VolumeStatusSize, write: true);
+        if (raw.Value is null)
+        {
+            return Task.FromResult(NativeDriverReply<NativeVolumeStatus>.Failed(raw.Device, raw.Error ?? "failed", raw.Win32Error));
+        }
+
+        NativeVolumeStatus? status = NativeDriverProtocol.ParseVolumeStatus(raw.Value);
+        return Task.FromResult(status is null
+            ? NativeDriverReply<NativeVolumeStatus>.Failed(NativeControlDevice.Error, "the driver's answer to SET_NEXT_STATE does not match what this engine expects")
+            : NativeDriverReply<NativeVolumeStatus>.Ok(status));
     }
 
     public NativeServiceInfo QueryServiceInfo()
@@ -229,11 +264,11 @@ public sealed class WindowsNativeDriverClient : INativeDriverClient
         }
     }
 
-    private static NativeDriverReply<byte[]> Call(uint ioctl, int outputSize)
+    private static NativeDriverReply<byte[]> Call(uint ioctl, int outputSize, byte[]? input = null, int? minimumReturned = null, bool write = false)
     {
         using SafeFileHandle handle = NativeDriverMethods.CreateFileW(
-            NativeDriverProtocol.DeviceUserName, NativeDriverMethods.GenericRead, NativeDriverMethods.ShareReadWrite, IntPtr.Zero,
-            NativeDriverMethods.OpenExisting, 0, IntPtr.Zero);
+            NativeDriverProtocol.DeviceUserName, write ? NativeDriverMethods.GenericRead | NativeDriverMethods.GenericWrite : NativeDriverMethods.GenericRead,
+            NativeDriverMethods.ShareReadWrite, IntPtr.Zero, NativeDriverMethods.OpenExisting, 0, IntPtr.Zero);
         if (handle.IsInvalid)
         {
             int code = Marshal.GetLastWin32Error();
@@ -241,14 +276,15 @@ public sealed class WindowsNativeDriverClient : INativeDriverClient
         }
 
         var buffer = new byte[outputSize];
-        if (!NativeDriverMethods.DeviceIoControl(handle, ioctl, IntPtr.Zero, 0, buffer, (uint)buffer.Length, out uint returned, IntPtr.Zero))
+        if (!NativeDriverMethods.DeviceIoControl(handle, ioctl, input, (uint)(input?.Length ?? 0), buffer, (uint)buffer.Length, out uint returned, IntPtr.Zero))
         {
             return Classify(Marshal.GetLastWin32Error(), $"DeviceIoControl 0x{ioctl:X8} failed");
         }
 
-        return returned < outputSize
-            ? NativeDriverReply<byte[]>.Failed(NativeControlDevice.Error, $"DeviceIoControl 0x{ioctl:X8} returned {returned} of {outputSize} bytes")
-            : NativeDriverReply<byte[]>.Ok(buffer);
+        int needed = minimumReturned ?? outputSize;
+        return returned < needed
+            ? NativeDriverReply<byte[]>.Failed(NativeControlDevice.Error, $"DeviceIoControl 0x{ioctl:X8} returned {returned} of {needed} bytes")
+            : NativeDriverReply<byte[]>.Ok(buffer.AsSpan(0, (int)returned).ToArray());
     }
 
     private static NativeDriverReply<byte[]> Classify(int win32, string what)
@@ -268,6 +304,7 @@ public sealed class WindowsNativeDriverClient : INativeDriverClient
 internal static class NativeDriverMethods
 {
     internal const uint GenericRead = 0x80000000;
+    internal const uint GenericWrite = 0x40000000;
     internal const uint ShareReadWrite = 3;
     internal const uint OpenExisting = 3;
     internal const uint ScManagerConnect = 0x1;
@@ -296,7 +333,7 @@ internal static class NativeDriverMethods
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool DeviceIoControl(
-        SafeFileHandle device, uint code, IntPtr inBuffer, uint inSize, byte[] outBuffer, uint outSize, out uint returned, IntPtr overlapped);
+        SafeFileHandle device, uint code, byte[]? inBuffer, uint inSize, byte[] outBuffer, uint outSize, out uint returned, IntPtr overlapped);
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     internal static extern IntPtr OpenSCManagerW(string? machine, string? database, uint access);

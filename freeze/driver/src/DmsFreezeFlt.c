@@ -22,12 +22,37 @@ C_ASSERT(FIELD_OFFSET(DMSFZ_DRIVER_STATUS, AttachFailures) == 16);
 C_ASSERT(FIELD_OFFSET(DMSFZ_DRIVER_STATUS, ReadsPassed) == 24);
 C_ASSERT(FIELD_OFFSET(DMSFZ_DRIVER_STATUS, OtherRequestsPassed) == 40);
 C_ASSERT(FIELD_OFFSET(DMSFZ_DRIVER_STATUS, DriverVersion) == 48);
-C_ASSERT(sizeof(DMSFZ_VOLUME_STATUS) == 464);
+C_ASSERT(sizeof(DMSFZ_VOLUME_STATUS) == 512);
 C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, State) == 400);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, Level) == 404);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, LastError) == 408);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, SectorSize) == 412);
 C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, VolumeBytes) == 416);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, OverlayMaxBytes) == 424);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, OverlayUsedBytes) == 432);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, WritesRedirected) == 440);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, WritesFailed) == 448);
 C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, ReadsServed) == 456);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, OverlayType) == 464);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, Flags) == 468);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, SessionMode) == 472);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, NextMode) == 476);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, ThawRestartsRemaining) == 480);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, ControlStatus) == 484);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, Generation) == 488);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, PassThroughBytes) == 496);
+C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_STATUS, PassThroughWrites) == 504);
 C_ASSERT(FIELD_OFFSET(DMSFZ_VOLUME_LIST, Volumes) == 8);
-C_ASSERT(sizeof(DMSFZ_VOLUME_LIST) == 8 + DMSFZ_MAX_VOLUMES * 464);
+C_ASSERT(sizeof(DMSFZ_VOLUME_LIST) == 8 + DMSFZ_MAX_VOLUMES * 512);
+C_ASSERT(sizeof(DMSFZ_VOLUME_LIST) == 8200);
+C_ASSERT(sizeof(DMSFZ_SET_NEXT_STATE) == 416);
+C_ASSERT(FIELD_OFFSET(DMSFZ_SET_NEXT_STATE, Mode) == 4);
+C_ASSERT(FIELD_OFFSET(DMSFZ_SET_NEXT_STATE, ThawRestarts) == 8);
+C_ASSERT(FIELD_OFFSET(DMSFZ_SET_NEXT_STATE, Flags) == 12);
+C_ASSERT(FIELD_OFFSET(DMSFZ_SET_NEXT_STATE, InstanceId) == 16);
+C_ASSERT((ULONG)IOCTL_DMSFZ_GET_STATUS == 0x8F5A6000u);
+C_ASSERT((ULONG)IOCTL_DMSFZ_GET_VOLUMES == 0x8F5A6004u);
+C_ASSERT((ULONG)IOCTL_DMSFZ_SET_NEXT_STATE == 0x8F5AA040u);
 
 /* Device interface class of the control device (IoCreateDeviceSecure needs one). */
 static const GUID DmsfzControlClassGuid = { 0xab708335, 0x8b5d, 0x4c36, { 0x86, 0xec, 0xe7, 0x9e, 0x8e, 0x16, 0x5f, 0x6d } };
@@ -75,7 +100,7 @@ static BOOLEAN DmsfzIsControlDevice(_In_ PDEVICE_OBJECT deviceObject)
 }
 
 /* Sends a request to the volume below exactly as it arrived. The caller holds the remove lock; it is released here. */
-static NTSTATUS DmsfzSendDownLocked(_In_ PDMSFZ_FILTER_EXTENSION extension, _In_ PIRP irp)
+NTSTATUS DmsfzSendDownLocked(_In_ PDMSFZ_FILTER_EXTENSION extension, _In_ PIRP irp)
 {
     IoSkipCurrentIrpStackLocation(irp);
     NTSTATUS status = IoCallDriver(extension->LowerDevice, irp);
@@ -248,6 +273,7 @@ NTSTATUS DmsfzAddDevice(_In_ PDRIVER_OBJECT DriverObject, _In_ PDEVICE_OBJECT Ph
     filter->Flags |= extension->LowerDevice->Flags & (DO_BUFFERED_IO | DO_DIRECT_IO | DO_POWER_PAGABLE);
     filter->DeviceType = extension->LowerDevice->DeviceType;
     filter->Characteristics = extension->LowerDevice->Characteristics;
+    filter->AlignmentRequirement = extension->LowerDevice->AlignmentRequirement;
 
     DmsfzVolumeAttached(DriverObject, extension);
 
@@ -276,9 +302,9 @@ NTSTATUS DmsfzDispatchReadWrite(_In_ PDEVICE_OBJECT DeviceObject, _Inout_ PIRP I
         return DmsfzCompleteRequest(Irp, status, 0);
     }
 
-    if (extension->Protection != NULL) {
-        /* Frozen: the worker answers the request and releases the remove lock. */
-        return DmsfzProtectionQueue(extension, Irp);
+    if (DmsfzProtectionHoldsIo(extension->Protection)) {
+        /* Frozen: forwarded when entirely inside a pass-through extent, otherwise the worker answers and releases the remove lock. */
+        return DmsfzProtectionDispatch(extension, Irp);
     }
     return DmsfzForwardLocked(extension, Irp);
 }
@@ -302,7 +328,8 @@ static NTSTATUS DmsfzGetStatus(_Inout_ PIRP irp, _In_ ULONG outputLength)
     RtlZeroMemory(out, sizeof(*out));
     out->StructSize = sizeof(*out);
     out->ProtocolVersion = DMSFZ_PROTOCOL_VERSION;
-    out->Capabilities = DMSFZ_CAP_RAM_OVERLAY;
+    out->Capabilities = DMSFZ_CAP_RAM_OVERLAY | DMSFZ_CAP_DISK_OVERLAY | DMSFZ_CAP_SYSTEM_VOLUME | DMSFZ_CAP_PASS_THROUGH_RANGES |
+        DMSFZ_CAP_CONTROL_BLOCK | DMSFZ_CAP_OVERLAY_ENCRYPTION;
     out->AttachedVolumes = (ULONG)InterlockedCompareExchange(&DmsfzAttachedVolumes, 0, 0);
     out->AttachFailures = (ULONG)InterlockedCompareExchange(&DmsfzAttachFailures, 0, 0);
     out->ReadsPassed = (ULONG64)InterlockedCompareExchange64(&DmsfzReadsPassed, 0, 0);
@@ -333,6 +360,57 @@ static NTSTATUS DmsfzGetVolumes(_Inout_ PIRP irp, _In_ ULONG outputLength)
     return DmsfzCompleteRequest(irp, STATUS_SUCCESS, sizeof(*out));
 }
 
+/*
+ * Commits the next boot's mode in one volume's control block and returns that volume's status read back. The control lock keeps the
+ * volume from being removed while its control block is used (a removal takes the volume off the list first), the remove lock keeps the
+ * device below alive. Only the control extent of that volume is written.
+ */
+static NTSTATUS DmsfzSetNextState(_Inout_ PIRP irp, _In_ ULONG inputLength, _In_ ULONG outputLength)
+{
+    DMSFZ_SET_NEXT_STATE request;
+
+    if (inputLength < sizeof(request) || outputLength < sizeof(DMSFZ_VOLUME_STATUS)) {
+        return DmsfzCompleteRequest(irp, inputLength < sizeof(request) ? STATUS_INVALID_PARAMETER : STATUS_BUFFER_TOO_SMALL, 0);
+    }
+    /* METHOD_BUFFERED: input and output share one buffer, so the request is copied out before the answer is written. */
+    RtlCopyMemory(&request, irp->AssociatedIrp.SystemBuffer, sizeof(request));
+    if (request.StructSize != sizeof(request) || request.Mode < DMSFZ_CTL_MODE_FROZEN || request.Mode > DMSFZ_CTL_MODE_THAWED_RESTARTS ||
+        (request.Mode == DMSFZ_CTL_MODE_THAWED_RESTARTS && (request.ThawRestarts < 1 || request.ThawRestarts > DMSFZ_MAX_THAW_RESTARTS)) ||
+        (request.Mode != DMSFZ_CTL_MODE_THAWED_RESTARTS && request.ThawRestarts != 0)) {
+        return DmsfzCompleteRequest(irp, STATUS_INVALID_PARAMETER, 0);
+    }
+    request.InstanceId[DMSFZ_INSTANCE_ID_CHARS - 1] = L'\0';
+    if (request.InstanceId[0] == L'\0') {
+        return DmsfzCompleteRequest(irp, STATUS_INVALID_PARAMETER, 0);
+    }
+
+    UNICODE_STRING wanted;
+    RtlInitUnicodeString(&wanted, request.InstanceId);
+    NTSTATUS status = STATUS_NOT_FOUND;
+    DmsfzLockControl();
+    for (PLIST_ENTRY entry = DmsfzVolumes.Flink; entry != &DmsfzVolumes; entry = entry->Flink) {
+        PDMSFZ_FILTER_EXTENSION extension = CONTAINING_RECORD(entry, DMSFZ_FILTER_EXTENSION, Link);
+        UNICODE_STRING candidate;
+        RtlInitUnicodeString(&candidate, extension->InstanceId);
+        if (!RtlEqualUnicodeString(&wanted, &candidate, TRUE)) {
+            continue;
+        }
+        status = IoAcquireRemoveLock(&extension->RemoveLock, irp);
+        if (NT_SUCCESS(status)) {
+            status = DmsfzProtectionSetNextState(extension, request.Mode, request.ThawRestarts, request.Flags);
+            if (NT_SUCCESS(status)) {
+                DMSFZ_VOLUME_STATUS *out = (DMSFZ_VOLUME_STATUS *)irp->AssociatedIrp.SystemBuffer;
+                DmsfzProtectionFillStatus(extension, out);
+            }
+            IoReleaseRemoveLock(&extension->RemoveLock, irp);
+        }
+        break;
+    }
+    DmsfzUnlockControl();
+
+    return DmsfzCompleteRequest(irp, status, NT_SUCCESS(status) ? sizeof(DMSFZ_VOLUME_STATUS) : 0);
+}
+
 static NTSTATUS DmsfzControlDeviceControl(_Inout_ PIRP irp)
 {
     PIO_STACK_LOCATION stack = IoGetCurrentIrpStackLocation(irp);
@@ -343,6 +421,8 @@ static NTSTATUS DmsfzControlDeviceControl(_Inout_ PIRP irp)
         return DmsfzGetStatus(irp, outputLength);
     case IOCTL_DMSFZ_GET_VOLUMES:
         return DmsfzGetVolumes(irp, outputLength);
+    case IOCTL_DMSFZ_SET_NEXT_STATE:
+        return DmsfzSetNextState(irp, stack->Parameters.DeviceIoControl.InputBufferLength, outputLength);
     default:
         return DmsfzCompleteRequest(irp, STATUS_INVALID_DEVICE_REQUEST, 0);
     }
@@ -360,9 +440,16 @@ NTSTATUS DmsfzDispatchDeviceControl(_In_ PDEVICE_OBJECT DeviceObject, _Inout_ PI
         return DmsfzCompleteRequest(Irp, status, 0);
     }
 
-    if (extension->Protection != NULL && DmsfzProtectionFilterIoctl(extension, Irp, &status)) {
-        IoReleaseRemoveLock(&extension->RemoveLock, Irp);
-        return status;
+    if (DmsfzProtectionHoldsIo(extension->Protection)) {
+        DMSFZ_IOCTL_ACTION action = DmsfzProtectionFilterIoctl(extension, Irp, &status);
+        if (action == DmsfzIoctlCompleted) {
+            IoReleaseRemoveLock(&extension->RemoveLock, Irp);
+            return status;
+        }
+        if (action == DmsfzIoctlQueued) {
+            /* The worker completes it and releases the remove lock. */
+            return STATUS_PENDING;
+        }
     }
     return DmsfzForwardLocked(extension, Irp);
 }
@@ -462,7 +549,7 @@ NTSTATUS DmsfzDispatchPnp(_In_ PDEVICE_OBJECT DeviceObject, _Inout_ PIRP Irp)
         return status;
 
     case IRP_MN_DEVICE_USAGE_NOTIFICATION:
-        if (extension->Protection != NULL && IoGetCurrentIrpStackLocation(Irp)->Parameters.UsageNotification.InPath) {
+        if (DmsfzProtectionHoldsIo(extension->Protection) && IoGetCurrentIrpStackLocation(Irp)->Parameters.UsageNotification.InPath) {
             /*
              * No paging, hibernation or crash-dump file on a frozen volume: paging writes would wait behind the worker that needs
              * memory, and the dump and hibernation paths write the disk directly, outside the overlay (DRIVER_DESIGN.md section 8.3).

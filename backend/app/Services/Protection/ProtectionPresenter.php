@@ -122,6 +122,8 @@ final class ProtectionPresenter
             'attached_volumes' => $summary['attached_volumes'],
             'failed_volumes' => $summary['failed_volumes'],
             'worst_overlay_status' => $summary['worst_overlay_status'],
+            'system_volume_protected' => $summary['system_volume_protected'],
+            'system_volume_not_ready' => $summary['system_volume_not_ready'],
             'warnings' => $summary['warnings'],
         ];
     }
@@ -166,7 +168,7 @@ final class ProtectionPresenter
             'protection_capable' => (bool) $state->protection_capable,
             'maintenance' => $state->maintenance,
             'volumes' => $state->volumes ?? [],
-            'native_driver' => NativeDriverFacts::summarize($state->active_provider, $state->providers, $state->volumes, $state->overlay, $state->desired_config),
+            'native_driver' => NativeDriverFacts::summarize($state->active_provider, $state->providers, $state->volumes, $state->overlay, $state->desired_config, $state->persistent_spaces),
             'overlay' => $state->overlay,
             'exclusions' => $state->exclusions ?? ['files' => [], 'registry' => []],
             'persistent_spaces' => $state->persistent_spaces ?? [],
@@ -362,7 +364,7 @@ final class ProtectionPresenter
     /**
      * Kernel driver bundled in an engine release (`driver/driver.json`), or null when the zip carries none.
      *
-     * @return array{version:?string,protocol_version:?int,signing:?string,sys_sha256:?string,test_signed:bool}|null
+     * @return array{version:?string,protocol_version:?int,signing:?string,sys_sha256:?string,capabilities:list<string>,test_signed:bool}|null
      */
     public static function releaseDriver(ProtectionEngineRelease $release): ?array
     {
@@ -375,6 +377,7 @@ final class ProtectionPresenter
             'protocol_version' => $release->driver_protocol_version !== null ? (int) $release->driver_protocol_version : null,
             'signing' => $release->driver_signing,
             'sys_sha256' => $release->driver_sys_sha256,
+            'capabilities' => array_values((array) ($release->driver_capabilities ?? [])),
             // Anything other than an explicit production signing is treated as lab-only.
             'test_signed' => $release->driver_signing !== 'production',
         ];

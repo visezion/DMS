@@ -5,6 +5,82 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.3.4] - Unreleased
+
+- Bundles driver 0.3.3-phase6: the disk overlay encrypts with the driver's own IEEE 1619 XTS over dispatch-level AES-ECB when CNG's XTS-AES is not
+  usable at dispatch level in the kernel (seen on the lab VM), so a system volume can have an encrypted disk overlay.
+- Agent side (agent 1.5.1): the engine install, the "changes discarded" notice and the agent-uninstall guard now ask whether the **system volume** is
+  frozen, not whether any volume is. A frozen data volume (D:, E:) no longer blocks an engine upgrade.
+
+## [0.3.3] - Unreleased
+
+- **Fixed: a persistent space stayed blank.** A VHDX left by an interrupted earlier attempt was attached but never formatted (only files created in that run
+  were formatted), so it could not be mounted at start (status `error`, seen on the lab VM). Formatting now applies to every attached state or persistent
+  space disk that is RAW, at provisioning and at engine start, and it never touches a disk that has a partition table.
+
+- **Driver upgrade.** A bundled driver (`driver\driver.json` version) that is NEWER than the installed one (the running driver's `DriverVersion` from `GET_STATUS`, else the
+  version recorded in `HKLM\SOFTWARE\DMS\Freeze\NativeProvider\DriverVersionInstalled`) is staged with `pnputil /add-driver <inf> /install` at engine start and before a
+  configuration is applied. Only numeric `major.minor.patch` is compared (the `-phase6` suffix is ignored); equal, older or unknown versions never install anything (no downgrade, no
+  guessing). Never while the system volume is frozen in this session (driver store and service key would be reverted): the report then carries the warning `driver_update_pending`
+  ("thaw the system volume to update the driver"). Refused when the bundled protocol is lower than the layouts in use (3) or than the installed driver's. After staging: `restart_required`,
+  `providers[native].details.driver_update = {installed, bundled, staged: true}`, and `DriverVersionStaged` (cleared when the running driver reaches it). New details:
+  `driver_version_installed`, `driver_version_bundled`, `driver_update_pending`. A failing pnputil is a step in the result, never a failed configuration and never recorded as staged.
+- Cluster protection (`FSCTL_MARK_HANDLE`) also tries a volume handle in `MARK_HANDLE_INFO`, the `SeManageVolumePrivilege` and a read/write mask (still best effort, see 0.3.2).
+
+## [0.3.2] - Unreleased
+
+- Cluster protection is best effort: `FSCTL_MARK_HANDLE` failed with `ERROR_ACCESS_DENIED` for `control.bin` with every access mask on the lab VM. Provisioning goes on; the step `protect_clusters`
+  says "N of M file(s); relying on defragmentation off and the extent check at start (<error>)". Test: a fake that throws from `ProtectClusters`.
+
+## [0.3.1] - Unreleased
+
+- Fixed: `CreateVirtualDisk` failed with `ERROR_ACCESS_DENIED` for a fixed VHDX. A VHDX needs `CREATE_VIRTUAL_DISK_PARAMETERS` version 2 (256 byte block, `MaximumSize` at 24) and
+  `VIRTUAL_DISK_ACCESS_NONE`; every `OpenVirtualDisk` uses `OPEN_VIRTUAL_DISK_PARAMETERS` version 2 (`GetInfoOnly` at 4) with mask NONE. Test pins the block layouts.
+
+## [0.3.0] - Unreleased
+
+Phase 6, engine side: native protection of the system volume, a disk overlay, persistent spaces and the next-boot mode in the driver's control
+block (driver protocol 3). The contract is `docs/PHASE6_DESIGN.md`; the kernel side is the driver 0.3.0-phase6.
+
+- **Protocol 3 client.** The 512 byte `DMSFZ_VOLUME_STATUS` (list of 8200 bytes) is parsed at pinned offsets; `IOCTL_DMSFZ_SET_NEXT_STATE`
+  (`0x8F5AA040`, 416 byte input) is called with a read back of the volume status; the driver's capabilities (`disk_overlay`, `system_volume`,
+  `pass_through_ranges`, `control_block`, `overlay_encryption`) are reported. A protocol 2 driver is still accepted for secondary volumes (legacy
+  `Volumes` DWORD, RAM overlay); the system volume, a disk overlay and persistent spaces are refused with `details.reason = driver_lacks_capability`
+  unless the driver has the capability. The control device does not exist before a volume is filtered, so the last capabilities seen are cached in
+  `HKLM\SOFTWARE\DMS\Freeze\NativeProvider` (`DriverProtocol`, `DriverCapabilities`; written from `driver.json` by the install of the package).
+- **Persistent area** (`<volume>\DMSFreeze\`, hidden + system, SYSTEM/Administrators): `control.bin` (1 MiB, zero filled, first record written by the engine
+  through the file), `overlay.bin` (disk overlay), `state.vhdx` (fixed 256 MiB), `spaces\<id>.vhdx`. Created only while the volume is thawed, full valid data
+  length (`SetFileValidData` with `SeManageVolumePrivilege`, zero fill as the fallback), never sparse or compressed, clusters protected with
+  `FSCTL_MARK_HANDLE` while the engine holds the handles, extents from `FSCTL_GET_RETRIEVAL_POINTERS`, layout blob with CRC32C published to
+  `Parameters\Layout` only after the files hold a valid control block; the legacy `Volumes` value of the volume is removed. Extents are re-read at every
+  start: a file that moved is `layout_moved` (critical) and the volume is not frozen again until a thawed session rebuilds the layout.
+- **Modes through the control block.** For a volume with a layout the next boot's mode is `SET_NEXT_STATE` (or, when the driver does not run that layout,
+  a write through `control.bin`): thawed restarts is mode 3 with a count, maintenance/locked/audit/emergency set the control flags. A thaw is always possible.
+  The DRIVER counts thaw-N boots now; the engine adopts the driver's remaining count at a new boot (never counting those boots itself) and re-freezes
+  bookkeeping-wise when the driver reports "frozen next". Volumes without a layout are counted by the engine as before.
+- **System volume (C:).** Preparation in a thawed session: paging file moved to an unprotected volume (else disabled), hibernation off, Fast Startup off,
+  System Restore off for the volume, the scheduled defragmentation task disabled, no dedicated dump file on it, driver `Start` = 0, the agent service
+  `DependOnService` = `DmsFreeze`, the state space created. Freezing is refused with `invalid_request`, `details.reason = system_volume_not_ready` (and
+  `details.readiness`) until the CURRENT session is ready (paging file actually in use, `hiberfil.sys`, ...) and the state migration is finished.
+- **State space.** `state.vhdx` is attached (VirtDisk, permanent lifetime) by the service before it creates its log directory or opens any state, and
+  mounted at `C:\ProgramData\DMS\Persist`; the engine's four directories and the agent's `Agent\state` move there behind directory junctions (copy while
+  running, swap at the next start in a thawed session only). If it cannot be attached the engine fails closed: `state_space_unavailable` (critical),
+  every change refused.
+- **Persistent spaces.** `persistent_spaces` of the rule (`id`, `label`, `size_mb` 64 to 1048576, `drive_letter`, `hidden`, `host_volume`) create and delete fixed VHDX files
+  (thawed only: `state_conflict`, `details.reason = persistent_space_requires_thawed`; the same list again is accepted while frozen); they are attached at every start.
+- **Disk overlay** (`overlay.type = disk`) when the driver has `disk_overlay` (encrypted by the driver; the budget is the size of `overlay.bin`);
+  RAM stays the default of secondary volumes, disk the default of the system volume (4096 MiB).
+- **Removing native protection** (`volumes[].remove_layout` with `protect=false`, thawed session): control block thawed, layout deleted, driver back to demand start,
+  agent dependency removed; `control.bin` and `overlay.bin` are deleted at the next start, when the driver no longer reports the layout. The state space, the junctions and the spaces stay.
+- **Report additions** (all optional): `volumes[]`: `is_system`, `overlay_type`, `session_mode`, `next_mode`, `thaw_restarts_remaining`, `control_status`, `overlay_encrypted`,
+  `pass_through_mb`, `layout_valid`; `providers[native].details`: `boot_start`, `system_volume_supported`, `overlay_types`, `system_volume_readiness`, `state_space`;
+  `persistent_spaces[]` (+ `host_volume`, `kind` = `user` or `state`); report errors `layout_moved`, `state_space_unavailable`.
+- `build-release.ps1` writes `capabilities` into `driver\driver.json` from the `DMSFZ_CAP_*` defines of the driver header, and describes a `.sys` built from older
+  sources as the protocol 2 driver it is. The installer records the driver's capabilities with `-InstallDriver`; the uninstaller refuses a frozen control block, removes the
+  agent dependency and never deletes through a junction.
+- The Phase 5 refusals `system_volume_not_supported` and `overlay_type_not_supported` are replaced by `driver_lacks_capability`; an exclusion of the engine's own
+  directories on a natively protected system volume is satisfied by the state space, preset exclusions on a protected volume are warnings (explicit ones still refuse).
+
 ## [0.2.3] - Unreleased
 
 - Fixed: a frozen volume was reported as `driver_filter_without_driver` (critical, display status `error`) although the driver was installed and

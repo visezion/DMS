@@ -104,6 +104,12 @@ restart-loop guard (more than four engine-requested restarts in 60 minutes) can 
 Console exit codes: 0 done, 1 refused by the engine, 2 wrong command line (also: a password is needed but cannot be asked for because standard input is redirected), 3 password or token rejected, or locked
 out, 4 engine not reachable, 5 not elevated, 6 timed out (a change may still apply), 7 answer not understood, 70 unexpected failure, 130 cancelled with Ctrl+C.
 
+### 6.1 Native protection of C: and persistent spaces (Phase 6; the console has no `configure` command)
+
+A standalone engine can protect C: with the native driver only through a client of `Dms.Freeze.Client` (a `configure` request with `provider: "native"`, `volumes: [{"volume": "C:", "protect": true}]`, optionally `overlay` `{"type": "disk", "max_size_mb": 4096}` and `persistent_spaces`).
+The first request prepares the machine (paging file off C:, hibernation, Fast Startup, System Restore and defragmentation off, a state space) and is refused with `system_volume_not_ready`; restart, then repeat it. After that `dmsfreeze freeze`, `thaw`, `thaw-restarts` and
+`maintenance` work as for any other mode: the next boot's mode is kept in the driver's control block. Persistent spaces survive restores. Details and limits: `ADMINISTRATOR_GUIDE.md` section 6 and `KNOWN_LIMITATIONS.md` section 4a. None of it has run on a real machine yet.
+
 ## 7. Updates and monitoring
 
 - Updates of Windows and applications: only in a maintenance session. UWF servicing mode is an alternative that needs every local account to have a password, but this build can set it only through the
@@ -132,5 +138,5 @@ the console cannot configure them beyond the defaults. If you need fleet control
 
 - Everything in `KNOWN_LIMITATIONS.md` applies. Standalone adds: no server audit, no automated reports and no automated alerts, no configuration beyond the defaults from the console, and no usable offline
   recovery codes.
-- The native driver is not implemented; Windows Pro devices cannot be protected.
+- The native driver is written but unproven (test-signed, never run on a real machine); Windows Pro devices can only be protected once it has passed the VM lab and is release-signed.
 - Recovery depends on you keeping the console password and the BitLocker keys safe, and on R3 of the recovery guide.

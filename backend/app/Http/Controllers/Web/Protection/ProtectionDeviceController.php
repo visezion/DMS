@@ -124,6 +124,7 @@ class ProtectionDeviceController extends ProtectionWebController
             'totals' => $volumes->totals(),
             'secondaryVolumes' => $volumes->secondaryVolumeLetters(),
             'driverFailed' => $volumes->driverFailedCount(),
+            'nativeAdvice' => \App\Support\Protection\NativeTargetAdvisor::assess(null),
             'filters' => $filters,
             'groups' => $this->groupOptions(),
             'restartChoices' => UiOperations::find('configure_volume')?->restartChoices ?? [],

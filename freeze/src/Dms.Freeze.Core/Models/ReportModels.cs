@@ -93,6 +93,17 @@ public sealed class VolumeReport
     [JsonPropertyName("writes_failed")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? WritesFailed { get; set; }
     [JsonPropertyName("reads_served")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? ReadsServed { get; set; }
     [JsonPropertyName("last_error")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LastError { get; set; }
+
+    // Native provider, protocol 3 (additive, PHASE6_DESIGN.md section 9; omitted when the driver did not report them).
+    [JsonPropertyName("is_system")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? IsSystem { get; set; }
+    [JsonPropertyName("overlay_type")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? OverlayType { get; set; }
+    [JsonPropertyName("session_mode")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? SessionMode { get; set; }
+    [JsonPropertyName("next_mode")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? NextMode { get; set; }
+    [JsonPropertyName("thaw_restarts_remaining")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public int? ThawRestartsRemaining { get; set; }
+    [JsonPropertyName("control_status")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ControlStatus { get; set; }
+    [JsonPropertyName("overlay_encrypted")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? OverlayEncrypted { get; set; }
+    [JsonPropertyName("pass_through_mb")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? PassThroughMb { get; set; }
+    [JsonPropertyName("layout_valid")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? LayoutValid { get; set; }
 }
 
 /// <summary>
@@ -133,6 +144,12 @@ public sealed class PersistentSpaceReport
     [JsonPropertyName("size_mb")] public double? SizeMb { get; set; }
     [JsonPropertyName("hidden")] public bool? Hidden { get; set; }
     [JsonPropertyName("status")] public PersistentSpaceStatus Status { get; set; }
+
+    /// <summary>The protected volume that holds the space (additive).</summary>
+    [JsonPropertyName("host_volume")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? HostVolume { get; set; }
+
+    /// <summary><c>user</c> (a persistent space) or <c>state</c> (the state space of the engine and the agent) (additive).</summary>
+    [JsonPropertyName("kind")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Kind { get; set; }
 }
 
 /// <summary><c>compatibility</c> object. Every field is best effort and <c>null</c> when unknown.</summary>

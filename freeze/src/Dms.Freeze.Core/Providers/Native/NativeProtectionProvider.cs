@@ -1,11 +1,46 @@
+using System.Text.Json;
 using Dms.Freeze.Core.Abstractions;
 using Dms.Freeze.Core.Models;
+using Dms.Freeze.Core.Platform;
 
 namespace Dms.Freeze.Core.Providers.Native;
 
+/// <summary>The collaborators of protocol 3 (the persistent area, virtual disks, the state migration). Real in production, fakes in tests.</summary>
+public sealed class NativePersistenceServices
+{
+    public NativePersistenceServices(IPersistentAreaFiles files, IVirtualDiskService disks, IStateDirectoryOps directories, string engineRoot)
+    {
+        Files = files;
+        Disks = disks;
+        Directories = directories;
+        EngineRoot = engineRoot;
+    }
+
+    public IPersistentAreaFiles Files { get; }
+
+    public IVirtualDiskService Disks { get; }
+
+    public IStateDirectoryOps Directories { get; }
+
+    /// <summary>The engine's data root, whose four directories move into the state space.</summary>
+    public string EngineRoot { get; }
+
+    /// <summary>How long the state space gets to appear after it was attached (tests shorten it).</summary>
+    public TimeSpan? MountWait { get; init; }
+
+    public TimeSpan? MountPoll { get; init; }
+}
+
+/// <summary>The protocol and capability mask of the driver, and where the engine learned them.</summary>
+public sealed record DriverCaps(uint Protocol, uint Mask, string Source)
+{
+    public bool Has(uint capability) => Protocol >= NativeDriverProtocol.ProtocolVersion && (Mask & capability) == capability;
+}
+
 /// <summary>
 /// The native (kernel driver) provider: <c>DmsFreezeFlt.sys</c>, a volume filter that redirects writes of a protected volume into a
-/// RAM overlay that is discarded when the volume stops (freeze/driver, protocol 2).
+/// RAM overlay that is discarded when the volume stops (freeze/driver, protocol 2) and, with protocol 3 (PHASE6_DESIGN.md), the system volume, a
+/// disk overlay and persistent spaces for volumes that carry a layout.
 /// <para>
 /// <b>Configuration is registry only.</b> The driver reads <c>HKLM\SYSTEM\CurrentControlSet\Services\DmsFreezeFlt\Parameters\Volumes</c> when a
 /// volume starts: one REG_DWORD per protected volume, value name = the volume's device instance id, data = overlay MiB. So everything
@@ -21,7 +56,7 @@ namespace Dms.Freeze.Core.Providers.Native;
 /// filter is in that device's <c>UpperFilters</c> (next). Anything that cannot be confirmed is <c>null</c>.
 /// </para>
 /// </summary>
-public sealed class NativeProtectionProvider : IProtectionProvider
+public sealed partial class NativeProtectionProvider : IProtectionProvider
 {
     public const string ProviderId = "native";
 
@@ -47,6 +82,22 @@ public sealed class NativeProtectionProvider : IProtectionProvider
     public const string WarningValue = "EngineWarningThresholdMb";
     public const string CriticalValue = "EngineCriticalThresholdMb";
 
+    /// <summary>The overlay type the engine configured (<c>ram</c> or <c>disk</c>), a REG_SZ in <see cref="EngineSettingsKey"/>.</summary>
+    public const string OverlayTypeValue = "EngineOverlayType";
+
+    /// <summary>The last protocol and capability mask read from the control device (or from the bundled package at install): the control device does not exist before a volume is filtered.</summary>
+    public const string DriverProtocolValue = "DriverProtocol";
+
+    public const string DriverCapabilitiesValue = "DriverCapabilities";
+
+    /// <summary>Volumes whose layout was removed and whose control and overlay files wait for the next start (REG_MULTI_SZ of drive letters).</summary>
+    public const string PendingFileRemovalValue = "PendingFileRemoval";
+
+    /// <summary>Largest and smallest disk overlay (MiB).</summary>
+    public const int MaxDiskOverlayMb = 1_048_576;
+
+    public const int MinDiskOverlayMb = 256;
+
     /// <summary>The driver clamps each volume's overlay to this range (DmsFreezeFlt.h).</summary>
     public const int MinVolumeOverlayMb = 16;
 
@@ -71,6 +122,14 @@ public sealed class NativeProtectionProvider : IProtectionProvider
     private readonly IProcessRunner? _runner;
     private readonly IFileSystem? _fileSystem;
     private readonly string? _driverPackageDirectory;
+    private readonly NativePersistenceServices? _persistence;
+    private readonly PersistentAreaProvisioner? _provisioner;
+    private readonly SystemVolumePreparer? _preparer;
+    private readonly StateSpaceManager? _stateSpace;
+    private readonly Dictionary<string, LayoutVerification> _verifications = new(StringComparer.OrdinalIgnoreCase);
+    private StateSpaceInfo? _stateSpaceInfo;
+    private DriverCaps? _caps;
+    private (SystemVolumeReadiness Value, long At)? _readinessCache;
 
     public NativeProtectionProvider(
         IRegistryAccess registry,
@@ -79,7 +138,8 @@ public sealed class NativeProtectionProvider : IProtectionProvider
         IVolumeDeviceAccess? devices = null,
         IProcessRunner? runner = null,
         IFileSystem? fileSystem = null,
-        string? driverPackageDirectory = null)
+        string? driverPackageDirectory = null,
+        NativePersistenceServices? persistence = null)
     {
         _registry = registry;
         _platform = platform;
@@ -88,19 +148,55 @@ public sealed class NativeProtectionProvider : IProtectionProvider
         _runner = runner;
         _fileSystem = fileSystem;
         _driverPackageDirectory = driverPackageDirectory;
+        _persistence = persistence;
+        if (persistence is not null)
+        {
+            _provisioner = new PersistentAreaProvisioner(persistence.Files, persistence.Disks, registry);
+            _stateSpace = new StateSpaceManager(
+                registry, persistence.Disks, persistence.Files, persistence.Directories, platform, persistence.EngineRoot, persistence.MountWait, persistence.MountPoll);
+            if (runner is not null)
+            {
+                _preparer = new SystemVolumePreparer(registry, runner, platform, persistence.Files);
+            }
+        }
     }
 
     /// <summary>The production provider: real control device client and Device Manager access.</summary>
     /// <param name="driverPackageDirectory">The engine's <c>driver</c> directory; <c>null</c> derives it from the engine service's image path.</param>
+    /// <param name="security">The ACL helper for the persistent area; the read-only probe passes <c>null</c> (it never creates anything).</param>
+    /// <param name="engineRoot">The engine's data root (state, events, logs, secrets); <c>null</c> is <c>&lt;ProgramData&gt;\DMS\Freeze</c>.</param>
     public static NativeProtectionProvider CreateDefault(
-        IRegistryAccess registry, IPlatform platform, IProcessRunner runner, IFileSystem fileSystem, string? driverPackageDirectory = null) =>
-        new(registry, platform, new WindowsNativeDriverClient(), new WindowsVolumeDeviceAccess(), runner, fileSystem, driverPackageDirectory);
+        IRegistryAccess registry, IPlatform platform, IProcessRunner runner, IFileSystem fileSystem, string? driverPackageDirectory = null,
+        IFileSecurity? security = null, string? engineRoot = null) =>
+        new(registry, platform, new WindowsNativeDriverClient(), new WindowsVolumeDeviceAccess(), runner, fileSystem, driverPackageDirectory,
+            new NativePersistenceServices(
+                new WindowsPersistentAreaFiles(security ?? new NullFileSecurity()),
+                new WindowsVirtualDiskService(runner, platform),
+                new WindowsStateDirectoryOps(runner, platform),
+                engineRoot ?? Path.Combine(platform.ProgramDataDirectory, "DMS", "Freeze")));
+
+    /// <summary>The state space (attached by the service before the engine opens its state).</summary>
+    public StateSpaceManager? StateSpace => _stateSpace;
+
+    /// <summary>The service calls this with the outcome of <see cref="StateSpaceManager.BootstrapAsync"/> so the provider can report it.</summary>
+    public void SetStateSpaceInfo(StateSpaceInfo info) => _stateSpaceInfo = info;
 
     public string Id => ProviderId;
 
     public bool SupportsExclusions => false;
 
-    public bool OverlayChangeNeedsFilterOff => false;
+    public bool SupportsPersistentSpaces => _provisioner is not null;
+
+    /// <summary>The engine's data on the system volume is kept durable by the state space when the driver can protect that volume.</summary>
+    public bool CanPersistEngineData(string path) =>
+        _provisioner is not null && path.Length >= 2 && string.Equals(path[..2], _platform.SystemDrive, StringComparison.OrdinalIgnoreCase)
+        && CachedCaps() is { } caps && caps.Has(NativeDriverProtocol.CapSystemVolume | NativeDriverProtocol.CapsForLayout);
+
+    /// <summary>
+    /// A legacy (RAM) volume reads its overlay size when it starts, so the size can change while frozen. A volume with a layout keeps its overlay
+    /// in a file and its layout in the registry of a volume that may itself be frozen: that can only change while thawed.
+    /// </summary>
+    public bool OverlayChangeNeedsFilterOff => _registry.GetValueNames(PersistentAreaProvisioner.LayoutKey).Count > 0;
 
     // ------------------------------------------------------------------------------------------------------------
     // Detection
@@ -124,7 +220,9 @@ public sealed class NativeProtectionProvider : IProtectionProvider
             ["control_device"] = "absent",
             ["test_signing"] = ReadTestSigning(),
             ["system_volume_supported"] = false,
+            ["boot_start"] = ReadBootStart(),
             ["overlay_types"] = new[] { "ram" },
+            ["state_space"] = StateSpaceDetails(),
         };
 
         if (!_platform.IsWindows)
@@ -161,15 +259,17 @@ public sealed class NativeProtectionProvider : IProtectionProvider
                 details["capabilities"] = CapabilityNames(status.Capabilities);
                 details["attached_volumes"] = (int)status.AttachedVolumes;
                 details["attach_failures"] = (int)status.AttachFailures;
-                if (status.ProtocolVersion != NativeDriverProtocol.ProtocolVersion || !status.HasRamOverlay)
+                RememberCapabilities(status);
+                if (!ProtocolAccepted(status))
                 {
                     details["expected_protocol_version"] = (int)NativeDriverProtocol.ProtocolVersion;
                     details["error"] = $"the loaded driver speaks protocol {status.ProtocolVersion}"
                         + (status.HasRamOverlay ? string.Empty : " without the RAM overlay capability")
-                        + $"; this engine needs protocol {NativeDriverProtocol.ProtocolVersion} with a RAM overlay";
+                        + $"; this engine needs protocol {NativeDriverProtocol.MinProtocolVersion} to {NativeDriverProtocol.ProtocolVersion} with a RAM overlay";
                     return new ProviderCapability(ProviderId, false, ProviderReason.DriverVersionMismatch, details);
                 }
 
+                await AddProtocol3DetailsAsync(details, cancellationToken).ConfigureAwait(false);
                 return Available(details);
 
             case NativeControlDevice.Absent:
@@ -177,6 +277,14 @@ public sealed class NativeProtectionProvider : IProtectionProvider
                 // state before the first protected volume starts. The provider can configure the next session.
                 details["service_state"] = ServiceStateName(_client.QueryServiceState());
                 details["note"] = "the control device does not exist: no volume is filtered in this session";
+                if (CachedCaps() is { } cached)
+                {
+                    details["capabilities"] = CapabilityNames(cached.Mask);
+                    details["capabilities_source"] = cached.Source;
+                    details["protocol_version"] = (int)cached.Protocol;
+                }
+
+                await AddProtocol3DetailsAsync(details, cancellationToken).ConfigureAwait(false);
                 return Available(details);
 
             case NativeControlDevice.AccessDenied:
@@ -342,21 +450,41 @@ public sealed class NativeProtectionProvider : IProtectionProvider
         _ => "unknown",
     };
 
-    private static string[] CapabilityNames(uint capabilities)
+    private static readonly (uint Flag, string Name)[] CapabilityTable =
+    [
+        (NativeDriverProtocol.CapPassThroughOnly, "pass_through_only"),
+        (NativeDriverProtocol.CapRamOverlay, "ram_overlay"),
+        (NativeDriverProtocol.CapDiskOverlay, "disk_overlay"),
+        (NativeDriverProtocol.CapSystemVolume, "system_volume"),
+        (NativeDriverProtocol.CapPassThroughRanges, "pass_through_ranges"),
+        (NativeDriverProtocol.CapControlBlock, "control_block"),
+        (NativeDriverProtocol.CapOverlayEncryption, "overlay_encryption"),
+    ];
+
+    private static string[] CapabilityNames(uint capabilities) =>
+        CapabilityTable.Where(c => (capabilities & c.Flag) != 0).Select(c => c.Name).ToArray();
+
+    /// <summary>The capability mask of a list of names (<c>driver.json</c> of the release); unknown names are ignored.</summary>
+    public static uint CapabilityMask(IEnumerable<string> names)
     {
-        var names = new List<string>();
-        if ((capabilities & NativeDriverProtocol.CapPassThroughOnly) != 0)
+        uint mask = 0;
+        foreach (string name in names)
         {
-            names.Add("pass_through_only");
+            foreach ((uint flag, string known) in CapabilityTable)
+            {
+                if (string.Equals(known, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    mask |= flag;
+                }
+            }
         }
 
-        if ((capabilities & NativeDriverProtocol.CapRamOverlay) != 0)
-        {
-            names.Add("ram_overlay");
-        }
-
-        return names.ToArray();
+        return mask;
     }
+
+    /// <summary>A driver of protocol 2 or 3 that can protect with a RAM overlay.</summary>
+    private static bool ProtocolAccepted(NativeDriverStatus status) =>
+        status.ProtocolVersion is >= NativeDriverProtocol.MinProtocolVersion and <= NativeDriverProtocol.ProtocolVersion && status.HasRamOverlay;
 
     /// <summary>
     /// Whether the machine boots with test signing (read only: <c>SystemStartOptions</c> lists the options of THIS boot, for example
@@ -392,563 +520,6 @@ public sealed class NativeProtectionProvider : IProtectionProvider
         directory is not null && _fileSystem is not null
         && _fileSystem.FileExists(Path.Combine(directory, DriverInfName))
         && _fileSystem.FileExists(Path.Combine(directory, DriverSysName));
-
-    // ------------------------------------------------------------------------------------------------------------
-    // State
-    // ------------------------------------------------------------------------------------------------------------
-
-    private enum SessionKnowledge
-    {
-        /// <summary>The driver listed its volumes.</summary>
-        Listed,
-
-        /// <summary>The driver cannot be protecting anything (service stopped or not installed, no control device).</summary>
-        NoneInForce,
-
-        Unknown,
-    }
-
-    public async Task<ProviderState> ReadStateAsync(IReadOnlyCollection<string> volumes, CancellationToken cancellationToken)
-    {
-        if (!_platform.IsWindows)
-        {
-            return ProviderState.Failure(ProviderId, "not a Windows host", "driver");
-        }
-
-        var issues = new List<string>();
-
-        // ---- Current session: the control device ----
-        SessionKnowledge session = SessionKnowledge.Unknown;
-        IReadOnlyList<NativeVolumeStatus> driverVolumes = Array.Empty<NativeVolumeStatus>();
-        bool listComplete = false;
-        NativeDriverReply<NativeDriverStatus> status = await _client.GetStatusAsync(cancellationToken).ConfigureAwait(false);
-        switch (status.Device)
-        {
-            case NativeControlDevice.Open when status.Value is { } driver:
-                if (driver.ProtocolVersion != NativeDriverProtocol.ProtocolVersion || !driver.HasRamOverlay)
-                {
-                    issues.Add($"the loaded driver speaks protocol {driver.ProtocolVersion}; the current session cannot be read");
-                    break;
-                }
-
-                NativeDriverReply<IReadOnlyList<NativeVolumeStatus>> list = await _client.GetVolumesAsync(cancellationToken).ConfigureAwait(false);
-                if (list.Device == NativeControlDevice.Open && list.Value is { } entries)
-                {
-                    session = SessionKnowledge.Listed;
-                    driverVolumes = entries;
-                    listComplete = entries.Count < NativeDriverProtocol.MaxVolumes;
-                }
-                else
-                {
-                    issues.Add("the driver's volume list could not be read: " + (list.Error ?? ControlDeviceName(list.Device)));
-                }
-
-                break;
-
-            case NativeControlDevice.Absent:
-                NativeServiceState service = _client.QueryServiceState();
-                if (service is NativeServiceState.Stopped or NativeServiceState.NotInstalled)
-                {
-                    session = SessionKnowledge.NoneInForce;
-                }
-                else
-                {
-                    issues.Add($"the control device does not exist but the driver service is {ServiceStateName(service)}: the current session cannot be confirmed");
-                }
-
-                break;
-
-            default:
-                issues.Add("the driver's control device could not be read: " + (status.Error ?? ControlDeviceName(status.Device)));
-                break;
-        }
-
-        // ---- Next session: the configuration the driver reads when a volume starts ----
-        var configured = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        foreach (string name in _registry.GetValueNames(VolumesKey))
-        {
-            if (_registry.GetDword(VolumesKey, name) is { } mb)
-            {
-                configured[name] = mb;
-            }
-        }
-
-        bool? nextAnyActive = false;
-        var activeNext = new List<string>();
-        foreach (string id in configured.Where(c => c.Value > 0).Select(c => c.Key))
-        {
-            bool? attached = FilterAttached(id);
-            if (attached == true)
-            {
-                activeNext.Add(id);
-            }
-            else if (attached is null)
-            {
-                nextAnyActive = null;
-            }
-        }
-
-        bool? filterNext = activeNext.Count > 0 ? true : nextAnyActive;
-
-        bool? filterCurrent = session switch
-        {
-            SessionKnowledge.Listed => driverVolumes.Any(v => v.State == (uint)NativeVolumeState.Protected),
-            SessionKnowledge.NoneInForce => false,
-            _ => null,
-        };
-
-        // ---- Volumes ----
-        var states = new List<VolumeProviderState>();
-        foreach (string volume in volumes.Select(v => v.ToUpperInvariant()).Distinct())
-        {
-            states.Add(BuildVolumeState(volume, session, driverVolumes, listComplete, filterCurrent, filterNext, activeNext, configured, issues));
-        }
-
-        // ---- Overlay ----
-        OverlayProviderState overlay = BuildOverlay(session, driverVolumes, filterCurrent, configured, activeNext);
-
-        bool partial = session == SessionKnowledge.Unknown || filterNext is null || states.Any(s => s.ProtectedCurrent is null || s.ProtectedNext is null);
-        return new ProviderState
-        {
-            ProviderId = ProviderId,
-            Outcome = partial ? ProbeOutcome.Partial : ProbeOutcome.Ok,
-            Source = "driver",
-            FilterCurrent = filterCurrent,
-            FilterNext = filterNext,
-            Volumes = states,
-            Overlay = overlay,
-            // No file or registry exclusions exist for this provider: the confirmed answer is "none", never "unknown".
-            Exclusions = new ExclusionProviderState
-            {
-                FilesCurrent = Array.Empty<string>(),
-                FilesNext = Array.Empty<string>(),
-                RegistryCurrent = Array.Empty<string>(),
-                RegistryNext = Array.Empty<string>(),
-                PersistDomainSecretCurrent = false,
-                PersistDomainSecretNext = false,
-            },
-            Servicing = null,
-            RestartRequired = null,
-            Issues = issues,
-        };
-    }
-
-    private VolumeProviderState BuildVolumeState(
-        string volume,
-        SessionKnowledge session,
-        IReadOnlyList<NativeVolumeStatus> driverVolumes,
-        bool listComplete,
-        bool? filterCurrent,
-        bool? filterNext,
-        IReadOnlyList<string> activeNext,
-        IReadOnlyDictionary<string, int> configured,
-        List<string> issues)
-    {
-        // When nothing is protected in a session, no volume is, and the volume's device id is not needed to say so. The id is resolved
-        // lazily; a failure only matters (is reported as an issue) when a verdict depends on it.
-        string? instanceId = null;
-        bool resolved = false;
-
-        string? Resolve(bool needed)
-        {
-            if (!resolved)
-            {
-                resolved = true;
-                VolumeDeviceResolution resolution = _devices.ResolveInstanceId(volume);
-                instanceId = resolution.InstanceId;
-                if (instanceId is null && needed)
-                {
-                    issues.Add($"{volume}: the volume device could not be resolved ({resolution.Error})");
-                }
-            }
-
-            return instanceId;
-        }
-
-        NativeVolumeStatus? driverEntry = null;
-        bool? protectedCurrent;
-        if (session == SessionKnowledge.Listed)
-        {
-            string? id = Resolve(needed: filterCurrent != false);
-            driverEntry = id is null ? null : driverVolumes.FirstOrDefault(v => string.Equals(v.InstanceId, id, StringComparison.OrdinalIgnoreCase));
-            protectedCurrent = filterCurrent == false ? false
-                : id is null ? null
-                : driverEntry is not null ? driverEntry.State == (uint)NativeVolumeState.Protected
-                : listComplete ? false : null;
-        }
-        else
-        {
-            protectedCurrent = filterCurrent == false ? false : null;
-        }
-
-        bool? protectedNext;
-        if (filterNext == false)
-        {
-            protectedNext = false;
-        }
-        else
-        {
-            string? id = Resolve(needed: true);
-            if (id is null)
-            {
-                protectedNext = null;
-            }
-            else if (activeNext.Contains(id, StringComparer.OrdinalIgnoreCase))
-            {
-                protectedNext = true;
-            }
-            else if (configured.FirstOrDefault(c => string.Equals(c.Key, id, StringComparison.OrdinalIgnoreCase)) is { Key: not null, Value: > 0 })
-            {
-                // A value exists but the filter is not (or cannot be confirmed to be) in this device's UpperFilters.
-                protectedNext = FilterAttached(id) == false ? false : null;
-            }
-            else
-            {
-                protectedNext = false; // no value for this volume
-            }
-        }
-
-        DriverVolumeDetail? detail = null;
-        if (driverEntry is not null)
-        {
-            detail = new DriverVolumeDetail
-            {
-                InstanceId = driverEntry.InstanceId,
-                DriverState = driverEntry.State switch
-                {
-                    (uint)NativeVolumeState.Protected => "protected",
-                    (uint)NativeVolumeState.ProtectionFailed => "protection_failed",
-                    _ => "pass_through",
-                },
-                OverlayMaxMb = ToMb(driverEntry.OverlayMaxBytes),
-                OverlayUsedMb = ToMb(driverEntry.OverlayUsedBytes),
-                OverlayStatus = driverEntry.State == (uint)NativeVolumeState.Protected ? OverlayStatusName(LevelToStatus(driverEntry.Level)) : "unknown",
-                WritesRedirected = ClampToLong(driverEntry.WritesRedirected),
-                WritesFailed = ClampToLong(driverEntry.WritesFailed),
-                ReadsServed = ClampToLong(driverEntry.ReadsServed),
-                LastError = driverEntry.LastError != 0 ? $"0x{unchecked((uint)driverEntry.LastError):X8}" : null,
-            };
-        }
-        else if (instanceId is not null)
-        {
-            detail = new DriverVolumeDetail
-            {
-                InstanceId = instanceId,
-                DriverState = session == SessionKnowledge.Listed && listComplete ? "not_attached" : null,
-            };
-        }
-
-        return new VolumeProviderState(volume, protectedCurrent, protectedNext) { Driver = detail };
-    }
-
-    /// <summary>Whether the filter is in the device's <c>UpperFilters</c>: <c>null</c> when that cannot be read.</summary>
-    private bool? FilterAttached(string instanceId)
-    {
-        IReadOnlyList<string>? filters = _devices.GetUpperFilters(instanceId);
-        return filters?.Contains(FilterName, StringComparer.OrdinalIgnoreCase);
-    }
-
-    private OverlayProviderState BuildOverlay(
-        SessionKnowledge session,
-        IReadOnlyList<NativeVolumeStatus> driverVolumes,
-        bool? filterCurrent,
-        IReadOnlyDictionary<string, int> configured,
-        IReadOnlyList<string> activeNext)
-    {
-        int? budget = ReadSetting(BudgetValue);
-        int? warning = ReadSetting(WarningValue);
-        int? critical = ReadSetting(CriticalValue);
-
-        int? currentMax = null;
-        double? used = null;
-        double? available = null;
-        OverlayStatus? reported = null;
-        OverlayType? currentType = null;
-        int currentProtected = 0;
-
-        if (session == SessionKnowledge.Listed)
-        {
-            var protectedVolumes = driverVolumes.Where(v => v.State == (uint)NativeVolumeState.Protected).ToList();
-            currentProtected = protectedVolumes.Count;
-            currentType = OverlayType.Ram;
-            ulong max = 0;
-            ulong usedBytes = 0;
-            foreach (NativeVolumeStatus v in protectedVolumes)
-            {
-                max += v.OverlayMaxBytes;
-                usedBytes += v.OverlayUsedBytes;
-            }
-
-            currentMax = (int)Math.Min(int.MaxValue, (long)Math.Round(max / (double)Mib));
-            used = ToMb(usedBytes);
-            available = Math.Max(0, ToMb(max) - ToMb(usedBytes));
-            reported = protectedVolumes.Count == 0
-                ? OverlayStatus.Unknown
-                : protectedVolumes.Select(v => LevelToStatus(v.Level)).OrderBy(Severity).Last();
-        }
-        else if (session == SessionKnowledge.NoneInForce)
-        {
-            currentType = OverlayType.Ram;
-            currentMax = 0;
-            used = 0;
-        }
-
-        // Next session: the sum of the per volume values when volumes are configured, otherwise the configured shared budget.
-        int nextVolumes = activeNext.Count;
-        int? nextMax = nextVolumes > 0
-            ? activeNext.Sum(id => configured.First(c => string.Equals(c.Key, id, StringComparison.OrdinalIgnoreCase)).Value)
-            : budget;
-
-        return new OverlayProviderState
-        {
-            CurrentType = currentType,
-            NextType = OverlayType.Ram,
-            CurrentMaxSizeMb = currentMax,
-            NextMaxSizeMb = nextMax,
-            ConsumptionMb = used,
-            AvailableMb = available,
-            WarningThresholdMb = warning,
-            CriticalThresholdMb = critical,
-            ReportedStatus = reported,
-            IgnoreSizeInRestartCheck = filterCurrent == false && nextVolumes == 0,
-        };
-    }
-
-    private static double ToMb(ulong bytes) => Math.Round(bytes / (double)Mib, 2);
-
-    private static long ClampToLong(ulong value) => value > long.MaxValue ? long.MaxValue : (long)value;
-
-    private static OverlayStatus LevelToStatus(uint level) => level switch
-    {
-        (uint)NativeOverlayLevel.Normal => OverlayStatus.Normal,
-        (uint)NativeOverlayLevel.Warning => OverlayStatus.Warning,
-        (uint)NativeOverlayLevel.Critical => OverlayStatus.Critical,
-        (uint)NativeOverlayLevel.Exhausted => OverlayStatus.Exhausted,
-        _ => OverlayStatus.Unknown,
-    };
-
-    private static int Severity(OverlayStatus status) => status switch
-    {
-        OverlayStatus.Normal => 0,
-        OverlayStatus.Warning => 1,
-        OverlayStatus.Critical => 2,
-        OverlayStatus.Exhausted => 3,
-        _ => -1,
-    };
-
-    private static string OverlayStatusName(OverlayStatus status) => status.ToString().ToLowerInvariant();
-
-    // ------------------------------------------------------------------------------------------------------------
-    // Configuration (next session only)
-    // ------------------------------------------------------------------------------------------------------------
-
-    /// <inheritdoc />
-    public async Task<ProviderOpResult> PreflightProtectionAsync(IReadOnlyCollection<string> protectVolumes, CancellationToken cancellationToken)
-    {
-        await Task.CompletedTask.ConfigureAwait(false);
-        (ProviderOpResult? failure, _) = ValidateProtectTargets(protectVolumes);
-        return failure ?? ProviderOpResult.Ok();
-    }
-
-    public async Task<ProviderOpResult> ConfigureNextSessionAsync(NextSessionRequest request, CancellationToken cancellationToken)
-    {
-        await Task.CompletedTask.ConfigureAwait(false);
-        var steps = new List<ProviderStep>();
-
-        try
-        {
-            // Filter off: the thaw. Every configured volume is removed; the UpperFilters entries stay (pass-through when no value exists).
-            if (request.FilterEnabled == false)
-            {
-                foreach (string name in _registry.GetValueNames(VolumesKey).ToList())
-                {
-                    _registry.DeleteValue(VolumesKey, name);
-                }
-
-                steps.Add(new ProviderStep("remove_all_volume_values", true));
-                int left = _registry.GetValueNames(VolumesKey).Count;
-                return left == 0
-                    ? ProviderOpResult.Ok(steps)
-                    : ProviderOpResult.Fail(ErrorCodes.VerificationFailed, $"{left} volume configuration value(s) remain after removal.", steps);
-            }
-
-            var protect = request.VolumeProtection.Where(p => p.Value).Select(p => p.Key.ToUpperInvariant()).Distinct().ToList();
-            var unprotect = request.VolumeProtection.Where(p => !p.Value).Select(p => p.Key.ToUpperInvariant()).Distinct().ToList();
-
-            // Everything is validated before the first change.
-            (ProviderOpResult? failure, Dictionary<string, string> ids) = ValidateProtectTargets(protect);
-            if (failure is not null)
-            {
-                return failure;
-            }
-
-            var removeIds = new List<string>();
-            foreach (string letter in unprotect)
-            {
-                if (string.Equals(letter, _platform.SystemDrive, StringComparison.OrdinalIgnoreCase))
-                {
-                    continue; // never protected by this provider; there is nothing to remove, and no need to resolve it
-                }
-
-                VolumeDeviceResolution resolution = _devices.ResolveInstanceId(letter);
-                if (resolution.InstanceId is null)
-                {
-                    return InvalidVolume(letter, "volume_not_found", $"The volume {letter} could not be resolved to a device, so its protection cannot be removed: {resolution.Error}.");
-                }
-
-                removeIds.Add(resolution.InstanceId);
-            }
-
-            // The driver must be verifiably installed BEFORE anything is attached or written: a filter entry that names a missing driver
-            // keeps the volume from starting at the next boot. Install it (pnputil) if needed, re-verify, otherwise change nothing.
-            bool installed = CheckInstalled().Installed;
-            if (protect.Count > 0 && !installed)
-            {
-                ProviderOpResult install = await EnsureFeatureInstalledAsync(cancellationToken).ConfigureAwait(false);
-                (installed, string stillMissing, _) = CheckInstalled();
-                if (!install.Success || !installed)
-                {
-                    return ProviderOpResult.Fail(ErrorCodes.ProviderUnavailable,
-                        "The DMS Freeze kernel driver is not installed and could not be installed, so nothing was changed: "
-                        + (install.Success ? stillMissing : install.Message),
-                        install.Steps).WithDetails(new Dictionary<string, object?> { ["reason"] = "driver_not_installed" });
-                }
-            }
-
-            // 1. Filter attachment: append DmsFreezeFlt to that one device's UpperFilters (never class wide, never overwriting).
-            foreach ((string letter, string id) in ids)
-            {
-                ProviderOpResult? attach = EnsureFilterAttached(letter, id, steps);
-                if (attach is not null)
-                {
-                    return attach;
-                }
-            }
-
-            // 2. Values. Existing values of volumes this request does not mention stay; the shared budget is split over all protected volumes.
-            foreach (string id in removeIds)
-            {
-                bool removed = _registry.DeleteValue(VolumesKey, id);
-                steps.Add(new ProviderStep("remove_volume_value", true, removed ? id : id + " (was not configured)"));
-            }
-
-            var finalIds = _registry.GetValueNames(VolumesKey)
-                .Where(n => _registry.GetDword(VolumesKey, n) is > 0)
-                .Concat(ids.Values)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToList();
-
-            // Values are written (and so the driver's Parameters key touched) only with a verified driver. Without one, only removals happen.
-            IReadOnlyDictionary<string, int> split = installed ? SplitBudget(ReadBudget(), finalIds) : new Dictionary<string, int>();
-            ProviderOpResult? written = WriteSplit(split, steps);
-            if (written is not null)
-            {
-                return written;
-            }
-
-            // 3. Read back.
-            foreach (string id in removeIds)
-            {
-                if (_registry.GetDword(VolumesKey, id) is not null)
-                {
-                    return ProviderOpResult.Fail(ErrorCodes.VerificationFailed, $"The configuration value of {id} is still present after removal.", steps);
-                }
-            }
-
-            foreach ((string id, int mb) in split)
-            {
-                if (_registry.GetDword(VolumesKey, id) != mb)
-                {
-                    return ProviderOpResult.Fail(ErrorCodes.VerificationFailed, $"The configuration value of {id} did not read back as {mb} MiB.", steps);
-                }
-            }
-
-            steps.Add(new ProviderStep("read_back", true));
-            return ProviderOpResult.Ok(steps);
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            return ProviderOpResult.Fail(ErrorCodes.NotElevated, "The driver configuration could not be written (administrator rights are needed): " + ex.Message, steps);
-        }
-        catch (IOException ex)
-        {
-            return ProviderOpResult.Fail(ErrorCodes.InternalError, "The driver configuration could not be written: " + ex.Message, steps);
-        }
-    }
-
-    public async Task<ProviderOpResult> ConfigureOverlayAsync(OverlayRequest request, CancellationToken cancellationToken)
-    {
-        await Task.CompletedTask.ConfigureAwait(false);
-
-        if (request.Type == OverlayType.Disk)
-        {
-            return Refuse("overlay_type_not_supported", "The native provider supports only a RAM overlay (a disk overlay is not part of Phase 5).", null);
-        }
-
-        var steps = new List<ProviderStep>();
-        try
-        {
-            var activeIds = _registry.GetValueNames(VolumesKey).Where(n => _registry.GetDword(VolumesKey, n) is > 0).ToList();
-
-            if (request.MaxSizeMb is { } budget)
-            {
-                int volumes = Math.Max(1, activeIds.Count);
-                if (budget > (long)MaxVolumeOverlayMb * volumes)
-                {
-                    return Refuse("overlay_size_out_of_range",
-                        $"The shared overlay budget of {budget} MB exceeds {MaxVolumeOverlayMb} MB per protected volume ({volumes} volume(s)).",
-                        new Dictionary<string, object?> { ["max_size_mb"] = budget, ["per_volume_limit_mb"] = MaxVolumeOverlayMb, ["volumes"] = volumes });
-                }
-
-                if (activeIds.Count > 0 && budget < (long)MinVolumeOverlayMb * activeIds.Count)
-                {
-                    return Refuse("overlay_size_out_of_range",
-                        $"The shared overlay budget of {budget} MB is below {MinVolumeOverlayMb} MB per protected volume ({activeIds.Count} volume(s)).",
-                        new Dictionary<string, object?> { ["max_size_mb"] = budget, ["per_volume_minimum_mb"] = MinVolumeOverlayMb, ["volumes"] = activeIds.Count });
-                }
-
-                _registry.SetValue(EngineSettingsKey, BudgetValue, budget, RegistryValueType.DWord);
-                steps.Add(new ProviderStep("store_budget", true, $"{budget} MB"));
-
-                // Volumes that are already configured get the new split (the driver reads it when each volume starts).
-                if (activeIds.Count > 0 && CheckInstalled().Installed)
-                {
-                    ProviderOpResult? written = WriteSplit(SplitBudget(budget, activeIds), steps);
-                    if (written is not null)
-                    {
-                        return written;
-                    }
-                }
-            }
-
-            if (request.WarningThresholdMb is { } warning)
-            {
-                _registry.SetValue(EngineSettingsKey, WarningValue, warning, RegistryValueType.DWord);
-                steps.Add(new ProviderStep("store_warning_threshold", true, $"{warning} MB"));
-            }
-
-            if (request.CriticalThresholdMb is { } critical)
-            {
-                _registry.SetValue(EngineSettingsKey, CriticalValue, critical, RegistryValueType.DWord);
-                steps.Add(new ProviderStep("store_critical_threshold", true, $"{critical} MB"));
-            }
-
-            if (request.MaxSizeMb is { } expected && _registry.GetDword(EngineSettingsKey, BudgetValue) != expected)
-            {
-                return ProviderOpResult.Fail(ErrorCodes.VerificationFailed, "The overlay budget did not read back.", steps);
-            }
-
-            return ProviderOpResult.Ok(steps);
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
-        {
-            return ProviderOpResult.Fail(ErrorCodes.NotElevated, "The overlay settings could not be written (administrator rights are needed): " + ex.Message, steps);
-        }
-        catch (IOException ex)
-        {
-            return ProviderOpResult.Fail(ErrorCodes.InternalError, "The overlay settings could not be written: " + ex.Message, steps);
-        }
-    }
 
     /// <summary>An engine setting: the engine's own key first, the 0.2.0 location (the driver's Parameters key) as a read-only fallback.</summary>
     private int? ReadSetting(string name) => _registry.GetDword(EngineSettingsKey, name) ?? _registry.GetDword(ParametersKey, name);
@@ -1034,40 +605,6 @@ public sealed class NativeProtectionProvider : IProtectionProvider
     // ------------------------------------------------------------------------------------------------------------
     // Validation of the volumes to protect
     // ------------------------------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// Refuses the system volume and any volume with a paging file or crash dump target, and resolves the rest to device instance ids.
-    /// Returns the first failure, or the letter to instance id map.
-    /// </summary>
-    private (ProviderOpResult? Failure, Dictionary<string, string> Ids) ValidateProtectTargets(IEnumerable<string> letters)
-    {
-        var ids = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (string letter in letters.Select(l => l.ToUpperInvariant()).Distinct())
-        {
-            if (string.Equals(letter, _platform.SystemDrive, StringComparison.OrdinalIgnoreCase))
-            {
-                return (InvalidVolume(letter, "system_volume_not_supported",
-                    $"The native provider cannot protect the system volume {letter} (Phase 5 protects secondary volumes only: the filter would have to load at boot and the system volume holds the paging file and the crash dump target)."), ids);
-            }
-
-            string? paging = FindPagingOrDumpEvidence(letter);
-            if (paging is not null)
-            {
-                return (InvalidVolume(letter, "paging_or_dump_on_volume",
-                    $"The volume {letter} holds a paging file, hibernation file or crash dump target ({paging}) and cannot be protected."), ids);
-            }
-
-            VolumeDeviceResolution resolution = _devices.ResolveInstanceId(letter);
-            if (resolution.InstanceId is null)
-            {
-                return (InvalidVolume(letter, "volume_not_found", $"The volume {letter} could not be resolved to a volume device: {resolution.Error}."), ids);
-            }
-
-            ids[letter] = resolution.InstanceId;
-        }
-
-        return (null, ids);
-    }
 
     private static ProviderOpResult InvalidVolume(string letter, string reason, string message) =>
         Refuse(reason, message, new Dictionary<string, object?> { ["volume"] = letter });
@@ -1247,6 +784,9 @@ public sealed class NativeProtectionProvider : IProtectionProvider
         {
             return ProviderOpResult.Fail(ErrorCodes.VerificationFailed, "pnputil reported success but the driver is not installed: " + whyNot + ".", steps);
         }
+
+        // The driver just installed is the bundled one: its capabilities are known before its control device exists.
+        RecordBundledCapabilities(directory);
 
         return ProviderOpResult.Ok(steps);
     }

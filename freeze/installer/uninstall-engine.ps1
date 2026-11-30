@@ -109,6 +109,9 @@ function Get-ProtectionVerdict($Report) {
     foreach ($volume in @($Report.volumes)) {
         if ($volume.protected_current -ne $false) { $reasons.Add("volume $($volume.volume) is protected (or not known to be unprotected) in the current session") }
         if ($volume.protected_next -ne $false) { $reasons.Add("volume $($volume.volume) is protected (or not known to be unprotected) for the next session") }
+        # A volume the native driver runs from a layout: its mode is in the control block (current session and next boot).
+        if ($volume.session_mode -eq 'frozen') { $reasons.Add("volume $($volume.volume) is frozen in the current session (control block)") }
+        if ($volume.next_mode -eq 'frozen') { $reasons.Add("volume $($volume.volume) is set to be frozen at the next boot (control block)") }
     }
     if ($null -ne $Report.maintenance) {
         $reasons.Add('a maintenance window is running; end it first')
@@ -122,6 +125,26 @@ function Get-ProtectionVerdict($Report) {
 $DriverServiceName = 'DmsFreezeFlt'
 $DriverServiceKey = "HKLM:\SYSTEM\CurrentControlSet\Services\$DriverServiceName"
 $DriverVolumesKey = "$DriverServiceKey\Parameters\Volumes"
+$DriverLayoutKey = "$DriverServiceKey\Parameters\Layout"
+$AgentServiceKey = 'HKLM:\SYSTEM\CurrentControlSet\Services\DMSAgent'
+
+function Remove-AgentDependency {
+    # The native system volume protection made the agent service depend on this engine (the state it writes lives in the engine's state space).
+    # Once the engine service is gone that dependency would keep the agent from starting.
+    if (-not (Test-Path -LiteralPath $AgentServiceKey)) { return }
+    $current = @((Get-ItemProperty -LiteralPath $AgentServiceKey -Name 'DependOnService' -ErrorAction SilentlyContinue).DependOnService)
+    if ($current -notcontains $ServiceName) { return }
+    $kept = @($current | Where-Object { $_ -ne $ServiceName })
+    if ($kept.Count -gt 0) { Set-ItemProperty -LiteralPath $AgentServiceKey -Name 'DependOnService' -Value $kept -Type MultiString }
+    else { Remove-ItemProperty -LiteralPath $AgentServiceKey -Name 'DependOnService' }
+    Write-Step "Removed '$ServiceName' from the DMSAgent service dependencies."
+}
+
+function Get-LayoutVolumes {
+    # Volumes the native driver runs from a persistent layout (system volume protection, disk overlay, persistent spaces).
+    if (-not (Test-Path -LiteralPath $DriverLayoutKey)) { return @() }
+    return @((Get-Item -LiteralPath $DriverLayoutKey).GetValueNames() | Where-Object { $_ -ne '' })
+}
 
 function Get-ConfiguredDriverVolumes {
     # The volumes the native driver is configured to protect at the next start (one REG_DWORD per volume device instance id).
@@ -160,6 +183,14 @@ function Remove-NativeDriver {
     [CmdletBinding(SupportsShouldProcess = $true)]
     param()
     # Kernel side cleanup. Reached only after the protection check passed. It never touches a driver that is configured for protection.
+    $layouts = Get-LayoutVolumes
+    if ($layouts.Count -gt 0) {
+        # Not frozen (current or next: the verdict above checked the control blocks), but the persistent areas stay on disk: the driver in this
+        # session may still write to those clusters directly, so nothing is deleted here. See KNOWN_LIMITATIONS.md for removing them by hand.
+        Write-Warning ("The native driver has a persistent layout for $($layouts.Count) volume(s). They are thawed, so the driver is removed, " +
+            "but the hidden DMSFreeze folders (control.bin, overlay.bin, state.vhdx, spaces) remain on those volumes. Remove them after the next restart " +
+            "(and detach the state space first: it holds the engine and agent state).")
+    }
     $configured = Get-ConfiguredDriverVolumes
     if ($configured.Count -gt 0) {
         Stop-Uninstall $ExitRefused ("The native driver is still configured to protect $($configured.Count) volume(s) for the next session " +
@@ -310,6 +341,7 @@ try {
             if ($deleteCode -ne 0) { throw ("sc.exe delete failed with exit code $deleteCode`: " + ($deleted -join ' ')) }
             Wait-ServiceState $ServiceName 'Removed' 30 | Out-Null
             Write-Step "Removed the service '$ServiceName'."
+            Remove-AgentDependency
         }
     }
 
@@ -343,6 +375,12 @@ try {
 
     if ($RemoveData) {
         if ((Test-Path -LiteralPath $DataDirectory) -and $PSCmdlet.ShouldProcess($DataDirectory, 'Delete the engine data (identity, recovery key, local password, events, logs)')) {
+            # With native system volume protection the state directories are junctions into the state space. Remove the junction itself, never what it
+            # points to (Windows PowerShell 5.1 can follow a junction while deleting recursively): the state space is not part of the engine data.
+            foreach ($child in @(Get-ChildItem -LiteralPath $DataDirectory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Attributes -band [IO.FileAttributes]::ReparsePoint })) {
+                [IO.Directory]::Delete($child.FullName)
+                Write-Step "Removed the junction '$($child.FullName)' (its target was left alone)."
+            }
             Remove-Item -LiteralPath $DataDirectory -Recurse -Force
             Write-Step "Deleted '$DataDirectory'."
         }

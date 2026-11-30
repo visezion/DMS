@@ -17,6 +17,9 @@ namespace App\Domain\Risk;
  *   protection_overlay_exhausted     16       overlay status is exhausted
  *   protection_volume_failed         14       the native kernel driver could not protect a volume (driver_state protection_failed)
  *   protection_state_not_durable     14       the report carries the critical error state_not_durable
+ *   protection_layout_moved          14       the report carries the critical error layout_moved (Phase 6, native)
+ *   protection_state_space_unavailable 14     the report carries the critical error state_space_unavailable (Phase 6, native)
+ *   protection_system_volume_not_ready 6      the system volume is meant to be frozen natively but the readiness checklist is not met
  *   protection_engine_unreachable     8       the engine is installed but does not answer
  *   protection_provider_unsupported   6       protection is expected but no provider can protect the device (state unsupported)
  *   protection_maintenance_failures   8       >= 2 consecutive failed/timed-out maintenance runs within 14 days
@@ -228,6 +231,30 @@ class RiskScoringService
                 'summary' => 'The protection engine reports that its own state would not survive a restore (state_not_durable).',
                 'evidence' => ['error_code' => 'state_not_durable'],
                 'fingerprint' => 'protection_state_not_durable',
+            ]);
+        }
+
+        foreach (['layout_moved' => 'The native driver reports that the pass-through layout of a volume no longer matches the disk (layout_moved); that volume is not protected until the layout is rebuilt while thawed.', 'state_space_unavailable' => 'The state space (engine and agent state on a frozen system volume) could not be attached (state_space_unavailable); state writes fail closed.'] as $code => $summaryText) {
+            if ($fresh && in_array($code, (array) ($protection['error_codes'] ?? []), true)) {
+                $addFactor('protection_'.$code, 14.0, [
+                    'finding_type' => 'protection_'.$code,
+                    'severity' => 'high',
+                    'confidence' => 0.92,
+                    'summary' => $summaryText,
+                    'evidence' => ['error_code' => $code],
+                    'fingerprint' => 'protection_'.$code,
+                ]);
+            }
+        }
+
+        if ($fresh && (bool) ($protection['system_volume_not_ready'] ?? false)) {
+            $addFactor('protection_system_volume_not_ready', 6.0, [
+                'finding_type' => 'protection_system_volume_not_ready',
+                'severity' => 'medium',
+                'confidence' => 0.85,
+                'summary' => 'The system volume cannot be frozen yet: the readiness checklist (paging file, hibernation, Fast Startup, System Restore, dump file, defragmentation) is not met.',
+                'evidence' => ['reasons' => array_slice((array) ($protection['system_volume_not_ready_reasons'] ?? []), 0, 8)],
+                'fingerprint' => 'protection_system_volume_not_ready',
             ]);
         }
 

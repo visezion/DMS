@@ -41,6 +41,20 @@ final class ProtectionStatus
      */
     public const DRIVER_STATES = ['pass_through', 'protected', 'protection_failed', 'not_attached'];
 
+    public const OVERLAY_TYPES = ['ram', 'disk'];
+
+    public const SESSION_MODES = ['frozen', 'thawed', 'thawed_restarts'];
+
+    public const CONTROL_STATUSES = ['ok', 'fail_safe_default', 'read_error', 'no_layout'];
+
+    /** Phase 6 system volume readiness: each flag is true when the thing is still in effect on the system volume (all must be false to freeze C:). */
+    public const READINESS_KEYS = [
+        'paging_file_on_volume', 'hibernation_enabled', 'fast_startup_enabled',
+        'system_restore_enabled', 'dedicated_dump_on_volume', 'defrag_task_enabled',
+    ];
+
+    public const SPACE_STATUSES = ['attached', 'detached', 'missing', 'error'];
+
     public const CONTROL_DEVICE_STATES = ['open', 'absent', 'access_denied', 'error'];
 
     public const OVERLAY_WARNING_STATUSES = ['warning', 'critical', 'exhausted'];
@@ -72,8 +86,11 @@ final class ProtectionStatus
      * `state_not_durable` is critical: the engine's own state would not survive a restore, so the device shows as `error`.
      * `driver_filter_without_driver` is critical: a volume lists the native filter but the driver is not installed, so that volume
      * cannot start at the next boot (the engine service removes the entry when it runs).
+     * `layout_moved` (Phase 6) is critical: the pass-through layout of a volume no longer matches the disk, so the driver protects nothing there
+     * until the layout is rebuilt in a thawed session. `state_space_unavailable` is critical: the state VHDX did not attach, so writes of the
+     * engine and agent state fail closed.
      */
-    public const REPORT_ONLY_ERROR_CODES = ['state_not_durable', 'driver_filter_without_driver'];
+    public const REPORT_ONLY_ERROR_CODES = ['state_not_durable', 'driver_filter_without_driver', 'layout_moved', 'state_space_unavailable'];
 
     /**
      * Display status derivation, first match wins (contract 1.5).

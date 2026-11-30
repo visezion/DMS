@@ -24,6 +24,11 @@ $remaining = @($current | Where-Object { $_ -ne $script:DmsfzServiceName })
 Set-DmsfzUpperFilters $state.InstanceId $remaining
 Write-Host "UpperFilters of $($state.InstanceId): $(if ($remaining.Count) { $remaining -join ', ' } else { '(none)' })"
 
+# A protocol 2 or 3 configuration of this volume goes too (a volume that owns a control block refuses to stop: restart the VM then).
+foreach ($subKey in 'Layout', 'Volumes') {
+    Remove-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\DmsFreezeFlt\Parameters\$subKey" -Name $state.InstanceId -ErrorAction SilentlyContinue
+}
+
 $restarted = Restart-DmsfzDevice $state.InstanceId
 
 $output = (& pnputil.exe /delete-driver $state.PublishedInf /uninstall) -join "`n"

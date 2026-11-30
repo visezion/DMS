@@ -126,6 +126,34 @@ static void ram_destroy(void *context)
     dmsfz_mem_free(&plat, r, sizeof(*r), DMSFZ_TAG_RAM);
 }
 
+dmsfz_status dmsfz_overlay_ram_preallocate(dmsfz_overlay_backend *backend)
+{
+    ram_overlay *r;
+    uint64_t i;
+
+    if (backend == NULL || backend->context == NULL || backend->read != ram_read) {
+        return DMSFZ_STATUS_INVALID_PARAMETER;
+    }
+    r = (ram_overlay *)backend->context;
+    for (i = 0; i < r->dir_len; i++) {
+        if (dmsfz_load_ptr(&r->dir[i]) == NULL) {
+            uint8_t *fresh = (uint8_t *)dmsfz_mem_alloc_zero(&r->plat, r->chunk_bytes, DMSFZ_TAG_RAM);
+            void *prev;
+
+            if (fresh == NULL) {
+                return DMSFZ_STATUS_INSUFFICIENT_RESOURCES;
+            }
+            prev = dmsfz_cas_ptr(&r->dir[i], NULL, fresh);
+            if (prev != NULL) {
+                dmsfz_mem_free(&r->plat, fresh, r->chunk_bytes, DMSFZ_TAG_RAM);
+            } else {
+                (void)dmsfz_add64(&r->chunks_allocated, 1u);
+            }
+        }
+    }
+    return DMSFZ_STATUS_OK;
+}
+
 dmsfz_status dmsfz_overlay_ram_create(const dmsfz_platform *platform,
                                       const dmsfz_ram_overlay_config *config,
                                       dmsfz_overlay_backend *out_backend)

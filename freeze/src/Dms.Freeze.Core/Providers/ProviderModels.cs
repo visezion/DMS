@@ -90,7 +90,34 @@ public sealed record DriverVolumeDetail
     public long? WritesFailed { get; init; }
     public long? ReadsServed { get; init; }
     public string? LastError { get; init; }
+
+    // ---- protocol 3 (PHASE6_DESIGN.md section 9); every member is null when the driver did not report it ----
+
+    public bool? IsSystem { get; init; }
+
+    /// <summary><c>ram</c> or <c>disk</c>.</summary>
+    public string? OverlayType { get; init; }
+
+    /// <summary><c>frozen</c>, <c>thawed</c> or <c>thawed_restarts</c> (the current session).</summary>
+    public string? SessionMode { get; init; }
+
+    /// <summary><c>frozen</c>, <c>thawed</c> or <c>thawed_restarts</c> (the control block now: what the next boot does).</summary>
+    public string? NextMode { get; init; }
+
+    public int? ThawRestartsRemaining { get; init; }
+
+    /// <summary><c>ok</c>, <c>fail_safe_default</c>, <c>read_error</c> or <c>no_layout</c>.</summary>
+    public string? ControlStatus { get; init; }
+
+    public bool? OverlayEncrypted { get; init; }
+
+    public double? PassThroughMb { get; init; }
+
+    public bool? LayoutValid { get; init; }
 }
+
+/// <summary>A problem a provider found that belongs in the report's <c>errors[]</c> (for example <c>layout_moved</c>).</summary>
+public sealed record ProviderProblem(string Code, string Message, bool Critical);
 
 /// <summary>Overlay readback (sizes in megabytes). <c>null</c> = unknown.</summary>
 public sealed record OverlayProviderState
@@ -154,6 +181,18 @@ public sealed class ProviderState
     /// <summary>Provider-level restart requirement (e.g. a pending feature install). <c>null</c> = unknown.</summary>
     public bool? RestartRequired { get; init; }
 
+    /// <summary>Native provider: the persistent spaces and the state space (report <c>persistent_spaces[]</c>).</summary>
+    public IReadOnlyList<Native.PersistentSpaceStatusEntry> PersistentSpaces { get; init; } = Array.Empty<Native.PersistentSpaceStatusEntry>();
+
+    /// <summary>
+    /// Native provider: engine directories that are durable in the CURRENT session although their volume is write-protected, because they are
+    /// junctions into the attached state space (see <see cref="Engine.StateDurability"/>). Empty for every other provider.
+    /// </summary>
+    public IReadOnlyList<string> DurablePathsCurrent { get; init; } = Array.Empty<string>();
+
+    /// <summary>Native provider: <c>layout_moved</c>, <c>state_space_unavailable</c>.</summary>
+    public IReadOnlyList<ProviderProblem> Problems { get; init; } = Array.Empty<ProviderProblem>();
+
     /// <summary>Non-fatal read problems (one per section that could not be read).</summary>
     public IReadOnlyList<string> Issues { get; init; } = Array.Empty<string>();
 
@@ -172,8 +211,23 @@ public sealed class ProviderState
         Volumes.FirstOrDefault(v => string.Equals(v.Volume, volume, StringComparison.OrdinalIgnoreCase));
 }
 
-/// <summary>Request to change the next-session configuration. <c>null</c> filter = leave the filter alone.</summary>
-public sealed record NextSessionRequest(bool? FilterEnabled, IReadOnlyDictionary<string, bool> VolumeProtection);
+/// <summary>
+/// Request to change the next-session configuration. <c>null</c> filter = leave the filter alone. <see cref="Mode"/> and <see cref="ThawRestarts"/>
+/// say WHICH mode the engine is applying (the native provider writes it into the control block: thawed restarts is mode 3 with a count; the
+/// maintenance, locked, audit and emergency modes set the control flags). UWF ignores them.
+/// </summary>
+public sealed record NextSessionRequest(bool? FilterEnabled, IReadOnlyDictionary<string, bool> VolumeProtection)
+{
+    public RequestedMode? Mode { get; init; }
+
+    public int? ThawRestarts { get; init; }
+}
+
+/// <summary>One persistent space the engine wants on a host volume.</summary>
+public sealed record PersistentSpaceRequest(string Id, string? Label, int SizeMb, string? DriveLetter, bool Hidden, string? HostVolume);
+
+/// <summary>The persistent spaces a configuration wants (the complete list: spaces that are not in it are deleted).</summary>
+public sealed record PersistentSpacesRequest(IReadOnlyList<PersistentSpaceRequest> Spaces, IReadOnlyCollection<string> ProtectedVolumes);
 
 /// <summary>Request to change overlay settings. <c>null</c> members are left unchanged.</summary>
 public sealed record OverlayRequest(OverlayType? Type, int? MaxSizeMb, int? WarningThresholdMb, int? CriticalThresholdMb);
@@ -314,6 +368,36 @@ public interface IProtectionProvider : IReadOnlyProtectionProvider
     /// keep the volume from starting). Runs as SYSTEM at engine start and before a configuration is applied. Default: nothing to repair.
     /// </summary>
     Task<ProviderRepairResult> RepairAsync(CancellationToken cancellationToken) => Task.FromResult(ProviderRepairResult.None);
+
+    /// <summary>
+    /// True when the provider keeps the engine's own data directory durable on a volume it protects without exclusions (the native provider moves
+    /// them into the state space of a system volume it protects). The readiness gate of the provider decides WHEN that has happened.
+    /// </summary>
+    bool CanPersistEngineData(string path) => false;
+
+    /// <summary>True when the provider can host persistent spaces (the native provider; the driver's capabilities are checked when they are configured).</summary>
+    bool SupportsPersistentSpaces => false;
+
+    /// <summary>
+    /// Creates, keeps and deletes the persistent spaces of the configuration (the list is complete). Only possible while the host volume is thawed
+    /// (<c>state_conflict</c>, <c>details.reason = persistent_space_requires_thawed</c>); a list that already is what exists changes nothing.
+    /// </summary>
+    Task<ProviderOpResult> ConfigurePersistentSpacesAsync(PersistentSpacesRequest request, CancellationToken cancellationToken) =>
+        Task.FromResult(request.Spaces.Count == 0
+            ? ProviderOpResult.Ok()
+            : ProviderOpResult.Unavailable(Id, "persistent spaces are not supported by this provider"));
+
+    /// <summary>
+    /// Removes the provider's persistent configuration of a volume (native: the layout of a volume, in a thawed session; the files follow at the next
+    /// start). A volume the provider has nothing for is a success.
+    /// </summary>
+    Task<ProviderOpResult> ReleaseVolumeAsync(string volume, CancellationToken cancellationToken) => Task.FromResult(ProviderOpResult.Ok());
+
+    /// <summary>
+    /// Runs once at engine start, after the state is open: the native provider verifies the extents of its persistent area files against the
+    /// layout (<c>layout_moved</c>), attaches the persistent spaces and finishes removals that were waiting for a restart. Never throws.
+    /// </summary>
+    Task OnEngineStartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
     /// <summary>Installs the provider's prerequisite (for UWF: the optional Windows feature; for native: the driver package). May require a restart.</summary>
     Task<ProviderOpResult> EnsureFeatureInstalledAsync(CancellationToken cancellationToken);

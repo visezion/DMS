@@ -38,7 +38,7 @@ final class NativeDriverFacts
      * @param  array<string,mixed>|null  $desiredConfig  the last configuration the server sent (may name provider=native)
      * @return array<string,mixed>
      */
-    public static function summarize(?string $activeProvider, ?array $providers, ?array $volumes, ?array $overlay = null, ?array $desiredConfig = null): array
+    public static function summarize(?string $activeProvider, ?array $providers, ?array $volumes, ?array $overlay = null, ?array $desiredConfig = null, ?array $persistentSpaces = null): array
     {
         $entry = self::providerEntry($providers);
         $details = is_array($entry['details'] ?? null) ? $entry['details'] : [];
@@ -48,6 +48,10 @@ final class NativeDriverFacts
 
         $rows = [];
         $failed = [];
+        $systemProtected = false;
+        $systemSeen = false;
+        $controlProblems = [];
+        $layoutInvalid = [];
         $worstOverlay = null;
         foreach ((array) $volumes as $volume) {
             if (! is_array($volume)) {
@@ -73,13 +77,54 @@ final class NativeDriverFacts
                 'writes_failed' => $volume['writes_failed'] ?? null,
                 'reads_served' => $volume['reads_served'] ?? null,
                 'last_error' => $volume['last_error'] ?? null,
+                // Phase 6 (all optional)
+                'is_system' => $volume['is_system'] ?? null,
+                'overlay_type' => $volume['overlay_type'] ?? null,
+                'overlay_encrypted' => $volume['overlay_encrypted'] ?? null,
+                'session_mode' => $volume['session_mode'] ?? null,
+                'next_mode' => $volume['next_mode'] ?? null,
+                'thaw_restarts_remaining' => $volume['thaw_restarts_remaining'] ?? null,
+                'control_status' => $volume['control_status'] ?? null,
+                'pass_through_mb' => $volume['pass_through_mb'] ?? null,
+                'layout_valid' => $volume['layout_valid'] ?? null,
             ];
+            if (($volume['is_system'] ?? null) === true) {
+                $systemProtected = $systemProtected || $state === 'protected';
+                $systemSeen = true;
+            }
+            if (in_array($volume['control_status'] ?? null, ['fail_safe_default', 'read_error'], true)) {
+                $controlProblems[] = (string) ($volume['volume'] ?? '?');
+            }
+            if (($volume['layout_valid'] ?? null) === false) {
+                $layoutInvalid[] = (string) ($volume['volume'] ?? '?');
+            }
             if ($state === 'protection_failed') {
                 $failed[] = (string) ($volume['volume'] ?? '?');
             }
             $worstOverlay = self::worse($worstOverlay, is_string($status) ? $status : null);
         }
         $worstOverlay = self::worse($worstOverlay, is_string($overlay['status'] ?? null) ? $overlay['status'] : null);
+
+        $readiness = is_array($details['system_volume_readiness'] ?? null) ? $details['system_volume_readiness'] : null;
+        $readinessProblems = [];
+        foreach ((array) $readiness as $key => $value) {
+            if ($value === true) {
+                $readinessProblems[] = (string) $key;
+            }
+        }
+        $wantsSystem = $systemSeen;
+        foreach ((array) ($desiredConfig['volumes'] ?? []) as $wanted) {
+            if (is_array($wanted) && strtoupper((string) ($wanted['volume'] ?? '')) === 'C:' && ($wanted['protect'] ?? true) === true) {
+                $wantsSystem = true;
+            }
+        }
+        $spaces = [];
+        foreach ((array) $persistentSpaces as $space) {
+            if (is_array($space)) {
+                $spaces[] = $space;
+            }
+        }
+        $stateSpace = is_array($details['state_space'] ?? null) ? $details['state_space'] : null;
 
         $summary = [
             // An unavailable native provider that says nothing (no details) is not worth a card.
@@ -100,6 +145,18 @@ final class NativeDriverFacts
             'test_signing' => $details['test_signing'] ?? null,
             'system_volume_supported' => $details['system_volume_supported'] ?? false,
             'overlay_types' => array_values((array) ($details['overlay_types'] ?? [])),
+            'boot_start' => $details['boot_start'] ?? null,
+            'has_system_volume_capability' => ($details['system_volume_supported'] ?? false) === true || in_array('system_volume', (array) ($details['capabilities'] ?? []), true),
+            'has_disk_overlay_capability' => in_array('disk_overlay', (array) ($details['capabilities'] ?? []), true) || in_array('disk', (array) ($details['overlay_types'] ?? []), true),
+            'system_volume_readiness' => $readiness,
+            'readiness_problems' => $readinessProblems,
+            'system_volume_wanted' => $wantsSystem,
+            'system_volume_protected' => $systemProtected,
+            'system_volume_not_ready' => $wantsSystem && $readinessProblems !== [],
+            'control_problem_volumes' => $controlProblems,
+            'layout_invalid_volumes' => $layoutInvalid,
+            'state_space' => $stateSpace,
+            'persistent_spaces' => $spaces,
             'volumes' => $rows,
             'failed_volumes' => $failed,
             'worst_overlay_status' => $worstOverlay,
@@ -135,6 +192,19 @@ final class NativeDriverFacts
             $warnings[] = ['code' => 'overlay_critical', 'severity' => 'critical', 'message' => 'The RAM overlay is critically full. Restart the PC to discard it or raise the overlay budget.'];
         }
 
+        if ($s['control_problem_volumes'] !== []) {
+            $warnings[] = ['code' => 'control_block_fail_safe', 'severity' => 'warning', 'message' => 'The control block of volume '.implode(', ', $s['control_problem_volumes']).' is unreadable or fell back to its fail-safe default, so the next-boot mode is not what was set.'];
+        }
+        if ($s['layout_invalid_volumes'] !== []) {
+            $warnings[] = ['code' => 'layout_invalid', 'severity' => 'critical', 'message' => 'The pass-through layout of volume '.implode(', ', $s['layout_invalid_volumes']).' is invalid; the driver protects nothing there until the layout is rebuilt while thawed.'];
+        }
+        if ($s['system_volume_not_ready']) {
+            $warnings[] = ['code' => 'system_volume_not_ready', 'severity' => 'warning', 'message' => 'The system volume is not ready to be frozen: '.implode(', ', array_map(fn (string $k) => self::readinessLabel($k), $s['readiness_problems'])).'.'];
+        }
+        if (is_array($s['state_space']) && in_array($s['state_space']['status'] ?? null, ['detached', 'missing', 'error'], true)) {
+            $warnings[] = ['code' => 'state_space_'.$s['state_space']['status'], 'severity' => 'critical', 'message' => 'The state space (the engine and agent state on a frozen system volume) is '.$s['state_space']['status'].'.'];
+        }
+
         if ($s['required']) {
             if ($s['test_signing'] === false) {
                 $warnings[] = ['code' => 'test_signing_off', 'severity' => 'critical', 'message' => 'The native driver is required but Windows test signing is off, so the test-signed driver cannot load. Enable test signing (lab devices only).'];
@@ -151,6 +221,36 @@ final class NativeDriverFacts
         }
 
         return $warnings;
+    }
+
+    /**
+     * Plain-language name of a readiness flag that is still in effect.
+     */
+    public static function readinessLabel(string $key): string
+    {
+        return [
+            'paging_file_on_volume' => 'a paging file is on the system volume',
+            'hibernation_enabled' => 'hibernation is on',
+            'fast_startup_enabled' => 'Fast Startup is on',
+            'system_restore_enabled' => 'System Restore is on for the system volume',
+            'dedicated_dump_on_volume' => 'a dedicated crash dump file is on the system volume',
+            'defrag_task_enabled' => 'scheduled defragmentation is on',
+        ][$key] ?? $key;
+    }
+
+    /**
+     * What the engine changes on the system volume to make it ready, per readiness flag.
+     */
+    public static function readinessAction(string $key): string
+    {
+        return [
+            'paging_file_on_volume' => 'Moves the paging file to an unprotected volume (or disables it when there is none).',
+            'hibernation_enabled' => 'Turns hibernation off (powercfg /h off).',
+            'fast_startup_enabled' => 'Turns Fast Startup off.',
+            'system_restore_enabled' => 'Turns System Restore off for the system volume.',
+            'dedicated_dump_on_volume' => 'Removes the dedicated dump file from the system volume.',
+            'defrag_task_enabled' => 'Turns scheduled defragmentation off.',
+        ][$key] ?? '';
     }
 
     private static function worse(?string $a, ?string $b): ?string

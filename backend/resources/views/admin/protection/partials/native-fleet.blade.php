@@ -18,6 +18,12 @@
         <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Protection failed</dt><dd class="text-xl font-semibold {{ $nativeFleet['failed_devices'] > 0 ? 'text-rose-700' : '' }}" data-native-failed>{{ number_format($nativeFleet['failed_devices']) }}</dd><dd class="text-[11px] text-slate-500">devices with a failed volume</dd></div>
         <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Test signing off</dt><dd class="text-xl font-semibold {{ $nativeFleet['test_signing_off_devices'] > 0 ? 'text-amber-700' : '' }}">{{ number_format($nativeFleet['test_signing_off_devices']) }}</dd><dd class="text-[11px] text-slate-500">driver cannot load</dd></div>
     </dl>
+    <dl class="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" data-native-system-fleet>
+        <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">System volume protected</dt><dd class="text-xl font-semibold" data-system-protected>{{ number_format($nativeFleet['system_protected_devices'] ?? 0) }}</dd><dd class="text-[11px] text-slate-500">C: frozen via native</dd></div>
+        <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">System volume not ready</dt><dd class="text-xl font-semibold {{ ($nativeFleet['system_not_ready_devices'] ?? 0) > 0 ? 'text-amber-700' : '' }}" data-system-not-ready>{{ number_format($nativeFleet['system_not_ready_devices'] ?? 0) }}</dd><dd class="text-[11px] text-slate-500">readiness checklist open</dd></div>
+        <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Layout moved</dt><dd class="text-xl font-semibold {{ ($nativeFleet['layout_moved_devices'] ?? 0) > 0 ? 'text-rose-700' : '' }}" data-layout-moved>{{ number_format($nativeFleet['layout_moved_devices'] ?? 0) }}</dd><dd class="text-[11px] text-slate-500">volume layout no longer matches</dd></div>
+        <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">State space unavailable</dt><dd class="text-xl font-semibold {{ ($nativeFleet['state_space_unavailable_devices'] ?? 0) > 0 ? 'text-rose-700' : '' }}" data-state-space-unavailable>{{ number_format($nativeFleet['state_space_unavailable_devices'] ?? 0) }}</dd><dd class="text-[11px] text-slate-500">state VHDX did not attach</dd></div>
+    </dl>
     <h4 class="mt-4 text-sm font-semibold text-slate-800">Driver versions in the fleet</h4>
     @if (empty($nativeFleet['driver_versions']))
         <p class="mt-2 text-sm text-slate-500">No device reports a native driver version.</p>

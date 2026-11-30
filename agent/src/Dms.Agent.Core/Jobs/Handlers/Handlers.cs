@@ -6082,7 +6082,7 @@ public sealed class AgentUninstallHandler : IJobHandler
         // back), so it is refused. Only positive evidence of protection refuses; an undetermined state does not block an uninstall.
         IProtectionStateSource protectionState = _protectionState ?? ProtectionRuntime.Default.Reports;
         ProtectionSnapshot snapshot = await protectionState.GetSnapshotAsync(TimeSpan.Zero, cancellationToken);
-        if (snapshot.ProtectedInCurrentSession)
+        if (snapshot.SystemVolumeChangesDiscarded)
         {
             return ("failed", 1, new Dictionary<string, object?>
             {

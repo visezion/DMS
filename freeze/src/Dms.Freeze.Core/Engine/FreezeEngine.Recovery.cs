@@ -14,6 +14,7 @@ public sealed partial class FreezeEngine
     public RecoveryChallengeResult RecoveryChallenge(RecoveryChallengeRequest request)
     {
         EnsureInitialised();
+        RequireOperational();
         IssuedChallenge issued = _recovery.IssueChallenge(request.Purpose);
         return new RecoveryChallengeResult { Challenge = issued.Challenge, Purpose = issued.Purpose, ExpiresAt = issued.ExpiresAt };
     }
@@ -65,7 +66,7 @@ public sealed partial class FreezeEngine
             {
                 case RecoveryPurposes.ThawNextRestart:
                     {
-                        ProviderState verified = await ApplyModeAsync(provider!, RequestedMode.ThawedRestarts, configuration!, working, ensureExclusions: false, cancellationToken)
+                        ProviderState verified = await ApplyModeAsync(provider!, RequestedMode.ThawedRestarts, configuration!, working, ensureExclusions: false, cancellationToken, thawRestarts: 1)
                             .ConfigureAwait(false);
                         working.RequestedMode = RequestedMode.ThawedRestarts;
                         working.ThawRestartsRemaining = 1;

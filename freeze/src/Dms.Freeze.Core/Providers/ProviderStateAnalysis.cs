@@ -68,8 +68,8 @@ public static class ProviderStateAnalysis
 
         if (state.Overlay is { } overlay)
         {
-            if (Differs(overlay.CurrentType, overlay.NextType)
-                || (!overlay.IgnoreSizeInRestartCheck && Differs(overlay.CurrentMaxSizeMb, overlay.NextMaxSizeMb)))
+            if (!overlay.IgnoreSizeInRestartCheck
+                && (Differs(overlay.CurrentType, overlay.NextType) || Differs(overlay.CurrentMaxSizeMb, overlay.NextMaxSizeMb)))
             {
                 return true;
             }

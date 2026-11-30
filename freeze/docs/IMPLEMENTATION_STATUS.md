@@ -314,7 +314,7 @@ are in [`TEST_RESULTS.md`](TEST_RESULTS.md). This section does not repeat them.
 
 | # | Component | State | Tested by | Main gap |
 |---|---|---|---|---|
-| D1 | Engine service, client SDK, console (`freeze/src`) | Implemented | `freeze/tests/Dms.Freeze.Tests` | Never run against a real UWF; installers never executed; `thawed_locked`, `audit_only`, `lock_users` and persistent spaces are refused |
+| D1 | Engine service, client SDK, console (`freeze/src`) | Implemented | `freeze/tests/Dms.Freeze.Tests` | Never run against a real UWF; installers never executed; the Phase 6 native part (system volume, disk overlay, persistent spaces, control block; engine 0.3.0) never run on a real machine; `thawed_locked`, `audit_only` and `lock_users` are refused |
 | D2 | Storage-engine reference (`freeze/storage-engine`) | Implemented, user mode only | C tests run by `storage-engine/build.cmd` | Not a driver; no real storage stack |
 | D3 | Kernel driver (`freeze/driver`) | **Phase 4 pass-through prototype** (protects nothing) | `driver/build.ps1` (compile, driver code analysis, PE and INF checks); `driver/scripts/Test-PassThrough.ps1` for the VM, not run | Never loaded on any machine; no copy-on-write; no release signature |
 | D4 | Backend data model and API | Implemented | `backend/tests/Unit/Protection`, `backend/tests/Feature/Protection` | Run on SQLite only; no real engine or agent |
@@ -350,6 +350,13 @@ Implemented:
   0.2.1 (lab-found): "driver installed" is the SCM + type + binary (not a registry key), engine settings moved to `HKLM\SOFTWARE\DMS\Freeze\NativeProvider`, install-verify-then-attach ordering, dangling `UpperFilters` detection and heal, a thaw that always works,
   uninstall removes filter entries before the package.
   **Everything native is verified only against fakes** (driver client, Device Manager, registry, `pnputil`): no real CfgMgr call, no real driver load and no real control-device call has been made.
+- Native provider, Phase 6 (written 2026-11-30, engine 0.3.0; `Providers/Native`; contract `PHASE6_DESIGN.md`): protocol 3 client (`DMSFZ_VOLUME_STATUS` 512 bytes, list 8200, `IOCTL_DMSFZ_SET_NEXT_STATE` 416 byte input, capability flags, protocol 2 still
+  accepted for secondary volumes); pure encoders and parsers for CRC32C (the storage engine's vectors), the layout blob and the control block records; `PersistentAreaProvisioner` (hidden `DMSFreeze` folder, `control.bin`, `overlay.bin`, `state.vhdx`, spaces; full valid
+  data length, cluster protection, extents, layout published after the first control record, re-verified at every start: `layout_moved`); modes through the control block (`SET_NEXT_STATE`, or `control.bin` when the driver does not run the layout; thawed restarts counted by the driver and adopted by the engine);
+  `SystemVolumePreparer` (paging file, hibernation, Fast Startup, System Restore, defragmentation, dump file, boot start, agent dependency) and the readiness gate `system_volume_not_ready` read from the current session; the state space (`StateSpaceManager`: attached by the service before anything
+  else, two phase migration of the engine's and the agent's state behind junctions, fail closed with `state_space_unavailable`); persistent spaces and the disk overlay from `configure`; removal of native protection; report additions (`INTEGRATION_CONTRACT.md` section 2, amended); `driver.json` capabilities in `build-release.ps1`;
+  installer and uninstaller changes. Every Windows call (`SetFileValidData`, `FSCTL_*`, VirtDisk, Storage cmdlets, `mklink`, `schtasks`, `powercfg`) sits behind an interface with an in-memory fake (`Support/NativePersistenceFakes.cs`, `Support/Phase6Rig.cs`). `freeze/tests/Dms.Freeze.Tests`: 1652 passed, 0 failed, 7 skipped (the VM-only tests);
+  new files `Providers/NativeProtocol3Tests.cs`, `PersistentAreaTests.cs`, `SystemVolumeAndStateSpaceTests.cs`, `Engine/EngineSystemVolumeTests.cs`, `EngineControlBlockTests.cs`, `Phase6ContractTests.cs`. **Nothing of this has run on a real machine**; the lab VM tests are listed in `PHASE6_DESIGN.md` section 10.
 - Recovery codes (HMAC-SHA256, shared test vector `2687275063`), the local console password (PBKDF2-SHA256, at least 100,000 iterations,
   lockout after five failures for 15 minutes) and the read-only probe the agent uses when the engine is not installed or not running.
 - Client SDK `Dms.Freeze.Client` (`FreezeEngineClient`, `ProtectionReportCollector`, typed exceptions).
@@ -367,8 +374,7 @@ Not done or not verified:
 
 - No UWF call has run on a real machine: feature install, overlay, exclusions, volume protection, filter enable, safe restart, commit. What a
   real UWF returns is unknown. `api/LOCAL_ENGINE_API.md` section 13 lists the points that Microsoft's documents do not settle.
-- Not supported in this build: `thawed_locked`, `audit_only`, `lock_users` (all refused with `invalid_request`), persistent spaces
-  (refused with `provider_unavailable`) and a tray application. The native provider has no exclusions, commit or servicing mode (a block level RAM overlay cannot offer them). The console has no `configure` command, and it never prints the recovery key,
+- Not supported in this build: `thawed_locked`, `audit_only`, `lock_users` (all refused with `invalid_request`) and a tray application. Persistent spaces are refused with `provider_unavailable` by UWF and supported by the native provider (unproven). The native provider has no exclusions, commit or servicing mode (a block level RAM overlay cannot offer them). The console has no `configure` command, and it never prints the recovery key,
   so a standalone install cannot export it (`STANDALONE_DEPLOYMENT.md` section 5).
 - The service has never been started as a Windows service. The installer scripts have never been executed. The binaries are not code-signed.
 - The data-directory ACL code (`WindowsFileSecurity`) has no test: the tests use a null implementation. The pipe ACL is read back from a real pipe
@@ -453,6 +459,15 @@ Implemented:
   untouched (still derived from `effective_state` only). Risk factor `protection_volume_failed` (weight 14, mapped to diagnostics and refresh only),
   per-volume overlay status feeds the existing overlay factors, and the assistant context carries `native_driver` facts. No new mutating AI action.
 
+- Native driver protocol 3 (Phase 6), additive (2026-11-30): the normaliser keeps `is_system`, `overlay_type`, `session_mode`, `next_mode`,
+  `thaw_restarts_remaining`, `control_status`, `overlay_encrypted`, `pass_through_mb`, `layout_valid`, the native details `boot_start`,
+  `system_volume_readiness`, `state_space`, and `host_volume`/`kind` on persistent spaces. Report-only error codes `layout_moved` and
+  `state_space_unavailable` (critical). The rule validator now allows C:, a disk overlay and persistent spaces (8 per volume, 64 MiB to 1 TiB)
+  for native; exclusions stay refused. Releases keep `driver.json` `capabilities` (migration `2026_11_30_110000`). `result_summary` keeps
+  `restart` and `warnings` (restart-loop guard visible). Risk: `protection_layout_moved`, `protection_state_space_unavailable`,
+  `protection_system_volume_not_ready`; no new mutating AI action. Decision: the server cannot see capabilities at validation time, so it
+  accepts what the engine may refuse and the review step warns with device counts (`NativeTargetAdvisor`).
+
 Tested by `backend/tests/Unit/Protection` and `backend/tests/Feature/Protection` (the `Web` subfolder is D5), with fixtures in
 `backend/tests/Support`. They run on in-memory SQLite. The tenant-isolation tests skip in standalone mode (the default) and run with
 `DMS_STANDALONE_MODE=false`.
@@ -499,7 +514,14 @@ the Protection Settings operating notes describe the native provider. A catalog 
 the engine's `details.reason` with a plain-language hint.
 
 Tested by `backend/tests/Feature/Protection/Web` (HTTP-level feature tests: access and permissions, pages, actions and the review flow,
-configure, schedules, releases, recovery, settings, hooks, rollback guard; `NativeDriverPagesTest` for the Phase 5 pages).
+configure, schedules, releases, recovery, settings, hooks, rollback guard; `NativeDriverPagesTest` for the Phase 5 pages, `NativePhase6Test` for Phase 6).
+
+Phase 6 pages (feature-tested, not yet looked at in a browser): Device Detail native card (per-volume session/next mode, thaw restarts, overlay
+type and encryption, control status, pass-through, system badge, readiness checklist with restart-required note, state space, persistent
+spaces), Volume Management and review steps (C: and disk overlay for native, device-count warnings), Persistent Storage (native spaces, thawed-only
+notice), Policies (native starter template "freeze C: + D: with disk overlay and a persistent space", provider guide presenting the native
+driver), Overview/Reports (system-protected, not-ready, layout-moved, state-space-unavailable counts), Releases (driver capabilities),
+Settings and the docs update log. An amber "Restart not scheduled" notice shows on the batch and device command history.
 
 Looked at in a browser on 2026-11-28 (`TEST_RESULTS.md` section 5.5): every page, the review step, the recovery response page, the Device Detail card and
 Job Detail, in headless Microsoft Edge at desktop and phone widths, in an isolated copy with sample data. That found layout defects, all fixed: the pages grew

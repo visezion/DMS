@@ -306,7 +306,9 @@ public sealed partial class FreezeEngine
         ProviderSelection selection = await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
         IProtectionProvider provider = ProviderForRequest(selection, wouldProtect: prior == RequestedMode.Frozen);
 
-        ProviderState verified = await ApplyModeAsync(provider, prior, configuration, working, ensureExclusions: true, cancellationToken).ConfigureAwait(false);
+        ProviderState verified = await ApplyModeAsync(
+            provider, prior, configuration, working, ensureExclusions: true, cancellationToken,
+            thawRestarts: prior == RequestedMode.ThawedRestarts ? session.PriorThawRestartsRemaining ?? 1 : null).ConfigureAwait(false);
 
         working.RequestedMode = prior;
         working.ThawRestartsRemaining = prior == RequestedMode.ThawedRestarts ? session.PriorThawRestartsRemaining ?? 1 : null;

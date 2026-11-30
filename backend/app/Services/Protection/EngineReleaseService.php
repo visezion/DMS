@@ -246,6 +246,7 @@ class EngineReleaseService
             'driver_protocol_version' => $driver['protocol_version'] ?? null,
             'driver_signing' => $driver['signing'] ?? null,
             'driver_sys_sha256' => $driver['sys_sha256'] ?? null,
+            'driver_capabilities' => $driver['capabilities'] ?? null,
             'notes' => $meta['notes'],
             'status' => ProtectionEngineRelease::STATUS_DRAFT,
             'uploaded_by' => $userId,
@@ -257,12 +258,12 @@ class EngineReleaseService
     }
 
     /**
-     * Reads `driver/driver.json` from an engine release zip: `{ "version", "protocol_version", "signing", "sys_sha256" }`
+     * Reads `driver/driver.json` from an engine release zip: `{ "version", "protocol_version", "signing", "sys_sha256", "capabilities"? }`
      * (DMS Freeze Phase 5). Anything that is not a readable zip, has no manifest or carries a malformed one yields null:
      * the release then simply has no bundled driver. Only the small manifest is read, never the driver binary, and
      * unknown signing values are kept as "unknown" so the UI treats them as lab-only.
      *
-     * @return array{version:?string,protocol_version:?int,signing:string,sys_sha256:?string}|null
+     * @return array{version:?string,protocol_version:?int,signing:string,sys_sha256:?string,capabilities:?list<string>}|null
      */
     /**
      * The manifest sits at `driver/driver.json` or, as freeze/scripts/build-release.ps1 packs it, below the release's single top
@@ -328,7 +329,27 @@ class EngineReleaseService
             'protocol_version' => $protocol,
             'signing' => in_array($signing, ['test', 'production'], true) ? $signing : 'unknown',
             'sys_sha256' => $sha,
+            // Phase 6: optional list of capability names (disk_overlay, system_volume, ...); unknown names are kept, bounded.
+            'capabilities' => $this->manifestCapabilities($data['capabilities'] ?? null),
         ];
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    private function manifestCapabilities(mixed $value): ?array
+    {
+        if (! is_array($value) || ! array_is_list($value)) {
+            return null;
+        }
+        $items = [];
+        foreach (array_slice($value, 0, 16) as $item) {
+            if (is_string($item) && preg_match('/^[a-z0-9_]{1,48}$/i', trim($item)) === 1) {
+                $items[] = strtolower(trim($item));
+            }
+        }
+
+        return array_values(array_unique($items));
     }
 
     /**

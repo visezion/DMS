@@ -47,6 +47,12 @@ public static class StateDurability
                 continue; // the volume is not write-protected: writes persist
             }
 
+            // A junction into the attached state space: the volume is frozen but this directory is not (the native provider's persistent area).
+            if (state.DurablePathsCurrent.Any(p => string.Equals(p.TrimEnd('\\'), directory.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)))
+            {
+                continue;
+            }
+
             if (protectedNow is null || state.Exclusions.FilesCurrent is null)
             {
                 unknown = true;

@@ -107,7 +107,7 @@
                                 <select id="cv-provider" name="provider" class="pr-field">
                                     <option value="auto" @selected(old('provider', 'auto') === 'auto')>Auto (as the device decides)</option>
                                     <option value="uwf" @selected(old('provider') === 'uwf')>Windows UWF</option>
-                                    <option value="native" @selected(old('provider') === 'native')>Native driver (secondary volumes)</option>
+                                    <option value="native" @selected(old('provider') === 'native')>Native driver (C: needs a capable driver)</option>
                                 </select>
                                 @error('provider')<p class="pr-error">{{ $message }}</p>@enderror
                             </div>
@@ -128,8 +128,8 @@
                                 <select id="cv-type" name="overlay_type" class="pr-field"><option value="">unchanged</option><option value="disk" data-disk-option>disk</option><option value="ram">ram</option></select>
                             </div>
                             <div>
-                                <label for="cv-max" class="pr-label">Overlay size, MB (native: shared budget)</label>
-                                <input id="cv-max" type="number" name="overlay_max_mb" min="128" max="1048576" class="pr-field" placeholder="unchanged">
+                                <label for="cv-max" class="pr-label">Overlay size, MB (native: shared budget; C: default 4096)</label>
+                                <input id="cv-max" type="number" name="overlay_max_mb" min="128" max="1048576" class="pr-field" placeholder="unchanged" data-system-default="4096">
                             </div>
                             <div>
                                 <label for="cv-warn" class="pr-label">Warning at, MB</label>
@@ -143,9 +143,9 @@
                         <div class="mt-3 hidden rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950" data-native-notice>
                             <p class="font-semibold">Native driver: what it can and cannot do</p>
                             <ul class="mt-1 list-disc space-y-0.5 pl-5">
-                                <li>Secondary volumes only (D:, E:, ...). The system volume C: is refused.</li>
-                                <li>RAM overlay only. One overlay budget (the size above) is split evenly across the protected volumes, 16 MiB to 16 GiB each, and the driver also caps it at a quarter of the RAM. Disk overlays are disabled.</li>
-                                <li>No file or registry exclusions, no persistent spaces, no commit and no servicing mode. Those stay available with UWF only.</li>
+                                <li>Secondary volumes (D:, E:, ...) always. The system volume C: only when the device's driver reports the <span class="pr-mono">system_volume</span> capability and the system is ready; the engine prepares C: (paging file, hibernation, Fast Startup, System Restore, dump file, defragmentation) and a restart is required.</li>
+                                <li>RAM or disk overlay (disk needs the <span class="pr-mono">disk_overlay</span> capability; 4096 MiB is the default for C:). One overlay budget (the size above) is split evenly across the protected volumes, 16 MiB to 16 GiB each; a RAM overlay is also capped at a quarter of the RAM.</li>
+                                <li>No file or registry exclusions, no commit and no servicing mode: those stay available with UWF only. Persistent spaces work with the native driver but need the host volume thawed (see Persistent Storage).</li>
                                 <li>Changes take effect at the next restart. The driver is test-signed and loads only on devices with Windows test signing turned on (lab use).</li>
                             </ul>
                             @if (! empty($secondaryVolumes))
@@ -155,8 +155,9 @@
                             @else
                                 <p class="mt-2">No device has reported a secondary volume yet.</p>
                             @endif
-                            <p class="mt-2 hidden font-semibold text-rose-800" data-native-system-warning>C: is the system volume. The native driver refuses it; pick a secondary volume.</p>
+                            <p class="mt-2 hidden font-semibold text-amber-900" data-native-system-warning>C: is the system volume. The native driver freezes it only with the system_volume capability and a ready system; see the device counts below. A restart is required after the engine prepares C:.</p>
                         </div>
+                        <div class="mt-3">@include('admin.protection.partials.native-advice', ['advice' => $nativeAdvice, 'scope' => 'volume'])</div>
                         <div class="mt-3 flex flex-wrap items-center gap-4">
                             <button type="submit" class="pr-btn pr-btn-caution" data-pr-submit>Review change</button>
                             <span class="text-xs text-slate-500" data-pr-count aria-live="polite">0 selected</span>
@@ -236,9 +237,11 @@
                             if (!provider) { return; }
                             var native = provider.value === 'native';
                             if (notice) { notice.classList.toggle('hidden', !native); }
-                            if (diskOption) { diskOption.disabled = native; diskOption.textContent = native ? 'disk (not available with the native driver)' : 'disk'; }
-                            if (native && type && type.value === 'disk') { type.value = 'ram'; }
-                            if (systemWarning && volume) { systemWarning.classList.toggle('hidden', !(native && /^c:$/i.test(volume.value.trim()))); }
+                            if (diskOption) { diskOption.disabled = false; diskOption.textContent = native ? 'disk (needs the disk_overlay capability)' : 'disk'; }
+                            var isSystem = volume && /^c:$/i.test(volume.value.trim());
+                            if (systemWarning) { systemWarning.classList.toggle('hidden', !(native && isSystem)); }
+                            var max = form.querySelector('#cv-max');
+                            if (max) { max.placeholder = native && isSystem ? '4096 (default for C:)' : 'unchanged'; }
                         }
                         if (provider) { provider.addEventListener('change', applyProvider); }
                         if (volume) { volume.addEventListener('input', applyProvider); }

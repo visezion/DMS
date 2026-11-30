@@ -286,6 +286,23 @@ try {
                 throw ("pnputil could not install the driver package (exit code $pnputilCode). The driver is test-signed and loads only with test signing on: " + ($pnputil -join ' '))
             }
             Write-Step 'Driver package installed (no volume is filtered until a native configuration is applied).'
+
+            # The driver's control device exists only while a volume is filtered, so the engine cannot ask the driver what it can do before the first
+            # volume is protected. It reads what the package says (driver.json) from here. Written only for the package that was just installed.
+            $manifestPath = Join-Path $driverTarget 'driver.json'
+            if (Test-Path -LiteralPath $manifestPath -PathType Leaf) {
+                try {
+                    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+                    $flags = @{ ram_overlay = 0x2; disk_overlay = 0x4; system_volume = 0x8; pass_through_ranges = 0x10; control_block = 0x20; overlay_encryption = 0x40 }
+                    $mask = 0
+                    foreach ($name in @($manifest.capabilities)) { if ($flags.ContainsKey([string] $name)) { $mask = $mask -bor $flags[[string] $name] } }
+                    $settings = 'HKLM:\SOFTWARE\DMS\Freeze\NativeProvider'
+                    New-Item -Path $settings -Force | Out-Null
+                    New-ItemProperty -Path $settings -Name 'DriverProtocol' -Value ([int] $manifest.protocol_version) -PropertyType DWord -Force | Out-Null
+                    New-ItemProperty -Path $settings -Name 'DriverCapabilities' -Value ([int] $mask) -PropertyType DWord -Force | Out-Null
+                    Write-Step ("Recorded the driver's protocol $($manifest.protocol_version) and capabilities ($(@($manifest.capabilities) -join ', ')).")
+                } catch { Write-Warning "The driver capabilities could not be recorded from driver.json: $($_.Exception.Message)" }
+            }
         }
     }
 

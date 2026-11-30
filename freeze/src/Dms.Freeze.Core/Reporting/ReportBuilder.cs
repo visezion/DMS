@@ -76,7 +76,7 @@ public static class ReportBuilder
             Volumes = BuildVolumes(input, configured),
             Overlay = BuildOverlay(input.ProviderState),
             Exclusions = BuildExclusions(input.ProviderState),
-            PersistentSpaces = new List<PersistentSpaceReport>(),
+            PersistentSpaces = BuildPersistentSpaces(input.ProviderState),
             Compatibility = BuildCompatibility(input),
             RecoveryKey = input.RecoveryKey,
             Events = input.Events.ToList(),
@@ -168,12 +168,54 @@ public static class ReportBuilder
                 WritesFailed = driver?.WritesFailed,
                 ReadsServed = driver?.ReadsServed,
                 LastError = driver?.LastError,
+                IsSystem = driver?.IsSystem,
+                OverlayType = driver?.OverlayType,
+                SessionMode = driver?.SessionMode,
+                NextMode = driver?.NextMode,
+                ThawRestartsRemaining = driver?.ThawRestartsRemaining,
+                ControlStatus = driver?.ControlStatus,
+                OverlayEncrypted = driver?.OverlayEncrypted,
+                PassThroughMb = driver?.PassThroughMb,
+                LayoutValid = driver?.LayoutValid,
                 Volume = drive,
                 ProtectedCurrent = usable is null ? null : ProviderStateAnalysis.ProtectedCurrent(usable, drive),
                 ProtectedNext = usable is null ? null : ProviderStateAnalysis.ProtectedNext(usable, drive),
                 Filesystem = facts.FileSystem,
                 SizeBytes = facts.SizeBytes,
                 FreeBytes = facts.FreeBytes,
+            });
+        }
+
+        return list;
+    }
+
+    /// <summary>The native provider's persistent spaces and state space (<c>persistent_spaces[]</c>, PHASE6_DESIGN.md section 6).</summary>
+    private static List<PersistentSpaceReport> BuildPersistentSpaces(ProviderState? provider)
+    {
+        var list = new List<PersistentSpaceReport>();
+        if (provider is null || provider.Outcome == ProbeOutcome.Failed)
+        {
+            return list;
+        }
+
+        foreach (Providers.Native.PersistentSpaceStatusEntry entry in provider.PersistentSpaces.OrderBy(e => e.HostVolume, StringComparer.Ordinal).ThenBy(e => e.Kind, StringComparer.Ordinal).ThenBy(e => e.Id, StringComparer.Ordinal))
+        {
+            list.Add(new PersistentSpaceReport
+            {
+                Id = entry.Id,
+                Label = entry.Label,
+                DriveLetter = entry.DriveLetter,
+                SizeMb = entry.SizeMb,
+                Hidden = entry.Hidden,
+                Status = entry.Status switch
+                {
+                    "attached" => PersistentSpaceStatus.Attached,
+                    "detached" => PersistentSpaceStatus.Detached,
+                    "missing" => PersistentSpaceStatus.Missing,
+                    _ => PersistentSpaceStatus.Error,
+                },
+                HostVolume = entry.HostVolume,
+                Kind = entry.Kind,
             });
         }
 

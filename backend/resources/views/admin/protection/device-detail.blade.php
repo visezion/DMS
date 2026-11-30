@@ -381,6 +381,7 @@
                                     @if ($command['error_code'])<p class="mt-1 text-[11px] text-slate-600"><span class="pr-mono">{{ $command['error_code'] }}</span> {{ ProtectionFormat::errorHint($command['error_code']) }}</p>@endif
                                     @if (data_get($command['result_summary'], 'reason'))<p class="text-[11px] text-slate-600"><span class="pr-mono">{{ data_get($command['result_summary'], 'reason') }}</span> {{ ProtectionFormat::reasonHint(data_get($command['result_summary'], 'reason')) }}</p>@endif
                                     @if ($message)<p class="text-[11px] text-slate-500">{{ $message }}</p>@endif
+                                    @include('admin.protection.partials.restart-notice', ['summary' => $command['result_summary']])
                                     @if ($command['finished_at'])<p class="text-[11px] text-slate-400">finished {{ ProtectionFormat::dateTime($command['finished_at']) }}</p>@endif
                                 </td>
                                 <td class="text-xs text-slate-600">{{ $command['requested_by'] ? ($users[$command['requested_by']] ?? 'User '.$command['requested_by']) : ucfirst($command['origin']) }}<p class="text-[11px] text-slate-400">{{ $command['origin'] }}@if ($command['batch_id']) · <a href="{{ route('admin.protection.batches.show', ['batchId' => $command['batch_id']]) }}" class="underline">batch</a>@endif</p></td>

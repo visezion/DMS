@@ -167,7 +167,14 @@ Field rules:
     `driver_version` (string|null), `protocol_version` (int|null), `capabilities` (string array, for example `["ram_overlay"]`),
     `attached_volumes` (int|null), `attach_failures` (int|null), `control_device` (`open|absent|access_denied|error`),
     `test_signing` (bool|null), `system_volume_supported` (false), `overlay_types` (`["ram"]`); plus `note`, `service_state` or `error` when relevant.
-  - `overlay` for the native provider: `type: "ram"`, `max_size_mb` = the sum of the overlay limits of the protected volumes in force, `used_mb` = the sum
+  - *(Amended, Phase 6, driver protocol 3, engine 0.3.0; additive and optional.)* `volumes[]` may also carry: `is_system` (bool), `overlay_type` (`ram|disk`), `session_mode` and `next_mode`
+    (`frozen|thawed|thawed_restarts|null`; `next_mode` is the driver's control block, the only source of the next boot's mode for a volume with a layout), `thaw_restarts_remaining` (int),
+    `control_status` (`ok|fail_safe_default|read_error|no_layout`), `overlay_encrypted` (bool), `pass_through_mb` (number), `layout_valid` (bool|null). `providers[native].details` may also carry `boot_start` (bool|null),
+    `system_volume_readiness` `{paging_file_on_volume, hibernation_enabled, fast_startup_enabled, system_restore_enabled, dedicated_dump_on_volume, defrag_task_enabled}` (each bool|null, read from the CURRENT session),
+    `state_space` `{status: not_configured|attached|unavailable, size_mb}`, capabilities `disk_overlay`, `system_volume`, `pass_through_ranges`, `control_block`, `overlay_encryption`, `system_volume_supported` true when the driver has `system_volume`
+    and `overlay_types` `["ram","disk"]`. `persistent_spaces[]` entries (`id`, `label`, `size_mb`, `drive_letter|null`, `hidden`, `status`) add `host_volume` and `kind` (`user|state`); the state space is listed as `kind: "state"`.
+    Report-only error codes `layout_moved` and `state_space_unavailable` (critical).
+  - `overlay` for the native provider: `type: "ram"` (`"disk"` when a disk overlay is in force), `max_size_mb` = the sum of the overlay limits of the protected volumes in force, `used_mb` = the sum
     used, `status` = the worst per-volume level the driver reports; `next_max_size_mb` is the configured shared budget when it differs.
 
 ### 2.1 Check-in response acknowledgement
@@ -214,11 +221,20 @@ already-initialised engine, so re-application cannot undo an operator's thaw or 
 
 - `provider`: `auto` (UWF if available, else native if available, else none) | `uwf` | `native`.
 - *(Amended, native provider.)* With `provider: "native"` (or `auto` when UWF is unavailable and the driver answers): the system/boot volume cannot be protected
-  (`invalid_request`, `details.reason = "system_volume_not_supported"`); a volume with a paging file or crash dump target is refused (`paging_or_dump_on_volume`);
-  `overlay.type` must be `ram` (`overlay_type_not_supported`) and `overlay.max_size_mb` is one budget shared by all protected volumes, split evenly (16..16384 MiB each);
+  (`invalid_request`, `details.reason = "driver_lacks_capability"` for a driver without `system_volume`; see the Phase 6 amendment below); a volume with a paging file or crash dump target is refused (`paging_or_dump_on_volume`);
+  `overlay.type` `disk` needs the driver's `disk_overlay` (`driver_lacks_capability`) and `overlay.max_size_mb` is one budget shared by all protected volumes, split evenly (RAM: 16..16384 MiB each);
   file and registry exclusions do not exist for this provider: entries on unprotected volumes are accepted and ignored with a warning, entries on a protected volume are
-  refused (`exclusion_on_protected_volume`); `servicing_mode`, commits and `persistent_spaces` are `provider_unavailable`. `auto` never installs the driver; an explicit `native` installs the
+  refused (`exclusion_on_protected_volume`); `servicing_mode` and commits are `provider_unavailable`; `persistent_spaces` are `provider_unavailable` unless the driver has `pass_through_ranges`. `auto` never installs the driver; an explicit `native` installs the
   bundled (test-signed) package when it is missing. Protection takes effect at the next restart of the volume, and Safe Mode is unprotected.
+- *(Amended, Phase 6, native provider, driver protocol 3; PHASE6_DESIGN.md.)*
+  - `volumes[].protect: true` on the **system volume** prepares it (paging file off it, hibernation, Fast Startup, System Restore, scheduled defragmentation, dedicated dump file, driver boot start, agent
+    service dependency, state space) and is refused with `invalid_request`, `details.reason = "system_volume_not_ready"` (and `details.readiness`, `details.restart_required`) until the CURRENT session is ready;
+    repeat it after the restart. `volumes[].remove_layout` (with `protect: false`, thawed only) removes the native layout of a volume. A driver without the capability gives `details.reason = "driver_lacks_capability"`.
+  - `overlay.type = "disk"` (driver `disk_overlay`): the overlay is a file of the protected volume, encrypted by the driver; `max_size_mb` is its size; default for the system volume is `disk`, 4096 MiB. The size and
+    type can only change while the volume is thawed (`state_conflict`, as for UWF).
+  - `persistent_spaces[{id, label, size_mb 64..1048576, drive_letter|null, hidden, host_volume}]` is the complete list of persistent spaces (default host: the system volume when protected, else the first protected volume).
+    Creating or deleting one needs the host volume thawed (`state_conflict`, `details.reason = "persistent_space_requires_thawed"`); the same list again is accepted while frozen; a space that is not listed is deleted (its data with it).
+  - Next-boot mode of a volume with a layout is committed to the driver's control block (`IOCTL_DMSFZ_SET_NEXT_STATE`), also while the volume is frozen; `thawed_restarts` is counted by the driver and adopted by the engine.
 - `initial_mode` applies only when the engine has never had a requested mode.
 - `exclusion_presets` (engine-defined, documented in `LOCAL_ENGINE_API.md`):
   - `dms_agent_state` — DMS data directories only (never binaries, never `C:\ProgramData\DMS\Security`).

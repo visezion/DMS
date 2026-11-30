@@ -152,9 +152,9 @@ class NativeDriverPagesTest extends TestCase
             ->assertSee('data-driver-state="protected"', false)
             ->assertSee('128 MB')
             ->assertSee('id="cv-provider"', false)
-            ->assertSee('Native driver (secondary volumes)')
+            ->assertSee('Native driver (C: needs a capable driver)')
             ->assertSee('data-native-notice', false)
-            ->assertSee('Secondary volumes only (D:, E:, ...)')
+            ->assertSee('system_volume')
             ->assertSee('data-pick-volume="D:"', false)
             ->assertSee('data-disk-option', false);
 
@@ -173,7 +173,7 @@ class NativeDriverPagesTest extends TestCase
         $token = $this->tokenOf($this->post(route('admin.protection.actions.start'), [
             'op' => 'configure_volume', 'device_ids' => [$device->id], 'provider' => 'native', 'volume' => 'd:', 'protect' => '1', 'overlay_type' => 'ram', 'overlay_max_mb' => '1024',
         ]));
-        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('data-native-hint', false)->assertSee('Native driver (secondary volumes)');
+        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('data-native-hint', false)->assertSee('Native driver (secondary volumes, C: with a capable driver)');
         $this->confirm($token, ['provider' => 'native', 'volume' => 'd:', 'protect' => '1', 'overlay_type' => 'ram', 'overlay_max_mb' => '1024', 'overlay_warning_mb' => '', 'overlay_critical_mb' => '', 'restart_when' => 'none'])
             ->assertSessionHasNoErrors();
 
@@ -183,20 +183,24 @@ class NativeDriverPagesTest extends TestCase
         $this->assertSame(['type' => 'ram', 'max_size_mb' => 1024], $params['overlay']);
     }
 
-    public function test_the_system_volume_and_a_disk_overlay_are_refused_for_the_native_provider_before_anything_is_sent(): void
+    public function test_the_system_volume_and_a_disk_overlay_are_accepted_for_the_native_provider_with_a_capability_warning(): void
     {
         $device = $this->nativeDevice();
-        $token = $this->tokenOf($this->post(route('admin.protection.actions.start'), ['op' => 'configure_volume', 'device_ids' => [$device->id], 'provider' => 'native', 'volume' => 'C:', 'protect' => '1']));
+        $token = $this->tokenOf($this->post(route('admin.protection.actions.start'), ['op' => 'configure_volume', 'device_ids' => [$device->id], 'provider' => 'native', 'volume' => 'C:', 'protect' => '1', 'overlay_type' => 'disk']));
 
-        $this->confirm($token, ['provider' => 'native', 'volume' => 'C:', 'protect' => '1', 'restart_when' => 'none'])
-            ->assertRedirect(route('admin.protection.actions.review', $token));
-        $errors = session('protection_error')['errors'];
-        $this->assertStringContainsString('system volume C:', json_encode($errors));
+        // The review step counts the targeted devices that cannot honour it (this lab device reports no system_volume capability).
+        $this->get(route('admin.protection.actions.review', $token))->assertOk()
+            ->assertSee('data-native-advice', false)
+            ->assertSee('driver_lacks_capability')
+            ->assertSee('system_volume_not_ready')
+            ->assertSee('disk_overlay');
 
-        $this->confirm($token, ['provider' => 'native', 'volume' => 'D:', 'protect' => '1', 'overlay_type' => 'disk', 'restart_when' => 'none'])
-            ->assertRedirect(route('admin.protection.actions.review', $token));
-        $this->assertStringContainsString('RAM overlay', json_encode(session('protection_error')['errors']));
-        $this->assertSame(0, ProtectionCommand::query()->count());
+        $this->confirm($token, ['provider' => 'native', 'volume' => 'C:', 'protect' => '1', 'overlay_type' => 'disk', 'overlay_max_mb' => '4096', 'restart_when' => 'none'])
+            ->assertSessionHasNoErrors();
+        $params = ProtectionCommand::query()->where('action', 'configure')->firstOrFail()->params;
+        $this->assertSame('native', $params['provider']);
+        $this->assertSame([['volume' => 'C:', 'protect' => true]], $params['volumes']);
+        $this->assertSame(['type' => 'disk', 'max_size_mb' => 4096], $params['overlay']);
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -208,14 +212,16 @@ class NativeDriverPagesTest extends TestCase
         $this->get(route('admin.protection.policies'))->assertOk()
             ->assertSee('data-provider-guide', false)
             ->assertSee('Which provider should a policy use?')
-            ->assertSee('Secondary volumes only (D:, E:, ...)')
-            ->assertSee('Native driver: freeze D: (RAM overlay)');
+            ->assertSee('system_volume')
+            ->assertSee('Native driver: freeze D: (RAM overlay)')
+            ->assertSee('freeze C: + D: with disk overlay and a persistent space')
+            ->assertSee('data-provider-product', false)
+            ->assertDontSee('data-uwf-recommendation', false);
 
-        $this->followingRedirects()->post(route('admin.protection.policies.validate'), ['config' => json_encode(['provider' => 'native', 'volumes' => [['volume' => 'C:', 'protect' => true]], 'overlay' => ['type' => 'disk', 'max_size_mb' => 1024]])])
+        $this->followingRedirects()->post(route('admin.protection.policies.validate'), ['config' => json_encode(['provider' => 'native', 'volumes' => [['volume' => 'C:', 'protect' => true]], 'overlay' => ['type' => 'disk', 'max_size_mb' => 4096], 'file_exclusions' => ['D:/Cache']])])
             ->assertOk()
             ->assertSee('data-validation-result="invalid"', false)
-            ->assertSee('system_volume_not_supported')
-            ->assertSee('overlay_type_not_supported');
+            ->assertSee('not_supported_by_provider');
 
         $this->followingRedirects()->post(route('admin.protection.policies.validate'), ['config' => json_encode(['provider' => 'native', 'volumes' => [['volume' => 'D:', 'protect' => true]], 'overlay' => ['type' => 'ram', 'max_size_mb' => 1024]])])
             ->assertOk()
@@ -291,7 +297,7 @@ class NativeDriverPagesTest extends TestCase
             ->assertDontSee('data-release-no-driver', false);
 
         $api = $this->getJson('/api/v1/protection/releases', $this->bearer($this->manager))->assertOk();
-        $this->assertSame(['version' => '0.2.0-phase5', 'protocol_version' => 2, 'signing' => 'test', 'sys_sha256' => $sha, 'test_signed' => true], $api->json('data.0.driver'));
+        $this->assertSame(['version' => '0.2.0-phase5', 'protocol_version' => 2, 'signing' => 'test', 'sys_sha256' => $sha, 'capabilities' => [], 'test_signed' => true], $api->json('data.0.driver'));
     }
 
     public function test_the_manifest_is_found_below_the_release_top_folder_as_build_release_packs_it(): void

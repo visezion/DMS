@@ -70,6 +70,12 @@ public enum RegistryValueType
 {
     String,
     DWord,
+
+    /// <summary>REG_BINARY (the value is a <c>byte[]</c>): the native driver's layout blob.</summary>
+    Binary,
+
+    /// <summary>REG_MULTI_SZ (the value is a <c>string[]</c>): paging files, service dependencies.</summary>
+    MultiString,
 }
 
 /// <summary>Convenience readers over <see cref="IRegistryAccess"/>.</summary>

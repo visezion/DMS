@@ -63,7 +63,7 @@ class ProtectionWebReleasesTest extends TestCase
         $html = $this->get(route('admin.protection.releases'))->assertOk()
             ->assertSee('data-driver-notice', false)
             ->assertSee('Native kernel driver: test-signed, lab only.')
-            ->assertSee('secondary volumes only', false)
+            ->assertSee('system_volume', false)
             ->assertSee('driver/driver.json')
             ->assertSee('data-release-no-driver', false)
             ->getContent();

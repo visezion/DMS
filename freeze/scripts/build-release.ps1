@@ -31,7 +31,8 @@
 .PARAMETER DriverPackage
     Optional. The build output directory of the kernel driver (it must contain DmsFreezeFlt.sys, DmsFreezeFlt.inf and DmsFreezeFlt.cat, for
     example F:\DMS\tools\wdk\out\package\Release). It is copied to driver\ in the release, hashed in SHA256SUMS, and described by
-    driver\driver.json ({ version, protocol_version, signing, sys_sha256 }). The package of this build is TEST-signed (signing = "test"):
+    driver\driver.json ({ version, protocol_version, capabilities, signing, sys_sha256 }; capabilities are read from the DMSFZ_CAP_* defines of
+    driver\include\DmsFreezeFltIoctl.h when the binary matches the sources). The package of this build is TEST-signed (signing = "test"):
     it loads only on a computer started with test signing. The installer copies driver\ next to the engine but never installs it;
     the engine installs it when a configuration asks for the native provider.
 
@@ -156,14 +157,41 @@ try {
             if ($m) { $protocolVersion = [int] $m.Matches[0].Groups[1].Value }
         }
 
+        # Capabilities come from the DMSFZ_CAP_* defines of the driver header (the driver sources are the one place that says what the driver can do),
+        # PHASE6_DESIGN.md section 7 when the header is not there. DMSFZ_CAP_PASS_THROUGH_ONLY is a protocol 1 leftover that is no longer reported.
+        $capabilities = @('ram_overlay', 'disk_overlay', 'system_volume', 'pass_through_ranges', 'control_block', 'overlay_encryption')
+        if (Test-Path -LiteralPath $ioctlHeader) {
+            $found = @(Select-String -LiteralPath $ioctlHeader -Pattern 'define\s+DMSFZ_CAP_([A-Z0-9_]+)\s+0x' |
+                ForEach-Object { $_.Matches[0].Groups[1].Value.ToLowerInvariant() } |
+                Where-Object { $_ -ne 'pass_through_only' })
+            if ($found.Count -gt 0) { $capabilities = $found }
+        }
+
+        # The manifest must describe the BINARY, not the sources: the engine records these capabilities when it installs the package and then
+        # provisions layouts accordingly. A .sys built from older sources (the version string it carries differs from the header's) would make the
+        # engine believe in a protocol it does not speak, so such a package is described as the protocol 2 RAM overlay driver it is.
+        $latin1 = [Text.Encoding]::GetEncoding(28591)
+        $sysText = $latin1.GetString([IO.File]::ReadAllBytes((Join-Path $driverStage 'DmsFreezeFlt.sys')))
+        $versionMarker = $latin1.GetString([Text.Encoding]::Unicode.GetBytes($driverVersion))
+        $sysMatchesHeader = $sysText.Contains($versionMarker)
+        $manifestNote = $null
+        if (-not $sysMatchesHeader) {
+            Write-Warning "DmsFreezeFlt.sys does not carry the version '$driverVersion' of the driver sources: it was built from older sources. driver.json describes it as protocol 2 with the RAM overlay only."
+            $capabilities = @('ram_overlay')
+            $protocolVersion = 2
+            $manifestNote = "the binary does not match the driver sources ($driverVersion); capabilities limited to what protocol 2 offers"
+        }
+
         $manifest = [ordered] @{
             version          = $driverVersion
             protocol_version = $protocolVersion
+            capabilities     = @($capabilities)
             signing          = 'test'
             sys_sha256       = (Get-FileHash -LiteralPath (Join-Path $driverStage 'DmsFreezeFlt.sys') -Algorithm SHA256).Hash.ToLowerInvariant()
         }
+        if ($manifestNote) { $manifest['note'] = $manifestNote }
         Set-Content -LiteralPath (Join-Path $driverStage 'driver.json') -Encoding Ascii -Value ($manifest | ConvertTo-Json)
-        Write-Step "Driver package $driverVersion (protocol $protocolVersion, test-signed) added from $DriverPackage"
+        Write-Step "Driver package $driverVersion (protocol $protocolVersion, capabilities: $($capabilities -join ', '), test-signed) added from $DriverPackage"
     }
 
     # ----- 3. assemble ---------------------------------------------------------------------------------------------------------

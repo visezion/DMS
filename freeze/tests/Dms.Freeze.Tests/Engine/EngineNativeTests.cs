@@ -151,7 +151,8 @@ public class EngineNativeTests
         FreezeException ex = await EngineTestExtensions.ThrowsAsync(
             () => rig.Host.Engine.ConfigureAsync(NativeConfig("C:"), CancellationToken.None), ErrorCodes.InvalidRequest);
 
-        Assert.Equal("system_volume_not_supported", ex.Details!["reason"]);
+        // A driver that has not reported the system_volume capability (here: none known) cannot protect it.
+        Assert.Equal("driver_lacks_capability", ex.Details!["reason"]);
         Assert.Empty(rig.Devices.Writes);
         Assert.Empty(rig.Host.Registry.Writes);
     }
@@ -178,7 +179,7 @@ public class EngineNativeTests
             () => rig.Host.Engine.ConfigureAsync(NativeConfig(adjust: r => r.Overlay = new OverlayConfig { Type = OverlayType.Disk, MaxSizeMb = 512 }), CancellationToken.None),
             ErrorCodes.InvalidRequest);
 
-        Assert.Equal("overlay_type_not_supported", ex.Details!["reason"]);
+        Assert.Equal("driver_lacks_capability", ex.Details!["reason"]);
         Assert.Empty(rig.Devices.Writes);
     }
 

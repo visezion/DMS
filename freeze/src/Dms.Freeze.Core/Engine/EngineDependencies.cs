@@ -101,6 +101,12 @@ public sealed class EngineDependencies
     /// <summary><c>null</c>: <c>audit_only</c> is not supported by this build and is rejected with <c>invalid_request</c>.</summary>
     public IChangeAuditor? ChangeAuditor { get; init; }
 
+    /// <summary>
+    /// What the service found when it attached the state space before the engine started (PHASE6_DESIGN.md section 5). <c>unavailable</c> makes the
+    /// engine fail closed: it does not touch the (dangling) state directories and refuses every change.
+    /// </summary>
+    public Providers.Native.StateSpaceInfo? StateSpace { get; init; }
+
     public string Version { get; init; } = "0.1.0";
 
     public FreezeEngineOptions Options { get; init; } = new();

@@ -59,7 +59,14 @@ public sealed class WindowsRegistryAccess : IRegistryAccess
         using var hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
         using var key = hklm.CreateSubKey(SubPath(keyPath), writable: true)
             ?? throw new IOException($"Cannot open or create registry key {keyPath}");
-        key.SetValue(valueName, value, type == RegistryValueType.DWord ? RegistryValueKind.DWord : RegistryValueKind.String);
+        RegistryValueKind kind = type switch
+        {
+            RegistryValueType.DWord => RegistryValueKind.DWord,
+            RegistryValueType.Binary => RegistryValueKind.Binary,
+            RegistryValueType.MultiString => RegistryValueKind.MultiString,
+            _ => RegistryValueKind.String,
+        };
+        key.SetValue(valueName, value, kind);
     }
 
     public bool DeleteValue(string keyPath, string valueName)

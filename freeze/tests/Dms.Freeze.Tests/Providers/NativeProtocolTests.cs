@@ -19,21 +19,35 @@ public class NativeProtocolTests
         Assert.Equal(112, NativeDriverProtocol.DriverStatusSize);
         Assert.Equal(5 * 4 + 4 + 3 * 8 + 32 * 2, NativeDriverProtocol.DriverStatusSize);
 
-        // DMSFZ_VOLUME_STATUS: wchar[200] (400) + 4 x u32 (16) + 6 x u64 (48). The driver's C_ASSERT says 464.
-        Assert.Equal(464, NativeDriverProtocol.VolumeStatusSize);
-        Assert.Equal(200 * 2 + 4 * 4 + 6 * 8, NativeDriverProtocol.VolumeStatusSize);
+        // DMSFZ_VOLUME_STATUS of protocol 2: wchar[200] (400) + 4 x u32 (16) + 6 x u64 (48) = 464.
+        Assert.Equal(464, NativeDriverProtocol.VolumeStatusSizeV2);
+        Assert.Equal(200 * 2 + 4 * 4 + 6 * 8, NativeDriverProtocol.VolumeStatusSizeV2);
+
+        // Protocol 3 appends 6 x u32 (24) and 3 x u64 (24): 512 (PHASE6_DESIGN.md section 7).
+        Assert.Equal(512, NativeDriverProtocol.VolumeStatusSize);
+        Assert.Equal(NativeDriverProtocol.VolumeStatusSizeV2 + 6 * 4 + 3 * 8, NativeDriverProtocol.VolumeStatusSize);
         Assert.Equal(0, NativeDriverProtocol.VolumeStatusSize % 8);
 
         // DMSFZ_VOLUME_LIST: StructSize + Count + 16 entries.
-        Assert.Equal(8 + 16 * 464, NativeDriverProtocol.VolumeListSize);
-        Assert.Equal(7432, NativeDriverProtocol.VolumeListSize);
+        Assert.Equal(8 + 16 * 512, NativeDriverProtocol.VolumeListSize);
+        Assert.Equal(8200, NativeDriverProtocol.VolumeListSize);
+        Assert.Equal(7432, NativeDriverProtocol.VolumeListSizeV2);
+
+        // DMSFZ_SET_NEXT_STATE: 4 x u32 + wchar[200] = 416.
+        Assert.Equal(416, NativeDriverProtocol.SetNextStateSize);
     }
 
     [Fact]
     public void The_constants_match_the_header()
     {
-        Assert.Equal(2u, NativeDriverProtocol.ProtocolVersion);
+        Assert.Equal(3u, NativeDriverProtocol.ProtocolVersion);
+        Assert.Equal(2u, NativeDriverProtocol.MinProtocolVersion);
         Assert.Equal(0x2u, NativeDriverProtocol.CapRamOverlay);
+        Assert.Equal(0x4u, NativeDriverProtocol.CapDiskOverlay);
+        Assert.Equal(0x8u, NativeDriverProtocol.CapSystemVolume);
+        Assert.Equal(0x10u, NativeDriverProtocol.CapPassThroughRanges);
+        Assert.Equal(0x20u, NativeDriverProtocol.CapControlBlock);
+        Assert.Equal(0x40u, NativeDriverProtocol.CapOverlayEncryption);
         Assert.Equal(16, NativeDriverProtocol.MaxVolumes);
         Assert.Equal(@"\\.\DmsFreezeFlt", NativeDriverProtocol.DeviceUserName);
 
@@ -41,6 +55,10 @@ public class NativeProtocolTests
         static uint CtlCode(uint type, uint function) => (type << 16) | (1u << 14) | (function << 2);
         Assert.Equal(NativeDriverProtocol.IoctlGetStatus, CtlCode(0x8F5A, 0x800));
         Assert.Equal(NativeDriverProtocol.IoctlGetVolumes, CtlCode(0x8F5A, 0x801));
+
+        // CTL_CODE(0x8F5A, 0x810, METHOD_BUFFERED, FILE_WRITE_ACCESS (2)).
+        Assert.Equal(0x8F5AA040u, NativeDriverProtocol.IoctlSetNextState);
+        Assert.Equal(NativeDriverProtocol.IoctlSetNextState, (0x8F5Au << 16) | (2u << 14) | (0x810u << 2));
     }
 
     [Fact]
@@ -88,14 +106,18 @@ public class NativeProtocolTests
         Assert.Null(NativeDriverProtocol.ParseStatus(wrong));
     }
 
-    private static byte[] VolumeList(params (string Id, uint State, uint Level, int LastError, ulong Max, ulong Used)[] volumes)
+    private static byte[] VolumeList(params (string Id, uint State, uint Level, int LastError, ulong Max, ulong Used)[] volumes) =>
+        VolumeList(protocol3: false, volumes);
+
+    private static byte[] VolumeList(bool protocol3, params (string Id, uint State, uint Level, int LastError, ulong Max, ulong Used)[] volumes)
     {
-        var buffer = new byte[NativeDriverProtocol.VolumeListSize];
+        int entrySize = protocol3 ? 512 : 464;
+        var buffer = new byte[8 + 16 * entrySize];
         BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(0), (uint)buffer.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(4), (uint)volumes.Length);
         for (int i = 0; i < volumes.Length; i++)
         {
-            Span<byte> entry = buffer.AsSpan(8 + i * 464, 464);
+            Span<byte> entry = buffer.AsSpan(8 + i * entrySize, entrySize);
             Encoding.Unicode.GetBytes(volumes[i].Id).CopyTo(entry);
             BinaryPrimitives.WriteUInt32LittleEndian(entry[400..], volumes[i].State);
             BinaryPrimitives.WriteUInt32LittleEndian(entry[404..], volumes[i].Level);

@@ -80,6 +80,8 @@ class DeviceProtectionFactsBuilder
             'active_provider' => null,
             'native_failed_volumes' => [],
             'native_warnings' => [],
+            'system_volume_not_ready' => false,
+            'system_volume_not_ready_reasons' => [],
             'error_codes' => [],
             'state_not_durable' => false,
             'engine_installed' => null,
@@ -94,7 +96,7 @@ class DeviceProtectionFactsBuilder
         if (! $offline) {
             $errorCodes = $this->errorCodes($state);
             $facts['status_minutes'] = $this->minutesSince($this->statusSince($device, $state), $now);
-            $native = NativeDriverFacts::summarize($state->active_provider, $state->providers, $state->volumes, $state->overlay, $state->desired_config);
+            $native = NativeDriverFacts::summarize($state->active_provider, $state->providers, $state->volumes, $state->overlay, $state->desired_config, $state->persistent_spaces);
             $facts['active_provider'] = $state->active_provider;
             $facts['native_failed_volumes'] = $native['failed_volumes'];
             $facts['native_warnings'] = array_values(array_map(fn (array $w) => $w['code'], $native['warnings']));
@@ -102,6 +104,8 @@ class DeviceProtectionFactsBuilder
             $facts['overlay_status'] = in_array($native['worst_overlay_status'], ['critical', 'exhausted'], true)
                 ? $native['worst_overlay_status']
                 : $state->overlay_status;
+            $facts['system_volume_not_ready'] = $native['system_volume_not_ready'];
+            $facts['system_volume_not_ready_reasons'] = $native['readiness_problems'];
             $facts['overlay_used_percent'] = $this->overlayUsedPercent($state);
             $facts['error_codes'] = $errorCodes;
             $facts['state_not_durable'] = in_array('state_not_durable', $errorCodes, true);

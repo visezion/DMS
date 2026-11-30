@@ -182,7 +182,7 @@ class ProtectionWebConfigureTest extends TestCase
         $device = $this->deviceWithState('LAB-PC-001');
 
         $token = $this->tokenOf($this->post(route('admin.protection.actions.start'), ['op' => 'configure_persistent', 'device_ids' => [$device->id], 'ps_mode' => 'set', 'ps_label' => 'Student files']));
-        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('refuses any non-empty list of persistent spaces')->assertSee('provider_unavailable');
+        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('persistent_space_requires_thawed')->assertSee('provider_unavailable');
 
         $this->confirm($token, ['ps_mode' => 'set', 'ps_label' => 'Student files', 'ps_drive_letter' => 'p:', 'ps_size_mb' => '2048', 'ps_hidden' => '1', 'restart_when' => 'none'])->assertSessionHasNoErrors();
 

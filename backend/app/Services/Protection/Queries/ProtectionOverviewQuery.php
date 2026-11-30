@@ -96,10 +96,14 @@ class ProtectionOverviewQuery
         $failed = 0;
         $testSigningOff = 0;
         $exhausted = 0;
+        $systemProtected = 0;
+        $notReady = 0;
+        $layoutMoved = 0;
+        $stateSpaceDown = 0;
         DeviceProtectionState::query()
             ->whereNotNull('providers')
-            ->get(['device_id', 'active_provider', 'providers', 'volumes', 'overlay', 'desired_config'])
-            ->each(function (DeviceProtectionState $state) use (&$versions, &$failed, &$testSigningOff, &$exhausted): void {
+            ->get(['device_id', 'active_provider', 'providers', 'volumes', 'overlay', 'desired_config', 'errors'])
+            ->each(function (DeviceProtectionState $state) use (&$versions, &$failed, &$testSigningOff, &$exhausted, &$systemProtected, &$notReady, &$layoutMoved, &$stateSpaceDown): void {
                 $facts = NativeDriverFacts::summarize($state->active_provider, $state->providers, $state->volumes, $state->overlay, $state->desired_config);
                 if (! $facts['present']) {
                     return;
@@ -111,6 +115,12 @@ class ProtectionOverviewQuery
                 $failed += in_array('protection_failed', $codes, true) ? 1 : 0;
                 $testSigningOff += in_array('test_signing_off', $codes, true) ? 1 : 0;
                 $exhausted += array_intersect(['overlay_exhausted', 'overlay_critical'], $codes) !== [] && $facts['active'] ? 1 : 0;
+                // Phase 6: the system volume, readiness and the two critical report-only errors.
+                $systemProtected += $facts['active'] && $facts['system_volume_protected'] ? 1 : 0;
+                $notReady += $facts['system_volume_not_ready'] ? 1 : 0;
+                $reported = array_column((array) $state->errors, 'code');
+                $layoutMoved += in_array('layout_moved', $reported, true) ? 1 : 0;
+                $stateSpaceDown += in_array('state_space_unavailable', $reported, true) ? 1 : 0;
             });
 
         uksort($versions, fn (string $a, string $b) => version_compare($b, $a));
@@ -124,6 +134,10 @@ class ProtectionOverviewQuery
             'failed_devices' => $failed,
             'test_signing_off_devices' => $testSigningOff,
             'overlay_problem_devices' => $exhausted,
+            'system_protected_devices' => $systemProtected,
+            'system_not_ready_devices' => $notReady,
+            'layout_moved_devices' => $layoutMoved,
+            'state_space_unavailable_devices' => $stateSpaceDown,
         ];
     }
 

@@ -26,6 +26,9 @@ public sealed class TestEngineHost : IDisposable
     /// <summary>When set, this provider (for example the real native provider over fakes) is used as the native one instead of <see cref="Native"/>.</summary>
     public IProtectionProvider? NativeOverride { get; set; }
 
+    /// <summary>What the service found when it attached the state space before this engine started (null: none).</summary>
+    public Dms.Freeze.Core.Providers.Native.StateSpaceInfo? StateSpace { get; set; }
+
     public FakeSystemInfo SystemInfo { get; private set; } = null!;
 
     public FakeRegistry Registry { get; } = FakeRegistry.ForEdition("Enterprise");
@@ -85,6 +88,7 @@ public sealed class TestEngineHost : IDisposable
         ChangeAuditor = Auditor,
         Version = "0.1.0-test",
         Options = Options,
+        StateSpace = StateSpace,
     });
 
     /// <summary>A new engine instance on the same files and the same boot (the service restarted).</summary>

@@ -106,6 +106,8 @@ class ProtectionVolumeQuery
                     'drive_letter' => $space['drive_letter'] ?? null,
                     'size_mb' => $space['size_mb'] ?? null,
                     'hidden' => $space['hidden'] ?? null,
+                    'host_volume' => $space['host_volume'] ?? null,
+                    'kind' => $space['kind'] ?? null,
                     'status' => $space['status'] ?? null,
                     'reported_at' => ProtectionTime::iso($row['state']->reported_at),
                 ];

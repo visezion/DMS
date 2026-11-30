@@ -24,10 +24,13 @@ class WorkstationProtectionRuleValidator
         'persistent_spaces', 'disable_fast_startup', 'initial_mode',
     ];
 
-    /** Native kernel driver (Phase 5) limits: secondary volumes only, RAM overlay only, one shared overlay budget. */
+    /** Native kernel driver limits (Phase 5/6): C: only with the system_volume capability (engine decides), RAM or disk overlay, one shared overlay budget. */
     public const NATIVE_MAX_VOLUMES = 16;
     public const NATIVE_VOLUME_OVERLAY_MIN_MB = 16;
     public const NATIVE_VOLUME_OVERLAY_MAX_MB = 16384;
+    /** Phase 6: persistent spaces are fixed VHDX files, 64 MiB to 1 TiB, at most 8 per volume. */
+    public const NATIVE_MAX_SPACES = 8;
+    public const NATIVE_SPACE_MAX_MB = 1048576;
 
     private const MAX_EXCLUSIONS = 500;
     private const OVERLAY_MIN_MB = 128;
@@ -100,7 +103,7 @@ class WorkstationProtectionRuleValidator
         }
 
         if (array_key_exists('persistent_spaces', $config)) {
-            $spaces = $this->persistentSpaces($config['persistent_spaces'], $errors);
+            $spaces = $this->persistentSpaces($config['persistent_spaces'], $errors, ($config['provider'] ?? null) === 'native');
             if ($spaces !== null) {
                 $normalized['persistent_spaces'] = $spaces;
             }
@@ -142,7 +145,7 @@ class WorkstationProtectionRuleValidator
     {
         $protected = 0;
         if (! array_key_exists('volumes', $config)) {
-            $errors[] = $this->error('volumes', 'volumes_required', 'The native driver needs an explicit list of secondary volumes (for example D:); it never protects the system volume.');
+            $errors[] = $this->error('volumes', 'volumes_required', 'The native driver needs an explicit list of volumes (for example D:, or C: when the driver supports the system volume).');
         } elseif (isset($normalized['volumes'])) {
             if (count($normalized['volumes']) > self::NATIVE_MAX_VOLUMES) {
                 $errors[] = $this->error('volumes', 'too_many', sprintf('The native driver protects at most %d volumes.', self::NATIVE_MAX_VOLUMES));
@@ -151,16 +154,10 @@ class WorkstationProtectionRuleValidator
                 if ($volume['protect']) {
                     $protected++;
                 }
-                if ($volume['volume'] === 'C:' && $volume['protect']) {
-                    $errors[] = $this->error("volumes.$index.volume", 'system_volume_not_supported', 'The native driver cannot protect the system volume C:. Pick a secondary volume (D:, E:, ...), or use the UWF provider for C:.');
-                }
             }
         }
 
         $overlay = $normalized['overlay'] ?? null;
-        if (is_array($overlay) && ($overlay['type'] ?? 'ram') !== 'ram') {
-            $errors[] = $this->error('overlay.type', 'overlay_type_not_supported', 'The native driver supports only a RAM overlay (overlay.type "ram"). Disk overlays need the UWF provider.');
-        }
         if (is_array($overlay) && isset($overlay['max_size_mb']) && $protected > 0) {
             $each = intdiv((int) $overlay['max_size_mb'], $protected);
             if ($each < self::NATIVE_VOLUME_OVERLAY_MIN_MB || $each > self::NATIVE_VOLUME_OVERLAY_MAX_MB) {
@@ -174,9 +171,19 @@ class WorkstationProtectionRuleValidator
             }
         }
 
-        foreach (['file_exclusions' => 'File exclusions', 'registry_exclusions' => 'Registry exclusions', 'exclusion_presets' => 'Exclusion presets', 'persistent_spaces' => 'Persistent spaces'] as $key => $label) {
+        foreach (['file_exclusions' => 'File exclusions', 'registry_exclusions' => 'Registry exclusions', 'exclusion_presets' => 'Exclusion presets'] as $key => $label) {
             if (! empty($config[$key])) {
-                $errors[] = $this->error($key, 'not_supported_by_provider', $label.' are not supported by the native driver (no file or registry exclusions, no persistent spaces). Remove them or use the UWF provider.');
+                $errors[] = $this->error($key, 'not_supported_by_provider', $label.' are not supported by the native driver (no file or registry exclusions; use a persistent space instead). Remove them or use the UWF provider.');
+            }
+        }
+
+        $spaces = $normalized['persistent_spaces'] ?? [];
+        if (count($spaces) > self::NATIVE_MAX_SPACES) {
+            $errors[] = $this->error('persistent_spaces', 'too_many', sprintf('The native driver supports at most %d persistent spaces per volume.', self::NATIVE_MAX_SPACES));
+        }
+        foreach ($spaces as $index => $space) {
+            if ($space['size_mb'] > self::NATIVE_SPACE_MAX_MB) {
+                $errors[] = $this->error("persistent_spaces.$index.size_mb", 'out_of_range', sprintf('size_mb must be between 64 and %d for the native driver.', self::NATIVE_SPACE_MAX_MB));
             }
         }
     }
@@ -406,7 +413,7 @@ class WorkstationProtectionRuleValidator
      * @param  list<array{path:string,code:string,message:string}>  $errors
      * @return list<array<string,mixed>>|null
      */
-    private function persistentSpaces(mixed $value, array &$errors): ?array
+    private function persistentSpaces(mixed $value, array &$errors, bool $native = false): ?array
     {
         if (! is_array($value) || ($value !== [] && ! array_is_list($value))) {
             $errors[] = $this->error('persistent_spaces', 'invalid_type', 'persistent_spaces must be a list of objects.');
@@ -465,19 +472,24 @@ class WorkstationProtectionRuleValidator
 
             if (array_key_exists('drive_letter', $space)) {
                 $letter = $space['drive_letter'];
-                if (! is_string($letter) || preg_match('/^[A-Za-z]:?$/', $letter) !== 1) {
+                if ($native && $letter === null) {
+                    // Native (Phase 6): a hidden space has no drive letter.
+                    $entry['drive_letter'] = null;
+                } elseif (! is_string($letter) || preg_match('/^[A-Za-z]:?$/', $letter) !== 1) {
                     $errors[] = $this->error("$path.drive_letter", 'invalid_value', 'drive_letter must be a single letter such as "P" or "P:".');
                     $ok = false;
                     continue;
                 }
-                $letter = strtoupper(substr($letter, 0, 1)).':';
-                if ($letter === 'C:' || isset($letters[$letter])) {
-                    $errors[] = $this->error("$path.drive_letter", $letter === 'C:' ? 'invalid_value' : 'duplicate', $letter === 'C:' ? 'C: cannot be used for a persistent space.' : "Drive letter $letter is used more than once.");
-                    $ok = false;
-                    continue;
+                if (is_string($letter)) {
+                    $letter = strtoupper(substr($letter, 0, 1)).':';
+                    if ($letter === 'C:' || isset($letters[$letter])) {
+                        $errors[] = $this->error("$path.drive_letter", $letter === 'C:' ? 'invalid_value' : 'duplicate', $letter === 'C:' ? 'C: cannot be used for a persistent space.' : "Drive letter $letter is used more than once.");
+                        $ok = false;
+                        continue;
+                    }
+                    $letters[$letter] = true;
+                    $entry['drive_letter'] = $letter;
                 }
-                $letters[$letter] = true;
-                $entry['drive_letter'] = $letter;
             }
 
             $size = $space['size_mb'] ?? null;

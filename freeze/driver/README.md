@@ -1,17 +1,28 @@
 # DMS Freeze kernel driver
 
-## Status: Phase 5 (protocol 2, `0.2.0-phase5`): RAM overlay on secondary volumes. Built; **never loaded on any machine**. The engine side now exists.
+## Status: Phase 6 (protocol 3, `0.3.1-phase6`): system volume, encrypted disk overlay, pass-through extents, control block. Built and statically checked; **never loaded on any machine**.
 
-Phase 5 turns the pass-through filter into a frozen volume: a volume configured in `HKLM\SYSTEM\CurrentControlSet\Services\DmsFreezeFlt\Parameters\Volumes`
+Protocol 3 (contract: `docs/PHASE6_DESIGN.md`; design and decisions: `docs/DRIVER_DESIGN.md` sections 14a and 16) adds to the Phase 5 RAM overlay:
+
+- a **layout** per volume (`Parameters\Layout\<instance id>`, REG_BINARY, validated completely: magic, version, CRC32C, aligned non-overlapping extents inside the volume, exactly one control extent) with a legacy fallback to the protocol 2 `Volumes` value;
+- **pass-through extents**: reads and writes inside the layout's extents (the control block, the overlay medium, persistent files) go to the device unchanged even while frozen; requests that straddle an extent boundary are split by the worker (MDL mapped once, completed once);
+- the persistent **control block** (the storage engine's `dmsfz_ctl`, two CRC32C slots, fail-safe FROZEN) read and advanced at every volume start: frozen, thawed, or thawed for N restarts; `IOCTL_DMSFZ_SET_NEXT_STATE` (0x8F5AA040, `FILE_WRITE_ACCESS`, same SYSTEM + Administrators ACL) commits the next boot's mode at any time and returns the volume status read back;
+- a **disk overlay** over the layout's overlay extents (one logical medium, the engine's disk backend, session generation from the control block, random boot id, previous-session data never served), **encrypted** with a per-boot AES-256-XTS key (CNG, non-paged memory only, wiped at stop);
+- the **system volume**: boot start (the engine sets `Start = 0`; the INF keeps demand start), no user-mode or file-system dependency at volume start, never failing `DriverEntry`, never attaching in Safe Mode, no pageable code in the data path (checked by `build.ps1`), a RAM overlay committed completely at start, preallocated scratch images, CNG in dispatch-level mode, paging requests handled as ordinary reads and writes;
+- TRIM on a frozen volume drops overlay blocks only (OQ-D8); the inventory of write-capable IOCTL paths (OQ-D9) is in `DRIVER_DESIGN.md` section 16.5.
+
+Exhaustion fails writes with `STATUS_DISK_FULL`, never writes the baseline, and reports level `EXHAUSTED`. Structure sizes pinned by `C_ASSERT`s: status 112, volume status 512 (new fields at 464 to 504), volume list 8200, set-next-state 416.
+`SIGNING.md` is the owner's step-by-step for the Microsoft signature (EV certificate, Partner Center, attestation CAB, HLK, custom kernel signers, why test signing is lab-only); `build.ps1 -SubmissionCab -ReleaseSignThumbprint <sha1>` produces and signs what it needs.
+**Nothing here has run on Windows yet**: the VM lab procedure (`BUILD.md` sections 6 and 7, `scripts\Test-Protocol3.ps1`, `Enable-Verifier.ps1`) is the next step, and what it must prove is listed in `docs/IMPLEMENTATION_STATUS.md` D3. Phase 5 itself (RAM overlay on a secondary volume) was proven on the lab VM (`docs/TEST_RESULTS.md` section 4b).
+
+### Phase 5 note (kept for the structure it introduced)
+
+Phase 5 turned the pass-through filter into a frozen volume: a volume configured in `HKLM\SYSTEM\CurrentControlSet\Services\DmsFreezeFlt\Parameters\Volumes`
 (one REG_DWORD per volume, value name = the volume's device instance id, data = overlay MiB) sends its writes into a RAM overlay that is discarded when the volume stops.
-The engine's native provider (`freeze/src/Dms.Freeze.Core/Providers/Native`, engine 0.2.0) is the user mode half: it resolves a drive letter to that instance id, appends `DmsFreezeFlt`
-to that one device's `UpperFilters`, writes the value, and reads the driver back through `IOCTL_DMSFZ_GET_STATUS` / `GET_VOLUMES` (the structure sizes, 112 / 464 / 7432 bytes, are pinned
-by engine tests and by `C_ASSERT`s here). A release built with `scripts/build-release.ps1 -DriverPackage <package dir>` carries the package in `driver\` with `driver.json`
-(`"signing": "test"`); the engine installs it with `pnputil` when a configuration asks for the native provider. Limits: secondary volumes only (the engine refuses the system volume and any
-volume with a paging or crash-dump file), RAM overlay only, one shared budget, no exclusions, test-signed, Safe Mode unprotected (`docs/KNOWN_LIMITATIONS.md` section 4).
-**Everything about the engine/driver pair has been checked only against fakes.** What the VM lab must verify is listed in `docs/IMPLEMENTATION_STATUS.md` D3. The Phase 4 text below
-describes the structure of the filter (attach, pass-through dispatch, PnP, power, control device), which Phase 5 keeps.
-
+The engine's native provider (`freeze/src/Dms.Freeze.Core/Providers/Native`) is the user mode half: it resolves a drive letter to that instance id, appends `DmsFreezeFlt`
+to that one device's `UpperFilters`, and reads the driver back through `IOCTL_DMSFZ_GET_STATUS` / `GET_VOLUMES`. A release built with `scripts/build-release.ps1 -DriverPackage <package dir>`
+carries the package in `driver\` with `driver.json` (`"signing": "test"`); the engine installs it with `pnputil` when a configuration asks for the native provider.
+The Phase 4 text below describes the structure of the filter (attach, pass-through dispatch, PnP, power, control device), which Phases 5 and 6 keep.
 ### Phase 4 history: pass-through prototype. Built and statically checked.
 
 `src/DmsFreezeFlt.c` is a WDM volume upper filter that attaches to one secondary volume, passes every request down unchanged, counts what
@@ -22,6 +33,8 @@ available. The block-level protection (Phase 5), the system volume (Phase 6) and
 | Contents | What it is |
 |---|---|
 | `src/DmsFreezeFlt.c`, `src/DmsFreezeFlt.h` | The filter: AddDevice (never in Safe Mode, fail open), pass-through dispatch with a remove lock, PnP (start, remove, device-usage notification), power, and a control device for SYSTEM and Administrators that exists while a volume is filtered |
+| `src/DmsFreezeFltProtect.c`, `...Io.c`, `...Crypto.c`, `...Platform.c`, `...Layout.c/.h` | Protocol 3: layout and control block at volume start, the frozen data path and worker, raw I/O to the device below and the raw-extent medium, the per-boot overlay encryption, the engine's platform shim, the portable layout parser and request splitter (host-tested by `tests\test_layout.c`) |
+| `SIGNING.md` | Owner steps for the release signature |
 | `include/DmsFreezeFltIoctl.h` | The control interface shared with user mode: `\\.\DmsFreezeFlt`, one read-only `METHOD_BUFFERED` status IOCTL (protocol 1, capabilities, attached volumes, attach failures, counters, version). No IOCTL touches volume data or kernel memory |
 | `inf/DmsFreezeFlt.inf` | A primitive driver package: installs the `DmsFreezeFlt` service (kernel driver, demand start, `SERVICE_ERROR_NORMAL`) from the driver store. It attaches to no device by itself |
 | `build.ps1` | Build and package checks (section "Build" of `BUILD.md`) |
@@ -78,7 +91,7 @@ Boot or disabling signature enforcement on real computers is not an option (sect
 ### 4. Decisions: recorded
 
 `docs/DRIVER_DESIGN.md` section 14 lists the open questions and section 14a records the decisions taken for Phases 4 and 5 (OQ-D1 to
-OQ-D7). OQ-D8 and OQ-D9 are decided in Phase 5, with lab evidence.
+OQ-D7). OQ-D8 and OQ-D9 are decided in Phase 6 (14a and section 16.5), still to be confirmed in the lab; OQ-D4 is superseded by section 16.
 
 ### 5. Process rules
 
@@ -91,8 +104,8 @@ OQ-D7). OQ-D8 and OQ-D9 are decided in Phase 5, with lab evidence.
 
 ## Next steps
 
-1. In the development VM: install, `Test-PassThrough.ps1`, Driver Verifier, removal from a running system and from Windows RE
-   (Phase 4 exit criteria 1, 3 and 4; `BUILD.md` sections 5 to 7). Record the device stack on each Windows build (criterion 2).
-2. Phase 5: the storage-engine core inside the filter for a secondary volume (RAM overlay, the read and write paths of
-   `docs/DRIVER_DESIGN.md` section 6), the control-block placement of decision OQ-D1, and a real native-provider client in the engine.
-3. In parallel, the university starts the EV certificate and Hardware Dev Center registration, which take weeks.
+1. The VM lab for protocol 3 (`BUILD.md` section 6): `scripts\Test-Protocol3.ps1` stages for the RAM and the disk overlay, pass-through extents,
+   control-block changes while frozen, thaw countdown, exhaustion; then everything again under Driver Verifier (`scripts\Enable-Verifier.ps1`).
+   Record the device stack on each Windows build and confirm the OQ-D8/OQ-D9 decisions.
+2. The system volume on a snapshotted VM (`BUILD.md` section 7), driven by the engine, and the WinRE removal steps of `docs/RECOVERY_GUIDE.md` R11a.
+3. In parallel, the university starts the EV certificate and Hardware Dev Center registration, which take weeks (`SIGNING.md`).

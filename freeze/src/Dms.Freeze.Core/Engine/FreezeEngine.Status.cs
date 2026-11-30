@@ -38,6 +38,11 @@ public sealed partial class FreezeEngine
             extra.Add(new ReportError { Code = ErrorCodes.InternalError, Message = $"maintenance: {maintenanceError}", Severity = EventSeverity.Warning });
         }
 
+        foreach (ProviderProblem problem in providerState?.Problems ?? Array.Empty<ProviderProblem>())
+        {
+            extra.Add(new ReportError { Code = problem.Code, Message = problem.Message, Severity = problem.Critical ? EventSeverity.Critical : EventSeverity.Warning });
+        }
+
         // C-2/C-5: when the filter is active in this session, the engine's directories must be excluded in THIS session.
         if (selection.Active is not null && !_stateCorrupt)
         {
@@ -48,7 +53,7 @@ public sealed partial class FreezeEngine
             }
         }
 
-        return ReportBuilder.Build(new ReportInputs
+        ProtectionReport built = ReportBuilder.Build(new ReportInputs
         {
             Now = _clock.UtcNow,
             Source = ReportSource.Engine,
@@ -71,9 +76,23 @@ public sealed partial class FreezeEngine
             VolumeFacts = _deps.SystemInfo.GetVolumeFacts,
             SystemDrive = _deps.Platform.SystemDrive,
             Events = events,
-            RecoveryKey = request.IncludeRecoveryKey ? _secrets.GetDelivery() : null,
+            RecoveryKey = request.IncludeRecoveryKey ? _secrets?.GetDelivery() : null,
             ExtraErrors = extra,
         });
+
+        if (_stateSpaceUnavailable)
+        {
+            // Not "the state file is corrupt": the state is fine, it is just not reachable. Say so, once, as the critical error the contract defines.
+            built.Errors.RemoveAll(e => e.Message.StartsWith("The engine state file is corrupt", StringComparison.Ordinal));
+            built.Errors.Insert(0, new ReportError
+            {
+                Code = ErrorCodes.StateSpaceUnavailable,
+                Message = "The state space could not be attached, so the engine's and the agent's state are not reachable and every change is refused: " + string.Join("; ", _stateProblems),
+                Severity = EventSeverity.Critical,
+            });
+        }
+
+        return built;
     }
 
     /// <summary>The preflight checklist plus events and a log tail (<c>protection_diagnostics</c>).</summary>
@@ -219,7 +238,7 @@ public sealed partial class FreezeEngine
             if (selection.Active is { SupportsExclusions: false } noExclusions)
             {
                 var protectedNext = (state.Configuration?.Volumes ?? new List<VolumeConfig>()).Where(v => v.Protect).Select(v => v.Volume.ToUpperInvariant()).ToList();
-                var exposed = required.Where(p => protectedNext.Contains(p[..2].ToUpperInvariant())).ToList();
+                var exposed = required.Where(p => protectedNext.Contains(p[..2].ToUpperInvariant()) && !noExclusions.CanPersistEngineData(p)).ToList();
                 checks.Add(exposed.Count == 0
                     ? PreflightCheck.Pass("engine_exclusions", $"the {noExclusions.Id} provider has no exclusions; the engine's data directories are not on a protected volume")
                     : PreflightCheck.Fail("engine_exclusions", $"the engine's data directories are on a volume the {noExclusions.Id} provider protects and it cannot exclude them: " + string.Join("; ", exposed)));
@@ -296,7 +315,9 @@ public sealed partial class FreezeEngine
                 : PreflightCheck.Pass("maintenance", $"session {maintenance.Id} in phase {maintenance.Phase.ToString().ToLowerInvariant()}, {(int)left.TotalMinutes} minute(s) left"));
         }
 
-        checks.Add(_auth.IsPasswordConfigured
+        checks.Add(_auth is null
+            ? PreflightCheck.Fail("local_password", "the state space is unavailable, so the local password record cannot be read")
+            : _auth.IsPasswordConfigured
             ? PreflightCheck.Pass("local_password", "a local console password is configured")
             : PreflightCheck.Warn("local_password", "no local console password is configured; any local administrator can change the mode"));
 

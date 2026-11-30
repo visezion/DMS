@@ -138,7 +138,7 @@ public class NativeProviderTests
 
     [Theory]
     [InlineData(1u, 1u)]
-    [InlineData(3u, 2u)]
+    [InlineData(4u, 2u)]
     [InlineData(2u, 0u)]
     public async Task A_driver_with_another_protocol_or_without_the_ram_overlay_is_a_version_mismatch(uint protocol, uint capabilities)
     {
@@ -151,7 +151,7 @@ public class NativeProviderTests
         Assert.False(capability.Available);
         Assert.Equal(ProviderReason.DriverVersionMismatch, capability.Reason);
         Assert.Equal((int)protocol, capability.Details["protocol_version"]);
-        Assert.Equal(2, capability.Details["expected_protocol_version"]);
+        Assert.Equal(3, capability.Details["expected_protocol_version"]);
         Assert.Equal(ProviderFeatures.None, capability.Features);
     }
 
@@ -506,7 +506,7 @@ public class NativeProviderTests
 
         Assert.False(result.Success);
         Assert.Equal(ErrorCodes.InvalidRequest, result.ErrorCode);
-        Assert.Equal("system_volume_not_supported", result.Details!["reason"]);
+        Assert.Equal("driver_lacks_capability", result.Details!["reason"]);
         Assert.Empty(rig.Devices.Writes);
         Assert.Empty(rig.Registry.Writes);
     }
@@ -516,7 +516,7 @@ public class NativeProviderTests
     {
         var rig = new Rig();
         ProviderOpResult result = await rig.Provider.PreflightProtectionAsync(["C:"], CancellationToken.None);
-        Assert.Equal("system_volume_not_supported", result.Details!["reason"]);
+        Assert.Equal("driver_lacks_capability", result.Details!["reason"]);
         Assert.True((await rig.Provider.PreflightProtectionAsync(["D:"], CancellationToken.None)).Success);
         Assert.Empty(rig.Registry.Writes);
     }
@@ -696,7 +696,7 @@ public class NativeProviderTests
         var rig = new Rig();
         ProviderOpResult result = await rig.Provider.ConfigureOverlayAsync(new OverlayRequest(OverlayType.Disk, 512, null, null), CancellationToken.None);
         Assert.Equal(ErrorCodes.InvalidRequest, result.ErrorCode);
-        Assert.Equal("overlay_type_not_supported", result.Details!["reason"]);
+        Assert.Equal("driver_lacks_capability", result.Details!["reason"]);
         Assert.Empty(rig.Registry.Writes);
     }
 

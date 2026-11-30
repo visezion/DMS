@@ -362,6 +362,42 @@ class ProtectionJobLifecycle
     }
 
     /**
+     * What the engine did with the requested restart (`result.restart`): kept so the pages can say that a requested restart was
+     * not scheduled (for example restart_loop_guard) and the change waits for the next restart.
+     *
+     * @return array{requested:?string,scheduled:?bool,deferred_reason:?string}|null
+     */
+    private function restartSummary(mixed $restart): ?array
+    {
+        if (! is_array($restart) || array_is_list($restart)) {
+            return null;
+        }
+        $requested = is_string($restart['requested'] ?? null) ? mb_substr($restart['requested'], 0, 32) : null;
+        $scheduled = is_bool($restart['scheduled'] ?? null) ? $restart['scheduled'] : null;
+        $reason = is_string($restart['deferred_reason'] ?? null) && preg_match('/^[a-z0-9_]{1,64}$/', $restart['deferred_reason']) === 1 ? $restart['deferred_reason'] : null;
+
+        return $requested === null && $scheduled === null && $reason === null ? null : ['requested' => $requested, 'scheduled' => $scheduled, 'deferred_reason' => $reason];
+    }
+
+    /**
+     * @return list<string>|null
+     */
+    private function warningList(mixed $warnings): ?array
+    {
+        if (! is_array($warnings) || ! array_is_list($warnings)) {
+            return null;
+        }
+        $list = [];
+        foreach (array_slice($warnings, 0, 10) as $warning) {
+            if (is_string($warning) && trim($warning) !== '') {
+                $list[] = mb_substr($warning, 0, 500);
+            }
+        }
+
+        return $list === [] ? null : $list;
+    }
+
+    /**
      * A compact, bounded summary: never the whole result (it can contain large logs).
      *
      * @param  array<string,mixed>  $result
@@ -379,6 +415,8 @@ class ProtectionJobLifecycle
             'error_code' => $errorCode,
             'message' => is_string($message) ? mb_substr($message, 0, 500) : null,
             'retry_scheduled' => $retry ?: null,
+            'restart' => $this->restartSummary($result['restart'] ?? null),
+            'warnings' => $this->warningList($result['warnings'] ?? null),
             'sessions' => isset($result['sessions']) && is_numeric($result['sessions']) ? (int) $result['sessions'] : null,
             'preflight' => isset($result['preflight']) && is_array($result['preflight']) ? array_slice($result['preflight'], 0, 50) : null,
             'engine_log_tail' => isset($result['engine_log_tail']) && is_array($result['engine_log_tail'])

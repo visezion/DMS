@@ -56,6 +56,12 @@ internal static class ServiceComposition
         // The real thing restricts the data directory to SYSTEM and Administrators. A test directory must stay usable by the test user.
         IFileSecurity security = dataRoot is null ? new WindowsFileSecurity() : new NullFileSecurity();
 
+        // FIRST THING, before the log directory or any state is touched: attach the state space (PHASE6_DESIGN.md section 5). On a natively
+        // protected system volume the engine's and the agent's state directories are junctions into it; without it they lead nowhere.
+        // The agent service depends on this service (DependOnService), so it starts only after this returns and the engine is running.
+        NativeProtectionProvider native = CreateNativeProvider(platform, layout, security, productionRoot: dataRoot is null);
+        StateSpaceInfo stateSpace = BootstrapStateSpace(native);
+
         // The log directory is one of the engine's protected directories; creating the layout first gives it the right ACL.
         try
         {
@@ -86,7 +92,7 @@ internal static class ServiceComposition
         services.AddSingleton<IPlatform>(platform);
         services.AddSingleton(layout);
         services.AddSingleton<ServiceTimings>();
-        services.AddSingleton(sp => CreateEngine(platform, layout, fileLog, security));
+        services.AddSingleton(sp => CreateEngine(platform, layout, fileLog, security, native, stateSpace));
         services.AddSingleton(sp =>
         {
             ILogger requestLogger = sp.GetRequiredService<ILoggerFactory>().CreateLogger("Requests");
@@ -110,7 +116,56 @@ internal static class ServiceComposition
         services.AddHostedService<EngineWorker>();
     }
 
-    internal static FreezeEngine CreateEngine(IPlatform platform, EngineLayout layout, FileLoggerProvider log, IFileSecurity security)
+    /// <summary>The native provider. Production gets the persistent area services; a test data root gets the plain Phase 5 provider (no file or virtual disk work).</summary>
+    internal static NativeProtectionProvider CreateNativeProvider(IPlatform platform, EngineLayout layout, IFileSecurity security, bool productionRoot)
+    {
+        var runner = new SystemProcessRunner();
+        var registry = new WindowsRegistryAccess();
+        var fileSystem = new WindowsFileSystem();
+        string driverDirectory = Path.Combine(AppContext.BaseDirectory, "driver");
+        return productionRoot
+            ? NativeProtectionProvider.CreateDefault(registry, platform, runner, fileSystem, driverDirectory, security, layout.Root)
+            : new NativeProtectionProvider(registry, platform, new WindowsNativeDriverClient(), new WindowsVolumeDeviceAccess(), runner, fileSystem, driverDirectory);
+    }
+
+    /// <summary>
+    /// Attaches the state space and finishes a pending state migration. A pending migration is finished only while the system volume is NOT frozen
+    /// in this session: a junction made in a frozen session would be reverted at the restart and leave the old directories next to newer data.
+    /// </summary>
+    internal static StateSpaceInfo BootstrapStateSpace(NativeProtectionProvider native)
+    {
+        StateSpaceManager? manager = native.StateSpace;
+        if (manager is null)
+        {
+            return StateSpaceInfo.None;
+        }
+
+        try
+        {
+            StateSpaceInfo info = Task.Run(async () =>
+            {
+                bool frozen = await native.IsSystemVolumeProtectedNowAsync(CancellationToken.None).ConfigureAwait(false);
+                return await manager.BootstrapAsync(CancellationToken.None, allowMigration: !frozen).ConfigureAwait(false);
+            }).GetAwaiter().GetResult();
+            native.SetStateSpaceInfo(info);
+            if (info.IsUnavailable)
+            {
+                Trace.TraceError("DMS Freeze: the state space is unavailable: " + info.Detail);
+            }
+
+            return info;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            var failed = new StateSpaceInfo(StateSpaceInfo.Unavailable, manager.ConfiguredPath, manager.MountPath, null, ex.Message, manager.MigrationPending);
+            native.SetStateSpaceInfo(failed);
+            Trace.TraceError("DMS Freeze: the state space could not be attached: " + ex.Message);
+            return failed;
+        }
+    }
+
+    internal static FreezeEngine CreateEngine(
+        IPlatform platform, EngineLayout layout, FileLoggerProvider log, IFileSecurity security, NativeProtectionProvider native, StateSpaceInfo stateSpace)
     {
         var runner = new SystemProcessRunner();
         var registry = new WindowsRegistryAccess();
@@ -128,7 +183,7 @@ internal static class ServiceComposition
             Providers =
             [
                 new UwfProtectionProvider(runner, registry, platform, fileSystem),
-                NativeProtectionProvider.CreateDefault(registry, platform, runner, fileSystem, Path.Combine(AppContext.BaseDirectory, "driver")),
+                native,
             ],
             Layout = layout,
             SecretProtector = new DpapiSecretProtector(),
@@ -136,6 +191,7 @@ internal static class ServiceComposition
             RestartExecutor = new ShutdownRestartExecutor(runner, platform),
             Sessions = new WtsSessionEnumerator(),
             Version = Version,
+            StateSpace = stateSpace,
             LogTail = log.Tail,
         });
     }
