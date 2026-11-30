@@ -88,7 +88,22 @@ public static class ReportBuilder
             report.Pending = new PendingInfo { Mode = mode, Reason = PendingReason(state) };
         }
 
-        report.Errors = effective.Errors.Concat(input.ExtraErrors)
+        // A volume filter entry without an installed driver keeps that volume from starting (read-only: the probe reports, the engine repairs).
+        var dangling = new List<ReportError>();
+        foreach (ProviderCapability capability in input.Capabilities)
+        {
+            if (capability.Details.TryGetValue("dangling_filter_volumes", out object? value) && value is string[] { Length: > 0 } volumes)
+            {
+                dangling.Add(new ReportError
+                {
+                    Code = ErrorCodes.DriverFilterWithoutDriver,
+                    Message = $"{volumes.Length} volume device(s) list the DMS Freeze filter but its driver is not installed; they cannot start at the next boot: {string.Join(", ", volumes)}.",
+                    Severity = EventSeverity.Critical,
+                });
+            }
+        }
+
+        report.Errors = effective.Errors.Concat(input.ExtraErrors).Concat(dangling)
             .GroupBy(e => (e.Code, e.Message))
             .Select(g => g.First())
             .ToList();
@@ -141,8 +156,18 @@ public static class ReportBuilder
         {
             VolumeFacts facts = input.VolumeFacts(drive);
             ProviderState? usable = input.ProviderState is { Outcome: not ProbeOutcome.Failed } ? input.ProviderState : null;
+            DriverVolumeDetail? driver = usable?.FindVolume(drive)?.Driver;
             list.Add(new VolumeReport
             {
+                InstanceId = driver?.InstanceId,
+                DriverState = driver?.DriverState,
+                OverlayMaxMb = driver?.OverlayMaxMb,
+                OverlayUsedMb = driver?.OverlayUsedMb,
+                OverlayStatus = driver?.OverlayStatus,
+                WritesRedirected = driver?.WritesRedirected,
+                WritesFailed = driver?.WritesFailed,
+                ReadsServed = driver?.ReadsServed,
+                LastError = driver?.LastError,
                 Volume = drive,
                 ProtectedCurrent = usable is null ? null : ProviderStateAnalysis.ProtectedCurrent(usable, drive),
                 ProtectedNext = usable is null ? null : ProviderStateAnalysis.ProtectedNext(usable, drive),

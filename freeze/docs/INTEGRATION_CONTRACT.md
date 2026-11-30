@@ -157,6 +157,18 @@ Field rules:
   `{ "id": "uuid", "type": "string", "severity": "info|warning|critical", "occurred_at": "...", "details": {} }`.
   Server inserts idempotently by `id`.
 - `errors[]`: `{ "code": "<error code §6>", "message": "string", "severity": "warning|critical" }`.
+- *(Amended, native provider, all additive and optional; a consumer must ignore unknown keys and treat a missing key as unknown.)*
+  - `volumes[]` entries of the native provider may also carry: `instance_id` (string, the volume's device instance id),
+    `driver_state` (`pass_through|protected|protection_failed|not_attached`), `overlay_max_mb` (number), `overlay_used_mb` (number),
+    `overlay_status` (`normal|warning|critical|exhausted|unknown`), `writes_redirected`, `writes_failed`, `reads_served` (integers) and
+    `last_error` (string such as `"0xC000009A"`, or null). The keys are omitted for UWF. `protected_current` is still the only
+    key that says a volume is protected; `driver_state: "protection_failed"` means configured but passing through (fail open).
+  - `providers[]` entry `native`, `details`: `implemented` (true), `driver_service_present` (bool), `driver_package_bundled` (bool),
+    `driver_version` (string|null), `protocol_version` (int|null), `capabilities` (string array, for example `["ram_overlay"]`),
+    `attached_volumes` (int|null), `attach_failures` (int|null), `control_device` (`open|absent|access_denied|error`),
+    `test_signing` (bool|null), `system_volume_supported` (false), `overlay_types` (`["ram"]`); plus `note`, `service_state` or `error` when relevant.
+  - `overlay` for the native provider: `type: "ram"`, `max_size_mb` = the sum of the overlay limits of the protected volumes in force, `used_mb` = the sum
+    used, `status` = the worst per-volume level the driver reports; `next_max_size_mb` is the configured shared budget when it differs.
 
 ### 2.1 Check-in response acknowledgement
 The server adds an optional key to the existing check-in/heartbeat JSON response
@@ -201,6 +213,12 @@ already-initialised engine, so re-application cannot undo an operator's thaw or 
 ```
 
 - `provider`: `auto` (UWF if available, else native if available, else none) | `uwf` | `native`.
+- *(Amended, native provider.)* With `provider: "native"` (or `auto` when UWF is unavailable and the driver answers): the system/boot volume cannot be protected
+  (`invalid_request`, `details.reason = "system_volume_not_supported"`); a volume with a paging file or crash dump target is refused (`paging_or_dump_on_volume`);
+  `overlay.type` must be `ram` (`overlay_type_not_supported`) and `overlay.max_size_mb` is one budget shared by all protected volumes, split evenly (16..16384 MiB each);
+  file and registry exclusions do not exist for this provider: entries on unprotected volumes are accepted and ignored with a warning, entries on a protected volume are
+  refused (`exclusion_on_protected_volume`); `servicing_mode`, commits and `persistent_spaces` are `provider_unavailable`. `auto` never installs the driver; an explicit `native` installs the
+  bundled (test-signed) package when it is missing. Protection takes effect at the next restart of the volume, and Safe Mode is unprotected.
 - `initial_mode` applies only when the engine has never had a requested mode.
 - `exclusion_presets` (engine-defined, documented in `LOCAL_ENGINE_API.md`):
   - `dms_agent_state` — DMS data directories only (never binaries, never `C:\ProgramData\DMS\Security`).
@@ -341,7 +359,7 @@ session writes to the overlay is discarded at the next restart.
 `verification_failed`, `timeout`, `unauthorized`, `recovery_code_invalid`, `recovery_locked_out`,
 `artifact_hash_mismatch`, `download_failed`, `install_failed`, `internal_error`.
 
-Report-only error code (in `errors[]`, never returned by an operation): `state_not_durable` (§3, amended C-2/C-5).
+Report-only error codes (in `errors[]`, never returned by an operation): `state_not_durable` (§3, amended C-2/C-5) and *(amended, native provider)* `driver_filter_without_driver` (critical: a volume device lists the DMS Freeze filter while its driver is not installed; the engine removes its own entry and records `driver_filter_removed`).
 
 *Amended at integration:*
 - `E_WRONG_DEVICE` is an agent job-pipeline code, not an engine code. A validly signed command addressed to

@@ -34,6 +34,11 @@
 .PARAMETER AddToPath
     Also add the install directory to the machine PATH so that "dmsfreeze" works from any prompt.
 
+.PARAMETER InstallDriver
+    Also install the bundled native driver package now (pnputil /add-driver DmsFreezeFlt.inf /install). Off by default: the engine installs
+    the driver itself when a configuration asks for the native provider. Installing the package attaches the filter to NO volume.
+    The package is test-signed and loads only on a computer started with test signing.
+
 .PARAMETER HandshakeTimeoutSeconds
     How long to wait for the engine to answer after starting it. Default 90.
 
@@ -47,6 +52,7 @@ param(
     [string] $InstallDirectory = (Join-Path $env:ProgramFiles 'DMS Freeze'),
     [switch] $Upgrade,
     [switch] $AddToPath,
+    [switch] $InstallDriver,
     [ValidateRange(10, 600)]
     [int] $HandshakeTimeoutSeconds = 90
 )
@@ -105,7 +111,9 @@ function Test-SourceFiles([string] $Directory) {
         if ($line -notmatch '^([0-9a-fA-F]{64})\s+\*?(.+)$') { continue }
         $expected = $Matches[1].ToLowerInvariant()
         $relative = $Matches[2].Trim()
-        if (-not $relative.StartsWith('bin/') -and -not $relative.StartsWith('bin\')) { continue }
+        $isProgramFile = $relative.StartsWith('bin/') -or $relative.StartsWith('bin\')
+        $isDriverFile = $relative.StartsWith('driver/') -or $relative.StartsWith('driver\')
+        if (-not $isProgramFile -and -not $isDriverFile) { continue }
         $path = Join-Path $root ($relative -replace '/', '\')
         if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
             Stop-Install $ExitUsage "SHA256SUMS lists '$relative' but the file is missing."
@@ -255,8 +263,30 @@ try {
     if ($PSCmdlet.ShouldProcess($InstallDirectory, 'Copy the program files and restrict the folder')) {
         New-Item -ItemType Directory -Force -Path $InstallDirectory | Out-Null
         Copy-Item -Path (Join-Path $SourceDirectory '*') -Destination $InstallDirectory -Recurse -Force
+        # The native driver package (when the release has one) is copied next to the engine, never installed here: the engine installs it
+        # (pnputil) when a configuration asks for the native provider. -InstallDriver installs it now.
+        $driverSource = Join-Path (Split-Path -Parent $SourceDirectory) 'driver'
+        $driverTarget = Join-Path $InstallDirectory 'driver'
+        if (Test-Path -LiteralPath $driverSource -PathType Container) {
+            New-Item -ItemType Directory -Force -Path $driverTarget | Out-Null
+            Copy-Item -Path (Join-Path $driverSource '*') -Destination $driverTarget -Recurse -Force
+            Write-Step "Driver package copied to '$driverTarget' (not installed)."
+        }
         Set-RestrictedAcl -Path $InstallDirectory -UsersReadAndExecute
         Write-Step 'Program files copied; the folder is writable by SYSTEM and Administrators only.'
+
+        if ($InstallDriver) {
+            $inf = Join-Path $driverTarget 'DmsFreezeFlt.inf'
+            if (-not (Test-Path -LiteralPath $inf -PathType Leaf)) { throw "-InstallDriver was given but this release has no driver package ('$inf')." }
+            $ErrorActionPreference = 'Continue'
+            $pnputil = & pnputil.exe /add-driver $inf /install 2>&1
+            $pnputilCode = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            if ($pnputilCode -ne 0 -and $pnputilCode -ne 3010) {
+                throw ("pnputil could not install the driver package (exit code $pnputilCode). The driver is test-signed and loads only with test signing on: " + ($pnputil -join ' '))
+            }
+            Write-Step 'Driver package installed (no volume is filtered until a native configuration is applied).'
+        }
     }
 
     # ----- 5. event log source ------------------------------------------------------------------------------------------

@@ -23,6 +23,9 @@ public sealed class TestEngineHost : IDisposable
 
     public FakeProvider Native { get; } = new("native", available: false);
 
+    /// <summary>When set, this provider (for example the real native provider over fakes) is used as the native one instead of <see cref="Native"/>.</summary>
+    public IProtectionProvider? NativeOverride { get; set; }
+
     public FakeSystemInfo SystemInfo { get; private set; } = null!;
 
     public FakeRegistry Registry { get; } = FakeRegistry.ForEdition("Enterprise");
@@ -73,7 +76,7 @@ public sealed class TestEngineHost : IDisposable
         FileSystem = FileSystem,
         Platform = Platform,
         SystemInfo = SystemInfo,
-        Providers = [Uwf, Native],
+        Providers = [Uwf, NativeOverride ?? Native],
         Layout = Layout,
         SecretProtector = new FakeSecretProtector(),
         RestartExecutor = Restart,

@@ -10,10 +10,11 @@
            dms-freeze-<version>-win-x64\
                bin\             the program files
                installer\       install-engine.ps1, uninstall-engine.ps1
+               driver\          (only with -DriverPackage) DmsFreezeFlt.sys/.inf/.cat and driver.json
                VERSION          the version number
                INSTALL.txt      three lines on how to install
                dependencies.txt every NuGet package and runtime pack the binaries ship with (from the .deps.json files)
-               SHA256SUMS       SHA-256 of every file in bin\ and installer\ (install-engine.ps1 verifies bin\ against it)
+               SHA256SUMS       SHA-256 of every file in bin\, installer\ and driver\ (install-engine.ps1 verifies bin\ and driver\ against it)
     4. Zips it to freeze\dist\dms-freeze-<version>-win-x64.zip and writes the zip's SHA-256 next to it (.zip.sha256).
 
     The version comes from Directory.Build.props. Output goes to freeze\dist\ (ignored by git).
@@ -27,6 +28,13 @@
 .PARAMETER SkipTests
     Do not run the unit tests (they are fakes-only and take under a minute; skip only when they were just run).
 
+.PARAMETER DriverPackage
+    Optional. The build output directory of the kernel driver (it must contain DmsFreezeFlt.sys, DmsFreezeFlt.inf and DmsFreezeFlt.cat, for
+    example F:\DMS\tools\wdk\out\package\Release). It is copied to driver\ in the release, hashed in SHA256SUMS, and described by
+    driver\driver.json ({ version, protocol_version, signing, sys_sha256 }). The package of this build is TEST-signed (signing = "test"):
+    it loads only on a computer started with test signing. The installer copies driver\ next to the engine but never installs it;
+    the engine installs it when a configuration asks for the native provider.
+
 .PARAMETER KeepStaging
     Keep the assembled folder next to the zip (otherwise only the zip and its hash remain).
 
@@ -38,6 +46,7 @@ param(
     [string] $Configuration = 'Release',
     [string] $OutputDirectory,
     [switch] $SkipTests,
+    [string] $DriverPackage,
     [switch] $KeepStaging
 )
 
@@ -118,6 +127,45 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path $bin $required))) { throw "The published output has no $required." }
     }
 
+    # The optional kernel driver package (test-signed in this phase).
+    $driverStage = $null
+    if (-not [string]::IsNullOrWhiteSpace($DriverPackage)) {
+        $DriverPackage = [IO.Path]::GetFullPath($DriverPackage)
+        $driverFiles = @('DmsFreezeFlt.sys', 'DmsFreezeFlt.inf', 'DmsFreezeFlt.cat')
+        foreach ($name in $driverFiles) {
+            if (-not (Test-Path -LiteralPath (Join-Path $DriverPackage $name) -PathType Leaf)) {
+                throw "The driver package '$DriverPackage' has no $name."
+            }
+        }
+
+        $driverStage = Join-Path $stage 'driver'
+        New-Item -ItemType Directory -Force -Path $driverStage | Out-Null
+        foreach ($name in $driverFiles) { Copy-Item -LiteralPath (Join-Path $DriverPackage $name) -Destination $driverStage }
+
+        # Version and protocol come from the driver sources so the manifest cannot drift from them.
+        $driverVersion = '0.2.0-phase5'
+        $driverHeader = Join-Path $FreezeRoot 'driver\src\DmsFreezeFlt.h'
+        if (Test-Path -LiteralPath $driverHeader) {
+            $m = Select-String -LiteralPath $driverHeader -Pattern 'define\s+DMSFZ_DRIVER_VERSION\s+L"([^"]+)"' | Select-Object -First 1
+            if ($m) { $driverVersion = $m.Matches[0].Groups[1].Value }
+        }
+        $protocolVersion = 2
+        $ioctlHeader = Join-Path $FreezeRoot 'driver\include\DmsFreezeFltIoctl.h'
+        if (Test-Path -LiteralPath $ioctlHeader) {
+            $m = Select-String -LiteralPath $ioctlHeader -Pattern 'define\s+DMSFZ_PROTOCOL_VERSION\s+(\d+)' | Select-Object -First 1
+            if ($m) { $protocolVersion = [int] $m.Matches[0].Groups[1].Value }
+        }
+
+        $manifest = [ordered] @{
+            version          = $driverVersion
+            protocol_version = $protocolVersion
+            signing          = 'test'
+            sys_sha256       = (Get-FileHash -LiteralPath (Join-Path $driverStage 'DmsFreezeFlt.sys') -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        Set-Content -LiteralPath (Join-Path $driverStage 'driver.json') -Encoding Ascii -Value ($manifest | ConvertTo-Json)
+        Write-Step "Driver package $driverVersion (protocol $protocolVersion, test-signed) added from $DriverPackage"
+    }
+
     # ----- 3. assemble ---------------------------------------------------------------------------------------------------------
 
     Copy-Item -LiteralPath (Join-Path $FreezeRoot 'installer\install-engine.ps1') -Destination $installer
@@ -129,6 +177,9 @@ try {
         'Install:   from an elevated PowerShell prompt, run  .\installer\install-engine.ps1   (add -Upgrade to replace an existing install).',
         'Uninstall: .\installer\uninstall-engine.ps1  (refuses while the computer is protected; see its help).'
     )
+    if ($null -ne $driverStage) {
+        Add-Content -LiteralPath (Join-Path $stage 'INSTALL.txt') -Encoding Ascii -Value 'Driver:    driver\ holds the TEST-signed native volume filter. Installing the engine only copies it; the engine installs it when a native configuration is applied (needs test signing).'
+    }
 
     # Every package and runtime pack the binaries ship with, from the deps.json files.
     $dependencies = New-Object System.Collections.Generic.SortedSet[string]
@@ -146,7 +197,9 @@ try {
     Write-Step "$($dependencies.Count) third-party packages / runtime packs listed in dependencies.txt"
 
     $sumLines = New-Object System.Collections.Generic.List[string]
-    foreach ($file in Get-ChildItem -LiteralPath $bin, $installer -Recurse -File | Sort-Object FullName) {
+    $hashRoots = @($bin, $installer)
+    if ($null -ne $driverStage) { $hashRoots += $driverStage }
+    foreach ($file in Get-ChildItem -LiteralPath $hashRoots -Recurse -File | Sort-Object FullName) {
         $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
         $relative = (Get-RelativePath $stage $file.FullName)
         [void] $sumLines.Add("$hash  $relative")

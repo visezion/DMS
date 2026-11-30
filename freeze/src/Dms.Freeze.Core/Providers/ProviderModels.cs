@@ -70,6 +70,26 @@ public sealed record VolumeProviderState(string Volume, bool? ProtectedCurrent, 
 {
     /// <summary>True when the provider lists this volume at all (UWF only lists volumes it knows about).</summary>
     public bool Listed { get; init; } = true;
+
+    /// <summary>Native provider only: what the driver reports about this volume (<c>null</c> for UWF and when nothing was read).</summary>
+    public DriverVolumeDetail? Driver { get; init; }
+}
+
+/// <summary>
+/// The native driver's per volume facts, carried to the report's <c>volumes[]</c> entry. Every member is <c>null</c> when it was not read.
+/// <see cref="DriverState"/> is <c>pass_through</c>, <c>protected</c>, <c>protection_failed</c> or <c>not_attached</c>.
+/// </summary>
+public sealed record DriverVolumeDetail
+{
+    public string? InstanceId { get; init; }
+    public string? DriverState { get; init; }
+    public double? OverlayMaxMb { get; init; }
+    public double? OverlayUsedMb { get; init; }
+    public string? OverlayStatus { get; init; }
+    public long? WritesRedirected { get; init; }
+    public long? WritesFailed { get; init; }
+    public long? ReadsServed { get; init; }
+    public string? LastError { get; init; }
 }
 
 /// <summary>Overlay readback (sizes in megabytes). <c>null</c> = unknown.</summary>
@@ -83,6 +103,18 @@ public sealed record OverlayProviderState
     public double? AvailableMb { get; init; }
     public int? WarningThresholdMb { get; init; }
     public int? CriticalThresholdMb { get; init; }
+
+    /// <summary>
+    /// A status the provider itself computed (the native driver reports a usage level per volume). When set, it is used instead of
+    /// deriving one from consumption and thresholds.
+    /// </summary>
+    public OverlayStatus? ReportedStatus { get; init; }
+
+    /// <summary>
+    /// The sizes only matter while some volume is (or will be) protected. The native provider sets this when neither session protects a
+    /// volume, so a configured budget that nothing uses yet does not read as "restart required".
+    /// </summary>
+    public bool IgnoreSizeInRestartCheck { get; init; }
 }
 
 /// <summary>Exclusion readback. A <c>null</c> list means that list could not be read (unknown), not "empty".</summary>
@@ -169,13 +201,19 @@ public sealed class ProviderOpResult
 
     public IReadOnlyList<ProviderStep> Steps { get; }
 
+    /// <summary>Structured details of a failure (for example <c>reason</c>), merged into the error's <c>details</c> by the engine.</summary>
+    public IReadOnlyDictionary<string, object?>? Details { get; private init; }
+
+    public ProviderOpResult WithDetails(IReadOnlyDictionary<string, object?> details) =>
+        new(Success, ErrorCode, Message, Steps) { Details = details };
+
     public static ProviderOpResult Ok(IReadOnlyList<ProviderStep>? steps = null) =>
         new(true, null, null, steps ?? Array.Empty<ProviderStep>());
 
     public static ProviderOpResult Fail(string errorCode, string message, IReadOnlyList<ProviderStep>? steps = null) =>
         new(false, errorCode, message, steps ?? Array.Empty<ProviderStep>());
 
-    /// <summary>Convenience for providers that cannot do anything (the native provider in this build).</summary>
+    /// <summary>Convenience for an operation a provider does not support.</summary>
     public static ProviderOpResult Unavailable(string providerId, string detail) =>
         Fail(ErrorCodes.ProviderUnavailable, $"Provider '{providerId}' is unavailable: {detail}");
 }
@@ -213,9 +251,15 @@ public interface IReadOnlyProtectionProvider
     Task<ProviderState> ReadStateAsync(IReadOnlyCollection<string> volumes, CancellationToken cancellationToken);
 }
 
+/// <summary>What a provider's self-repair did (the native provider removes a filter entry that names a driver which is not installed).</summary>
+public sealed record ProviderRepairResult(IReadOnlyList<string> Removed, IReadOnlyList<string> Failed)
+{
+    public static ProviderRepairResult None { get; } = new(Array.Empty<string>(), Array.Empty<string>());
+}
+
 /// <summary>
 /// A protection backend. Implementations: <see cref="Uwf.UwfProtectionProvider"/> (Windows Unified Write Filter) and
-/// <see cref="Native.NativeProtectionProvider"/> (detection only in this build: the kernel driver is a pass-through prototype that protects nothing).
+/// <see cref="Native.NativeProtectionProvider"/> (the DMS Freeze volume filter driver, RAM overlay).
 /// All reads are tri-state and all mutating calls must be followed by a readback by the caller before it claims success.
 /// </summary>
 public interface IProtectionProvider : IReadOnlyProtectionProvider
@@ -246,7 +290,32 @@ public interface IProtectionProvider : IReadOnlyProtectionProvider
     /// <summary>Enables/disables the provider's servicing mode for the next session.</summary>
     Task<ProviderOpResult> SetServicingModeAsync(bool enabled, CancellationToken cancellationToken);
 
-    /// <summary>Installs the provider's prerequisite (for UWF: the optional Windows feature). May require a restart.</summary>
+    /// <summary>
+    /// False for a block level provider that cannot exclude paths or registry keys (the native driver). The engine then does not ask it
+    /// to add or remove exclusions: entries on volumes that are not protected are trivially "excluded", entries on a protected volume are refused.
+    /// </summary>
+    bool SupportsExclusions => true;
+
+    /// <summary>
+    /// True when the overlay type and size can only change while the filter is off in the current session (UWF). The native driver reads
+    /// its overlay size when a volume starts, so changing the configured size while frozen is safe and takes effect at the next start.
+    /// </summary>
+    bool OverlayChangeNeedsFilterOff => true;
+
+    /// <summary>
+    /// Validates the volumes a frozen configuration would protect BEFORE anything is changed (so a refusal never leaves a half applied
+    /// configuration). Providers with nothing to check return success.
+    /// </summary>
+    Task<ProviderOpResult> PreflightProtectionAsync(IReadOnlyCollection<string> protectVolumes, CancellationToken cancellationToken) =>
+        Task.FromResult(ProviderOpResult.Ok());
+
+    /// <summary>
+    /// Removes configuration that could do harm without the provider working (native: a volume filter entry whose driver is not installed would
+    /// keep the volume from starting). Runs as SYSTEM at engine start and before a configuration is applied. Default: nothing to repair.
+    /// </summary>
+    Task<ProviderRepairResult> RepairAsync(CancellationToken cancellationToken) => Task.FromResult(ProviderRepairResult.None);
+
+    /// <summary>Installs the provider's prerequisite (for UWF: the optional Windows feature; for native: the driver package). May require a restart.</summary>
     Task<ProviderOpResult> EnsureFeatureInstalledAsync(CancellationToken cancellationToken);
 
     /// <summary>Restarts the machine through the provider (safe even when the overlay is full).</summary>

@@ -92,7 +92,7 @@ public sealed partial class FreezeEngine
 
             ProtectionConfiguration configuration = working.Configuration ?? await DefaultConfigurationAsync(cancellationToken).ConfigureAwait(false);
             ProviderSelection selection = await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
-            IProtectionProvider provider = selection.RequireProvider();
+            IProtectionProvider provider = ProviderForRequest(selection, wouldProtect: false);
 
             ProviderState before = await ReadFreshAsync(provider, VolumesToRead(configuration), cancellationToken).ConfigureAwait(false);
             bool alreadyThawed = IsCurrentSessionThawed(before, ProtectedVolumeNames(configuration)) == true;
@@ -219,7 +219,7 @@ public sealed partial class FreezeEngine
     {
         ProtectionConfiguration configuration = working.Configuration ?? await DefaultConfigurationAsync(cancellationToken).ConfigureAwait(false);
         ProviderSelection selection = await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
-        IProtectionProvider provider = selection.RequireProvider();
+        IProtectionProvider provider = ProviderForRequest(selection, wouldProtect: false);
         ProviderState state = await ReadFreshAsync(provider, VolumesToRead(configuration), cancellationToken).ConfigureAwait(false);
         if (IsCurrentSessionThawed(state, ProtectedVolumeNames(configuration)) != true)
         {
@@ -304,7 +304,7 @@ public sealed partial class FreezeEngine
 
         ProtectionConfiguration configuration = working.Configuration ?? await DefaultConfigurationAsync(cancellationToken).ConfigureAwait(false);
         ProviderSelection selection = await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
-        IProtectionProvider provider = selection.RequireProvider();
+        IProtectionProvider provider = ProviderForRequest(selection, wouldProtect: prior == RequestedMode.Frozen);
 
         ProviderState verified = await ApplyModeAsync(provider, prior, configuration, working, ensureExclusions: true, cancellationToken).ConfigureAwait(false);
 

@@ -218,6 +218,11 @@ public static class OverlayAnalysis
 {
     public static OverlayStatus Status(OverlayProviderState? overlay)
     {
+        if (overlay?.ReportedStatus is { } reported)
+        {
+            return reported;
+        }
+
         if (overlay?.ConsumptionMb is not { } used)
         {
             return OverlayStatus.Unknown;

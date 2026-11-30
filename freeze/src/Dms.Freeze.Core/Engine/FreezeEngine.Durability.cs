@@ -93,8 +93,9 @@ public sealed partial class FreezeEngine
     private async Task<bool> QueueEngineExclusionsAsync(EngineState working, CancellationToken cancellationToken)
     {
         ProviderSelection selection = await _selector.SelectAsync(PreferredProvider(working), cancellationToken).ConfigureAwait(false);
-        if (selection.Active is null)
+        if (selection.Active is null || !selection.Active.SupportsExclusions)
         {
+            // A provider without exclusions (native) never protects the engine's volume, so there is nothing to queue.
             return false;
         }
 

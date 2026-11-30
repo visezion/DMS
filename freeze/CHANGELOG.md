@@ -5,6 +5,53 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.2.3] - Unreleased
+
+- Fixed: a frozen volume was reported as `driver_filter_without_driver` (critical, display status `error`) although the driver was installed and
+  running: every volume that lists the filter was put in `dangling_filter_volumes`. A filter entry now counts as dangling only while the driver is
+  definitely not installed, the rule `RepairAsync` already used (so the heal never removed a working filter). Seen on the lab VM with 0.2.2.
+
+First complete dashboard-driven cycle on the lab VM (0.2.2): engine upgrade, `set_mode frozen` (driver installed by the engine, filter attached,
+1024 MiB RAM overlay), restart from the dashboard, writes absorbed by the overlay, restart, E: restored byte for byte (SHA-256 identical, the
+session's file gone). `TEST_RESULTS.md` section "Kernel driver" has the details.
+
+## [0.2.2] - Unreleased
+
+Fixes from the first dashboard-driven freeze on the lab VM (0.2.1 took the protected volume offline at the restart).
+
+- **Fixed (critical): a volume could be taken offline.** The engine's own overlay settings were written under `Services\DmsFreezeFlt\Parameters`, which created the driver's service key
+  without a service. The provider took that key for "driver installed", skipped `pnputil` and appended `DmsFreezeFlt` to a volume's `UpperFilters` with no driver behind it: the volume
+  failed to start (problem code 32) after the restart. Now:
+  - "installed" means the service control manager knows the service, it is a kernel driver and its binary exists (never a registry key);
+  - the engine's settings (budget, thresholds) live in `HKLM\SOFTWARE\DMS\Freeze\NativeProvider` (the old location is read as a fallback, never written);
+  - protecting verifies or installs the driver, re-verifies, and only then appends the filter and writes the values; otherwise `provider_unavailable`
+    (`details.reason = "driver_not_installed"`) and nothing is changed (`set_mode frozen` included);
+  - a filter entry without a driver is reported (`driver_filter_without_driver`, critical, also by the read-only probe) and the engine removes only its own entry
+    at start and before applying a configuration (event `driver_filter_removed`);
+  - `uninstall-engine.ps1` removes the filter entries from every volume device before it deletes the package, and refuses when it cannot; an engine upgrade never touches the driver.
+- **Fixed: a thaw is always possible.** `set_mode thawed`, `thawed_restarts` and a `configure` where nothing is protected no longer fail with `driver_not_installed`: without the
+  native driver nothing is protected now or next session, so the engine serves the request as a verified no-op (removes leftover volume values, heals the filter entries).
+
+## [0.2.1] - Unreleased
+
+First release run end to end on a lab VM (Windows 11 Education build 26300, test signing on) through the dashboard, agent and engine.
+
+- Fixed: a drive letter never resolved to its volume device, so `configure`/`set_mode` with the native provider failed with
+  `invalid_request` ("no volume device was found"). The physical device object name was read with the SetupAPI property code
+  (`SPDRP_*`, 0x0E) instead of the CfgMgr one (`CM_DRP_PHYSICAL_DEVICE_OBJECT_NAME`, 0x0F). A test now pins both codes.
+- The test-signing certificate is an end-entity code-signing certificate (`CA:FALSE`); `pnputil` refused the earlier CA certificate
+  (`TRUST_E_BASIC_CONSTRAINTS`). See `driver/BUILD.md` section 3.
+
+## [0.2.0] - Unreleased
+
+Engine side of the Phase 5 native provider. Verified against fakes only; the driver has never been loaded on a machine.
+
+- Native provider: real driver control client (protocol 2), per-device `UpperFilters` attach, `Parameters\Volumes` configuration with readback, refusals (system volume, paging/dump volume, disk overlay,
+  exclusions on a protected volume), one shared RAM overlay budget, driver installation from a bundled package.
+- Report (additive): `volumes[].instance_id|driver_state|overlay_max_mb|overlay_used_mb|overlay_status|writes_redirected|writes_failed|reads_served|last_error`; native `providers[].details`.
+- `build-release.ps1 -DriverPackage`; `install-engine.ps1` copies `driver\` (and `-InstallDriver`); `uninstall-engine.ps1` removes the kernel parts only when nothing is configured (`-KeepDriver` to skip).
+- Providers without exclusions no longer break `configure` (native + system volume engine state is durable).
+
 ## [0.1.0] - Unreleased
 
 The foundation iteration, built on branch `feature/dms-freeze-foundation`. The code is written and covered by automated tests that use fakes. **Nothing has been validated on a protected

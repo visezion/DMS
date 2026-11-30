@@ -31,6 +31,11 @@
 .PARAMETER EngineUnreachableOverride
     Only for an engine that cannot be started or reached at all: remove it without being able to read its protection state.
 
+.PARAMETER KeepDriver
+    Leave the native kernel driver (DmsFreezeFlt) installed. Without this switch, and only when no volume is configured for protection
+    and the driver is not loaded, the script removes the DmsFreezeFlt entry it added to volume devices' UpperFilters (nothing else) and
+    deletes the driver package with pnputil. It refuses (exit code 4) while any volume is configured for the native provider.
+
 .PARAMETER StopTimeoutSeconds
     How long to wait for the service to stop. Default 60.
 
@@ -43,6 +48,7 @@ param(
     [string] $InstallDirectory = (Join-Path $env:ProgramFiles 'DMS Freeze'),
     [switch] $RemoveData,
     [switch] $EngineUnreachableOverride,
+    [switch] $KeepDriver,
     [ValidateRange(10, 600)]
     [int] $StopTimeoutSeconds = 60
 )
@@ -113,6 +119,106 @@ function Get-ProtectionVerdict($Report) {
     return @{ Safe = ($reasons.Count -eq 0); Reasons = $reasons.ToArray() }
 }
 
+$DriverServiceName = 'DmsFreezeFlt'
+$DriverServiceKey = "HKLM:\SYSTEM\CurrentControlSet\Services\$DriverServiceName"
+$DriverVolumesKey = "$DriverServiceKey\Parameters\Volumes"
+
+function Get-ConfiguredDriverVolumes {
+    # The volumes the native driver is configured to protect at the next start (one REG_DWORD per volume device instance id).
+    if (-not (Test-Path -LiteralPath $DriverVolumesKey)) { return @() }
+    $item = Get-Item -LiteralPath $DriverVolumesKey
+    return @($item.GetValueNames() | Where-Object { $_ -ne '' })
+}
+
+function Get-DeviceUpperFilters([string] $InstanceId) {
+    $property = Get-PnpDeviceProperty -InstanceId $InstanceId -KeyName 'DEVPKEY_Device_UpperFilters' -ErrorAction SilentlyContinue
+    if ($null -eq $property -or $null -eq $property.PSObject.Properties['Data'] -or $null -eq $property.Data) { return @() }
+    return @($property.Data)
+}
+
+function Remove-DriverFilterFromDevice([string] $InstanceId, [string[]] $Filters) {
+    # Writes the list WITHOUT our entry on this one device (CM_DRP_UPPERFILTERS = 0x12, REG_MULTI_SZ; empty removes the value).
+    if (-not ('DmsFreezeUninstall.Cm' -as [type])) {
+        Add-Type -Namespace DmsFreezeUninstall -Name Cm -MemberDefinition @'
+[DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+public static extern uint CM_Locate_DevNodeW(out uint devInst, string deviceId, uint flags);
+[DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)]
+public static extern uint CM_Set_DevNode_Registry_PropertyW(uint devInst, uint property, byte[] buffer, uint length, uint flags);
+'@
+    }
+    $devInst = [uint32] 0
+    if ([DmsFreezeUninstall.Cm]::CM_Locate_DevNodeW([ref] $devInst, $InstanceId, 0) -ne 0) { throw "CM_Locate_DevNode failed for $InstanceId." }
+    $text = if ($Filters.Count -gt 0) { ($Filters -join "`0") + "`0`0" } else { '' }
+    $bytes = [Text.Encoding]::Unicode.GetBytes($text)
+    $buffer = if ($bytes.Length -gt 0) { $bytes } else { $null }
+    if ([DmsFreezeUninstall.Cm]::CM_Set_DevNode_Registry_PropertyW($devInst, 0x12, $buffer, [uint32] $bytes.Length, 0) -ne 0) {
+        throw "CM_Set_DevNode_Registry_Property(UpperFilters) failed for $InstanceId."
+    }
+}
+
+function Remove-NativeDriver {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    param()
+    # Kernel side cleanup. Reached only after the protection check passed. It never touches a driver that is configured for protection.
+    $configured = Get-ConfiguredDriverVolumes
+    if ($configured.Count -gt 0) {
+        Stop-Uninstall $ExitRefused ("The native driver is still configured to protect $($configured.Count) volume(s) for the next session " +
+            "($($configured -join ', ')). Thaw the computer through the DMS server or an offline recovery code first; then run this script again.")
+    }
+
+    # ORDER MATTERS: our UpperFilters entry comes off EVERY volume device BEFORE the package or the service is removed. A thaw leaves the
+    # entries in place (pass-through), and an entry that names a service that no longer exists keeps that volume from starting at the next
+    # boot (problem code 32). This runs even when the service or package is already gone (a dangling entry). Only our own entry is removed,
+    # per device, every other filter preserved. If it cannot be done and verified, nothing else is removed.
+    $devices = @(Get-PnpDevice -Class Volume -ErrorAction SilentlyContinue)
+    if ($devices.Count -eq 0) {
+        Stop-Uninstall $ExitRefused 'The volume devices could not be listed, so the driver filter entries cannot be checked. Nothing was removed; run this script again from an elevated prompt.'
+    }
+    foreach ($device in $devices) {
+        $filters = Get-DeviceUpperFilters $device.InstanceId
+        if ($filters -contains $DriverServiceName) {
+            $kept = @($filters | Where-Object { $_ -ne $DriverServiceName })
+            if ($PSCmdlet.ShouldProcess($device.InstanceId, "Remove $DriverServiceName from the device's UpperFilters")) {
+                try {
+                    Remove-DriverFilterFromDevice $device.InstanceId $kept
+                    if ((Get-DeviceUpperFilters $device.InstanceId) -contains $DriverServiceName) { throw 'the entry is still present after removal' }
+                } catch {
+                    Stop-Uninstall $ExitRefused ("Could not remove $DriverServiceName from the UpperFilters of $($device.InstanceId): $($_.Exception.Message). " +
+                        'Nothing else was removed (deleting the driver while a volume still names it would keep that volume from starting).')
+                }
+                Write-Step "Removed $DriverServiceName from the UpperFilters of $($device.InstanceId)."
+            }
+        }
+    }
+
+    if (-not (Test-Path -LiteralPath $DriverServiceKey)) { return }
+
+    if ((Get-Service -Name $DriverServiceName -ErrorAction SilentlyContinue).Status -eq 'Running') {
+        Write-Warning ("The driver '$DriverServiceName' is loaded in this session, so it is left installed (it cannot be unloaded while a volume is filtered). " +
+            "The filter entries were removed from the volume devices. Restart the computer and run this script again to remove the driver; the engine itself is removed now.")
+        return
+    }
+
+    # Remove the driver package from the driver store (this deletes the DmsFreezeFlt service as well).
+    $ErrorActionPreference = 'Continue'
+    $listing = (& pnputil.exe /enum-drivers 2>&1) -join "`n"
+    $ErrorActionPreference = 'Stop'
+    $published = @()
+    foreach ($block in ($listing -split "(?:\r?\n){2,}")) {
+        if ($block -match 'Original Name:\s+DmsFreezeFlt\.inf' -and $block -match 'Published Name:\s+(oem\d+\.inf)') { $published += $Matches[1] }
+    }
+    foreach ($name in $published) {
+        if ($PSCmdlet.ShouldProcess($name, 'Delete the DmsFreezeFlt driver package from the driver store')) {
+            $ErrorActionPreference = 'Continue'
+            $output = & pnputil.exe /delete-driver $name /uninstall 2>&1
+            $code = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            if ($code -ne 0 -and $code -ne 3010) { Write-Warning "pnputil could not delete $name (exit code $code): $($output -join ' ')" }
+            else { Write-Step "Deleted the driver package $name." }
+        }
+    }
+}
+
 # ----- 1. checks -----------------------------------------------------------------------------------------------------
 
 if (-not (Test-Elevated)) {
@@ -179,6 +285,13 @@ if ($null -ne $service) {
         }
         Write-Step 'The engine confirms the computer is unprotected in the current and the next session.'
     }
+}
+
+# ----- 2b. kernel driver (only when nothing is configured for protection) -------------------------------------------------
+
+if (-not $KeepDriver) {
+    # Even with -EngineUnreachableOverride a driver that is configured to protect volumes is never removed.
+    Remove-NativeDriver -WhatIf:$WhatIfPreference
 }
 
 # ----- 3. remove ------------------------------------------------------------------------------------------------------------

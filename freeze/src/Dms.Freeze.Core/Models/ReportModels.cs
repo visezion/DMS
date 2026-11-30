@@ -82,6 +82,17 @@ public sealed class VolumeReport
     [JsonPropertyName("filesystem")] public string? Filesystem { get; set; }
     [JsonPropertyName("size_bytes")] public long? SizeBytes { get; set; }
     [JsonPropertyName("free_bytes")] public long? FreeBytes { get; set; }
+
+    // Native provider only (additive; omitted for UWF). See INTEGRATION_CONTRACT section 2 (amended).
+    [JsonPropertyName("instance_id")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? InstanceId { get; set; }
+    [JsonPropertyName("driver_state")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DriverState { get; set; }
+    [JsonPropertyName("overlay_max_mb")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? OverlayMaxMb { get; set; }
+    [JsonPropertyName("overlay_used_mb")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public double? OverlayUsedMb { get; set; }
+    [JsonPropertyName("overlay_status")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? OverlayStatus { get; set; }
+    [JsonPropertyName("writes_redirected")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? WritesRedirected { get; set; }
+    [JsonPropertyName("writes_failed")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? WritesFailed { get; set; }
+    [JsonPropertyName("reads_served")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? ReadsServed { get; set; }
+    [JsonPropertyName("last_error")] [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LastError { get; set; }
 }
 
 /// <summary>

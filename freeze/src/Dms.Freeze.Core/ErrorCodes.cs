@@ -35,6 +35,12 @@ public static class ErrorCodes
     /// </summary>
     public const string StateNotDurable = "state_not_durable";
 
+    /// <summary>
+    /// Report-only (critical): a volume device lists the DMS Freeze filter in its UpperFilters while the driver is not installed. That volume cannot
+    /// start at the next boot. The engine removes its own entry (event <c>driver_filter_removed</c>); the read-only probe only reports it.
+    /// </summary>
+    public const string DriverFilterWithoutDriver = "driver_filter_without_driver";
+
     /// <summary>Every code defined by the contract, for validation and tests.</summary>
     public static readonly IReadOnlyList<string> All =
     [
@@ -42,7 +48,7 @@ public static class ErrorCodes
         InvalidRequest, ExclusionDenied, StateConflict, MaintenanceActive, MaintenanceNotFound,
         RestartRequired, OverlayCritical, OverlayExhausted, VerificationFailed, Timeout, Unauthorized,
         RecoveryCodeInvalid, RecoveryLockedOut, ArtifactHashMismatch, DownloadFailed, InstallFailed,
-        InternalError, StateNotDurable,
+        InternalError, StateNotDurable, DriverFilterWithoutDriver,
     ];
 
     public static bool IsKnown(string? code) => code is not null && All.Contains(code);

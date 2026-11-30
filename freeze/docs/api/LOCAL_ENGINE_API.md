@@ -331,8 +331,49 @@ operations return `provider_unavailable` / `edition_unsupported`.
 - **Commit:** `UWF_Volume.CommitFile` / `UWF_RegistryFilter.CommitRegistry` (and the `uwfmgr file/registry commit` equivalents).
 
 ### 7.3 Native provider
-Detection only: it reports `driver_not_installed` (or `driver_version_mismatch`) from the `DmsFreezeFlt` service key and cannot freeze anything. The storage engine/driver is separate work
-(`freeze/storage-engine`, `DRIVER_DESIGN.md`).
+The native provider drives the DMS Freeze volume filter driver (`DmsFreezeFlt.sys`, `freeze/driver`, protocol 2): writes of a protected volume go into a **RAM overlay** that is discarded
+when the volume stops (at restart). **Nothing in this section has run on a real machine with the driver loaded** (see `KNOWN_LIMITATIONS.md` section 4). Phase 5 scope:
+
+- **Volumes:** secondary (non-system) volumes only. The system/boot volume is refused (`invalid_request`, `details.reason = "system_volume_not_supported"`, `details.volume`). A volume holding a paging
+  file, hibernation file or crash-dump target is refused (`details.reason = "paging_or_dump_on_volume"`). A drive letter that cannot be resolved to a volume device is refused
+  (`details.reason = "volume_not_found"`). These refusals happen before anything is changed (`configure` calls the provider's preflight right after selection).
+- **Overlay:** `type` must be `ram` (or absent). `disk` is refused (`invalid_request`, `details.reason = "overlay_type_not_supported"`). `max_size_mb` is ONE budget shared by every protected volume, split evenly
+  (the first `budget mod n` volumes get one MiB more, so the sum is exact) and clamped by the driver to 16..16384 MiB per volume (the driver also caps the overlay at a quarter of RAM; a smaller value
+  in force shows in `overlay.max_size_mb` against `overlay.next_max_size_mb`, and `restart_required` stays true until they agree). A budget above 16384 MiB x volumes, or below 16 MiB x volumes, is refused
+  (`details.reason = "overlay_size_out_of_range"`). Thresholds are kept by the engine (`EngineWarningThresholdMb`/`EngineCriticalThresholdMb` under the driver's `Parameters` key; the driver has none);
+  `overlay.status` is the worst per-volume level the driver reports. Unlike UWF, the overlay size may be changed while frozen: it is a next-session registry value the driver reads when a volume starts.
+- **No exclusions, no commit, no servicing mode.** `add/remove exclusions`, `commit_file`, `commit_registry`, `servicing_mode` and a provider restart return `provider_unavailable`. `configure` still works with
+  the usual (even empty) exclusion lists: an exclusion matters only on a protected volume, so entries on volumes that are not protected (the engine's own state directories on the system volume
+  included; that volume is never protected by this provider) are accepted with a warning and persist anyway, while an entry on a volume the configuration protects is refused
+  (`invalid_request`, `details.reason = "exclusion_on_protected_volume"`, `details.paths`). Registry exclusions are likewise moot (the registry is on the system volume). The engine's state is therefore
+  durable (`state_not_durable` is never raised for it) as long as the system volume is the one that holds it.
+- **Configuration is registry only** and takes effect when the volume starts: `HKLM\SYSTEM\CurrentControlSet\Services\DmsFreezeFlt\Parameters\Volumes`, one REG_DWORD per protected volume, value name = the
+  volume's device instance id, data = overlay MiB. `configure`/`set_mode frozen` (1) resolve the drive letter to the instance id (`QueryDosDevice` NT name, matched with
+  `CM_DRP_PHYSICAL_DEVICE_OBJECT_NAME` of every present `STORAGE\VOLUME\*` devnode), (2) append `DmsFreezeFlt` to **that device's** `UpperFilters` (`CM_Set_DevNode_Registry_Property(CM_DRP_UPPERFILTERS)`;
+  append only, other filters preserved, never class-wide) and read it back, (3) write the value and read it back. Unprotecting a volume deletes its value only (the filter stays: pass-through).
+  Thawing (`set_mode thawed`, filter disabled) deletes every value. The shared budget is re-split when the set of protected volumes changes.
+- **Current session** comes from the driver's control device (`\\.\DmsFreezeFlt`, `IOCTL_DMSFZ_GET_STATUS` / `GET_VOLUMES`, read only), matched by instance id. The device exists only while a volume is filtered:
+  absent + service stopped (or not installed) = confirmed "nothing protected"; absent + service running, access denied, a protocol other than 2 or an unreadable list = unknown (`null`), never "unprotected".
+  `protected_next` is true only when the value exists AND the filter is in that device's `UpperFilters`.
+- **Detection (`providers[]` entry):** `available` needs the driver service key AND either a control device answering protocol 2 with the RAM-overlay capability, or an absent control device (then it can configure the next
+  session). Reasons: `driver_not_installed`, `driver_version_mismatch` (wrong protocol or capability), `not_elevated` (control device access denied), `probe_failed`. Details: `implemented: true`,
+  `driver_service_present`, `driver_package_bundled`, `driver_version`, `protocol_version`, `capabilities` (`["ram_overlay"]`), `attached_volumes`, `attach_failures`, `control_device`
+  (`open|absent|access_denied|error`), `test_signing` (read from `SystemStartOptions`; `null` when unreadable), `system_volume_supported: false`, `overlay_types: ["ram"]`, and `note`/`service_state`/`error` when relevant.
+- **"Installed" (0.2.1):** the service control manager knows `DmsFreezeFlt`, it is a kernel driver (type 1) and its binary (`\SystemRoot\...`, `System32\drivers\...`, `\??\...`) exists. A registry key alone is never enough. The engine's own settings
+  (budget, thresholds) live in `HKLM\SOFTWARE\DMS\Freeze\NativeProvider`; the old location (the driver's `Parameters` key) is read as a fallback and never written, and nothing is ever written under `Services\DmsFreezeFlt` unless the driver is installed.
+  For a request that protects a volume the order is: verify or install the driver (`pnputil`), re-verify, append `UpperFilters`, write the values; if the driver cannot be installed or verified the call fails with
+  `provider_unavailable` (`details.reason = "driver_not_installed"`) and changes nothing. This applies to `set_mode frozen` as well as `configure`.
+- **Thawing is always possible (decision):** with the native driver not installed the provider reports `driver_not_installed` (unavailable), but a request that protects nothing (`set_mode thawed`, `thawed_restarts`, a maintenance thaw, a `configure` whose volumes are all `protect: false` or
+  whose mode is not frozen) is served by the native provider anyway as a verified no-op: leftover `Parameters\Volumes` values are removed and the dangling-filter heal runs (event `driver_not_installed_thaw`). The engine special-cases it (`ProviderForRequest`) rather than reporting the provider
+  as available, so `providers[]` keeps telling the truth about the driver.
+- **Dangling filter heal:** a volume device whose `UpperFilters` names `DmsFreezeFlt` while the driver is not installed cannot start. The report carries `errors[]` `driver_filter_without_driver` (critical; the read-only probe only reports, `providers[].details.dangling_filter_volumes` lists the devices). The engine
+  (SYSTEM) removes only its own entry, preserving other filters, at service start and before it applies a configuration, and records `driver_filter_removed` (warning). It does nothing when the SCM cannot be queried.
+- **Installing the driver:** when `provider` is `native` (explicitly; `auto` never installs a driver), the driver is not installed and the package is bundled (`<engine install dir>\driver`, from a release built with
+  `-DriverPackage`), `configure` runs `pnputil /add-driver DmsFreezeFlt.inf /install`. It refuses first (`provider_unavailable`) when test signing is known to be off: the package is test-signed. Installing never attaches the
+  filter to a volume. pnputil failures are `install_failed`.
+- **Volumes in the report** (native only, otherwise omitted): `instance_id`, `driver_state` (`pass_through|protected|protection_failed|not_attached`), `overlay_max_mb`, `overlay_used_mb`, `overlay_status`, `writes_redirected`,
+  `writes_failed`, `reads_served`, `last_error` (for example `"0xC000009A"`).
+- Safe Mode is not protected (the driver is not registered for Safe Mode, decision OQ-D2): a reboot into Safe Mode is an unprotected session.
 
 ### 7.4 First-enable side effects (amendment C-8)
 `providers[].details.first_enable_side_effects` (present for supported editions, even before the feature is installed) states what Microsoft documents: when the filter is first enabled Windows

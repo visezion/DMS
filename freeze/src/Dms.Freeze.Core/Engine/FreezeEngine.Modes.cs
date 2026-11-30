@@ -36,7 +36,13 @@ public sealed partial class FreezeEngine
 
             ProtectionConfiguration configuration = working.Configuration ?? await DefaultConfigurationAsync(cancellationToken).ConfigureAwait(false);
             ProviderSelection selection = await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
-            IProtectionProvider provider = selection.RequireProvider();
+            await HealProvidersAsync(cancellationToken).ConfigureAwait(false);
+            if (selection.Active is null && selection.PrimaryCapability?.Id == "native")
+            {
+                selection = await TryInstallFeatureAsync(selection, configuration, request.Mode == RequestedMode.Frozen, cancellationToken).ConfigureAwait(false);
+            }
+
+            IProtectionProvider provider = ProviderForRequest(selection, wouldProtect: request.Mode == RequestedMode.Frozen);
 
             ProviderState verified = await ApplyModeAsync(provider, request.Mode, configuration, working, ensureExclusions: true, cancellationToken)
                 .ConfigureAwait(false);
@@ -151,12 +157,31 @@ public sealed partial class FreezeEngine
             _planner.Plan(configuration, domainJoined, _deps.Layout);
 
             ProviderSelection selection = await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
+            await HealProvidersAsync(cancellationToken).ConfigureAwait(false);
+
+            // Only a configuration that will protect a volume needs the driver. Anything else (every volume protect=false, or a thawed mode) is
+            // always possible: without the native driver nothing is protected now or next session.
+            bool wouldProtect = (working.RequestedMode ?? configuration.InitialMode) == RequestedMode.Frozen && configuration.Volumes.Any(v => v.Protect);
             if (selection.Active is null)
             {
-                selection = await TryInstallFeatureAsync(selection, configuration, cancellationToken).ConfigureAwait(false);
+                selection = await TryInstallFeatureAsync(selection, configuration, wouldProtect, cancellationToken).ConfigureAwait(false);
             }
 
-            IProtectionProvider provider = selection.RequireProvider();
+            IProtectionProvider provider = ProviderForRequest(selection, wouldProtect);
+
+            // A provider that can refuse volumes (the native driver: system volume, paging file) does so before anything is changed.
+            if ((working.RequestedMode ?? configuration.InitialMode) == RequestedMode.Frozen)
+            {
+                var toProtect = configuration.Volumes.Where(v => v.Protect).Select(v => v.Volume.ToUpperInvariant()).ToList();
+                if (toProtect.Count > 0)
+                {
+                    ProviderOpResult preflight = await provider.PreflightProtectionAsync(toProtect, cancellationToken).ConfigureAwait(false);
+                    if (!preflight.Success)
+                    {
+                        throw ProviderFailure(preflight);
+                    }
+                }
+            }
 
             // What the provider will be asked about the overlay is decided BEFORE anything is changed: a refusal (type or size that
             // cannot change while the write filter is on) must leave fast startup, exclusions and servicing as they were.
@@ -306,7 +331,7 @@ public sealed partial class FreezeEngine
         if (input.PersistentSpaces is { Count: > 0 })
         {
             throw new FreezeException(ErrorCodes.ProviderUnavailable,
-                "Persistent spaces need the native provider, which is not available in this build.");
+                "Persistent spaces are not supported in this build (the native provider protects secondary volumes with a RAM overlay only; persistent spaces are not part of Phase 5).");
         }
 
         if (configuration.InitialMode is { } initial)
@@ -393,7 +418,64 @@ public sealed partial class FreezeEngine
         };
     }
 
-    private async Task<ProviderSelection> TryInstallFeatureAsync(ProviderSelection selection, ProtectionConfiguration configuration, CancellationToken cancellationToken)
+    /// <summary>
+    /// The provider for a request. A thaw (nothing is protected afterwards) must always be possible: when the NATIVE driver is not installed nothing can be
+    /// protected now or next session, so the native provider serves the request as a verified no-op (it removes leftover volume values; the dangling filter
+    /// heal has already run). A request that would protect a volume still needs an available provider.
+    /// </summary>
+    private IProtectionProvider ProviderForRequest(ProviderSelection selection, bool wouldProtect)
+    {
+        if (selection.Active is null && !wouldProtect
+            && selection.PrimaryCapability is { Id: "native", Reason: ProviderReason.DriverNotInstalled } && selection.Requested == "native"
+            && _deps.Providers.FirstOrDefault(p => p.Id == "native") is { } native)
+        {
+            Emit("driver_not_installed_thaw", EventSeverity.Info, new Dictionary<string, object?>
+            {
+                ["note"] = "the native driver is not installed, so nothing is protected now or next session; the thaw is a verified no-op",
+            });
+            return native;
+        }
+
+        return selection.RequireProvider();
+    }
+
+    /// <summary>
+    /// Lets each provider repair what could do harm without it (native: a volume filter entry whose driver is missing keeps the volume from starting).
+    /// Runs at start and before a configuration. Never throws.
+    /// </summary>
+    private async Task HealProvidersAsync(CancellationToken cancellationToken)
+    {
+        foreach (IProtectionProvider provider in _deps.Providers)
+        {
+            try
+            {
+                ProviderRepairResult repair = await provider.RepairAsync(cancellationToken).ConfigureAwait(false);
+                if (repair.Removed.Count > 0)
+                {
+                    Emit("driver_filter_removed", EventSeverity.Warning, new Dictionary<string, object?>
+                    {
+                        ["provider"] = provider.Id,
+                        ["devices"] = repair.Removed.ToArray(),
+                        ["note"] = "the driver is not installed; its filter entry was removed from these volume devices so they can start",
+                    });
+                }
+
+                if (repair.Failed.Count > 0)
+                {
+                    Emit("provider_error", EventSeverity.Critical, new Dictionary<string, object?>
+                    {
+                        ["message"] = $"the {provider.Id} filter entry could not be removed from: {string.Join(", ", repair.Failed)}",
+                    });
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                Emit("provider_error", EventSeverity.Warning, new Dictionary<string, object?> { ["message"] = $"{provider.Id} repair failed: {ex.Message}" });
+            }
+        }
+    }
+
+    private async Task<ProviderSelection> TryInstallFeatureAsync(ProviderSelection selection, ProtectionConfiguration configuration, bool wouldProtect, CancellationToken cancellationToken)
     {
         ProviderCapability? primary = selection.PrimaryCapability;
         if (primary is { Id: "uwf", Reason: ProviderReason.FeatureNotInstalled } && selection.Requested is ProviderSelector.Auto or "uwf")
@@ -403,6 +485,23 @@ public sealed partial class FreezeEngine
             {
                 Emit("feature_install_requested", EventSeverity.Info, new Dictionary<string, object?> { ["feature"] = "Client-UnifiedWriteFilter" });
                 ProviderOpResult install = await uwf.EnsureFeatureInstalledAsync(cancellationToken).ConfigureAwait(false);
+                if (!install.Success)
+                {
+                    throw ProviderFailure(install);
+                }
+
+                return await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        if (wouldProtect && primary is { Id: "native", Reason: ProviderReason.DriverNotInstalled } && selection.Requested == "native"
+            && primary.Details.TryGetValue("driver_package_bundled", out object? bundled) && bundled is true)
+        {
+            IProtectionProvider? native = _deps.Providers.FirstOrDefault(p => p.Id == "native");
+            if (native is not null)
+            {
+                Emit("feature_install_requested", EventSeverity.Info, new Dictionary<string, object?> { ["feature"] = "DmsFreezeFlt driver" });
+                ProviderOpResult install = await native.EnsureFeatureInstalledAsync(cancellationToken).ConfigureAwait(false);
                 if (!install.Success)
                 {
                     throw ProviderFailure(install);
@@ -475,7 +574,7 @@ public sealed partial class FreezeEngine
         if (type is not null || size is not null)
         {
             ProviderState state = await ReadFreshAsync(provider, VolumesToRead(configuration), cancellationToken).ConfigureAwait(false);
-            if (state.FilterCurrent == true)
+            if (state.FilterCurrent == true && provider.OverlayChangeNeedsFilterOff)
             {
                 OverlayProviderState? next = state.Overlay;
                 string? nextTypeName = next?.NextType is { } nextType ? OverlayName(nextType) : null;
@@ -683,6 +782,11 @@ public sealed partial class FreezeEngine
         bool? domainJoined = (await GetFactsAsync(cancellationToken).ConfigureAwait(false)).DomainJoined;
         ExclusionPlan plan = _planner.Plan(configuration, domainJoined, _deps.Layout);
 
+        if (!provider.SupportsExclusions)
+        {
+            return EnsureExclusionsWithoutProvider(provider, configuration, working, plan);
+        }
+
         foreach (string directory in plan.DirectoriesToCreate)
         {
             try
@@ -760,10 +864,71 @@ public sealed partial class FreezeEngine
         return plan.Skipped;
     }
 
-    private static FreezeException ProviderFailure(ProviderOpResult result) =>
-        new(result.ErrorCode ?? ErrorCodes.InternalError,
-            result.Message ?? "The provider operation failed.",
-            new Dictionary<string, object?> { ["steps"] = result.Steps.Select(s => new { step = s.Name, ok = s.Ok, detail = s.Detail }).ToArray() });
+    /// <summary>
+    /// The exclusion step for a block level provider (native) that cannot exclude anything. An exclusion only matters on a volume that is
+    /// write-protected, so entries on volumes that are not protected (the system volume, where the engine keeps its state, is never protected
+    /// by the native provider) are already persistent and need nothing. An entry on a volume the configuration protects is refused: it could not
+    /// be honoured and the data would be lost at the next restart. Registry exclusions live on the system volume and are likewise moot.
+    /// </summary>
+    private IReadOnlyList<string> EnsureExclusionsWithoutProvider(
+        IProtectionProvider provider, ProtectionConfiguration configuration, EngineState working, ExclusionPlan plan)
+    {
+        foreach (string directory in plan.DirectoriesToCreate)
+        {
+            try
+            {
+                if (!_deps.FileSystem.DirectoryExists(directory))
+                {
+                    _deps.FileSystem.CreateDirectory(directory);
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                throw new FreezeException(ErrorCodes.InternalError, $"Cannot create the directory '{directory}': {ex.Message}");
+            }
+        }
+
+        var protectedDrives = configuration.Volumes.Where(v => v.Protect).Select(v => v.Volume.ToUpperInvariant()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var onProtected = plan.Files.Where(f => protectedDrives.Contains(f.Path[..2])).ToList();
+        if (onProtected.Count > 0)
+        {
+            throw new FreezeException(ErrorCodes.InvalidRequest,
+                $"The {provider.Id} provider cannot exclude paths from protection, and these exclusions are on volumes the configuration protects: "
+                + string.Join("; ", onProtected.Select(f => f.Path))
+                + ". Anything written there is lost at the next restart. Remove the exclusions, or do not protect that volume.",
+                new Dictionary<string, object?>
+                {
+                    ["reason"] = "exclusion_on_protected_volume",
+                    ["paths"] = onProtected.Select(f => f.Path).ToArray(),
+                });
+        }
+
+        var warnings = new List<string>(plan.Skipped);
+        if (plan.Files.Count + plan.Registry.Count > 0)
+        {
+            warnings.Add($"the {provider.Id} provider has no exclusions: {plan.Files.Count} file and {plan.Registry.Count} registry exclusion(s) are on volumes that are not protected "
+                + "(or in the registry, which is on the unprotected system volume), so they persist without being excluded");
+        }
+
+        // Nothing was added to the provider, so nothing is managed by the engine.
+        working.ManagedFileExclusions = new List<string>();
+        working.ManagedRegistryExclusions = new List<string>();
+        return warnings;
+    }
+
+    private static FreezeException ProviderFailure(ProviderOpResult result)
+    {
+        var details = new Dictionary<string, object?> { ["steps"] = result.Steps.Select(s => new { step = s.Name, ok = s.Ok, detail = s.Detail }).ToArray() };
+        if (result.Details is not null)
+        {
+            foreach (var pair in result.Details)
+            {
+                details[pair.Key] = pair.Value;
+            }
+        }
+
+        return new FreezeException(result.ErrorCode ?? ErrorCodes.InternalError, result.Message ?? "The provider operation failed.", details);
+    }
 
     // ------------------------------------------------------------------------------------------------------------
     // Validation helpers

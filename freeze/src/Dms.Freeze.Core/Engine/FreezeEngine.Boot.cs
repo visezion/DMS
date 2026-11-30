@@ -71,6 +71,9 @@ public sealed partial class FreezeEngine
 
         await RunInternalMutationAsync("reconcile_boot", async working =>
         {
+            // First thing at every start: a volume filter entry without its driver would keep a volume from starting at the next boot.
+            await HealProvidersAsync(cancellationToken).ConfigureAwait(false);
+
             BootInfo boot = _deps.SystemInfo.GetBootInfo();
             newBoot = IsNewBoot(working.LastBoot, boot);
             if (newBoot)
@@ -190,7 +193,7 @@ public sealed partial class FreezeEngine
         {
             ProtectionConfiguration configuration = working.Configuration ?? await DefaultConfigurationAsync(cancellationToken).ConfigureAwait(false);
             ProviderSelection selection = await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
-            IProtectionProvider provider = selection.RequireProvider();
+            IProtectionProvider provider = ProviderForRequest(selection, wouldProtect: mode == RequestedMode.Frozen);
             await ApplyModeAsync(provider, mode, configuration, working, ensureExclusions: true, cancellationToken).ConfigureAwait(false);
             Emit("mode_applied", EventSeverity.Info, new Dictionary<string, object?> { ["mode"] = mode.ToWire(), ["why"] = why });
         }

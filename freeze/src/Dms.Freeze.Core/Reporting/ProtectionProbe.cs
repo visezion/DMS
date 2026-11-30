@@ -61,7 +61,7 @@ public sealed class ProtectionProbe
         IReadOnlyProtectionProvider[] providers =
         [
             new UwfProtectionProvider(runner, registry, platform, fileSystem, options: UwfProviderOptions.Probe),
-            new NativeProtectionProvider(registry, platform),
+            NativeProtectionProvider.CreateDefault(registry, platform, runner, fileSystem),
         ];
         return new ProtectionProbe(providers, systemInfo, registry, platform);
     }

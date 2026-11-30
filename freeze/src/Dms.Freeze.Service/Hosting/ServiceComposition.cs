@@ -128,7 +128,7 @@ internal static class ServiceComposition
             Providers =
             [
                 new UwfProtectionProvider(runner, registry, platform, fileSystem),
-                new NativeProtectionProvider(registry, platform),
+                NativeProtectionProvider.CreateDefault(registry, platform, runner, fileSystem, Path.Combine(AppContext.BaseDirectory, "driver")),
             ],
             Layout = layout,
             SecretProtector = new DpapiSecretProtector(),

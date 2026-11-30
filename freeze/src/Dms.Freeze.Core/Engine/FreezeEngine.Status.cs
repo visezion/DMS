@@ -126,7 +126,7 @@ public sealed partial class FreezeEngine
             }
             else if (capability.Id == "native")
             {
-                checks.Add(PreflightCheck.Warn("provider_native", $"{capability.Reason.ToWire()} (the native kernel driver is not part of this build)"));
+                checks.Add(PreflightCheck.Warn("provider_native", $"{capability.Reason.ToWire()}{DetailSuffix(capability)}"));
             }
             else
             {
@@ -216,13 +216,24 @@ public sealed partial class FreezeEngine
         if (provider is { Outcome: not ProbeOutcome.Failed })
         {
             var required = _planner.EngineRequired(_deps.Layout).Select(e => e.Path).ToList();
-            bool allNext = required.All(p => ProviderStateAnalysis.ContainsPath(provider.Exclusions.FilesNext, p));
-            bool allCurrent = required.All(p => ProviderStateAnalysis.ContainsPath(provider.Exclusions.FilesCurrent, p));
-            checks.Add(allNext
-                ? PreflightCheck.Pass("engine_exclusions", allCurrent ? "the engine data directories are excluded (in force now)" : "the engine data directories are excluded from the next session (not yet in force)")
-                : frozenIntent
-                    ? PreflightCheck.Fail("engine_exclusions", "the engine's own state, events, logs and secrets directories are not excluded; protection must not be enabled without them")
-                    : PreflightCheck.Warn("engine_exclusions", "the engine's data directories are not excluded yet (they are added before protection is enabled)"));
+            if (selection.Active is { SupportsExclusions: false } noExclusions)
+            {
+                var protectedNext = (state.Configuration?.Volumes ?? new List<VolumeConfig>()).Where(v => v.Protect).Select(v => v.Volume.ToUpperInvariant()).ToList();
+                var exposed = required.Where(p => protectedNext.Contains(p[..2].ToUpperInvariant())).ToList();
+                checks.Add(exposed.Count == 0
+                    ? PreflightCheck.Pass("engine_exclusions", $"the {noExclusions.Id} provider has no exclusions; the engine's data directories are not on a protected volume")
+                    : PreflightCheck.Fail("engine_exclusions", $"the engine's data directories are on a volume the {noExclusions.Id} provider protects and it cannot exclude them: " + string.Join("; ", exposed)));
+            }
+            else
+            {
+                bool allNext = required.All(p => ProviderStateAnalysis.ContainsPath(provider.Exclusions.FilesNext, p));
+                bool allCurrent = required.All(p => ProviderStateAnalysis.ContainsPath(provider.Exclusions.FilesCurrent, p));
+                checks.Add(allNext
+                    ? PreflightCheck.Pass("engine_exclusions", allCurrent ? "the engine data directories are excluded (in force now)" : "the engine data directories are excluded from the next session (not yet in force)")
+                    : frozenIntent
+                        ? PreflightCheck.Fail("engine_exclusions", "the engine's own state, events, logs and secrets directories are not excluded; protection must not be enabled without them")
+                        : PreflightCheck.Warn("engine_exclusions", "the engine's data directories are not excluded yet (they are added before protection is enabled)"));
+            }
 
             if (facts.DomainJoined == true && provider.Exclusions.PersistDomainSecretNext != true)
             {
