@@ -102,6 +102,10 @@
     </section>
 
     <section class="grid gap-5 xl:grid-cols-2">
+        @include('admin.protection.partials.native-fleet', ['nativeFleet' => $overview['native_driver']])
+    </section>
+
+    <section class="grid gap-5 xl:grid-cols-2">
         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div class="flex items-start justify-between gap-3">
                 <div>
@@ -139,7 +143,7 @@
                     <p class="text-sm text-slate-700">{{ number_format($release['installed_devices']) }} {{ \Illuminate\Support\Str::plural('device', $release['installed_devices']) }} on this version</p>
                 </div>
             @empty
-                <x-protection.empty title="No engine release is active" class="mt-4">Only engine releases exist. The native kernel driver is not shipped (see Engine &amp; Driver Releases).</x-protection.empty>
+                <x-protection.empty title="No engine release is active" class="mt-4">The native kernel driver (test-signed, lab only) ships inside engine releases; see Engine &amp; Driver Releases.</x-protection.empty>
             @endforelse
         </article>
     </section>

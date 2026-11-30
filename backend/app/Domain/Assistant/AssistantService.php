@@ -349,7 +349,7 @@ class AssistantService
             ],
             [
                 'role' => 'system',
-                'content' => 'Protection policy: Workstation Protection (reboot-to-restore) facts are in context.protection (read-only, from stored reports). Never state or imply that a device is protected, frozen or restored on restart unless context.protection.device.display_status is exactly "protected"; a requested mode, an applied policy or an old report does not prove protection. If context.protection.device is missing or its reported value is false, say its protection status is unknown. The only protection action types you may recommend are protection_refresh_status, protection_collect_diagnostics and protection_refreeze: device scope only, no arguments, and protection_refreeze only when context.protection.device.refreeze_applicable is true. Thawing, restarts or shutdowns, Wake-on-LAN, user notifications, maintenance windows, protection configuration, engine install or uninstall, the console password and recovery actions are never available to you: do not recommend them or offer to perform them.',
+                'content' => 'Protection policy: Workstation Protection (reboot-to-restore) facts are in context.protection (read-only, from stored reports). Never state or imply that a device is protected, frozen or restored on restart unless context.protection.device.display_status is exactly "protected"; a requested mode, an applied policy or an old report does not prove protection. If context.protection.device is missing or its reported value is false, say its protection status is unknown. The only protection action types you may recommend are protection_refresh_status, protection_collect_diagnostics and protection_refreeze: device scope only, no arguments, and protection_refreeze only when context.protection.device.refreeze_applicable is true. A device that uses the native driver (context.protection.device.native_driver) is protected only when display_status says so: a failed volume, an exhausted overlay, test signing off or an unreachable control device are problems to report, never proof of protection. Thawing, restarts or shutdowns, Wake-on-LAN, user notifications, maintenance windows, protection configuration, engine install or uninstall, the console password and recovery actions are never available to you: do not recommend them or offer to perform them.',
             ],
             [
                 'role' => 'system',
@@ -1184,6 +1184,7 @@ class AssistantService
                 $context['fleet'] = array_intersect_key($metrics, array_flip([
                     'total_enrolled', 'reported', 'protection_capable', 'protected', 'unprotected', 'maintenance', 'pending_restart',
                     'offline', 'unsupported', 'error', 'unknown', 'overlay_warnings', 'engine_installed',
+                    'native_devices', 'native_failed_devices',
                 ]));
                 $context['attention_devices'] = collect($this->protectionDevices->paginate(['status' => 'unprotected,error,pending_restart'], 6)->items())
                     ->map(fn (array $row): array => [
@@ -1210,6 +1211,30 @@ class AssistantService
         }
 
         return count($context) > 1 ? $context : null;
+    }
+
+    /**
+     * Compact, read-only native kernel driver facts for the model. A failed volume or an exhausted overlay is a problem to
+     * report; none of these facts proves protection.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function nativeDriverContext(mixed $native): ?array
+    {
+        if (! is_array($native) || (($native['present'] ?? false) !== true && ($native['active'] ?? false) !== true)) {
+            return null;
+        }
+
+        return [
+            'active' => (bool) ($native['active'] ?? false),
+            'driver_version' => $native['driver_version'] ?? null,
+            'test_signing' => $native['test_signing'] ?? null,
+            'control_device' => $native['control_device'] ?? null,
+            'attach_failures' => $native['attach_failures'] ?? null,
+            'failed_volumes' => array_slice((array) ($native['failed_volumes'] ?? []), 0, 8),
+            'worst_overlay_status' => $native['worst_overlay_status'] ?? null,
+            'warnings' => collect($native['warnings'] ?? [])->pluck('code')->take(6)->values()->all(),
+        ];
     }
 
     /**
@@ -1254,6 +1279,7 @@ class AssistantService
             'engine_installed' => $engine['installed'] ?? null,
             'engine_reachable' => $engine['reachable'] ?? null,
             'engine_version' => $engine['version'] ?? null,
+            'native_driver' => $this->nativeDriverContext($protection['native_driver'] ?? null),
             'overlay_status' => $overlay['status'] ?? null,
             'overlay_used_percent' => $overlayMax > 0 && is_numeric($overlay['used_mb'] ?? null) ? round(((float) $overlay['used_mb']) / $overlayMax * 100, 1) : null,
             'maintenance_phase' => $maintenance['phase'] ?? null,
@@ -1445,7 +1471,7 @@ class AssistantService
         $refresh = $action(ProtectionAiActions::REFRESH_STATUS, 'Confirm the current protection state of the device with a fresh report before anything is changed.');
         $diagnostics = $action(ProtectionAiActions::COLLECT_DIAGNOSTICS, 'Collect protection preflight checks, engine events and the engine log to find out why protection is not healthy.');
 
-        $diagnosticFirst = in_array($findingType, ['protection_overlay_critical', 'protection_overlay_exhausted', 'protection_state_not_durable', 'protection_maintenance_failures'], true)
+        $diagnosticFirst = in_array($findingType, ['protection_overlay_critical', 'protection_overlay_exhausted', 'protection_volume_failed', 'protection_state_not_durable', 'protection_maintenance_failures'], true)
             || ($device['display_status'] ?? '') === 'error';
 
         $actions = $diagnosticFirst ? [$diagnostics, $refresh] : [$refresh];

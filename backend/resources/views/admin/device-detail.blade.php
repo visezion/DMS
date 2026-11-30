@@ -228,6 +228,15 @@
                         <p class="font-medium text-slate-800">{{ \App\Support\Protection\ProtectionFormat::ago($pc['reported_at']) ?? 'never' }}</p>
                     </div>
                 </div>
+                @if(!empty($pc['native_driver']))
+                    @php $nd = $pc['native_driver']; @endphp
+                    <div class="mt-2 rounded-lg border border-slate-200 p-2 text-xs text-slate-600" data-native-driver-summary>
+                        <p><span class="font-semibold text-slate-800">Native driver</span> {{ $nd['driver_version'] ?? 'version unknown' }}@if($nd['protocol_version'] !== null) · protocol {{ $nd['protocol_version'] }}@endif @if($nd['test_signing'] === true)· test signing on (lab only)@elseif($nd['test_signing'] === false)· test signing off @endif @if($nd['control_device'])· control device {{ str_replace('_', ' ', $nd['control_device']) }}@endif @if(($nd['attach_failures'] ?? 0) > 0)· {{ $nd['attach_failures'] }} attach failure(s)@endif</p>
+                        @foreach($nd['warnings'] as $warning)
+                            <p class="mt-1 font-medium {{ $warning['severity'] === 'critical' ? 'text-rose-700' : 'text-amber-700' }}" data-native-warning="{{ $warning['code'] }}">{{ $warning['message'] }}</p>
+                        @endforeach
+                    </div>
+                @endif
             </div>
         @endif
         @if($endpointIntelligenceEnabled)

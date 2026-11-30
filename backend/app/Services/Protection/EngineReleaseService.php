@@ -231,6 +231,8 @@ class EngineReleaseService
             throw ProtectionException::conflict('release_exists', sprintf('Version %s already exists on the %s channel for %s.', $meta['version'], $meta['channel'], $meta['platform']));
         }
 
+        $driver = $this->readDriverManifest($absolute);
+
         $release = ProtectionEngineRelease::query()->create([
             'id' => (string) Str::orderedUuid(),
             'version' => $meta['version'],
@@ -240,6 +242,10 @@ class EngineReleaseService
             'artifact_path' => $relative,
             'size_bytes' => (int) $size,
             'sha256' => strtolower($hash),
+            'driver_version' => $driver['version'] ?? null,
+            'driver_protocol_version' => $driver['protocol_version'] ?? null,
+            'driver_signing' => $driver['signing'] ?? null,
+            'driver_sys_sha256' => $driver['sys_sha256'] ?? null,
             'notes' => $meta['notes'],
             'status' => ProtectionEngineRelease::STATUS_DRAFT,
             'uploaded_by' => $userId,
@@ -248,6 +254,81 @@ class EngineReleaseService
         $this->audit->log('protection.release.create', 'protection_engine_release', $release->id, null, $this->snapshot($release) + ['origin' => $origin], $userId);
 
         return $release;
+    }
+
+    /**
+     * Reads `driver/driver.json` from an engine release zip: `{ "version", "protocol_version", "signing", "sys_sha256" }`
+     * (DMS Freeze Phase 5). Anything that is not a readable zip, has no manifest or carries a malformed one yields null:
+     * the release then simply has no bundled driver. Only the small manifest is read, never the driver binary, and
+     * unknown signing values are kept as "unknown" so the UI treats them as lab-only.
+     *
+     * @return array{version:?string,protocol_version:?int,signing:string,sys_sha256:?string}|null
+     */
+    /**
+     * The manifest sits at `driver/driver.json` or, as freeze/scripts/build-release.ps1 packs it, below the release's single top
+     * folder (`dms-freeze-<version>-win-x64/driver/driver.json`). Deeper entries are ignored.
+     */
+    private function locateDriverManifest(\ZipArchive $zip): ?int
+    {
+        $index = $zip->locateName('driver/driver.json', \ZipArchive::FL_NOCASE);
+        if ($index !== false) {
+            return $index;
+        }
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = str_replace('\\', '/', (string) $zip->getNameIndex($i));
+            if (preg_match('#^[^/]+/driver/driver\.json$#i', $name) === 1) {
+                return $i;
+            }
+        }
+
+        return null;
+    }
+
+    public function readDriverManifest(string $absolutePath): ?array
+    {
+        if (! class_exists(\ZipArchive::class)) {
+            return null;
+        }
+
+        $zip = new \ZipArchive();
+        if ($zip->open($absolutePath) !== true) {
+            return null;
+        }
+
+        try {
+            $index = $this->locateDriverManifest($zip);
+            if ($index === null) {
+                return null;
+            }
+            $stat = $zip->statIndex($index);
+            if ($stat === false || ($stat['size'] ?? 0) <= 0 || $stat['size'] > 16384) {
+                return null;
+            }
+            $json = $zip->getFromIndex($index, 16384);
+        } finally {
+            $zip->close();
+        }
+
+        $data = is_string($json) ? json_decode(preg_replace('/^\xEF\xBB\xBF/', '', $json), true) : null;
+        if (! is_array($data) || array_is_list($data)) {
+            return null;
+        }
+
+        $version = isset($data['version']) && is_string($data['version']) && trim($data['version']) !== '' ? mb_substr(trim($data['version']), 0, 64) : null;
+        $protocol = isset($data['protocol_version']) && is_int($data['protocol_version']) && $data['protocol_version'] >= 0 && $data['protocol_version'] < 65536 ? $data['protocol_version'] : null;
+        $signing = isset($data['signing']) && is_string($data['signing']) ? strtolower(trim($data['signing'])) : '';
+        $sha = isset($data['sys_sha256']) && is_string($data['sys_sha256']) && preg_match('/^[0-9a-fA-F]{64}$/', $data['sys_sha256']) === 1 ? strtolower($data['sys_sha256']) : null;
+        if ($version === null) {
+            return null;
+        }
+
+        return [
+            'version' => $version,
+            'protocol_version' => $protocol,
+            'signing' => in_array($signing, ['test', 'production'], true) ? $signing : 'unknown',
+            'sys_sha256' => $sha,
+        ];
     }
 
     /**
@@ -326,6 +407,7 @@ class EngineReleaseService
             'sha256' => $release->sha256,
             'size_bytes' => $release->size_bytes,
             'file_name' => $release->file_name,
+            'driver_version' => $release->driver_version,
         ];
     }
 }

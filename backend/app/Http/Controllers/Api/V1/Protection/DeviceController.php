@@ -78,6 +78,7 @@ class DeviceController extends ProtectionApiController
             'protected_current' => ['nullable', 'boolean'],
             'protected_next' => ['nullable', 'boolean'],
             'overlay_status' => ['nullable', 'string', 'in:'.implode(',', ProtectionStatus::OVERLAY_STATUSES)],
+            'driver_state' => ['nullable', 'string', 'in:'.implode(',', ProtectionStatus::DRIVER_STATES)],
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', 'string'],
             'group_id' => ['nullable', 'uuid'],

@@ -121,7 +121,7 @@ class ProtectionReportNormalizer
                         'id' => strtolower($id),
                         'available' => $this->bool($provider['available'] ?? null),
                         'reason' => $this->string($provider['reason'] ?? null, 64),
-                        'details' => $this->object($provider['details'] ?? null),
+                        'details' => $this->providerDetails(strtolower($id), $this->object($provider['details'] ?? null)),
                     ];
                 }
                 $fields['providers'] = $providers;
@@ -219,7 +219,7 @@ class ProtectionReportNormalizer
                         'filesystem' => $this->string($volume['filesystem'] ?? null, 32),
                         'size_bytes' => $this->int($volume['size_bytes'] ?? null),
                         'free_bytes' => $this->int($volume['free_bytes'] ?? null),
-                    ];
+                    ] + $this->driverVolumeFields($volume);
                 }
                 $fields['volumes'] = $volumes;
             }
@@ -392,6 +392,91 @@ class ProtectionReportNormalizer
         }
 
         return [$events, $problems];
+    }
+
+    /**
+     * Optional native-driver facts of one volume entry (Phase 5). Only keys the engine actually sent are kept, so
+     * UWF reports are stored exactly as before. Unknown enum values degrade to null/"unknown", never to a
+     * protected-looking value.
+     *
+     * @param  array<string,mixed>  $volume
+     * @return array<string,mixed>
+     */
+    private function driverVolumeFields(array $volume): array
+    {
+        $out = [];
+
+        if (array_key_exists('instance_id', $volume)) {
+            $out['instance_id'] = $this->string($volume['instance_id'], 128);
+        }
+        if (array_key_exists('driver_state', $volume)) {
+            $state = $this->string($volume['driver_state'], 32);
+            $state = $state !== null ? strtolower($state) : null;
+            $out['driver_state'] = $state !== null && in_array($state, ProtectionStatus::DRIVER_STATES, true) ? $state : null;
+        }
+        foreach (['overlay_max_mb', 'overlay_used_mb'] as $key) {
+            if (array_key_exists($key, $volume)) {
+                $number = $this->float($volume[$key]);
+                $out[$key] = $number !== null && $number >= 0 ? $number : null;
+            }
+        }
+        if (array_key_exists('overlay_status', $volume)) {
+            $status = $this->string($volume['overlay_status'], 16);
+            $status = $status !== null ? strtolower($status) : null;
+            $out['overlay_status'] = $status !== null && in_array($status, ProtectionStatus::OVERLAY_STATUSES, true) ? $status : ($status === null ? null : 'unknown');
+        }
+        foreach (['writes_redirected', 'writes_failed', 'reads_served'] as $key) {
+            if (array_key_exists($key, $volume)) {
+                $count = $this->int($volume[$key]);
+                $out[$key] = $count !== null && $count >= 0 ? $count : null;
+            }
+        }
+        if (array_key_exists('last_error', $volume)) {
+            $out['last_error'] = $this->string($volume['last_error'], 64);
+        }
+
+        return $out;
+    }
+
+    /**
+     * The native provider's `details` get typed, bounded fields (Phase 5) on top of the generic redacted object, so
+     * the pages and API can rely on the types. Other providers' details are returned unchanged.
+     *
+     * @param  array<string,mixed>|null  $details
+     * @return array<string,mixed>|null
+     */
+    private function providerDetails(string $providerId, ?array $details): ?array
+    {
+        if ($providerId !== 'native' || $details === null) {
+            return $details;
+        }
+
+        foreach (['implemented', 'driver_service_present', 'driver_package_bundled', 'test_signing', 'system_volume_supported'] as $key) {
+            if (array_key_exists($key, $details)) {
+                $details[$key] = $this->bool($details[$key]);
+            }
+        }
+        foreach (['protocol_version', 'attached_volumes', 'attach_failures'] as $key) {
+            if (array_key_exists($key, $details)) {
+                $number = $this->int($details[$key]);
+                $details[$key] = $number !== null && $number >= 0 ? $number : null;
+            }
+        }
+        if (array_key_exists('driver_version', $details)) {
+            $details['driver_version'] = $this->string($details['driver_version'], 64);
+        }
+        if (array_key_exists('control_device', $details)) {
+            $control = $this->string($details['control_device'], 32);
+            $control = $control !== null ? strtolower($control) : null;
+            $details['control_device'] = $control !== null && in_array($control, ProtectionStatus::CONTROL_DEVICE_STATES, true) ? $control : ($control === null ? null : 'error');
+        }
+        foreach (['capabilities', 'overlay_types'] as $key) {
+            if (array_key_exists($key, $details)) {
+                $details[$key] = $this->stringList($details[$key], 16, 64);
+            }
+        }
+
+        return $details;
     }
 
     /**

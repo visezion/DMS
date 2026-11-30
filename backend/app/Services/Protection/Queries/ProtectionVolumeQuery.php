@@ -46,10 +46,25 @@ class ProtectionVolumeQuery
                         ? round($volume['free_bytes'] / $volume['size_bytes'] * 100, 1) : null,
                     'convergence_pending' => ($volume['protected_current'] ?? null) !== ($volume['protected_next'] ?? null)
                         && isset($volume['protected_current'], $volume['protected_next']),
-                    'overlay_status' => $row['state']->overlay_status,
+                    // Native driver volumes report their own overlay (one budget split across volumes).
+                    'overlay_status' => $volume['overlay_status'] ?? $row['state']->overlay_status,
+                    'provider' => $row['state']->active_provider,
+                    'instance_id' => $volume['instance_id'] ?? null,
+                    'driver_state' => $volume['driver_state'] ?? null,
+                    'overlay_used_mb' => $volume['overlay_used_mb'] ?? null,
+                    'overlay_max_mb' => $volume['overlay_max_mb'] ?? null,
+                    'overlay_used_percent' => isset($volume['overlay_used_mb'], $volume['overlay_max_mb']) && $volume['overlay_max_mb'] > 0
+                        ? round($volume['overlay_used_mb'] / $volume['overlay_max_mb'] * 100, 1) : null,
+                    'writes_redirected' => $volume['writes_redirected'] ?? null,
+                    'writes_failed' => $volume['writes_failed'] ?? null,
+                    'reads_served' => $volume['reads_served'] ?? null,
+                    'last_error' => $volume['last_error'] ?? null,
                     'reported_at' => ProtectionTime::iso($row['state']->reported_at),
                 ];
 
+                if (! empty($filters['driver_state']) && $entry['driver_state'] !== $filters['driver_state']) {
+                    continue;
+                }
                 if (! empty($filters['volume']) && strtoupper((string) $entry['volume']) !== strtoupper((string) $filters['volume'])) {
                     continue;
                 }
@@ -109,6 +124,44 @@ class ProtectionVolumeQuery
         usort($rows, fn (array $a, array $b) => [$a['hostname'], $a['label']] <=> [$b['hostname'], $b['label']]);
 
         return $this->paginate($rows, $perPage, $page);
+    }
+
+    /**
+     * Drive letters the fleet reports, secondary volumes only (never C:), with how many devices report each. Feeds the
+     * volume picker of the native driver, which never protects the system volume.
+     *
+     * @param  array<string,mixed>  $filters
+     * @return array<string,int>
+     */
+    public function secondaryVolumeLetters(array $filters = []): array
+    {
+        $letters = [];
+        foreach ($this->stateRows($filters) as $row) {
+            foreach ((array) $row['state']->volumes as $volume) {
+                $letter = is_array($volume) && is_string($volume['volume'] ?? null) ? strtoupper($volume['volume']) : '';
+                if (preg_match('/^[A-Z]:$/', $letter) === 1 && $letter !== 'C:') {
+                    $letters[$letter] = ($letters[$letter] ?? 0) + 1;
+                }
+            }
+        }
+        ksort($letters);
+
+        return $letters;
+    }
+
+    /**
+     * Volumes the native driver reports as protection_failed (shown as a header metric on Volume Management).
+     */
+    public function driverFailedCount(): int
+    {
+        $count = 0;
+        foreach ($this->stateRows([]) as $row) {
+            foreach ((array) $row['state']->volumes as $volume) {
+                $count += is_array($volume) && ($volume['driver_state'] ?? null) === 'protection_failed' ? 1 : 0;
+            }
+        }
+
+        return $count;
     }
 
     /**

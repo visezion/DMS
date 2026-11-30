@@ -225,10 +225,10 @@ final class ProtectionFormat
         return [
             'engine_unavailable' => 'The engine service did not answer on the device.',
             'unsupported_api_version' => 'The engine speaks a different API version than the agent.',
-            'provider_unavailable' => 'No usable protection provider, or the build does not support what was asked (for example persistent spaces).',
+            'provider_unavailable' => 'No usable protection provider, or the provider does not support what was asked (for example persistent spaces, or commit/servicing with the native driver).',
             'edition_unsupported' => 'This Windows edition cannot be protected by the available provider.',
             'not_elevated' => 'The agent is not running with the rights this operation needs.',
-            'invalid_request' => 'The engine refused the request (for example a mode that this build does not support).',
+            'invalid_request' => 'The engine refused the request (for example a mode, a volume or an overlay type that this provider does not support).',
             'exclusion_denied' => 'An exclusion is on the engine deny-list.',
             'state_conflict' => 'The device state does not allow this operation right now (for example a volume is protected in the current session).',
             'maintenance_active' => 'A maintenance session is already running on the device.',
@@ -258,6 +258,18 @@ final class ProtectionFormat
             'public_base_url_unreachable' => 'The download link would point at localhost; set the artifact base URL in Protection Settings.',
             'local_password_not_configured' => 'No console password is stored on the server yet.',
         ][$code] ?? null;
+    }
+
+    /**
+     * Plain-language text for the `details.reason` an engine attaches to an invalid_request / provider_unavailable refusal.
+     */
+    public static function reasonHint(?string $reason): ?string
+    {
+        return [
+            'system_volume_not_supported' => 'The native driver protects secondary volumes only, never the system volume (C:).',
+            'paging_or_dump_on_volume' => 'The volume holds the paging file or a crash dump file, so the driver refuses to protect it. Move them to an unprotected volume.',
+            'overlay_type_not_supported' => 'The native driver supports a RAM overlay only; disk overlays need the UWF provider.',
+        ][(string) $reason] ?? null;
     }
 
     /**

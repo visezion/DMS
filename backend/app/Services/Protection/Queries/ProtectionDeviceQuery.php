@@ -70,7 +70,7 @@ class ProtectionDeviceQuery
                 'dps.engine_installed', 'dps.engine_reachable', 'dps.engine_version', 'dps.active_provider',
                 'dps.protection_capable', 'dps.requested_mode', 'dps.effective_state', 'dps.display_status',
                 'dps.restart_required', 'dps.thaw_restarts_remaining', 'dps.overlay_status', 'dps.overlay_used_mb',
-                'dps.overlay_max_mb', 'dps.maintenance_phase', 'dps.recovery_key_id', 'dps.reported_at', 'dps.collected_at',
+                'dps.overlay_max_mb', 'dps.maintenance_phase', 'dps.recovery_key_id', 'dps.providers', 'dps.volumes', 'dps.desired_config', 'dps.reported_at', 'dps.collected_at',
             ])
             ->selectRaw($expression.' as effective_display_status', [$cutoff]);
 

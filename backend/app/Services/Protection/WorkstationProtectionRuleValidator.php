@@ -24,6 +24,11 @@ class WorkstationProtectionRuleValidator
         'persistent_spaces', 'disable_fast_startup', 'initial_mode',
     ];
 
+    /** Native kernel driver (Phase 5) limits: secondary volumes only, RAM overlay only, one shared overlay budget. */
+    public const NATIVE_MAX_VOLUMES = 16;
+    public const NATIVE_VOLUME_OVERLAY_MIN_MB = 16;
+    public const NATIVE_VOLUME_OVERLAY_MAX_MB = 16384;
+
     private const MAX_EXCLUSIONS = 500;
     private const OVERLAY_MIN_MB = 128;
     private const OVERLAY_MAX_MB = 1048576;
@@ -117,7 +122,63 @@ class WorkstationProtectionRuleValidator
             }
         }
 
+        if (($normalized['provider'] ?? null) === 'native') {
+            $this->nativeRules($config, $normalized, $errors);
+        }
+
         return ['valid' => $errors === [], 'errors' => $errors, 'config' => $errors === [] ? $normalized : []];
+    }
+
+    /**
+     * Extra rules when the provider is `native` (the Phase 5 kernel driver). The engine refuses the same things with
+     * `invalid_request` / `provider_unavailable`; refusing them here keeps the operator from queueing a job that can
+     * only fail. Runs on the already type-checked values, so it adds errors only for well-formed input.
+     *
+     * @param  array<string,mixed>  $config
+     * @param  array<string,mixed>  $normalized
+     * @param  list<array{path:string,code:string,message:string}>  $errors
+     */
+    private function nativeRules(array $config, array $normalized, array &$errors): void
+    {
+        $protected = 0;
+        if (! array_key_exists('volumes', $config)) {
+            $errors[] = $this->error('volumes', 'volumes_required', 'The native driver needs an explicit list of secondary volumes (for example D:); it never protects the system volume.');
+        } elseif (isset($normalized['volumes'])) {
+            if (count($normalized['volumes']) > self::NATIVE_MAX_VOLUMES) {
+                $errors[] = $this->error('volumes', 'too_many', sprintf('The native driver protects at most %d volumes.', self::NATIVE_MAX_VOLUMES));
+            }
+            foreach ($normalized['volumes'] as $index => $volume) {
+                if ($volume['protect']) {
+                    $protected++;
+                }
+                if ($volume['volume'] === 'C:' && $volume['protect']) {
+                    $errors[] = $this->error("volumes.$index.volume", 'system_volume_not_supported', 'The native driver cannot protect the system volume C:. Pick a secondary volume (D:, E:, ...), or use the UWF provider for C:.');
+                }
+            }
+        }
+
+        $overlay = $normalized['overlay'] ?? null;
+        if (is_array($overlay) && ($overlay['type'] ?? 'ram') !== 'ram') {
+            $errors[] = $this->error('overlay.type', 'overlay_type_not_supported', 'The native driver supports only a RAM overlay (overlay.type "ram"). Disk overlays need the UWF provider.');
+        }
+        if (is_array($overlay) && isset($overlay['max_size_mb']) && $protected > 0) {
+            $each = intdiv((int) $overlay['max_size_mb'], $protected);
+            if ($each < self::NATIVE_VOLUME_OVERLAY_MIN_MB || $each > self::NATIVE_VOLUME_OVERLAY_MAX_MB) {
+                $errors[] = $this->error('overlay.max_size_mb', 'out_of_range', sprintf(
+                    'The overlay budget is split evenly across %d protected volume(s): each gets %d MiB, but the driver needs %d to %d MiB per volume.',
+                    $protected,
+                    $each,
+                    self::NATIVE_VOLUME_OVERLAY_MIN_MB,
+                    self::NATIVE_VOLUME_OVERLAY_MAX_MB
+                ));
+            }
+        }
+
+        foreach (['file_exclusions' => 'File exclusions', 'registry_exclusions' => 'Registry exclusions', 'exclusion_presets' => 'Exclusion presets', 'persistent_spaces' => 'Persistent spaces'] as $key => $label) {
+            if (! empty($config[$key])) {
+                $errors[] = $this->error($key, 'not_supported_by_provider', $label.' are not supported by the native driver (no file or registry exclusions, no persistent spaces). Remove them or use the UWF provider.');
+            }
+        }
     }
 
     /**

@@ -16,7 +16,7 @@
     $why = match ($status) {
         'offline' => 'The device has not checked in within the offline threshold, so the server makes no claim about its protection. The values below are what its last report said.',
         'unknown' => $reported ? 'The engine report does not allow a conclusion about the current session.' : 'No protection report has ever been received from this device. Install the engine, or wait for the agent to report.',
-        'unsupported' => 'No provider can protect this device (for example an edition the Windows Unified Write Filter does not support, and no native driver).',
+        'unsupported' => 'No provider can protect this device (for example an edition the Windows Unified Write Filter does not support, and no native driver that can load there).',
         'error' => 'The engine or provider reported a failure, or a critical error. See the errors below.',
         'maintenance' => 'A maintenance session is running and the engine confirms the current session is thawed.',
         'pending_restart' => 'The current session differs from what is configured for the next one. A restart is needed to apply the change.',
@@ -79,6 +79,10 @@
             <x-protection.empty title="No protection report yet" class="mt-5">The agent has not sent a protection report. The status stays Unknown until it does.</x-protection.empty>
         @endif
     </section>
+
+    @if ($reported && ! empty($p['native_driver']) && ($p['native_driver']['present'] || $p['native_driver']['active']))
+        @include('admin.protection.partials.native-driver', ['native' => $p['native_driver']])
+    @endif
 
     @if (! empty($ops))
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -375,6 +379,7 @@
                                 <td>
                                     <x-protection.badge :tone="ProtectionFormat::commandTone($command['status'])">{{ ProtectionFormat::commandStatusLabel($command['status']) }}</x-protection.badge>
                                     @if ($command['error_code'])<p class="mt-1 text-[11px] text-slate-600"><span class="pr-mono">{{ $command['error_code'] }}</span> {{ ProtectionFormat::errorHint($command['error_code']) }}</p>@endif
+                                    @if (data_get($command['result_summary'], 'reason'))<p class="text-[11px] text-slate-600"><span class="pr-mono">{{ data_get($command['result_summary'], 'reason') }}</span> {{ ProtectionFormat::reasonHint(data_get($command['result_summary'], 'reason')) }}</p>@endif
                                     @if ($message)<p class="text-[11px] text-slate-500">{{ $message }}</p>@endif
                                     @if ($command['finished_at'])<p class="text-[11px] text-slate-400">finished {{ ProtectionFormat::dateTime($command['finished_at']) }}</p>@endif
                                 </td>

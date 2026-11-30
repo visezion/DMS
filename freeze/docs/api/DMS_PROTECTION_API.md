@@ -195,14 +195,14 @@ jobs carry the same object under `result.protection` (taken after the operation)
 | `source` | string | `engine` or `agent_probe` |
 | `engine` | object | `installed`, `reachable`, `version`, `api_version`, `install_id`, `operating_mode` |
 | `active_provider` | string\|null | `uwf`, `native`, or null |
-| `providers[]` | list | `{id, available, reason, details}` (`reason` per contract 2) |
+| `providers[]` | list | `{id, available, reason, details}` (`reason` per contract 2). The `native` entry's `details` are typed, see 3.2.1 |
 | `requested_mode` | string\|null | `frozen`, `thawed`, `thawed_locked`, `thawed_restarts`, `maintenance`, `audit_only`, `emergency_recovery` |
 | `effective_state` | string | `protected`, `unprotected`, `partial`, `maintenance`, `error`, `unsupported`, `unknown` |
 | `restart_required` | bool | drives `pending_restart` |
 | `pending` | object\|null | `{mode, reason}` |
 | `thaw_restarts_remaining` | int\|null | |
 | `maintenance` | object\|null | `{id, phase, started_at, deadline_at, tasks_total, tasks_completed, last_error}` |
-| `volumes[]` | list | `{volume, protected_current, protected_next, filesystem, size_bytes, free_bytes}` |
+| `volumes[]` | list | `{volume, protected_current, protected_next, filesystem, size_bytes, free_bytes}` plus, from the native driver, the optional keys of 3.2.1 |
 | `overlay` | object | `{type, max_size_mb, used_mb, available_mb, warning_threshold_mb, critical_threshold_mb, status}` |
 | `exclusions` | object | `{files[], registry[]}` |
 | `persistent_spaces[]` | list | `{id, label, drive_letter, size_mb, hidden, status}` |
@@ -211,6 +211,39 @@ jobs carry the same object under `result.protection` (taken after the operation)
 | `events[]` | list | `{id, type, severity, occurred_at, details}` |
 | `errors[]` | list | `{code, message, severity}`; a `critical` error makes the status `error` |
 | `state_revision` | int | monotonic per engine installation |
+
+#### 3.2.1 Native kernel driver fields (Phase 5, all optional and additive)
+
+A report from a device that uses, or could use, the native driver may carry more keys. Missing keys stay missing in what
+is stored (a UWF report is stored exactly as before); unknown keys are ignored; values of the wrong type or outside the
+vocabulary degrade to `null` (or `unknown` for `overlay_status`, `error` for `control_device`), never to a "good" value.
+
+`volumes[]` entries:
+
+| Key | Type | Notes |
+|---|---|---|
+| `instance_id` | string | the driver's volume instance (<= 128 chars) |
+| `driver_state` | string | `pass_through`, `protected`, `protection_failed`, `not_attached`; anything else is stored as `null` |
+| `overlay_max_mb`, `overlay_used_mb` | number >= 0 | per-volume share of the overlay budget and its use |
+| `overlay_status` | string | `normal`, `warning`, `critical`, `exhausted`, `unknown` |
+| `writes_redirected`, `writes_failed`, `reads_served` | int >= 0 | driver counters |
+| `last_error` | string\|null | for example `"0xC000009A"` (<= 64 chars) |
+
+`providers[]` entry `native`, `details`: `implemented`, `driver_service_present`, `driver_package_bundled`, `test_signing`,
+`system_volume_supported` (bool\|null); `driver_version` (string\|null, for example `0.2.0-phase5`); `protocol_version`,
+`attached_volumes`, `attach_failures` (int >= 0 \| null); `capabilities`, `overlay_types` (string lists, <= 16 items);
+`control_device` (`open`, `absent`, `access_denied`, `error`). Other keys are kept as a redacted free-form object.
+`overlay` for native is `{type: "ram", max_size_mb, used_mb, status}`.
+
+The display status is unchanged: it comes from `effective_state` only (section 7). A volume in `driver_state = protected`
+never makes a device `protected` on its own, and `protection_failed` never changes the status by itself; the pages and risk
+signals show it as a problem instead. When a report newly shows a volume in `protection_failed`, the server records one
+critical server event `driver_volume_failed` (`details.volumes`).
+
+Engine refusals of a native request reach the server as a job result with `error_code` `invalid_request` and
+`details.reason` one of `system_volume_not_supported`, `paging_or_dump_on_volume`, `overlay_type_not_supported`; unsupported
+operations (commit, servicing mode, exclusions, persistent spaces) are `provider_unavailable`. The command's
+`result_summary.reason` carries the machine-readable reason (`[a-z0-9_]{1,64}` only) next to `error_code`.
 
 ### 3.3 The acknowledgement
 
@@ -232,7 +265,7 @@ Check-in also never hands out a job whose `jobs.expires_at` has passed. While th
 
 Besides the engine's own events (`source: "engine"`), the server records `source: "server"` events:
 `first_report`, `protection_report_invalid`, `effective_state_changed`, `display_status_changed`,
-`restart_required_changed`, `overlay_status_changed`, `maintenance_phase_changed`, `engine_installed`,
+`restart_required_changed`, `overlay_status_changed`, `driver_volume_failed`, `maintenance_phase_changed`, `engine_installed`,
 `engine_removed`, `engine_version_changed`, `recovery_key_received`, `recovery_key_rotated`, `recovery_key_refused`,
 `recovery_key_forgotten`, `command_finished`,
 `maintenance_dispatched`, `maintenance_finished`, `maintenance_window_missed`, `maintenance_blocked`,
@@ -414,10 +447,12 @@ Fleet metrics for the Protection Overview page.
 {
   "metrics": { "total_enrolled": 120, "protection_capable": 112, "protected": 98, "unprotected": 3, "maintenance": 2,
     "offline": 9, "unsupported": 5, "pending_restart": 1, "error": 2, "unknown": 0, "overlay_warnings": 4,
-    "engine_installed": 110, "reported": 115,
+    "engine_installed": 110, "reported": 115, "native_devices": 4, "native_failed_devices": 1,
     "by_status": { "protected": 98, "unprotected": 3, "maintenance": 2, "pending_restart": 1, "offline": 9, "unsupported": 5, "error": 2, "unknown": 0 } },
   "engine_versions": { "versions": [ { "version": "0.2.0", "count": 90 } ], "not_installed": 2, "never_reported": 5,
     "active_release": { "id": "uuid", "version": "0.2.0", "channel": "stable" }, "outdated": 20 },
+  "native_driver": { "native_devices": 4, "native_protected": 3, "uwf_devices": 106, "uwf_protected": 95, "failed_devices": 1,
+    "test_signing_off_devices": 0, "overlay_problem_devices": 0, "driver_versions": [ { "version": "0.2.0-phase5", "count": 4 } ] },
   "upcoming_schedules": [ { "id": "uuid", "name": "Friday evening refresh", "target": { "type": "group", "id": "uuid", "name": "Lab 1" },
     "next_run_at": "2026-11-27T17:00:00Z", "timezone": "Europe/Nicosia", "local_start_time": "19:00", "duration_minutes": 180, "task_count": 2 } ],
   "recent_events": [ { "id": "uuid", "device_id": "uuid", "hostname": "LAB-PC-001", "type": "mode_changed", "severity": "info",
@@ -425,14 +460,18 @@ Fleet metrics for the Protection Overview page.
   "generated_at": "2026-11-27T09:05:25Z"
 }
 ```
-Every enrolled device is counted in exactly one status (offline computed at query time).
+Every enrolled device is counted in exactly one status (offline computed at query time). `native_driver` splits the
+devices by active provider (`native_protected` and `uwf_protected` use the effective display status, so an offline device
+never counts), lists the driver versions devices report (newest first) and counts the devices with a volume in
+`protection_failed` (`failed_devices`), with test signing off while the driver is required (`test_signing_off_devices`) and with a
+critical or exhausted overlay on the native provider (`overlay_problem_devices`).
 
 #### `GET /reports/summary` - P: `protection.view`
 Query: `from`, `to` (dates; default last 30 days, inclusive). Response keys: `range{from,to}`,
 `status_distribution` (counts per display status), `maintenance_outcomes{by_status,total,success_rate_percent}`,
 `command_outcomes{by_action{action:{status:count}},total,success_rate_percent,top_errors[{error_code,count}]}`,
 `event_trend[{date,info,warning,critical}]`, `top_overlay_usage[{device_id,hostname,used_mb,max_mb,used_percent,status}]` (top 10),
-`devices_needing_attention{error,pending_restart,overlay_critical_or_exhausted,not_reporting_24h,critical_events_24h}`.
+`devices_needing_attention{error,pending_restart,overlay_critical_or_exhausted,not_reporting_24h,critical_events_24h}`, `native_driver` (the same object as in `GET /overview`).
 
 ### 5.2 Devices, groups, volumes, persistent storage
 
@@ -479,10 +518,12 @@ Same filters, sorting and rows as `GET /devices` (without `meta.status_counts`).
 
 #### `GET /volumes` - P: `protection.view`
 Volumes flattened across devices that reported any. Query: `volume` (`C:`), `protected_current`, `protected_next`,
-`overlay_status`, `search` (hostname), `status` (display status or comma list; unknown values ignored),
+`overlay_status`, `driver_state` (`pass_through|protected|protection_failed|not_attached`), `search` (hostname), `status` (display status or comma list; unknown values ignored),
 `group_id`, `page`, `per_page` (default 50). Row: `{device_id, hostname, display_status, volume, protected_current,
-protected_next, filesystem, size_bytes, free_bytes, free_percent, convergence_pending, overlay_status, reported_at}`
-(`convergence_pending` = current and next session differ).
+protected_next, filesystem, size_bytes, free_bytes, free_percent, convergence_pending, overlay_status, provider, instance_id, driver_state,
+overlay_used_mb, overlay_max_mb, overlay_used_percent, writes_redirected, writes_failed, reads_served, last_error, reported_at}`
+(`convergence_pending` = current and next session differ; the driver keys are `null` for a volume without driver data, and
+`overlay_status` is the volume's own status when the driver reported one, else the device's).
 
 #### `GET /volumes/totals` - P: `protection.view`
 `{"volumes": 130, "protected_current": 120, "unprotected_current": 10, "convergence_pending": 3, "devices": 118}`.
@@ -549,7 +590,14 @@ than two levels, all of `HKLM\SYSTEM`, `SAM`, `SECURITY` and `BCD00000000`, and 
 (`Run`, `RunOnce`, `RunServices`, `Winlogon`, `Image File Execution Options`, `Session Manager`));
 `exclusion_presets[]` from `dms_agent_state`, `domain_trust`, `defender_definitions`; `persistent_spaces[]`
 (max 64: `{id?, label (1-64 chars), drive_letter? (not C:, unique), size_mb?, hidden?}`); `disable_fast_startup`
-bool; `initial_mode` `frozen|thawed|thawed_locked|audit_only`. The rule only configures; it never forces a
+bool; `initial_mode` `frozen|thawed|thawed_locked|audit_only`. With `provider: "native"` (Phase 5 kernel driver) the following rules apply on top, with
+these error codes: `volumes_required` (an explicit `volumes` list is needed; the driver never guesses C:),
+`system_volume_not_supported` (`C:` with `protect: true`; listing `C:` with `protect: false` is accepted), `too_many` (more than 16
+volumes), `overlay_type_not_supported` (`overlay.type` other than `ram`), `out_of_range` (`overlay.max_size_mb` divided evenly
+across the protected volumes must give 16 to 16384 MiB each; the driver also caps the budget at a quarter of the RAM, which only
+the device can check), and `not_supported_by_provider` (any non-empty `file_exclusions`, `registry_exclusions`,
+`exclusion_presets` or `persistent_spaces`; empty lists are accepted). Drive letters must match `^[A-Za-z]:$`. `auto` and `uwf`
+configurations are validated exactly as before. The rule only configures; it never forces a
 mode change on an initialised engine. The server-side deny-list is a defence-in-depth mirror of the engine's
 `exclusion_denied` rules (contract section 3 incl. amendment C-3: the hive files under `\Windows\System32\config`
 are covered by the `\Windows` tree rule); the engine still performs its own check. Like Windows and the engine, the
@@ -755,12 +803,21 @@ Object: `{id, name, starts_at, ends_at, target{type,id,name}, reason, enabled, c
 
 ### 5.7 Engine releases
 
-Release object: `{id, version, channel, platform, file_name, size_bytes, sha256, notes, status, uploaded_by, activated_at, created_at}`;
-`status` is `draft` -> `active` -> `retired`.
+Release object: `{id, version, channel, platform, file_name, size_bytes, sha256, driver, notes, status, uploaded_by, activated_at, created_at}`;
+`status` is `draft` -> `active` -> `retired`. `driver` is `null`, or the kernel driver bundled in the package:
+`{version, protocol_version, signing, sys_sha256, test_signed}`. When a package is registered (upload or `artifact_path`)
+and is a zip containing `driver/driver.json` (`{"version": "0.2.0-phase5", "protocol_version": 2, "signing": "test",
+"sys_sha256": "<64 hex>"}`, <= 16 KiB), the server reads that manifest (never the driver binary) and stores it on the release
+(columns `driver_version`, `driver_protocol_version`, `driver_signing`, `driver_sys_sha256`). A missing, unreadable or malformed manifest (no
+`version`, not a JSON object, not a zip) means no bundled driver, and the registration still succeeds. `signing` is `test`,
+`production` or `unknown` (any other value); `test_signed` is true for everything except `production`, and the pages show a
+"test-signed: lab only" badge for it. A driver is never registered or deployed on its own: it travels inside the engine
+package and `engine_install` is unchanged.
 
 - `GET /releases` (P: `protection.view`): query `status`, `channel` (`stable|beta|canary`), `platform`
-  (`windows-x64|windows-arm64`); newest first. List rows carry one extra key, `installed_devices` (how many
-  devices currently report that engine version).
+  (`windows-x64|windows-arm64`); newest first. List rows carry two extra keys, `installed_devices` (how many
+  devices currently report that engine version) and `installed_driver_devices` (how many report the bundled driver's version as
+  `providers[native].details.driver_version`; 0 without a driver).
 - `POST /releases` (P: `protection.releases`) -> `201`, a `draft` release. Either `multipart/form-data` with
   `artifact` (file, max 300 MiB) or a body with `artifact_path` - a file that already sits below
   `storage/app/protection-engine-releases/` (no traversal; other storage areas are refused). Plus `version`
@@ -985,7 +1042,7 @@ still blocks the run.
 | `protection_events` | Engine and server events; unique `(device_id, engine_event_id)` makes ingestion idempotent |
 | `protection_commands` | One row per (command, device): action, job type, params, reason, origin, requester, idempotency key + request hash (unique per device), status, expiry, approval, job/job-run ids, timestamps, result status, error code, result summary, target scope |
 | `maintenance_schedules`, `maintenance_executions`, `protection_blackout_periods` | Section 5.6 / 8 |
-| `protection_engine_releases` | Release metadata and storage path |
+| `protection_engine_releases` | Release metadata and storage path, and the bundled driver's `driver_version`, `driver_protocol_version`, `driver_signing`, `driver_sys_sha256` (nullable, migration `2026_11_30_100000`) |
 | `protection_recovery_operations` | Recovery audit rows (challenge hash + last 3 digits only) |
 
 Protection settings reuse `control_plane_settings` (`protection.*` keys), approvals reuse `approval_requests`,
@@ -1034,6 +1091,19 @@ The contract is implemented as written. These are the additions and interpretati
     an administrator accepts a new key from a device that does not sign. `SECURITY_MODEL.md` SR-03 asked for
     first-write-wins per `install_id`; that rule was not used because the engine makes a new key under the same install id
     when it cannot unprotect its stored one (`recovery_secret_regenerated`).
+13. **Native kernel driver (Phase 5, 2026-11-30).** The additive report fields of section 3.2.1, the native validation of
+    section 5.4, `driver/driver.json` on releases (section 5.7), the `driver_volume_failed` server event and the `native_driver`
+    blocks of `GET /overview`, `GET /reports/summary`, `GET /devices` (`native_driver` per row: `active`, `driver_version`,
+    `protocol_version`, `test_signing`, `control_device`, `attach_failures`, `attached_volumes`, `failed_volumes`,
+    `worst_overlay_status`, `warnings[]`) and `GET /devices/{id}` (`protection.native_driver`, the same plus `volumes[]`,
+    `capabilities`, `overlay_types`, `required`, `present`). The server judges the driver by these rules and shows them as
+    warnings (codes `protection_failed`, `overlay_exhausted`, `overlay_critical`, `test_signing_off` - only when the native
+    driver is the active or the requested provider -, `control_device_absent|access_denied|error`, `driver_missing`,
+    `attach_failures`); none of them changes a display status. A risk factor `protection_volume_failed` (weight 14) is
+    added, and the per-volume overlay status counts for `protection_overlay_critical` / `protection_overlay_exhausted`; the
+    assistant gets the same facts read-only and no new mutating AI action exists. Not enforced on the server: the driver's
+    own limit of a quarter of the RAM, and paging or crash-dump files on a volume (`paging_or_dump_on_volume`, only the
+    device can see them).
 
 ---
 

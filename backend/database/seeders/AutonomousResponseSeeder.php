@@ -166,6 +166,14 @@ class AutonomousResponseSeeder extends Seeder
                 ],
             ],
             [
+                'name' => 'Protection Volume Failed',
+                'trigger_type' => 'protection_volume_failed',
+                'candidate_actions' => [
+                    ['action_key' => 'protection_collect_diagnostics', 'priority' => 1],
+                    ['action_key' => 'protection_refresh_status', 'priority' => 2],
+                ],
+            ],
+            [
                 'name' => 'Protection State Not Durable',
                 'trigger_type' => 'protection_state_not_durable',
                 'candidate_actions' => [

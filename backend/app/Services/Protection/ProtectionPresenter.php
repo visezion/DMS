@@ -85,10 +85,44 @@ final class ProtectionPresenter
                 'max_mb' => $maxMb,
                 'used_percent' => $maxMb !== null && $maxMb > 0 && $usedMb !== null ? round($usedMb / $maxMb * 100, 1) : null,
             ],
+            'native_driver' => self::nativeRow($row),
             'maintenance_phase' => $row->maintenance_phase ?? null,
             'recovery_key_available' => ! empty($row->recovery_key_id),
             'reported_at' => ProtectionTime::iso($row->reported_at ?? null),
             'collected_at' => ProtectionTime::iso($row->collected_at ?? null),
+        ];
+    }
+
+    /**
+     * Compact native-driver summary for list rows; null when the device neither uses nor reports the native provider.
+     *
+     * @return array<string,mixed>|null
+     */
+    private static function nativeRow(object $row): ?array
+    {
+        $decode = static fn (mixed $value): ?array => is_array($value) ? $value : (is_string($value) && $value !== '' ? (json_decode($value, true) ?: null) : null);
+        $summary = NativeDriverFacts::summarize(
+            $row->active_provider ?? null,
+            $decode($row->providers ?? null),
+            $decode($row->volumes ?? null),
+            null,
+            $decode($row->desired_config ?? null),
+        );
+        if (! $summary['present'] && ! $summary['active']) {
+            return null;
+        }
+
+        return [
+            'active' => $summary['active'],
+            'driver_version' => $summary['driver_version'],
+            'protocol_version' => $summary['protocol_version'],
+            'test_signing' => $summary['test_signing'],
+            'control_device' => $summary['control_device'],
+            'attach_failures' => $summary['attach_failures'],
+            'attached_volumes' => $summary['attached_volumes'],
+            'failed_volumes' => $summary['failed_volumes'],
+            'worst_overlay_status' => $summary['worst_overlay_status'],
+            'warnings' => $summary['warnings'],
         ];
     }
 
@@ -132,6 +166,7 @@ final class ProtectionPresenter
             'protection_capable' => (bool) $state->protection_capable,
             'maintenance' => $state->maintenance,
             'volumes' => $state->volumes ?? [],
+            'native_driver' => NativeDriverFacts::summarize($state->active_provider, $state->providers, $state->volumes, $state->overlay, $state->desired_config),
             'overlay' => $state->overlay,
             'exclusions' => $state->exclusions ?? ['files' => [], 'registry' => []],
             'persistent_spaces' => $state->persistent_spaces ?? [],
@@ -315,11 +350,33 @@ final class ProtectionPresenter
             'file_name' => $release->file_name,
             'size_bytes' => (int) $release->size_bytes,
             'sha256' => $release->sha256,
+            'driver' => self::releaseDriver($release),
             'notes' => $release->notes,
             'status' => $release->status,
             'uploaded_by' => $release->uploaded_by,
             'activated_at' => ProtectionTime::iso($release->activated_at),
             'created_at' => ProtectionTime::iso($release->created_at),
+        ];
+    }
+
+    /**
+     * Kernel driver bundled in an engine release (`driver/driver.json`), or null when the zip carries none.
+     *
+     * @return array{version:?string,protocol_version:?int,signing:?string,sys_sha256:?string,test_signed:bool}|null
+     */
+    public static function releaseDriver(ProtectionEngineRelease $release): ?array
+    {
+        if (empty($release->driver_version) && empty($release->driver_signing)) {
+            return null;
+        }
+
+        return [
+            'version' => $release->driver_version,
+            'protocol_version' => $release->driver_protocol_version !== null ? (int) $release->driver_protocol_version : null,
+            'signing' => $release->driver_signing,
+            'sys_sha256' => $release->driver_sys_sha256,
+            // Anything other than an explicit production signing is treated as lab-only.
+            'test_signed' => $release->driver_signing !== 'production',
         ];
     }
 

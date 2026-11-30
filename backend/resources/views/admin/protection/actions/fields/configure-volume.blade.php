@@ -2,6 +2,15 @@
     <h3 class="font-semibold text-slate-900">Volume setting</h3>
     <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <div>
+            <label for="cv-provider" class="pr-label">Provider</label>
+            <select id="cv-provider" name="provider" class="pr-field">
+                <option value="auto" @selected(($v['provider'] ?? 'auto') === 'auto')>Auto (as the device decides)</option>
+                <option value="uwf" @selected(($v['provider'] ?? '') === 'uwf')>Windows UWF</option>
+                <option value="native" @selected(($v['provider'] ?? '') === 'native')>Native driver (secondary volumes)</option>
+            </select>
+            @error('provider')<p class="pr-error">{{ $message }}</p>@enderror
+        </div>
+        <div>
             <label for="cv-volume" class="pr-label">Volume</label>
             <input id="cv-volume" type="text" name="volume" value="{{ $v['volume'] ?? 'C:' }}" maxlength="2" pattern="[A-Za-z]:" class="pr-field pr-mono" required>
             @error('volume')<p class="pr-error">{{ $message }}</p>@enderror
@@ -13,7 +22,7 @@
         </div>
         <div>
             <label for="cv-type" class="pr-label">Overlay type</label>
-            <select id="cv-type" name="overlay_type" class="pr-field"><option value="">unchanged</option><option value="disk" @selected(($v['overlay_type'] ?? '') === 'disk')>disk</option><option value="ram" @selected(($v['overlay_type'] ?? '') === 'ram')>ram</option></select>
+            <select id="cv-type" name="overlay_type" class="pr-field"><option value="">unchanged</option><option value="disk" @selected(($v['overlay_type'] ?? '') === 'disk')>disk (UWF only)</option><option value="ram" @selected(($v['overlay_type'] ?? '') === 'ram')>ram</option></select>
             @error('overlay_type')<p class="pr-error">{{ $message }}</p>@enderror
         </div>
         <div>
@@ -32,5 +41,6 @@
             @error('overlay_critical_mb')<p class="pr-error">{{ $message }}</p>@enderror
         </div>
     </div>
+    <p class="pr-hint" data-native-hint>Native driver: secondary volumes only (never C:), RAM overlay only, one overlay budget split evenly across the protected volumes (16 MiB to 16 GiB each), no exclusions, no persistent spaces, changes take effect at the next restart. A disk overlay or C: with the native provider is refused before anything is sent.</p>
     <p class="pr-hint">Only the setting above is sent. The warning threshold must be lower than the critical one, and neither may exceed the size. A device refuses an overlay change while its filter is active in the current session (state_conflict).</p>
 </section>

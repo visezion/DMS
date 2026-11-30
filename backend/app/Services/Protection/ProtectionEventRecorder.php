@@ -21,6 +21,7 @@ class ProtectionEventRecorder
     public const TYPE_DISPLAY_STATUS_CHANGED = 'display_status_changed';
     public const TYPE_RESTART_REQUIRED_CHANGED = 'restart_required_changed';
     public const TYPE_OVERLAY_STATUS_CHANGED = 'overlay_status_changed';
+    public const TYPE_DRIVER_VOLUME_FAILED = 'driver_volume_failed';
     public const TYPE_MAINTENANCE_PHASE_CHANGED = 'maintenance_phase_changed';
     public const TYPE_ENGINE_INSTALLED = 'engine_installed';
     public const TYPE_ENGINE_REMOVED = 'engine_removed';
@@ -52,6 +53,7 @@ class ProtectionEventRecorder
             self::TYPE_DISPLAY_STATUS_CHANGED,
             self::TYPE_RESTART_REQUIRED_CHANGED,
             self::TYPE_OVERLAY_STATUS_CHANGED,
+            self::TYPE_DRIVER_VOLUME_FAILED,
             self::TYPE_MAINTENANCE_PHASE_CHANGED,
             self::TYPE_ENGINE_INSTALLED,
             self::TYPE_ENGINE_REMOVED,

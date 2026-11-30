@@ -119,7 +119,8 @@
         <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">
             <li>Run <span class="pr-mono">php artisan migrate</span> after updating: the module adds its own tables and permissions.</li>
             <li>Maintenance schedules need the Laravel scheduler: a cron job or Task Scheduler entry that runs <span class="pr-mono">php artisan schedule:run</span> every minute.</li>
-            <li>The native kernel driver is blocked and not shipped; engine releases are managed under Engine &amp; Driver Releases.</li>
+            <li>The native kernel driver (Phase 5) is test-signed and lab only: it protects secondary volumes with a RAM overlay and loads only on devices with Windows test signing turned on. It ships inside engine releases, which are managed under Engine &amp; Driver Releases.</li>
+            <li>Provider choice: <em>auto</em> prefers the Windows Unified Write Filter where the edition supports it; <em>native</em> is the only option on Windows Pro. The native driver refuses C:, disk overlays, exclusions, persistent spaces, commit and servicing mode, and changes take effect at the next restart.</li>
         </ul>
     </section>
 </x-protection.page>

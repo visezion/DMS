@@ -8,6 +8,7 @@ use App\Models\DeviceProtectionState;
 use App\Models\MaintenanceSchedule;
 use App\Models\ProtectionEngineRelease;
 use App\Models\ProtectionEvent;
+use App\Services\Protection\NativeDriverFacts;
 use App\Services\Protection\ProtectionPresenter;
 use App\Services\Protection\ProtectionStatus;
 
@@ -29,6 +30,7 @@ class ProtectionOverviewQuery
         return [
             'metrics' => $this->metrics(),
             'engine_versions' => $this->engineVersionDistribution(),
+            'native_driver' => $this->nativeFleet(),
             'upcoming_schedules' => $this->upcomingSchedules($upcomingSchedules),
             'recent_events' => $this->recentEvents($recentEvents),
             'generated_at' => \App\Services\Protection\ProtectionTime::iso(\App\Services\Protection\ProtectionTime::now()),
@@ -56,6 +58,8 @@ class ProtectionOverviewQuery
             ->whereIn('overlay_status', ProtectionStatus::OVERLAY_WARNING_STATUSES)
             ->count();
 
+        $native = $this->nativeFleet();
+
         return [
             'total_enrolled' => array_sum($byStatus),
             'protection_capable' => (int) ($stateCounts->capable_count ?? 0),
@@ -68,9 +72,58 @@ class ProtectionOverviewQuery
             'error' => $byStatus['error'],
             'unknown' => $byStatus['unknown'],
             'overlay_warnings' => $overlayWarnings,
+            'native_devices' => $native['native_devices'],
+            'native_failed_devices' => $native['failed_devices'],
             'engine_installed' => (int) ($stateCounts->engine_installed_count ?? 0),
             'reported' => (int) ($stateCounts->reported_count ?? 0),
             'by_status' => $byStatus,
+        ];
+    }
+
+    /**
+     * How the fleet uses the native kernel driver (Phase 5) versus UWF: devices whose active provider is each one, how many
+     * of those are confirmed protected right now (effective display status, so offline never counts), the driver versions
+     * devices report, and the devices with a failed volume or a driver that cannot load (test signing off while required).
+     *
+     * @return array<string,mixed>
+     */
+    public function nativeFleet(): array
+    {
+        $native = $this->devices->statusCounts(['provider' => 'native']);
+        $uwf = $this->devices->statusCounts(['provider' => 'uwf']);
+
+        $versions = [];
+        $failed = 0;
+        $testSigningOff = 0;
+        $exhausted = 0;
+        DeviceProtectionState::query()
+            ->whereNotNull('providers')
+            ->get(['device_id', 'active_provider', 'providers', 'volumes', 'overlay', 'desired_config'])
+            ->each(function (DeviceProtectionState $state) use (&$versions, &$failed, &$testSigningOff, &$exhausted): void {
+                $facts = NativeDriverFacts::summarize($state->active_provider, $state->providers, $state->volumes, $state->overlay, $state->desired_config);
+                if (! $facts['present']) {
+                    return;
+                }
+                if ($facts['driver_version'] !== null) {
+                    $versions[$facts['driver_version']] = ($versions[$facts['driver_version']] ?? 0) + 1;
+                }
+                $codes = array_column($facts['warnings'], 'code');
+                $failed += in_array('protection_failed', $codes, true) ? 1 : 0;
+                $testSigningOff += in_array('test_signing_off', $codes, true) ? 1 : 0;
+                $exhausted += array_intersect(['overlay_exhausted', 'overlay_critical'], $codes) !== [] && $facts['active'] ? 1 : 0;
+            });
+
+        uksort($versions, fn (string $a, string $b) => version_compare($b, $a));
+
+        return [
+            'native_devices' => array_sum($native),
+            'native_protected' => (int) ($native['protected'] ?? 0),
+            'uwf_devices' => array_sum($uwf),
+            'uwf_protected' => (int) ($uwf['protected'] ?? 0),
+            'driver_versions' => collect($versions)->map(fn (int $count, string $version) => ['version' => $version, 'count' => $count])->values()->all(),
+            'failed_devices' => $failed,
+            'test_signing_off_devices' => $testSigningOff,
+            'overlay_problem_devices' => $exhausted,
         ];
     }
 

@@ -15,6 +15,7 @@ namespace App\Domain\Risk;
  *                                    24       ... for >= 1440 min
  *   protection_overlay_critical      10       overlay status is critical
  *   protection_overlay_exhausted     16       overlay status is exhausted
+ *   protection_volume_failed         14       the native kernel driver could not protect a volume (driver_state protection_failed)
  *   protection_state_not_durable     14       the report carries the critical error state_not_durable
  *   protection_engine_unreachable     8       the engine is installed but does not answer
  *   protection_provider_unsupported   6       protection is expected but no provider can protect the device (state unsupported)
@@ -204,6 +205,18 @@ class RiskScoringService
                     'overlay_used_percent' => $protection['overlay_used_percent'] ?? null,
                 ],
                 'fingerprint' => $key,
+            ]);
+        }
+
+        $failedVolumes = array_values(array_filter((array) ($protection['native_failed_volumes'] ?? []), 'is_string'));
+        if ($fresh && $failedVolumes !== []) {
+            $addFactor('protection_volume_failed', 14.0, [
+                'finding_type' => 'protection_volume_failed',
+                'severity' => 'high',
+                'confidence' => 0.92,
+                'summary' => 'The native protection driver could not protect volume '.implode(', ', array_slice($failedVolumes, 0, 8)).'; writes to it reach the disk.',
+                'evidence' => ['failed_volumes' => array_slice($failedVolumes, 0, 8), 'active_provider' => $protection['active_provider'] ?? null],
+                'fingerprint' => 'protection_volume_failed',
             ]);
         }
 

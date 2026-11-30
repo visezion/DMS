@@ -2,12 +2,16 @@
     use App\Support\Protection\ProtectionFormat;
 
     $describe = function (array $s): string {
-        $parts = ['provider '.($s['provider'] ?? 'auto')];
+        $parts = ['provider '.(($s['provider'] ?? 'auto') === 'native' ? 'native driver' : ($s['provider'] ?? 'auto'))];
         $parts[] = ! empty($s['protected_volumes']) ? 'protects '.implode(', ', $s['protected_volumes']) : 'protects no volume';
         if (! empty($s['overlay_type'])) {
             $parts[] = $s['overlay_type'].' overlay'.(! empty($s['overlay_max_mb']) ? ' '.ProtectionFormat::megabytes($s['overlay_max_mb']) : '');
         }
-        $parts[] = ($s['file_exclusions'] ?? 0).' file / '.($s['registry_exclusions'] ?? 0).' registry exclusions';
+        if (($s['provider'] ?? 'auto') === 'native') {
+            $parts[] = 'secondary volumes, shared RAM overlay, no exclusions';
+        } else {
+            $parts[] = ($s['file_exclusions'] ?? 0).' file / '.($s['registry_exclusions'] ?? 0).' registry exclusions';
+        }
         if (! empty($s['exclusion_presets'])) {
             $parts[] = 'presets '.implode(', ', $s['exclusion_presets']);
         }
@@ -40,6 +44,22 @@
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">3. Push now (optional).</span> Send the same configuration straight away as a protection command, with a review step and a command history.</li>
         </ol>
         <p class="mt-3 text-xs text-slate-500">A policy carries configuration only. It never forces a freeze or thaw on a device whose engine is already initialised, so applying it again cannot undo an operator's thaw or a running maintenance session.</p>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-provider-guide>
+        <h3 class="font-semibold text-slate-900">Which provider should a policy use?</h3>
+        <div class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-3">
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="font-semibold">Auto <span class="pr-mono text-xs">"provider": "auto"</span></p><p class="mt-1 text-xs">The device picks. It prefers Windows UWF where the edition supports it, and uses the native driver where UWF is unavailable.</p></div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="font-semibold">Windows UWF <span class="pr-mono text-xs">"provider": "uwf"</span></p><p class="mt-1 text-xs">Enterprise, Education and IoT editions. Protects C: and other volumes, disk or RAM overlay, file and registry exclusions, persistent spaces.</p></div>
+            <div class="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sky-950"><p class="font-semibold">Native driver <span class="pr-mono text-xs">"provider": "native"</span></p>
+                <ul class="mt-1 list-disc space-y-0.5 pl-4 text-xs">
+                    <li>Secondary volumes only (D:, E:, ...), never the system volume C:.</li>
+                    <li>RAM overlay only; one budget (<span class="pr-mono">overlay.max_size_mb</span>) split evenly across the protected volumes, 16 MiB to 16 GiB each.</li>
+                    <li>No file or registry exclusions, no persistent spaces, no commit, no servicing mode. A policy that asks for them is refused.</li>
+                    <li>Takes effect at the next restart. Test-signed: it loads only on devices with Windows test signing on (lab use). The only option on Pro editions.</li>
+                </ul>
+            </div>
+        </div>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -118,7 +138,16 @@
             <p class="mt-1 text-sm text-slate-600">Paste a workstation_protection configuration (JSON) to validate it, including the exclusion deny-list, without saving anything.</p>
             <form method="POST" action="{{ route('admin.protection.policies.validate') }}" class="mt-3 space-y-3">
                 @csrf
-                <textarea name="config" rows="9" class="pr-field pr-mono text-xs" placeholder='{"provider": "auto", "volumes": [{"volume": "C:", "protect": true}]}' required>{{ old('config') }}</textarea>
+                <div class="max-w-xs">
+                    <label for="p-starter" class="pr-label">Start from a template</label>
+                    <select id="p-starter" class="pr-field" data-starter>
+                        <option value="">Choose a provider...</option>
+                        <option value="auto">Auto: freeze C:</option>
+                        <option value="uwf">Windows UWF: freeze C:</option>
+                        <option value="native">Native driver: freeze D: (RAM overlay)</option>
+                    </select>
+                </div>
+                <textarea id="p-config" name="config" rows="9" class="pr-field pr-mono text-xs" placeholder='{"provider": "auto", "volumes": [{"volume": "C:", "protect": true}]}' required>{{ old('config') }}</textarea>
                 @error('config')<p class="pr-error">{{ $message }}</p>@enderror
                 <button type="submit" class="pr-btn pr-btn-secondary">Validate</button>
             </form>
@@ -139,5 +168,20 @@
                 </div>
             @endif
         </section>
+        <script>
+            (function () {
+                var select = document.querySelector('[data-starter]');
+                var box = document.getElementById('p-config');
+                if (!select || !box) { return; }
+                var templates = {
+                    auto: { provider: 'auto', volumes: [{ volume: 'C:', protect: true }], overlay: { type: 'disk', max_size_mb: 4096 }, initial_mode: 'frozen' },
+                    uwf: { provider: 'uwf', volumes: [{ volume: 'C:', protect: true }], overlay: { type: 'disk', max_size_mb: 4096 }, exclusion_presets: ['dms_agent_state', 'domain_trust'], initial_mode: 'frozen' },
+                    native: { provider: 'native', volumes: [{ volume: 'D:', protect: true }], overlay: { type: 'ram', max_size_mb: 1024 }, initial_mode: 'frozen' }
+                };
+                select.addEventListener('change', function () {
+                    if (templates[select.value]) { box.value = JSON.stringify(templates[select.value], null, 2); }
+                });
+            })();
+        </script>
     @endif
 </x-protection.page>

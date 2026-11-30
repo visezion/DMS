@@ -109,6 +109,7 @@ class ProtectionIngestionService
             'maintenance_phase' => $state->maintenance_phase,
             'engine_installed' => $state->engine_installed,
             'engine_version' => $state->engine_version,
+            'failed_volumes' => NativeDriverFacts::summarize(null, null, $state->volumes)['failed_volumes'],
         ];
 
         $columns = $this->columns($fields);
@@ -323,6 +324,18 @@ class ProtectionIngestionService
                     'used_mb' => $state->overlay_used_mb,
                     'max_mb' => $state->overlay_max_mb,
                 ]
+            );
+        }
+
+        $failedNow = NativeDriverFacts::summarize($state->active_provider, null, $state->volumes)['failed_volumes'];
+        $newlyFailed = array_values(array_diff($failedNow, (array) ($before['failed_volumes'] ?? [])));
+        if ($newlyFailed !== []) {
+            $this->events->record(
+                $device,
+                ProtectionEventRecorder::TYPE_DRIVER_VOLUME_FAILED,
+                'critical',
+                'The native driver could not protect volume '.implode(', ', $newlyFailed).'; writes to it reach the disk.',
+                ['volumes' => $newlyFailed, 'active_provider' => $state->active_provider]
             );
         }
 

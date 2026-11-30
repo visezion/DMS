@@ -14,6 +14,9 @@
         <x-protection.metric label="Off in this session" :value="number_format($totals['unprotected_current'])" hint="Engine confirmed, last report" tone="orange" />
         <x-protection.metric label="Change at next restart" :value="number_format($totals['convergence_pending'])" hint="Now and next restart differ" :tone="$totals['convergence_pending'] > 0 ? 'amber' : 'slate'" />
         <x-protection.metric label="Devices" :value="number_format($totals['devices'])" hint="With volume data" />
+        @if ($driverFailed > 0)
+            <x-protection.metric label="Driver: protection failed" :value="number_format($driverFailed)" hint="Native driver could not protect" tone="rose" :href="route('admin.protection.volumes', ['driver_state' => 'protection_failed'])" />
+        @endif
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -61,6 +64,15 @@
                     @endforeach
                 </select>
             </div>
+            <div>
+                <label for="v-driver" class="pr-label">Native driver state</label>
+                <select id="v-driver" name="driver_state" class="pr-field">
+                    <option value="">Any driver state</option>
+                    @foreach (ProtectionStatus::DRIVER_STATES as $driverState)
+                        <option value="{{ $driverState }}" @selected(($filters['driver_state'] ?? null) === $driverState)>{{ str_replace('_', ' ', $driverState) }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div class="flex items-end gap-2">
                 <button type="submit" class="pr-btn pr-btn-primary">Apply filters</button>
                 <a href="{{ route('admin.protection.volumes') }}" class="pr-btn pr-btn-secondary">Clear</a>
@@ -89,10 +101,23 @@
                     <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                         <p class="text-sm font-semibold text-slate-800">Change a volume on the selected devices</p>
                         <p class="mt-1 text-xs text-slate-500">Sends a configuration command that lists only the setting below. You review the exact devices before anything is sent. A device refuses an overlay change while its filter is active in the current session.</p>
-                        <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+                        <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            <div>
+                                <label for="cv-provider" class="pr-label">Provider</label>
+                                <select id="cv-provider" name="provider" class="pr-field">
+                                    <option value="auto" @selected(old('provider', 'auto') === 'auto')>Auto (as the device decides)</option>
+                                    <option value="uwf" @selected(old('provider') === 'uwf')>Windows UWF</option>
+                                    <option value="native" @selected(old('provider') === 'native')>Native driver (secondary volumes)</option>
+                                </select>
+                                @error('provider')<p class="pr-error">{{ $message }}</p>@enderror
+                            </div>
                             <div>
                                 <label for="cv-volume" class="pr-label">Volume</label>
-                                <input id="cv-volume" type="text" name="volume" value="{{ old('volume', 'C:') }}" maxlength="2" pattern="[A-Za-z]:" class="pr-field pr-mono" required>
+                                <input id="cv-volume" type="text" name="volume" value="{{ old('volume', 'C:') }}" maxlength="2" pattern="[A-Za-z]:" list="cv-volume-list" class="pr-field pr-mono" required>
+                                <datalist id="cv-volume-list">
+                                    <option value="C:">
+                                    @foreach ($secondaryVolumes as $letter => $count)<option value="{{ $letter }}">{{ $count }} {{ \Illuminate\Support\Str::plural('device', $count) }}</option>@endforeach
+                                </datalist>
                             </div>
                             <div>
                                 <label for="cv-protect" class="pr-label">Restore-on-restart</label>
@@ -100,10 +125,10 @@
                             </div>
                             <div>
                                 <label for="cv-type" class="pr-label">Overlay type (optional)</label>
-                                <select id="cv-type" name="overlay_type" class="pr-field"><option value="">unchanged</option><option value="disk">disk</option><option value="ram">ram</option></select>
+                                <select id="cv-type" name="overlay_type" class="pr-field"><option value="">unchanged</option><option value="disk" data-disk-option>disk</option><option value="ram">ram</option></select>
                             </div>
                             <div>
-                                <label for="cv-max" class="pr-label">Overlay size, MB</label>
+                                <label for="cv-max" class="pr-label">Overlay size, MB (native: shared budget)</label>
                                 <input id="cv-max" type="number" name="overlay_max_mb" min="128" max="1048576" class="pr-field" placeholder="unchanged">
                             </div>
                             <div>
@@ -115,6 +140,23 @@
                                 <input id="cv-crit" type="number" name="overlay_critical_mb" min="64" max="1048576" class="pr-field" placeholder="unchanged">
                             </div>
                         </div>
+                        <div class="mt-3 hidden rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950" data-native-notice>
+                            <p class="font-semibold">Native driver: what it can and cannot do</p>
+                            <ul class="mt-1 list-disc space-y-0.5 pl-5">
+                                <li>Secondary volumes only (D:, E:, ...). The system volume C: is refused.</li>
+                                <li>RAM overlay only. One overlay budget (the size above) is split evenly across the protected volumes, 16 MiB to 16 GiB each, and the driver also caps it at a quarter of the RAM. Disk overlays are disabled.</li>
+                                <li>No file or registry exclusions, no persistent spaces, no commit and no servicing mode. Those stay available with UWF only.</li>
+                                <li>Changes take effect at the next restart. The driver is test-signed and loads only on devices with Windows test signing turned on (lab use).</li>
+                            </ul>
+                            @if (! empty($secondaryVolumes))
+                                <p class="mt-2">Secondary volumes the fleet reports:
+                                    @foreach ($secondaryVolumes as $letter => $count)<button type="button" class="pr-btn pr-btn-secondary pr-btn-sm pr-mono" data-pick-volume="{{ $letter }}">{{ $letter }} ({{ $count }})</button>@endforeach
+                                </p>
+                            @else
+                                <p class="mt-2">No device has reported a secondary volume yet.</p>
+                            @endif
+                            <p class="mt-2 hidden font-semibold text-rose-800" data-native-system-warning>C: is the system volume. The native driver refuses it; pick a secondary volume.</p>
+                        </div>
                         <div class="mt-3 flex flex-wrap items-center gap-4">
                             <button type="submit" class="pr-btn pr-btn-caution" data-pr-submit>Review change</button>
                             <span class="text-xs text-slate-500" data-pr-count aria-live="polite">0 selected</span>
@@ -124,11 +166,11 @@
                 @endif
 
                 <div class="overflow-x-auto">
-                    <table class="pr-table min-w-[60rem]">
+                    <table class="pr-table min-w-[66rem]">
                         <thead>
                             <tr>
                                 @if ($can['manage'])<th class="w-8"><input type="checkbox" data-pr-select-all aria-label="Select all rows" class="rounded border-slate-300"></th>@endif
-                                <th>Device</th><th>Device status</th><th>Volume</th><th>Now</th><th>Next restart</th><th>File system</th><th>Free space</th><th>Overlay</th><th>Last report</th>
+                                <th>Device</th><th>Device status</th><th>Volume</th><th>Now</th><th>Next restart</th><th>Driver</th><th>File system</th><th>Free space</th><th>Overlay</th><th>Last report</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -141,6 +183,15 @@
                                     @php $stale = in_array($row['display_status'], ['offline', 'unknown'], true); @endphp
                                     <td>{{ $onOff($row['protected_current']) }}@if ($stale)<p class="text-[11px] text-slate-500">last report</p>@endif</td>
                                     <td>{{ $onOff($row['protected_next']) }}@if ($stale)<p class="text-[11px] text-slate-500">last report</p>@endif @if ($row['convergence_pending']) <x-protection.badge tone="amber">changes at restart</x-protection.badge>@endif</td>
+                                    <td>
+                                        @if ($row['driver_state'])
+                                            <x-protection.badge :tone="match ($row['driver_state']) { 'protected' => 'emerald', 'protection_failed' => 'rose', 'not_attached' => 'amber', default => 'slate' }" data-driver-state="{{ $row['driver_state'] }}">{{ str_replace('_', ' ', $row['driver_state']) }}</x-protection.badge>
+                                            @if ($row['writes_failed'])<p class="text-[11px] text-rose-700">{{ number_format($row['writes_failed']) }} writes failed</p>@endif
+                                            @if ($row['last_error'])<p class="pr-mono text-[11px] text-rose-700">{{ $row['last_error'] }}</p>@endif
+                                        @else
+                                            <span class="text-slate-400">{{ ProtectionFormat::EMPTY }}</span>
+                                        @endif
+                                    </td>
                                     <td>{{ $row['filesystem'] ?? ProtectionFormat::EMPTY }}</td>
                                     <td>
                                         @if ($row['free_percent'] !== null)
@@ -149,7 +200,7 @@
                                             <span class="text-slate-400">{{ ProtectionFormat::EMPTY }}</span>
                                         @endif
                                     </td>
-                                    <td>@if ($row['overlay_status'])<x-protection.badge :tone="match ($row['overlay_status']) { 'critical', 'exhausted' => 'rose', 'warning' => 'amber', default => 'slate' }">{{ $row['overlay_status'] }}</x-protection.badge>@else<span class="text-slate-400">{{ ProtectionFormat::EMPTY }}</span>@endif</td>
+                                    <td>@if ($row['overlay_used_percent'] !== null)<x-protection.bar :percent="$row['overlay_used_percent']" :tone="match ($row['overlay_status']) { 'critical', 'exhausted' => 'rose', 'warning' => 'amber', default => 'sky' }" :label="ProtectionFormat::megabytes($row['overlay_used_mb']).' of '.ProtectionFormat::megabytes($row['overlay_max_mb'])" />@endif @if ($row['overlay_status'])<x-protection.badge :tone="match ($row['overlay_status']) { 'critical', 'exhausted' => 'rose', 'warning' => 'amber', default => 'slate' }">{{ $row['overlay_status'] }}</x-protection.badge>@else<span class="text-slate-400">{{ ProtectionFormat::EMPTY }}</span>@endif</td>
                                     <td><x-protection.time :value="$row['reported_at']" /></td>
                                 </tr>
                             @endforeach
@@ -175,6 +226,24 @@
                             if (counter) { counter.textContent = n + ' devices selected'; }
                             if (submit) { submit.disabled = !(n > 0 || (all && all.checked)); }
                         }
+                        var provider = form.querySelector('#cv-provider');
+                        var volume = form.querySelector('#cv-volume');
+                        var type = form.querySelector('#cv-type');
+                        var notice = form.querySelector('[data-native-notice]');
+                        var systemWarning = form.querySelector('[data-native-system-warning]');
+                        var diskOption = form.querySelector('[data-disk-option]');
+                        function applyProvider() {
+                            if (!provider) { return; }
+                            var native = provider.value === 'native';
+                            if (notice) { notice.classList.toggle('hidden', !native); }
+                            if (diskOption) { diskOption.disabled = native; diskOption.textContent = native ? 'disk (not available with the native driver)' : 'disk'; }
+                            if (native && type && type.value === 'disk') { type.value = 'ram'; }
+                            if (systemWarning && volume) { systemWarning.classList.toggle('hidden', !(native && /^c:$/i.test(volume.value.trim()))); }
+                        }
+                        if (provider) { provider.addEventListener('change', applyProvider); }
+                        if (volume) { volume.addEventListener('input', applyProvider); }
+                        form.querySelectorAll('[data-pick-volume]').forEach(function (b) { b.addEventListener('click', function () { if (volume) { volume.value = b.getAttribute('data-pick-volume'); applyProvider(); } }); });
+                        applyProvider();
                         if (master) { master.addEventListener('change', function () { boxes().forEach(function (b) { b.checked = master.checked; }); refresh(); }); }
                         form.addEventListener('change', refresh);
                         refresh();

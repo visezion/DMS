@@ -122,6 +122,8 @@ class ProtectionDeviceController extends ProtectionWebController
             'can' => $access->flags(),
             'volumes' => $this->linkable($volumes->volumes($filters, self::VOLUMES_PER_PAGE, $this->pageNumber($request)), $request),
             'totals' => $volumes->totals(),
+            'secondaryVolumes' => $volumes->secondaryVolumeLetters(),
+            'driverFailed' => $volumes->driverFailedCount(),
             'filters' => $filters,
             'groups' => $this->groupOptions(),
             'restartChoices' => UiOperations::find('configure_volume')?->restartChoices ?? [],
@@ -193,6 +195,10 @@ class ProtectionDeviceController extends ProtectionWebController
             if (in_array($value, ['1', '0', 'true', 'false'], true)) {
                 $filters[$flag] = $value;
             }
+        }
+        $driverState = (string) $request->query('driver_state', '');
+        if (in_array($driverState, ProtectionStatus::DRIVER_STATES, true)) {
+            $filters['driver_state'] = $driverState;
         }
         $overlay = (string) $request->query('overlay_status', '');
         if (in_array($overlay, ProtectionStatus::OVERLAY_STATUSES, true)) {

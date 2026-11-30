@@ -370,8 +370,11 @@ class ProtectionJobLifecycle
     private function summary(ProtectionCommand $command, string $status, ?int $exitCode, array $result, ?string $errorCode, bool $retry): array
     {
         $message = $result['message'] ?? $result['error'] ?? null;
+        $reason = $result['details']['reason'] ?? $result['reason'] ?? null;
         $summary = array_filter([
             'status' => $status,
+            // The engine's machine-readable refusal reason (invalid_request / provider_unavailable), for example system_volume_not_supported.
+            'reason' => is_string($reason) && preg_match('/^[a-z0-9_]{1,64}$/', $reason) === 1 ? $reason : null,
             'exit_code' => $exitCode,
             'error_code' => $errorCode,
             'message' => is_string($message) ? mb_substr($message, 0, 500) : null,

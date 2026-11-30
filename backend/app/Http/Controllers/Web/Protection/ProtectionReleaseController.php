@@ -13,9 +13,9 @@ use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 
 /**
- * Engine and Driver Releases. Only protection ENGINE releases exist: the native kernel driver is blocked (no Windows
- * Driver Kit, no signing certificate, no test machines), so there is no driver to register, sign or deploy and this page
- * says so instead of listing anything that looks like one. Deploying a release goes through ProtectionActionController
+ * Engine and Driver Releases. Only protection ENGINE releases are registered; a release zip may bundle the test-signed
+ * native kernel driver (`driver/driver.json`), which is read on registration and shown per release (never a separate
+ * driver deployment). Deploying a release goes through ProtectionActionController
  * (`engine_install`), so it gets the same review step and the same service checks as every other command.
  */
 class ProtectionReleaseController extends ProtectionWebController

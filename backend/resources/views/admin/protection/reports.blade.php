@@ -120,6 +120,10 @@
     </section>
 
     <section class="grid gap-5 xl:grid-cols-2">
+        @include('admin.protection.partials.native-fleet', ['nativeFleet' => $summary['native_driver']])
+    </section>
+
+    <section class="grid gap-5 xl:grid-cols-2">
         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Right now</p>
             <h3 class="mt-1 text-lg font-semibold text-slate-900">Fullest overlays</h3>

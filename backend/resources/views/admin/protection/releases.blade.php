@@ -3,18 +3,18 @@
 
     $statusTone = fn (string $status) => match ($status) { 'active' => 'emerald', 'retired' => 'slate', default => 'amber' };
 @endphp
-<x-protection.page title="Engine & Driver Releases" description="Releases of the protection engine that devices install and update from. There is no driver release: see the notice below.">
-    <section class="rounded-2xl border border-rose-300 bg-rose-50 p-5 text-sm text-rose-950" data-driver-notice>
-        <p class="text-base font-semibold">There is no kernel driver.</p>
-        <p class="mt-2">The native kernel driver is <strong>blocked</strong>: it needs the Windows Driver Kit, a driver-signing certificate and disposable test machines, and none of them exist in this environment. It has not been built, signed, loaded or tested, so there is nothing to register, activate or deploy for it. This page manages protection <strong>engine</strong> releases only.</p>
-        <p class="mt-2">Without the driver, devices are protected through the Windows Unified Write Filter provider. That provider exists only in Windows Enterprise, Education and IoT Enterprise: Windows Pro and Home devices report as Unsupported.</p>
+<x-protection.page title="Engine & Driver Releases" description="Releases of the protection engine that devices install and update from. A release can bundle the native kernel driver: its version, protocol and signing are read from the package.">
+    <section class="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950" data-driver-notice>
+        <p class="text-base font-semibold">Native kernel driver: test-signed, lab only.</p>
+        <p class="mt-2">The Phase 5 driver protects <strong>secondary volumes only</strong> (never C:) with a RAM overlay. It is signed with a <strong>test certificate</strong>, so it loads only on devices where Windows test signing is turned on. A production-signed driver does not exist yet, so do not deploy it to devices you cannot put in test-signing mode.</p>
+        <p class="mt-2">The driver is not registered or deployed on its own: it travels inside an engine release package (<span class="pr-mono">driver/driver.json</span> plus the driver files) and is installed together with the engine. This page reads that manifest when you register a package and shows it per release. Devices on Windows Enterprise, Education or IoT Enterprise can still use the Unified Write Filter provider; Pro and Home devices can only use the native driver.</p>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h3 class="font-semibold text-slate-900">Active releases</h3>
         @forelse ($active as $release)
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3" data-active-release="{{ $release['id'] }}">
-                <p class="font-semibold text-emerald-950"><span class="pr-mono">{{ $release['version'] }}</span> <x-protection.badge tone="emerald">{{ $release['channel'] }}</x-protection.badge> <x-protection.badge>{{ $release['platform'] }}</x-protection.badge></p>
+                <p class="font-semibold text-emerald-950"><span class="pr-mono">{{ $release['version'] }}</span> <x-protection.badge tone="emerald">{{ $release['channel'] }}</x-protection.badge> <x-protection.badge>{{ $release['platform'] }}</x-protection.badge>@if ($release['driver'])<x-protection.badge :tone="$release['driver']['test_signed'] ? 'amber' : 'emerald'">driver {{ $release['driver']['version'] }}@if ($release['driver']['test_signed']) · test-signed: lab only @endif</x-protection.badge>@endif</p>
                 <p class="text-sm text-emerald-900">{{ number_format($release['installed_devices']) }} {{ \Illuminate\Support\Str::plural('device', $release['installed_devices']) }} report this version · activated {{ ProtectionFormat::ago($release['activated_at']) ?? 'never' }}</p>
             </div>
         @empty
@@ -62,6 +62,16 @@
                                     <x-protection.badge>{{ $release['platform'] }}</x-protection.badge></p>
                                 <p class="mt-1 text-xs text-slate-600">{{ $release['file_name'] }} · {{ ProtectionFormat::bytes($release['size_bytes']) }} · SHA-256 <span class="pr-mono" title="{{ $release['sha256'] }}">{{ ProtectionFormat::shortHash($release['sha256'], 16) }}...</span></p>
                                 <p class="mt-1 text-xs text-slate-500">Registered {{ ProtectionFormat::dateTime($release['created_at']) }}@if ($release['activated_at']) · activated {{ ProtectionFormat::dateTime($release['activated_at']) }}@endif · {{ number_format($release['installed_devices']) }} {{ \Illuminate\Support\Str::plural('device', $release['installed_devices']) }} report this version</p>
+                                @if ($release['driver'])
+                                    @php $driver = $release['driver']; @endphp
+                                    <div class="mt-2 rounded-lg border {{ $driver['test_signed'] ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-emerald-200 bg-emerald-50 text-emerald-950' }} p-2 text-xs" data-release-driver>
+                                        <p class="font-semibold">Bundled kernel driver
+                                            @if ($driver['test_signed'])<x-protection.badge tone="amber" data-test-signed-badge>test-signed: lab only</x-protection.badge>@else<x-protection.badge tone="emerald">production-signed</x-protection.badge>@endif</p>
+                                        <p class="mt-1">Version <span class="pr-mono">{{ $driver['version'] ?? ProtectionFormat::EMPTY }}</span> · protocol {{ $driver['protocol_version'] ?? ProtectionFormat::EMPTY }} · signing {{ $driver['signing'] ?? ProtectionFormat::EMPTY }}@if ($driver['sys_sha256']) · .sys SHA-256 <span class="pr-mono" title="{{ $driver['sys_sha256'] }}">{{ ProtectionFormat::shortHash($driver['sys_sha256'], 16) }}...</span>@endif · {{ number_format($release['installed_driver_devices']) }} {{ \Illuminate\Support\Str::plural('device', $release['installed_driver_devices']) }} report this driver version</p>
+                                    </div>
+                                @else
+                                    <p class="mt-1 text-xs text-slate-500" data-release-no-driver>No kernel driver bundled (no <span class="pr-mono">driver/driver.json</span> in the package).</p>
+                                @endif
                                 @if ($release['notes'])<p class="mt-1 text-xs italic text-slate-600">{{ $release['notes'] }}</p>@endif
                             </div>
                             @if ($can['releases'])
@@ -122,7 +132,7 @@
     @if ($can['releases'])
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="font-semibold text-slate-900">Register an engine release</h3>
-            <p class="mt-1 text-sm text-slate-600">A new release starts as a draft. The server computes the SHA-256 and the size itself; devices verify the hash before installing.</p>
+            <p class="mt-1 text-sm text-slate-600">A new release starts as a draft. The server computes the SHA-256 and the size itself; devices verify the hash before installing. If the zip contains <span class="pr-mono">driver/driver.json</span>, the bundled driver version, protocol and signing are read from it and shown on the release.</p>
             <form method="POST" action="{{ route('admin.protection.releases.store') }}" enctype="multipart/form-data" class="mt-4 space-y-4">
                 @csrf
                 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

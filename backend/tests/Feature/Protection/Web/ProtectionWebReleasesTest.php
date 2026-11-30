@@ -56,23 +56,21 @@ class ProtectionWebReleasesTest extends TestCase
         ], $overrides));
     }
 
-    public function test_the_page_says_plainly_that_there_is_no_driver_and_offers_nothing_driver_like(): void
+    public function test_the_page_says_the_driver_is_test_signed_lab_only_and_offers_no_separate_driver_upload(): void
     {
         $this->release();
 
         $html = $this->get(route('admin.protection.releases'))->assertOk()
             ->assertSee('data-driver-notice', false)
-            ->assertSee('There is no kernel driver.')
-            ->assertSee('blocked')
-            ->assertSee('Windows Driver Kit')
-            ->assertSee('signing certificate')
-            ->assertSee('has not been built, signed, loaded or tested', false)
-            ->assertSee('manages protection')
+            ->assertSee('Native kernel driver: test-signed, lab only.')
+            ->assertSee('secondary volumes only', false)
+            ->assertSee('driver/driver.json')
+            ->assertSee('data-release-no-driver', false)
             ->getContent();
 
         $this->assertStringNotContainsString('Register a driver', $html);
         $this->assertStringNotContainsString('Upload a driver', $html);
-        $this->assertStringNotContainsString('driver.sys', $html);
+        $this->assertStringNotContainsString('There is no kernel driver', $html);
         $this->assertDatabaseCount('protection_engine_releases', 1);
     }
 

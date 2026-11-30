@@ -8,6 +8,7 @@ use App\Models\MaintenanceExecution;
 use App\Models\PolicyRule;
 use App\Models\PolicyVersion;
 use App\Models\ProtectionEvent;
+use App\Services\Protection\NativeDriverFacts;
 use App\Services\Protection\ProtectionEventRecorder;
 use App\Services\Protection\ProtectionSettings;
 use App\Services\Protection\ProtectionStatus;
@@ -76,6 +77,9 @@ class DeviceProtectionFactsBuilder
             'status_minutes' => null,
             'overlay_status' => null,
             'overlay_used_percent' => null,
+            'active_provider' => null,
+            'native_failed_volumes' => [],
+            'native_warnings' => [],
             'error_codes' => [],
             'state_not_durable' => false,
             'engine_installed' => null,
@@ -90,7 +94,14 @@ class DeviceProtectionFactsBuilder
         if (! $offline) {
             $errorCodes = $this->errorCodes($state);
             $facts['status_minutes'] = $this->minutesSince($this->statusSince($device, $state), $now);
-            $facts['overlay_status'] = $state->overlay_status;
+            $native = NativeDriverFacts::summarize($state->active_provider, $state->providers, $state->volumes, $state->overlay, $state->desired_config);
+            $facts['active_provider'] = $state->active_provider;
+            $facts['native_failed_volumes'] = $native['failed_volumes'];
+            $facts['native_warnings'] = array_values(array_map(fn (array $w) => $w['code'], $native['warnings']));
+            // The worst of the device overlay and every per-volume overlay: one exhausted volume is an exhausted overlay.
+            $facts['overlay_status'] = in_array($native['worst_overlay_status'], ['critical', 'exhausted'], true)
+                ? $native['worst_overlay_status']
+                : $state->overlay_status;
             $facts['overlay_used_percent'] = $this->overlayUsedPercent($state);
             $facts['error_codes'] = $errorCodes;
             $facts['state_not_durable'] = in_array('state_not_durable', $errorCodes, true);

@@ -196,6 +196,7 @@ final class UiOperations
             'task_script_timeout' => 300,
             'task_inventory' => false,
             'task_continue_on_error' => false,
+            'provider' => 'auto',
             'protect' => '1',
             'ps_mode' => 'set',
             'ps_hidden' => false,
@@ -274,6 +275,7 @@ final class UiOperations
 
             case 'configure_volume':
                 $rules['volume'] = ['required', 'regex:/^[A-Za-z]:$/'];
+                $rules['provider'] = ['nullable', Rule::in(['auto', 'uwf', 'native'])];
                 $rules['protect'] = ['required', Rule::in(['0', '1'])];
                 $rules['overlay_type'] = ['nullable', Rule::in(['ram', 'disk'])];
                 $rules['overlay_max_mb'] = ['nullable', 'integer', 'min:128', 'max:1048576'];
@@ -443,6 +445,9 @@ final class UiOperations
     private static function configureVolume(UiOperation $op, array $input): array
     {
         $config = ['volumes' => [['volume' => strtoupper(trim((string) ($input['volume'] ?? ''))), 'protect' => (string) ($input['protect'] ?? '1') === '1']]];
+        if (in_array($input['provider'] ?? null, ['auto', 'uwf', 'native'], true) && $input['provider'] !== 'auto') {
+            $config = ['provider' => (string) $input['provider']] + $config;
+        }
 
         $overlay = [];
         if (! empty($input['overlay_type'])) {

@@ -36,6 +36,13 @@ final class ProtectionStatus
 
     public const OVERLAY_STATUSES = ['normal', 'warning', 'critical', 'exhausted', 'unknown'];
 
+    /**
+     * Per-volume state reported by the native kernel driver (Phase 5).
+     */
+    public const DRIVER_STATES = ['pass_through', 'protected', 'protection_failed', 'not_attached'];
+
+    public const CONTROL_DEVICE_STATES = ['open', 'absent', 'access_denied', 'error'];
+
     public const OVERLAY_WARNING_STATUSES = ['warning', 'critical', 'exhausted'];
 
     public const MAINTENANCE_PHASES = [
@@ -63,8 +70,10 @@ final class ProtectionStatus
     /**
      * Codes that appear only in a report's `errors[]` and are never returned by an operation (contract section 6).
      * `state_not_durable` is critical: the engine's own state would not survive a restore, so the device shows as `error`.
+     * `driver_filter_without_driver` is critical: a volume lists the native filter but the driver is not installed, so that volume
+     * cannot start at the next boot (the engine service removes the entry when it runs).
      */
-    public const REPORT_ONLY_ERROR_CODES = ['state_not_durable'];
+    public const REPORT_ONLY_ERROR_CODES = ['state_not_durable', 'driver_filter_without_driver'];
 
     /**
      * Display status derivation, first match wins (contract 1.5).

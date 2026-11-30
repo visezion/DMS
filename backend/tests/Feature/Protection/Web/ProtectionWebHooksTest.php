@@ -194,9 +194,10 @@ class ProtectionWebHooksTest extends TestCase
             ->assertSee('php artisan migrate')
             ->assertSee('php artisan schedule:run')
             ->assertSee('every minute')
-            ->assertSee('The kernel driver is blocked.')
+            ->assertSee('The native kernel driver is test-signed and lab only.')
             ->assertSee('Workstation Protection (DMS Freeze) pages added.')
-            ->assertSee('Last update: 2026-11-28')
+            ->assertSee('Workstation Protection: native kernel driver provider (Phase 5).')
+            ->assertSee('Last update: 2026-11-30')
             ->assertSee('href="#workstation-protection"', false)
             ->getContent();
 
