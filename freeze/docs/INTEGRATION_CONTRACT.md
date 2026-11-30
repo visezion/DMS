@@ -16,7 +16,7 @@ and the deviation must be recorded in `IMPLEMENTATION_STATUS.md`.
 | Freeze client SDK | `freeze/src/Dms.Freeze.Client` | .NET 8 | Local API client used by the DMS agent and the console |
 | Local console | `freeze/src/Dms.Freeze.Console` | .NET 8 | Local CLI/tray administration |
 | Native storage engine (reference) | `freeze/storage-engine` | Portable C17 (kernel-compatible subset) | Block-level copy-on-write core, overlay format, control block |
-| Kernel driver | `freeze/driver` | WDK (KMDF/WDM) | **Blocked**: no WDK, no signing certificate, no test VMs in the dev environment |
+| Kernel driver | `freeze/driver` | WDK (WDM) | **Phase 4 pass-through prototype** (2026-11-30): built with the WDK from NuGet, protects nothing, never loaded; no signing certificate, test VMs being set up |
 | DMS agent integration | `agent/` | existing .NET 8 agent | Job handlers, protection report, maintenance orchestration |
 | DMS backend module | `backend/` | Laravel 11 | Data model, API, scheduling, UI, RBAC, audit |
 

@@ -211,7 +211,7 @@ Meaning: the device is protected in the current session, and one of the engine's
 - Command results and error codes are on the device page (Command history) and on the batch page.
 
 ### Known limits
-- The native kernel driver is blocked (no Windows Driver Kit, no signing certificate, no test machines). Only engine releases exist. Devices are protected through the Windows Unified Write Filter, which needs Windows Enterprise, Education or IoT Enterprise.
+- The native kernel driver is a pass-through prototype for test VMs (`freeze/driver/README.md`): it protects nothing, and a version that loads on ordinary PCs needs a Microsoft signature (an EV certificate and a Hardware Dev Center account). Only engine releases exist. Devices are protected through the Windows Unified Write Filter, which needs Windows Enterprise, Education or IoT Enterprise.
 - The current engine build refuses `thawed_locked`, `audit_only`, locking users out during maintenance and non-empty persistent spaces; the pages show these disabled or say so.
 - Nothing has been validated on a physical Windows machine yet: start with a pilot group. The pages were looked at in one browser engine only, headless Edge (`freeze/docs/TEST_RESULTS.md` section 5.5); run `npm run build` after updating so that their styles are in the asset build.
 - There is no tray application and no status display for standard users. A standalone engine cannot export its recovery secret.

@@ -302,7 +302,7 @@ are in [`TEST_RESULTS.md`](TEST_RESULTS.md). This section does not repeat them.
 
 - **Implemented** means the code exists and automated tests cover it. It does not mean the code has run on a protected Windows machine.
   **Nothing has.** The development host runs Windows 10 Pro, where the Windows Unified Write Filter (UWF) is not available. The project has
-  no virtual machine, no Windows Driver Kit (WDK) and no signing certificate.
+  no virtual machine yet and no signing certificate. The Windows Driver Kit (WDK) is used from its NuGet package without being installed.
 - **Tested by** names a test project or folder. All of them replace the write filter, registry, process execution, services and clock with
   fakes. A few engine and agent tests touch the real machine in harmless ways (a real in-process named pipe, DPAPI, the process token,
   temporary files, loopback UDP). A small set of engine tests that only **read** the real machine (the UWF read script, registry values,
@@ -316,7 +316,7 @@ are in [`TEST_RESULTS.md`](TEST_RESULTS.md). This section does not repeat them.
 |---|---|---|---|---|
 | D1 | Engine service, client SDK, console (`freeze/src`) | Implemented | `freeze/tests/Dms.Freeze.Tests` | Never run against a real UWF; installers never executed; `thawed_locked`, `audit_only`, `lock_users` and persistent spaces are refused |
 | D2 | Storage-engine reference (`freeze/storage-engine`) | Implemented, user mode only | C tests run by `storage-engine/build.cmd` | Not a driver; no real storage stack |
-| D3 | Kernel driver (`freeze/driver`) | **Blocked. No code.** | none | No WDK, no signing certificate, no test VMs |
+| D3 | Kernel driver (`freeze/driver`) | **Phase 4 pass-through prototype** (protects nothing) | `driver/build.ps1` (compile, driver code analysis, PE and INF checks); `driver/scripts/Test-PassThrough.ps1` for the VM, not run | Never loaded on any machine; no copy-on-write; no release signature |
 | D4 | Backend data model and API | Implemented | `backend/tests/Unit/Protection`, `backend/tests/Feature/Protection` | Run on SQLite only; no real engine or agent |
 | D5 | Dashboard pages | Implemented | `backend/tests/Feature/Protection/Web` | Looked at in one browser engine only (headless Edge) |
 | D6 | AI integration | Implemented (three fixed actions) | `ProtectionAi*Test`, `ProtectionAssistantTest`, `ProtectionRiskSignalsTest`, `ProtectionWebRollbackGuardTest` | No live model run |
@@ -383,8 +383,21 @@ engine's native provider does not use it yet. It is not part of CI (it needs MSV
 
 ### D3. Kernel driver
 
-Blocked. `freeze/driver` contains only a README. There is no driver code, INF, project or binary. The WDK, a signing certificate and
-disposable test VMs are missing (`driver/README.md`). The design is in `DRIVER_DESIGN.md`. Phases 4 to 7 of `DEVELOPMENT_ROADMAP.md` depend on it.
+Phase 4 written on 2026-11-30 (`driver/README.md`, `driver/BUILD.md`): `DmsFreezeFlt.sys`, a WDM volume upper filter that attaches to one
+secondary volume, sends every request down unchanged with a remove lock, handles start, remove, device-usage notification and power as
+Microsoft's filter sample does, never attaches in Safe Mode, fails open, and exposes a control device for SYSTEM and Administrators with one
+read-only status IOCTL that says "pass-through only". A primitive driver package installs the service (demand start, `SERVICE_ERROR_NORMAL`).
+The decisions it needed are `DRIVER_DESIGN.md` section 14a.
+
+Checked on the development host (`TEST_RESULTS.md`, "Kernel driver"): built with WDK 10.0.26100.6584 from NuGet (nothing installed) and
+Visual Studio 2022 with `/W4 /WX`, code analysis with the WDK driver rules clean, PE layout fit for memory integrity, `InfVerif /w` and `/h`
+valid, catalog for Windows 10 1809 to Windows 11 24H2, test signature applied. An independent code review found no definite bug. The read-only
+helpers of the VM scripts were run on the host, and the host's real volume stack confirmed where a device-level upper filter lands.
+
+Not done: the driver has **not been loaded on any machine**. The VM steps (install, `Test-PassThrough.ps1`, Driver Verifier, removal from a running
+system and from Windows RE, the stack on each Windows 11 build) are Phase 4's exit criteria and wait for the development VM. Copy-on-write
+(Phase 5), the system volume (Phase 6), a Microsoft release signature (Phase 7, needs the university's EV certificate and Hardware Dev Center
+account), CodeQL and HLK are not started. The engine's native provider still detects only and never reports protection.
 
 ### D4. Backend data model and API
 

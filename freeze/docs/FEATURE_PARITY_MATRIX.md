@@ -62,8 +62,8 @@ Cloud service is probably older than Enterprise 10.20 (inference).
 | Blocked | An environment limit stops the work or its verification: no WDK, no signing certificate and no disposable test VMs (see `KNOWN_LIMITATIONS.md`). |
 | Out of scope | A deliberate decision not to offer it. |
 
-"For UWF" means the provider built on the Windows Unified Write Filter. "For native" means the block-level driver, which does not exist
-(the engine's native provider only detects it).
+"For UWF" means the provider built on the Windows Unified Write Filter. "For native" means the block-level driver, which does not exist yet:
+`freeze/driver` holds only a pass-through prototype that protects nothing (the engine's native provider only detects a driver).
 
 ---
 

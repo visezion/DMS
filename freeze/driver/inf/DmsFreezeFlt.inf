@@ -1,0 +1,50 @@
+;
+; DmsFreezeFlt.inf - DMS Freeze volume filter, Phase 4 pass-through prototype.
+;
+; A primitive driver package: it installs the service and nothing else. In Phase 4 the filter is attached to ONE secondary test
+; volume by scripts\Install-TestFilter.ps1 inside a disposable test VM. Never install this package on a real computer.
+; See freeze/driver/README.md and freeze/docs/DRIVER_DESIGN.md.
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Volume
+ClassGuid   = {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+Provider    = %ProviderName%
+DriverVer   = 01/01/1900,0.0.0.0
+CatalogFile = DmsFreezeFlt.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+DmsFreezeFlt.sys = 1,,
+
+[DefaultInstall.NTamd64]
+CopyFiles = DmsFreezeFlt.Files
+
+[DefaultInstall.NTamd64.Services]
+AddService = DmsFreezeFlt,,DmsFreezeFlt.Service
+
+; No [DefaultUninstall]: a primitive package (Windows 10 1903 and later) is removed with pnputil /delete-driver <oem#.inf> /uninstall.
+
+[DmsFreezeFlt.Files]
+DmsFreezeFlt.sys
+
+[DmsFreezeFlt.Service]
+DisplayName   = %ServiceName%
+Description   = %ServiceDescription%
+ServiceBinary = %13%\DmsFreezeFlt.sys
+ServiceType   = 1 ; SERVICE_KERNEL_DRIVER
+StartType     = 3 ; SERVICE_DEMAND_START: loaded when a volume that lists the filter is started (Phase 4, non-boot volumes only)
+ErrorControl  = 1 ; SERVICE_ERROR_NORMAL: a failure never blocks boot (DRIVER_DESIGN.md section 5.1)
+
+[Strings]
+ProviderName       = "DMS"
+DiskName           = "DMS Freeze volume filter"
+ServiceName        = "DMS Freeze volume filter (Phase 4 pass-through test build)"
+ServiceDescription = "Test build for disposable VMs. Passes every request to the volume below unchanged and protects nothing."

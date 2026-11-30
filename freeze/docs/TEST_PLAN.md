@@ -35,7 +35,7 @@ are recorded in `TEST_RESULTS.md`, each with evidence. A test with no evidence i
 | Unit (agent) | Handlers, envelope verification, idempotency, orchestrator | xUnit with fakes | A |
 | Integration | `Dms.Freeze.Client` and the console against the pipe server and dispatcher in-process (no test starts the service itself) over a real named pipe with a **fake provider**; agent against a fake engine; backend against simulated agents; contract values asserted on both sides (recovery vector; report JSON and display-status table have no shared fixture file) | xUnit, PHPUnit | A (pipe use is not state-changing) |
 | End to end | Server to agent to engine to real UWF, with restarts | Scripts driving the VM through Hyper-V and the DMS API | L |
-| Driver | Driver Verifier, WinDbg, HLK, BitLocker, Secure Boot, HVCI | VM lab with the lab services in section 5 | L, then P. **Blocked** until a driver exists. |
+| Driver | Driver Verifier, WinDbg, HLK, BitLocker, Secure Boot, HVCI | VM lab with the lab services in section 5 | L, then P. The Phase 4 pass-through prototype and its VM scripts exist (`driver/BUILD.md`); not run, no VM yet. |
 | Performance and scale | Engine micro-benchmarks, check-in load, report ingestion | C bench harness, load generator | A (micro), L (scale) |
 | Soak and fault injection | Power loss, network loss, repeated restart cycles | VM lab | L |
 

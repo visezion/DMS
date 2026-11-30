@@ -6,8 +6,8 @@ product next to the Device Management System (DMS): the **DMS Freeze engine** pr
 Protection module** adds fleet control, scheduling, reporting, approvals and audit.
 
 **Status: foundation iteration, integrated on 2026-11-28. The code is written and covered by automated tests that use fakes. Nothing in this directory has been validated on a protected Windows machine.**
-The development host runs Windows 10 Pro, on which the Windows Unified Write Filter is unavailable, and it has no Windows Driver Kit, no signing certificate and no test VMs. The kernel
-driver is blocked and does not exist. What has and has not been built and tested is recorded in `docs/IMPLEMENTATION_STATUS.md` and `docs/TEST_RESULTS.md`; the list of limits is
+The development host runs Windows 10 Pro, on which the Windows Unified Write Filter is unavailable, and it has no signing certificate and no test VMs yet. The kernel
+driver exists only as a Phase 4 pass-through prototype (built with the WDK from NuGet) that protects nothing and has not been loaded on any machine. What has and has not been built and tested is recorded in `docs/IMPLEMENTATION_STATUS.md` and `docs/TEST_RESULTS.md`; the list of limits is
 `docs/KNOWN_LIMITATIONS.md`. This is not a claim of feature parity with any commercial product.
 
 ## Rules the product follows
@@ -31,7 +31,7 @@ driver is blocked and does not exist. What has and has not been built and tested
 | UWF provider | Implemented (CIM first, `uwfmgr.exe` as the fallback). Supports Windows Enterprise, Education and IoT Enterprise only. Not run on a real UWF machine |
 | Native provider | Detection only. It cannot freeze anything |
 | Native storage engine (C reference) | Implemented in `storage-engine/`; user-mode tests only (`docs/STORAGE_ENGINE_DESIGN.md`) |
-| **Kernel driver** | **Blocked, not implemented** (`driver/README.md`, `docs/DRIVER_DESIGN.md`) |
+| **Kernel driver** | **Phase 4 pass-through prototype only: builds and passes the static checks, protects nothing, never loaded** (`driver/README.md`, `docs/DRIVER_DESIGN.md`) |
 | Installer and release scripts | Written in `installer/` and `scripts/`. The installer scripts have never been executed |
 | DMS server module and agent integration | Implemented in `backend/` and `agent/` of the DMS repository. Open items are in `docs/IMPLEMENTATION_STATUS.md` |
 
@@ -56,7 +56,7 @@ freeze/
   tests/
     Dms.Freeze.Tests/        xUnit tests with fakes (some use a real in-process pipe and temporary files)
   storage-engine/            portable C17 block-level copy-on-write core, tests, micro-benchmark, build.cmd
-  driver/                    kernel driver (README only; blocked)
+  driver/                    kernel driver: Phase 4 pass-through prototype, package, build and VM test scripts
   installer/                 install-engine.ps1, uninstall-engine.ps1
   scripts/                   build-release.ps1
   dist/                      release package output (ignored by git)

@@ -7,8 +7,8 @@ namespace Dms.Freeze.Core.Providers.Native;
 public sealed record NativeDriverProbe(bool Reachable, string? DriverVersion, string? Error);
 
 /// <summary>
-/// Seam for the future native driver client (control device / IOCTL). The kernel driver does not exist yet (it is blocked
-/// on the WDK, a signing certificate and test VMs), so the default implementation <see cref="UnavailableNativeDriverClient"/>
+/// Seam for the future native driver client (control device / IOCTL). The kernel driver is only a pass-through prototype
+/// (freeze/driver, Phase 4) that protects nothing, so the default implementation <see cref="UnavailableNativeDriverClient"/>
 /// reports that nothing can be reached. A real client slots in here without changing the provider or the engine.
 /// </summary>
 public interface INativeDriverClient
@@ -30,7 +30,8 @@ public sealed class UnavailableNativeDriverClient : INativeDriverClient
 }
 
 /// <summary>
-/// The native (kernel driver) provider. <b>Detection only in this iteration.</b> The block-level driver does not exist, so this
+/// The native (kernel driver) provider. <b>Detection only in this iteration.</b> The block-level driver does not exist (the
+/// Phase 4 driver in freeze/driver only passes requests through), so this
 /// provider never protects anything: it detects the driver service registry key and reports <c>driver_not_installed</c> (or,
 /// if someone registered a service with that name, <c>probe_failed</c> because nothing can talk to it). Every mutating call
 /// returns <c>provider_unavailable</c> and every state read is a failure, never "unprotected".

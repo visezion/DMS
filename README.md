@@ -176,7 +176,7 @@ DMS Freeze is reboot-to-restore protection for Windows workstations: changes mad
 - the **DMS Freeze engine** in `freeze/` (a Windows service, a client SDK for the agent, and the console `dmsfreeze.exe`), which protects one machine and works without a DMS server;
 - the **Workstation Protection** module in `backend/` (pages under `/admin/protection`, REST API under `/api/v1/protection`) and `agent/` (protection jobs and report), which adds fleet control, maintenance schedules, approvals and audit.
 
-Status: the code is written and covered by automated tests that use fakes. Nothing has been validated on a protected Windows machine. The native kernel driver is blocked, and protection uses the Windows Unified Write Filter, which needs Windows Enterprise, Education or IoT Enterprise. The agent project references `freeze/src/Dms.Freeze.Client`, so build the agent from a checkout that contains both folders.
+Status: the code is written and covered by automated tests that use fakes. Nothing has been validated on a protected Windows machine. The native kernel driver exists only as a pass-through prototype that protects nothing and has not been loaded on any machine (`freeze/driver/README.md`), so protection uses the Windows Unified Write Filter, which needs Windows Enterprise, Education or IoT Enterprise. The agent project references `freeze/src/Dms.Freeze.Client`, so build the agent from a checkout that contains both folders.
 
 Start with [freeze/README.md](freeze/README.md). The limits are in [freeze/docs/KNOWN_LIMITATIONS.md](freeze/docs/KNOWN_LIMITATIONS.md).
 

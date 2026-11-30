@@ -8,7 +8,7 @@ The version number comes from `Directory.Build.props`.
 ## [0.1.0] - Unreleased
 
 The foundation iteration, built on branch `feature/dms-freeze-foundation`. The code is written and covered by automated tests that use fakes. **Nothing has been validated on a protected
-Windows machine or in a VM**, the dashboard was looked at in one browser engine only, and the kernel driver is blocked. Results of the test runs are in `docs/TEST_RESULTS.md`. The list of limits is in `docs/KNOWN_LIMITATIONS.md`;
+Windows machine or in a VM**, the dashboard was looked at in one browser engine only, and the kernel driver is a pass-through prototype that protects nothing. Results of the test runs are in `docs/TEST_RESULTS.md`. The list of limits is in `docs/KNOWN_LIMITATIONS.md`;
 read it before relying on any item below.
 
 ### Added
@@ -38,7 +38,10 @@ read it before relying on any item below.
 
 - A portable C17 reference implementation of the block-level copy-on-write design: lazy block map, slot allocator, RAM and disk overlay backends, A/B control block with a fail-safe default of FROZEN,
   overlay exhaustion that never writes the baseline, and discard. Tests, an AddressSanitizer build, a `cl /kernel` compile check and a user-mode micro-benchmark run from `build.cmd`.
-- The kernel driver is **not** part of this release: it is blocked (`driver/README.md`, `docs/DRIVER_DESIGN.md`).
+- The kernel driver is **not** part of this release. `driver/` holds the Phase 4 pass-through prototype (`DmsFreezeFlt.sys`, a WDM volume upper
+  filter that sends every request down unchanged and protects nothing), its primitive driver package, `build.ps1` (WDK 10.0.26100 from NuGet, code
+  analysis with the driver rules, PE checks for memory integrity, `InfVerif`, `Inf2Cat`, optional test signature) and guarded install, test and removal
+  scripts for a disposable development VM. It has not been loaded on any machine (`driver/README.md`, `driver/BUILD.md`, `docs/DRIVER_DESIGN.md` 14a).
 
 #### DMS server module (`backend/`)
 
@@ -124,7 +127,7 @@ read it before relying on any item below.
 
 ### Known limitations
 
-See [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md). The main ones: no validation on real hardware or in a VM, the kernel driver is blocked, the modes `thawed_locked` and `audit_only` and
+See [`docs/KNOWN_LIMITATIONS.md`](docs/KNOWN_LIMITATIONS.md). The main ones: no validation on real hardware or in a VM, the kernel driver is a pass-through prototype that protects nothing, the modes `thawed_locked` and `audit_only` and
 `lock_users` are refused, persistent spaces do not exist, a standalone engine cannot export its recovery secret, and a device without a registered request-signing key can still report state and
 deliver a first recovery key without a signature; a device key expires after a year without a verified request (F-18). The code findings S-1 to S-7 were fixed at integration
 (`docs/IMPLEMENTATION_STATUS.md`).

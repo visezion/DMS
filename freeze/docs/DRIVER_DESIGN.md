@@ -1,8 +1,9 @@
 # DMS Freeze - Native Driver Design Review
 
-Status: **design only. The kernel driver is not implemented.** No driver code, INF, project or binary exists in this
-repository, and none may be written until the decisions in this review are accepted and the prerequisites in
-`freeze/driver/README.md` are met.
+Status: **Phase 4 pass-through prototype written (2026-11-30); it protects nothing and has not been loaded on any machine.**
+`freeze/driver` holds a WDM volume filter that attaches to one secondary volume and passes every request through, its package and
+build, and the scripts for a disposable development VM (`freeze/driver/README.md`, `BUILD.md`). The decisions it needed are in section
+14a. Copy-on-write (Phase 5) and everything after it are not started. The rest of this review is still the design to follow.
 
 This document is the architecture review that must precede any driver code. Microsoft documentation is cited by URL; every
 page was accessed on 2026-11-27. Three kinds of statement are kept apart:
@@ -16,9 +17,9 @@ page was accessed on 2026-11-27. Three kinds of statement are kept apart:
 
 | Blocker | Evidence | Consequence |
 |---|---|---|
-| No Windows Driver Kit | `C:\Program Files (x86)\Windows Kits\10\Include` holds only user-mode SDK folders (10.0.19041.0, 10.0.22621.0, 10.0.26100.0); the `km` (kernel-mode) header folder does not exist | Nothing kernel-mode can be compiled on the development host |
+| No Windows Driver Kit (**resolved 2026-11-30**) | `C:\Program Files (x86)\Windows Kits\10\Include` holds only user-mode SDK folders; the `km` folder does not exist. Resolved without installing anything: WDK 10.0.26100.6584 is used from its NuGet package, extracted outside the repository (`freeze/driver/BUILD.md`) | The Phase 4 filter now compiles and links on the development host |
 | No driver-signing certificate | None available | A kernel driver cannot be loaded with Secure Boot on, and cannot be shipped (section 9) |
-| No disposable test VMs | None provisioned | A boot-start storage filter can make a machine unbootable; testing it on the owner's primary workstation is forbidden by the safety rules (contract section 9) |
+| No disposable test VMs (being set up, 2026-11-30) | None provisioned yet; the owner is creating VMware VMs | A boot-start storage filter can make a machine unbootable; testing it on the owner's primary workstation is forbidden by the safety rules (contract section 9) |
 | Host is Windows 10 Pro 19045, not elevated | `EditionID` Professional | UWF is unavailable, and no administrative or boot-configuration command may run |
 
 A volume filter that loads at boot sits in the path of every read and write of the system volume. A defect there can cause
@@ -93,6 +94,13 @@ multi-disk volumes and Storage Spaces; replacing antivirus, EDR or backup.
 
 Both gaps are closed by one lab procedure: on each target build, attach WinDbg and run `!devstack` on a volume device object
 (see section 11). The result is part of the compatibility record, not an assumption.
+
+**Observation (2026-11-30, development host, Windows 10 Pro 22H2 build 19045, read-only):** the device property `DEVPKEY_Device_Stack` of a
+data volume (`STORAGE\VOLUME\...`) lists, top first, `\Driver\volsnap`, `\Driver\volume`, `\Driver\iorate`, `\Driver\fvevol`,
+`\Driver\volmgr`. So on this build `volsnap` is above the volume function driver and `fvevol` below it. By the documented build order
+(device upper filters attach after the function driver and before class upper filters), a filter in the device's `UpperFilters` lands
+between `volsnap` and `volume`, above `fvevol`, which is the placement section 3.3 asks for. To be confirmed with the filter attached in
+the VM on each Windows 11 build (Phase 4 exit criterion 2); `Test-PassThrough.ps1` records the stack.
 
 ### 3.3 Candidates
 
@@ -550,6 +558,21 @@ Likelihood and impact are reviewer judgements for planning (L = low, M = medium,
 | OQ-D7 | Behaviour for `audit_only` in the native provider. |
 | OQ-D8 | Report TRIM support so NTFS keeps issuing discards (overlay space is then reclaimed) or report none (the overlay only grows)? Both are safe for the engine (`STORAGE_ENGINE_DESIGN.md` section 18, item 7). |
 | OQ-D9 | Complete inventory of write-capable paths: TRIM, WRITE SAME, ODX offload, SCSI and ATA pass-through, raw disk handles, secure erase, layout-changing disk IOCTLs. Each is intercepted, denied, or recorded as an accepted bypass. |
+
+## 14a. Decisions for Phases 4 and 5 (2026-11-30)
+
+Taken so that the Phase 4 prototype could be written. Each is revisited when lab evidence contradicts it.
+
+| ID | Decision | Reason |
+|---|---|---|
+| OQ-D1 | Option A: a small dedicated unprotected partition, created at provisioning, holds the control block and the engine's `events`, `logs` and `secrets` for the native provider. Option E (raw sectors outside every partition) is not used in the first release. Phase 4 has no state, so nothing is implemented yet | A is the only option that is visible to the operating system and its tools, survives partitioning tools, and holds all of the engine state; E holds only the control block and can be overwritten by partitioning tools |
+| OQ-D2 | The driver is **not** registered in the SafeBoot keys, and it never attaches when `InitSafeBootMode` is non-zero (implemented in `DmsfzAddDevice`). Safe Mode is documented as unprotected | Safe Mode stays a recovery route where an administrator can remove the filter; the trade-off goes into `KNOWN_LIMITATIONS.md` when protection exists |
+| OQ-D3 | Phase 4: a device-specific `UpperFilters` entry on one secondary test volume, written by a VM-only test script through the configuration manager, with a primitive driver package that only installs the service. Phase 5 and later: the class-wide route is chosen in the lab between the documented installer-application route and an extension INF with `AddFilter`, by `InfVerif /h` and Dashboard acceptance | A per-device entry cannot touch any other volume, needs no boot-start and no class-key change, and is removable with Safe Mode or offline; it is a lab route only, never the product installer |
+| OQ-D4 | No disk overlay in the first release of the native provider: RAM overlay only. Disk overlay and its ephemeral-key encryption are deferred together | Avoids cryptography in the data path (R-16) and the recursion risk of rule 4 in section 7 |
+| OQ-D5 | One overlay budget shared by all protected volumes, with per-volume usage reported | Matches the contract, whose overlay settings are not per volume, and UWF's single overlay |
+| OQ-D6 | No dump filter. Policy: paging file and crash dump stay off protected volumes, or crash dumps are disabled; the engine is to report a critical error when a paging or dump file is on a protected volume (Phase 5) | A dump filter cannot redirect (the offset may not change) and adds a boot-critical component that can break hibernation |
+| OQ-D7 | The native provider refuses `audit_only`, as the UWF provider does (`invalid_request`, "not supported in this build") | No engine-wide audit mode exists; reporting a mode that is not enforced is forbidden |
+| OQ-D8, OQ-D9 | Decided in Phase 5, when the write path exists and can be tested | They depend on the overlay implementation and lab observation |
 
 ## 15. What this review does not claim
 

@@ -207,7 +207,7 @@ https://learn.microsoft.com/en-us/windows/client-management/mdm/unifiedwritefilt
 
 ### R11 Native provider (design stage, cannot be executed today)
 
-The driver does not exist. This is the intended offline removal when Windows will not start, to be proved in the lab. Microsoft's own
+The protecting driver does not exist yet; the Phase 4 pass-through prototype has its own VM removal steps (`freeze/driver/BUILD.md` section 7). This is the intended offline removal when Windows will not start, to be proved in the lab. Microsoft's own
 boot-failure guidance for stop code 0x7B is to delete non-Microsoft lower and upper filter entries under the class key.
 
 1. Have the BitLocker recovery key. Boot the Windows Recovery Environment (Shift+Restart, recovery media, or after two failed starts).

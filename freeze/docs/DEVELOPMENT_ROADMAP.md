@@ -8,7 +8,7 @@ project does not have yet (WDK, signing certificate, test VMs).
 **Phase 1 (Foundation) is code complete, and its exit criteria are not all met.** As of 2026-11-28 the contract, this documentation set, the engine
 (core, service, client SDK and console), the storage-engine C reference, the backend module (data model, API, scheduler, dashboard pages, AI integration)
 and the DMS agent integration all exist, with automated tests that use fakes. The UWF provider has never run on a real UWF machine, no VM lab exists and the
-kernel driver is blocked. What is built, tested and missing is in `IMPLEMENTATION_STATUS.md` ("DMS Freeze implementation status"). Test results with counts are in
+kernel driver is a Phase 4 pass-through prototype that has not been loaded anywhere. What is built, tested and missing is in `IMPLEMENTATION_STATUS.md` ("DMS Freeze implementation status"). Test results with counts are in
 `TEST_RESULTS.md`. No protection has been validated on any Windows machine.
 
 **Next:** close the Phase 1 exit criteria that need no lab (shared contract fixtures, a CI job for the C tests, the first run of the Windows CI job, an independent review
@@ -92,7 +92,11 @@ Exit criteria:
 3. A pilot (see `TEST_PLAN.md` section 6) of an agreed period ends without a device that needed recovery outside the guide.
 4. Tenant isolation tests run with `DMS_STANDALONE_MODE=false` (X-15).
 
-## Phase 4 - Driver prerequisites and pass-through prototype (Blocked)
+## Phase 4 - Driver prerequisites and pass-through prototype (in progress)
+
+State on 2026-11-30: the toolchain (WDK from NuGet), decisions OQ-D1 to OQ-D7 (`DRIVER_DESIGN.md` section 14a), the pass-through filter, its
+package, build checks and guarded VM scripts are done (`freeze/driver`). None of the exit criteria below has been run: they need the
+development VM.
 
 Prerequisites (`freeze/driver/README.md`): a WDK that matches the compiler (WDK 10.0.26100.6584 with Visual Studio 2022, or the current WDK with Visual Studio 2026, or the EWDK), disposable VMs, kernel
 debugging over KDNET, a development signing method for a test VM.

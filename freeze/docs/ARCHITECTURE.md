@@ -34,7 +34,7 @@ Rules that shape every decision below:
 | Client SDK | `freeze/src/Dms.Freeze.Client` | .NET 8 | Named-pipe client used by the DMS agent and the console |
 | Local console `dmsfreeze.exe` | `freeze/src/Dms.Freeze.Console` | .NET 8 | Local command line and tray administration |
 | Native storage engine (reference) | `freeze/storage-engine` | Portable C17, kernel-compatible subset | Block-level copy-on-write core, overlay format, persistent control block |
-| Kernel driver | `freeze/driver` | WDK (WDM) | **Blocked, not implemented** (see `DRIVER_DESIGN.md`) |
+| Kernel driver | `freeze/driver` | WDK (WDM) | **Phase 4 pass-through prototype**: protects nothing, never loaded (see `DRIVER_DESIGN.md`) |
 | DMS agent integration | `agent/` | Existing .NET 8 agent | Job handlers, protection report, maintenance orchestrator |
 | DMS server module | `backend/` | Laravel 11 | Data model, API, scheduling, UI, RBAC, audit |
 

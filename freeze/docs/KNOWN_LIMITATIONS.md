@@ -6,7 +6,8 @@ Status: 2026-11-28 (integration). This list is meant to be uncomfortable. A limi
 
 | Blocker | Effect |
 |---|---|
-| **No Windows Driver Kit.** The development host has only the user-mode Windows SDK folders; there is no kernel-mode (`km`) header folder. | The kernel driver cannot be compiled here. It does not exist. |
+| The Windows Driver Kit is not installed; it is used from its NuGet package (`driver/BUILD.md`). | The driver builds and is checked statically here, but the Visual Studio driver project type and the WDK's own Visual Studio integration are not available; `driver/build.ps1` calls the compiler directly. |
+| **The kernel driver is a Phase 4 pass-through prototype.** | It attaches to one test volume and passes everything through. It has not been loaded on any machine, has no copy-on-write and protects nothing. A status tool that keeps `\\.\DmsFreezeFlt` open while the last filtered volume detaches stops the control device from being recreated until the handle closes (status only; I/O is unaffected). |
 | **No driver-signing certificate** (no EV certificate, no Hardware Dev Center account). | A kernel driver cannot be loaded with Secure Boot on or shipped. |
 | **No disposable test VMs and no lab.** | No protection has been validated on any Windows machine. Only automated tests with fakes, and read-only probes of the development host, have run (`TEST_RESULTS.md`). |
 | **The development host is the owner's primary workstation: Windows 10 Pro 19045, not elevated.** | UWF is not available on Pro. State-changing commands are forbidden by the safety rules (`dism /enable-feature`, mutating `uwfmgr`, `bcdedit`, `sc create`, `pnputil`, `manage-bde`, `shutdown`, `diskpart`, VHD creation, driver or service installation). |
@@ -50,7 +51,7 @@ fakes, synthetic samples and read-only probes. It is not a statement about a pro
 
 ## 4. Native driver limits (design stage; nothing is implemented)
 
-- **The kernel driver is blocked.** No driver code exists (`driver/README.md`). The engine's native provider only detects the driver service; it reports `driver_not_installed` and cannot freeze anything. Windows Pro and Pro Education devices therefore cannot be protected.
+- **There is no block-level protection.** `driver/` holds only the Phase 4 pass-through prototype, which sends every request down unchanged and has not been loaded on any machine (`driver/README.md`). The engine's native provider only detects the driver service; it reports `driver_not_installed` and cannot freeze anything. Windows Pro and Pro Education devices therefore cannot be protected.
 - Volume-class filter, single-disk NTFS volumes only in the first release. No dynamic disks, no spanned volumes, no Storage Spaces.
 - No path or registry exclusions at block level. Persistent spaces replace them; engine state needs a medium outside the protected volume (open question OQ-D1).
 - Safe Mode is expected to be unprotected unless the driver is added to the SafeBoot keys (open question OQ-D2).

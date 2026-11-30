@@ -215,7 +215,7 @@ public interface IReadOnlyProtectionProvider
 
 /// <summary>
 /// A protection backend. Implementations: <see cref="Uwf.UwfProtectionProvider"/> (Windows Unified Write Filter) and
-/// <see cref="Native.NativeProtectionProvider"/> (detection only in this build: the kernel driver does not exist yet).
+/// <see cref="Native.NativeProtectionProvider"/> (detection only in this build: the kernel driver is a pass-through prototype that protects nothing).
 /// All reads are tri-state and all mutating calls must be followed by a readback by the caller before it claims success.
 /// </summary>
 public interface IProtectionProvider : IReadOnlyProtectionProvider

@@ -24,6 +24,7 @@ hardware or in a virtual machine. The dashboard pages were looked at in one brow
 | Engine: build | `dotnet build freeze/Dms.Freeze.sln --no-incremental` | 0 warnings, 0 errors (warnings are errors in this solution) |
 | Engine: tests | `dotnet test freeze/Dms.Freeze.sln` | 1441 passed, 0 failed, 7 skipped (1448 tests) |
 | Engine: opt-in real-machine probes | `DMS_FREEZE_VM_TESTS=1 dotnet test freeze/Dms.Freeze.sln --filter ...` (the 7 skipped tests) | 7 passed, read-only (section 3.2) |
+| Kernel driver (Phase 4 pass-through prototype) | `freeze/driver/build.ps1 -Analyze` | Builds in Release and Debug; driver code analysis clean; PE, `InfVerif` and `Inf2Cat` checks pass. Never loaded (section 4a) |
 | Storage engine | `freeze/storage-engine/build.cmd` | All steps passed: release build 65 of 65, AddressSanitizer build 65 of 65 |
 | Agent: build | `dotnet build agent/Dms.Agent.sln --no-incremental` | 0 warnings, 0 errors |
 | Agent: tests | `dotnet test agent/Dms.Agent.sln` | 679 passed, 0 failed, 0 skipped |
@@ -91,6 +92,27 @@ The rig now logs the Win32 error when it cannot create or write a test file, so 
 defect. The full run above was made after that change.
 
 This is a user-mode reference implementation. It shows the copy-on-write logic is correct, not that a kernel driver works (section 6).
+
+## 4a. Kernel driver (`freeze/driver`, Phase 4 pass-through prototype)
+
+Run on 2026-11-30 on the development host. **The driver was not loaded, installed or registered anywhere**; these are build-time checks only.
+
+| Check | Command | Result |
+|---|---|---|
+| Toolchain | WDK 10.0.26100.6584 and SDK build tools from NuGet, extracted to a scratch folder; Visual Studio Community 2022 17.14 (MSVC 14.44) | Nothing installed |
+| Build, Release and Debug | `driver\build.ps1 -Analyze -TestSignPfx ...` | Compiled with `/kernel /W4 /WX /GS /guard:cf`, linked; both configurations |
+| Code analysis | `/analyze` with the WDK driver rules (`WindowsPrefast`), kit headers excluded | No finding in the driver's code. Two findings were false positives for filter drivers and are suppressed at the site with the reason: the device object "leak" (owned by the device stack after attach) and a null completion-routine context (always passed) |
+| Layout of the status structure | `C_ASSERT` on size 112 and the field offsets the user-mode parser reads | Holds |
+| PE layout for memory integrity | `dumpbin /headers` in `build.ps1` | No section both writable and executable; 0x1000 section alignment; NX compatible |
+| Imports | `dumpbin /imports` | Documented kernel exports only (`ntoskrnl`), including `InitSafeBootMode`; the rest come from Microsoft's `wdmsec.lib` behind `IoCreateDeviceSecure` |
+| INF | `InfVerif /w` and `InfVerif /h` | Valid in both modes (Windows Driver and WHQL signature requirements, rules of OS build 10.0.26200) |
+| Catalog | `Inf2Cat /os:10_RS5_X64,10_VB_X64,10_CO_X64,10_NI_X64,10_GE_X64` | Signability test passed, no errors or warnings |
+| Test signature | `signtool sign /fd SHA256` with a self-made code-signing certificate (files only, in no certificate store) | Signed. `signtool verify` on the host fails with an untrusted root, as it must: the host does not trust the test certificate |
+| VM scripts | PowerShell parser on all scripts; the read-only helpers run on the host | No parse error. On the host: the guard refuses (not elevated, not a VM), the system volume is refused, the volume lookup and the status query work, and `DEVPKEY_Device_Stack` of a data volume reads `volsnap > volume > iorate > fvevol > volmgr` (`DRIVER_DESIGN.md` section 3.2) |
+| Independent review | A reviewer read the driver, INF and IOCTL header against the WDM filter rules | No definite bug. Taken up: compile-time layout checks. Recorded: the control device cannot be recreated while a handle to the previous one is open (`KNOWN_LIMITATIONS.md`) |
+
+Not run: everything that needs the development VM (install, `Test-PassThrough.ps1`, Driver Verifier, removal, the stack on Windows 11), CodeQL,
+HLK.
 
 ## 5. DMS integration
 
@@ -225,7 +247,7 @@ database. The layout fixes use CSS `:has()` and `contain: inline-size`, which ne
 | Area | Why |
 |---|---|
 | UWF on a supported edition (Enterprise, Education, IoT Enterprise) | No such machine or VM was available. All UWF behaviour is tested against fakes and the read-only probe. The acceptance tests in `TEST_PLAN.md` (T-01 to T-15, X-01 and others) are still to be run on a disposable VM |
-| Native kernel driver | It is not built. Building, signing and loading it needs the WDK, a signing certificate and test VMs. Secure Boot and driver signature enforcement were not, and must not be, bypassed |
+| Native kernel driver | The Phase 4 pass-through prototype was built and checked statically (section 4a) but never loaded: that needs the development VM. Copy-on-write does not exist. A release signature needs an EV certificate and a Hardware Dev Center account. Secure Boot and driver signature enforcement were not, and must not be, bypassed on a real computer |
 | Dashboard pages beyond one browser engine | The pages were looked at in headless Edge (Chromium) only (section 5.5). Firefox, Safari, tablet widths, keyboard and screen-reader use, and submitting the forms were not checked |
 | Installers and deployment scripts | `freeze/installer/install-engine.ps1`, `uninstall-engine.ps1`, `agent/installer/windows-service-install.ps1` and the `deploy/` scripts were checked by reading, parsing or a stubbed `dotnet` only. None was run on a real machine |
 | CI | The new Windows job in `.github/workflows/ci-cd.yml` has not run, because nothing was pushed |
