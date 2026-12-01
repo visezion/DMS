@@ -9,6 +9,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
 using Dms.Agent.Core.Jobs;
+using Dms.Agent.Core.Pki;
 using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Protocol;
 using Dms.Agent.Core.Runtime;
@@ -58,6 +59,9 @@ internal sealed class ApiClientOptions
 
     /// <summary>Where the device id and the enrolment token variables live. Defaults to the real environment.</summary>
     public IAgentEnvironment? AgentEnvironment { get; init; }
+
+    /// <summary>Client certificate (mutual TLS) handling. Defaults to the machine-store implementation in production and to none when an HTTP client is injected (tests).</summary>
+    public DeviceCertificateManager? DeviceCertificates { get; init; }
 }
 
 public sealed class ApiClient : IDeviceJobApi
@@ -75,6 +79,7 @@ public sealed class ApiClient : IDeviceJobApi
     private TimeSpan _collectInventoryInterval = InventoryReportPlanner.DefaultCollectInterval;
     private Dictionary<string, object?>? _lastFullInventory;
     private string _keysetTrustStatus = "unknown";
+    private readonly DeviceCertificateManager? _deviceCertificates;
 
     /// <summary>The HTTP client; throws when the transport policy refuses the configured server address (plain HTTP without the lab override, or no address).</summary>
     private HttpClient _httpClient => _http ?? throw new InvalidOperationException(_transportRefusal ?? "The HTTP client is not available.");
@@ -143,13 +148,20 @@ public sealed class ApiClient : IDeviceJobApi
         _behaviorIngestToken = ResolveBehaviorIngestToken();
         _requestSigningPublicKeyBase64 = ResolveRequestSigningPublicKeyBase64();
 
+        _deviceCertificates = options.DeviceCertificates ?? (production
+            ? new DeviceCertificateManager(
+                new WindowsDeviceCertificateStore(),
+                new FileMtlsStateStore(Path.Combine(_security.SecurityDirectory, "mtls-state.json")),
+                log: (kind, detail) => _security.Events.Record(kind, detail))
+            : null);
+
         if (options.Http is not null)
         {
             _http = options.Http;
         }
         else if (_security.Transport.Allowed)
         {
-            _http = CreateHttpClient(_bootstrapConfiguration.ResolvedApiBaseUrl, _security.PinnedCas());
+            _http = CreateHttpClient(_bootstrapConfiguration.ResolvedApiBaseUrl, _security.PinnedCas(), _deviceCertificates is null ? null : _deviceCertificates.ClientCertificate);
         }
         else
         {
@@ -243,9 +255,16 @@ public sealed class ApiClient : IDeviceJobApi
             response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, BuildPayload(deviceId, runtimeDiagnostics), cancellationToken);
         }
 
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            // A server that enforces mutual TLS answers 401 with a client_certificate_* reason; get the certificate now so the next check-in works.
+            await TryRecoverFromMissingClientCertificateAsync(response, deviceId, cancellationToken);
+        }
+
         response.EnsureSuccessStatusCode();
 
         CheckinResponseDto? responsePayload = await response.Content.ReadFromJsonAsync<CheckinResponseDto>(cancellationToken: cancellationToken);
+        await ApplyMtlsBootstrapAsync(responsePayload?.Bootstrap?.Mtls, deviceId, cancellationToken);
         _bootstrapConfiguration.PersistCheckinInterval(responsePayload?.Bootstrap?.CheckinIntervalSeconds);
         PersistBehaviorIngestToken(responsePayload?.Bootstrap?.BehaviorIngestToken);
         _inventoryPlanner.Commit(inventoryReport);
@@ -821,6 +840,61 @@ public sealed class ApiClient : IDeviceJobApi
         return string.Empty;
     }
 
+    /// <summary>Mutual TLS after a successful check-in. Never throws (check-in must not depend on it); with mtls off nothing happens.</summary>
+    private async Task ApplyMtlsBootstrapAsync(string? announcedMode, string deviceId, CancellationToken cancellationToken)
+    {
+        if (_deviceCertificates is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _deviceCertificates.EnsureAsync(MtlsModeParser.Parse(announcedMode), deviceId, new DeviceSignedCertificateIssuer(this, deviceId), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Swallowed on purpose: the manager already records failures and backs off.
+        }
+    }
+
+    private async Task TryRecoverFromMissingClientCertificateAsync(HttpResponseMessage response, string deviceId, CancellationToken cancellationToken)
+    {
+        if (_deviceCertificates is null)
+        {
+            return;
+        }
+
+        try
+        {
+            string body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (body.Contains("client_certificate_required", StringComparison.Ordinal) || body.Contains("client_certificate_invalid", StringComparison.Ordinal))
+            {
+                await _deviceCertificates.EnsureAsync(MtlsMode.Required, deviceId, new DeviceSignedCertificateIssuer(this, deviceId), cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The 401 is reported by EnsureSuccessStatusCode as before.
+        }
+    }
+
+    /// <summary><c>POST device/pki/certificate</c> with the normal device-signed request (the endpoint is exempt from the client-certificate check).</summary>
+    private sealed class DeviceSignedCertificateIssuer(ApiClient owner, string deviceId) : ICertificateIssuer
+    {
+        public async Task<IssuedCertificate> RequestAsync(string csrPem, CancellationToken cancellationToken)
+        {
+            using HttpResponseMessage response = await owner.SendDeviceJsonAsync(HttpMethod.Post, "device/pki/certificate", deviceId, new Dictionary<string, object?> { ["csr_pem"] = csrPem }, cancellationToken);
+            string body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new CertificateIssueException($"the server refused the certificate request ({(int)response.StatusCode}): {(body.Length > 200 ? body[..200] : body)}", (int)response.StatusCode);
+            }
+
+            return CertificateResponse.Parse(body);
+        }
+    }
+
     private void PersistBehaviorIngestToken(string? token)
     {
         if (string.IsNullOrWhiteSpace(token))
@@ -942,10 +1016,10 @@ public sealed class ApiClient : IDeviceJobApi
         }
     }
 
-    private static HttpClient CreateHttpClient(string baseAddress, IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2> pinnedCas)
+    private static HttpClient CreateHttpClient(string baseAddress, IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2> pinnedCas, Func<System.Security.Cryptography.X509Certificates.X509Certificate2?>? clientCertificate = null)
     {
         // TLS 1.2+, no redirects, and, when an internal CA is pinned, only certificates that chain to it.
-        SocketsHttpHandler handler = MtlsHttpClientFactory.CreateHandler(pinnedCas);
+        SocketsHttpHandler handler = MtlsHttpClientFactory.CreateHandler(pinnedCas, clientCertificate);
 
         return new HttpClient(handler)
         {

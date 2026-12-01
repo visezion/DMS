@@ -116,8 +116,22 @@ internal static class WindowsExtendedTelemetryCollector
         }
     }
 
+    /// <summary>
+    /// The script is FullLanguage-dependent (.NET method calls). It runs from <c>Program Files\DMS Agent\scripts</c> (hash-verified, inside the
+    /// base policy's path rule), so it keeps working under an enforced App Control policy. The ProgramData copy is only the fallback for a
+    /// layout where the agent folder is not writable (development).
+    /// </summary>
     private static string EnsureScriptFile()
     {
+        try
+        {
+            return new Runtime.ShippedScripts(Runtime.ShippedScripts.DefaultDirectory).Ensure(new Runtime.ShippedScript("windows-extended-telemetry.ps1", Script));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            // fall through to the legacy location
+        }
+
         string programData = Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData";
         string telemetryDir = Path.Combine(programData, "DMS", "Telemetry");
         Directory.CreateDirectory(telemetryDir);

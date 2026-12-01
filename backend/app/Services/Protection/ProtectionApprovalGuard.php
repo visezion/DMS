@@ -16,6 +16,10 @@ final class ProtectionApprovalGuard
 
     public static function refuseGenericDecision(ApprovalRequest $approval): void
     {
+        // Identity approvals (local-admin password reveal, temporary admin rights) are decided on the Directory pages.
+        if (in_array($approval->request_type, ['laps_reveal', 'local_admin_grant'], true)) {
+            abort(409, 'Identity approvals must be decided from the Directory pages.');
+        }
         if (in_array($approval->request_type, self::REQUEST_TYPES, true)) {
             abort(409, 'Protection approvals must be decided through /api/v1/protection/approvals/'.$approval->id.'/approve or /reject.');
         }

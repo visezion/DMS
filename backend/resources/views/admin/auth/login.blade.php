@@ -216,6 +216,8 @@
                     <div class="pt-1">
                         <button id="login-submit" type="submit" class="w-full rounded-lg text-white font-semibold py-2.5 hover:opacity-95 auth-brand-btn">Sign In</button>
                     </div>
+                    @include('admin.directory.partials.sso-buttons')
+
                     @if(($signupEnabled ?? false) === true)
                         <div class="text-center text-sm">
                             <span class="text-slate-500">Need an organization account?</span>

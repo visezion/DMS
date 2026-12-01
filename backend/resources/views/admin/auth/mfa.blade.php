@@ -51,7 +51,7 @@
             />
         </div>
         <p class="text-slate-600 text-sm mt-3">{{ $brandTagline }}</p>
-        <p class="text-slate-700 text-sm mt-2">Enter the 6-digit code from your authenticator app for <span class="font-semibold">{{ $email }}</span>.</p>
+        <p class="text-slate-700 text-sm mt-2">Enter the 6-digit code from your authenticator app (or a recovery code) for <span class="font-semibold">{{ $email }}</span>.</p>
 
         @if($errors->any())
             <div class="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ $errors->first() }}</div>
@@ -61,10 +61,14 @@
             @csrf
             <div>
                 <label class="text-xs uppercase tracking-wide text-slate-500">Authentication Code</label>
-                <input id="mfa-code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 tracking-[0.35em] text-center text-2xl font-semibold focus:border-slate-400 focus:outline-none" />
+                <input id="mfa-code" name="code" inputmode="text" autocomplete="one-time-code" maxlength="16" required class="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 tracking-[0.2em] text-center text-2xl font-semibold focus:border-slate-400 focus:outline-none" />
             </div>
             <button id="mfa-submit" type="submit" class="w-full rounded-lg text-white font-semibold py-2.5 hover:opacity-95 auth-brand-btn">Verify</button>
         </form>
+
+        @if(($hasPasskey ?? false) === true)
+            @include('admin.directory.partials.webauthn-login')
+        @endif
 
         <form class="mt-3" method="POST" action="{{ route('admin.login.mfa.cancel') }}">
             @csrf
@@ -79,7 +83,7 @@
             const submit = document.getElementById('mfa-submit');
             if (codeInput) {
                 codeInput.addEventListener('input', function () {
-                    this.value = this.value.replace(/[^0-9]/g, '').slice(0, 8);
+                    this.value = this.value.replace(/[^0-9A-Za-z-]/g, '').slice(0, 16); // 6-digit code or a recovery code like abcde-fghij
                 });
                 setTimeout(() => codeInput.focus(), 120);
             }

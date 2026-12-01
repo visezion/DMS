@@ -28,6 +28,8 @@ final class ProtectionJobGuard
     public const CODE_TOOLING = 'protection_tooling_reserved';
     /** App Control jobs (kill switch, remove, report): only the Lockdown pages create them; AI may never enforce, remove or revert. */
     public const CODE_LOCKDOWN_JOB = 'lockdown_job_type_reserved';
+    /** Patch install / policy jobs: only the Updates pages create them; AI may recommend, never approve or run. */
+    public const CODE_PATCH_JOB = 'patch_job_type_reserved';
 
     /**
      * Policy rule types that change write-protection state; never part of an AI-proposed apply_policy payload.
@@ -90,6 +92,15 @@ final class ProtectionJobGuard
             return [
                 'code' => self::CODE_LOCKDOWN_JOB,
                 'message' => 'Application control jobs are created only from the Lockdown pages by a person, never by remediation or autonomous response.',
+                'details' => ['job_type' => $type],
+            ];
+        }
+
+        // Patch jobs that change the device (install, Windows Update policy) are created only by a person on the Updates pages.
+        if (\App\Services\Patch\PatchRules::isChangingJobType($type)) {
+            return [
+                'code' => self::CODE_PATCH_JOB,
+                'message' => 'Installing updates is done only from the Updates pages by a person, never by remediation or autonomous response. AI may recommend updates.',
                 'details' => ['job_type' => $type],
             ];
         }

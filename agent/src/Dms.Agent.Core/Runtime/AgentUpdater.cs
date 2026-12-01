@@ -29,7 +29,7 @@ public static class AgentServiceNames
         exists(Canonical) ? Canonical : exists(Legacy) ? Legacy : Canonical;
 }
 
-/// <summary>Everything the detached updater needs; written into the script and into <c>pending-update.json</c>.</summary>
+/// <summary>Everything the detached updater needs; written into the plan file and into <c>pending-update.json</c>.</summary>
 public sealed class AgentUpdatePlan
 {
     public required string PendingId { get; init; }
@@ -53,81 +53,72 @@ public sealed class AgentUpdatePlan
 
 public interface IUpdateLauncher
 {
-    /// <summary>Starts the detached updater. <paramref name="encodedCommand"/> is the Base64 UTF-16 script for <c>powershell -EncodedCommand</c>.</summary>
-    void Launch(string encodedCommand);
+    /// <summary>Starts the detached updater (<c>Dms.Agent.Updater.exe</c>) for <paramref name="plan"/>.</summary>
+    void Launch(AgentUpdatePlan plan);
 }
 
-/// <summary>Starts PowerShell with <c>-EncodedCommand</c>: no script file on disk that could be replaced, and no execution policy to bypass.</summary>
-public sealed class PowerShellUpdateLauncher : IUpdateLauncher
+/// <summary>The hand-over file for <c>Dms.Agent.Updater.exe</c> (property names are the contract with <c>UpdatePlan</c> in Dms.Agent.Updater).</summary>
+public sealed class UpdatePlanFile
 {
-    public void Launch(string encodedCommand) => Process.Start(new ProcessStartInfo
+    [JsonPropertyName("pending_id")] public string PendingId { get; set; } = string.Empty;
+    [JsonPropertyName("install_directory")] public string InstallDirectory { get; set; } = string.Empty;
+    [JsonPropertyName("source_directory")] public string SourceDirectory { get; set; } = string.Empty;
+    [JsonPropertyName("backup_directory")] public string BackupDirectory { get; set; } = string.Empty;
+    [JsonPropertyName("health_path")] public string HealthPath { get; set; } = string.Empty;
+    [JsonPropertyName("result_path")] public string ResultPath { get; set; } = string.Empty;
+    [JsonPropertyName("rollback_window_minutes")] public int RollbackWindowMinutes { get; set; }
+    [JsonPropertyName("service_names")] public List<string> ServiceNames { get; set; } = [];
+
+    public static UpdatePlanFile From(AgentUpdatePlan plan) => new()
     {
-        FileName = "powershell.exe",
-        ArgumentList = { "-NoProfile", "-NonInteractive", "-EncodedCommand", encodedCommand },
-        UseShellExecute = false,
-        CreateNoWindow = true,
-        WindowStyle = ProcessWindowStyle.Hidden,
-    });
+        PendingId = plan.PendingId,
+        InstallDirectory = plan.InstallDirectory,
+        SourceDirectory = plan.SourceDirectory,
+        BackupDirectory = plan.BackupDirectory,
+        HealthPath = plan.HealthPath,
+        ResultPath = plan.ResultPath,
+        RollbackWindowMinutes = Math.Clamp(plan.RollbackWindowMinutes, 3, 60),
+        ServiceNames = [.. AgentServiceNames.All],
+    };
+
+    public string ToJson() => JsonSerializer.Serialize(this);
 }
 
-/// <summary>Builds the updater: stop, back up, swap, start, wait for the new version to check in, roll back on any failure.</summary>
-public static class AgentUpdateScript
+/// <summary>
+/// Starts <c>Dms.Agent.Updater.exe</c> (plain C#, shipped in the agent folder, which the DMS base policy allows by path rule): no PowerShell,
+/// so the update works under an enforced App Control policy. The plan goes into the SYSTEM-only update folder; its SHA-256 is passed on the
+/// command line so that the updater refuses a plan that changed in between.
+/// </summary>
+public sealed class ExeUpdateLauncher : IUpdateLauncher
 {
-    public static string Build(AgentUpdatePlan plan)
+    public const string UpdaterExeName = "Dms.Agent.Updater.exe";
+
+    public void Launch(AgentUpdatePlan plan)
     {
-        string Q(string value) => "'" + value.Replace("'", "''") + "'";
-        string names = string.Join(",", AgentServiceNames.All.Select(Q));
-        return string.Join("\n", new[]
+        // The installed updater first (path-allowed). An agent that predates the updater has none: use the one of the verified new package.
+        string exe = Path.Combine(plan.InstallDirectory, UpdaterExeName);
+        if (!File.Exists(exe))
         {
-            "$ErrorActionPreference = 'Stop'",
-            $"$install = {Q(plan.InstallDirectory)}",
-            $"$source = {Q(plan.SourceDirectory)}",
-            $"$backup = {Q(plan.BackupDirectory)}",
-            $"$health = {Q(plan.HealthPath)}",
-            $"$resultPath = {Q(plan.ResultPath)}",
-            $"$pendingId = {Q(plan.PendingId)}",
-            $"$windowMinutes = {Math.Clamp(plan.RollbackWindowMinutes, 3, 60)}",
-            $"$names = @({names})",
-            "$svc = $null",
-            "foreach ($n in $names) { if (Get-Service -Name $n -ErrorAction SilentlyContinue) { $svc = $n; break } }",
-            "if ($null -eq $svc) { $svc = $names[0] }",
-            "function Write-Result([string]$status, [string]$detail) {",
-            "  $o = [ordered]@{ pending_id = $pendingId; status = $status; detail = $detail; utc = [DateTimeOffset]::UtcNow.ToString('o') }",
-            "  $o | ConvertTo-Json | Set-Content -Path $resultPath -Encoding UTF8",
-            "}",
-            "function Stop-Agent { Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue; $d = (Get-Date).AddSeconds(60); while ((Get-Service -Name $svc -ErrorAction SilentlyContinue).Status -ne 'Stopped' -and (Get-Date) -lt $d) { Start-Sleep -Seconds 1 } }",
-            "Start-Sleep -Seconds 3",
-            "try {",
-            "  Stop-Agent",
-            "  if (Test-Path -LiteralPath $backup) { Remove-Item -LiteralPath $backup -Recurse -Force }",
-            "  New-Item -ItemType Directory -Force -Path $backup | Out-Null",
-            "  Copy-Item -Path (Join-Path $install '*') -Destination $backup -Recurse -Force",
-            "  Copy-Item -Path (Join-Path $source '*') -Destination $install -Recurse -Force",
-            "  Start-Service -Name $svc",
-            "  $deadline = (Get-Date).AddMinutes($windowMinutes)",
-            "  $ok = $false",
-            "  while ((Get-Date) -lt $deadline) {",
-            "    if (Test-Path -LiteralPath $health) { try { $h = Get-Content -LiteralPath $health -Raw | ConvertFrom-Json; if ($h.pending_id -eq $pendingId) { $ok = $true; break } } catch { } }",
-            "    Start-Sleep -Seconds 5",
-            "  }",
-            "  if (-not $ok) { throw 'the new version did not check in within the rollback window' }",
-            "  Write-Result 'committed' ''",
-            "} catch {",
-            "  $err = $_.Exception.Message",
-            "  try {",
-            "    Stop-Agent",
-            "    if (Test-Path -LiteralPath $backup) { Copy-Item -Path (Join-Path $backup '*') -Destination $install -Recurse -Force }",
-            "    Start-Service -Name $svc",
-            "    Write-Result 'rolled_back' $err",
-            "  } catch {",
-            "    Write-Result 'rollback_failed' ($err + ' / ' + $_.Exception.Message)",
-            "  }",
-            "}",
+            exe = Path.Combine(plan.SourceDirectory, UpdaterExeName);
+        }
+
+        if (!File.Exists(exe))
+        {
+            throw new FileNotFoundException("the update package does not contain " + UpdaterExeName, exe);
+        }
+
+        string planPath = Path.Combine(Path.GetDirectoryName(plan.ResultPath)!, "update-plan.json");
+        byte[] bytes = Encoding.UTF8.GetBytes(UpdatePlanFile.From(plan).ToJson());
+        File.WriteAllBytes(planPath, bytes);
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = exe,
+            ArgumentList = { "--plan", planPath, "--plan-sha256", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)) },
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
         });
     }
-
-    /// <summary>Base64 of the UTF-16LE text, as <c>powershell -EncodedCommand</c> expects.</summary>
-    public static string Encode(string script) => Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
 }
 
 public static class AgentPackageLayout
@@ -141,6 +132,8 @@ public static class AgentPackageLayout
         "Dms.Freeze.Core.dll",
         "Dms.Agent.Service.deps.json",
         "Dms.Agent.Service.runtimeconfig.json",
+        "Dms.Agent.Updater.exe",
+        "Dms.Agent.Updater.dll",
     ];
 
     /// <summary>The folder inside the extracted package that holds the agent: <c>agent\</c> (the layout of the release zip) or the root itself.</summary>

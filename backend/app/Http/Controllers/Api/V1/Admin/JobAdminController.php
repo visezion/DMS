@@ -43,9 +43,18 @@ class JobAdminController extends Controller
             throw ProtectionException::rule('protection_job_type_reserved', 'Protection jobs must be created through /api/v1/protection/commands.', 403);
         }
 
+        // Patch installs and Windows Update policy go through the Updates pages (permissions, approvals, protection-aware runs).
+        if (\App\Services\Patch\PatchRules::isChangingJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('patch_job_type_reserved', 'Update installation jobs are created from the Updates pages by a person.', 403);
+        }
+
         // Application control jobs and rules go through the Lockdown pages (permissions, second-person approval, audit gate).
         if (\App\Services\Lockdown\LockdownRules::isLockdownJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('lockdown_job_type_reserved', 'Application control jobs are created from the Lockdown pages by a person.', 403);
+        }
+        // Local-admin password rotation and temporary admin rights are created by the identity services (permission, approval, audit).
+        if (\App\Services\Identity\IdentityJobs::isIdentityJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('identity_job_type_reserved', 'Local administrator jobs are created from the Directory pages by a person.', 403);
         }
         if ((string) $payload['job_type'] === 'apply_policy' && ($lockdownError = \App\Services\Lockdown\LockdownRules::firstErrorInPayload($payload['payload'])) !== null) {
             throw ProtectionException::rule('lockdown_rule_invalid', $lockdownError, 422);

@@ -302,7 +302,10 @@ internal static class DeviceInventoryCollector
         };
     }
 
-    private static async Task<Dictionary<string, object?>> GetDeviceIdentityAsync(CancellationToken cancellationToken)
+    /// <summary>Where the manufacturer/model/serial/BIOS/domain facts come from (WMI in production; tests substitute a fake). No PowerShell: it would be ConstrainedLanguage under an enforced App Control policy.</summary>
+    internal static IHardwareIdentitySource HardwareSource { get; set; } = new WmiHardwareIdentitySource();
+
+    internal static async Task<Dictionary<string, object?>> GetDeviceIdentityAsync(CancellationToken cancellationToken)
     {
         string hostname = Environment.MachineName;
         string serialNumber = string.Empty;
@@ -323,28 +326,12 @@ internal static class DeviceInventoryCollector
 
         try
         {
-            string? output = await RunPowerShellSnippetAsync("""
-$ErrorActionPreference='SilentlyContinue'
-$cs = Get-CimInstance Win32_ComputerSystem
-$bios = Get-CimInstance Win32_BIOS
-[Console]::Out.WriteLine([string]$cs.Manufacturer)
-[Console]::Out.WriteLine([string]$cs.Model)
-[Console]::Out.WriteLine([string]$bios.SerialNumber)
-[Console]::Out.WriteLine([string]$bios.SMBIOSBIOSVersion)
-[Console]::Out.WriteLine(([bool]($cs.PartOfDomain)))
-""", cancellationToken);
-
-            if (!string.IsNullOrWhiteSpace(output))
-            {
-                string[] lines = output
-                    .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-                manufacturer = lines.ElementAtOrDefault(0) ?? string.Empty;
-                model = lines.ElementAtOrDefault(1) ?? string.Empty;
-                serialNumber = lines.ElementAtOrDefault(2) ?? string.Empty;
-                biosVersion = lines.ElementAtOrDefault(3) ?? string.Empty;
-                domainJoined = bool.TryParse(lines.ElementAtOrDefault(4), out bool parsedDomainJoined) && parsedDomainJoined;
-            }
+            HardwareIdentity hardware = await Task.Run(() => HardwareSource.Read(), cancellationToken).ConfigureAwait(false);
+            manufacturer = hardware.Manufacturer;
+            model = hardware.Model;
+            serialNumber = hardware.SerialNumber;
+            biosVersion = hardware.BiosVersion;
+            domainJoined = hardware.DomainJoined;
         }
         catch { }
 
@@ -361,30 +348,6 @@ $bios = Get-CimInstance Win32_BIOS
             ["azure_ad_joined"] = false,
             ["physical_location"] = Environment.GetEnvironmentVariable("DMS_DEVICE_LOCATION") ?? string.Empty,
         };
-    }
-
-    private static async Task<string?> RunPowerShellSnippetAsync(string script, CancellationToken cancellationToken)
-    {
-        var psi = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{script.Replace("\"", "\\\"").Replace("\r", string.Empty).Replace("\n", "; ")}\"",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-
-        using var process = Process.Start(psi);
-        if (process is null)
-        {
-            return null;
-        }
-
-        string output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-
-        return process.ExitCode == 0 ? output : null;
     }
 
     // Geolocation: the call to a third-party IP-geolocation service that used to be here (about once a minute) was removed on purpose.

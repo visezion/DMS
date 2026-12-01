@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Dms.Agent.Updater.exe: the detached updater of the agent (stop, back up, swap, start, wait for the check-in, roll back).
+    Plain C#: no PowerShell, so it behaves the same under an enforced App Control policy (it ships in "Program Files\DMS Agent", which the
+    DMS base policy allows by path rule). Published together with the agent (referenced from Dms.Agent.Service).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <OutputType>Exe</OutputType>
+    <UseRidGraph>true</UseRidGraph>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <RootNamespace>Dms.Agent.Updater</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dms.Agent.Tests" />
+  </ItemGroup>
+</Project>

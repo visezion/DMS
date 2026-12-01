@@ -141,6 +141,7 @@ class EnrollmentController extends Controller
                 'checkin_interval_seconds' => max(15, min(300, (int) config('services.endpoint_intelligence.checkin_interval_seconds', 60))),
                 'nonce_window_seconds' => max(60, (int) config('services.endpoint_intelligence.nonce_window_seconds', 300)),
                 'behavior_ingest_token' => $behaviorIngestToken ?: null,
+                'mtls' => (string) app(\App\Services\Settings\SettingsService::class)->get('agent_transport.mtls', 'off'),
             ] + app(\App\Services\Inventory\InventoryMerger::class)->bootstrapFields([]),
         ], 201);
     }

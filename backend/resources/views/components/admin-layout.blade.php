@@ -625,6 +625,12 @@
             @if($topbarCan('app_control.view'))
                 <a class="nav-link block rounded-lg px-3 py-1.5 mt-1 {{ request()->routeIs('admin.lockdown*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.lockdown.index') }}" data-lockdown-nav>Application control</a>
             @endif
+            @if($topbarCan('directory.view'))
+                <a class="nav-link block rounded-lg px-3 py-1.5 mt-1 {{ request()->routeIs('admin.directory*') || request()->routeIs('admin.account.keys*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.directory.index') }}" data-directory-nav>Directory</a>
+            @endif
+            @if($topbarCan('patch.view'))
+                <a class="nav-link block rounded-lg px-3 py-1.5 mt-1 {{ request()->routeIs('admin.patch*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.patch.index') }}" data-patch-nav>Updates</a>
+            @endif
             <details class="pt-2 group" {{ request()->routeIs('admin.agent*') ? 'open' : '' }}>
                 <summary class="list-none cursor-pointer rounded-lg px-3 py-1.5 flex items-center justify-between {{ request()->routeIs('admin.agent*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}">
                     <span>Deployment Center</span>
@@ -1024,6 +1030,12 @@
                     @endif
                     @if($topbarCan('app_control.view'))
                         <a class="nav-link block rounded-lg px-3 py-2 mt-1 {{ request()->routeIs('admin.lockdown*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.lockdown.index') }}" data-lockdown-nav>Application control</a>
+                    @endif
+            @if($topbarCan('directory.view'))
+                <a class="nav-link block rounded-lg px-3 py-2 mt-1 {{ request()->routeIs('admin.directory*') || request()->routeIs('admin.account.keys*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.directory.index') }}" data-directory-nav>Directory</a>
+            @endif
+                    @if($topbarCan('patch.view'))
+                        <a class="nav-link block rounded-lg px-3 py-2 mt-1 {{ request()->routeIs('admin.patch*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.patch.index') }}" data-patch-nav>Updates</a>
                     @endif
 
                     <details class="pt-1 group" {{ request()->routeIs('admin.agent*') ? 'open' : '' }}>

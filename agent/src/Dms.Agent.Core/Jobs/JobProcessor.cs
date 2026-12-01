@@ -88,6 +88,7 @@ public sealed class JobProcessor
     private readonly ProtectionRuntime _runtime;
     private readonly MaintenanceOrchestrator _maintenance;
     private readonly NativeInstallRunner _nativeInstall;
+    private readonly Dms.Agent.Core.Identity.IdentityRuntime _identity;
     private readonly SemaphoreSlim _softwareGate = new(1, 1);
     private readonly Func<bool> _signatureBypassActive;
     private readonly TimeSpan _noticeMaxAge;
@@ -181,8 +182,13 @@ public sealed class JobProcessor
             new WakeOnLanHandler(_runtime),
         };
 
+        // Local administrator password rotation and temporary admin rights (agent/src/Dms.Agent.Core/Identity).
+        _identity = new Dms.Agent.Core.Identity.IdentityRuntime(new Dms.Agent.Core.Identity.IdentityStore(Path.Combine(_runtime.Paths.AgentStateDirectory, "identity"), _runtime.HardenDirectory), protection: _runtime.Reports);
+        handlers.AddRange(_identity.Handlers);
+
         _handlers = new Dictionary<string, IJobHandler>(StringComparer.OrdinalIgnoreCase);
-        foreach (IJobHandler handler in handlers.Concat(options.Handlers ?? []))
+        // Patch management (patch_scan / patch_install / patch_policy): WUA COM + WUfB policy registry values, protection aware.
+        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(options.Handlers ?? []))
         {
             _handlers[handler.JobType] = handler;
         }
@@ -202,6 +208,7 @@ public sealed class JobProcessor
     {
         _maintenance.ResumeIfPending(lifetime);
         _nativeInstall.ResumeIfPending(lifetime);
+        _identity.Start(); // enforces the expiry of temporary admin rights, also after a restart
     }
 
     /// <summary>The native install runner (tests drive it directly).</summary>

@@ -2,6 +2,7 @@ using System.Diagnostics.Eventing.Reader;
 using System.Text;
 using System.Xml.Linq;
 using Dms.Agent.Core.Jobs.Handlers;
+using Dms.Agent.Core.Runtime;
 using Microsoft.Win32;
 
 namespace Dms.Agent.Core.Lockdown;
@@ -54,6 +55,10 @@ public sealed class AppControlPaths
     public string ActivePoliciesDirectory => Path.Combine(SystemDirectory, "CodeIntegrity", "CiPolicies", "Active");
     public string CiToolPath => Path.Combine(SystemDirectory, "CiTool.exe");
     public string PowerShellPath => Path.Combine(SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+
+
+    /// <summary>The shipped PowerShell scripts (<c>Program Files\DMS Agent\scripts</c>): admin-only, inside the DMS base policy's path rule.</summary>
+    public string ScriptsDirectory => Path.Combine(ProgramFiles, "DMS Agent", "scripts");
 
     public IReadOnlyList<string> DefaultDmsPaths => [Path.Combine(ProgramFiles, "DMS Agent") + @"\*", Path.Combine(ProgramFiles, "DMS Freeze") + @"\*"];
 
@@ -126,14 +131,18 @@ public sealed class RegistryAppControlOsInfo : IAppControlOsInfo
     }
 }
 
-/// <summary>Compiles with <c>ConvertFrom-CIPolicy</c> through Windows PowerShell 5.1 (the ConfigCI module is not in PowerShell 7). Available on Pro, Education and Enterprise; not on Home.</summary>
+/// <summary>
+/// Compiles with <c>ConvertFrom-CIPolicy</c> through Windows PowerShell 5.1 (the ConfigCI module is not in PowerShell 7). Available on Pro, Education and
+/// Enterprise; not on Home. Runs the shipped, hash-verified script file <c>scripts\Compile-CIPolicy.ps1</c> (no <c>-EncodedCommand</c>: that would be
+/// ConstrainedLanguage under an enforced policy; the file is allowed by the base policy's path rule).
+/// </summary>
 public sealed class PowerShellPolicyCompiler(IProcessExecutor executor, AppControlPaths paths) : IPolicyCompiler
 {
     public async Task<(bool Ok, string Message)> CompileAsync(string xmlPath, string cipPath, CancellationToken cancellationToken)
     {
-        string script = "$ErrorActionPreference='Stop'; if (-not (Get-Command ConvertFrom-CIPolicy -ErrorAction SilentlyContinue)) { Write-Error 'ConvertFrom-CIPolicy is not available (ConfigCI module missing)'; exit 3 }; "
-            + $"ConvertFrom-CIPolicy -XmlFilePath {PowerShellQuote(xmlPath)} -BinaryFilePath {PowerShellQuote(cipPath)} | Out-Null";
-        (int code, string output, string error) = await executor.RunAsync(paths.PowerShellPath, EncodedArguments(script), cancellationToken).ConfigureAwait(false);
+        string scriptPath = new ShippedScripts(paths.ScriptsDirectory).Ensure(DmsScripts.CompileCiPolicy);
+        (int code, string output, string error) = await executor.RunAsync(
+            paths.PowerShellPath, ShippedScripts.FileArguments(scriptPath, ("XmlPath", xmlPath), ("CipPath", cipPath)), cancellationToken).ConfigureAwait(false);
         if (code == 0 && File.Exists(cipPath))
         {
             return (true, "compiled");
@@ -142,12 +151,6 @@ public sealed class PowerShellPolicyCompiler(IProcessExecutor executor, AppContr
         string text = (error + " " + output).Trim();
         return (false, code == 3 ? "compiler_unavailable: ConvertFrom-CIPolicy is not available on this edition; supply a pre-compiled custom_cip_base64" : "compile_failed: " + Clip(text, 300));
     }
-
-    public static string PowerShellQuote(string value) => "'" + value.Replace("'", "''") + "'";
-
-    /// <summary>Arguments for <c>powershell.exe</c> with the script passed as <c>-EncodedCommand</c> (no script file, no execution policy override).</summary>
-    public static string EncodedArguments(string script)
-        => "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
 
     private static string Clip(string text, int max) => text.Length <= max ? text : text[..max];
 }

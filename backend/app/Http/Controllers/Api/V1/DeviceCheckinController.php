@@ -433,7 +433,7 @@ class DeviceCheckinController extends Controller
         $maxRetries = max(0, (int) ($this->settingInt('jobs.max_retries', 3)));
         $baseBackoffSeconds = max(5, (int) ($this->settingInt('jobs.base_backoff_seconds', 30)));
         $retryable = $status === 'failed' && ($attempt <= $maxRetries || $isTransient);
-        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && ProtectionActionCatalog::disablesAutoRetry($job->job_type)))) {
+        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type))))) {
             // Re-running a freeze/thaw, restart or maintenance window automatically would repeat disruptive actions, and a
             // state conflict does not resolve by waiting: an operator has to thaw the device first.
             $retryable = false;
@@ -523,6 +523,14 @@ class DeviceCheckinController extends Controller
         if ($device && $job && is_array($resultPayload) && ($job->job_type === 'apply_policy' || \App\Services\Lockdown\LockdownRules::isLockdownJobType($job->job_type))) {
             try {
                 app(\App\Services\Lockdown\AppControlReportIngestor::class)->ingestJobResult($device, $job, $resultPayload);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Patch management: scan and install results fill the update catalogue and the device's missing updates.
+        if ($device && $job && is_array($resultPayload) && \App\Services\Patch\PatchRules::isPatchJobType($job->job_type)) {
+            try {
+                app(\App\Services\Patch\PatchResultIngestor::class)->ingestJobResult($device, $job, $resultPayload);
             } catch (\Throwable $e) {
                 report($e);
             }
@@ -1605,6 +1613,8 @@ class DeviceCheckinController extends Controller
             'checkin_interval_seconds' => $checkinInterval,
             'nonce_window_seconds' => $nonceWindow,
             'behavior_ingest_token' => $this->ingestionAuth->ensureBehaviorIngestToken($device) ?: null,
+            // Tells the agent whether to obtain and present a device client certificate (off | optional | required).
+            'mtls' => (string) app(\App\Services\Settings\SettingsService::class)->get('agent_transport.mtls', 'off'),
         ] + app(\App\Services\Inventory\InventoryMerger::class)->bootstrapFields(is_array($device->tags) ? $device->tags : []);
     }
 

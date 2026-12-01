@@ -9,11 +9,12 @@ namespace Dms.Agent.Core.Transport;
 /// <summary>
 /// Builds the HTTP handler of the agent. With a pinned internal CA the server certificate must chain to that CA (and only that CA: a
 /// certificate that a public or rogue authority issued for the same name is refused). Without a pin the operating system trust store is
-/// used. Client certificates (mutual TLS) are not issued yet: the device is authenticated by its request signature.
+/// used. When a client-certificate provider is given and it returns a certificate (server mtls optional/required, certificate issued and valid), that certificate is presented
+/// in the handshake; the device is authenticated by its request signature in every case.
 /// </summary>
 public static class MtlsHttpClientFactory
 {
-    public static SocketsHttpHandler CreateHandler(IReadOnlyList<X509Certificate2> pinnedCaCertificates)
+    public static SocketsHttpHandler CreateHandler(IReadOnlyList<X509Certificate2> pinnedCaCertificates, Func<X509Certificate2?>? clientCertificate = null)
     {
         var handler = new SocketsHttpHandler
         {
@@ -31,6 +32,22 @@ public static class MtlsHttpClientFactory
             X509Certificate2[] pins = [.. pinnedCaCertificates];
             handler.SslOptions.RemoteCertificateValidationCallback = (_, certificate, chain, errors) =>
                 PinnedCaValidator.Validate(certificate as X509Certificate2, chain, errors, pins);
+        }
+
+        if (clientCertificate is not null)
+        {
+            // Selected per handshake, so a certificate that is issued or renewed later is used by new connections without rebuilding the client.
+            handler.SslOptions.LocalCertificateSelectionCallback = (_, _, _, _, _) =>
+            {
+                try
+                {
+                    return clientCertificate();
+                }
+                catch (Exception ex) when (ex is System.Security.Cryptography.CryptographicException or IOException or InvalidOperationException)
+                {
+                    return null; // never fail the handshake because of the optional client certificate
+                }
+            };
         }
 
         return handler;

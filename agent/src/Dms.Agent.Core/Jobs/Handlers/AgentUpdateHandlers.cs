@@ -43,7 +43,7 @@ public sealed class AgentUpdateHandler : IJobHandler
     {
         _handlerFactory = handlerFactory;
         _security = security ?? (() => AgentSecurityContext.Current);
-        _launcher = launcher ?? new PowerShellUpdateLauncher();
+        _launcher = launcher ?? new ExeUpdateLauncher();
         _updatesRoot = updatesRoot;
         _installDirectory = installDirectory;
     }
@@ -161,9 +161,17 @@ public sealed class AgentUpdateHandler : IJobHandler
         };
         state.WritePending(plan);
 
-        // The updater is generated here (never taken from the downloaded package) and passed with -EncodedCommand: no script file on disk
-        // that could be replaced and no execution policy to bypass.
-        _launcher.Launch(AgentUpdateScript.Encode(AgentUpdateScript.Build(plan)));
+        // The updater is Dms.Agent.Updater.exe (C#, installed with the agent, allowed by the App Control path rule): no PowerShell, no script
+        // file. The plan is hash-checked by the updater. Nothing from the downloaded package is executed except that same-version exe when the
+        // installed agent has none yet.
+        try
+        {
+            _launcher.Launch(plan);
+        }
+        catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+        {
+            return await FailAsync(envelope, new { error = "the updater could not be started: " + ex.Message }, cancellationToken);
+        }
 
         return ("success", 0, new
         {

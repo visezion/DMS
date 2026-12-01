@@ -546,11 +546,9 @@ public sealed class AgentUpdateTests : IDisposable
 
     private sealed class RecordingLauncher : IUpdateLauncher
     {
-        public List<string> Encoded { get; } = [];
+        public List<AgentUpdatePlan> Encoded { get; } = [];
 
-        public void Launch(string encodedCommand) => Encoded.Add(encodedCommand);
-
-        public string Script => Encoding.Unicode.GetString(Convert.FromBase64String(Encoded.Single()));
+        public void Launch(AgentUpdatePlan plan) => Encoded.Add(plan);
     }
 
     private sealed class ZipServer(byte[] content) : HttpMessageHandler
@@ -626,15 +624,12 @@ public sealed class AgentUpdateTests : IDisposable
         string json = JsonSerializer.Serialize(result);
         Assert.Contains("\"signature\":\"verified\"", json);
         Assert.Single(_launcher.Encoded);
-        string script = _launcher.Script;
-        Assert.DoesNotContain("ExecutionPolicy", script);
-        Assert.DoesNotContain("Bypass", script);
-        Assert.DoesNotContain("windows-service-install.ps1", script); // the script of the package is never run
-        Assert.Contains(install.Replace("'", "''"), script);
-        Assert.Contains("DMSAgent", script);
-        Assert.Contains("DMS Agent", script); // both service names
-        Assert.Contains("rolled_back", script);
-        Assert.Contains("Copy-Item -Path (Join-Path $backup '*')", script); // restores the previous version
+        AgentUpdatePlan plan = _launcher.Encoded.Single();
+        string planJson = UpdatePlanFile.From(plan).ToJson();
+        Assert.DoesNotContain("ExecutionPolicy", planJson);
+        Assert.Equal(install, plan.InstallDirectory);
+        Assert.Contains("DMSAgent", planJson);
+        Assert.Contains("DMS Agent", planJson); // both service names
         Assert.True(File.Exists(Path.Combine(updates, "pending-update.json")));
     }
 
@@ -681,33 +676,6 @@ public sealed class AgentUpdateTests : IDisposable
         Assert.Contains("incomplete", JsonSerializer.Serialize(result));
         Assert.Contains("Dms.Agent.Core.dll", JsonSerializer.Serialize(result));
         Assert.Empty(_launcher.Encoded);
-    }
-
-    [Fact]
-    public void TheUpdaterScript_QuotesPaths_ClampsTheWindow_AndRollsBackOnAnyFailure()
-    {
-        var plan = new AgentUpdatePlan
-        {
-            PendingId = "abc123",
-            InstallDirectory = @"C:\Program Files\O'Brien Agent",
-            SourceDirectory = @"C:\ProgramData\DMS\Updates\1\bundle\agent",
-            BackupDirectory = @"C:\ProgramData\DMS\Updates\previous",
-            HealthPath = @"C:\ProgramData\DMS\Updates\update-health.json",
-            ResultPath = @"C:\ProgramData\DMS\Updates\update-result.json",
-            RollbackWindowMinutes = 9999,
-        };
-
-        string script = AgentUpdateScript.Build(plan);
-
-        Assert.Contains("O''Brien Agent", script); // quotes in a path cannot break out of the string
-        Assert.Contains("$windowMinutes = 60", script);
-        Assert.Contains("did not check in within the rollback window", script);
-        Assert.Contains("catch {", script);
-        Assert.Contains("Write-Result 'committed'", script);
-        Assert.Contains("Write-Result 'rolled_back'", script);
-        Assert.Contains("Write-Result 'rollback_failed'", script);
-        Assert.DoesNotContain("Bypass", script);
-        Assert.Equal(script, Encoding.Unicode.GetString(Convert.FromBase64String(AgentUpdateScript.Encode(script))));
     }
 
     [Fact]

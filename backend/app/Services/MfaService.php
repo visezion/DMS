@@ -25,12 +25,25 @@ class MfaService
         return (bool) $user->mfa_enabled && is_string($user->mfa_secret) && trim($user->mfa_secret) !== '';
     }
 
+    /** Passkeys / security keys registered for the console account (docs/strategy/IDENTITY.md). */
+    public function userHasWebauthn(User $user): bool
+    {
+        return \App\Models\Identity\WebauthnCredential::query()->where('user_id', $user->getKey())->exists();
+    }
+
+    /** Any second factor at all: authenticator app or a registered key. */
+    public function userHasAnyMfa(User $user): bool
+    {
+        return $this->userHasMfa($user) || $this->userHasWebauthn($user);
+    }
+
     /**
-     * Accepts a TOTP code (once per time step) or an unused recovery code.
+     * Accepts a TOTP code (once per time step) or an unused recovery code. A recovery code also works for an account whose
+     * only second factor is a security key (that is what recovery codes are for when the key is lost).
      */
     public function verify(User $user, string $code): bool
     {
-        if (! $this->userHasMfa($user)) {
+        if (! $this->userHasAnyMfa($user)) {
             return false;
         }
 
@@ -39,7 +52,7 @@ class MfaService
             return false;
         }
 
-        if ($this->verifyTotp($user, $trimmed)) {
+        if ($this->userHasMfa($user) && $this->verifyTotp($user, $trimmed)) {
             return true;
         }
 

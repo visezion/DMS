@@ -1,0 +1,62 @@
+@php
+    $tone = ['awaiting_approval' => 'amber', 'scheduled' => 'sky', 'running' => 'sky', 'needs_attention' => 'rose', 'completed' => 'emerald', 'cancelled' => 'slate', 'rejected' => 'slate'];
+    $stateText = [
+        'queued' => 'Waiting', 'prescan' => 'Checking updates', 'thawing' => 'Unfreezing (restart)', 'applying_policy' => 'Applying settings', 'installing' => 'Installing',
+        'rebooting' => 'Restarting', 'verifying' => 'Checking the result', 'refreezing' => 'Freezing again (restart)', 'done' => 'Done', 'failed' => 'Failed',
+        'attention' => 'Needs you: left unfrozen', 'skipped' => 'Skipped', 'deferred' => 'Deferred',
+    ];
+    $stateTone = ['done' => 'emerald', 'failed' => 'rose', 'attention' => 'rose', 'skipped' => 'slate', 'deferred' => 'amber', 'queued' => 'slate'];
+    $open = in_array($run->status, ['scheduled', 'running', 'awaiting_approval'], true);
+@endphp
+<x-patch.page :title="$run->name" description="Live progress per PC. This page refreshes itself while the run is open.">
+    @if ($open)<meta http-equiv="refresh" content="30">@endif
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-run-summary>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-sm text-slate-600">Window {{ $run->window_start?->format('Y-m-d H:i') }} to {{ $run->window_end?->format('H:i') }}. @if ($ring) Ring {{ $ring->name }}. @endif
+                If a PC fails the check: {{ $run->on_failure === 'refreeze_anyway' ? 'freeze it anyway and alert' : 'keep it unfrozen and alert' }}.</p>
+            <x-protection.badge :tone="$tone[$run->status] ?? 'slate'" data-run-status>{{ str_replace('_', ' ', $run->status) }}</x-protection.badge>
+        </div>
+        @if ($run->status === 'awaiting_approval')
+            <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This run thaws and restarts protected PCs. A person other than {{ (int) $run->requested_by === (int) $userId ? 'you' : 'the requester' }} has to approve it first.</p>
+            @if ($can['approve'] && (int) $run->requested_by !== (int) $userId)
+                <div class="mt-3 flex gap-2">
+                    <form method="post" action="{{ route('admin.patch.runs.approve', ['runId' => $run->id]) }}">@csrf<button class="pr-btn pr-btn-primary pr-btn-sm" type="submit" data-approve-run>Approve this run</button></form>
+                    <form method="post" action="{{ route('admin.patch.runs.reject', ['runId' => $run->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Reject</button></form>
+                </div>
+            @endif
+        @endif
+        @if ($can['run'] && in_array($run->status, ['awaiting_approval', 'scheduled', 'running'], true))
+            <form method="post" action="{{ route('admin.patch.runs.cancel', ['runId' => $run->id]) }}" class="mt-3">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Cancel the run</button></form>
+        @endif
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-run-devices>
+        <h3 class="text-lg font-semibold text-slate-900">PCs</h3>
+        <ul class="mt-3 space-y-3">
+            @foreach ($devices as $rd)
+                <li class="rounded-xl border border-slate-200 p-3" data-run-device data-state="{{ $rd->state }}">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <a class="font-medium text-slate-900 underline" href="{{ route('admin.patch.devices.show', ['deviceId' => $rd->device_id]) }}">{{ $hostnames[$rd->device_id] ?? $rd->device_id }}</a>
+                        <span class="flex flex-wrap gap-1">
+                            @if ($rd->protected)<x-protection.badge tone="sky">Protected PC</x-protection.badge>@endif
+                            <x-protection.badge :tone="$stateTone[$rd->state] ?? 'sky'">{{ $stateText[$rd->state] ?? $rd->state }}</x-protection.badge>
+                        </span>
+                    </div>
+                    @if ($rd->error)<p class="mt-1 text-sm font-medium text-rose-800" data-device-error>{{ $rd->error }}</p>@endif
+                    <p class="mt-1 text-xs text-slate-500">Installed {{ count($rd->installed ?? []) }}, failed {{ count($rd->failed ?? []) }}, restarts {{ $rd->reboot_cycles }}.</p>
+                    <details class="mt-1 text-xs text-slate-600"><summary class="cursor-pointer">Timeline</summary>
+                        <ol class="mt-1 list-decimal space-y-0.5 pl-5">@foreach ($rd->timeline ?? [] as $t)<li>{{ \Illuminate\Support\Carbon::parse($t['at'])->format('H:i:s') }} {{ $t['text'] }}</li>@endforeach</ol>
+                    </details>
+                    @if ($rd->state === 'attention' && $can['run'])
+                        <div class="mt-2 flex flex-wrap gap-2" data-attention-actions>
+                            <form method="post" action="{{ route('admin.patch.runs.devices.recheck', ['runId' => $run->id, 'rdId' => $rd->id]) }}">@csrf<button class="pr-btn pr-btn-primary pr-btn-sm" type="submit">Check again</button></form>
+                            @if ($can['protection'])
+                                <form method="post" action="{{ route('admin.patch.runs.devices.refreeze', ['runId' => $run->id, 'rdId' => $rd->id]) }}" onsubmit="return confirm('Freeze this PC in its current state? The problem stays on record.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Freeze it as it is</button></form>
+                            @endif
+                        </div>
+                    @endif
+                </li>
+            @endforeach
+        </ul>
+    </section>
+</x-patch.page>

@@ -311,5 +311,9 @@ require __DIR__.'/setup.php';
 
 require __DIR__.'/integrations.php';
 
+// Identity & access: directory, LDAP/OIDC sources, passkeys, local-admin passwords, temporary admin (docs/strategy/IDENTITY.md).
+require __DIR__.'/directory.php';
+
 // Lockdown: application control and device control (docs/strategy/APP_CONTROL_LOCKDOWN.md).
 require __DIR__.'/lockdown.php';
+require __DIR__.'/patch.php';

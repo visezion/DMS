@@ -1,3 +1,5 @@
+using Dms.Agent.Core.Runtime;
+
 namespace Dms.Agent.Core.Lockdown;
 
 public sealed record DeployOutcome(bool Ok, string Message, bool RebootRequired);
@@ -125,10 +127,8 @@ public sealed class AppControlDeployer(IProcessExecutor executor, AppControlPath
 
     private async Task<(bool Refreshed, string Message)> RefreshAsync(string cipPath, CancellationToken cancellationToken)
     {
-        string script = "$ErrorActionPreference='Stop'; "
-            + "$r = Invoke-CimMethod -Namespace root\\Microsoft\\Windows\\CI -ClassName PS_UpdateAndCompareCIPolicy -MethodName Update -Arguments @{FilePath = "
-            + PowerShellPolicyCompiler.PowerShellQuote(cipPath) + "}; if ($null -ne $r -and $null -ne $r.ReturnValue -and [int]$r.ReturnValue -ne 0) { exit 4 }";
-        (int code, string output, string error) = await executor.RunAsync(paths.PowerShellPath, PowerShellPolicyCompiler.EncodedArguments(script), cancellationToken).ConfigureAwait(false);
+        string scriptPath = new ShippedScripts(paths.ScriptsDirectory).Ensure(DmsScripts.RefreshCiPolicy);
+        (int code, string output, string error) = await executor.RunAsync(paths.PowerShellPath, ShippedScripts.FileArguments(scriptPath, ("CipPath", cipPath)), cancellationToken).ConfigureAwait(false);
         return code == 0 ? (true, "ok") : (false, "exit " + code + " " + Clip((error + " " + output).Trim()));
     }
 

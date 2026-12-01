@@ -136,20 +136,35 @@ public sealed class AgentTamperProtection
     {
         string serviceName = Environment.GetEnvironmentVariable("DMS_SERVICE_NAME") ?? DefaultServiceName;
         // The watchdog starts whichever of the canonical name and the legacy name exists (installations from before the rename).
-        string names = string.Join(",", new[] { serviceName }.Concat(AgentServiceNames.All).Distinct(StringComparer.OrdinalIgnoreCase).Select(n => "'" + n.Replace("'", "''") + "'"));
-        string scriptBody = string.Join(Environment.NewLine, new[]
+        // Preferred: the C# watchdog (Dms.Agent.Updater.exe --watchdog), in the agent folder that the App Control base policy allows by path rule.
+        // A script under ProgramData would run in ConstrainedLanguage / be outside the allowed paths under an enforced policy.
+        string updaterExe = Path.Combine(AppContext.BaseDirectory, ExeUpdateLauncher.UpdaterExeName);
+        string taskCommand;
+        string commandSource;
+        if (File.Exists(updaterExe))
         {
-            "$ErrorActionPreference = 'SilentlyContinue'",
-            $"foreach ($name in @({names})) {{",
-            "  $svc = Get-Service -Name $name -ErrorAction SilentlyContinue",
-            "  if ($null -eq $svc) { continue }",
-            "  if ($svc.Status -ne 'Running') { Start-Service -Name $name -ErrorAction SilentlyContinue }",
-            "  break",
-            "}",
-        });
-        await File.WriteAllTextAsync(_watchdogScriptPath, scriptBody, cancellationToken);
+            taskCommand = $"\"{updaterExe}\" --watchdog " + string.Join(" ", new[] { serviceName }.Concat(AgentServiceNames.All).Distinct(StringComparer.OrdinalIgnoreCase).Select(n => "\"" + n + "\""));
+            commandSource = updaterExe;
+        }
+        else
+        {
+            // Development layout without the updater exe: the former script (cmdlets only).
+            string names = string.Join(",", new[] { serviceName }.Concat(AgentServiceNames.All).Distinct(StringComparer.OrdinalIgnoreCase).Select(n => "'" + n.Replace("'", "''") + "'"));
+            string scriptBody = string.Join(Environment.NewLine, new[]
+            {
+                "$ErrorActionPreference = 'SilentlyContinue'",
+                $"foreach ($name in @({names})) {{",
+                "  $svc = Get-Service -Name $name -ErrorAction SilentlyContinue",
+                "  if ($null -eq $svc) { continue }",
+                "  if ($svc.Status -ne 'Running') { Start-Service -Name $name -ErrorAction SilentlyContinue }",
+                "  break",
+                "}",
+            });
+            await File.WriteAllTextAsync(_watchdogScriptPath, scriptBody, cancellationToken);
+            taskCommand = $"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{_watchdogScriptPath}\"";
+            commandSource = _watchdogScriptPath;
+        }
 
-        string taskCommand = $"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{_watchdogScriptPath}\"";
         string escapedTaskCommand = ProcessRunner.EscapeForSchtasksTaskRun(taskCommand);
         string args = $"/Create /TN \"{_watchdogTaskName}\" /SC MINUTE /MO 2 /RU SYSTEM /RL HIGHEST /TR \"{escapedTaskCommand}\" /F";
         var result = await ProcessRunner.RunAsync("schtasks.exe", args, cancellationToken);
@@ -157,7 +172,7 @@ public sealed class AgentTamperProtection
         return new Dictionary<string, object?>
         {
             ["task_name"] = _watchdogTaskName,
-            ["script_path"] = _watchdogScriptPath,
+            ["script_path"] = commandSource,
             ["success"] = result.ExitCode == 0,
             ["exit_code"] = result.ExitCode,
             ["stderr"] = Truncate(result.StdErr, 512),

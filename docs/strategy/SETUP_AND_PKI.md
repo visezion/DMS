@@ -48,7 +48,16 @@ Root CA (ECDSA P-256, 20 y, pathlen 1)
 
 ## 3. Device client certificates and mutual TLS
 
-Does the agent support CSRs? **No.** `MtlsHttpClientFactory` pins the CA but sends no client certificate; devices authenticate with the Ed25519 request signature. The server side is ready and mTLS is off.
+Does the agent support CSRs? **Yes (2026-12-01).** See "Agent side" below. The server side is ready and mTLS is off by default; devices always authenticate with the Ed25519 request signature, the client certificate is an additional factor.
+
+**Agent side** (`Dms.Agent.Core/Pki`, `MtlsHttpClientFactory`, `ApiClient`):
+
+* The mode comes from the check-in response `bootstrap.mtls` (`off|optional|required`; missing or unknown means off). **The backend does not send this field yet**: add `'mtls' => (string) settings->get('agent_transport.mtls','off')` to the `bootstrap` array of `DeviceCheckinController` (next to `behavior_ingest_token`) and of `EnrollmentController`. As a fallback the agent also reacts to a 401 whose body contains `client_certificate_required` or `client_certificate_invalid`: it then issues a certificate as if the mode were `required`, so the next check-in succeeds.
+* `off`: nothing is generated, submitted or presented (the key store is not touched); check-in is unchanged. The last announced mode is remembered in `Security\mtls-state.json`, so a restarted agent presents its certificate on the first check-in.
+* `optional` / `required`: after a successful check-in, when there is no valid certificate or fewer than 30 days remain, the agent creates a new EC P-256 CNG key (Microsoft Software KSP, **machine scope**, export policy None, DACL SYSTEM only; falls back to the default machine-key ACL if the provider refuses the descriptor), builds a CSR with subject exactly `CN=<device id>` and no extensions, sends it with `POST device/pki/certificate` (normal device-signed request), verifies that the returned certificate carries the key and subject it asked for, stores it in `LocalMachine\My` (key association via `CopyWithPrivateKey`) and removes the superseded certificate and key. No CA is added to any trust store.
+* The certificate is presented through `SslOptions.LocalCertificateSelectionCallback`, only while it is within its validity (an expired certificate would make even `optional` mode fail at the proxy), so new connections pick up an issued or renewed certificate without rebuilding the client (pooled connections live at most 10 minutes).
+* Failures never break check-in. Back-off: 15 minutes, doubling per consecutive failure, capped at 6 hours, persisted across restarts; the old certificate stays in use until it expires. Security events: `mtls_certificate_issued`, `mtls_certificate_failed`.
+* Lab check: `certlm.msc` shows `CN=<device id>` under Personal with a private key; `certutil -store My` shows the provider `Microsoft Software Key Storage Provider`; `certutil -repairstore` / export of the private key must fail (non-exportable); with `required` and nginx verifying, `X-SSL-Client-Verify: SUCCESS` reaches the app and `dms:pki` lists the serial for the device.
 
 Contract (for the agent work):
 
@@ -96,4 +105,4 @@ Tested here: `bash -n`, `help`/unknown command, and the age-less openssl encrypt
 4. Build agent installers after the CA exists (Deployment Center / `dms:trust-root export-public --json`) so they carry the root.
 5. Set up backups now: generate an age key pair off-server (`age-keygen`), put the public key in `DMS_BACKUP_AGE_RECIPIENT`, cron `dmsctl backup`, copy archives off the host, and test `dmsctl restore FILE --verify`.
 6. Make sure the scheduler container runs (renewal depends on it) and that `dmsctl reload-proxy` follows a renewal (nginx also reloads on restart; add a weekly `dmsctl reload-proxy` cron).
-7. Optional: export and discard the root key for an offline root; enable mTLS only after the agent implements the CSR contract.
+7. Optional: export and discard the root key for an offline root; enable mTLS (`optional` first) once the check-in bootstrap announces `mtls` (see section 3, Agent side) and the lab check passes.

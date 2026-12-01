@@ -305,6 +305,67 @@ Machine: lab VM, Windows 11 **Pro** build 26300 (26H2), Secure Boot ON, Memory I
 | L8 | Standard-user probes | A scheduled task as a standard user never starts on a default client (no "Log on as a batch job" right, last result 267011); probes ran as the admin instead (App Control is device-wide) |
 
 **Consequences (must be addressed before any enforce on a managed PC):**
-1. **The DMS agent's PowerShell usage is not enforce-compatible yet.** Inventory/telemetry scripts, `-EncodedCommand` invocations (always ConstrainedLanguage under enforce), the updater and policy compilation (`ConvertFrom-CIPolicy`) will be restricted. Work item: move these to C# or to script files shipped under `Program Files\DMS Agent` that the base policy allows (path rule or internal-CA signer rule), avoid `-EncodedCommand`/inline scripts, and add an enforce-mode integration test on the lab VM.
+1. **The DMS agent's PowerShell usage** (addressed in section 16, 2026-12-01): the `-EncodedCommand`/`-Command` users are gone (updater, policy compile/refresh, hardware inventory, watchdog), the scripts that remain run from `Program Files\DMS Agent\scripts\` (path rule) after a hash check, and a static test keeps inline PowerShell out. What remains FullLanguage-dependent or only unit-tested is listed in 16.3. The enforce re-test on the lab VM is 16.5 (not yet run).
 2. Remote administration over PowerShell is constrained under enforce; document for admins, and prefer DMS jobs over ad-hoc remote PowerShell.
 3. Experiments still open: E3b (the full enforce verification incl. blocked counts, needs the script runnable under enforce), E4 (local-admin removal and reassert), post-reboot persistence on a thawed machine, Windows 10 file-placement path.
+
+## 16. Enforce compatibility of the agent (2026-12-01)
+
+Rule of thumb from L6: under an enforced policy a script is FullLanguage only when the policy allows its file (here the path rule `Program Files\DMS Agent\*`, which `AppControlPolicyBuilder` always adds through `AppControlPaths.DefaultDmsPaths`; so `scripts\`, `engine-staging\` and `Dms.Agent.Updater.exe` are covered). `-Command` and `-EncodedCommand` are always ConstrainedLanguage (CLM). CLM blocks .NET method calls on non-core types, `Add-Type`, `New-Object` of arbitrary types and `[Type]::Static()` calls; cmdlets, casts to primitive types, `[ordered]@{}` and string/array methods keep working.
+
+### 16.1 Inventory (before and after)
+
+| # | Where | Purpose | Needs .NET calls / Add-Type (breaks in CLM)? | Before | After |
+|---|---|---|---|---|---|
+| 1 | `AgentUpdater` / `AgentUpdateHandlers` | detached updater: stop, back up, swap, start, wait for check-in, roll back | `[DateTimeOffset]::UtcNow` and similar (broke) | `powershell -EncodedCommand` generated script | **C#**: `Dms.Agent.Updater.exe --plan <file> --plan-sha256 <hash>` (new project, published beside the agent, allowed by the path rule). Plan file in the SYSTEM-only update folder, hash checked by the updater. Locked files are renamed aside (`.old-xxxxxxxx`), so the updater can replace itself |
+| 2 | `PowerShellPolicyCompiler` | `ConvertFrom-CIPolicy` (cmdlet of ConfigCI, no C# equivalent) | no (cmdlet only) | `-EncodedCommand` (CLM) | **shipped script file** `scripts\Compile-CIPolicy.ps1`, SHA-256 verified (rewritten from the embedded text if different, refused if it still differs), run with `-File` |
+| 3 | `AppControlDeployer.RefreshAsync` | `PS_UpdateAndCompareCIPolicy.Update` (Windows 10 / 11 21H2 path) | no (`Invoke-CimMethod`, one `[int]` cast) | `-EncodedCommand` | shipped script `scripts\Refresh-CIPolicy.ps1` (same mechanism) |
+| 4 | `DeviceInventoryCollector` (identity) | manufacturer, model, serial, BIOS, domain via `Get-CimInstance` | **yes** (`[Console]::Out.WriteLine`) | `powershell -Command` | **C#**: `System.Management` (WMI) behind `IHardwareIdentitySource` |
+| 5 | `AgentTamperProtection` watchdog task | scheduled task every 2 min starts the service if stopped | no | `powershell -File ProgramData\DMS\Security\watchdog-check.ps1` (outside allowed paths, CLM) | **C#**: task runs `Dms.Agent.Updater.exe --watchdog <names>`; the script stays only as fallback in a development layout without the exe |
+| 6 | `WindowsExtendedTelemetryCollector` | large telemetry script (event logs, processes, certificates, network) | **yes** (many method calls, type literals) | `-File ProgramData\DMS\Telemetry\*.ps1` (outside allowed paths: CLM, would break) | same script, now run from `scripts\windows-extended-telemetry.ps1` (path-allowed, hash-verified): **stays FullLanguage-dependent**; ProgramData copy only as dev fallback. Candidate for a later C# port |
+| 7 | `SnapshotHandlers` (`RunPowerShellScriptAsync`) | restore points: `Checkpoint-Computer`, `Get-ComputerRestorePoint`, `Restore-Computer` | no (cmdlets, casts, `[ordered]`) | generated temp `.ps1` | unchanged. CLM-tolerant by inspection, **verify in the lab (16.5 step 9)**. The text is generated per call with escaped server values, so it cannot be hash-pinned and is deliberately not put into the allowed folder |
+| 8 | `PolicyApplyHandler` (time, network, DNS) | read/apply time zone, W32Time, adapter IP/DNS (`Get-NetAdapter`, `Get-CimInstance`, `Invoke-CimMethod`) | no (cmdlets, casts, `-split`, `.Trim()` on strings which CLM allows) | generated temp `.ps1` | unchanged; same status as 7 (**verify in lab**). A registry/ServiceController/WMI C# port is possible later |
+| 9 | `PolicyApplyHandler` run_command as SYSTEM | scheduled-task wrapper for admin-supplied command text | depends on the admin's command | `powershell -File ProgramData\DMS\PolicyCommand\*.ps1` (runs `cmd.exe /c`) | unchanged: the wrapper uses cmdlets only; the command is the administrator's |
+| 10 | `StartupRestoreApplier` (`shell=powershell`) | admin-defined restore steps | depends on the admin's script | temp `.ps1` | unchanged; CLM applies to admin scripts by design |
+| 11 | `ProcessRunner.RunPolicyCommandAsync` | recognises admin commands that start powershell | admin's command | n/a | unchanged (classification only) |
+| 12 | `EngineLifecycleHandlers` (engine install/uninstall) | runs the engine's `install-engine.ps1` / `uninstall-engine.ps1` (owned by `freeze/`) | unknown (likely yes); not editable from the agent | `-File` from `...\DMS Agent\engine-staging\<id>\` | already inside the path rule, so **FullLanguage**; no change needed |
+| 13 | `Dms.Agent.GuiInstaller` | extracts the release zip, runs `installer\windows-service-install.ps1` | yes (installer) | `-File` from a temp folder | unchanged, **install-time only**: install before enabling enforce, or from an allowed path |
+| 14 | `installer\*.ps1` | install, smoke test, uninstall | yes | `-File` | unchanged (install-time, never run by the service) |
+| - | `cscript`, `wscript`, `mshta`, `pwsh` | not used | - | - | a static test fails if one is introduced |
+
+### 16.2 Guard rails in the build
+
+* `Dms.Agent.Tests/EnforceCompatibility/EnforceCompatibilityTests.cs` scans the production sources: no `-EncodedCommand`, `-Command`, `-ec`/`-enc` outside comments; no `cscript`/`wscript`/`mshta`/`pwsh`/`wmic`; every file that starts `powershell.exe` must be in the allow-list (with a reason) and stale entries fail the test; the shipped scripts must be cmdlet-only (no `Add-Type`, `New-Object`, `[Type]::Method()`, `.Method(`).
+* Unit tests with fakes: updater engine (commit, rollback on timeout, wrong pending id, legacy service name, rollback failure, locked file, plan contract agent/updater, watchdog), shipped-script store (write, repair after tampering, refusal, name and parameter validation), policy compiler (runs the script file, never an encoded command), hardware identity from a fake source.
+
+### 16.3 Residual FullLanguage dependencies and how the policy allows them
+
+* **Telemetry script** (`scripts\windows-extended-telemetry.ps1`) needs FullLanguage. It is allowed because it is a file inside `Program Files\DMS Agent\*` (admin-only, path rule of the base policy) and is hash-verified before every run. If a custom base policy lacks the DMS path rule the collector reports `powershell_exit_*` in its payload; the check-in itself keeps working.
+* **Engine install/uninstall scripts**: FullLanguage through the path rule (`engine-staging`, `Program Files\DMS Freeze`).
+* **ConvertFrom-CIPolicy / PS_UpdateAndCompareCIPolicy**: cmdlets that also work in CLM; run as files from the allowed folder anyway. `ConvertFrom-CIPolicy` needs the ConfigCI module (Pro/Enterprise/Education, not Home).
+* Items 7 to 10 (generated or admin-defined scripts) run in CLM under enforce: expected to work (cmdlets and casts) but **unverified until 16.5 step 9**.
+* `powershell.exe` must not be blocked by the policy: the base policy is built on an allow-Windows template and `powershell.exe` is in the "cannot be denied" list (section 7).
+* `-ExecutionPolicy Bypass` on a `-File` run is only there because the client default is Restricted; it is not a control. The controls are the admin-only folder, the path rule and the hash check.
+
+### 16.4 Notes
+
+* `PowerShellUpdateLauncher` no longer exists. An agent that predates this change still has the old updater; its first update to the new build runs the old way, so upgrade old agents once while no policy is enforced. The new build's `ExeUpdateLauncher` uses the installed `Dms.Agent.Updater.exe` and falls back to the copy in the verified package (the package must contain it: `AgentPackageLayout.RequiredFiles` now demands it); under enforce the fallback only works if that folder is allowed, so prefer the installed copy.
+* The watchdog task is re-created by the tamper-protection cycle, so existing installs switch from the script to the exe on their next cycle after the update.
+
+### 16.5 Lab re-test checklist (frozen session on the Windows 11 Pro VM)
+
+Preparation: install the new agent build (publish output must hold `Dms.Agent.Updater.exe`, `.dll`, `.deps.json`, `.runtimeconfig.json` beside `Dms.Agent.Service.exe`). Start a frozen session. Have an enforce policy ready (DMS base policy that includes `C:\Program Files\DMS Agent\*`).
+
+1. **Shipping**: `C:\Program Files\DMS Agent\Dms.Agent.Updater.exe` exists; running it with no arguments exits with code 2.
+2. **Audit first**: deploy the policy in audit mode, trigger an inventory check-in and the extended telemetry. In Event Viewer, Microsoft-Windows-CodeIntegrity/Operational, filter 3076: there must be no event naming `Dms.Agent.Updater.exe`, anything under `Program Files\DMS Agent\scripts` or `engine-staging`. Events for `ProgramData\DMS\PolicyCommand`, `%TEMP%\dms-snapshot-*.ps1` or `ProgramData\DMS\Security` are expected (items 7 to 9).
+3. **Scripts folder**: `C:\Program Files\DMS Agent\scripts` contains `Compile-CIPolicy.ps1`, `Refresh-CIPolicy.ps1` (after a policy apply on Windows 10 style deploy) and `windows-extended-telemetry.ps1` (after a telemetry run). Tamper test: append a line to one, trigger the job again, confirm the file is restored to the original before it runs.
+4. **Switch to enforce.** In an elevated PowerShell `$ExecutionContext.SessionState.LanguageMode` must say `ConstrainedLanguage`; `DMSAgent` and DMS Freeze keep running.
+5. **Check-in and inventory**: the device keeps checking in; the inventory shows manufacturer, model, serial, BIOS version and domain flag (WMI in C#; non-empty on real hardware).
+6. **Telemetry**: trigger the extended telemetry; payload must have `collector: windows_extended_telemetry` with no `powershell_exit_*` and no `telemetry_timeout_or_cancelled`. Record which blocks (event logs, processes, certificates) are filled.
+7. **Policy compile under enforce**: apply a second policy through DMS whose rule needs `ConvertFrom-CIPolicy` (no pre-compiled `custom_cip_base64`). Expect `compiled`; on failure capture the job result and event 3077 for `Compile-CIPolicy.ps1`.
+8. **Watchdog**: `schtasks /Query /TN <DMS watchdog task> /V /FO LIST` shows `Dms.Agent.Updater.exe --watchdog ...` as the task run. `sc stop DMSAgent`, wait 2 to 3 minutes: the service is running again (last result 0x0).
+9. **Generated-script jobs (CLM verification)**: run a restore-point job, a time-sync rule, a DNS rule and a network-adapter rule (lab adapter, dhcp mode). Record per job success or the CLM error text (`Method invocation is supported only on core types`, `Cannot invoke method`). Failures here are the input for porting items 7 and 8 to C#.
+10. **Updater**: stage an agent update (same version is fine) through `update_agent`. Expect `update-result.json` with `committed`, the service running, `update-plan.json` in `ProgramData\DMS\Updates`, and no `powershell.exe` child of the agent. Then stage a deliberately broken package (service never checks in): expect `rolled_back` after the window and the old files back. `*.old-*` files in `Program Files\DMS Agent` are removed at the end of the update (a locked one by the next).
+11. **Engine install** (`protection_engine_install`) under enforce: `install-engine.ps1` from `engine-staging` succeeds or reports its own error; note the language mode if the script prints it.
+12. **Event review**: list 3077 (enforced block) events since the switch. Expected: none for DMS paths. Attach to the lab notes.
+13. **Cleanup**: `CiTool --remove-policy {GUID} --json`, restart (the frozen session discards everything).

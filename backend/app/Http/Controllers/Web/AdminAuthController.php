@@ -180,7 +180,12 @@ class AdminAuthController extends Controller
         }
 
         $requireMfa = $this->settingBool('auth.require_mfa', $this->defaultRequireMfa());
-        $userHasMfa = (bool) $user->mfa_enabled && is_string($user->mfa_secret) && trim($user->mfa_secret) !== '';
+        $userHasMfa = app(MfaService::class)->userHasAnyMfa($user);
+        if (! app(\App\Services\Identity\IdentitySettings::class)->bool('auth.local_login_enabled')
+            && ! (app(MfaService::class)->userHasAnyMfa($user) && $user->hasPermission('platform.admin'))) {
+            // SSO-only mode: local password sign-in stays open only for break-glass (platform.admin) accounts that have MFA.
+            return back()->withErrors(['email' => 'Local sign-in is turned off. Use single sign-on.'])->onlyInput('email');
+        }
         if ($requireMfa && ! $userHasMfa) {
             return back()->withErrors([
                 'email' => 'MFA is required by admin policy. Your account is not enrolled for MFA.',
@@ -230,13 +235,15 @@ class AdminAuthController extends Controller
         }
 
         $user = User::query()->find($userId);
-        if (! $user || ! (bool) $user->mfa_enabled) {
+        if (! $user || ! app(MfaService::class)->userHasAnyMfa($user)) {
             $request->session()->forget(['admin_mfa_user_id', 'admin_mfa_remember', 'admin_mfa_started_at']);
             return redirect()->route('admin.login')->withErrors(['email' => 'MFA session is no longer valid.']);
         }
 
         return view('admin.auth.mfa', [
             'email' => (string) $user->email,
+            'hasTotp' => app(MfaService::class)->userHasMfa($user),
+            'hasPasskey' => app(MfaService::class)->userHasWebauthn($user),
         ]);
     }
 
@@ -252,7 +259,7 @@ class AdminAuthController extends Controller
         }
 
         $user = User::query()->find($userId);
-        if (! $user || ! (bool) $user->mfa_enabled || ! is_string($user->mfa_secret) || trim($user->mfa_secret) === '') {
+        if (! $user || ! $mfa->userHasAnyMfa($user)) {
             $request->session()->forget(['admin_mfa_user_id', 'admin_mfa_remember', 'admin_mfa_started_at']);
             return redirect()->route('admin.login')->withErrors(['email' => 'MFA session is no longer valid.']);
         }

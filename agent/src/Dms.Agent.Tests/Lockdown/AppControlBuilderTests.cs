@@ -276,7 +276,7 @@ public class AppControlBuilderTests
 
             string script = "$ErrorActionPreference='Stop'; if (-not (Get-Command ConvertFrom-CIPolicy -ErrorAction SilentlyContinue)) { exit 3 }; "
                 + string.Concat(new[] { "base", "supp", "enforce" }.Select(n => $"ConvertFrom-CIPolicy -XmlFilePath '{Path.Combine(dir, n + ".xml")}' -BinaryFilePath '{Path.Combine(dir, n + ".cip")}' | Out-Null; "));
-            var psi = new ProcessStartInfo(powershell, PowerShellPolicyCompiler.EncodedArguments(script)) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
+            var psi = new ProcessStartInfo(powershell, "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script))) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
             using Process p = Process.Start(psi)!;
             string stderr = p.StandardError.ReadToEnd();
             p.WaitForExit(120000);

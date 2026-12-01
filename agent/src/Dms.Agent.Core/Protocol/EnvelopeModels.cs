@@ -141,6 +141,10 @@ public sealed class BootstrapDto
     [JsonPropertyName("behavior_ingest_token")]
     public string? BehaviorIngestToken { get; init; }
 
+    /// <summary>The server's <c>agent_transport.mtls</c> (<c>off</c>, <c>optional</c>, <c>required</c>). Missing means off.</summary>
+    [JsonPropertyName("mtls")]
+    public string? Mtls { get; init; }
+
     /// <summary>The server supports partial inventories (<c>inventory_mode</c> delta). Without it the agent keeps sending the full inventory on every check-in.</summary>
     [JsonPropertyName("inventory_delta_supported")]
     public bool? InventoryDeltaSupported { get; init; }
