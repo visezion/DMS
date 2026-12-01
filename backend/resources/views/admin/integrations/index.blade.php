@@ -35,6 +35,10 @@
                             @if($instance->circuitOpen())<span class="text-amber-700">paused until {{ $instance->circuit_open_until->format('H:i') }} (repeated failures)</span>@endif
                         </div>
                         @if($instance->last_error)<div class="mt-1 text-xs text-red-700">Last error: {{ $instance->last_error }}</div>@endif
+                        @if(($m?->can('llm_provider')) && ! empty($instance->config['model']))
+                            @php $lic = \App\Ai\ModelLicenceAdvisor::classify((string) $instance->config['model']); $licTone = ['green' => 'bg-green-100 text-green-800', 'amber' => 'bg-amber-100 text-amber-800', 'red' => 'bg-red-100 text-red-800', 'unknown' => 'bg-slate-100 text-slate-700'][$lic['level']]; @endphp
+                            <div class="mt-1 text-xs" data-model-licence><span class="rounded-full px-2 py-0.5 {{ $licTone }}">{{ $lic['level'] }}</span> {{ $lic['family'] }} ({{ $lic['licence'] }}): {{ $lic['note'] }} <span class="text-slate-500">Guidance, not legal advice; DMS ships no model weights.</span></div>
+                        @endif
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <form method="POST" action="{{ route('admin.integrations.test', $instance->id) }}">@csrf<button class="{{ $btn }} bg-slate-100 text-slate-800">Test</button></form>

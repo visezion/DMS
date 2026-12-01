@@ -33,6 +33,7 @@ missing tenant means "everything":
 | --- | --- |
 | Web session | `ResolveTenantContext` (always registered, standalone too): the user's tenant. A tenantless **platform.admin** user may select an organisation (session, `X-Tenant-Id` / `X-Tenant-Slug`) or the explicit "all organisations" mode; **both are audited** (`tenant.context.switch`, `tenant.context.all`). Tenantless users without `platform.admin`, and tenant users, cannot switch. A platform user with neither selection has *no* context and gets 409 on tenant pages. |
 | API token (Sanctum) | `App\Models\PersonalAccessToken` stores `tenant_id` (the owner's tenant at creation). If the owner moves to another tenant the token no longer matches and the request has no context (fail closed). Authentication itself (`TenantAwareUserProvider`, token `tokenable`) looks users up as platform because the context is derived from the user. |
+| Branch relay endpoints | `POST /relay/heartbeat`: `VerifyRelayRequest` finds the relay by id (platform lookup), verifies its Ed25519 signature and then sets the relay's organisation as the context. `POST /relay/enroll`: the one-time token (platform lookup by hash) names the organisation; the key is bound inside it. A relayed device request is attested in the DEVICE's organisation, so a relay of another organisation is not found. `relay_id` is globally unique. |
 | Device / agent endpoints | `VerifyDeviceRequest` resolves the claimed device's tenant (platform lookup by id) before the authenticator reads scoped rows, keeps it only if authentication succeeds, and refuses a body `device_id` that differs from the authenticated device. All later reads/writes in the request are scoped to the device's tenant. Enrollment takes the tenant from the one-time enrollment token. The old behaviour (trusting `device_id` in the payload for tenant selection before authentication) is gone. |
 | Queued jobs | The dispatching context (`tenant_id` or `platform`) is serialized into every payload (`Queue::createPayloadUsing`); the worker restores it around the job (`Queue::before/after/failing`). A job dispatched with no context runs with none (standalone: default org; multi-tenant: fails closed). |
 | Scheduler / commands | `dms:*` commands and `db:seed` run explicitly as platform (they work across organisations; the rows carry `tenant_id`) via `CommandStarting`/`CommandFinished`. Per-organisation work uses `Tenancy::eachTenant()`. Any other artisan command (e.g. tinker) starts with no context. |
@@ -117,6 +118,8 @@ neither `BelongsToTenant` nor listed in `TenancyRegistry::PLATFORM_MODELS` fails
 | ProtectionBlackoutPeriod | `protection_blackout_periods` | Scoped |  |
 | RemediationAction | `remediation_actions` | Scoped |  |
 | RemediationActionResult | `remediation_action_results` | Scoped |  |
+| RelayEnrolmentToken | `relay_enrolment_tokens` | Scoped |  |
+| Relay | `relays` | Scoped |  |
 | RemediationPlan | `remediation_plans` | Scoped |  |
 | Remote\RemotePolicy | `remote_policies` | Scoped |  |
 | RiskActionMapping | `risk_action_mappings` | Scoped |  |

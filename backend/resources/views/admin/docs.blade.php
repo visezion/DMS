@@ -350,11 +350,23 @@
             <h3 class="font-semibold text-lg text-slate-900">UI Update Log</h3>
             <span class="doc-kbd">Last update: 2026-12-01</span>
         </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-branch-relays">
+            <p class="font-medium text-slate-900">Branch relays: registry, enrolment, status, and delayed deliveries.</p>
+            <p>- New Devices, Branch relays page (permissions relays.view and relays.manage). Register a relay (its id, name, site, the address devices use), get a one-time enrolment token (shown once, stored hashed, expires in 24 hours, replaced when you create a new one), and watch each relay: last heartbeat, version, uptime, queue waiting, items the server refused, download cache size and whether the server link is up. You can disable (temporary) or revoke (permanent) a relay; everything is in the audit log. The relay enrols itself with the token (POST /api/v1/relay/enroll) and then sends signed heartbeats.</p>
+            <p>- Results, acknowledgements and reports that a relay held during a long outage are now accepted when it delivers them, up to 7 days after the device signed them (DMS_RELAY_MAX_AGE_SECONDS). The device's own signature is checked exactly as before and the relay only vouches for when it received the request. A delayed check-in or heartbeat gets no commands and does not mark the PC online now; the console shows when the relay delivered it. Each request can be used once, even after a server restart (nonces are kept in the database). A result or acknowledgement that arrives twice is applied once.</p>
+            <p>- With mutual TLS set to required, a request through a registered relay is accepted on the relay's own client certificate (enter its serial or fingerprint on the relay). The address a relay forwards is trusted only from a registered relay. Check-in answers now include a list of the relays of the PC's organisation (the current agent ignores it). See docs/strategy/AGENT_GATEWAY.md section 7.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-design-system">
             <p class="font-medium text-slate-900">Dashboard redesign: one navigation, icons, shared page header and components.</p>
             <p>- The sidebar is now grouped by use (Devices, Workstation Protection, Software and updates, Security, Endpoint intelligence, People and support, Classrooms and network, Records and help, Settings) and each group collapses. The desktop sidebar and the phone menu are the same list, and every link is still permission-filtered exactly as before. Agent delivery moved to Software and updates, Security hardening to Security, and Users and Roles to Settings. Experimental items are labelled.</p>
             <p>- Icons (Lucide, ISC licence) and a system font are bundled with the app: nothing is loaded from Google Fonts or any icon CDN any more. Package icons that are not stored locally show a neutral icon instead of calling an outside service.</p>
             <p>- The Overview page now shows only real numbers: key counts, a Needs attention list, quick actions for your role, job activity and recent devices and jobs. The old combined risk score and the empty behaviour feed were removed. Every top-level page starts with the same header (title, one sentence, main action). See docs/strategy/DESIGN_SYSTEM.md.</p>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-automation">
+            <p class="font-medium text-slate-900">Automation: workflows with approvals, and an optional local AI model.</p>
+            <p>- New Automation area (it replaces the "Endpoint intelligence" group; those pages are all still there under it, and the older remediation and autonomy pages are labelled Legacy with their data and links unchanged). A workflow is a trigger (schedule, a DMS event such as a protection alert, or by hand), optional conditions and steps. Three templates ship: Protected maintenance (approval, then the Updates module thaws, installs, verifies and re-freezes; a failed check discards the changes), Self-heal an unhealthy protected PC (diagnostics, ticket, approval, restart into the clean baseline, verify, resolve or escalate) and Device offline for N hours (notify and one summary ticket).</p>
+            <p>- Safety: steps can only use a fixed list of actions that call the existing protection, patch, ticket and notification services. Anything that changes protection, power, software or updates needs an approval step before it, decided by a different person than the one who started the run; only a platform administrator can mark a workflow pre-approved (audited, cleared by any edit). Every workflow can be tried with a dry run that changes and sends nothing. Limits per workflow: devices per run, stop when too many devices fail, runs per hour, step and run time-outs, retries with back-off. Every step is audited and visible on the run page. Permissions: automation.view, automation.edit, automation.run, automation.publish, ai.use.</p>
+            <p>- AI is optional and proposes only. Add an "AI model" under Settings, Integrations (Ollama, llama.cpp, vLLM or any OpenAI-compatible server; OpenAI is just one setting). The page shows green, amber or red licence guidance for the model name. Without one DMS says "Rule-based mode" and everything still works. The AI helpers summarise a device, explain a failed patch or workflow run, draft an internal ticket reply and draft a workflow; secrets are removed from prompts, prompts are size-limited and per organisation, every call is audited, and AI can never run, approve or publish. See docs/strategy/AUTOMATION_AND_AI.md.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-network">
             <p class="font-medium text-slate-900">Network: what is on your network, switches and ports, and discarding maintenance changes.</p>
@@ -784,6 +796,15 @@ POST /api/v1/device/job-ack
 POST /api/v1/device/job-result
 POST /api/v1/device/compliance-report
 GET  /api/v1/device/packages/{id}/download-meta</pre>
+            </div>
+            <div class="doc-card rounded-xl p-4">
+                <p class="text-xs uppercase text-slate-500">Branch relay APIs (relay-signed)</p>
+<pre class="text-xs font-mono whitespace-pre-wrap mt-2">POST /api/v1/relay/enroll      one-time token, binds the relay's Ed25519 key
+POST /api/v1/relay/heartbeat   X-DMS-Relay-{Id,Timestamp,Nonce,Signature}
+
+Delayed device requests (job-ack, job-result, compliance-report,
+behavior-log, heartbeat, checkin) carry X-DMS-Relayed: 1 plus
+X-DMS-Relay-{Id,Received-At,Signature}. See docs/strategy/AGENT_GATEWAY.md 7.</pre>
             </div>
             <div class="doc-card rounded-xl p-4">
                 <p class="text-xs uppercase text-slate-500">Admin APIs (Sanctum)</p>

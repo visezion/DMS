@@ -12,6 +12,8 @@ final class EventCatalog
     public const APPROVAL_REQUESTED = 'approval.requested';
     public const PATCH_FAILED = 'patch.failed';
     public const REMOTE_SESSION_STARTED = 'remote.session_started';
+    public const AUTOMATION_NOTICE = 'automation.notice';
+    public const TICKET_CREATED = 'ticket.created';
     public const TEST = 'integration.test';
 
     /**
@@ -25,6 +27,8 @@ final class EventCatalog
             self::APPROVAL_REQUESTED => ['label' => 'Approval requests', 'description' => 'A new approval is waiting for someone to decide.'],
             self::REMOTE_SESSION_STARTED => ['label' => 'Remote support sessions', 'description' => 'A technician opened a remote support session on a computer (who, which computer, why, and whether the person at the PC agreed).'],
             self::PATCH_FAILED => ['label' => 'Patch failures', 'description' => 'A device could not be patched or verified inside a patch window; protected devices stay unfrozen until someone looks.'],
+            self::AUTOMATION_NOTICE => ['label' => 'Automation notices', 'description' => 'Messages sent by workflow steps (for example "device offline", maintenance reports, failed self-healing).'],
+            self::TICKET_CREATED => ['label' => 'New tickets', 'description' => 'A helpdesk ticket was opened. Can also start an automation workflow.'],
         ];
     }
 

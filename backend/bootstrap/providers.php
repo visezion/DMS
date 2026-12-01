@@ -6,4 +6,5 @@ return [
     App\Providers\IdentityServiceProvider::class,
     App\Providers\AssetsHelpdeskServiceProvider::class,
     App\Providers\RemoteServiceProvider::class,
+    App\Providers\AutomationServiceProvider::class,
 ];

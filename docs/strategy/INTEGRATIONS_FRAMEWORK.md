@@ -82,6 +82,10 @@ New event types: add to `EventCatalog::all()` and call `NotificationRouter::publ
 
 Backed by `SettingsService` (`org.name`, `org.support_contact`, `org.timezone`, `org.locale`, and `network.preset_*`). Viewing needs `settings.manage`; saving needs `platform.admin` (platform-level values). The former hardcoded `10.0.0.x` prefills in the DNS/IP policy forms are now admin-editable presets (empty by default, placeholders use the documentation range 192.0.2.0/24).
 
+## AI model capability (`llm_provider`)
+
+`OpenAiCompatibleConnector` implements `App\Integrations\Contracts\LlmProvider` (Ollama, llama.cpp, vLLM, any OpenAI-compatible API, OpenAI itself as one configuration). Core code reaches it only through `App\Ai\LlmGateway`; without an enabled instance DMS runs in "Rule-based mode". New event types `automation.notice` and `ticket.created` were added to `EventCatalog`. See AUTOMATION_AND_AI.md.
+
 ## Out of scope for v1
 
 Out-of-process connectors over HTTP/JSON, Composer-packaged modules with signed licences, LDAP/OIDC/Slack/Teams/ticketing connectors, per-tenant instance management UI, metrics export. The manifest and capability split were designed so these slot in without changing core.

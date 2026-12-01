@@ -1,0 +1,62 @@
+<x-admin-layout :title="$workflow->name" heading="Workflow">
+    @php $tone = ['published' => 'bg-green-100 text-green-800', 'draft' => 'bg-amber-100 text-amber-800', 'archived' => 'bg-slate-200 text-slate-700']; @endphp
+    <x-ui.page-header :title="$workflow->name" :description="$workflow->description ?: 'Trigger: '.$workflow->trigger_type.($workflow->trigger_event ? ' ('.$workflow->trigger_event.')' : '')" icon="bot">
+        <x-ui.button :href="route('admin.automation.index')">All workflows</x-ui.button>
+    </x-ui.page-header>
+    @if (session('status'))<x-ui.alert tone="success" data-status>{{ session('status') }}</x-ui.alert>@endif
+    @if ($errors->any())<x-ui.alert tone="danger" data-errors>@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
+
+    <div class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm" data-workflow-state>
+        <p>Status: <span class="rounded-full px-2 py-0.5 text-xs {{ $tone[$workflow->status] ?? '' }}">{{ $workflow->status }}</span>, version {{ $workflow->version }}
+            @if ($workflow->origin === 'ai')<span class="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800" data-ai-origin>Drafted by AI: review every step before publishing</span>@endif
+            @if ($workflow->pre_approved)<span class="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-800" data-pre-approved>Pre-approved: changing steps run without an approval step</span>@endif</p>
+        @if ($safety !== [])
+            <div class="mt-2 rounded-lg bg-amber-50 p-2 text-amber-900" data-safety-problems>@foreach ($safety as $p)<p>{{ $p }}</p>@endforeach</div>
+        @endif
+        <div class="mt-3 flex flex-wrap gap-2">
+            @if ($can['edit'])
+                <form method="post" action="{{ route('admin.automation.workflows.dry-run', $workflow->id) }}" class="flex items-center gap-2">@csrf
+                    <select name="device_id" class="rounded border border-slate-300 text-xs" aria-label="Sample device"><option value="">No sample device</option>@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select>
+                    <x-ui.button type="submit" icon="flask-conical">Dry run</x-ui.button></form>
+            @endif
+            @if ($can['run'] && $workflow->status === 'published')
+                <form method="post" action="{{ route('admin.automation.workflows.run', $workflow->id) }}" class="flex items-center gap-2">@csrf
+                    <select name="device_id" class="rounded border border-slate-300 text-xs" aria-label="Device"><option value="">Targets from the workflow</option>@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select>
+                    <x-ui.button type="submit" variant="primary" icon="play">Run now</x-ui.button></form>
+            @endif
+            @if ($can['publish'] && $workflow->status !== 'published')
+                <form method="post" action="{{ route('admin.automation.workflows.publish', $workflow->id) }}">@csrf<x-ui.button type="submit" variant="primary" icon="circle-check">Publish</x-ui.button></form>
+            @endif
+            @if ($can['publish'])
+                <form method="post" action="{{ route('admin.automation.workflows.archive', $workflow->id) }}">@csrf<x-ui.button type="submit" variant="danger">Archive</x-ui.button></form>
+            @endif
+            @if ($can['publish'] && $can['platform'] && $workflow->origin !== 'ai')
+                <form method="post" action="{{ route('admin.automation.workflows.pre-approve', $workflow->id) }}">@csrf<input type="hidden" name="on" value="{{ $workflow->pre_approved ? 0 : 1 }}">
+                    <x-ui.button type="submit">{{ $workflow->pre_approved ? 'Remove pre-approval' : 'Mark pre-approved' }}</x-ui.button></form>
+            @endif
+        </div>
+    </div>
+
+    @if ($can['edit'])
+        <form method="post" action="{{ route('admin.automation.workflows.update', $workflow->id) }}" class="mb-4 space-y-2">
+            @csrf
+            <label class="block text-sm font-medium">Definition (JSON). Saving makes this a new draft version and removes any pre-approval.
+                <textarea name="definition" rows="24" class="mt-1 w-full rounded-lg border border-slate-300 p-2 font-mono text-xs" spellcheck="false">{{ old('definition', $json) }}</textarea></label>
+            <x-ui.button type="submit">Save as new draft version</x-ui.button>
+        </form>
+    @else
+        <pre class="mb-4 overflow-auto rounded-2xl border border-slate-200 bg-white p-4 text-xs">{{ $json }}</pre>
+    @endif
+
+    <div class="rounded-2xl border border-slate-200 bg-white p-4" data-workflow-runs>
+        <h3 class="mb-2 font-semibold">Runs</h3>
+        @forelse ($runs as $run)
+            <div class="flex items-center justify-between border-t border-slate-100 py-2 first:border-t-0 text-sm">
+                <a class="underline" href="{{ route('admin.automation.runs.show', $run->id) }}">{{ $run->created_at->format('Y-m-d H:i') }}@if ($run->dry_run) (dry run)@endif</a>
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{{ str_replace('_', ' ', $run->status) }}</span>
+            </div>
+        @empty
+            <p class="text-sm text-slate-600">No runs yet.</p>
+        @endforelse
+    </div>
+</x-admin-layout>

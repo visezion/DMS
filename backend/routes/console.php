@@ -91,6 +91,7 @@ Schedule::command('dms:protection:prune-events')->dailyAt('03:15');
 
 // Patch management (Updates): runs, automatic approvals and daily read-only scans.
 Schedule::command('dms:patch:tick')->everyMinute()->withoutOverlapping(10);
+Schedule::command('dms:automation:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:classroom:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:network:tick')->everyFiveMinutes()->withoutOverlapping(10);
 

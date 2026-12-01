@@ -257,11 +257,11 @@ class AssistantService
                 ]);
                 $exposeProviderError = (bool) config('services.openai.assistant_expose_provider_errors', false);
                 $answer['context_gaps'][] = $exposeProviderError
-                    ? 'OpenAI call failed: '.$exception->getMessage()
-                    : 'OpenAI call failed; deterministic fallback was used.';
+                    ? 'AI model call failed: '.$exception->getMessage()
+                    : 'AI model call failed; the built-in rule-based answer was used.';
             }
         } else {
-            $answer['context_gaps'][] = 'OpenAI API key is not configured; deterministic fallback was used.';
+            $answer['context_gaps'][] = 'No AI model is configured (Rule-based mode); the built-in rule-based answer was used.';
         }
 
         // Whatever produced the answer, it may not present the device in scope as protected unless the protection engine

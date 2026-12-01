@@ -8,19 +8,20 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\ActsAsPlatformInTests;
+use Tests\Support\ForcesMultiTenantMode;
 use Tests\TestCase;
 
 class SaasTenantAdminTest extends TestCase
 {
+    use ActsAsPlatformInTests;
+    use ForcesMultiTenantMode;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        if ((bool) config('dms.standalone_mode', true)) {
-            $this->markTestSkipped('SaaS tenant admin tests are disabled in standalone mode.');
-        }
     }
 
     public function test_platform_superadmin_can_manage_saas_tenants_page(): void
@@ -30,12 +31,12 @@ class SaasTenantAdminTest extends TestCase
         $this->actingAs($platformSuperAdmin)
             ->get(route('admin.saas.dashboard'))
             ->assertOk()
-            ->assertSee('SaaS SuperAdmin Dashboard');
+            ->assertSee('SaaS dashboard');
 
         $this->actingAs($platformSuperAdmin)
             ->get(route('admin.saas.tenants'))
             ->assertOk()
-            ->assertSee('SaaS Tenant Administration');
+            ->assertSee('SaaS tenants');
 
         $createResponse = $this->actingAs($platformSuperAdmin)->post(route('admin.saas.tenants.create'), [
             'name' => 'Acme Corp',

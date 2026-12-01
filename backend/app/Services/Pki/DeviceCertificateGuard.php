@@ -3,6 +3,7 @@
 namespace App\Services\Pki;
 
 use App\Models\PkiCertificate;
+use App\Models\Relay;
 use App\Services\Settings\SettingsService;
 use Illuminate\Http\Request;
 
@@ -17,6 +18,11 @@ use Illuminate\Http\Request;
  *
  * optional: a presented certificate must be valid and belong to the authenticated device; no certificate is accepted.
  * required: a valid certificate belonging to the authenticated device is mandatory.
+ *
+ * Branch relays (docs/strategy/AGENT_GATEWAY.md 7.4): TLS ends at the relay, so the certificate the proxy sees is the RELAY's. For a request with
+ * a verified relay attestation, or one that names a relay in X-DMS-Via-Relay, the client certificate of that registered relay (serial or
+ * fingerprint stored on its record, same organisation, relay active) is accepted in place of the device certificate. The end-to-end device
+ * certificate binding is lost behind a relay; the device's own request signature remains the binding.
  */
 class DeviceCertificateGuard
 {
@@ -61,6 +67,33 @@ class DeviceCertificateGuard
             }
         }
 
+        if ($this->relayCertificateAccepted($request, $serial, $fingerprint)) {
+            return null;
+        }
+
         return 'client_certificate_rejected';
+    }
+
+    /** The presented certificate is the one registered for the relay this request came through (attested, or named in X-DMS-Via-Relay). */
+    private function relayCertificateAccepted(Request $request, string $serial, string $fingerprint): bool
+    {
+        $attested = $request->attributes->get('relay_attestation');
+        $relay = is_array($attested) ? ($attested['relay'] ?? null) : null;
+        if (! $relay instanceof Relay) {
+            $via = trim((string) $request->headers->get('X-DMS-Via-Relay', ''));
+            // Scoped to the device's organisation (the tenant context is the device's), so another organisation's relay never matches.
+            $relay = $via !== '' ? Relay::query()->where('relay_id', $via)->first() : null;
+        }
+        if (! $relay instanceof Relay || ! $relay->isActive()) {
+            return false;
+        }
+
+        $matches = ($serial !== '' && $relay->client_cert_serial !== null && ltrim(strtolower($relay->client_cert_serial), '0') === $serial)
+            || ($fingerprint !== '' && $relay->client_cert_fingerprint !== null && hash_equals(strtolower($relay->client_cert_fingerprint), $fingerprint));
+        if ($matches) {
+            $request->attributes->set('relay_verified', $relay);
+        }
+
+        return $matches;
     }
 }

@@ -2,6 +2,8 @@
 
 namespace App\Domain\Assistant;
 
+use App\Ai\LlmGateway;
+use App\Integrations\Support\LlmException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -9,15 +11,46 @@ use RuntimeException;
 
 class OpenAiChatClient
 {
+    /**
+     * True when an AI model connector (Settings > Integrations > "AI model") is enabled, or, for installs that still use the old
+     * server setting, when OPENAI_API_KEY is set. The connector is the supported way; the server setting is a fallback.
+     */
     public function isConfigured(): bool
     {
-        return trim((string) config('services.openai.api_key')) !== '';
+        return $this->gateway()->hasProvider() || trim((string) config('services.openai.api_key')) !== '';
+    }
+
+    private function gateway(): LlmGateway
+    {
+        return app(LlmGateway::class);
+    }
+
+    /**
+     * Same answer shape as the legacy path, produced through the configured connector (Ollama, llama.cpp, vLLM, OpenAI ...).
+     *
+     * @return array{payload:array<string,mixed>,token_usage:array<string,mixed>,model:string}
+     */
+    private function viaConnector(array $messages): array
+    {
+        // Whatever the assistant put in the context, secret shapes (keys, tokens, recovery codes, passwords) are removed before it leaves DMS.
+        $messages = array_map(fn ($m) => ['role' => (string) ($m['role'] ?? 'user'), 'content' => \App\Ai\PromptScrubber::text((string) ($m['content'] ?? ''), 100000)], $messages);
+        $messages[] = ['role' => 'user', 'content' => 'Answer with one JSON object only, no other text.'];
+        try {
+            $out = $this->gateway()->json($messages);
+        } catch (LlmException $e) {
+            throw new RuntimeException('AI model request failed: '.$e->getMessage(), 0, $e);
+        }
+
+        return ['payload' => $out['payload'], 'token_usage' => array_filter($out['response']->usage(), fn ($v) => $v !== null), 'model' => $out['response']->model];
     }
 
     public function generateJson(array $messages, array $options = []): array
     {
         if (! $this->isConfigured()) {
-            throw new RuntimeException('OpenAI API key is not configured.');
+            throw new RuntimeException('No AI model is configured.');
+        }
+        if ($this->gateway()->hasProvider()) {
+            return $this->viaConnector($messages);
         }
 
         $primaryModel = trim((string) ($options['model'] ?? config('services.openai.assistant_model', config('services.openai.model', 'gpt-4o-mini'))));

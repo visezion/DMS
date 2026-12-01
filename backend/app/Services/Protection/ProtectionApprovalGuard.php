@@ -20,6 +20,10 @@ final class ProtectionApprovalGuard
         if (in_array($approval->request_type, ['laps_reveal', 'local_admin_grant'], true)) {
             abort(409, 'Identity approvals must be decided from the Directory pages.');
         }
+        // Workflow approvals are decided on the Automation pages (automation.run, a different person than the starter, audited).
+        if ($approval->request_type === 'automation_run') {
+            abort(409, 'Workflow approvals must be decided from the Automation pages.');
+        }
         if (in_array($approval->request_type, self::REQUEST_TYPES, true)) {
             abort(409, 'Protection approvals must be decided through /api/v1/protection/approvals/'.$approval->id.'/approve or /reject.');
         }

@@ -67,6 +67,11 @@ class VerifyDeviceRequest
             ], 401);
         }
 
+        // Branch relay: the verified attestation travels with the request (controllers use it for audit and for delayed check-ins).
+        if (is_array($result['relay'] ?? null)) {
+            $request->attributes->set('relay_attestation', $result['relay']);
+        }
+
         // Mutual TLS (agent_transport.mtls, default off). The certificate-issuing endpoint is exempt so a device can bootstrap.
         if ($result['device'] && ! str_ends_with((string) optional($request->route())->uri(), 'device/pki/certificate')) {
             $mtlsFailure = app(\App\Services\Pki\DeviceCertificateGuard::class)->evaluate($request, (string) $result['device']->id);
@@ -75,6 +80,7 @@ class VerifyDeviceRequest
             }
         }
 
+        $this->applyRelayedClientIp($request);
         $this->logLegacyAcceptance($request, $result);
 
         $request->attributes->set('device_request_auth', $result);
@@ -83,6 +89,27 @@ class VerifyDeviceRequest
         }
 
         return $next($request);
+    }
+
+    /**
+     * X-Forwarded-For is honoured only from a REGISTERED relay: one whose attestation was verified, or whose own client certificate was
+     * matched by the mTLS guard. The relay appends the address it saw as the LAST entry (anything before it is client-supplied), so that entry
+     * becomes the request address (audit log, request_ip in the device record). From anyone else the header stays ignored.
+     */
+    private function applyRelayedClientIp(Request $request): void
+    {
+        $attested = $request->attributes->get('relay_attestation');
+        $relay = (is_array($attested) ? $attested['relay'] ?? null : null) ?? $request->attributes->get('relay_verified');
+        if (! $relay instanceof \App\Models\Relay) {
+            return;
+        }
+
+        $parts = array_map('trim', explode(',', (string) $request->headers->get('X-Forwarded-For', '')));
+        $ip = end($parts);
+        if (is_string($ip) && filter_var($ip, FILTER_VALIDATE_IP)) {
+            $request->attributes->set('relay_ip', $request->server->get('REMOTE_ADDR'));
+            $request->server->set('REMOTE_ADDR', $ip);
+        }
     }
 
     /**

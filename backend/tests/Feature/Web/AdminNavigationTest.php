@@ -56,7 +56,7 @@ class AdminNavigationTest extends TestCase
         $this->assertNotContains('Workstation Protection', $labels);
 
         $all = AdminNavigation::visible(fn ($p) => true, ['super' => true, 'saas' => true, 'intel' => true], fn (string ...$p) => false);
-        foreach (['Devices', 'Workstation Protection', 'Software and updates', 'Security', 'Endpoint intelligence', 'People and support', 'Classrooms and network', 'Records and help', 'Settings', 'Platform'] as $label) {
+        foreach (['Devices', 'Workstation Protection', 'Software and updates', 'Security', 'Automation', 'People and support', 'Classrooms and network', 'Records and help', 'Settings', 'Platform'] as $label) {
             $this->assertContains($label, $this->groupLabels($all));
         }
     }
@@ -69,7 +69,7 @@ class AdminNavigationTest extends TestCase
         $this->assertStringContainsString('data-nav-group="people"', $html);
         $this->assertStringNotContainsString('data-nav-group="settings"', $html);
         $this->assertStringNotContainsString('data-nav-group="protection"', $html);
-        $this->assertStringNotContainsString('data-nav-group="intelligence"', $html);
+        $this->assertStringNotContainsString('data-nav-group="automation"', $html);
         // The desktop sidebar and the mobile drawer render the same partial.
         $this->assertSame(2, substr_count($html, 'data-nav-group="devices"'));
 

@@ -25,6 +25,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
         $middleware->api(append: [
             ResolveTenantContext::class,
+            \App\Http\Middleware\RestrictRelayedRequests::class,
         ]);
         $middleware->alias([
             'permission' => RequirePermission::class,

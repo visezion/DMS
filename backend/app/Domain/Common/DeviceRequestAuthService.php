@@ -4,6 +4,9 @@ namespace App\Domain\Common;
 
 use App\Models\Device;
 use App\Models\DeviceIdentity;
+use App\Services\Relay\RelayRequestVerifier;
+use App\Services\Relay\RelayService;
+use App\Services\Relay\RequestNonceStore;
 use App\Services\Settings\SettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -19,7 +22,8 @@ class DeviceRequestAuthService
      *     reason:string,
      *     device:?Device,
      *     identity:?DeviceIdentity,
-     *     should_log_legacy:bool
+     *     should_log_legacy:bool,
+     *     relay?:?array{relay:\App\Models\Relay,received_at:int,delay_seconds:int}
      * }
      */
     public function authorize(Request $request): array
@@ -32,7 +36,9 @@ class DeviceRequestAuthService
         $legacyAllowed = $device !== null
             && $this->resolveMode()['legacy_allowed']
             && ! $this->hasSigningKeyHistory($device->id);
-        $requiresSignature = ! $legacyAllowed;
+        // A relayed (delayed) request is never an unsigned legacy request: the device signature is mandatory.
+        $relayed = trim((string) $request->header('X-DMS-Relayed', '')) === '1';
+        $requiresSignature = ! $legacyAllowed || $relayed;
 
         $signature = trim((string) $request->header('X-DMS-Signature', ''));
         $timestamp = trim((string) $request->header('X-DMS-Timestamp', ''));
@@ -87,7 +93,8 @@ class DeviceRequestAuthService
 
         $nonceWindow = max(60, (int) config('services.endpoint_intelligence.nonce_window_seconds', 300));
         $timestampValue = (int) $timestamp;
-        if (abs(now()->timestamp - $timestampValue) > $nonceWindow) {
+        // A relayed request is judged after its signature (and the relay's attestation) are verified: see below.
+        if (! $relayed && abs(now()->timestamp - $timestampValue) > $nonceWindow) {
             return $this->deny('timestamp_out_of_window', $device, $identity);
         }
 
@@ -101,15 +108,39 @@ class DeviceRequestAuthService
         $bodyHash = hash('sha256', $rawBody);
         $messages = $this->buildSignatureMessages($request, $timestamp, $nonce, $headerDeviceId, $bodyHash);
         $verified = collect($messages)->contains(
-            fn (string $message): bool => sodium_crypto_sign_verify_detached($signatureBytes, $message, $publicKey)
+            function (string $message) use ($signatureBytes, $publicKey): bool {
+                try {
+                    return sodium_crypto_sign_verify_detached($signatureBytes, $message, $publicKey);
+                } catch (\SodiumException) {
+                    return false; // malformed signature or key: not verified
+                }
+            }
         );
 
         if (! $verified) {
             return $this->deny('invalid_signature', $device, $identity);
         }
 
+        // Branch relay (docs/strategy/AGENT_GATEWAY.md 7.3): the device signature above is verified exactly as for a direct request; the
+        // relay only vouches for WHEN it received the request, which replaces the freshness test (bounded by relay_max_age).
+        $relayAttestation = null;
+        if ($relayed) {
+            $attested = app(RelayRequestVerifier::class)->verifyAttestation($request, $device, $timestamp, $nonce, $bodyHash, $signature);
+            if (! $attested['ok']) {
+                return $this->deny($attested['reason'], $device, $identity);
+            }
+            $relayAttestation = ['relay' => $attested['relay'], 'received_at' => $attested['received_at'], 'delay_seconds' => $attested['delay_seconds']];
+        }
+
+        // Replay protection. The volatile cache entry covers the normal window; a durable (database) entry kept for relay_max_age is made for every
+        // relayed request and for direct requests of organisations that use relays, so a nonce seen on one path cannot be replayed on the other.
         $replayCacheKey = sprintf('device-request-signature:%s:%s', $headerDeviceId, hash('sha256', $nonce));
-        if (! Cache::add($replayCacheKey, now()->toIso8601String(), now()->addSeconds($nonceWindow))) {
+        $fresh = Cache::add($replayCacheKey, now()->toIso8601String(), now()->addSeconds($nonceWindow));
+        if ($relayed || app(RelayService::class)->organisationUsesRelays()) {
+            $retainUntil = now()->setTimestamp($timestampValue + RelayRequestVerifier::maxAge() + 60);
+            $fresh = app(RequestNonceStore::class)->remember($headerDeviceId, $nonce, $retainUntil) && $fresh;
+        }
+        if (! $fresh) {
             return $this->deny('replay_detected', $device, $identity);
         }
 
@@ -122,6 +153,7 @@ class DeviceRequestAuthService
             'device' => $device,
             'identity' => $identity,
             'should_log_legacy' => false,
+            'relay' => $relayAttestation,
         ];
     }
 

@@ -2,6 +2,7 @@
 
 namespace App\Services\Integrations;
 
+use App\Integrations\EventCatalog;
 use App\Models\ConnectorInstance;
 use App\Models\IntegrationOutbox;
 use App\Models\IntegrationRoute;
@@ -27,6 +28,12 @@ class NotificationRouter
     {
         // Events raised inside a tenant context belong to that tenant (routes are tenant routes or platform routes).
         $tenantId ??= app(\App\Support\TenantContext::class)->tenantId();
+
+        // Workflows listening for this event (patch.failed, approval.requested, ...). Protection, security and ticket events reach the
+        // bridge from their model hooks; automation notices never start workflows (no loops).
+        if (! in_array($type, [EventCatalog::PROTECTION_ALERT, EventCatalog::SECURITY_EVENT, EventCatalog::TICKET_CREATED, EventCatalog::AUTOMATION_NOTICE, EventCatalog::TEST], true)) {
+            app(\App\Services\Automation\EventBridge::class)->dispatch($type, $severity, $data, $eventKey, $tenantId);
+        }
 
         try {
             return (int) DB::transaction(function () use ($type, $severity, $title, $body, $data, $eventKey, $tenantId, $occurredAt): int {

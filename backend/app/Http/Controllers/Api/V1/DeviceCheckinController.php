@@ -62,6 +62,12 @@ class DeviceCheckinController extends Controller
         if (! $device) {
             $device = $this->recoverDeletedDeviceRecord($payload);
         }
+        if ($relayed = $this->relayedContext($request)) {
+            // Delayed delivery by a branch relay: no live side effects (docs/strategy/AGENT_GATEWAY.md 7.3 item 6).
+            $this->recordRelayedPresence($request, $device, $relayed);
+
+            return response()->json(['ok' => true, 'server_time' => now()->toIso8601String(), 'bootstrap' => null, 'relay' => $this->relayedAnswer($relayed)]);
+        }
         $tags = is_array($device->tags) ? $device->tags : [];
         if (! empty($payload['agent_build'])) {
             $tags['agent_build'] = (string) $payload['agent_build'];
@@ -128,6 +134,12 @@ class DeviceCheckinController extends Controller
         $device = $this->resolvedDeviceFromRequest($request, $payload['device_id']);
         if (! $device) {
             $device = $this->recoverDeletedDeviceRecord($payload);
+        }
+        if ($relayed = $this->relayedContext($request)) {
+            // The relay discards the answer: commands returned here would be marked dispatched and lost. Presence only, with the ORIGINAL time.
+            $this->recordRelayedPresence($request, $device, $relayed);
+
+            return response()->json(['server_time' => now()->toIso8601String(), 'commands' => [], 'bootstrap' => null, 'relay' => $this->relayedAnswer($relayed)]);
         }
         $tags = is_array($device->tags) ? $device->tags : [];
         if (! empty($payload['agent_build'])) {
@@ -344,6 +356,11 @@ class DeviceCheckinController extends Controller
         ]);
 
         $run = JobRun::query()->where('id', $payload['job_run_id'])->where('device_id', $payload['device_id'])->firstOrFail();
+        $relayed = $this->relayedContext($request);
+        if ($run->status !== 'pending') {
+            // Idempotent: a repeated or late ack (a relay retry, a duplicate delivery) never moves a run backwards.
+            return response()->json(['ok' => true, 'duplicate' => true]);
+        }
         $run->update(['status' => 'acked', 'acked_at' => now(), 'started_at' => now()]);
         DmsJob::query()->where('id', $run->job_id)->update(['status' => 'running']);
 
@@ -355,7 +372,7 @@ class DeviceCheckinController extends Controller
 
         $this->notifyProtectionAcked($run);
 
-        $auditLogger->log('job.ack', 'job_run', $run->id, null, $run->toArray(), null, $run->device_id);
+        $auditLogger->log('job.ack', 'job_run', $run->id, null, $run->toArray() + $this->relayAuditFields($relayed), null, $run->device_id);
 
         return response()->json(['ok' => true]);
     }
@@ -379,6 +396,12 @@ class DeviceCheckinController extends Controller
         ]);
 
         $run = JobRun::query()->where('id', $payload['job_run_id'])->where('device_id', $payload['device_id'])->firstOrFail();
+        $relayed = $this->relayedContext($request);
+        // Idempotent by job_run_id + idempotency_key: the same result delivered twice is applied once. A relayed (possibly very late) result
+        // for a run that already ended is acknowledged and ignored.
+        if ($this->isDuplicateResult($run, $payload['idempotency_key'] ?? null) || ($relayed && in_array((string) $run->status, self::TERMINAL_RUN_STATUSES, true))) {
+            return response()->json(['ok' => true, 'duplicate' => true, 'retry_scheduled' => false, 'next_retry_at' => null, 'device_deleted' => false, 'fallback_job_id' => null]);
+        }
         $job = DmsJob::query()->find($run->job_id);
         $device = Device::query()->find($payload['device_id']);
         $status = $payload['status'];
@@ -491,7 +514,7 @@ class DeviceCheckinController extends Controller
                 'action_token' => $payload['action_token'] ?? null,
                 'idempotency_key' => $payload['idempotency_key'] ?? null,
                 'checkin_id' => $payload['checkin_id'] ?? null,
-            ],
+            ] + $this->relayAuditFields($relayed),
         ]);
 
         $this->syncRemediationActionOutcome($run, $status, $exitCode, $resultPayload, $payload);
@@ -570,7 +593,7 @@ class DeviceCheckinController extends Controller
             $this->dispatchIntelligenceBuild($device->id);
         }
 
-        $auditLogger->log('job.result', 'job_run', $run->id, null, $run->toArray(), null, $run->device_id);
+        $auditLogger->log('job.result', 'job_run', $run->id, null, $run->toArray() + $this->relayAuditFields($relayed), null, $run->device_id);
 
         $deviceDeleted = false;
         if (
@@ -635,6 +658,54 @@ class DeviceCheckinController extends Controller
         $this->dispatchIntelligenceBuild($device->id);
 
         return response()->json(['ok' => true]);
+    }
+
+    /** Run states that cannot change any more (a failed run with a retry scheduled is `pending` again, so it is not terminal). */
+    private const TERMINAL_RUN_STATUSES = ['success', 'failed', 'non_compliant', 'cancelled', 'canceled', 'expired'];
+
+    private function isDuplicateResult(JobRun $run, ?string $idempotencyKey): bool
+    {
+        if ($idempotencyKey === null || $idempotencyKey === '') {
+            return false;
+        }
+
+        return JobEvent::query()->where('job_run_id', $run->id)->where('event_type', 'completed')->get(['event_payload'])
+            ->contains(fn (JobEvent $event): bool => is_array($event->event_payload) && ($event->event_payload['idempotency_key'] ?? null) === $idempotencyKey);
+    }
+
+    /** @return array{relay:\App\Models\Relay,received_at:int,delay_seconds:int}|null the verified relay attestation of this request */
+    private function relayedContext(Request $request): ?array
+    {
+        $attestation = $request->attributes->get('relay_attestation');
+
+        return is_array($attestation) && isset($attestation['relay']) ? $attestation : null;
+    }
+
+    /** @return array<string,mixed> */
+    private function relayAuditFields(?array $relayed): array
+    {
+        return $relayed === null ? [] : ['relayed_via' => $relayed['relay']->relay_id, 'relayed_delay_seconds' => $relayed['delay_seconds']];
+    }
+
+    /** @return array<string,mixed> */
+    private function relayedAnswer(array $relayed): array
+    {
+        return ['relayed' => true, 'relay_id' => $relayed['relay']->relay_id, 'delay_seconds' => $relayed['delay_seconds']];
+    }
+
+    /** Presence from a delayed delivery: the device is not marked online now; the original signing time and the relay are recorded. */
+    private function recordRelayedPresence(Request $request, Device $device, array $relayed): void
+    {
+        $received = now()->setTimestamp((int) $relayed['received_at']);
+        $device->forceFill([
+            'last_seen_via_relay_at' => now()->setTimestamp((int) $request->header('X-DMS-Timestamp')),
+            'relayed_via' => $relayed['relay']->relay_id,
+            'relayed_delay_seconds' => $relayed['delay_seconds'],
+        ]);
+        if ($device->last_seen_at === null || $device->last_seen_at->lt($received)) {
+            $device->last_seen_at = $received;
+        }
+        $device->save();
     }
 
     private function syncRemediationActionOutcome(JobRun $run, string $status, ?int $exitCode, ?array $resultPayload, array $payload): void
@@ -1631,6 +1702,8 @@ class DeviceCheckinController extends Controller
             'behavior_ingest_token' => $this->ingestionAuth->ensureBehaviorIngestToken($device) ?: null,
             // Tells the agent whether to obtain and present a device client certificate (off | optional | required).
             'mtls' => (string) app(\App\Services\Settings\SettingsService::class)->get('agent_transport.mtls', 'off'),
+            // Relays of the device's organisation (its site first). Optional: today's agent ignores it (relays are local configuration there).
+            'relays' => app(\App\Services\Relay\RelayService::class)->bootstrapList($device),
         ] + app(\App\Services\Inventory\InventoryMerger::class)->bootstrapFields(is_array($device->tags) ? $device->tags : []);
     }
 

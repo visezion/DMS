@@ -184,6 +184,7 @@ class EndpointIntelligenceTest extends TestCase
 
         $groupId = (string) Str::uuid();
         DB::table('device_groups')->insert([
+            'tenant_id' => app(\App\Support\TenantContext::class)->tenantId(),
             'id' => $groupId,
             'name' => 'Sales Laptops',
             'description' => 'Sales team devices',
@@ -198,6 +199,7 @@ class EndpointIntelligenceTest extends TestCase
 
         $packageId = (string) Str::uuid();
         DB::table('packages')->insert([
+            'tenant_id' => app(\App\Support\TenantContext::class)->tenantId(),
             'id' => $packageId,
             'name' => 'Contoso VPN',
             'slug' => 'contoso-vpn',
@@ -263,6 +265,7 @@ class EndpointIntelligenceTest extends TestCase
 
         $groupId = (string) Str::uuid();
         DB::table('device_groups')->insert([
+            'tenant_id' => app(\App\Support\TenantContext::class)->tenantId(),
             'id' => $groupId,
             'name' => 'Auto Scope Group',
             'description' => 'Inference test group',
@@ -277,6 +280,7 @@ class EndpointIntelligenceTest extends TestCase
 
         $packageId = (string) Str::uuid();
         DB::table('packages')->insert([
+            'tenant_id' => app(\App\Support\TenantContext::class)->tenantId(),
             'id' => $packageId,
             'name' => 'Auto Scope VPN',
             'slug' => 'auto-scope-vpn',

@@ -57,7 +57,7 @@ What follows, per item class (`Queue:ServerWindowSeconds` mirrors the window):
 | Class | Fate when the server is back after a delay |
 |---|---|
 | check-in, heartbeat | Valid only inside the window. The relay keeps the newest per device and **drops** it when it would arrive in the last 30 s of the window or later (counted as `dropped`). A short outage (under about 4 minutes) still delivers; a long one loses the stale presence data. The next live check-in restores state. Not a problem: they carry no one-time information. |
-| job-ack, job-result, compliance-report | Must arrive. Today (server unchanged) a result older than the window is refused `timestamp_out_of_window` and ends in the relay's dead-letter list (state `rejected`, visible in `/_relay/status`, kept 14 days). **So until the server implements section 6, delayed results from a relay outage longer than the window are not delivered.** The relay already sends the relayed attestation headers, so the server contract works without any relay change. |
+| job-ack, job-result, compliance-report | Must arrive. Today (server unchanged) a result older than the window is refused `timestamp_out_of_window` and ends in the relay's dead-letter list (state `rejected`, visible in `/_relay/status`, kept 14 days). **The server now accepts them under the rules of section 7.3 (up to `relay_max_age`, default 7 days); with an older server they are not delivered.** The relay already sends the relayed attestation headers, so the server contract works without any relay change. |
 | behavior-log | Same window rule as results; dropped first under pressure. Loss is acceptable (bulk telemetry). |
 | delivered twice | The relay stores each (device, nonce) once. If a delivery succeeded but the relay died before recording it, the retry gets `401 replay_detected`, which the relay counts as delivered. Job results are additionally idempotent by `job_run_id` and `idempotency_key` on the server. |
 
@@ -116,9 +116,9 @@ Not covered: the relay can read what it relays (above); with `agent_transport.mt
 
 Operational trust: enrol a relay only on a machine under the same administration as a server; revoke by marking the relay revoked on the server (its attestation then stops being accepted).
 
-## 7. Server contract (to be implemented in `backend/`)
+## 7. Server contract (implemented in `backend/`)
 
-Not implemented here. These are the exact rules the relay already follows.
+Implemented on `feature/dms-freeze-native-protection`: these are the exact rules the relay follows, and section 7.6 lists how the backend realises them. The wire format is cross-checked by `gateway/tests/Dms.Gateway.Tests/ServerContractFixtureTests.cs` (writes/compares `backend/tests/Fixtures/relay_contract.json`) and `backend/tests/Feature/Relay/RelayContractFixtureTest.php`.
 
 ### 7.1 Relay enrolment
 
@@ -170,6 +170,26 @@ With `agent_transport.mtls=required`, `DeviceCertificateGuard` compares the pres
 * Check-in `bootstrap.relays: [{"id","url","site"}]`, the relay list per device from the topology (Org, Site, Relay). Not consumed by the agent yet (the list is local configuration today).
 * A relay-aware `download-meta` that returns the content hash in a header for cache priming.
 * A relay-only role in RBAC to view relay status.
+
+### 7.6 How the backend implements it
+
+* **Registry.** Tables `relays` (tenant-scoped; status `pending` -> `active`, `disabled`, `revoked`; the relay's public key, optional client-certificate serial/fingerprint, optional site and URL, last heartbeat status), `relay_enrolment_tokens` (SHA-256 of the token, expiry 24 h by default, `used_at`, `revoked_at`) and `request_nonces`. `relay_id` is globally unique. Permissions `relays.view` and `relays.manage`; admin page `/admin/relays` (Devices, Branch relays). Creating a new token revokes the open one; enrolling again with a new token on an active relay rotates its key (audited `rekey`). Audit actions: `relay.create|update|token.create|token.revoke|enrol|enrol.refused|disable|enable|revoke|queue.rejected`, `job.ack`/`job.result` (with `relayed_via`, `relayed_delay_seconds`).
+* **Enrolment** answers `401 enrolment_invalid` for every refusal (unknown/used/expired/revoked token, wrong relay id, revoked relay), the reason is audited. The token is consumed by a conditional update (single use even under concurrency) and a malformed key does not burn it. Throttled `30/min`.
+* **Heartbeat.** `VerifyRelayRequest`: header presence, relay lookup, status (`relay_revoked`, `relay_disabled`, `relay_not_enrolled`), `|now - ts| <= nonce_window`, signature over the exact text of 7.2 (request URI or path), then the nonce is stored durably (scope `relay:<id>`, kept 2 windows). The relay's organisation becomes the tenant context. `X-DMS-Relay-*` are the only credentials; no session, no CSRF.
+* **Relayed device requests** (`DeviceRequestAuthService::authorize`): `X-DMS-Relayed: 1` makes the device signature mandatory (no legacy-unsigned path), verifies it unchanged, then verifies the attestation (relay found inside the DEVICE's organisation, `active`, signature over `dms.relayed.v1
+{relay}
+{device lower-case}
+{nonce}
+{received_at}
+{sha256(body)}
+{X-DMS-Signature}`), and replaces the freshness test with `|received_at - ts| <= window`, `now - ts <= relay_max_age` (`config('relay.max_age_seconds')`, env `DMS_RELAY_MAX_AGE_SECONDS`), `received_at <= now + window`, `ts <= now + window`; else `401 timestamp_out_of_window`. Attestation failures are `401 relay_attestation_invalid`. Route allow-list (`RestrictRelayedRequests`, on the `api` group, so it also covers `device/enroll`): POST `device/{job-ack,job-result,compliance-report,behavior-log,heartbeat,checkin}`, else `403 relayed_not_allowed`.
+* **Nonces.** Direct requests keep the volatile cache entry. Every relayed request, and every direct request of an organisation that has an active or disabled relay (flag cached for 60 s), also writes `request_nonces` (unique `(scope = device id, sha256(nonce))`) until `ts + relay_max_age + 60 s`; a replay on either path, or after a cache flush or restart, is `401 replay_detected`. An organisation with no relay keeps today's cache-only behaviour for direct traffic (nothing to replay through). Expired rows are purged opportunistically.
+* **No live side effects.** A relayed check-in or heartbeat (any age: the relay discards the answer) answers `200` with `commands: []` and `bootstrap: null`, hands out no run, does not apply inventory/agent data, does not set the device online, sets `last_seen_at = max(last_seen_at, received_at)` (never backwards) and records `last_seen_via_relay_at` (the device's original signing time), `relayed_via`, `relayed_delay_seconds` on the device.
+* **Idempotency.** `job-ack`: anything but a `pending` run answers `200 {"duplicate":true}` and changes nothing (also for direct requests: an ack can no longer move a finished run back). `job-result`: a result whose `idempotency_key` already has a `completed` event for that `job_run_id` is `200 duplicate`; a relayed result for a run in a terminal state (`success`, `failed`, `non_compliant`, `cancelled`, `expired`) is also `200 duplicate`. A failed run with a retry scheduled is `pending` again and accepts the next result.
+* **Client address.** The mTLS guard or the attestation marks a request as coming through a registered relay; only then `X-Forwarded-For` is used, and only its LAST entry (the address the relay saw; earlier entries are client-supplied). It replaces `REMOTE_ADDR` for the request, so the audit log and the device's recorded request IP show the device, not the relay (the relay's address stays in the request attribute `relay_ip`). A live request that merely sends `X-DMS-Via-Relay` without a matching relay certificate or attestation is treated as a direct request.
+* **mTLS (7.4).** With `agent_transport.mtls` `optional` or `required`, a presented, proxy-verified client certificate that is not the device's is accepted when its serial or SHA-256 fingerprint is the one registered on the relay named by the attestation (or `X-DMS-Via-Relay`) in the device's organisation and the relay is active. `required` without any certificate still fails `client_certificate_required`. The relay's certificate is not issued by DMS: enter the serial/fingerprint of the certificate you issued (CN `relay:<id>`) on the relay record.
+* **`bootstrap.relays`** in the check-in/heartbeat answer: `[{"id","url","site"}]`, the active relays of the device's organisation that have a URL, those of the device's site (`tags.site`) first, at most 10, cached 60 s. The current agent ignores the field (relays are local configuration there).
+* **Known limits.** The relayed presence update ignores the inventory and protection data of delayed check-ins and heartbeats (the next live check-in refreshes them). A relay holds your devices' traffic in clear (section 6): `received_at` is the relay's word, bounded by `relay_max_age` and the device-signed timestamp. Direct nonces of an organisation are made durable only once it has a relay, so a request captured before the first relay was registered can still be replayed through that relay until its timestamp is older than `relay_max_age`; this needs the relay's key.
 
 ## 8. Deployment
 

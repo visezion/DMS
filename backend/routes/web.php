@@ -326,5 +326,11 @@ require __DIR__.'/assets.php';
 require __DIR__.'/helpdesk.php';
 require __DIR__.'/classroom.php';
 
+// Branch relays: registry, enrolment, heartbeat, admin page (docs/strategy/AGENT_GATEWAY.md section 7).
+require __DIR__.'/relays.php';
+
 // Network visibility: subnets, devices seen on the network, switches and ports (docs/strategy/NETWORK.md).
 require __DIR__.'/network.php';
+
+// Automation: workflows, runs, approvals, AI helpers (docs/strategy/AUTOMATION_AND_AI.md).
+require __DIR__.'/automation.php';

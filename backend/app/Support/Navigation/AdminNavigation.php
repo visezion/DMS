@@ -36,6 +36,7 @@ final class AdminNavigation
                     self::item('enroll', 'Enroll devices', 'admin.enroll-devices', ['admin.enroll-devices*'], 'plus', ['perm' => [['devices.write']]]),
                     self::item('devices', 'All devices', 'admin.devices', ['admin.devices', 'admin.devices.show', 'admin.devices.live', 'admin.devices.update', 'admin.devices.delete', 'admin.devices.reenroll'], 'monitor', ['perm' => $devices]),
                     self::item('groups', 'Groups', 'admin.groups', ['admin.groups*'], 'layers', ['perm' => [['groups.read', 'groups.write']]]),
+                    self::item('relays', 'Branch relays', 'admin.relays.index', ['admin.relays*'], 'router', ['perm' => [['relays.view', 'relays.manage']], 'data' => 'data-relays-nav']),
                     self::item('assets', 'Inventory and assets', 'admin.assets', ['admin.assets*'], 'boxes', ['perm' => $devices, 'children' => [
                         self::child('Asset overview', 'admin.assets', ['admin.assets']),
                         self::child('Hardware', 'admin.assets.hardware', ['admin.assets.hardware']),
@@ -70,20 +71,25 @@ final class AdminNavigation
                 ],
             ],
             [
-                'key' => 'intelligence', 'label' => 'Endpoint intelligence', 'icon' => 'activity', 'only' => 'intel', 'items' => [
-                    self::item('ei-health', 'Fleet health', 'admin.intelligence.health', ['admin.intelligence.health*'], 'heart-pulse', ['perm' => [['health.read']]]),
-                    self::item('ei-risk', 'Risk dashboard', 'admin.intelligence.risk', ['admin.intelligence.risk*'], 'shield-alert', ['perm' => [['risk.read']]]),
-                    self::item('ei-incidents', 'Incidents', 'admin.intelligence.incidents', ['admin.intelligence.incidents*'], 'siren', ['perm' => [['incidents.read']]]),
-                    self::item('ei-assistant', 'Assistant', 'admin.intelligence.assistant', ['admin.intelligence.assistant*'], 'sparkles', ['perm' => [['assistant.use']]]),
-                    self::item('ei-remediation', 'Remediation', 'admin.intelligence.remediation', ['admin.intelligence.remediation*'], 'wrench', ['perm' => [['remediation.read']]]),
-                    self::item('ei-actions', 'Action history', 'admin.intelligence.actions', ['admin.intelligence.actions*'], 'history', ['perm' => [['remediation.read']]]),
-                    self::item('ei-approvals', 'Approvals', 'admin.intelligence.approvals', ['admin.intelligence.approvals*'], 'circle-check', ['perm' => [['remediation.approve']]]),
-                    self::item('ei-autonomy', 'Autonomy', 'admin.intelligence.autonomy', ['admin.intelligence.autonomy*'], 'sliders-horizontal', ['perm' => [['autonomy.manage']], 'badge' => 'Experimental']),
-                    self::item('ei-decisions', 'Autonomous decisions', 'admin.intelligence.autonomous.decisions', ['admin.intelligence.autonomous.decisions*'], 'gavel', ['perm' => [['autonomous.read']], 'badge' => 'Experimental']),
-                    self::item('ei-auto-policies', 'Autonomous policies', 'admin.intelligence.autonomous.policies', ['admin.intelligence.autonomous.policies*'], 'scroll-text', ['perm' => [['autonomous.manage']], 'badge' => 'Experimental']),
-                    self::item('ei-mappings', 'Risk mappings', 'admin.intelligence.autonomous.mappings', ['admin.intelligence.autonomous.mappings*'], 'list-checks', ['perm' => [['autonomous.manage']], 'badge' => 'Experimental']),
-                    self::item('ei-catalog', 'Action catalog', 'admin.intelligence.autonomous.catalog', ['admin.intelligence.autonomous.catalog*'], 'book-open', ['perm' => [['autonomous.manage']]]),
-                    self::item('ei-simulate', 'Simulation', 'admin.intelligence.autonomous.simulate', ['admin.intelligence.autonomous.simulate*'], 'flask-conical', ['perm' => [['autonomous.manage']]]),
+                // One Automation area: workflows and AI helpers first, then the Endpoint intelligence pages (links kept, same permission and
+                // 'intel' gates) and the legacy autonomy/remediation pages, which still work and are labelled Legacy.
+                'key' => 'automation', 'label' => 'Automation', 'icon' => 'bot', 'data' => 'data-automation-nav', 'items' => [
+                    self::item('auto-workflows', 'Workflows', 'admin.automation.index', ['admin.automation.index', 'admin.automation.workflows*', 'admin.automation.legacy'], 'bot', ['perm' => [['automation.view']]]),
+                    self::item('auto-runs', 'Runs and approvals', 'admin.automation.runs', ['admin.automation.runs*'], 'history', ['perm' => [['automation.view']]]),
+                    self::item('auto-ai', 'AI helpers', 'admin.automation.ai', ['admin.automation.ai*'], 'sparkles', ['perm' => [['ai.use']]]),
+                    self::item('ei-health', 'Fleet health', 'admin.intelligence.health', ['admin.intelligence.health*'], 'heart-pulse', ['only' => 'intel', 'perm' => [['health.read']]]),
+                    self::item('ei-risk', 'Risk dashboard', 'admin.intelligence.risk', ['admin.intelligence.risk*'], 'shield-alert', ['only' => 'intel', 'perm' => [['risk.read']]]),
+                    self::item('ei-incidents', 'Incidents', 'admin.intelligence.incidents', ['admin.intelligence.incidents*'], 'siren', ['only' => 'intel', 'perm' => [['incidents.read']]]),
+                    self::item('ei-assistant', 'Assistant', 'admin.intelligence.assistant', ['admin.intelligence.assistant*'], 'sparkles', ['only' => 'intel', 'perm' => [['assistant.use']]]),
+                    self::item('ei-remediation', 'Remediation', 'admin.intelligence.remediation', ['admin.intelligence.remediation*'], 'wrench', ['only' => 'intel', 'perm' => [['remediation.read']], 'badge' => 'Legacy']),
+                    self::item('ei-actions', 'Action history', 'admin.intelligence.actions', ['admin.intelligence.actions*'], 'history', ['only' => 'intel', 'perm' => [['remediation.read']], 'badge' => 'Legacy']),
+                    self::item('ei-approvals', 'Approvals', 'admin.intelligence.approvals', ['admin.intelligence.approvals*'], 'circle-check', ['only' => 'intel', 'perm' => [['remediation.approve']], 'badge' => 'Legacy']),
+                    self::item('ei-autonomy', 'Autonomy', 'admin.intelligence.autonomy', ['admin.intelligence.autonomy*'], 'sliders-horizontal', ['only' => 'intel', 'perm' => [['autonomy.manage']], 'badge' => 'Legacy']),
+                    self::item('ei-decisions', 'Autonomous decisions', 'admin.intelligence.autonomous.decisions', ['admin.intelligence.autonomous.decisions*'], 'gavel', ['only' => 'intel', 'perm' => [['autonomous.read']], 'badge' => 'Legacy']),
+                    self::item('ei-auto-policies', 'Autonomous policies', 'admin.intelligence.autonomous.policies', ['admin.intelligence.autonomous.policies*'], 'scroll-text', ['only' => 'intel', 'perm' => [['autonomous.manage']], 'badge' => 'Legacy']),
+                    self::item('ei-mappings', 'Risk mappings', 'admin.intelligence.autonomous.mappings', ['admin.intelligence.autonomous.mappings*'], 'list-checks', ['only' => 'intel', 'perm' => [['autonomous.manage']], 'badge' => 'Legacy']),
+                    self::item('ei-catalog', 'Action catalog', 'admin.intelligence.autonomous.catalog', ['admin.intelligence.autonomous.catalog*'], 'book-open', ['only' => 'intel', 'perm' => [['autonomous.manage']], 'badge' => 'Legacy']),
+                    self::item('ei-simulate', 'Simulation', 'admin.intelligence.autonomous.simulate', ['admin.intelligence.autonomous.simulate*'], 'flask-conical', ['only' => 'intel', 'perm' => [['autonomous.manage']], 'badge' => 'Legacy']),
                 ],
             ],
             [
