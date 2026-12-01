@@ -526,8 +526,9 @@ class ProtectionWebActionsTest extends TestCase
     public function test_all_matching_is_refused_beyond_the_limit_of_one_request(): void
     {
         $rows = [];
+        $tenantId = app(\App\Support\TenantContext::class)->tenantId(); // raw inserts bypass the model: set the tenant explicitly
         for ($i = 0; $i < 5001; $i++) {
-            $rows[] = ['id' => (string) Str::uuid(), 'hostname' => 'BULK-'.$i, 'os_name' => 'Windows 11', 'os_version' => '10.0.26100', 'agent_version' => '2.0.0', 'status' => 'online', 'last_seen_at' => now(), 'tags' => '[]', 'created_at' => now(), 'updated_at' => now()];
+            $rows[] = ['tenant_id' => $tenantId, 'id' => (string) Str::uuid(), 'hostname' => 'BULK-'.$i, 'os_name' => 'Windows 11', 'os_version' => '10.0.26100', 'agent_version' => '2.0.0', 'status' => 'online', 'last_seen_at' => now(), 'tags' => '[]', 'created_at' => now(), 'updated_at' => now()];
         }
         foreach (array_chunk($rows, 400) as $chunk) {
             DB::table('devices')->insert($chunk);

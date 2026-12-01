@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Support\Tenancy;
+use App\Support\TenantContext;
 use App\Domain\Common\DeviceIngestionAuthService;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
@@ -41,14 +43,18 @@ class EnrollmentController extends Controller
             return response()->json(['message' => 'device_facts.inventory is too large'], 413);
         }
 
-        $token = EnrollmentToken::query()
+        // The unauthenticated caller has no tenant yet: the one-time token (looked up by its hash) decides it.
+        $token = Tenancy::runAsPlatform(fn () => EnrollmentToken::query()
             ->where('token_hash', hash('sha256', $payload['enrollment_token']))
             ->whereNull('used_at')
             ->where('expires_at', '>', now())
-            ->first();
+            ->first());
 
         if (! $token) {
             return response()->json(['message' => 'Enrollment token invalid or expired'], 422);
+        }
+        if (! empty($token->tenant_id)) {
+            app(TenantContext::class)->setTenantId((string) $token->tenant_id);
         }
 
         $requestSigningPublicKey = trim((string) $payload['request_signing_public_key']);
@@ -68,9 +74,7 @@ class EnrollmentController extends Controller
                 return false;
             }
 
-            $effectiveTenantId = (bool) config('dms.standalone_mode', true)
-                ? null
-                : $token->tenant_id;
+            $effectiveTenantId = $token->tenant_id; // NULL (pre-tenancy token): the context's default organisation
 
             $device = Device::query()->create([
                 'id' => (string) Str::uuid(),

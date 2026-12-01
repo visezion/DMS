@@ -150,9 +150,9 @@ class ProtectionWebAccessTest extends TestCase
         // Desktop and mobile navigation both carry the section with its five links.
         $this->assertSame(2, substr_count($html, 'data-protection-nav'));
         foreach (['Overview', 'Computers', 'Maintenance', 'Settings', 'Reports and history'] as $label) {
-            $this->assertGreaterThanOrEqual(2, substr_count($html, '<span>'.$label.'</span>'), $label.' is missing from the sidebars');
+            $this->assertGreaterThanOrEqual(2, substr_count($html, '<span class="ds-nav-text">'.$label.'</span>'), $label.' is missing from the sidebars');
         }
-        $this->assertStringContainsString("'Workstation Protection':", $html, 'the icon map has no entry for the section');
+        $this->assertStringContainsString('<span class="ds-nav-label">Workstation Protection</span>', $html, 'the section header is missing from the sidebar');
 
         $this->actingAs($this->makeUser(['devices.read']));
         $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('data-protection-nav', false);
@@ -163,7 +163,7 @@ class ProtectionWebAccessTest extends TestCase
         $this->actingAs($this->makeUser(['protection.view']));
         $html = $this->get(route('admin.protection.devices'))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('/<summary[^>]*bg-skyline text-white[^>]*>\s*<span>Workstation Protection<\/span>/', $html, 'the section header is not highlighted');
-        $this->assertMatchesRegularExpression('/<a class="nav-link[^"]*bg-skyline text-white[^"]*" href="[^"]*\/admin\/protection\/devices" data-iconized="1">/', $html);
+        $this->assertMatchesRegularExpression('/<details class="ds-nav-group has-active"[^>]*data-nav-group="protection"[^>]*\sopen/', $html, 'the section is not open and highlighted');
+        $this->assertMatchesRegularExpression('/<a class="ds-nav-link is-active" href="[^"]*\/admin\/protection\/devices"\s+aria-current="page"/', $html);
     }
 }

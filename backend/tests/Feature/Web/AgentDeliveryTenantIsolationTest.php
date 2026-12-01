@@ -11,19 +11,20 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
+use Tests\Support\ActsAsPlatformInTests;
+use Tests\Support\ForcesMultiTenantMode;
 use Tests\TestCase;
 
 class AgentDeliveryTenantIsolationTest extends TestCase
 {
+    use ActsAsPlatformInTests;
+    use ForcesMultiTenantMode;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        if ((bool) config('dms.standalone_mode', true)) {
-            $this->markTestSkipped('Tenant isolation tests are disabled in standalone mode.');
-        }
 
         config()->set('app.url', 'http://localhost');
         URL::forceRootUrl('http://localhost');

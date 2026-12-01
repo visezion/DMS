@@ -1,12 +1,5 @@
 <x-admin-layout title="Getting Started" heading="Getting Started">
-    <section class="rounded-2xl border border-skyline/30 bg-skyline/10 p-5">
-        <p class="text-xs uppercase tracking-wide text-slate-600">DMS Control Plane</p>
-        <h3 class="mt-1 text-xl font-semibold">What, Where, and How to Use the System</h3>
-        <p class="mt-2 text-sm text-slate-700">
-            This page is the quick onboarding guide for admins. Use it to understand what each module does,
-            where to find it, and the normal daily workflow.
-        </p>
-    </section>
+    <x-ui.page-header title="Getting Started" description="A quick guide to what each module does, where to find it and the normal daily workflow." icon="book-open" />
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
         <h3 class="text-lg font-semibold">1. What This System Does</h3>

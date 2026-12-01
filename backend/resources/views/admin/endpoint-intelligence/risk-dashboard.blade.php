@@ -28,14 +28,15 @@
     @endphp
 
     <div class="endpoint-intelligence-shell space-y-5">
-        @include('admin.endpoint-intelligence.partials.smart-nav')
         @include('admin.endpoint-intelligence.partials.overview-hero', [
+            'heroIcon' => 'shield-alert',
             'eyebrow' => 'Risk Dashboard',
             'title' => 'See what is risky, why it matters, and what to review first',
             'description' => 'Use this page to identify endpoints with elevated risk, review active findings, and move into approvals or remediation when action is needed.',
             'badges' => $heroBadges,
             'actions' => $heroActions,
         ])
+        @include('admin.endpoint-intelligence.partials.smart-nav')
 
         @include('admin.endpoint-intelligence.partials.overview-stats', [
             'cards' => $summaryCards,

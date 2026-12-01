@@ -22,4 +22,14 @@ class AuditLog extends Model
             'created_at' => 'datetime',
         ];
     }
+
+    public function tenantAllowsPlatformRows(): bool
+    {
+        return true;
+    }
+
+    public function tenantPlatformRowsWithoutContext(): bool
+    {
+        return true;
+    }
 }

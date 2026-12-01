@@ -10,16 +10,16 @@
         $btn = 'rounded px-3 py-1 text-xs';
     @endphp
 
-    <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
-        <div class="flex items-start justify-between gap-4"><h3 class="font-semibold">Integrations</h3><a href="{{ route('admin.settings.organization') }}" class="rounded bg-slate-100 text-slate-700 px-3 py-2 text-xs">Organization settings</a></div>
-        <p class="text-xs text-slate-600 mt-1">Connect DMS to your own mail server, SIEM or automation. Every integration is optional: DMS keeps working when one is down, and messages are queued and retried.</p>
-        @if($deadCount > 0)
-            <p class="mt-2 text-xs text-red-700">{{ $deadCount }} delivery(ies) gave up after repeated failures. Review the delivery log below and retry after fixing the connection.</p>
-        @endif
-        @if($errors->has('test') || $errors->has('delete') || $errors->has('enabled'))
-            <p class="mt-2 text-sm text-red-700" data-integration-error>{{ $errors->first('test') ?: ($errors->first('delete') ?: $errors->first('enabled')) }}</p>
-        @endif
-    </div>
+    <x-ui.page-header title="Integrations" description="Connect DMS to your own mail server, SIEM or automation. Every integration is optional: DMS keeps working when one is down, and messages are queued and retried." icon="plug">
+        <x-ui.button variant="secondary" icon="building-2" :href="route('admin.settings.organization')">Organization settings</x-ui.button>
+    </x-ui.page-header>
+
+    @if($deadCount > 0)
+        <x-ui.alert tone="danger">{{ $deadCount }} delivery(ies) gave up after repeated failures. Review the delivery log below and retry after fixing the connection.</x-ui.alert>
+    @endif
+    @if($errors->has('test') || $errors->has('delete') || $errors->has('enabled'))
+        <x-ui.alert tone="danger"><span data-integration-error>{{ $errors->first('test') ?: ($errors->first('delete') ?: $errors->first('enabled')) }}</span></x-ui.alert>
+    @endif
 
     <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
         <h3 class="font-semibold mb-3">Configured integrations</h3>

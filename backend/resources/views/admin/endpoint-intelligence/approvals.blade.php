@@ -1,5 +1,6 @@
 <x-admin-layout title="Approval Center" heading="Approval Center">
     <div class="endpoint-intelligence-shell space-y-5">
+    <x-ui.page-header title="Approval Center" description="The human checkpoint before higher-impact response actions are allowed to run." icon="user-check" />
     @include('admin.endpoint-intelligence.partials.smart-nav')
     @include('admin.endpoint-intelligence.partials.metric-cards', ['metrics' => $metrics])
 

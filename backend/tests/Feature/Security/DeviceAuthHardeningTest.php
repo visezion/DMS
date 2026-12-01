@@ -236,10 +236,12 @@ class DeviceAuthHardeningTest extends TestCase
     {
         [, $package, $version] = $this->makePackageVersion();
         $tenantA = (string) Str::uuid();
-        $package->forceFill(['tenant_id' => $tenantA])->save();
-
         $device = $this->makeDevice();
-        $device->forceFill(['tenant_id' => (string) Str::uuid()])->save();
+        // Moving rows between tenants is a platform-only operation.
+        \App\Support\Tenancy::runAsPlatform(function () use ($package, $device, $tenantA): void {
+            $package->forceFill(['tenant_id' => $tenantA])->save();
+            $device->forceFill(['tenant_id' => (string) Str::uuid()])->save();
+        });
         [, $secret] = $this->registerKey($device);
         $job = DmsJob::query()->withoutGlobalScopes()->create([
             'job_type' => 'install_package',

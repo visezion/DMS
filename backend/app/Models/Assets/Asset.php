@@ -48,4 +48,11 @@ class Asset extends Model
         return collect([$this->site, $this->building, $this->room])->filter(fn ($v) => trim((string) $v) !== '')->implode(' / ');
     }
 
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

@@ -29,4 +29,10 @@ class AgentRelease extends Model
     {
         return $this->belongsTo(Tenant::class);
     }
+
+    /** NULL tenant = platform-level row (shared release / platform key / platform connector). */
+    public function tenantAllowsPlatformRows(): bool
+    {
+        return true;
+    }
 }

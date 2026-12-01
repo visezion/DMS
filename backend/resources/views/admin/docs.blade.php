@@ -322,16 +322,11 @@
             'It helps less experienced admins work consistently because the platform explains what is wrong and which next action is appropriate.',
         ];
     @endphp
-<section class="rounded-2xl border p-5 doc-shell bg-gradient-to-br from-slate-50 via-white to-slate-100">
+<x-ui.page-header title="Docs" description="The operator handbook for daily administration, incident response and rollout tasks." icon="book-open" />
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 doc-shell">
         <div class="space-y-4">
-            <div class="max-w-3xl">
-                <p class="text-xs uppercase tracking-[0.2em] text-slate-500">DMS Control Plane</p>
-                <h3 class="mt-1 text-xl font-semibold text-slate-900 md:text-2xl">Operations, Security, Deployment, and API Guide</h3>
-                <p class="mt-1.5 text-sm text-slate-600">
-                    This page is the operator handbook for daily administration, incident response, and rollout tasks.
-                    It now includes a practical feature guide so admins can see how each major module works and what a normal example looks like.
-                </p>
-            </div>
+            <p class="text-sm text-slate-600">Operations, Security, Deployment, and API Guide. Jump to a section:</p>
             <div class="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
                 <a href="#quick-start" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Quick Start</a>
                 <a href="#project-capabilities" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Capabilities</a>
@@ -354,6 +349,12 @@
         <div class="flex items-center justify-between gap-3">
             <h3 class="font-semibold text-lg text-slate-900">UI Update Log</h3>
             <span class="doc-kbd">Last update: 2026-12-01</span>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-design-system">
+            <p class="font-medium text-slate-900">Dashboard redesign: one navigation, icons, shared page header and components.</p>
+            <p>- The sidebar is now grouped by use (Devices, Workstation Protection, Software and updates, Security, Endpoint intelligence, People and support, Classrooms and network, Records and help, Settings) and each group collapses. The desktop sidebar and the phone menu are the same list, and every link is still permission-filtered exactly as before. Agent delivery moved to Software and updates, Security hardening to Security, and Users and Roles to Settings. Experimental items are labelled.</p>
+            <p>- Icons (Lucide, ISC licence) and a system font are bundled with the app: nothing is loaded from Google Fonts or any icon CDN any more. Package icons that are not stored locally show a neutral icon instead of calling an outside service.</p>
+            <p>- The Overview page now shows only real numbers: key counts, a Needs attention list, quick actions for your role, job activity and recent devices and jobs. The old combined risk score and the empty behaviour feed were removed. Every top-level page starts with the same header (title, one sentence, main action). See docs/strategy/DESIGN_SYSTEM.md.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-network">
             <p class="font-medium text-slate-900">Network: what is on your network, switches and ports, and discarding maintenance changes.</p>

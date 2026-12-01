@@ -20,4 +20,13 @@ class ClassroomAttendance extends Model
     {
         return ['first_seen_at' => 'datetime', 'last_seen_at' => 'datetime'];
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+            'room_id' => \App\Models\Classroom\ClassroomRoom::class,
+        ];
+    }
 }

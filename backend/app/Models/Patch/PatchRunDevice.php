@@ -20,4 +20,13 @@ class PatchRunDevice extends Model
     {
         return ['protected' => 'boolean', 'thawed' => 'boolean', 'alerted' => 'boolean', 'state_since' => 'datetime', 'approved_updates' => 'array', 'installed' => 'array', 'failed' => 'array', 'timeline' => 'array', 'reboot_cycles' => 'integer'];
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+            'run_id' => \App\Models\Patch\PatchRun::class,
+        ];
+    }
 }

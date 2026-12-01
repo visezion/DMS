@@ -11,19 +11,8 @@
 <x-admin-layout :title="$title.' - Helpdesk'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-helpdesk-page>
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p class="pr-eyebrow text-xs font-semibold uppercase tracking-[0.22em]">Helpdesk</p>
-            <h2 class="mt-1 text-2xl font-semibold text-slate-900">{{ $title }}</h2>
-            @if ($description)<p class="mt-1 max-w-3xl text-sm text-slate-600">{{ $description }}</p>@endif
-            <nav class="pr-tabs mt-4 flex flex-wrap gap-2" aria-label="Helpdesk sections">
-                @foreach ($tabs as [$label, $route, $patterns, $perm])
-                    @if ($u && $u->hasPermission($perm))
-                        @php $active = request()->routeIs(...$patterns); @endphp
-                        <a href="{{ route($route) }}" class="pr-tab {{ $active ? 'is-active' : '' }}" @if ($active) aria-current="page" @endif><span>{{ $label }}</span></a>
-                    @endif
-                @endforeach
-            </nav>
-        </section>
+        <x-ui.page-header :title="$title" :description="$description" icon="life-buoy" eyebrow="Helpdesk" />
+        <x-ui.tabs label="Helpdesk sections" :items="collect($tabs)->filter(fn ($t) => $u && $u->hasPermission($t[3]))->map(fn ($t) => ['label' => $t[0], 'url' => route($t[1]), 'active' => request()->routeIs(...$t[2])])->values()->all()" />
         @include('admin.helpdesk.partials.flash')
         {{ $slot }}
     </div>

@@ -20,4 +20,12 @@ class AppControlReport extends Model
     {
         return ['report' => 'array', 'audit_started_at' => 'datetime', 'enforced_since_at' => 'datetime', 'kill_switch_at' => 'datetime', 'collected_at' => 'datetime', 'reboot_required' => 'boolean', 'dms_policy_present' => 'boolean', 'events_available' => 'boolean'];
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

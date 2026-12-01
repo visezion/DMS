@@ -67,4 +67,12 @@ class DeviceProtectionState extends Model
         return is_string($this->recovery_key_id) && $this->recovery_key_id !== ''
             && is_string($this->recovery_secret_encrypted) && $this->recovery_secret_encrypted !== '';
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

@@ -32,26 +32,21 @@
             </section>
         @endif
 
+        <x-ui.page-header :title="$device->hostname" description="Device Telemetry: the latest stored snapshot, or a live preview from the last check-in." icon="activity">
+            <x-ui.button variant="secondary" icon="heart-pulse" :href="route('admin.intelligence.health.device', $device->id)">Device Health</x-ui.button>
+            <x-ui.button variant="secondary" icon="file-text" :href="route('admin.intelligence.executive', $device->id)">Executive Summary</x-ui.button>
+            <x-ui.button variant="secondary" icon="sparkles" :href="route('admin.intelligence.assistant')">AI Assistant</x-ui.button>
+        </x-ui.page-header>
+
         <section class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div class="min-w-0 flex-1 space-y-2">
-                    <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Device Telemetry</p>
-                    <h2 class="break-words text-lg font-semibold text-slate-900 sm:text-xl">{{ $device->hostname }}</h2>
-                    <div class="flex flex-wrap gap-2 text-[11px] text-slate-600 sm:text-xs">
-                        <span class="rounded-lg border border-[#d7deea] px-3 py-1">
-                            {{ $isLivePreview ? 'Live preview generated' : 'Snapshot' }}: {{ optional($displaySnapshotAt)->format('Y-m-d H:i:s') ?? 'Not available' }}
-                        </span>
-                        <span class="rounded-lg border border-[#d7deea] px-3 py-1">Behavior events: {{ data_get($behaviorSummary, 'recent_event_count', 0) }}</span>
-                        @if ($collectorError)
-                            <span class="rounded-lg border border-[#d7deea] px-3 py-1">Collector: {{ $collectorError }}</span>
-                        @endif
-                    </div>
-                </div>
-                <div class="grid w-full gap-2 sm:flex sm:w-auto sm:shrink-0 sm:flex-wrap">
-                    <a href="{{ route('admin.intelligence.health.device', $device->id) }}" class="rounded-lg border border-[#d7deea] px-3 py-2 text-center text-sm text-slate-700">Device Health</a>
-                    <a href="{{ route('admin.intelligence.executive', $device->id) }}" class="rounded-lg border border-[#d7deea] px-3 py-2 text-center text-sm text-slate-700">Executive Summary</a>
-                    <a href="{{ route('admin.intelligence.assistant') }}" class="rounded-lg border border-[#d7deea] px-3 py-2 text-center text-sm text-slate-700">AI Assistant</a>
-                </div>
+            <div class="flex flex-wrap gap-2 text-[11px] text-slate-600 sm:text-xs">
+                <span class="rounded-lg border border-[#d7deea] px-3 py-1">
+                    {{ $isLivePreview ? 'Live preview generated' : 'Snapshot' }}: {{ optional($displaySnapshotAt)->format('Y-m-d H:i:s') ?? 'Not available' }}
+                </span>
+                <span class="rounded-lg border border-[#d7deea] px-3 py-1">Behavior events: {{ data_get($behaviorSummary, 'recent_event_count', 0) }}</span>
+                @if ($collectorError)
+                    <span class="rounded-lg border border-[#d7deea] px-3 py-1">Collector: {{ $collectorError }}</span>
+                @endif
             </div>
             <div class="mt-4 flex max-w-full flex-wrap gap-2 text-[11px] text-slate-600 sm:text-xs">
                 @foreach (array_keys($agentSections) as $sectionTitle)

@@ -5,12 +5,14 @@ on:
     paths:
       - agent/**
       - freeze/**
+      - gateway/**
       - .github/workflows/agent-engine.yml
   push:
     branches: [main]
     paths:
       - agent/**
       - freeze/**
+      - gateway/**
       - .github/workflows/agent-engine.yml
   workflow_dispatch:
 
@@ -39,3 +41,7 @@ jobs:
 
       - name: Freeze engine tests
         run: dotnet test freeze/Dms.Freeze.sln --nologo --configuration Release
+
+      # The branch relay (gateway/) is cross-platform; its tests run here too.
+      - name: Gateway tests
+        run: dotnet test gateway/Dms.Gateway.sln --nologo --configuration Release

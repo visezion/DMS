@@ -98,7 +98,7 @@
         <div class="ei-smart-nav__head">
             <div>
                 <p class="ei-smart-nav__eyebrow">Endpoint Intelligence Workflow</p>
-                <h3 class="ei-smart-nav__title">Use the sidebar for navigation. Use this panel for guidance.</h3>
+                <p class="ei-smart-nav__title font-semibold text-slate-900">Use the sidebar for navigation. Use this panel for guidance.</p>
             </div>
             <span class="ei-chip ei-chip-primary px-3 py-1 text-xs font-medium">Current stage: {{ $currentGuide['stage'] }}</span>
         </div>

@@ -29,4 +29,11 @@ class TicketEvent extends Model
         static::deleting(fn () => throw new \LogicException('Ticket history is append-only.'));
     }
 
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'ticket_id' => \App\Models\Helpdesk\Ticket::class,
+        ];
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BehaviorRemediationExecution extends Model
 {
+    use BelongsToTenant;
     use HasFactory;
     use HasUuids;
 
@@ -41,5 +43,12 @@ class BehaviorRemediationExecution extends Model
     {
         return $this->belongsTo(Device::class, 'device_id');
     }
-}
 
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
+}

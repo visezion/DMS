@@ -20,4 +20,12 @@ class PatchDeviceScan extends Model
     {
         return ['scanned_at' => 'datetime', 'reboot_required' => 'boolean', 'frozen_session' => 'boolean', 'history' => 'array', 'last_install' => 'array'];
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

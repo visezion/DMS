@@ -19,13 +19,14 @@
     @endphp
 
     <div class="endpoint-intelligence-shell space-y-5">
-        @include('admin.endpoint-intelligence.partials.smart-nav')
         @include('admin.endpoint-intelligence.partials.overview-hero', [
+            'heroIcon' => 'history',
             'eyebrow' => 'Action History',
             'title' => 'Review what ran, what failed, and what was rolled back',
             'description' => 'This page is the audit-style history for remediation outcomes. Use it to confirm results, spot failures, and inspect rollback records.',
             'actions' => $heroActions,
         ])
+        @include('admin.endpoint-intelligence.partials.smart-nav')
 
         @include('admin.endpoint-intelligence.partials.overview-stats', [
             'cards' => $summaryCards,

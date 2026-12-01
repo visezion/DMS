@@ -33,14 +33,15 @@
     @endphp
 
     <div class="endpoint-intelligence-shell space-y-5">
-        @include('admin.endpoint-intelligence.partials.smart-nav')
         @include('admin.endpoint-intelligence.partials.overview-hero', [
+            'heroIcon' => 'heart-pulse',
             'eyebrow' => 'Fleet Health',
             'title' => 'Simple view of what needs attention now',
             'description' => 'Start with devices in critical or degraded health, then review fresh high-priority findings and pending remediation work.',
             'badges' => $heroBadges,
             'actions' => $heroActions,
         ])
+        @include('admin.endpoint-intelligence.partials.smart-nav')
 
         @include('admin.endpoint-intelligence.partials.overview-stats', [
             'cards' => $summaryCards,

@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToTenant;
+use App\Support\Tenancy;
+use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -74,23 +76,34 @@ class User extends Authenticatable
         }
 
         // Platform-level permissions never come from the tenant-scoped `super-admin` slug: the user must be a
-        // platform user (no tenant) and hold the permission explicitly through a role.
+        // platform user (no tenant) and hold the permission explicitly through a role. Evaluated as platform because
+        // those roles carry no tenant.
         if (str_starts_with($permissionSlug, 'platform.')) {
             if (! empty($this->tenant_id)) {
                 return false;
             }
 
-            return $this->roles()
+            return Tenancy::runAsPlatform(fn (): bool => $this->roles()
+                ->whereHas('permissions', fn ($q) => $q->where('slug', $permissionSlug))
+                ->exists());
+        }
+
+        // Inside a tenant context only that tenant's roles count (the roles relation is tenant scoped). With no context
+        // at all (a platform user who has not selected an organisation) the user's own role assignments decide.
+        $context = app(TenantContext::class);
+        $evaluate = fn (): bool => $this->roles()->where('slug', 'super-admin')->exists()
+            || $this->roles()
                 ->whereHas('permissions', fn ($q) => $q->where('slug', $permissionSlug))
                 ->exists();
-        }
 
-        if ($this->roles()->where('slug', 'super-admin')->exists()) {
-            return true;
-        }
+        return $context->tenantId() === null && ! $context->isPlatform()
+            ? Tenancy::runAsPlatform($evaluate)
+            : $evaluate();
+    }
 
-        return $this->roles()
-            ->whereHas('permissions', fn ($q) => $q->where('slug', $permissionSlug))
-            ->exists();
+    /** NULL tenant = platform identity (user/role); in a standalone install those belong to the one organisation. */
+    public function tenantAllowsPlatformRows(): bool
+    {
+        return true;
     }
 }

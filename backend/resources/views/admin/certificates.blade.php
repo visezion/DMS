@@ -5,6 +5,8 @@
         $mode = $status['mode'];
     @endphp
 
+    <x-ui.page-header title="Certificates & trust" description="The certificates that let devices and browsers trust this server." icon="file-badge" />
+
     @foreach ($status['warnings'] as $warning)
         <div class="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">{{ $warning }}</div>
     @endforeach

@@ -20,4 +20,12 @@ class AppControlObservation extends Model
     {
         return ['last_seen_at' => 'datetime', 'dms_component' => 'boolean'];
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

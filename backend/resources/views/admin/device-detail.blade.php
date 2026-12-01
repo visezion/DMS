@@ -149,6 +149,9 @@
             color: var(--dd-subtle-text) !important;
         }
     </style>
+    <x-ui.page-header :title="$device->hostname" :description="'Windows device. Review its status, run actions and check protection below.'" icon="monitor">
+        <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.devices')">Back to Devices</x-ui.button>
+    </x-ui.page-header>
     <div class="device-detail-shell space-y-4">
 <div class="device-detail-panel device-detail-panel--hero rounded-2xl border bg-gradient-to-br from-slate-50 via-white to-slate-100 p-5 win-panel">
         <div class="flex flex-wrap items-start justify-between gap-4">
@@ -160,7 +163,7 @@
                 </div>
                 <div>
                     <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Windows Device Overview</p>
-                    <h3 class="text-2xl font-semibold text-slate-900">{{ $device->hostname }}</h3>
+                    <h2 class="text-2xl font-semibold text-slate-900">{{ $device->hostname }}</h2>
                     <p id="agent-version-line" class="text-sm text-slate-600">{{ $device->os_name }} {{ $device->os_version }} | Agent {{ $device->agent_version }}</p>
                     <p id="agent-build" class="text-xs text-slate-500 font-mono mt-1">Build: {{ $agentBuild }}</p>
                 </div>

@@ -372,7 +372,7 @@
     }
 
     .protection-shell .pr-mono {
-        font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+        font-family: ui-monospace, SFMono-Regular, monospace;
     }
 
     .protection-shell .pr-code {

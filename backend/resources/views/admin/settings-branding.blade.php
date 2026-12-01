@@ -13,15 +13,9 @@
         ], is_array($branding ?? null) ? $branding : []);
     @endphp
 
-    <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
-        <div class="flex items-start justify-between gap-4">
-            <div>
-                <h3 class="font-semibold">Branding Studio</h3>
-                <p class="text-xs text-slate-600 mt-1">Customize project identity and UI color theme across the admin console.</p>
-            </div>
-            <a href="{{ route('admin.settings') }}" class="rounded bg-slate-100 text-slate-700 px-3 py-2 text-xs">Back to Settings</a>
-        </div>
-    </div>
+    <x-ui.page-header title="Branding" description="Customize project identity and UI color theme across the admin console." icon="palette">
+        <x-ui.button variant="secondary" icon="arrow-left" :href="route('admin.settings')">Back to Settings</x-ui.button>
+    </x-ui.page-header>
 
     <div class="grid gap-4 lg:grid-cols-3">
         <div class="rounded-2xl bg-white border border-slate-200 p-4 lg:col-span-2">

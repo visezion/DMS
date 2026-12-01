@@ -62,6 +62,9 @@ internal sealed class ApiClientOptions
 
     /// <summary>Client certificate (mutual TLS) handling. Defaults to the machine-store implementation in production and to none when an HTTP client is injected (tests).</summary>
     public DeviceCertificateManager? DeviceCertificates { get; init; }
+
+    /// <summary>Ordered endpoints (primary server, then relays). Production builds it from the fallback list in the configuration; tests inject one together with a fake <see cref="Http"/>.</summary>
+    public FailoverEndpoints? Failover { get; init; }
 }
 
 public sealed class ApiClient : IDeviceJobApi
@@ -80,6 +83,7 @@ public sealed class ApiClient : IDeviceJobApi
     private Dictionary<string, object?>? _lastFullInventory;
     private string _keysetTrustStatus = "unknown";
     private readonly DeviceCertificateManager? _deviceCertificates;
+    private readonly FailoverEndpoints? _failover;
 
     /// <summary>The HTTP client; throws when the transport policy refuses the configured server address (plain HTTP without the lab override, or no address).</summary>
     private HttpClient _httpClient => _http ?? throw new InvalidOperationException(_transportRefusal ?? "The HTTP client is not available.");
@@ -155,13 +159,14 @@ public sealed class ApiClient : IDeviceJobApi
                 log: (kind, detail) => _security.Events.Record(kind, detail))
             : null);
 
+        _failover = options.Failover ?? (options.Http is null ? BuildFailoverEndpoints() : null);
         if (options.Http is not null)
         {
             _http = options.Http;
         }
         else if (_security.Transport.Allowed)
         {
-            _http = CreateHttpClient(_bootstrapConfiguration.ResolvedApiBaseUrl, _security.PinnedCas(), _deviceCertificates is null ? null : _deviceCertificates.ClientCertificate);
+            _http = CreateHttpClient(_bootstrapConfiguration.ResolvedApiBaseUrl, _security.PinnedCas(), _deviceCertificates is null ? null : _deviceCertificates.ClientCertificate, _failover);
         }
         else
         {
@@ -170,6 +175,27 @@ public sealed class ApiClient : IDeviceJobApi
         }
 
         _bootstrapConfiguration.WriteBootstrapState();
+    }
+
+    /// <summary>The extra endpoints (relays) from the configuration that pass the transport policy; <c>null</c> when none are configured (the usual case: nothing changes).</summary>
+    private FailoverEndpoints? BuildFailoverEndpoints()
+    {
+        if (!_security.Transport.Allowed || !Uri.TryCreate(_bootstrapConfiguration.ResolvedApiBaseUrl, UriKind.Absolute, out Uri? primary))
+        {
+            return null;
+        }
+
+        IReadOnlyList<string> raw = EndpointListReader.ReadRaw(
+            Environment.GetEnvironmentVariable, Path.Combine(_bootstrapConfiguration.DmsDirectory, "api-fallback-urls.txt"), _bootstrapConfiguration.AppSettings);
+        if (raw.Count == 0)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Uri> extras = EndpointListReader.Filter(
+            raw, primary, _bootstrapConfiguration.AllowInsecureHttp, _security.Validator.Bundle.CaCertificatesPem.Count > 0,
+            refused => _security.Events.Record("fallback_endpoint_refused", refused));
+        return extras.Count == 0 ? null : new FailoverEndpoints([primary, .. extras]);
     }
 
     /// <summary>The security wiring (trust root, secrets, signed policy, events) of this client.</summary>
@@ -264,6 +290,12 @@ public sealed class ApiClient : IDeviceJobApi
         response.EnsureSuccessStatusCode();
 
         CheckinResponseDto? responsePayload = await response.Content.ReadFromJsonAsync<CheckinResponseDto>(cancellationToken: cancellationToken);
+        if (responsePayload is not null && AnsweredByRelay(response))
+        {
+            // A relay is only a transport: it must not choose the time against which command expiry is judged. The agent's own clock is used.
+            responsePayload = new CheckinResponseDto { Commands = responsePayload.Commands, Bootstrap = responsePayload.Bootstrap, ProtectionAck = responsePayload.ProtectionAck };
+        }
+
         await ApplyMtlsBootstrapAsync(responsePayload?.Bootstrap?.Mtls, deviceId, cancellationToken);
         _bootstrapConfiguration.PersistCheckinInterval(responsePayload?.Bootstrap?.CheckinIntervalSeconds);
         PersistBehaviorIngestToken(responsePayload?.Bootstrap?.BehaviorIngestToken);
@@ -1016,12 +1048,19 @@ public sealed class ApiClient : IDeviceJobApi
         }
     }
 
-    private static HttpClient CreateHttpClient(string baseAddress, IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2> pinnedCas, Func<System.Security.Cryptography.X509Certificates.X509Certificate2?>? clientCertificate = null)
-    {
-        // TLS 1.2+, no redirects, and, when an internal CA is pinned, only certificates that chain to it.
-        SocketsHttpHandler handler = MtlsHttpClientFactory.CreateHandler(pinnedCas, clientCertificate);
+    private bool AnsweredByRelay(HttpResponseMessage response) =>
+        _failover is not null
+        && response.RequestMessage is { } message
+        && message.Options.TryGetValue(FailoverHandler.UsedEndpointKey, out Uri? used)
+        && !_failover.IsPrimary(used);
 
-        return new HttpClient(handler)
+    private static HttpClient CreateHttpClient(string baseAddress, IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2> pinnedCas, Func<System.Security.Cryptography.X509Certificates.X509Certificate2?>? clientCertificate = null, FailoverEndpoints? failover = null)
+    {
+        // TLS 1.2+, no redirects, and, when an internal CA is pinned, only certificates that chain to it (relays hold certificates of the same CA).
+        SocketsHttpHandler handler = MtlsHttpClientFactory.CreateHandler(pinnedCas, clientCertificate);
+        HttpMessageHandler pipeline = failover is null ? handler : new FailoverHandler(failover, handler);
+
+        return new HttpClient(pipeline)
         {
             BaseAddress = new Uri(baseAddress),
             Timeout = TimeSpan.FromSeconds(30),

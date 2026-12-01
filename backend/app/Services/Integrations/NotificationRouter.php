@@ -25,6 +25,9 @@ class NotificationRouter
      */
     public function publish(string $type, string $severity, string $title, string $body, array $data, string $eventKey, ?string $tenantId = null, ?string $occurredAt = null): int
     {
+        // Events raised inside a tenant context belong to that tenant (routes are tenant routes or platform routes).
+        $tenantId ??= app(\App\Support\TenantContext::class)->tenantId();
+
         try {
             return (int) DB::transaction(function () use ($type, $severity, $title, $body, $data, $eventKey, $tenantId, $occurredAt): int {
                 $instanceIds = IntegrationRoute::query()->withoutGlobalScopes()

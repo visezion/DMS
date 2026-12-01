@@ -1,10 +1,13 @@
 <x-admin-layout :title="'Executive Summary: '.$device->hostname" heading="Device Executive Summary">
     <div class="endpoint-intelligence-shell space-y-5">
-    <section class="grid gap-3 md:grid-cols-4">
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs uppercase tracking-[0.18em] text-slate-500">Device</p><p class="mt-2 text-lg font-semibold text-slate-900">{{ $device->hostname }}</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs uppercase tracking-[0.18em] text-slate-500">Health</p><p class="mt-2 text-3xl font-semibold text-slate-900">{{ $health?->score ?? 'N/A' }}</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs uppercase tracking-[0.18em] text-slate-500">Risk</p><p class="mt-2 text-3xl font-semibold text-slate-900">{{ $risk?->score ?? 'N/A' }}</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs uppercase tracking-[0.18em] text-slate-500">Open Findings</p><p class="mt-2 text-3xl font-semibold text-slate-900">{{ $findings->count() }}</p></article>
+    <x-ui.page-header title="Device Executive Summary" description="A short summary of this device: health, risk and its current incident." icon="file-text">
+        <x-ui.button variant="secondary" icon="activity" :href="route('admin.intelligence.telemetry.device', $device->id)">Telemetry Detail</x-ui.button>
+    </x-ui.page-header>
+    <section class="ds-stats">
+        <x-ui.stat label="Device" :value="$device->hostname" icon="laptop" />
+        <x-ui.stat label="Health" :value="$health?->score ?? 'N/A'" icon="heart-pulse" />
+        <x-ui.stat label="Risk" :value="$risk?->score ?? 'N/A'" icon="shield-alert" />
+        <x-ui.stat label="Open Findings" :value="$findings->count()" />
     </section>
 
     <section class="mt-5 grid gap-5 xl:grid-cols-[1fr,1fr]">

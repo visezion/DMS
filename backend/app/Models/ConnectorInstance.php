@@ -42,4 +42,10 @@ class ConnectorInstance extends Model
     {
         return $this->circuit_open_until !== null && $this->circuit_open_until->isFuture();
     }
+
+    /** NULL tenant = platform-level row (shared release / platform key / platform connector). */
+    public function tenantAllowsPlatformRows(): bool
+    {
+        return true;
+    }
 }

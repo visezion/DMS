@@ -15,20 +15,8 @@
 <x-admin-layout :title="$title.' - Classrooms'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-classroom-page>
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p class="pr-eyebrow text-xs font-semibold uppercase tracking-[0.22em]">Classrooms and labs</p>
-            <h2 class="mt-1 text-2xl font-semibold text-slate-900">{{ $title }}</h2>
-            @if ($description)
-                <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ $description }}</p>
-            @endif
-            <nav class="pr-tabs mt-4 flex flex-wrap gap-2" aria-label="Classroom sections">
-                @foreach ($tabs as $tab)
-                    @continue($tab['perm'] === 'view' && ! $canRead)
-                    @php $active = request()->routeIs(...$tab['patterns']); @endphp
-                    <a href="{{ route($tab['route']) }}" class="pr-tab {{ $active ? 'is-active' : '' }}" @if ($active) aria-current="page" @endif><span>{{ $tab['label'] }}</span></a>
-                @endforeach
-            </nav>
-        </section>
+        <x-ui.page-header :title="$title" :description="$description" icon="graduation-cap" eyebrow="Classrooms and labs" />
+        <x-ui.tabs label="Classroom sections" :items="collect($tabs)->reject(fn ($t) => $t['perm'] === 'view' && ! $canRead)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->values()->all()" />
         @if (is_array($classroomError) && ! empty($classroomError['message']))
             <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-classroom-error data-error-code="{{ $classroomError['code'] ?? '' }}"><p class="font-semibold">{{ $classroomError['message'] }}</p></section>
         @endif

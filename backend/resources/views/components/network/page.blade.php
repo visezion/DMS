@@ -14,19 +14,8 @@
 <x-admin-layout :title="$title.' - Network'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-network-page>
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p class="pr-eyebrow text-xs font-semibold uppercase tracking-[0.22em]">Network</p>
-            <h2 class="mt-1 text-2xl font-semibold text-slate-900">{{ $title }}</h2>
-            @if ($description)
-                <p class="mt-1 max-w-3xl text-sm text-slate-600">{{ $description }}</p>
-            @endif
-            <nav class="pr-tabs mt-4 flex flex-wrap gap-2" aria-label="Network sections">
-                @foreach ($tabs as $tab)
-                    @php $active = request()->routeIs(...$tab['patterns']); @endphp
-                    <a href="{{ route($tab['route']) }}" class="pr-tab {{ $active ? 'is-active' : '' }}" @if ($active) aria-current="page" @endif><span>{{ $tab['label'] }}</span></a>
-                @endforeach
-            </nav>
-        </section>
+        <x-ui.page-header :title="$title" :description="$description" icon="network" eyebrow="Network" />
+        <x-ui.tabs label="Network sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
         @if (is_string($networkError) && $networkError !== '')
             <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-network-error><p class="font-semibold">{{ $networkError }}</p></section>
         @endif

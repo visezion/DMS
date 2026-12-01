@@ -20,4 +20,12 @@ class RemoteSession extends Model
     {
         return ['unattended' => 'boolean', 'cleanup' => 'array', 'approved_at' => 'datetime', 'expires_at' => 'datetime', 'link_issued_at' => 'datetime', 'started_at' => 'datetime', 'ended_at' => 'datetime', 'max_minutes' => 'integer'];
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

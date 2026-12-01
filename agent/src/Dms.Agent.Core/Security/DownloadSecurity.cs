@@ -215,15 +215,34 @@ public sealed class ArtifactFetcher
     private readonly AgentSecurityContext _context;
     private readonly Func<Uri, bool, HttpMessageHandler> _handlerFactory;
     private readonly TimeSpan _timeout;
+    private readonly IReadOnlyList<Uri> _relays;
 
     /// <param name="context">The security wiring.</param>
     /// <param name="handlerFactory">Creates the HTTP handler for an origin (second argument: it is the DMS server origin). Tests return a fake handler.</param>
     /// <param name="timeout">Total time allowed for one download.</param>
-    public ArtifactFetcher(AgentSecurityContext context, Func<Uri, bool, HttpMessageHandler>? handlerFactory = null, TimeSpan? timeout = null)
+    /// <param name="relayOrigins">
+    /// Branch relays that mirror the DMS server's downloads, in order of preference. Default: the configured fallback endpoints. A relay is used only when its
+    /// origin is also listed in the signed policy (<c>download_origins</c>); the SHA-256 (and the package signature) is verified exactly as for the server, and a
+    /// failing or lying relay falls back to the next relay and finally to the DMS server itself.
+    /// </param>
+    public ArtifactFetcher(AgentSecurityContext context, Func<Uri, bool, HttpMessageHandler>? handlerFactory = null, TimeSpan? timeout = null, IReadOnlyList<Uri>? relayOrigins = null)
     {
         _context = context;
         _handlerFactory = handlerFactory ?? DefaultHandler;
         _timeout = timeout ?? TimeSpan.FromMinutes(120);
+        _relays = relayOrigins ?? ReadConfiguredRelays(context);
+    }
+
+    private static IReadOnlyList<Uri> ReadConfiguredRelays(AgentSecurityContext context)
+    {
+        if (context.ServerBase is not { } server)
+        {
+            return [];
+        }
+
+        IReadOnlyList<string> raw = EndpointListReader.ReadRaw(
+            Environment.GetEnvironmentVariable, Path.Combine(context.Bootstrap.DmsDirectory, "api-fallback-urls.txt"), context.Bootstrap.AppSettings);
+        return raw.Count == 0 ? [] : EndpointListReader.Filter(raw, server, context.Bootstrap.AllowInsecureHttp, caPinned: true);
     }
 
     public sealed record Result(string Path, string Sha256, PackageSignatureState Signature);
@@ -250,7 +269,8 @@ public sealed class ArtifactFetcher
                 Directory.CreateDirectory(directory);
             }
 
-            string actual = await TransferAsync(uri, destinationPath, policy, cancellationToken);
+            string actual = await TryRelaysAsync(uri, destinationPath, sha256, policy, cancellationToken)
+                ?? await TransferAsync(uri, destinationPath, policy, cancellationToken);
             if (!string.Equals(actual, sha256, StringComparison.Ordinal))
             {
                 File.Delete(destinationPath);
@@ -288,7 +308,8 @@ public sealed class ArtifactFetcher
     /// For callers that verify the hash themselves right after the download (the protection engine and native image installs, which have
     /// their own mandatory-hash checks and error codes): the URL rules (DMS origin or policy origin, HTTPS) apply, the hash is measured and returned.
     /// </summary>
-    public async Task<Result> DownloadMeasuredAsync(string? url, string destinationPath, CancellationToken cancellationToken)
+    /// <param name="expectedSha256">When given, relays may serve the download (and a relay that serves other bytes is skipped); without it only the DMS server is used.</param>
+    public async Task<Result> DownloadMeasuredAsync(string? url, string destinationPath, CancellationToken cancellationToken, string? expectedSha256 = null)
     {
         AgentPolicy policy = _context.Policy.Current;
         try
@@ -300,7 +321,11 @@ public sealed class ArtifactFetcher
                 Directory.CreateDirectory(directory);
             }
 
-            string actual = await TransferAsync(uri, destinationPath, policy, cancellationToken);
+            string? relayHash = expectedSha256 is not null && expectedSha256.Trim().Length == 64 && expectedSha256.Trim().All(Uri.IsHexDigit)
+                ? expectedSha256.Trim().ToLowerInvariant()
+                : null;
+            string actual = (relayHash is null ? null : await TryRelaysAsync(uri, destinationPath, relayHash, policy, cancellationToken))
+                ?? await TransferAsync(uri, destinationPath, policy, cancellationToken);
             return new Result(destinationPath, actual, PackageSignatureState.Absent);
         }
         catch (DownloadRefusedException ex)
@@ -310,14 +335,92 @@ public sealed class ArtifactFetcher
         }
     }
 
-    private async Task<string> TransferAsync(Uri uri, string destinationPath, AgentPolicy policy, CancellationToken cancellationToken)
+    private bool IsServerOrigin(Uri uri) =>
+        string.Equals(DownloadGuard.NormalizeOrigin(uri.ToString()), DownloadGuard.NormalizeOrigin(_context.ServerBase?.ToString()), StringComparison.Ordinal);
+
+    /// <summary>
+    /// A download from the DMS server may be served by a branch relay instead. The relay is only a faster path to the same bytes: its origin must be in the
+    /// signed policy, the hash is verified here, and any failure (unreachable, refused, wrong bytes) moves on to the next relay and finally to the server.
+    /// Returns the verified hash, or <c>null</c> when no relay delivered.
+    /// </summary>
+    private async Task<string?> TryRelaysAsync(Uri uri, string destinationPath, string expectedSha256, AgentPolicy policy, CancellationToken cancellationToken)
+    {
+        if (_relays.Count == 0 || !IsServerOrigin(uri))
+        {
+            return null;
+        }
+
+        foreach (Uri relay in _relays)
+        {
+            Uri candidate = FailoverEndpoints.Rebase(uri, relay);
+            try
+            {
+                DownloadGuard.ValidateUrl(candidate.ToString(), _context.ServerBase, policy.DownloadOrigins, _context.Bootstrap.AllowInsecureHttp);
+            }
+            catch (DownloadRefusedException ex)
+            {
+                _context.Events.Record("relay_not_used", $"{ex.Code} {candidate.GetLeftPart(UriPartial.Authority)}");
+                continue;
+            }
+
+            try
+            {
+                string actual = await TransferAsync(candidate, destinationPath, policy, cancellationToken, expectedSha256);
+                if (string.Equals(actual, expectedSha256, StringComparison.Ordinal))
+                {
+                    return actual;
+                }
+
+                File.Delete(destinationPath);
+                _context.Events.Record("relay_content_mismatch", $"{candidate.GetLeftPart(UriPartial.Authority)} served other bytes than {expectedSha256}");
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or DownloadRefusedException || (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+            {
+                _context.Events.Record("relay_unavailable", $"{candidate.GetLeftPart(UriPartial.Authority)} {ex.GetType().Name}");
+                if (File.Exists(destinationPath))
+                {
+                    File.Delete(destinationPath);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private string? ReadDeviceId()
+    {
+        try
+        {
+            string path = _context.Bootstrap.DeviceIdPath;
+            return File.Exists(path) && Guid.TryParse(File.ReadAllText(path).Trim(), out Guid id) && id != Guid.Empty ? id.ToString("D") : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    private async Task<string> TransferAsync(Uri uri, string destinationPath, AgentPolicy policy, CancellationToken cancellationToken, string? relayExpectedSha256 = null)
     {
         Uri current = uri;
         for (int hop = 0; hop <= 3; hop++)
         {
-            bool isServer = string.Equals(DownloadGuard.NormalizeOrigin(current.ToString()), DownloadGuard.NormalizeOrigin(_context.ServerBase?.ToString()), StringComparison.Ordinal);
+            bool toRelay = _relays.Any(r => FailoverEndpoints.SameOrigin(r, current));
+            // A relay holds a certificate of the internal CA, like the server: the same pin applies.
+            bool isServer = toRelay || IsServerOrigin(current);
             using var client = new HttpClient(_handlerFactory(current, isServer), disposeHandler: true) { Timeout = _timeout };
-            using HttpResponseMessage response = await client.GetAsync(current, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+            using var request = new HttpRequestMessage(HttpMethod.Get, current);
+            if (toRelay && relayExpectedSha256 is not null)
+            {
+                // Tells the relay which object this is (its content-addressed cache key); the relay's answer is verified against it here.
+                request.Headers.TryAddWithoutValidation("X-DMS-Expected-Sha256", relayExpectedSha256);
+                if (ReadDeviceId() is { } deviceId)
+                {
+                    request.Headers.TryAddWithoutValidation("X-DMS-Device-Id", deviceId);
+                }
+            }
+
+            using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
             if ((int)response.StatusCode is >= 300 and < 400 && response.Headers.Location is { } location)
             {
                 // A redirect is followed only if the target passes the same rules.

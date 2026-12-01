@@ -27,9 +27,6 @@
     @endif
     @include('partials.theme-init')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
     <style>
         :root {
             --brand-primary: {{ $brandPrimary }};
@@ -44,7 +41,7 @@
         }
 
         body {
-            font-family: 'Space Grotesk', ui-sans-serif, system-ui;
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
             color: var(--ink);
             background: var(--brand-bg);
         }
@@ -60,7 +57,7 @@
         }
 
         .mono {
-            font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+            font-family: ui-monospace, SFMono-Regular, monospace;
         }
 
         .panel {

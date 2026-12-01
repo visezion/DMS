@@ -1,10 +1,11 @@
 <x-admin-layout :title="$incident->title" heading="Incident Timeline">
     <div class="endpoint-intelligence-shell space-y-5">
-    <section class="grid gap-3 md:grid-cols-4">
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs uppercase tracking-[0.18em] text-slate-500">Severity</p><p class="mt-2 text-2xl font-semibold capitalize text-slate-900">{{ $incident->severity }}</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs uppercase tracking-[0.18em] text-slate-500">Confidence</p><p class="mt-2 text-2xl font-semibold text-slate-900">{{ $incident->confidence }}</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs uppercase tracking-[0.18em] text-slate-500">Status</p><p class="mt-2 text-2xl font-semibold capitalize text-slate-900">{{ $incident->status }}</p></article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs uppercase tracking-[0.18em] text-slate-500">Device</p><p class="mt-2 text-sm font-semibold text-slate-900">{{ $incident->primary_device_id }}</p></article>
+    <x-ui.page-header title="Incident Timeline" :description="$incident->title" icon="siren" />
+    <section class="ds-stats">
+        <x-ui.stat label="Severity" :value="ucfirst((string) $incident->severity)" icon="triangle-alert" />
+        <x-ui.stat label="Confidence" :value="$incident->confidence" />
+        <x-ui.stat label="Status" :value="ucfirst((string) $incident->status)" />
+        <x-ui.stat label="Device" :value="$incident->primary_device_id" icon="laptop" />
     </section>
 
     <section class="mt-5 grid gap-5 xl:grid-cols-[1.2fr,0.8fr]">

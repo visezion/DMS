@@ -21,6 +21,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Support\CreatesProtectionFixtures;
+use Tests\Support\ActsAsPlatformInTests;
+use Tests\Support\ForcesMultiTenantMode;
 use Tests\TestCase;
 
 /**
@@ -29,6 +31,8 @@ use Tests\TestCase;
  */
 class ProtectionTenantIsolationTest extends TestCase
 {
+    use ActsAsPlatformInTests;
+    use ForcesMultiTenantMode;
     use CreatesProtectionFixtures;
     use RefreshDatabase;
 
@@ -39,9 +43,6 @@ class ProtectionTenantIsolationTest extends TestCase
     {
         parent::setUp();
 
-        if ((bool) config('dms.standalone_mode', true)) {
-            $this->markTestSkipped('Multi-tenant scope tests are disabled in standalone mode.');
-        }
 
         $this->a = Tenant::query()->create(['id' => (string) Str::uuid(), 'name' => 'School A', 'slug' => 'school-a', 'status' => 'active']);
         $this->b = Tenant::query()->create(['id' => (string) Str::uuid(), 'name' => 'School B', 'slug' => 'school-b', 'status' => 'active']);
@@ -88,8 +89,7 @@ class ProtectionTenantIsolationTest extends TestCase
     {
         $deviceA = $this->deviceOf($this->a, 'A-PC');
         $deviceB = $this->deviceOf($this->b, 'B-PC');
-        $groupB = $this->makeGroup([$deviceB->id]);
-        DeviceGroupTenantHelper::assign($groupB, $this->b);
+        $groupB = \App\Support\Tenancy::runForTenant($this->b, fn () => $this->makeGroup([$deviceB->id]));
         $headersA = $this->bearer($this->tenantUser($this->a, ['protection.operate', 'protection.view']));
         $headersB = $this->bearer($this->tenantUser($this->b, ['protection.operate', 'protection.view']));
 

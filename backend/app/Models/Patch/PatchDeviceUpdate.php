@@ -20,4 +20,13 @@ class PatchDeviceUpdate extends Model
     {
         return ['first_seen_at' => 'datetime', 'last_seen_at' => 'datetime', 'installed_at' => 'datetime'];
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+            'patch_update_id' => \App\Models\Patch\PatchUpdate::class,
+        ];
+    }
 }

@@ -1,16 +1,17 @@
 @php
     $cards = is_array($cards ?? null) ? $cards : [];
-    $gridClass = $gridClass ?? 'xl:grid-cols-4';
+    $statTone = static function (array $card): ?string {
+        $class = (string) ($card['class'] ?? '');
+        return match (true) {
+            str_contains($class, 'rose'), str_contains($class, 'red') => 'danger',
+            str_contains($class, 'amber'), str_contains($class, 'orange') => 'warning',
+            default => null,
+        };
+    };
 @endphp
 
-<section class="grid gap-3 md:grid-cols-2 {{ $gridClass }}">
+<section class="ds-stats">
     @foreach ($cards as $card)
-        <article class="{{ $card['class'] ?? 'rounded-2xl border border-slate-200 bg-white p-4 shadow-sm' }}">
-            <p class="{{ $card['label_class'] ?? 'text-xs uppercase tracking-[0.18em] text-slate-500' }}">{{ $card['label'] ?? '' }}</p>
-            <p class="{{ $card['value_class'] ?? 'mt-2 text-3xl font-semibold text-slate-900' }}">{{ $card['value'] ?? '' }}</p>
-            @if (!empty($card['description']))
-                <p class="{{ $card['description_class'] ?? 'mt-1 text-sm text-slate-500' }}">{{ $card['description'] }}</p>
-            @endif
-        </article>
+        <x-ui.stat :label="$card['label'] ?? ''" :value="$card['value'] ?? ''" :hint="$card['description'] ?? null" :tone="$statTone($card)" />
     @endforeach
 </section>

@@ -110,50 +110,24 @@
         }
     </style>
     <div class="security-hardening-shell space-y-4">
-    <section class="sh-panel rounded-2xl border border-slate-200 bg-white p-5">
-        <div class="grid gap-4 xl:grid-cols-12">
-            <div class="xl:col-span-8">
-                <p class="text-xs uppercase tracking-[0.24em] text-slate-500">Security Command Center</p>
-                <h2 class="mt-1 text-4xl font-semibold tracking-tight text-slate-900">Hardening Radar</h2>
-                <p class="mt-2 max-w-2xl text-sm text-slate-600">Live risk view generated from runtime controls, environment flags, and current job health.</p>
+    <x-ui.page-header title="Security hardening" description="A read-only view of runtime controls, environment flags and job health. These checks report status; they do not change settings." icon="shield-check">
+        <x-ui.button variant="secondary" icon="settings" :href="route('admin.settings')">Open Security Settings</x-ui.button>
+    </x-ui.page-header>
 
-                <div class="mt-4 grid gap-3 sm:grid-cols-3">
-                    <div class="sh-muted rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Good</p>
-                        <p class="mt-1 text-3xl font-semibold leading-none text-emerald-700">{{ $summary['good'] }}</p>
-                    </div>
-                    <div class="sh-muted rounded-xl border border-amber-200 bg-amber-50/40 p-4">
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-amber-700">Needs Action</p>
-                        <p class="mt-1 text-3xl font-semibold leading-none text-amber-700">{{ $summary['warning'] }}</p>
-                    </div>
-                    <div class="sh-muted rounded-xl border border-sky-200 bg-sky-50/40 p-4">
-                        <p class="text-[11px] font-semibold uppercase tracking-wide text-sky-700">Info</p>
-                        <p class="mt-1 text-3xl font-semibold leading-none text-sky-700">{{ $summary['info'] }}</p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="xl:col-span-4">
-                <div class="sh-score-panel sh-muted rounded-2xl border border-slate-200 bg-slate-50/50 p-4">
-                    <p class="text-xs uppercase tracking-wide text-slate-500">Security Score</p>
-                    <div class="mt-3 flex items-center gap-4">
-                        <div class="relative h-24 w-24 rounded-full" style="background: conic-gradient(var(--brand-primary) 0deg {{ $scoreDeg }}deg, #e2e8f0 {{ $scoreDeg }}deg 360deg);">
-                            <div class="absolute inset-[7px] rounded-full bg-white"></div>
-                            <div class="absolute inset-0 flex items-center justify-center">
-                                <span class="text-3xl font-semibold text-slate-900">{{ $scoreSafe }}%</span>
-                            </div>
-                        </div>
-                        <div class="text-sm text-slate-600">
-                            <p>Checked: {{ $summary['checked_at'] }}</p>
-                            <p class="mt-1">Warning pressure: {{ $summary['warning_pressure'] }}%</p>
-                            <p class="mt-1">Target: keep warnings under 10%</p>
-                        </div>
-                    </div>
-                    <a href="{{ route('admin.settings') }}" class="mt-4 inline-flex rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100">Open Security Settings</a>
-                </div>
-            </div>
-        </div>
+    <section class="ds-stats">
+        <x-ui.stat label="Security Score" :value="$scoreSafe.'%'" :hint="'Checked: '.$summary['checked_at']" icon="shield-check" />
+        <x-ui.stat label="Good" :value="$summary['good']" icon="circle-check" />
+        <x-ui.stat label="Needs Action" :value="$summary['warning']" icon="triangle-alert" :tone="$summary['warning'] > 0 ? 'warning' : null" />
+        <x-ui.stat label="Info" :value="$summary['info']" icon="info" />
     </section>
+
+    <x-ui.card title="Hardening Radar" icon="scan-search" description="Live risk view generated from runtime controls, environment flags, and current job health.">
+        <div class="sh-score-panel text-sm text-slate-600">
+            <p>Checked: {{ $summary['checked_at'] }}</p>
+            <p class="mt-1">Warning pressure: {{ $summary['warning_pressure'] }}%</p>
+            <p class="mt-1">Target: keep warnings under 10%</p>
+        </div>
+    </x-ui.card>
 
     <section class="mt-4 grid gap-3 md:grid-cols-3">
         <article class="sh-card rounded-xl border border-slate-200 bg-white p-4">

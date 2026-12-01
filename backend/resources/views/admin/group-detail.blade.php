@@ -71,50 +71,28 @@
         }
     </style>
     <div class="group-detail-shell space-y-4">
-<div class="mb-3 flex items-center justify-between gap-2">
-        <a href="{{ route('admin.groups') }}" class="inline-flex items-center gap-1 text-sm text-slate-700 hover:text-black">
-            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 19 8.5 12l7-7"/></svg>
-            Back to Groups
-        </a>
+<x-ui.page-header :title="$group->name" :description="($group->description ?: 'No description').'. Last update: '.$group->updated_at.'.'" icon="users">
+        <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.groups')">Back to Groups</x-ui.button>
         <form method="POST" action="{{ route('admin.groups.delete', $group->id) }}" onsubmit="return confirm('Delete this group? Members will be detached and cleanup jobs will be queued.');">
             @csrf
             @method('DELETE')
-            <button class="group-detail-subpanel rounded border border-red-300 bg-white px-3 py-1.5 text-xs text-red-700 hover:bg-red-50">Delete Group</button>
+            <x-ui.button variant="danger" icon="trash-2" type="submit">Delete Group</x-ui.button>
         </form>
-    </div>
+    </x-ui.page-header>
 
-    <div class="group-detail-panel group-detail-panel--hero rounded-2xl border bg-gradient-to-br from-slate-50 via-white to-slate-100 p-5 mb-4 group-shell">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-            <div class="min-w-0">
-                <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Device Group</p>
-                <h3 class="text-2xl font-semibold text-slate-900 truncate">{{ $group->name }}</h3>
-                <p class="text-sm text-slate-600 mt-1">{{ $group->description ?: 'No description' }}</p>
-                <p class="text-xs text-slate-500 mt-1">Last update: {{ $group->updated_at }}</p>
-            </div>
-            <div class="grid grid-cols-3 gap-2 text-xs min-w-[240px]">
-                <div class="group-detail-metric rounded-xl border border-slate-200 bg-white px-3 py-2 text-center">
-                    <p class="uppercase tracking-wide text-slate-500">Members</p>
-                    <p class="text-lg font-semibold text-slate-900">{{ $members->count() }}</p>
-                </div>
-                <div class="group-detail-metric rounded-xl border border-slate-200 bg-white px-3 py-2 text-center">
-                    <p class="uppercase tracking-wide text-slate-500">Policies</p>
-                    <p class="text-lg font-semibold text-slate-900">{{ $policies->count() }}</p>
-                </div>
-                <div class="group-detail-metric rounded-xl border border-slate-200 bg-white px-3 py-2 text-center">
-                    <p class="uppercase tracking-wide text-slate-500">Packages</p>
-                    <p class="text-lg font-semibold text-slate-900">{{ $packages->count() }}</p>
-                </div>
-            </div>
-        </div>
-    </div>
+    <section class="ds-stats" aria-label="Group summary">
+        <x-ui.stat label="Members" :value="$members->count()" icon="monitor" />
+        <x-ui.stat label="Policies" :value="$policies->count()" icon="scroll-text" />
+        <x-ui.stat label="Packages" :value="$packages->count()" icon="package" />
+    </section>
 
     <section class="group-detail-panel rounded-2xl border border-slate-200 bg-white p-4 mb-4 group-shell">
         <div class="flex flex-wrap items-start justify-between gap-3 mb-3">
             <div>
-                <h4 class="font-semibold text-slate-900 flex items-center gap-2">
+                <h2 class="font-semibold text-slate-900 flex items-center gap-2">
                     <svg class="h-4 w-4 text-slate-700" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 6v6c0 5 3.5 7.8 8 9 4.5-1.2 8-4 8-9V6l-8-4Z"/><path d="m9.5 12 1.8 1.8L14.8 10" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
                     Kiosk Lockdown Bundle
-                </h4>
+                </h2>
                 <p class="text-xs text-slate-500 mt-1">Applies composable lockdown controls to this group using your existing policy engine.</p>
             </div>
             <div class="group-detail-subpanel rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
@@ -170,10 +148,10 @@
 
     <div class="grid gap-4 xl:grid-cols-3">
         <section class="group-detail-panel rounded-2xl border border-slate-200 bg-white p-4 group-shell">
-            <h4 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
+            <h2 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
                 <svg class="h-4 w-4 text-slate-700" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8 12a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7Zm-5.5 8a5.5 5.5 0 0 1 11 0h-11ZM13 20a5 5 0 0 1 8.5-3.5V20H13Z"/></svg>
                 Group Members
-            </h4>
+            </h2>
             <form method="POST" action="{{ route('admin.groups.members.add', $group->id) }}" class="searchable-select-form search-panel-shell group-detail-search rounded-xl space-y-2 mb-3" data-empty-label="No devices match this search." data-placeholder-label="Add device..." data-count-label="available">
                 @csrf
                 <div class="flex items-center justify-between gap-2">
@@ -225,10 +203,10 @@
         </section>
 
         <section class="group-detail-panel rounded-2xl border border-slate-200 bg-white p-4 group-shell">
-            <h4 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
+            <h2 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
                 <svg class="h-4 w-4 text-slate-700" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 4 7v6c0 5 3.5 7.8 8 9 4.5-1.2 8-4 8-9V7l-8-4Z"/></svg>
                 Group Policies
-            </h4>
+            </h2>
             <form method="POST" action="{{ route('admin.groups.policies.add', $group->id) }}" class="searchable-select-form search-panel-shell group-detail-search rounded-xl space-y-2 mb-3" data-empty-label="No policies match this search." data-placeholder-label="Assign policy version..." data-count-label="versions">
                 @csrf
                 <div class="flex items-center justify-between gap-2">
@@ -284,10 +262,10 @@
         </section>
 
         <section class="group-detail-panel rounded-2xl border border-slate-200 bg-white p-4 group-shell">
-            <h4 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
+            <h2 class="font-semibold text-slate-900 mb-3 flex items-center gap-2">
                 <svg class="h-4 w-4 text-slate-700" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3 4 7l8 4 8-4-8-4Z"/><path d="M4 7v10l8 4 8-4V7"/></svg>
                 Group Packages
-            </h4>
+            </h2>
             @error('group_package')
                 <div class="mb-2 rounded border border-red-300 bg-red-50 px-2 py-1 text-xs text-red-700">{{ $message }}</div>
             @enderror

@@ -4,25 +4,11 @@
         'description' => 'Review pending approvals, auto-executed actions, failures, and rollback-ready responses.',
     ])
 
-    <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="grid gap-3 md:grid-cols-4">
-            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4">
-                <p class="text-xs uppercase tracking-[0.18em] text-amber-700">Pending Approval</p>
-                <p class="mt-2 text-2xl font-semibold text-amber-800">{{ $metrics['pending_approval'] }}</p>
-            </div>
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
-                <p class="text-xs uppercase tracking-[0.18em] text-emerald-700">Auto Executed 24h</p>
-                <p class="mt-2 text-2xl font-semibold text-emerald-800">{{ $metrics['auto_executed_24h'] }}</p>
-            </div>
-            <div class="rounded-xl border border-rose-200 bg-rose-50 p-4">
-                <p class="text-xs uppercase tracking-[0.18em] text-rose-700">Failed 24h</p>
-                <p class="mt-2 text-2xl font-semibold text-rose-800">{{ $metrics['failed_24h'] }}</p>
-            </div>
-            <div class="rounded-xl border border-sky-200 bg-sky-50 p-4">
-                <p class="text-xs uppercase tracking-[0.18em] text-sky-700">Rolled Back 7d</p>
-                <p class="mt-2 text-2xl font-semibold text-sky-800">{{ $metrics['rolled_back_7d'] }}</p>
-            </div>
-        </div>
+    <section class="ds-stats">
+        <x-ui.stat label="Pending Approval" :value="$metrics['pending_approval']" tone="warning" icon="clock" />
+        <x-ui.stat label="Auto Executed 24h" :value="$metrics['auto_executed_24h']" icon="circle-check" />
+        <x-ui.stat label="Failed 24h" :value="$metrics['failed_24h']" tone="danger" icon="circle-x" />
+        <x-ui.stat label="Rolled Back 7d" :value="$metrics['rolled_back_7d']" icon="rotate-ccw" />
     </section>
 
     <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

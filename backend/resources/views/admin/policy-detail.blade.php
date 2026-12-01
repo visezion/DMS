@@ -1,30 +1,22 @@
 <x-admin-layout title="Policy Detail" heading="Policy Detail">
-<div class="rounded-2xl border p-5 mb-4 policy-shell bg-gradient-to-br from-slate-50 via-white to-slate-100">
-        <div class="flex items-center justify-between gap-3">
-            <div>
-                <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Policy Overview</p>
-                <h3 class="text-2xl font-semibold text-slate-900">{{ $policy->name }}</h3>
-                <p class="text-sm text-slate-600 mt-1">{{ $policy->slug }}</p>
-                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                    <span class="rounded-full border border-slate-300 bg-white px-2 py-1 text-slate-700">Category: {{ $policy->category }}</span>
-                    <span class="rounded-full border border-slate-300 bg-white px-2 py-1 text-slate-700">Status: {{ $policy->status }}</span>
-                    <span class="rounded-full border border-slate-300 bg-white px-2 py-1 text-slate-700">Versions: {{ $versions->count() }}</span>
-                </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <a href="{{ route('admin.policies') }}" class="rounded bg-slate-100 text-slate-700 px-3 py-2 text-sm">Back to Policies</a>
-                <form method="POST" action="{{ route('admin.policies.delete', $policy->id) }}" onsubmit="return confirm('Delete this policy? Versions must be deleted first.')">
-                    @csrf
-                    @method('DELETE')
-                    <button class="rounded bg-rose-600 text-white px-3 py-2 text-sm">Delete Policy</button>
-                </form>
-            </div>
-        </div>
-    </div>
+<x-ui.page-header :title="$policy->name" :description="'Policy '.$policy->slug.' in category '.$policy->category.'. Edit its settings and manage its versions below.'" icon="scroll-text">
+        <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
+        <form method="POST" action="{{ route('admin.policies.delete', $policy->id) }}" onsubmit="return confirm('Delete this policy? Versions must be deleted first.')">
+            @csrf
+            @method('DELETE')
+            <x-ui.button variant="danger" icon="trash-2" type="submit">Delete Policy</x-ui.button>
+        </form>
+    </x-ui.page-header>
+
+    <section class="ds-stats" aria-label="Policy summary">
+        <x-ui.stat label="Category" :value="$policy->category" icon="layers" />
+        <x-ui.stat label="Status" :value="$policy->status" icon="circle-check" />
+        <x-ui.stat label="Versions" :value="$versions->count()" icon="clock" />
+    </section>
 
     <div class="grid gap-4 lg:grid-cols-5">
         <div class="rounded-2xl bg-white border border-slate-200 p-4 policy-shell lg:col-span-3">
-            <h3 class="font-semibold mb-3">Policy Settings</h3>
+            <h2 class="font-semibold mb-3">Policy Settings</h2>
             <form method="POST" action="{{ route('admin.policies.update', $policy->id) }}" class="grid gap-2">
                 @csrf
                 @method('PATCH')
@@ -56,7 +48,7 @@
         </div>
 
         <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-2 policy-shell lg:col-span-2">
-            <h3 class="font-semibold">One Click Policy Catalog</h3>
+            <h2 class="font-semibold">One Click Policy Catalog</h2>
             <p class="text-xs text-slate-600">Preset library used by publish/edit forms.</p>
             <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-2 max-h-64 overflow-auto">
                 @foreach($rulePresetJson as $presetType => $presetConfig)

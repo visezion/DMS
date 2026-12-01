@@ -19,37 +19,16 @@
         $killSwitchConfirmPhrase = $killSwitchEnabled ? 'RESTORE DISPATCH' : 'PAUSE DISPATCH';
     @endphp
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-                <h2 class="text-xl font-semibold text-slate-900">Admin Settings</h2>
-                <p class="mt-1 text-sm text-slate-600">Structured controls for security, environment posture, enrollment, and runtime operations.</p>
-            </div>
-            <a href="{{ route('admin.settings.branding') }}" class="rounded-lg bg-skyline px-4 py-2 text-sm text-white">Open Branding</a>
-        </div>
+    <x-ui.page-header title="Settings" description="Structured controls for security, environment posture, enrollment and runtime operations." icon="settings">
+        <x-ui.button variant="primary" icon="palette" :href="route('admin.settings.branding')">Open Branding</x-ui.button>
+    </x-ui.page-header>
 
-        <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <div class="rounded-xl border {{ $signatureBypassEnabled ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50' }} p-3">
-                <p class="text-xs uppercase tracking-wide {{ $signatureBypassEnabled ? 'text-amber-700' : 'text-emerald-700' }}">Signature Bypass</p>
-                <p class="mt-1 text-sm font-semibold {{ $signatureBypassEnabled ? 'text-amber-700' : 'text-emerald-700' }}">{{ $signatureBypassEnabled ? 'Enabled' : 'Disabled' }}</p>
-            </div>
-            <div class="rounded-xl border {{ $endpointIntelligenceEnabled ? 'border-emerald-200 bg-emerald-50' : 'border-slate-300 bg-slate-100' }} p-3">
-                <p class="text-xs uppercase tracking-wide {{ $endpointIntelligenceEnabled ? 'text-emerald-700' : 'text-slate-600' }}">Endpoint Intelligence</p>
-                <p class="mt-1 text-sm font-semibold {{ $endpointIntelligenceEnabled ? 'text-emerald-700' : 'text-slate-700' }}">{{ $endpointIntelligenceEnabled ? 'Enabled' : 'Disabled' }}</p>
-            </div>
-            <div class="rounded-xl border {{ $httpsEnabled ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50' }} p-3">
-                <p class="text-xs uppercase tracking-wide {{ $httpsEnabled ? 'text-emerald-700' : 'text-amber-700' }}">APP URL TLS</p>
-                <p class="mt-1 text-sm font-semibold {{ $httpsEnabled ? 'text-emerald-700' : 'text-amber-700' }}">{{ $httpsEnabled ? 'HTTPS' : 'Needs HTTPS' }}</p>
-            </div>
-            <div class="rounded-xl border {{ $debugDisabled ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50' }} p-3">
-                <p class="text-xs uppercase tracking-wide {{ $debugDisabled ? 'text-emerald-700' : 'text-amber-700' }}">Debug Mode</p>
-                <p class="mt-1 text-sm font-semibold {{ $debugDisabled ? 'text-emerald-700' : 'text-amber-700' }}">{{ $debugDisabled ? 'Disabled' : 'Enabled' }}</p>
-            </div>
-            <div class="rounded-xl border {{ $secureCookies ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50' }} p-3">
-                <p class="text-xs uppercase tracking-wide {{ $secureCookies ? 'text-emerald-700' : 'text-amber-700' }}">Session Cookie</p>
-                <p class="mt-1 text-sm font-semibold {{ $secureCookies ? 'text-emerald-700' : 'text-amber-700' }}">{{ $secureCookies ? 'Secure' : 'Insecure' }}</p>
-            </div>
-        </div>
+    <section class="ds-stats">
+        <x-ui.stat label="Signature Bypass" :value="$signatureBypassEnabled ? 'Enabled' : 'Disabled'" icon="shield-alert" :tone="$signatureBypassEnabled ? 'warning' : null" />
+        <x-ui.stat label="Endpoint Intelligence" :value="$endpointIntelligenceEnabled ? 'Enabled' : 'Disabled'" icon="activity" />
+        <x-ui.stat label="APP URL TLS" :value="$httpsEnabled ? 'HTTPS' : 'Needs HTTPS'" icon="lock" :tone="$httpsEnabled ? null : 'warning'" />
+        <x-ui.stat label="Debug Mode" :value="$debugDisabled ? 'Disabled' : 'Enabled'" icon="wrench" :tone="$debugDisabled ? null : 'warning'" />
+        <x-ui.stat label="Session Cookie" :value="$secureCookies ? 'Secure' : 'Insecure'" icon="key-round" :tone="$secureCookies ? null : 'warning'" />
     </section>
 
     <section class="mt-4 grid gap-4 xl:grid-cols-2">

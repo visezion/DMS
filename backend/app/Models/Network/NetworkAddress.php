@@ -20,4 +20,13 @@ class NetworkAddress extends Model
     {
         return ['first_seen_at' => 'datetime', 'last_seen_at' => 'datetime', 'mac_changed_at' => 'datetime', 'conflict_at' => 'datetime', 'seen_count' => 'integer', 'ip_int' => 'integer'];
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'subnet_id' => \App\Models\Network\NetworkSubnet::class,
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

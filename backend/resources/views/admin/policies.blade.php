@@ -1,12 +1,15 @@
 <x-admin-layout title="Policies" heading="Policy Enforcement">
+    <x-ui.page-header title="Policies" description="Create policies from presets, then manage the policies you have created." icon="scroll-text">
+        <x-ui.button variant="secondary" icon="layers" :href="route('admin.catalog')">Preset library</x-ui.button>
+    </x-ui.page-header>
 <section class="rounded-2xl bg-white border border-slate-200 p-4 space-y-4 policy-shell">
         <div class="flex flex-wrap items-center justify-between gap-3">
-            <h3 class="font-semibold flex items-center gap-2">
+            <h2 class="font-semibold flex items-center gap-2">
                 <svg class="h-4 w-4 text-sky-600" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M12 2l8 4v6c0 5-3.4 9.7-8 11-4.6-1.3-8-6-8-11V6l8-4z"/>
                 </svg>
                 Policy Catalog
-            </h3>
+            </h2>
             <p class="text-xs text-slate-500">One-click fill, create policy, then manage created policies below.</p>
         </div>
 
@@ -30,12 +33,12 @@
         </div>
 
         <div class="rounded-xl border border-slate-200 bg-white p-3">
-            <h3 class="font-semibold mb-3 flex items-center gap-2">
+            <h2 class="font-semibold mb-3 flex items-center gap-2">
                 <svg class="h-4 w-4 text-sky-600" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                     <path d="M11 5a1 1 0 112 0v6h6a1 1 0 110 2h-6v6a1 1 0 11-2 0v-6H5a1 1 0 010-2h6V5z"/>
                 </svg>
                 Create Policy
-            </h3>
+            </h2>
             <form method="POST" action="{{ route('admin.policies.create') }}" class="create-policy-form grid gap-2 lg:grid-cols-12">
                 @csrf
                 <div class="lg:col-span-4">
@@ -75,12 +78,16 @@
                         $versions = $versionsByPolicy[$policy->id] ?? collect();
                         $statusRaw = strtolower((string) ($policy->status ?? 'draft'));
                         $statusClass = 'bg-slate-100 text-slate-700';
+                        $statusTone = 'neutral';
                         if ($statusRaw === 'active') {
                             $statusClass = 'bg-emerald-100 text-emerald-700';
+                            $statusTone = 'success';
                         } elseif ($statusRaw === 'disabled') {
                             $statusClass = 'bg-amber-100 text-amber-700';
+                            $statusTone = 'warning';
                         } elseif ($statusRaw === 'archived') {
                             $statusClass = 'bg-rose-100 text-rose-700';
+                            $statusTone = 'danger';
                         }
                     @endphp
                     <article
@@ -88,7 +95,7 @@
                         data-policy-search="{{ strtolower(($policy->name ?? '').' '.($policy->slug ?? '').' '.($policy->category ?? '')) }}">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h4 class="font-semibold text-slate-900 leading-tight">{{ $policy->name }}</h4>
+                                <h3 class="font-semibold text-slate-900 leading-tight">{{ $policy->name }}</h3>
                                 <p class="font-mono text-[11px] text-slate-500 mt-1 break-all">{{ $policy->slug }}</p>
                             </div>
                             <svg class="h-5 w-5 text-sky-600 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -97,7 +104,7 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2 text-xs">
-                            <span class="rounded-full px-2 py-1 {{ $statusClass }}">{{ $policy->status }}</span>
+                            <x-ui.badge :tone="$statusTone" :label="$policy->status" />
                             <span class="policy-pill rounded-full px-2 py-1 text-slate-700">{{ $policy->category }}</span>
                             <span class="policy-pill rounded-full px-2 py-1 text-slate-700">{{ $versions->count() }} versions</span>
                         </div>

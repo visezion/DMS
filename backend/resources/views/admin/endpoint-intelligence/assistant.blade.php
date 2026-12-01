@@ -23,14 +23,15 @@
         ];
     @endphp
     <div class="endpoint-intelligence-shell space-y-5">
-        @include('admin.endpoint-intelligence.partials.smart-nav')
         @include('admin.endpoint-intelligence.partials.overview-hero', [
+            'heroIcon' => 'sparkles',
             'eyebrow' => 'AI Assistant',
             'title' => 'Ask one operational question and get a grounded next step',
             'description' => 'Use the assistant to explain what is happening, identify likely causes, and suggest safe follow-up actions using current endpoint intelligence context.',
             'badges' => $heroBadges,
             'actions' => $heroActions,
         ])
+        @include('admin.endpoint-intelligence.partials.smart-nav')
 
         @include('admin.endpoint-intelligence.partials.overview-stats', [
             'cards' => $summaryCards,

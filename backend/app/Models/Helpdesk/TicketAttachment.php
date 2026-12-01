@@ -16,4 +16,11 @@ class TicketAttachment extends Model
     public $incrementing = false;
     protected $keyType = 'string';
 
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'ticket_id' => \App\Models\Helpdesk\Ticket::class,
+        ];
+    }
 }

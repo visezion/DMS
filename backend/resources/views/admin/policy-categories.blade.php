@@ -7,37 +7,20 @@
         $inUseCount = $categoryRows->filter(fn ($row) => ((int) ($row['policy_count'] ?? 0) + (int) ($row['preset_count'] ?? 0)) > 0)->count();
     @endphp
 <div class="policy-cat-shell space-y-4">
-        <section class="panel rounded-3xl p-6">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Category Governance</p>
-                    <h2 class="mt-1 text-2xl font-semibold text-slate-900">Policy Category Control</h2>
-                    <p class="mt-1 max-w-3xl text-sm text-slate-600">Organize policy and catalog presets under stable category paths, then rename or retire them safely with usage visibility.</p>
-                </div>
-                <div class="grid gap-2 sm:grid-cols-2 xl:grid-cols-4 text-xs">
-                    <div class="soft-block rounded-2xl px-4 py-3">
-                        <p class="text-slate-500">Categories</p>
-                        <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $totalCategories }}</p>
-                    </div>
-                    <div class="soft-block rounded-2xl px-4 py-3">
-                        <p class="text-slate-500">Policies</p>
-                        <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $totalPolicies }}</p>
-                    </div>
-                    <div class="soft-block rounded-2xl px-4 py-3">
-                        <p class="text-slate-500">Presets</p>
-                        <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $totalPresets }}</p>
-                    </div>
-                    <div class="soft-block rounded-2xl px-4 py-3">
-                        <p class="text-slate-500">In use</p>
-                        <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $inUseCount }}</p>
-                    </div>
-                </div>
-            </div>
+        <x-ui.page-header title="Policy Categories" description="Organise policies and catalog presets under stable category paths, then rename or retire them safely." icon="layers">
+            <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
+        </x-ui.page-header>
+
+        <section class="ds-stats" aria-label="Category summary">
+            <x-ui.stat label="Categories" :value="$totalCategories" icon="layers" />
+            <x-ui.stat label="Policies" :value="$totalPolicies" icon="scroll-text" />
+            <x-ui.stat label="Presets" :value="$totalPresets" icon="library" />
+            <x-ui.stat label="In use" :value="$inUseCount" icon="circle-check" />
         </section>
 
         <section class="grid gap-4 xl:grid-cols-[0.95fr,1.45fr]">
             <div class="panel rounded-3xl p-6">
-                <h3 class="text-lg font-semibold text-slate-900">Add Category</h3>
+                <h2 class="text-lg font-semibold text-slate-900">Add Category</h2>
                 <p class="mt-1 text-xs text-slate-500">Use clear, reusable paths such as <span class="mono">security/device_control</span> or <span class="mono">operations/update_management</span>.</p>
 
                 <form method="POST" action="{{ route('admin.policies.categories.create') }}" class="mt-5 space-y-4">
@@ -59,7 +42,7 @@
                 <div class="panel rounded-3xl p-6">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h3 class="text-lg font-semibold text-slate-900">Category Directory</h3>
+                            <h2 class="text-lg font-semibold text-slate-900">Category Directory</h2>
                             <p class="mt-1 text-xs text-slate-500">Usage counts help you decide when it is safe to rename or remove a category.</p>
                         </div>
                         <input id="policy-category-filter" type="text" placeholder="Search categories" class="field max-w-xs" />

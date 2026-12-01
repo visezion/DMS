@@ -17,7 +17,15 @@ use App\Observers\DeviceRiskScoreObserver;
 use App\Observers\JobRunObserver;
 use App\Observers\ProtectionRemediationLinkObserver;
 use App\Observers\ThreatFindingObserver;
+use App\Auth\TenantAwareUserProvider;
+use App\Models\PersonalAccessToken;
 use App\Services\Settings\SettingsService;
+use Illuminate\Console\Events\CommandFinished;
+use Illuminate\Console\Events\CommandStarting;
+use Illuminate\Queue\Events\JobProcessing;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Queue;
+use Laravel\Sanctum\Sanctum;
 use App\Support\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -61,11 +69,77 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('device-api', fn (Request $request) => Limit::perMinute(240)->by('device-api:'.($request->header('X-DMS-Device-Id') ?: $request->ip())));
 
         $this->applyRuntimeSettings();
+        $this->registerTenancy();
 
         Event::listen(
             AutonomousTriggerDetected::class,
             QueueAutonomousEvaluation::class
         );
+    }
+
+    /**
+     * Tenancy plumbing: tenant-aware authentication, tenant-bound API tokens and tenant propagation through queues
+     * (docs/strategy/TENANCY.md). The tenant of the dispatching context travels in the job payload and is restored
+     * by the worker around each job; a job dispatched without a context runs without one (fail closed).
+     */
+    private function registerTenancy(): void
+    {
+        Auth::provider('tenant-eloquent', fn ($app, array $config) => new TenantAwareUserProvider($app['hash'], $config['model']));
+        Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
+
+        // Payload hooks are static and merged recursively: register exactly once per boot (the test lifecycle flushes them).
+        Queue::createPayloadUsing(function ($connection, $queue, $payload) {
+            $context = app(TenantContext::class);
+
+            return ['tenant_context' => [
+                'tenant_id' => $context->explicitTenantId() ?? '',
+                'platform' => $context->isPlatform() ? 1 : 0,
+            ]];
+        });
+
+        Queue::before(function (JobProcessing $event): void {
+            $context = app(TenantContext::class);
+            $key = $this->jobKey($event->job);
+            $context->rememberJobSnapshot($key);
+            $saved = $event->job->payload()['tenant_context'] ?? [];
+            $context->clear();
+            if (! empty($saved['tenant_id'])) {
+                $context->setTenantId((string) $saved['tenant_id']);
+            } elseif (! empty($saved['platform'])) {
+                $context->setPlatform(true);
+            }
+        });
+        $restore = function ($event): void {
+            app(TenantContext::class)->restoreJobSnapshot($this->jobKey($event->job));
+        };
+        Queue::after($restore);
+        Queue::failing($restore);
+        Queue::exceptionOccurred($restore);
+
+        // Console: the scheduler / platform commands (dms:*, db:seed) run explicitly as platform, because they work
+        // across organisations (their rows carry tenant_id). Any other artisan command starts with no context.
+        $platformSnapshots = [];
+        Event::listen(CommandStarting::class, function (CommandStarting $event) use (&$platformSnapshots): void {
+            $name = (string) $event->command;
+            if (str_starts_with($name, 'dms:') || $name === 'db:seed') {
+                $context = app(TenantContext::class);
+                $platformSnapshots[] = $context->snapshot();
+                $context->setPlatform(true);
+            }
+        });
+        Event::listen(CommandFinished::class, function (CommandFinished $event) use (&$platformSnapshots): void {
+            $name = (string) $event->command;
+            if ((str_starts_with($name, 'dms:') || $name === 'db:seed') && $platformSnapshots !== []) {
+                app(TenantContext::class)->restore(array_pop($platformSnapshots));
+            }
+        });
+    }
+
+    private function jobKey(object $job): string
+    {
+        $uuid = method_exists($job, 'uuid') ? $job->uuid() : null;
+
+        return (string) ($uuid ?: spl_object_id($job));
     }
 
     /**

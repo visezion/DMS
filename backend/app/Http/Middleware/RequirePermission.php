@@ -20,7 +20,7 @@ class RequirePermission
         $token = $user->currentAccessToken();
         if (
             $token !== null
-            && get_class($token) === \Laravel\Sanctum\PersonalAccessToken::class
+            && $token instanceof \Laravel\Sanctum\PersonalAccessToken
             && is_array($token->abilities)
             && $token->abilities !== []
             && ! in_array('*', $token->abilities, true)

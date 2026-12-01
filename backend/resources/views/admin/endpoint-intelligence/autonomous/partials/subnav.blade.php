@@ -8,27 +8,17 @@
     ];
     $advisorRemote = trim((string) config('autonomous_response.ai.driver', 'local')) === 'http'
         && trim((string) config('autonomous_response.ai.endpoint')) !== '';
+    $autoTabItems = [];
+    foreach ($items as $item) {
+        $autoTabItems[] = ['label' => $item['label'], 'url' => route($item['route']), 'active' => request()->routeIs($item['route'].'*')];
+    }
 @endphp
 
-<section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Autonomous Response</p>
-            <h2 class="text-xl font-semibold text-slate-900">{{ $title ?? 'Autonomous Response' }}</h2>
-            @unless($advisorRemote)
-                <span class="mt-1 inline-block rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600">Rule-based mode (no AI model configured)</span>
-            @endunless
-            <p class="mt-1 text-sm text-slate-500">{{ $description ?? 'Policy-driven autonomous response for endpoints.' }}</p>
-        </div>
-    </div>
-    <div class="mt-4 flex flex-wrap gap-2">
-        @foreach($items as $item)
-            <a
-                href="{{ route($item['route']) }}"
-                class="rounded-lg border px-3 py-1.5 text-sm font-medium {{ request()->routeIs($item['route'].'*') ? 'border-skyline bg-skyline text-white' : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-white' }}"
-            >
-                {{ $item['label'] }}
-            </a>
-        @endforeach
-    </div>
-</section>
+<x-ui.page-header :title="$title ?? 'Autonomous Response'" :description="$description ?? 'Policy-driven autonomous response for endpoints.'" icon="bot" eyebrow="Autonomous Response" />
+<div class="flex flex-wrap gap-2">
+    <x-ui.badge tone="warning" label="Experimental" />
+    @unless($advisorRemote)
+        <x-ui.badge tone="neutral" label="Rule-based mode (no AI model configured)" />
+    @endunless
+</div>
+<x-ui.tabs label="Autonomous Response sections" :items="$autoTabItems" />

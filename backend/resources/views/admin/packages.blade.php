@@ -40,29 +40,17 @@
         $shouldOpenCreateModal = $errors->any() || filled(old('name')) || filled(old('slug')) || filled(old('publisher'));
     @endphp
 <div class="package-library space-y-6">
-        <section class="panel-surface rounded-3xl p-5">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div class="max-w-3xl">
-                    <div class="flex flex-wrap gap-2 text-[10px] uppercase tracking-[0.2em] text-slate-500">
-                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5">Software Library</span>
-                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5">Deployment Catalog</span>
-                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5">{{ now()->format('D, M j') }}</span>
-                    </div>
-                    <h2 class="mt-2 text-xl font-semibold text-slate-900 md:text-2xl">Software package catalog</h2>
-                    <p class="mt-1.5 text-sm leading-5 text-slate-600">
-                        Manage your software inventory, keep package types organized, and open detailed rollout history for each package from one place.
-                    </p>
-                </div>
-                <div class="flex flex-wrap items-center gap-2">
-                    <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700">
-                        {{ $packages->total() }} total packages
-                    </span>
-                    <button type="button" id="open-package-create-modal" class="rounded-xl bg-ink px-4 py-2 text-sm font-medium text-white hover:bg-slate-800">
-                        Create Package
-                    </button>
-                </div>
-            </div>
+        <x-ui.page-header title="Software Packages" description="Manage the software you deploy to devices and open a package to see its versions and rollout history." icon="package">
+            <x-ui.button variant="primary" icon="plus" type="button" id="open-package-create-modal">Create Package</x-ui.button>
+        </x-ui.page-header>
 
+        <section class="ds-stats" aria-label="Package summary">
+            <x-ui.stat label="Total packages" :value="$packages->total()" icon="package" />
+            <x-ui.stat label="Publishers (page)" :value="$publisherCount" icon="users" />
+            <x-ui.stat label="Updated in last 7 days (page)" :value="$recentlyUpdatedCount" icon="clock" />
+        </section>
+
+        <section class="panel-surface rounded-3xl p-5">
             <div class="mt-4 grid gap-2 xl:grid-cols-[minmax(0,1fr),auto] xl:items-center">
                 <label class="catalog-search flex items-center gap-3 rounded-2xl px-4 py-2.5">
                     <svg viewBox="0 0 24 24" class="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -87,7 +75,7 @@
         <section class="panel-surface rounded-3xl p-6">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                    <h3 class="mt-1 text-xl font-semibold text-slate-900">Software packages</h3>
+                    <h2 class="mt-1 text-xl font-semibold text-slate-900">Software packages</h2>
                     <p class="mt-1 text-sm text-slate-500">Browse software cards, open package details, or remove packages from the catalog.</p>
                 </div>
                 <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-600">
@@ -108,158 +96,7 @@
                                 'archive_bundle' => 'bg-violet-600',
                                 default => 'bg-slate-600',
                             };
-                            $brandIconMap = [
-                                '7zip' => '7zip',
-                                '7-zip' => '7zip',
-                                'adobe-acrobat' => 'adobeacrobatreader',
-                                'adobe-reader' => 'adobeacrobatreader',
-                                'after-effects' => 'adobeaftereffects',
-                                'android-studio' => 'androidstudio',
-                                'anydesk' => 'anydesk',
-                                'arc-browser' => 'arc',
-                                'audacity' => 'audacity',
-                                'autocad' => 'autodesk',
-                                'battle-net' => 'battledotnet',
-                                'bitwarden' => 'bitwarden',
-                                'blender' => 'blender',
-                                'brave' => 'brave',
-                                'charles-proxy' => 'charles',
-                                'chrome' => 'googlechrome',
-                                'citrix' => 'citrix',
-                                'clickup' => 'clickup',
-                                'cloudflare-warp' => 'cloudflare',
-                                'cmder' => 'cmder',
-                                'dbeaver' => 'dbeaver',
-                                'discord' => 'discord',
-                                'docker' => 'docker',
-                                'draw-io' => 'diagramsdotnet',
-                                'dropbox' => 'dropbox',
-                                'edge' => 'microsoftedge',
-                                'evernote' => 'evernote',
-                                'excel' => 'microsoftexcel',
-                                'figma' => 'figma',
-                                'filezilla' => 'filezilla',
-                                'firefox' => 'firefoxbrowser',
-                                'flutter' => 'flutter',
-                                'forticlient' => 'fortinet',
-                                'foxit' => 'foxit',
-                                'gimp' => 'gimp',
-                                'git' => 'git',
-                                'github' => 'github',
-                                'gitkraken' => 'gitkraken',
-                                'gitlab' => 'gitlab',
-                                'google-drive' => 'googledrive',
-                                'grammarly' => 'grammarly',
-                                'grafana' => 'grafana',
-                                'heidisql' => 'mariadb',
-                                'hyper-v' => 'microsoft',
-                                'insomnia' => 'insomnia',
-                                'intellij' => 'intellijidea',
-                                'java' => 'openjdk',
-                                'jetbrains' => 'jetbrains',
-                                'jira' => 'jira',
-                                'joplin' => 'joplin',
-                                'kaspersky' => 'kaspersky',
-                                'krita' => 'krita',
-                                'kubernetes' => 'kubernetes',
-                                'lastpass' => 'lastpass',
-                                'libreoffice' => 'libreoffice',
-                                'line' => 'line',
-                                'microsoft-office' => 'microsoftoffice',
-                                'mongodb-compass' => 'mongodb',
-                                'mysql-workbench' => 'mysql',
-                                'navicat' => 'mysql',
-                                'nextcloud' => 'nextcloud',
-                                'nodejs' => 'nodedotjs',
-                                'node' => 'nodedotjs',
-                                'notepad-plus-plus' => 'notepadplusplus',
-                                'notion' => 'notion',
-                                'nvidia' => 'nvidia',
-                                'obs' => 'obsstudio',
-                                'office' => 'microsoftoffice',
-                                'onedrive' => 'microsoftonedrive',
-                                'onenote' => 'microsoftonenote',
-                                'openvpn' => 'openvpn',
-                                'opera' => 'opera',
-                                'oracle-vm' => 'virtualbox',
-                                'outlook' => 'microsoftoutlook',
-                                'paint-net' => 'dotnet',
-                                'phpstorm' => 'phpstorm',
-                                'postman' => 'postman',
-                                'powershell' => 'powershell',
-                                'premiere-pro' => 'adobepremierepro',
-                                'protonvpn' => 'protonvpn',
-                                'pycharm' => 'pycharm',
-                                'python' => 'python',
-                                'qbittorrent' => 'qbittorrent',
-                                'quickbooks' => 'intuit',
-                                'redis' => 'redis',
-                                'rubymine' => 'rubymine',
-                                'rufus' => 'rufus',
-                                'sap-gui' => 'sap',
-                                'signal' => 'signal',
-                                'skype' => 'skype',
-                                'slack' => 'slack',
-                                'spotify' => 'spotify',
-                                'sql-server-management-studio' => 'microsoftsqlserver',
-                                'steam' => 'steam',
-                                'sublime-text' => 'sublimetext',
-                                'surfshark' => 'surfshark',
-                                'tableau' => 'tableau',
-                                'teamviewer' => 'teamviewer',
-                                'telegram' => 'telegram',
-                                'thunderbird' => 'thunderbird',
-                                'trello' => 'trello',
-                                'utorrent' => 'bittorrent',
-                                'visual-studio' => 'visualstudio',
-                                'visual-studio-code' => 'visualstudiocode',
-                                'vlc' => 'vlcmediaplayer',
-                                'vmware' => 'vmware',
-                                'vscode' => 'visualstudiocode',
-                                'webex' => 'webex',
-                                'whatsapp' => 'whatsapp',
-                                'winrar' => 'winrar',
-                                'winscp' => 'winscp',
-                                'wireguard' => 'wireguard',
-                                'word' => 'microsoftword',
-                                'wps-office' => 'wpsoffice',
-                                'xampp' => 'xampp',
-                                'xampp-control' => 'xampp',
-                                'zoom' => 'zoom',
-                            ];
-                            $lookupKey = strtolower(trim((string) $package->name.' '.(string) $package->slug));
-                            $lookupKey = preg_replace('/[^a-z0-9]+/', '-', $lookupKey) ?? $lookupKey;
-                            $simpleIconKey = null;
-                            foreach ($brandIconMap as $needle => $iconKey) {
-                                if (str_contains($lookupKey, $needle)) {
-                                    $simpleIconKey = $iconKey;
-                                    break;
-                                }
-                            }
-                            if (! $simpleIconKey) {
-                                $autoIconKey = preg_replace('/[^a-z0-9]/', '', $lookupKey) ?? '';
-                                if ($autoIconKey !== '') {
-                                    $simpleIconKey = $autoIconKey;
-                                }
-                            }
-                            $fallbackIconUrl = $simpleIconKey ? 'https://cdn.simpleicons.org/'.$simpleIconKey : null;
-                            if (! $fallbackIconUrl) {
-                                $publisher = trim((string) ($package->publisher ?? ''));
-                                $publisherHost = preg_replace('#^https?://#', '', $publisher);
-                                $publisherHost = trim((string) explode('/', (string) $publisherHost)[0]);
-                                if ($publisherHost !== '' && str_contains($publisherHost, '.')) {
-                                    $fallbackIconUrl = 'https://www.google.com/s2/favicons?domain='.$publisherHost.'&sz=128';
-                                }
-                            }
                             $iconUrl = route('admin.packages.icon.windows-store', ['name' => $package->name, 'slug' => $package->slug]);
-                            $nameInitials = collect(preg_split('/\s+/', trim((string) $package->name)))
-                                ->filter(fn ($part) => $part !== '')
-                                ->take(2)
-                                ->map(fn ($part) => strtoupper(substr($part, 0, 1)))
-                                ->implode('');
-                            if ($nameInitials === '') {
-                                $nameInitials = strtoupper(substr((string) $package->slug, 0, 2)) ?: 'AP';
-                            }
                             $typeLabel = $typeLabels[$type] ?? \Illuminate\Support\Str::headline(str_replace('_', ' ', $type));
                             $packageVersions = collect($versionsByPackage->get($package->id, collect()));
                             $latestVersion = optional($packageVersions->first())->version;
@@ -279,18 +116,17 @@
                                         alt="{{ $package->name }} icon"
                                         class="h-14 w-14 rounded-xl border border-slate-200 bg-white p-2 object-contain shadow-sm"
                                         loading="lazy"
-                                        data-fallback-icon="{{ $fallbackIconUrl ?? '' }}"
-                                        onerror="if(!this.dataset.fallbackTried && this.dataset.fallbackIcon){ this.dataset.fallbackTried='1'; this.src=this.dataset.fallbackIcon; return; } this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
+                                        onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
                                     />
-                                    <div class="flex hidden h-14 w-14 items-center justify-center rounded-xl {{ $tone }} text-sm font-bold uppercase text-white shadow-sm">
-                                        {{ $nameInitials }}
+                                    <div class="flex hidden h-14 w-14 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-500 shadow-sm" role="img" aria-label="{{ $package->name }} (no icon available)">
+                                        <x-icon name="package" :size="28" />
                                     </div>
                                 </div>
 
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-start justify-between gap-3">
                                         <div class="min-w-0">
-                                            <h4 class="truncate text-[15px] font-semibold text-slate-900" title="{{ $package->name }}">{{ $package->name }}</h4>
+                                            <h3 class="truncate text-[15px] font-semibold text-slate-900" title="{{ $package->name }}">{{ $package->name }}</h3>
                                             <p class="mt-1 truncate text-xs text-slate-500" title="{{ $package->publisher ?: 'Unknown publisher' }}">
                                                 {{ $package->publisher ?: 'Unknown publisher' }}
                                             </p>
@@ -345,13 +181,9 @@
                     <p class="mt-1 text-xs text-slate-500">Change the search text or select another package type.</p>
                 </div>
             @else
-                <div class="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
-                    <p class="text-sm font-medium text-slate-700">No software packages yet</p>
-                    <p class="mt-1 text-xs text-slate-500">Create your first software package from the modal to start building the catalog.</p>
-                    <button type="button" data-open-package-modal class="mt-5 rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">
-                        Create Package
-                    </button>
-                </div>
+                <x-ui.empty icon="package" title="No software packages yet" text="Create your first software package from the modal to start building the catalog.">
+                    <x-ui.button variant="primary" icon="plus" type="button" data-open-package-modal>Create Package</x-ui.button>
+                </x-ui.empty>
             @endif
 
             <div class="mt-4">{{ $packages->links() }}</div>

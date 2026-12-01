@@ -19,13 +19,14 @@
     @endphp
 
     <div class="endpoint-intelligence-shell space-y-5">
-        @include('admin.endpoint-intelligence.partials.smart-nav')
         @include('admin.endpoint-intelligence.partials.overview-hero', [
+            'heroIcon' => 'siren',
             'eyebrow' => 'Incidents',
             'title' => 'Understand related security events in one place',
             'description' => 'Incidents group related findings into one investigation view so admins can follow the story of an event instead of reviewing isolated alerts one by one.',
             'actions' => $heroActions,
         ])
+        @include('admin.endpoint-intelligence.partials.smart-nav')
 
         @include('admin.endpoint-intelligence.partials.overview-stats', [
             'cards' => $summaryCards,

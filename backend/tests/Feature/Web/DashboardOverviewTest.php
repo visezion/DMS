@@ -19,9 +19,10 @@ class DashboardOverviewTest extends TestCase
         $this->actingAs($user)
             ->get('/admin')
             ->assertOk()
-            ->assertSee('Fleet Risk')
+            ->assertSee('Needs attention')
             ->assertSee('Job run activity')
-            ->assertSee('Recent anomaly review feed');
+            ->assertSee('Latest job runs')
+            ->assertDontSee('Fleet Risk');
     }
 
     public function test_dashboard_uses_effective_online_device_counts_for_reachability(): void
@@ -70,12 +71,7 @@ class DashboardOverviewTest extends TestCase
             $this->actingAs($user)
                 ->get('/admin')
                 ->assertOk()
-                ->assertSee('Online 2')
-                ->assertSeeInOrder([
-                    'Device Reachability',
-                    '50%',
-                    'Online 2 | offline 1 | pending 1',
-                ]);
+                ->assertSeeInOrder(['Devices', '4', 'Online now', '2', 'Offline', '1', 'Waiting to enroll', '1']);
         } finally {
             Carbon::setTestNow();
         }

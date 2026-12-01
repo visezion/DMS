@@ -6,15 +6,9 @@
         $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm';
     @endphp
 
-    <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
-        <div class="flex items-start justify-between gap-4">
-            <div>
-                <h3 class="font-semibold">{{ $manifest->name }}</h3>
-                <p class="text-xs text-slate-600 mt-1">{{ $manifest->description }}</p>
-            </div>
-            <a href="{{ route('admin.integrations.index') }}" class="rounded bg-slate-100 text-slate-700 px-3 py-2 text-xs">Back to Integrations</a>
-        </div>
-    </div>
+    <x-ui.page-header :title="$manifest->name" :description="$manifest->description" icon="plug">
+        <x-ui.button variant="secondary" icon="arrow-right" :href="route('admin.integrations.index')">Back to Integrations</x-ui.button>
+    </x-ui.page-header>
 
     <form method="POST" action="{{ $action }}" class="rounded-2xl bg-white border border-slate-200 p-4 grid gap-4 md:grid-cols-2" autocomplete="off" data-integration-form>
         @csrf

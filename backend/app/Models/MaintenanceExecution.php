@@ -59,4 +59,12 @@ class MaintenanceExecution extends Model
     {
         return $this->belongsTo(Device::class);
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

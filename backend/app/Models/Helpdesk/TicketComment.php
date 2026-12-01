@@ -21,4 +21,11 @@ class TicketComment extends Model
         return ['ai_draft' => 'boolean'];
     }
 
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'ticket_id' => \App\Models\Helpdesk\Ticket::class,
+        ];
+    }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models\Builders;
 
+use App\Exceptions\Tenancy\MissingTenantContextException;
 use App\Models\ControlPlaneSetting;
 use App\Support\TenantContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,6 +28,7 @@ class ControlPlaneSettingBuilder extends Builder
 
     public function updateOrCreate(array $attributes, array $values = [])
     {
+        $this->assertWritable();
         if (isset($attributes['key']) && is_string($attributes['key'])) {
             $tenantId = $this->tenantId();
             $attributes['key'] = $this->scopedKey($attributes['key']);
@@ -54,5 +56,14 @@ class ControlPlaneSettingBuilder extends Builder
         }
 
         return app(TenantContext::class)->tenantId();
+    }
+
+    /** Reads without a context see the platform defaults (unprefixed keys); writes never go there by accident. */
+    private function assertWritable(): void
+    {
+        $context = app(TenantContext::class);
+        if (! (bool) config('dms.standalone_mode', true) && $context->tenantId() === null && ! $context->isPlatform()) {
+            throw new MissingTenantContextException(ControlPlaneSetting::class, 'Platform settings are written only in platform mode.');
+        }
     }
 }

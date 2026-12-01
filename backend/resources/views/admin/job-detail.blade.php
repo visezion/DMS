@@ -178,25 +178,24 @@
         }
     </style>
 <div class="jd-shell space-y-4">
-        <section class="jd-panel rounded-2xl p-5 jd-reveal">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Execution Forensics</p>
-                    <h2 class="mt-1 break-all text-2xl font-semibold text-slate-900">{{ $job->job_type }}</h2>
-                    <p class="mt-1 jd-mono text-xs text-slate-500">{{ $job->id }}</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <span class="rounded-full px-3 py-1 text-xs {{ $statusTone }}">{{ $job->status }}</span>
-                    @unless($isProtectionJob)
-                    <form method="POST" action="{{ route('admin.jobs.rerun', $job->id) }}" onsubmit="return confirm('Re-run this job with the same payload and target?');">
-                        @csrf
-                        <button class="rounded-lg bg-skyline px-3 py-2 text-xs text-white">Re-run Job</button>
-                    </form>
-                    @endunless
-                    <a href="{{ route('admin.jobs') }}" class="jd-secondary-btn rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">Back to Jobs</a>
-                </div>
-            </div>
-        </section>
+        @php
+            $statusBadgeTone = match ($status) {
+                'completed' => 'success',
+                'failed', 'non_compliant' => 'danger',
+                'running', 'acked' => 'info',
+                default => 'warning',
+            };
+        @endphp
+        <x-ui.page-header :title="$job->job_type" :description="'Job '.$job->id" icon="list-checks">
+            <x-ui.badge :tone="$statusBadgeTone" :label="$job->status" />
+            @unless($isProtectionJob)
+            <form method="POST" action="{{ route('admin.jobs.rerun', $job->id) }}" onsubmit="return confirm('Re-run this job with the same payload and target?');">
+                @csrf
+                <x-ui.button variant="primary" icon="refresh-cw" type="submit">Re-run Job</x-ui.button>
+            </form>
+            @endunless
+            <x-ui.button variant="secondary" icon="arrow-left" :href="route('admin.jobs')">Back to Jobs</x-ui.button>
+        </x-ui.page-header>
 
         @if($protectionNoticeRuns > 0)
             <section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 jd-reveal" id="protection-notice-banner">
@@ -206,27 +205,12 @@
             </section>
         @endif
 
-        <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5 jd-reveal">
-            <article class="jd-card rounded-xl p-3">
-                <p class="jd-label">Target Type</p>
-                <p class="mt-1 text-sm font-semibold text-slate-900">{{ $job->target_type }}</p>
-            </article>
-            <article class="jd-card rounded-xl p-3">
-                <p class="jd-label">Priority</p>
-                <p class="mt-1 text-sm font-semibold text-slate-900">{{ $job->priority }}</p>
-            </article>
-            <article class="jd-card rounded-xl p-3">
-                <p class="jd-label">Runs Total</p>
-                <p class="mt-1 text-sm font-semibold text-slate-900">{{ $runSummary['total'] }}</p>
-            </article>
-            <article class="jd-card rounded-xl p-3">
-                <p class="jd-label">Runs Success</p>
-                <p class="mt-1 text-sm font-semibold text-emerald-700">{{ $runSummary['success'] }}</p>
-            </article>
-            <article class="jd-card rounded-xl p-3">
-                <p class="jd-label">Runs Failed</p>
-                <p class="mt-1 text-sm font-semibold text-rose-700">{{ $runSummary['failed'] }}</p>
-            </article>
+        <section class="ds-stats">
+            <x-ui.stat label="Target Type" :value="$job->target_type" icon="server" />
+            <x-ui.stat label="Priority" :value="$job->priority" icon="layers" />
+            <x-ui.stat label="Runs Total" :value="$runSummary['total']" icon="list-checks" />
+            <x-ui.stat label="Runs Success" :value="$runSummary['success']" icon="circle-check" />
+            <x-ui.stat label="Runs Failed" :value="$runSummary['failed']" icon="circle-x" :tone="$runSummary['failed'] > 0 ? 'danger' : null" />
         </section>
 
         <section class="grid gap-4 xl:grid-cols-3 jd-reveal">
@@ -247,7 +231,7 @@
                     </div>
                     <div>
                         <p class="jd-label">Current Status</p>
-                        <p class="mt-1"><span class="rounded-full px-2 py-1 text-xs {{ $statusTone }}">{{ $job->status }}</span></p>
+                        <p class="mt-1"><x-ui.badge :tone="$statusBadgeTone" :label="$job->status" /></p>
                     </div>
                 </div>
             </div>

@@ -76,4 +76,12 @@ class Ticket extends Model
         return $this->belongsTo(\App\Models\Assets\Asset::class, 'asset_id');
     }
 
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+            'asset_id' => \App\Models\Assets\Asset::class,
+        ];
+    }
 }

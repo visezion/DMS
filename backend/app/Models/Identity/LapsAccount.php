@@ -22,4 +22,12 @@ class LapsAccount extends Model
     {
         return ['rotated_at' => 'datetime', 'next_rotation_at' => 'datetime', 'last_revealed_at' => 'datetime', 'reveal_rotation_due_at' => 'datetime', 'rotate_after_reveal' => 'boolean'];
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

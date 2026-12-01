@@ -31,4 +31,11 @@ class AssetEvent extends Model
         static::deleting(fn () => throw new \LogicException('Asset history is append-only.'));
     }
 
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'asset_id' => \App\Models\Assets\Asset::class,
+        ];
+    }
 }

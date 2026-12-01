@@ -32,7 +32,7 @@ class PackagePayloadBuilderTest extends TestCase
      */
     private function makeVersion(string $type, array $installArgs = [], ?array $file = null, array $detection = []): PackageVersion
     {
-        $package = PackageModel::query()->create(['id' => (string) Str::uuid(), 'name' => 'Sample App', 'slug' => 'vendor.sample', 'package_type' => $type, 'is_active' => true]);
+        $package = PackageModel::query()->create(['id' => (string) Str::uuid(), 'name' => 'Sample App', 'slug' => 'vendor.sample-'.Str::lower(Str::random(6)), 'package_type' => $type, 'is_active' => true]);
         $version = PackageVersion::query()->create([
             'id' => (string) Str::uuid(), 'package_id' => $package->id, 'version' => '1.0.0', 'channel' => 'stable',
             'install_args' => $installArgs, 'detection_rules' => $detection,

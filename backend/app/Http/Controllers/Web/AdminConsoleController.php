@@ -28,6 +28,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\LocaleManager;
 use App\Support\TenantContext;
+use App\Support\Tenancy;
 use App\Services\AgentBuildService;
 use App\Services\AuditLogger;
 use App\Services\CommandEnvelopeSigner;
@@ -5944,8 +5945,7 @@ POWERSHELL;
 
     public function downloadAgentRelease(Request $request, string $releaseId)
     {
-        $release = AgentRelease::query()->findOrFail($releaseId);
-        $this->assertSignedReleaseTenantScope($request, $release);
+        $release = $this->signedRelease($request, $releaseId);
         $path = storage_path('app'.DIRECTORY_SEPARATOR.$release->storage_path);
         abort_unless(is_file($path), 404, 'Installer artifact not found');
 
@@ -5954,8 +5954,7 @@ POWERSHELL;
 
     public function agentInstallScript(Request $request, string $releaseId): Response
     {
-        $release = AgentRelease::query()->findOrFail($releaseId);
-        $this->assertSignedReleaseTenantScope($request, $release);
+        $release = $this->signedRelease($request, $releaseId);
         $publicBaseUrl = rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/');
         $expiresAt = null;
         $expiresRaw = (string) $request->query('expires_at', '');
@@ -6093,8 +6092,7 @@ PS1;
 
     public function agentInstallLauncher(Request $request, string $releaseId): Response
     {
-        $release = AgentRelease::query()->findOrFail($releaseId);
-        $this->assertSignedReleaseTenantScope($request, $release);
+        $release = $this->signedRelease($request, $releaseId);
         $publicBaseUrl = rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/');
         $installMode = strtolower((string) $request->query('install_mode', 'silent'));
         if (! in_array($installMode, ['silent', 'gui'], true)) {
@@ -6132,6 +6130,21 @@ PS1;
                 URL::forceRootUrl($defaultRoot);
             }
         }
+    }
+
+    /**
+     * Signed (unauthenticated) agent delivery links: the signature protects the URL, the release decides the tenant.
+     * The release is looked up as platform, then the request acts for the release's own tenant (if it has one).
+     */
+    private function signedRelease(Request $request, string $releaseId): AgentRelease
+    {
+        $release = Tenancy::runAsPlatform(fn () => AgentRelease::query()->findOrFail($releaseId));
+        $this->assertSignedReleaseTenantScope($request, $release);
+        if (! empty($release->tenant_id)) {
+            app(TenantContext::class)->setTenantId((string) $release->tenant_id);
+        }
+
+        return $release;
     }
 
     private function releaseTenantRouteValue(AgentRelease $release): string
@@ -6895,11 +6908,12 @@ CMD);
 
         return view('admin.saas-tenants', [
             'activeTenantId' => $activeTenantId,
-            'tenants' => Tenant::query()
+            // Platform-wide organisation overview: counts span every tenant by design (platform.admin page).
+            'tenants' => Tenancy::runAsPlatform(fn () => Tenant::query()
                 ->withCount(['users', 'devices', 'policies', 'jobs'])
                 ->orderByRaw("CASE WHEN status = 'active' THEN 0 ELSE 1 END")
                 ->orderBy('name')
-                ->get(),
+                ->get()),
             'users' => User::query()
                 ->withoutGlobalScope('tenant')
                 ->orderBy('name')
@@ -6984,7 +6998,7 @@ CMD);
         return back()->with('status', 'Tenant updated.');
     }
 
-    public function switchTenantContext(Request $request, string $tenantId): RedirectResponse
+    public function switchTenantContext(Request $request, string $tenantId, AuditLogger $auditLogger): RedirectResponse
     {
         $this->ensurePlatformSuperAdminAccess();
 
@@ -6993,17 +7007,34 @@ CMD);
             ->where('status', 'active')
             ->firstOrFail();
 
+        $previous = $request->session()->get('active_tenant_id');
         $request->session()->put('active_tenant_id', $tenant->id);
+        $request->session()->forget('platform_all_tenants');
+
+        // A platform operator entering an organisation is always audited (recorded in that organisation's log).
+        Tenancy::runForTenant($tenant, fn () => $auditLogger->log('tenant.context.switch', 'tenant', (string) $tenant->id, [
+            'previous' => is_string($previous) ? $previous : null,
+        ], ['tenant_id' => $tenant->id, 'via' => 'web'], $request->user()?->id));
 
         return back()->with('status', 'Active tenant switched to '.$tenant->name.'.');
     }
 
-    public function clearTenantContext(Request $request): RedirectResponse
+    /**
+     * Explicit, audited "all organisations" mode for platform administrators. Without it (and without a selected
+     * tenant) a platform user has no tenant context and tenant-scoped pages are refused (fail closed).
+     */
+    public function clearTenantContext(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
         $this->ensurePlatformSuperAdminAccess();
+        $previous = $request->session()->get('active_tenant_id');
         $request->session()->forget('active_tenant_id');
+        $request->session()->put('platform_all_tenants', true);
 
-        return back()->with('status', 'Tenant context cleared. You are now in platform scope.');
+        Tenancy::runAsPlatform(fn () => $auditLogger->log('tenant.context.all', 'tenant', 'all', [
+            'previous' => is_string($previous) ? $previous : null,
+        ], ['mode' => 'all_organisations', 'via' => 'web'], $request->user()?->id));
+
+        return back()->with('status', 'All-organisations mode is on (audited). Switch to an organisation to work inside it.');
     }
 
     public function assignUserTenant(Request $request, AuditLogger $auditLogger): RedirectResponse

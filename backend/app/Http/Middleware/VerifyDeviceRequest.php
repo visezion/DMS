@@ -3,6 +3,10 @@
 namespace App\Http\Middleware;
 
 use App\Domain\Common\DeviceRequestAuthService;
+use App\Models\Device;
+use App\Support\Tenancy;
+use App\Support\TenantContext;
+use Illuminate\Support\Str;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -19,12 +23,47 @@ class VerifyDeviceRequest
 
     public function handle(Request $request, Closure $next): Response
     {
+        // Device-authenticated requests act for the device's own tenant: resolve it (platform lookup by id) before the
+        // authenticator reads tenant-scoped rows, and drop it again if authentication fails.
+        $context = app(TenantContext::class);
+        $claimed = trim((string) $request->header('X-DMS-Device-Id', '')) ?: trim((string) $request->input('device_id', ''));
+        if ($claimed !== '' && Str::isUuid($claimed)) {
+            $deviceTenant = Tenancy::runAsPlatform(
+                fn () => Device::query()->whereKey($claimed)->value('tenant_id')
+            );
+            if (is_string($deviceTenant) && $deviceTenant !== '') {
+                $context->setTenantId($deviceTenant);
+            }
+        }
+
+        if (! TenantContext::standalone() && $context->tenantId() === null) {
+            // Unknown device (or one without a tenant): there is nothing to authenticate against.
+            return response()->json([
+                'message' => 'Device request authentication failed.',
+                'reason' => 'unknown_device',
+            ], 401);
+        }
+
         $result = $this->deviceAuth->authorize($request);
 
         if (! $result['allowed']) {
+            if (! TenantContext::standalone()) {
+                $context->clear();
+            }
+
             return response()->json([
                 'message' => 'Device request authentication failed.',
                 'reason' => $result['reason'],
+            ], 401);
+        }
+
+        // A device acts only for itself: a body device_id naming another device is refused (scoping already confines
+        // it to the device's tenant; this closes the same-tenant impersonation of another device's rows).
+        $bodyDeviceId = trim((string) $request->input('device_id', ''));
+        if ($result['device'] && $bodyDeviceId !== '' && strcasecmp($bodyDeviceId, (string) $result['device']->id) !== 0) {
+            return response()->json([
+                'message' => 'Device request authentication failed.',
+                'reason' => 'device_id_mismatch',
             ], 401);
         }
 

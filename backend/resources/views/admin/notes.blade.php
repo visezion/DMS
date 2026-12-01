@@ -5,28 +5,12 @@
         $updatedToday = $pageNotes->filter(fn ($n) => $n->updated_at && $n->updated_at->isToday())->count();
     @endphp
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="grid gap-4 xl:grid-cols-[1fr,auto] xl:items-end">
-            <div>
-                <p class="text-xs uppercase tracking-wide text-slate-500">Workspace Notes</p>
-                <h3 class="mt-1 text-2xl font-semibold text-slate-900">Admin Notes Center</h3>
-                <p class="mt-1 text-sm text-slate-600">Capture operational context, deployment reminders, and incident handover details in one place.</p>
-            </div>
-            <div class="grid grid-cols-3 gap-2">
-                <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                    <p class="text-[11px] text-slate-500">Total</p>
-                    <p class="text-lg font-semibold text-slate-900">{{ $notes->total() }}</p>
-                </div>
-                <div class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
-                    <p class="text-[11px] text-amber-700">Pinned</p>
-                    <p class="text-lg font-semibold text-amber-700">{{ $pinnedOnPage }}</p>
-                </div>
-                <div class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2">
-                    <p class="text-[11px] text-sky-700">Updated Today</p>
-                    <p class="text-lg font-semibold text-sky-700">{{ $updatedToday }}</p>
-                </div>
-            </div>
-        </div>
+    <x-ui.page-header title="Admin Notes" description="Capture operational context, deployment reminders and incident handover details in one place." icon="notebook-pen" />
+
+    <section class="ds-stats">
+        <x-ui.stat label="Total" :value="$notes->total()" icon="notebook-pen" />
+        <x-ui.stat label="Pinned" :value="$pinnedOnPage" hint="On this page." icon="tags" />
+        <x-ui.stat label="Updated Today" :value="$updatedToday" hint="On this page." icon="clock" />
     </section>
 
     <section class="mt-4 grid gap-4 xl:grid-cols-[340px,1fr]">

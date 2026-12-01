@@ -69,4 +69,12 @@ class ProtectionCommand extends Model
     {
         return in_array($this->status, self::OPEN_STATUSES, true);
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

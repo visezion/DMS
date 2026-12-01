@@ -8,10 +8,14 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Support\GrantsAdminRole;
+use Tests\Support\ActsAsPlatformInTests;
+use Tests\Support\ForcesMultiTenantMode;
 use Tests\TestCase;
 
 class SettingsTenantIsolationTest extends TestCase
 {
+    use ActsAsPlatformInTests;
+    use ForcesMultiTenantMode;
     use GrantsAdminRole;
     use RefreshDatabase;
 
@@ -19,9 +23,6 @@ class SettingsTenantIsolationTest extends TestCase
     {
         parent::setUp();
 
-        if ((bool) config('dms.standalone_mode', true)) {
-            $this->markTestSkipped('Tenant setting isolation tests are disabled in standalone mode.');
-        }
     }
 
     public function test_tenant_settings_are_written_with_tenant_namespace(): void

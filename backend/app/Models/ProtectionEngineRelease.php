@@ -30,4 +30,10 @@ class ProtectionEngineRelease extends Model
             'activated_at' => 'datetime',
         ];
     }
+
+    /** NULL tenant = platform-level row (shared release / platform key / platform connector). */
+    public function tenantAllowsPlatformRows(): bool
+    {
+        return true;
+    }
 }

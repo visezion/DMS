@@ -20,4 +20,12 @@ class NetworkMacPort extends Model
     {
         return ['seen_at' => 'datetime', 'if_index' => 'integer', 'vlan_key' => 'integer'];
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'switch_id' => \App\Models\Network\NetworkSwitch::class,
+        ];
+    }
 }
