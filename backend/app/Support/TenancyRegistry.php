@@ -19,6 +19,7 @@ final class TenancyRegistry
         \App\Models\ControlPlaneSetting::class => 'Per-tenant settings stored under a "tenant:<id>:" key prefix (platform keys have none); builder fails closed without a context.',
         \App\Models\PkiCertificate::class => 'Internal PKI (CA / server / device certificates) is installed once per server; issuance is gated by platform.admin / device auth.',
         \App\Models\Identity\LapsKey::class => 'Server-wide LAPS sealing key pair (APP_KEY encrypted); not organisation data.',
+        \App\Models\Backup\BackupRun::class => 'Server backups cover the whole DMS server (database, keys, PKI); there is one backup history, visible only to a platform user in multi-tenant mode.',
         \App\Models\Network\NetworkOui::class => 'Public IEEE OUI vendor reference data.',
         \App\Models\PersonalAccessToken::class => 'Sanctum token: resolved before any tenant exists; carries tenant_id and is bound to its owner\'s tenant by the middleware.',
         \App\Models\Identity\WebauthnCredential::class => 'Owned by a user (tenant-scoped); reached only through the user. No tenant column of its own.',

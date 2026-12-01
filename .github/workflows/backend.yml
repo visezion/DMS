@@ -82,3 +82,25 @@ jobs:
           tools: composer:v2
       # Fails on known vulnerabilities in locked dependencies (including dev). Abandoned packages are reported, not fatal.
       - run: composer audit --locked --abandoned=report
+
+  deptrac:
+    name: Module boundaries (Deptrac)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          coverage: none
+          tools: composer:v2
+      # Deptrac (MIT) is installed globally in CI so composer.json/composer.lock stay untouched; it only reads app/.
+      # Layers and rules: backend/deptrac.yaml. Violations that existed on 2026-12-01 are frozen in
+      # backend/deptrac.baseline.yaml, so only NEW violations fail this job. See docs/strategy/MODULES.md.
+      - name: Install Deptrac
+        run: composer global require deptrac/deptrac:^2.0 --no-interaction --no-progress
+      - name: Check module boundaries
+        run: |
+          "$(composer global config bin-dir --absolute --quiet)/deptrac" analyse --config-file=deptrac.yaml --no-progress

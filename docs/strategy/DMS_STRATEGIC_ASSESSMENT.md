@@ -88,7 +88,7 @@ Report 03, corrected for the Protection lab evidence.
 | ITSM / helpdesk | 0% | — | — |
 | Automation | ~35% | partly | Job queue and approval-gated autonomy; no generic workflows |
 | AI | ~25% | — | Rule-based unless an OpenAI key is set. README overstates it |
-| Backup and DR | ~5% | — | A server `backup.ps1` only |
+| Backup and DR | ~55% | partly | v1 built: encrypted server self-backup with verification and restore drills, off-server targets, configuration history with rollback, optional restic endpoint backup, DR runbook (`BACKUP_AND_DR.md`). Not yet run on a real server; no incremental or point-in-time recovery |
 | Settings and integrations | ~40% | — | Branding and auth policy. The UI writes `.env` (unsafe) |
 
 ## 4. What blocks production today (must fix first)

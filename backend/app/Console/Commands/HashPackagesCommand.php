@@ -2,12 +2,12 @@
 
 namespace App\Console\Commands;
 
-use App\Http\Controllers\Web\AdminConsoleController;
 use App\Models\PackageFile;
 use App\Services\AuditLogger;
+use App\Services\Packages\PackageDeliveryService;
 use App\Services\Packages\PackageIntegrity;
+use App\Services\Packages\RemoteArtifactService;
 use Illuminate\Console\Command;
-use ReflectionMethod;
 
 class HashPackagesCommand extends Command
 {
@@ -53,10 +53,7 @@ class HashPackagesCommand extends Command
 
     private function hashFor(PackageFile $file): ?string
     {
-        $controller = app(AdminConsoleController::class);
-
-        $resolve = new ReflectionMethod($controller, 'resolvePackageArtifactStoragePath');
-        $stored = $resolve->invoke($controller, $file);
+        $stored = app(PackageDeliveryService::class)->resolvePackageArtifactStoragePath($file);
         if (is_string($stored) && $stored !== '') {
             $path = storage_path('app'.DIRECTORY_SEPARATOR.$stored);
             if (is_file($path)) {
@@ -67,8 +64,7 @@ class HashPackagesCommand extends Command
         $uri = trim((string) $file->source_uri);
         if ($this->option('remote') && preg_match('/^https?:\/\//i', $uri) === 1) {
             try {
-                $remote = new ReflectionMethod($controller, 'computeRemoteArtifactSha256');
-                $result = $remote->invoke($controller, $uri);
+                $result = app(RemoteArtifactService::class)->computeRemoteArtifactSha256($uri);
                 $sha = strtolower((string) ($result['sha256'] ?? ''));
 
                 return PackageIntegrity::isValidSha256($sha) ? $sha : null;

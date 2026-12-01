@@ -3,7 +3,7 @@
 namespace App\Services\Lockdown;
 
 /**
- * Policy catalog presets for lockdown. Used by the Policies catalog (AdminConsoleController::policyCatalog) and by the
+ * Policy catalog presets for lockdown. Used by the Policies catalog (PolicyCatalogService::policyCatalog) and by the
  * Lockdown pages, so both create exactly the same rules.
  */
 final class LockdownCatalog

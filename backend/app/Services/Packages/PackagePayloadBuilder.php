@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\URL;
  * Builds the install job payload for a package version.
  *
  * This is the payload logic of the admin "deploy package version" and "assign package to group" actions
- * (AdminConsoleController) in a request-independent form, so other features - Workstation Protection
+ * (the package controllers) in a request-independent form, so other features - Workstation Protection
  * maintenance tasks - produce exactly the payloads the existing software handlers already understand.
  * The mapping package type -> handler job type is unchanged:
  *   winget -> install_package, config_file -> install_exe (PowerShell push), archive_bundle -> install_archive,

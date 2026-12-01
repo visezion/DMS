@@ -106,3 +106,5 @@ Tested here: `bash -n`, `help`/unknown command, and the age-less openssl encrypt
 5. Set up backups now: generate an age key pair off-server (`age-keygen`), put the public key in `DMS_BACKUP_AGE_RECIPIENT`, cron `dmsctl backup`, copy archives off the host, and test `dmsctl restore FILE --verify`.
 6. Make sure the scheduler container runs (renewal depends on it) and that `dmsctl reload-proxy` follows a renewal (nginx also reloads on restart; add a weekly `dmsctl reload-proxy` cron).
 7. Optional: export and discard the root key for an offline root; enable mTLS (`optional` first) once the check-in bootstrap announces `mtls` (see section 3, Agent side) and the lab check passes.
+
+**In-app backups.** The Backups page and `php artisan dms:backup` create encrypted archives of the same material (`.dmsb`, key never stored on the server) and `dmsctl restore FILE.dmsb --verify|--yes` restores them (set `DMS_BACKUP_KEY_FILE`). See `BACKUP_AND_DR.md`, which also holds the full server-loss and failed-upgrade runbooks.

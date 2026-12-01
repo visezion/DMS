@@ -4,6 +4,7 @@
 #   dmsctl status | setup-token | enable-tls | reload-proxy
 #   dmsctl backup [--out DIR]        encrypted archive: database + storage/app/{keys,pki} + .env
 #   dmsctl restore FILE --verify     decrypt and check an archive WITHOUT touching the running system
+#                                    (FILE may also be an in-app backup, dms-backup-*.dmsb; needs DMS_BACKUP_KEY_FILE, see docs/strategy/BACKUP_AND_DR.md)
 #   dmsctl restore FILE --yes        restore into this deployment (stops the app, replaces DB and keys)
 #   dmsctl upgrade [--branch main]   pre-upgrade dump, pull, build, migrate, health check, rollback on failure
 # Documentation: docs/strategy/SETUP_AND_PKI.md and deploy/README.md. Needs: docker (with compose plugin), openssl, tar, curl.
@@ -19,6 +20,8 @@ BACKUP_DIR="${DMS_BACKUP_DIR:-$SHARED_DIR/backups}"
 AGE_RECIPIENT="${DMS_BACKUP_AGE_RECIPIENT:-}"
 AGE_IDENTITY_FILE="${DMS_BACKUP_AGE_IDENTITY_FILE:-}"
 PASSPHRASE_FILE="${DMS_BACKUP_PASSPHRASE_FILE:-}"
+# In-app backups (Backups page / php artisan dms:backup, extension .dmsb) are opened with the administrator's dmsk1 secret key or passphrase, kept in a file OFF the server.
+BACKUP_KEY_FILE="${DMS_BACKUP_KEY_FILE:-}"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ -z "$REPO_DIR" ]]; then
@@ -269,6 +272,27 @@ cmd_backup() {
   warn "The archive contains APP_KEY and every secret. Keep it (and the age identity / passphrase file) OFF this server, and test it with: dmsctl restore $archive --verify"
 }
 
+# In-app backup (.dmsb): decrypt with the app image's own code (libsodium + AES-GCM; no extra tool), verify every file hash, then lay the files out like a dmsctl archive.
+extract_dmsb() { # file stage
+  local file="$1" stage="$2" out
+  [[ -n "$BACKUP_KEY_FILE" && -r "$BACKUP_KEY_FILE" ]] || fail "Set DMS_BACKUP_KEY_FILE to a file holding your dmsk1 secret key or passphrase (never kept on the server)."
+  need "$DOCKER_BIN"
+  out="$stage/dmsb"
+  mkdir -p "$out"
+  compose run --rm --no-deps -T -v "$file:/restore/in.dmsb:ro" -v "$BACKUP_KEY_FILE:/restore/key:ro" -v "$out:/restore/out" app \
+    php artisan dms:backup extract --file=/restore/in.dmsb --out=/restore/out/files --key-file=/restore/key || fail "Decryption failed (wrong key or passphrase, or a damaged archive)."
+  local kind
+  kind="$(sed -n 's/.*"kind": *"\([^"]*\)".*/\1/p' "$out/files/manifest.json" | head -n 1)"
+  [[ "$kind" == "pg-dump" ]] || fail "This backup holds a '$kind' database copy; dmsctl restores PostgreSQL pg_dump backups only. On this deployment install pg_dump in the app image (see docs) or restore by hand: docs/strategy/BACKUP_AND_DR.md."
+  cp "$out/files/database/database.pgdump" "$stage/database.dump"
+  [[ -f "$out/files/secrets/dot-env" ]] && cp "$out/files/secrets/dot-env" "$stage/dot-env"
+  mkdir -p "$stage/storage/app"
+  for d in keys pki; do [[ -d "$out/files/storage/app/$d" ]] && cp -a "$out/files/storage/app/$d" "$stage/storage/app/$d"; done
+  if [[ ! -f "$stage/dot-env" ]]; then
+    fail "This backup was made without the .env. Rebuild it from docker.env/laravel.env.example, set APP_KEY from secrets/app_key.txt in the archive, then retry."
+  fi
+  : >"$stage/.from-dmsb"
+}
 cmd_restore() {
   local file="" verify=0 yes=0
   while [[ $# -gt 0 ]]; do
@@ -281,9 +305,10 @@ cmd_restore() {
   done
   [[ -n "$file" && -f "$file" ]] || fail "Usage: dmsctl restore FILE --verify | --yes"
   [[ "$verify" -eq 1 || "$yes" -eq 1 ]] || fail "Say what you want: --verify (check only) or --yes (restore and replace the current data)."
-  need tar; need openssl
+  need tar
+  [[ "$file" == *.dmsb ]] || need openssl
 
-  if [[ -f "$file.sha256" ]]; then
+  if [[ "$file" != *.dmsb && -f "$file.sha256" ]]; then
     (cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256" >/dev/null) || fail "Checksum of the archive does not match: it is damaged or was modified."
     log "Archive checksum OK"
   else
@@ -293,9 +318,14 @@ cmd_restore() {
   local stage
   stage="$(mktemp -d)"
   STAGE_DIRS+=("$stage")
-  decrypt_stream "$file" <"$file" | tar -xzf - -C "$stage" || fail "Decryption or extraction failed (wrong key/passphrase, or damaged archive)."
-  [[ -f "$stage/MANIFEST.sha256" && -s "$stage/database.dump" && -f "$stage/dot-env" ]] || fail "The archive is incomplete (manifest, database dump or .env missing)."
-  (cd "$stage" && sha256sum -c MANIFEST.sha256 >/dev/null) || fail "An entry inside the archive does not match the manifest."
+  if [[ "$file" == *.dmsb ]]; then
+    extract_dmsb "$file" "$stage"
+    [[ -s "$stage/database.dump" && -f "$stage/dot-env" ]] || fail "The archive is incomplete (database dump or .env missing)."
+  else
+    decrypt_stream "$file" <"$file" | tar -xzf - -C "$stage" || fail "Decryption or extraction failed (wrong key/passphrase, or damaged archive)."
+    [[ -f "$stage/MANIFEST.sha256" && -s "$stage/database.dump" && -f "$stage/dot-env" ]] || fail "The archive is incomplete (manifest, database dump or .env missing)."
+    (cd "$stage" && sha256sum -c MANIFEST.sha256 >/dev/null) || fail "An entry inside the archive does not match the manifest."
+  fi
   grep -q '^APP_KEY=base64:' "$stage/dot-env" || fail "The archived .env has no APP_KEY: encrypted keys could not be read after a restore."
   log "Manifest OK, APP_KEY present, files: $(find "$stage" -type f | wc -l)"
 

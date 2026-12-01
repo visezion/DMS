@@ -1,0 +1,369 @@
+<?php
+
+namespace App\Http\Controllers\Web\Agent;
+
+use App\Http\Controllers\Controller;
+use App\Models\AgentRelease;
+use App\Models\EnrollmentToken;
+use App\Services\Agent\AgentReleaseLinkService;
+use App\Services\AgentBuildService;
+use App\Services\AuditLogger;
+use App\Services\Packages\PackageDeliveryService;
+use App\Support\UploadFileName;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+
+class AgentReleaseController extends Controller
+{
+    public function uploadAgentRelease(Request $request, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'version' => ['required', 'string', 'max:100'],
+            'platform' => ['nullable', 'string', 'max:50'],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'installer' => ['required', 'file', 'max:307200', 'extensions:exe,msi,zip'],
+        ]);
+
+        $file = $request->file('installer');
+        $fileName = app(UploadFileName::class)->safeUploadFileName((string) $file->getClientOriginalName());
+        $storagePath = $file->storeAs('agent-releases', Str::uuid().'_'.$fileName);
+        $absolutePath = storage_path('app'.DIRECTORY_SEPARATOR.$storagePath);
+
+        $release = AgentRelease::query()->create([
+            'id' => (string) Str::uuid(),
+            'version' => $data['version'],
+            'platform' => $data['platform'] ?? 'windows-x64',
+            'file_name' => $fileName,
+            'storage_path' => $storagePath,
+            'size_bytes' => filesize($absolutePath),
+            'sha256' => hash_file('sha256', $absolutePath),
+            'notes' => $data['notes'] ?? null,
+            'is_active' => false,
+            'uploaded_by' => $request->user()?->id,
+        ]);
+
+        $auditLogger->log('agent.release.upload.web', 'agent_release', $release->id, null, $release->toArray(), $request->user()?->id);
+
+        return back()->with('status', 'Agent release uploaded.');
+    }
+
+    public function autoBuildAgentRelease(Request $request, AgentBuildService $buildService, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'version' => ['required', 'string', 'max:100'],
+            'runtime' => ['nullable', 'string', 'max:50'],
+            'self_contained' => ['nullable', 'boolean'],
+            'activate_after_build' => ['nullable', 'boolean'],
+        ]);
+
+        try {
+            $build = $buildService->build(
+                $data['version'],
+                $data['runtime'] ?? 'win-x64',
+                (bool) ($data['self_contained'] ?? false)
+            );
+
+            $relativeStorage = 'agent-releases/builds/'.$build['zip_name'];
+            $targetPath = storage_path('app'.DIRECTORY_SEPARATOR.$relativeStorage);
+            if (! is_dir(dirname($targetPath))) {
+                mkdir(dirname($targetPath), 0775, true);
+            }
+            if ($build['zip_full_path'] !== $targetPath) {
+                copy($build['zip_full_path'], $targetPath);
+            }
+
+            $release = AgentRelease::query()->create([
+                'id' => (string) Str::uuid(),
+                'version' => $data['version'],
+                'platform' => 'windows-x64',
+                'file_name' => $build['zip_name'],
+                'storage_path' => $relativeStorage,
+                'size_bytes' => $build['size_bytes'],
+                'sha256' => $build['sha256'],
+                'notes' => 'Auto-built via dashboard',
+                'is_active' => false,
+                'uploaded_by' => $request->user()?->id,
+            ]);
+
+            if ((bool) ($data['activate_after_build'] ?? true)) {
+                AgentRelease::query()->where('id', '!=', $release->id)->update(['is_active' => false]);
+                $release->update(['is_active' => true]);
+            }
+
+            $auditLogger->log('agent.release.autobuild.web', 'agent_release', $release->id, null, [
+                'file_name' => $release->file_name,
+                'sha256' => $release->sha256,
+            ], $request->user()?->id);
+
+            return back()->with('status', 'Agent auto-build succeeded and release created: '.$release->file_name)
+                ->with('agent_build_log', $build['log']);
+        } catch (\Throwable $e) {
+            $message = 'Auto-build failed: '.$e->getMessage().' | Verify .NET SDK is available in the app runtime, and ensure AGENT_BUILD_REPO_PATH (or default /var/www/agent) plus storage/app/agent-releases/builds are accessible.';
+            if (str_contains(strtolower($e->getMessage()), 'not enough space on the disk')) {
+                $message .= ' | Disk is full: free space on C: or disable self-contained publish to reduce artifact size.';
+            }
+
+            return back()->withErrors(['agent_build' => $message]);
+        }
+    }
+
+    public function activateAgentRelease(Request $request, string $releaseId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $release = AgentRelease::query()->findOrFail($releaseId);
+        AgentRelease::query()->update(['is_active' => false]);
+        $release->update(['is_active' => true]);
+
+        $auditLogger->log('agent.release.activate.web', 'agent_release', $release->id, null, $release->toArray(), $request->user()?->id);
+
+        return back()->with('status', 'Active agent release updated.');
+    }
+
+    public function deleteAgentRelease(Request $request, string $releaseId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $release = AgentRelease::query()->findOrFail($releaseId);
+
+        if ($release->is_active) {
+            return back()->withErrors([
+                'agent_release_delete' => 'Cannot delete active release. Activate another release first.',
+            ]);
+        }
+
+        $absolutePath = storage_path('app'.DIRECTORY_SEPARATOR.$release->storage_path);
+        $before = $release->toArray();
+        $removedRepoArtifacts = 0;
+
+        try {
+            if (is_file($absolutePath)) {
+                @unlink($absolutePath);
+            }
+
+            // For auto-build artifacts, also remove matching folders in agent repo dist/
+            // so dashboard deletions reclaim repository disk space too.
+            $removedRepoArtifacts = $this->cleanupAgentRepoArtifacts($release->file_name);
+        } catch (\Throwable $e) {
+            return back()->withErrors([
+                'agent_release_delete' => 'Release record exists but file delete failed: '.$e->getMessage(),
+            ]);
+        }
+
+        $release->delete();
+
+        $auditLogger->log('agent.release.delete.web', 'agent_release', $releaseId, $before, [
+            'removed_repo_artifacts' => $removedRepoArtifacts,
+        ], $request->user()?->id);
+
+        $suffix = $removedRepoArtifacts > 0
+            ? " Also removed {$removedRepoArtifacts} local build artifact folder(s) from agent repo."
+            : '';
+
+        return back()->with('status', 'Release deleted.'.$suffix);
+    }
+
+    public function generateAgentInstaller(Request $request, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'release_id' => ['required', 'uuid'],
+            'expires_hours' => ['nullable', 'integer', 'min:1', 'max:87600'],
+            'api_base_url' => ['nullable', 'url'],
+            'public_base_url' => ['nullable', 'url'],
+            'install_mode' => ['nullable', Rule::in(['silent', 'gui'])],
+        ]);
+
+        try {
+            $bundle = $this->buildAgentInstallerBundle($request, $data, $auditLogger);
+        } catch (\InvalidArgumentException $e) {
+            return back()->withErrors(['agent_generate' => $e->getMessage()])->withInput();
+        }
+
+        return back()->with('agent_generated', $bundle)->with('status', 'Installer links generated.');
+    }
+
+    public function generateAgentInstallerJson(Request $request, AuditLogger $auditLogger): JsonResponse
+    {
+        $data = $request->validate([
+            'release_id' => ['required', 'uuid'],
+            'expires_hours' => ['nullable', 'integer', 'min:1', 'max:87600'],
+            'api_base_url' => ['nullable', 'url'],
+            'public_base_url' => ['nullable', 'url'],
+            'install_mode' => ['nullable', Rule::in(['silent', 'gui'])],
+        ]);
+
+        try {
+            $bundle = $this->buildAgentInstallerBundle($request, $data, $auditLogger);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        }
+
+        return response()->json([
+            'message' => 'Installer links generated.',
+            'bundle' => $bundle,
+        ]);
+    }
+
+    /**
+     * @param array<string,mixed> $data
+     * @return array<string,mixed>
+     */
+    private function buildAgentInstallerBundle(Request $request, array $data, AuditLogger $auditLogger): array
+    {
+        $release = AgentRelease::query()->findOrFail((string) $data['release_id']);
+        $expiresAt = now()->addHours((int) ($data['expires_hours'] ?? 24));
+        $requestPublicBase = rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/');
+        $requestApiBase = $requestPublicBase.'/api/v1';
+        $apiBaseUrl = rtrim((string) ($data['api_base_url'] ?? $requestApiBase), '/');
+        $publicBaseUrl = rtrim((string) ($data['public_base_url'] ?? preg_replace('#/api/v1$#', '', $apiBaseUrl)), '/');
+
+        if (app(PackageDeliveryService::class)->isLocalOnlyHost($publicBaseUrl) || app(PackageDeliveryService::class)->isLocalOnlyHost($apiBaseUrl)) {
+            throw new \InvalidArgumentException('Install link cannot use localhost/127.0.0.1. Use a LAN IP or DNS host reachable from client PCs.');
+        }
+
+        $installMode = strtolower((string) ($data['install_mode'] ?? 'silent'));
+        if (! in_array($installMode, ['silent', 'gui'], true)) {
+            $installMode = 'silent';
+        }
+
+        $rawToken = Str::random(64);
+        $token = EnrollmentToken::query()->create([
+            'id' => (string) Str::uuid(),
+            'token_hash' => hash('sha256', $rawToken),
+            'expires_at' => $expiresAt,
+            'created_by' => $request->user()?->id,
+        ]);
+
+        $downloadUrl = app(AgentReleaseLinkService::class)->buildSignedUrl($publicBaseUrl, 'agent.release.download', $expiresAt, [
+            'releaseId' => $release->id,
+            'tenant' => app(AgentReleaseLinkService::class)->releaseTenantRouteValue($release),
+        ]);
+        $scriptUrl = app(AgentReleaseLinkService::class)->buildSignedUrl($publicBaseUrl, 'agent.release.script', $expiresAt, [
+            'releaseId' => $release->id,
+            'token' => $rawToken,
+            'api_base_url' => $apiBaseUrl,
+            'install_mode' => $installMode,
+            'tenant' => app(AgentReleaseLinkService::class)->releaseTenantRouteValue($release),
+        ]);
+        $launcherUrl = app(AgentReleaseLinkService::class)->buildSignedUrl($publicBaseUrl, 'agent.release.launcher', $expiresAt, [
+            'releaseId' => $release->id,
+            'token' => $rawToken,
+            'api_base_url' => $apiBaseUrl,
+            'install_mode' => $installMode,
+            'tenant' => app(AgentReleaseLinkService::class)->releaseTenantRouteValue($release),
+        ]);
+        $auditLogger->log('agent.release.generate_installer.web', 'agent_release', $release->id, null, [
+            'expires_at' => $expiresAt->toIso8601String(),
+            'token_id' => $token->id,
+        ], $request->user()?->id);
+
+        $copyCommand = "powershell -NoProfile -ExecutionPolicy Bypass -Command '\$scriptPath = Join-Path \$env:TEMP ''install-dms-agent.ps1''; Invoke-WebRequest -UseBasicParsing ''{$scriptUrl}'' -OutFile \$scriptPath; Start-Process -FilePath ''powershell.exe'' -Verb RunAs -ArgumentList @(''-NoProfile'',''-ExecutionPolicy'',''Bypass'',''-File'',\$scriptPath)'";
+        $cmdScript = app(AgentReleaseLinkService::class)->buildAgentInstallLauncherScript($scriptUrl);
+
+        return [
+            'expires_at' => $expiresAt->toIso8601String(),
+            'download_url' => $downloadUrl,
+            'script_url' => $scriptUrl,
+            'launcher_url' => $launcherUrl,
+            'copy_command' => $copyCommand,
+            'cmd_script' => $cmdScript,
+            'install_mode' => $installMode,
+            'token' => $rawToken,
+            'api_base_url' => $apiBaseUrl,
+            'public_base_url' => $publicBaseUrl,
+            'release_id' => $release->id,
+            'release_version' => $release->version,
+            // Trust material for installer config (DMSCFG: TrustRootPublicKey, TrustRootKid, CaCertificatePem, PackageSha256).
+            'installer_config' => app(\App\Services\Trust\TrustRootService::class)->installerConfig((string) $release->sha256),
+        ];
+    }
+
+    private function cleanupAgentRepoArtifacts(string $fileName): int
+    {
+        // Expected auto-build file format: dms-agent-{version}-{runtime}-{buildId}.zip
+        if (! preg_match('/^dms-agent-(.+)-([^-]+)-([0-9a-f]{8})\.zip$/i', $fileName, $parts)) {
+            return 0;
+        }
+
+        $version = $parts[1];
+        $runtime = $parts[2];
+        $buildId = $parts[3];
+
+        $agentRoot = $this->resolveAgentBuildRepoRoot();
+        if ($agentRoot === null) {
+            return 0;
+        }
+
+        $agentDistRoot = $agentRoot.DIRECTORY_SEPARATOR.'dist';
+        if (! is_dir($agentDistRoot)) {
+            return 0;
+        }
+
+        $targets = [
+            $agentDistRoot.DIRECTORY_SEPARATOR."agent-build-{$version}-{$runtime}-{$buildId}",
+            $agentDistRoot.DIRECTORY_SEPARATOR."bundle-{$version}-{$runtime}-{$buildId}",
+        ];
+
+        $removed = 0;
+        foreach ($targets as $target) {
+            if (! is_dir($target)) {
+                continue;
+            }
+
+            $this->deleteDirectoryRecursive($target);
+            $removed++;
+        }
+
+        return $removed;
+    }
+
+    private function resolveAgentBuildRepoRoot(): ?string
+    {
+        $configured = trim((string) env('AGENT_BUILD_REPO_PATH', ''));
+        $candidates = [];
+        if ($configured !== '') {
+            $candidates[] = $configured;
+        }
+
+        $repoRoot = realpath(base_path('..')) ?: dirname(base_path());
+        $candidates[] = $repoRoot.DIRECTORY_SEPARATOR.'agent';
+        $candidates[] = base_path('agent');
+        $candidates[] = '/var/www/agent';
+
+        foreach ($candidates as $candidate) {
+            $resolved = realpath($candidate);
+            $path = $resolved !== false ? $resolved : $candidate;
+            if (is_dir($path)) {
+                return $path;
+            }
+        }
+
+        return null;
+    }
+
+    private function deleteDirectoryRecursive(string $path): void
+    {
+        $items = @scandir($path);
+        if ($items === false) {
+            throw new \RuntimeException('Unable to read directory: '.$path);
+        }
+
+        foreach ($items as $item) {
+            if ($item === '.' || $item === '..') {
+                continue;
+            }
+
+            $full = $path.DIRECTORY_SEPARATOR.$item;
+            if (is_dir($full) && ! is_link($full)) {
+                $this->deleteDirectoryRecursive($full);
+            } else {
+                if (! @unlink($full)) {
+                    throw new \RuntimeException('Unable to delete file: '.$full);
+                }
+            }
+        }
+
+        if (! @rmdir($path)) {
+            throw new \RuntimeException('Unable to delete directory: '.$path);
+        }
+    }
+}

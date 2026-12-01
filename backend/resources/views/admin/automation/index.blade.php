@@ -11,13 +11,6 @@
     @if (session('status'))<x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>@endif
     @if ($errors->any())<x-ui.alert tone="danger">@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
 
-    <nav class="mb-4 flex flex-wrap gap-2 text-sm" aria-label="Automation sections" data-automation-tabs>
-        <a class="rounded-lg border border-slate-200 bg-white px-3 py-1.5" href="{{ route('admin.automation.index') }}">Workflows</a>
-        <a class="rounded-lg border border-slate-200 bg-white px-3 py-1.5" href="{{ route('admin.automation.runs') }}">Runs</a>
-        @if ($can['ai'])<a class="rounded-lg border border-slate-200 bg-white px-3 py-1.5" href="{{ route('admin.automation.ai') }}">AI helpers</a>@endif
-        <a class="rounded-lg border border-slate-200 bg-white px-3 py-1.5" href="{{ route('admin.automation.legacy') }}">Endpoint intelligence and legacy tools</a>
-    </nav>
-
     <div class="mb-4 rounded-2xl border border-slate-200 bg-white p-4" data-ai-mode>
         <p class="text-sm"><span class="font-semibold">AI:</span> {{ $ai['label'] }}
             @if ($ai['mode'] === 'rule_based')<span class="text-slate-500">- everything works without an AI model. Connect one under Settings, Integrations if you want summaries and drafts.</span>@endif</p>

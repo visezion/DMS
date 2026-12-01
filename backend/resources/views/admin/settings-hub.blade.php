@@ -1,0 +1,60 @@
+<x-admin-layout title="All settings" heading="All settings">
+    <x-ui.page-header title="All settings" description="Every settings screen of every module, grouped by what you want to do. You only see the pages you may open." icon="settings" eyebrow="Settings">
+        <x-ui.button variant="secondary" icon="search" type="button" data-cmdk-open>Search</x-ui.button>
+    </x-ui.page-header>
+
+    @if (count($categories) === 0)
+        <x-ui.empty title="Nothing to configure with your permissions" text="Ask an administrator for a role that includes settings access." icon="lock-keyhole" />
+    @else
+        <div class="hub-filter">
+            <label class="sr-only" for="hub-filter">Filter settings</label>
+            <input id="hub-filter" type="search" class="ds-input" placeholder="Filter settings on this page" autocomplete="off" data-hub-filter>
+        </div>
+
+        <div class="hub-grid" data-settings-hub>
+            @foreach ($categories as $category)
+                <x-ui.card :title="$category['title']" :description="$category['description']" :icon="$category['icon']" class="hub-card" data-hub-category="{{ $category['key'] }}">
+                    @if ($category['entries'] === [])
+                        <p class="hub-pending" data-hub-pending>{{ $category['pending'] }}</p>
+                    @else
+                        <ul>
+                            @foreach ($category['entries'] as $entry)
+                                <li data-hub-entry data-hub-text="{{ strtolower($entry['label'].' '.$entry['description'].' '.$entry['keywords']) }}">
+                                    <a class="hub-link" href="{{ $entry['url'] }}">
+                                        <x-icon :name="$entry['icon']" :size="16" />
+                                        <span><strong>{{ $entry['label'] }}</strong><span class="hub-desc">{{ $entry['description'] }}</span></span>
+                                    </a>
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </x-ui.card>
+            @endforeach
+        </div>
+        <p id="hub-none" class="hub-pending" hidden>No setting matches that filter.</p>
+
+        <script>
+            (function () {
+                var box = document.querySelector('[data-hub-filter]');
+                if (!box) { return; }
+                box.addEventListener('input', function () {
+                    var q = box.value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+                    var any = false;
+                    document.querySelectorAll('[data-hub-category]').forEach(function (card) {
+                        var visible = 0;
+                        card.querySelectorAll('[data-hub-entry]').forEach(function (li) {
+                            var text = li.getAttribute('data-hub-text');
+                            var ok = q.every(function (t) { return text.indexOf(t) >= 0; });
+                            li.hidden = !ok;
+                            if (ok) { visible++; }
+                        });
+                        var hasEntries = card.querySelectorAll('[data-hub-entry]').length > 0;
+                        card.hidden = hasEntries && visible === 0;
+                        if (!card.hidden) { any = true; }
+                    });
+                    document.getElementById('hub-none').hidden = any;
+                });
+            })();
+        </script>
+    @endif
+</x-admin-layout>

@@ -26,30 +26,25 @@
                             <x-icon name="chevron-down" :size="16" class="ds-nav-chevron" />
                         </summary>
                         <ul>
-                            @foreach ($group['items'] as $item)
+                            @php
+                                $primaryItems = collect($group['items'])->reject(fn ($i) => ! empty($i['more']));
+                                $moreItems = collect($group['items'])->filter(fn ($i) => ! empty($i['more']));
+                            @endphp
+                            @foreach ($primaryItems as $item)
+                                @include('partials.admin-nav-item', ['item' => $item])
+                            @endforeach
+                            @if ($moreItems->isNotEmpty())
                                 <li>
-                                    <a class="ds-nav-link {{ $item['active'] ? 'is-active' : '' }}" href="{{ route($item['route']) }}{{ $item['fragment'] ? '#'.$item['fragment'] : '' }}" @if ($item['active']) aria-current="page" @endif {!! $item['data'] ?? '' !!}>
-                                        @if ($item['icon_raw'])
-                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ds-icon" aria-hidden="true" focusable="false">{!! $item['icon_raw'] !!}</svg>
-                                        @else
-                                            <x-icon :name="$item['icon']" :size="16" />
-                                        @endif
-                                        <span class="ds-nav-text">{{ $item['label'] }}</span>
-                                        @if ($item['badge'])
-                                            <span class="ds-nav-tag">{{ $item['badge'] }}</span>
-                                        @endif
-                                    </a>
-                                    @if ($item['active'] && count($item['children']) > 1)
-                                        <ul class="ds-nav-sub">
-                                            @foreach ($item['children'] as $child)
-                                                <li>
-                                                    <a href="{{ route($child['route']) }}{{ $child['fragment'] ? '#'.$child['fragment'] : '' }}" class="{{ $child['active'] ? 'is-active' : '' }}" @if ($child['active']) aria-current="page" @endif {!! $child['data'] ?? '' !!}>{{ $child['label'] }}</a>
-                                                </li>
+                                    <details class="ds-nav-more" @if ($moreItems->contains(fn ($i) => $i['active'])) open @endif data-nav-more="{{ $group['key'] }}">
+                                        <summary class="ds-nav-more-summary"><span>More</span> <span class="ds-nav-tag">Legacy</span> <x-icon name="chevron-down" :size="14" class="ds-nav-chevron" /></summary>
+                                        <ul>
+                                            @foreach ($moreItems as $item)
+                                                @include('partials.admin-nav-item', ['item' => $item, 'inMore' => true])
                                             @endforeach
                                         </ul>
-                                    @endif
+                                    </details>
                                 </li>
-                            @endforeach
+                            @endif
                         </ul>
                     </details>
                 </li>

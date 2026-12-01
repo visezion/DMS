@@ -93,3 +93,7 @@ Out-of-process connectors over HTTP/JSON, Composer-packaged modules with signed 
 ## Dependencies and licences
 
 No new Composer dependency. Symfony Mailer (MIT) is already installed through Laravel; the JSON-Schema handling is a small in-tree validator for the subset above (no library licence to track).
+
+## Backup targets and events (BACKUP_AND_DR.md)
+
+New capability `backup_target` (`App\Integrations\Contracts\BackupTarget`: `put`, `listFiles`, `delete`) with the connectors `backup_local`, `backup_s3` (own minimal SigV4 signer, no SDK) and `backup_sftp` (needs the optional MIT library phpseclib, not bundled). They receive only encrypted archives and sidecar manifests and only act on names beginning `dms-backup-`. New event types `backup.failed` and `backup.verify_failed` were added to `EventCatalog`.

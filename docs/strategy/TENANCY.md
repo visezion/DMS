@@ -56,6 +56,11 @@ neither `BelongsToTenant` nor listed in `TenancyRegistry::PLATFORM_MODELS` fails
 
 | Model | Table | Class | Notes |
 | --- | --- | --- | --- |
+| Backup\BackupRun | `backup_runs` | Platform | Server backups cover the whole DMS server (database, keys, PKI); one backup history, visible only to a platform user in multi-tenant mode (`backup.view` is refused to tenant users). |
+| Backup\ConfigVersion | `config_versions` | Scoped | Immutable configuration snapshots; NULL tenant = a platform policy or connector. Secrets are never stored. |
+| Backup\EndpointBackupPolicy | `endpoint_backup_policies` | Scoped | Credentials kept APP_KEY-encrypted and hidden from serialisation. |
+| Backup\DeviceBackupKey | `device_backup_keys` | Scoped | Public key a device generated for receiving sealed backup credentials. |
+| Backup\EndpointBackupRun | `endpoint_backup_runs` | Scoped | Results of endpoint backup jobs. |
 | ControlPlaneSetting | `control_plane_settings` | Platform | Per-tenant settings stored under a "tenant:<id>:" key prefix (platform keys have none); builder fails closed without a context. |
 | Identity\ConsoleIdentityLink | `console_identity_links` | Platform | Owned by a user (tenant-scoped); reached only through the user. No tenant column of its own. |
 | Identity\LapsKey | `identity_laps_keys` | Platform | Server-wide LAPS sealing key pair (APP_KEY encrypted); not organisation data. |

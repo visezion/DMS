@@ -1,0 +1,653 @@
+<?php
+
+namespace App\Http\Controllers\Web\Policies;
+
+use App\Http\Controllers\Controller;
+use App\Models\Device;
+use App\Models\DeviceGroup;
+use App\Models\Policy;
+use App\Models\PolicyRule;
+use App\Models\PolicyVersion;
+use App\Services\AuditLogger;
+use App\Services\Policies\PolicyCatalogService;
+use App\Services\Policies\PolicyDispatchService;
+use App\Services\Policies\PolicyRemovalRuleBuilder;
+use App\Services\Policies\PolicyRuleValidator;
+use App\Support\Admin\AuthorizesAdminAccess;
+use App\Support\Admin\ReadsControlPlaneSettings;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+class PolicyController extends Controller
+{
+    use AuthorizesAdminAccess, ReadsControlPlaneSettings;
+
+    public function policies(): View
+    {
+        app(PolicyRemovalRuleBuilder::class)->backfillPolicyRemovalProfiles(auth()->id());
+
+        $policies = Policy::query()->latest('updated_at')->paginate(20);
+        $policyIds = $policies->pluck('id');
+        $policyCatalog = app(PolicyCatalogService::class)->policyCatalog();
+        $versions = PolicyVersion::query()
+            ->whereIn('policy_id', $policyIds)
+            ->orderByDesc('version_number')
+            ->orderByDesc('created_at')
+            ->get();
+        $isSuperAdmin = $this->isSuperAdminUser(auth()->user());
+
+        return view('admin.policies', [
+            'policies' => $policies,
+            'versionsByPolicy' => $versions->groupBy('policy_id'),
+            'policyCatalog' => $policyCatalog,
+            'rulePresetJson' => collect($policyCatalog)->mapWithKeys(fn ($item) => [$item['rule_type'] => $item['rule_json']])->all(),
+            'isSuperAdmin' => $isSuperAdmin,
+            'customCatalog' => $this->settingArray('policies.catalog_custom', []),
+            'policyCategories' => app(PolicyCatalogService::class)->policyCategories(),
+        ]);
+    }
+
+    public function policyDetail(string $policyId): View
+    {
+        app(PolicyRemovalRuleBuilder::class)->backfillPolicyRemovalProfiles(auth()->id());
+
+        $policy = Policy::query()->findOrFail($policyId);
+        $policyCatalog = app(PolicyCatalogService::class)->policyCatalog();
+        $versions = PolicyVersion::query()
+            ->where('policy_id', $policy->id)
+            ->orderByDesc('version_number')
+            ->orderByDesc('created_at')
+            ->get();
+        $versionIds = $versions->pluck('id');
+
+        $rules = PolicyRule::query()
+            ->whereIn('policy_version_id', $versionIds)
+            ->orderBy('order_index')
+            ->get();
+        $assignments = \DB::table('policy_assignments')
+            ->whereIn('policy_version_id', $versionIds)
+            ->orderByDesc('updated_at')
+            ->get();
+
+        $assignmentDeviceIds = $assignments->where('target_type', 'device')->pluck('target_id')->unique()->values();
+        $assignmentGroupIds = $assignments->where('target_type', 'group')->pluck('target_id')->unique()->values();
+        $assignmentDeviceNames = Device::query()->whereIn('id', $assignmentDeviceIds)->pluck('hostname', 'id');
+        $assignmentGroupNames = DeviceGroup::query()->whereIn('id', $assignmentGroupIds)->pluck('name', 'id');
+        $removalProfilesByVersion = collect($this->settingArray('policies.removal_profiles', []))
+            ->filter(fn ($row) => is_array($row) && isset($row['policy_version_id']))
+            ->keyBy(fn ($row) => (string) $row['policy_version_id']);
+        $nextVersion = ((int) $versions->max('version_number')) + 1;
+
+        return view('admin.policy-detail', [
+            'policy' => $policy,
+            'versions' => $versions,
+            'rulesByVersion' => $rules->groupBy('policy_version_id'),
+            'assignmentsByVersion' => $assignments->groupBy('policy_version_id'),
+            'assignmentDeviceNames' => $assignmentDeviceNames,
+            'assignmentGroupNames' => $assignmentGroupNames,
+            'removalProfilesByVersion' => $removalProfilesByVersion,
+            'nextVersion' => $nextVersion > 0 ? $nextVersion : 1,
+            'groups' => DeviceGroup::query()->orderBy('name')->get(['id', 'name']),
+            'devices' => Device::query()->orderBy('hostname')->get(['id', 'hostname']),
+            'policyCatalog' => $policyCatalog,
+            'rulePresetJson' => collect($policyCatalog)->mapWithKeys(fn ($item) => [$item['rule_type'] => $item['rule_json']])->all(),
+            'policyCategories' => app(PolicyCatalogService::class)->policyCategories(),
+        ]);
+    }
+
+    public function createPolicy(Request $request, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'slug' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:100'],
+        ]);
+
+        $policy = Policy::query()->create([
+            'id' => (string) Str::uuid(),
+            ...$data,
+        ]);
+
+        $auditLogger->log('policy.create.web', 'policy', $policy->id, null, $policy->toArray(), $request->user()?->id);
+
+        return back()->with('status', 'Policy created.');
+    }
+
+    public function updatePolicy(Request $request, string $policyId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'slug' => ['required', 'string', 'max:255'],
+            'category' => ['required', 'string', 'max:100'],
+            'status' => ['nullable', 'in:draft,active,retired'],
+        ]);
+
+        $policy = Policy::query()->findOrFail($policyId);
+        $before = $policy->toArray();
+        $policy->update([
+            'name' => $data['name'],
+            'slug' => $data['slug'],
+            'category' => $data['category'],
+            'status' => $data['status'] ?? $policy->status,
+        ]);
+
+        $auditLogger->log('policy.update.web', 'policy', $policy->id, $before, $policy->toArray(), $request->user()?->id);
+
+        return back()->with('status', 'Policy updated.');
+    }
+
+    public function deletePolicy(Request $request, string $policyId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $policy = Policy::query()->findOrFail($policyId);
+        $versionCount = PolicyVersion::query()->where('policy_id', $policy->id)->count();
+        if ($versionCount > 0) {
+            return back()->withErrors([
+                'policy_delete' => 'Cannot delete a policy that has versions. Delete versions first.',
+            ]);
+        }
+
+        $before = $policy->toArray();
+        $policy->delete();
+        $auditLogger->log('policy.delete.web', 'policy', $policy->id, $before, null, $request->user()?->id);
+
+        return back()->with('status', 'Policy deleted.');
+    }
+
+    public function createPolicyVersion(Request $request, string $policyId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'version_number' => ['required', 'integer', 'min:1'],
+            'apply_mode' => ['nullable', 'in:json,command'],
+            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
+            'rule_json' => ['nullable', 'json'],
+            'apply_command' => ['nullable', 'string', 'max:15000'],
+            'apply_run_as' => ['nullable', 'in:default,elevated,system'],
+            'apply_timeout_seconds' => ['nullable', 'integer', 'min:30', 'max:3600'],
+            'apply_uwf_ensure' => ['nullable', 'in:present,absent'],
+            'apply_uwf_enable_feature' => ['nullable', 'boolean'],
+            'apply_uwf_enable_filter' => ['nullable', 'boolean'],
+            'apply_uwf_protect_volume' => ['nullable', 'boolean'],
+            'apply_uwf_volume' => ['nullable', 'string', 'max:16'],
+            'apply_uwf_reboot_now' => ['nullable', 'boolean'],
+            'apply_uwf_reboot_if_pending' => ['nullable', 'boolean'],
+            'apply_uwf_max_reboot_attempts' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'apply_uwf_reboot_cooldown_minutes' => ['nullable', 'integer', 'min:1', 'max:240'],
+            'apply_uwf_reboot_command' => ['nullable', 'string', 'max:500'],
+            'apply_uwf_file_exclusions' => ['nullable', 'string', 'max:4000'],
+            'apply_uwf_registry_exclusions' => ['nullable', 'string', 'max:4000'],
+            'apply_uwf_fail_on_unsupported_edition' => ['nullable', 'boolean'],
+            'apply_uwf_overlay_type' => ['nullable', 'in:ram,disk'],
+            'apply_uwf_overlay_max_size_mb' => ['nullable', 'integer', 'min:128', 'max:1048576'],
+            'apply_uwf_overlay_warning_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
+            'apply_uwf_overlay_critical_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
+            'remove_mode' => ['nullable', 'in:auto,json,command'],
+            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
+            'remove_rule_json' => ['nullable', 'json'],
+            'remove_command' => ['nullable', 'string', 'max:15000'],
+            'target_type' => ['nullable', 'in:device,group'],
+            'target_id' => ['nullable', 'uuid'],
+            'assign_now' => ['nullable', 'boolean'],
+        ]);
+
+        $policy = Policy::query()->findOrFail($policyId);
+        if (PolicyVersion::query()->where('policy_id', $policyId)->where('version_number', (int) $data['version_number'])->exists()) {
+            return back()->withErrors([
+                'policy_version' => 'Version number already exists for this policy. Use a new version number.',
+            ])->withInput();
+        }
+
+        $assignNow = (bool) ($data['assign_now'] ?? false);
+        if ($assignNow && (empty($data['target_type']) || empty($data['target_id']))) {
+            return back()->withErrors([
+                'policy_assign' => 'Choose target type and target when "assign now" is enabled.',
+            ])->withInput();
+        }
+
+        [$ruleType, $ruleConfig, $resolveError] = $this->resolveApplyRuleFromRequestData($data);
+        if ($resolveError !== null) {
+            return back()->withErrors(['policy_version' => $resolveError])->withInput();
+        }
+
+        $ruleValidationError = app(PolicyRuleValidator::class)->validateRuleConfig($ruleType, $ruleConfig);
+        if ($ruleValidationError !== null) {
+            return back()->withErrors(['policy_version' => $ruleValidationError])->withInput();
+        }
+
+        [$removeRules, $removeError] = $this->resolveRemoveRulesFromRequestData($data, $ruleType, $ruleConfig);
+        if ($removeError !== null) {
+            return back()->withErrors(['policy_version' => $removeError])->withInput();
+        }
+
+        $policyVersion = PolicyVersion::query()->create([
+            'id' => (string) Str::uuid(),
+            'policy_id' => $policyId,
+            'version_number' => $data['version_number'],
+            'status' => 'active',
+            'created_by' => $request->user()?->id,
+            'published_at' => now(),
+        ]);
+
+        PolicyRule::query()->create([
+            'id' => (string) Str::uuid(),
+            'policy_version_id' => $policyVersion->id,
+            'order_index' => 0,
+            'rule_type' => $ruleType,
+            'rule_config' => $ruleConfig,
+            'enforce' => true,
+        ]);
+        app(PolicyRemovalRuleBuilder::class)->upsertPolicyRemovalProfile($policyVersion->id, $ruleType, $ruleConfig, $request->user()?->id, $removeRules);
+
+        if ($assignNow) {
+            app(PolicyDispatchService::class)->createPolicyAssignment($policyVersion->id, (string) $data['target_type'], (string) $data['target_id']);
+            app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, (string) $data['target_type'], (string) $data['target_id'], $request->user()?->id);
+        }
+
+        $auditLogger->log('policy.version.create.web', 'policy_version', $policyVersion->id, null, [
+            ...$policyVersion->toArray(),
+            'policy_name' => $policy->name,
+            'assigned_on_create' => $assignNow,
+        ], $request->user()?->id);
+
+        return back()->with('status', $assignNow ? 'Policy version published, assigned, and queued.' : 'Policy version published.');
+    }
+
+    public function updatePolicyVersion(Request $request, string $policyId, string $versionId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'version_number' => ['required', 'integer', 'min:1'],
+            'status' => ['required', 'in:draft,active,retired'],
+            'apply_mode' => ['nullable', 'in:json,command'],
+            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
+            'rule_json' => ['nullable', 'json'],
+            'apply_command' => ['nullable', 'string', 'max:15000'],
+            'apply_run_as' => ['nullable', 'in:default,elevated,system'],
+            'apply_timeout_seconds' => ['nullable', 'integer', 'min:30', 'max:3600'],
+            'apply_uwf_ensure' => ['nullable', 'in:present,absent'],
+            'apply_uwf_enable_feature' => ['nullable', 'boolean'],
+            'apply_uwf_enable_filter' => ['nullable', 'boolean'],
+            'apply_uwf_protect_volume' => ['nullable', 'boolean'],
+            'apply_uwf_volume' => ['nullable', 'string', 'max:16'],
+            'apply_uwf_reboot_now' => ['nullable', 'boolean'],
+            'apply_uwf_reboot_if_pending' => ['nullable', 'boolean'],
+            'apply_uwf_max_reboot_attempts' => ['nullable', 'integer', 'min:1', 'max:10'],
+            'apply_uwf_reboot_cooldown_minutes' => ['nullable', 'integer', 'min:1', 'max:240'],
+            'apply_uwf_reboot_command' => ['nullable', 'string', 'max:500'],
+            'apply_uwf_file_exclusions' => ['nullable', 'string', 'max:4000'],
+            'apply_uwf_registry_exclusions' => ['nullable', 'string', 'max:4000'],
+            'apply_uwf_fail_on_unsupported_edition' => ['nullable', 'boolean'],
+            'apply_uwf_overlay_type' => ['nullable', 'in:ram,disk'],
+            'apply_uwf_overlay_max_size_mb' => ['nullable', 'integer', 'min:128', 'max:1048576'],
+            'apply_uwf_overlay_warning_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
+            'apply_uwf_overlay_critical_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
+            'remove_mode' => ['nullable', 'in:auto,json,command'],
+            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
+            'remove_rule_json' => ['nullable', 'json'],
+            'remove_command' => ['nullable', 'string', 'max:15000'],
+            'enforce' => ['nullable', 'boolean'],
+        ]);
+
+        $policyVersion = PolicyVersion::query()->where('id', $versionId)->where('policy_id', $policyId)->firstOrFail();
+        $exists = PolicyVersion::query()
+            ->where('policy_id', $policyId)
+            ->where('version_number', (int) $data['version_number'])
+            ->where('id', '!=', $policyVersion->id)
+            ->exists();
+        if ($exists) {
+            return back()->withErrors([
+                'policy_version_update' => 'Another version already uses this version number.',
+            ])->withInput();
+        }
+
+        $before = $policyVersion->toArray();
+        $policyVersion->update([
+            'version_number' => (int) $data['version_number'],
+            'status' => $data['status'],
+            'published_at' => $data['status'] === 'active' ? ($policyVersion->published_at ?? now()) : $policyVersion->published_at,
+        ]);
+
+        [$ruleType, $ruleConfig, $resolveError] = $this->resolveApplyRuleFromRequestData($data);
+        if ($resolveError !== null) {
+            return back()->withErrors(['policy_version_update' => $resolveError])->withInput();
+        }
+
+        $ruleValidationError = app(PolicyRuleValidator::class)->validateRuleConfig($ruleType, $ruleConfig);
+        if ($ruleValidationError !== null) {
+            return back()->withErrors(['policy_version_update' => $ruleValidationError])->withInput();
+        }
+        [$removeRules, $removeError] = $this->resolveRemoveRulesFromRequestData($data, $ruleType, $ruleConfig);
+        if ($removeError !== null) {
+            return back()->withErrors(['policy_version_update' => $removeError])->withInput();
+        }
+
+        $rule = PolicyRule::query()->where('policy_version_id', $policyVersion->id)->orderBy('order_index')->first();
+        if (! $rule) {
+            $rule = PolicyRule::query()->create([
+                'id' => (string) Str::uuid(),
+                'policy_version_id' => $policyVersion->id,
+                'order_index' => 0,
+                'rule_type' => $ruleType,
+                'rule_config' => $ruleConfig,
+                'enforce' => (bool) ($data['enforce'] ?? true),
+            ]);
+        } else {
+            $rule->update([
+                'rule_type' => $ruleType,
+                'rule_config' => $ruleConfig,
+                'enforce' => (bool) ($data['enforce'] ?? true),
+            ]);
+        }
+        app(PolicyRemovalRuleBuilder::class)->upsertPolicyRemovalProfile($policyVersion->id, $ruleType, $ruleConfig, $request->user()?->id, $removeRules);
+
+        $auditLogger->log('policy.version.update.web', 'policy_version', $policyVersion->id, $before, [
+            ...$policyVersion->toArray(),
+            'rule_type' => $rule->rule_type,
+            'enforce' => (bool) $rule->enforce,
+        ], $request->user()?->id);
+
+        return back()->with('status', 'Policy version updated.');
+    }
+
+    public function deletePolicyVersion(Request $request, string $policyId, string $versionId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $policyVersion = PolicyVersion::query()->where('id', $versionId)->where('policy_id', $policyId)->firstOrFail();
+        $before = $policyVersion->toArray();
+        $assignments = \DB::table('policy_assignments')->where('policy_version_id', $policyVersion->id)->get();
+
+        \DB::table('policy_assignments')->where('policy_version_id', $policyVersion->id)->delete();
+        PolicyRule::query()->where('policy_version_id', $policyVersion->id)->delete();
+        $policyVersion->delete();
+        app(PolicyRemovalRuleBuilder::class)->deletePolicyRemovalProfile($policyVersion->id, $request->user()?->id);
+
+        $queued = 0;
+        foreach ($assignments as $assignment) {
+            $queued += app(PolicyDispatchService::class)->queuePolicyReconcileForTarget((string) $assignment->target_type, (string) $assignment->target_id, $request->user()?->id);
+        }
+
+        $auditLogger->log('policy.version.delete.web', 'policy_version', $versionId, $before, [
+            'queued_policy_reconcile_jobs' => $queued,
+        ], $request->user()?->id);
+
+        return back()->with('status', "Policy version deleted. Queued {$queued} reconcile job(s).");
+    }
+
+    public function assignPolicyVersion(Request $request, string $policyId, string $versionId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'target_type' => ['required', 'in:device,group'],
+            'target_id' => ['required', 'uuid'],
+            'queue_job' => ['nullable', 'boolean'],
+        ]);
+
+        $policyVersion = PolicyVersion::query()->where('id', $versionId)->where('policy_id', $policyId)->firstOrFail();
+        $created = app(PolicyDispatchService::class)->createPolicyAssignment($policyVersion->id, $data['target_type'], $data['target_id']);
+        $queueJob = (bool) ($data['queue_job'] ?? true);
+        if ($queueJob) {
+            app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, $data['target_type'], $data['target_id'], $request->user()?->id);
+        }
+
+        $auditLogger->log('policy.assignment.create.web', 'policy_assignment', $policyVersion->id, null, [
+            'policy_version_id' => $policyVersion->id,
+            'target_type' => $data['target_type'],
+            'target_id' => $data['target_id'],
+            'created_assignment' => $created,
+            'queued_job' => $queueJob,
+        ], $request->user()?->id);
+
+        return back()->with('status', $created ? 'Policy version assigned.' : 'Assignment already exists.');
+    }
+
+    public function deletePolicyAssignment(Request $request, string $policyId, string $versionId, string $assignmentId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $policyVersion = PolicyVersion::query()->where('id', $versionId)->where('policy_id', $policyId)->firstOrFail();
+        $assignment = \DB::table('policy_assignments')
+            ->where('id', $assignmentId)
+            ->where('policy_version_id', $policyVersion->id)
+            ->first();
+        if (! $assignment) {
+            return back()->withErrors(['policy_assignment_delete' => 'Assignment not found.']);
+        }
+
+        \DB::table('policy_assignments')->where('id', $assignmentId)->delete();
+        $cleanupQueued = 0;
+        if ((string) $assignment->target_type === 'device') {
+            $cleanupQueued = app(PolicyRemovalRuleBuilder::class)->queuePolicyRemovalProfileForDevice((string) $assignment->target_id, $policyVersion->id, $request->user()?->id);
+        } elseif ((string) $assignment->target_type === 'group') {
+            $deviceIds = \DB::table('device_group_memberships')
+                ->where('device_group_id', (string) $assignment->target_id)
+                ->pluck('device_id')
+                ->filter()
+                ->unique()
+                ->values();
+
+            foreach ($deviceIds as $deviceId) {
+                $cleanupQueued += app(PolicyRemovalRuleBuilder::class)->queuePolicyRemovalProfileForDevice((string) $deviceId, $policyVersion->id, $request->user()?->id);
+            }
+        }
+        $queued = app(PolicyDispatchService::class)->queuePolicyReconcileForTarget((string) $assignment->target_type, (string) $assignment->target_id, $request->user()?->id);
+
+        $auditLogger->log('policy.assignment.delete.web', 'policy_assignment', $assignmentId, (array) $assignment, [
+            'queued_policy_remove_jobs' => $cleanupQueued,
+            'queued_policy_reconcile_jobs' => $queued,
+        ], $request->user()?->id);
+
+        $status = "Policy assignment removed. Queued {$queued} reconcile job(s).";
+        if ($cleanupQueued > 0) {
+            $status .= " Queued {$cleanupQueued} remove policy job(s).";
+        }
+
+        return back()->with('status', $status);
+    }
+
+    private function resolveApplyRuleFromRequestData(array $data): array
+    {
+        $applyMode = strtolower(trim((string) ($data['apply_mode'] ?? 'json')));
+        if ($applyMode === 'command') {
+            $command = trim((string) ($data['apply_command'] ?? ''));
+            if ($command === '') {
+                return ['', [], 'Apply command is required when apply mode is command.'];
+            }
+
+            $runAs = strtolower(trim((string) ($data['apply_run_as'] ?? 'default')));
+            if (! in_array($runAs, ['default', 'elevated', 'system'], true)) {
+                $runAs = 'default';
+            }
+
+            $timeoutSeconds = isset($data['apply_timeout_seconds']) ? (int) $data['apply_timeout_seconds'] : 300;
+            $timeoutSeconds = max(30, min(3600, $timeoutSeconds));
+
+            return ['command', [
+                'command' => $command,
+                'run_as' => $runAs,
+                'timeout_seconds' => $timeoutSeconds,
+            ], null];
+        }
+
+        $ruleType = strtolower(trim((string) ($data['rule_type'] ?? '')));
+        if ($ruleType === '') {
+            return ['', [], 'Rule type is required in JSON mode.'];
+        }
+
+        if ($ruleType === 'uwf') {
+            $uwfRuleConfig = $this->buildUwfRuleConfigFromRequestData($data);
+            if ($uwfRuleConfig !== null) {
+                return ['uwf', $uwfRuleConfig, null];
+            }
+        }
+
+        $ruleJson = (string) ($data['rule_json'] ?? '');
+        if (trim($ruleJson) === '') {
+            return ['', [], 'Rule JSON is required in JSON mode.'];
+        }
+
+        try {
+            $ruleConfig = json_decode($ruleJson, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return ['', [], 'Rule JSON is invalid.'];
+        }
+
+        if (! is_array($ruleConfig)) {
+            return ['', [], 'Rule JSON must be a JSON object.'];
+        }
+
+        return [$ruleType, $ruleConfig, null];
+    }
+
+    private function buildUwfRuleConfigFromRequestData(array $data): ?array
+    {
+        $uwfKeys = [
+            'apply_uwf_ensure',
+            'apply_uwf_enable_feature',
+            'apply_uwf_enable_filter',
+            'apply_uwf_protect_volume',
+            'apply_uwf_volume',
+            'apply_uwf_reboot_now',
+            'apply_uwf_reboot_if_pending',
+            'apply_uwf_max_reboot_attempts',
+            'apply_uwf_reboot_cooldown_minutes',
+            'apply_uwf_reboot_command',
+            'apply_uwf_file_exclusions',
+            'apply_uwf_registry_exclusions',
+            'apply_uwf_fail_on_unsupported_edition',
+            'apply_uwf_overlay_type',
+            'apply_uwf_overlay_max_size_mb',
+            'apply_uwf_overlay_warning_threshold_mb',
+            'apply_uwf_overlay_critical_threshold_mb',
+        ];
+
+        $hasUwfInputs = false;
+        foreach ($uwfKeys as $key) {
+            if (array_key_exists($key, $data)) {
+                $hasUwfInputs = true;
+                break;
+            }
+        }
+        if (! $hasUwfInputs) {
+            return null;
+        }
+
+        $config = [
+            'ensure' => strtolower(trim((string) ($data['apply_uwf_ensure'] ?? 'present'))) === 'absent' ? 'absent' : 'present',
+            'enable_feature' => (bool) ($data['apply_uwf_enable_feature'] ?? true),
+            'enable_filter' => (bool) ($data['apply_uwf_enable_filter'] ?? true),
+            'protect_volume' => (bool) ($data['apply_uwf_protect_volume'] ?? true),
+            'volume' => trim((string) ($data['apply_uwf_volume'] ?? 'C:')),
+            'reboot_now' => (bool) ($data['apply_uwf_reboot_now'] ?? false),
+            'reboot_if_pending' => (bool) ($data['apply_uwf_reboot_if_pending'] ?? true),
+            'max_reboot_attempts' => isset($data['apply_uwf_max_reboot_attempts']) ? (int) $data['apply_uwf_max_reboot_attempts'] : 2,
+            'reboot_cooldown_minutes' => isset($data['apply_uwf_reboot_cooldown_minutes']) ? (int) $data['apply_uwf_reboot_cooldown_minutes'] : 30,
+        ];
+
+        if ($config['volume'] === '') {
+            $config['volume'] = 'C:';
+        }
+
+        $rebootCommand = trim((string) ($data['apply_uwf_reboot_command'] ?? ''));
+        if ($rebootCommand !== '') {
+            $config['reboot_command'] = $rebootCommand;
+        }
+
+        $fileExclusions = $this->parseMultilineListInput((string) ($data['apply_uwf_file_exclusions'] ?? ''));
+        if ($fileExclusions !== []) {
+            $config['file_exclusions'] = $fileExclusions;
+        }
+
+        $registryExclusions = $this->parseMultilineListInput((string) ($data['apply_uwf_registry_exclusions'] ?? ''));
+        if ($registryExclusions !== []) {
+            $config['registry_exclusions'] = $registryExclusions;
+        }
+
+        if ((bool) ($data['apply_uwf_fail_on_unsupported_edition'] ?? false)) {
+            $config['fail_on_unsupported_edition'] = true;
+        }
+
+        $overlayType = strtolower(trim((string) ($data['apply_uwf_overlay_type'] ?? '')));
+        if (in_array($overlayType, ['ram', 'disk'], true)) {
+            $config['overlay_type'] = $overlayType;
+        }
+
+        if (isset($data['apply_uwf_overlay_max_size_mb']) && (string) $data['apply_uwf_overlay_max_size_mb'] !== '') {
+            $config['overlay_max_size_mb'] = max(128, min(1048576, (int) $data['apply_uwf_overlay_max_size_mb']));
+        }
+
+        if (isset($data['apply_uwf_overlay_warning_threshold_mb']) && (string) $data['apply_uwf_overlay_warning_threshold_mb'] !== '') {
+            $config['overlay_warning_threshold_mb'] = max(64, min(1048576, (int) $data['apply_uwf_overlay_warning_threshold_mb']));
+        }
+
+        if (isset($data['apply_uwf_overlay_critical_threshold_mb']) && (string) $data['apply_uwf_overlay_critical_threshold_mb'] !== '') {
+            $config['overlay_critical_threshold_mb'] = max(64, min(1048576, (int) $data['apply_uwf_overlay_critical_threshold_mb']));
+        }
+
+        return $config;
+    }
+
+    private function parseMultilineListInput(string $raw): array
+    {
+        $parts = preg_split('/[\r\n,;]+/', $raw) ?: [];
+        $values = collect($parts)
+            ->map(fn ($item) => trim((string) $item))
+            ->filter(fn ($item) => $item !== '')
+            ->values()
+            ->all();
+
+        return array_values(array_unique($values));
+    }
+
+    private function resolveRemoveRulesFromRequestData(array $data, string $applyRuleType, array $applyRuleConfig): array
+    {
+        $removeMode = strtolower(trim((string) ($data['remove_mode'] ?? 'auto')));
+        if ($removeMode === 'auto') {
+            return [app(PolicyRemovalRuleBuilder::class)->buildRemovalRulesForPolicyRule($applyRuleType, $applyRuleConfig), null];
+        }
+
+        if ($removeMode === 'command') {
+            $command = trim((string) ($data['remove_command'] ?? ''));
+            if ($command === '') {
+                return [[], 'Remove command is required when remove mode is command.'];
+            }
+
+            return [[
+                [
+                    'type' => 'command',
+                    'config' => ['command' => $command],
+                    'enforce' => true,
+                ],
+            ], null];
+        }
+
+        $removeRuleType = strtolower(trim((string) ($data['remove_rule_type'] ?? $applyRuleType)));
+        if ($removeRuleType === '') {
+            return [[], 'Remove rule type is required in JSON mode.'];
+        }
+
+        $removeRuleJson = (string) ($data['remove_rule_json'] ?? '');
+        if (trim($removeRuleJson) === '') {
+            return [[], 'Remove rule JSON is required in JSON mode.'];
+        }
+
+        try {
+            $removeRuleConfig = json_decode($removeRuleJson, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return [[], 'Remove rule JSON is invalid.'];
+        }
+
+        if (! is_array($removeRuleConfig)) {
+            return [[], 'Remove rule JSON must be a JSON object.'];
+        }
+
+        $removeValidationError = app(PolicyRuleValidator::class)->validateRuleConfig($removeRuleType, $removeRuleConfig);
+        if ($removeValidationError !== null) {
+            return [[], 'Remove rule invalid: '.$removeValidationError];
+        }
+
+        return [[
+            [
+                'type' => $removeRuleType,
+                'config' => $removeRuleConfig,
+                'enforce' => true,
+            ],
+        ], null];
+    }
+}

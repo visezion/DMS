@@ -255,6 +255,30 @@ class LockdownPolicyService
         return ['status' => 'applied', 'approval' => null, 'version' => $version, 'already' => false];
     }
 
+    /**
+     * Config rollback (docs/strategy/BACKUP_AND_DR.md): puts an earlier configuration back as a NEW revision. A configuration that enforces
+     * still needs a second person's approval, exactly like any other change to an enforcing policy; an audit-mode configuration applies at once.
+     *
+     * @param  array<string,mixed>  $config
+     * @return array{status:string,approval:?LockdownApproval,version:?PolicyVersion}
+     */
+    public function restoreConfig(Policy $policy, array $config, User $actor, string $actorType, string $note): array
+    {
+        $this->assertHuman($actorType, 'restore_config');
+        $current = $this->current($policy) ?? throw new LockdownException('no_policy', 'This policy has no application control rule.');
+        unset($config['approval']);
+        $config['revision'] = max(LockdownConfig::revision($current['config']), LockdownConfig::revision($config)) + 1;
+        $error = $this->validator->validate($config, false);
+        if (! $error['valid']) {
+            throw new LockdownException('invalid_config', $error['errors'][0]['message']);
+        }
+        if (LockdownConfig::mode($config) === 'enforce') {
+            return ['status' => 'approval_requested', 'approval' => $this->createApproval($policy, $current['version'], $config, 'supplemental_change', $note, null, $actor, $actorType), 'version' => null];
+        }
+
+        return ['status' => 'applied', 'approval' => null, 'version' => $this->publish($policy, $config, 'config_rollback', $note, $actor, $actorType, null)];
+    }
+
     // ------------------------------------------------------------------------------------------------
     // Enforce: request, decide
     // ------------------------------------------------------------------------------------------------

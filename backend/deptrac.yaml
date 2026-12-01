@@ -1,0 +1,111 @@
+# Module boundary rules (Deptrac, MIT licence: https://github.com/deptrac/deptrac).
+# See docs/strategy/MODULES.md for the layer map and how to run it.
+#
+#   composer require --dev deptrac/deptrac   (or the PHAR, see MODULES.md)
+#   vendor/bin/deptrac analyse --config-file=deptrac.yaml --no-progress
+#
+# The rule set describes the target direction of dependencies. Every violation that already existed on the day this file
+# was introduced is frozen in deptrac.baseline.yaml, so CI fails only on NEW violations. Fix a baselined violation and
+# the entry can be removed (regenerate with --formatter=baseline --output=deptrac.baseline.yaml).
+imports:
+  - deptrac.baseline.yaml
+
+deptrac:
+  analyser:
+    types:
+      - class
+      - use
+  paths:
+    - ./app
+  exclude_files:
+    - '#.*/Console/Kernel\.php$#'
+
+  layers:
+    # ---- Web console areas (the split of the former AdminConsoleController) ----
+    - name: WebDashboard
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Dashboard/.*' }]
+    - name: WebDevices
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Devices/.*' }]
+    - name: WebGroups
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Groups/.*' }]
+    - name: WebPackages
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Packages/.*' }]
+    - name: WebPolicies
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Policies/.*' }]
+    - name: WebJobs
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Jobs/.*' }]
+    - name: WebAgent
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Agent/.*' }]
+    - name: WebAccess
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Access/.*' }]
+    - name: WebSettings
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Settings/.*' }]
+    - name: WebSecurity
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Security/.*' }]
+    - name: WebProfile
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Profile/.*' }]
+    - name: WebSaas
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Saas/.*' }]
+    - name: WebDocs
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Docs/.*' }]
+    - name: WebNotes
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Notes/.*' }]
+    - name: WebAudit
+      collectors: [{ type: directory, value: 'app/Http/Controllers/Web/Audit/.*' }]
+
+    # ---- Other HTTP code: module controllers (Lockdown, Network, Protection, ...), API, middleware, requests ----
+    - name: HttpModules
+      collectors:
+        - type: bool
+          must:
+            - { type: directory, value: 'app/Http/.*' }
+          must_not:
+            - { type: directory, value: 'app/Http/Controllers/Web/(Dashboard|Devices|Groups|Packages|Policies|Jobs|Agent|Access|Settings|Security|Profile|Saas|Docs|Notes|Audit)/.*' }
+
+    # ---- Domain services, support code and data ----
+    - name: Services
+      collectors: [{ type: directory, value: 'app/Services/.*' }]
+    - name: Support
+      collectors: [{ type: directory, value: 'app/Support/.*' }]
+    - name: Models
+      collectors: [{ type: directory, value: 'app/Models/.*' }]
+
+    # ---- Shared building blocks any layer may use: jobs, events, exceptions, rules, casts ----
+    - name: Shared
+      collectors: [{ type: directory, value: 'app/(Jobs|Events|Exceptions|Rules|Casts)/.*' }]
+
+    # ---- Framework glue (console commands, providers, listeners, observers, ...): allowed to see everything ----
+    - name: Glue
+      collectors:
+        - type: bool
+          must:
+            - { type: directory, value: 'app/(Console|Providers|Listeners|Observers|Policies|Notifications|Mail|View)/.*' }
+
+  ruleset:
+    # An area controller talks to services, models and support code. It never calls another area's controller.
+    WebDashboard: &area [Services, Support, Models, HttpModules, Shared]
+    WebDevices: *area
+    WebGroups: *area
+    WebPackages: *area
+    WebPolicies: *area
+    WebJobs: *area
+    WebAgent: *area
+    WebAccess: *area
+    WebSettings: *area
+    WebSecurity: *area
+    WebProfile: *area
+    WebSaas: *area
+    WebDocs: *area
+    WebNotes: *area
+    WebAudit: *area
+
+    # Module controllers, middleware and requests sit on services/models too, but not on the console area controllers.
+    HttpModules: [Services, Support, Models, Shared]
+
+    # Services never reach up into HTTP code.
+    Services: [Support, Models, Shared]
+    Support: [Models, Shared]
+    Models: [Support, Shared]
+    Shared: [Services, Support, Models]
+
+    Glue: [Services, Support, Models, HttpModules, Shared, WebDashboard, WebDevices, WebGroups, WebPackages, WebPolicies, WebJobs, WebAgent, WebAccess, WebSettings, WebSecurity, WebProfile, WebSaas, WebDocs, WebNotes, WebAudit]

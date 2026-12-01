@@ -56,12 +56,12 @@ final class AdminNavigation
                     self::item('packages', 'Software packages', 'admin.packages', ['admin.packages*'], 'package', ['perm' => [['packages.read', 'packages.write']]]),
                     self::item('policies', 'Policies', 'admin.policies', ['admin.policies*'], 'scroll-text', ['perm' => [['policies.read', 'policies.write']], 'children' => [
                         self::child('Policies', 'admin.policies', ['admin.policies*']),
-                        self::child('Policy catalog', 'admin.catalog', ['admin.catalog*']),
-                        self::child('Policy categories', 'admin.policy-categories', ['admin.policy-categories*']),
+                        self::child('Policy catalog', 'admin.catalog', ['admin.catalog*'], ['only' => 'super']),
+                        self::child('Policy categories', 'admin.policy-categories', ['admin.policy-categories*'], ['only' => 'super']),
                     ]]),
                     self::item('patch', 'Updates', 'admin.patch.index', ['admin.patch*'], 'refresh-cw', ['perm' => [['patch.view']], 'data' => 'data-patch-nav']),
-                    self::item('jobs', 'Jobs', 'admin.jobs', ['admin.jobs*'], 'list-checks', ['perm' => [['jobs.read', 'jobs.write']]]),
-                    self::item('agent', 'Agent delivery', 'admin.agent', ['admin.agent*'], 'download'),
+                    self::item('jobs', 'Jobs', 'admin.jobs', ['admin.jobs*'], 'list-checks', ['perm' => [['jobs.read']]]),
+                    self::item('agent', 'Agent delivery', 'admin.agent', ['admin.agent*'], 'download', ['perm' => [['jobs.write']]]),
                 ],
             ],
             [
@@ -115,10 +115,14 @@ final class AdminNavigation
             ],
             [
                 'key' => 'settings', 'label' => 'Settings', 'icon' => 'settings', 'only' => 'super', 'items' => [
+                    // The hub lists every settings screen of every module, filtered to what the user may open (SettingsCatalog).
+                    self::item('settings-all', 'All settings', 'admin.settings.all', ['admin.settings.all'], 'layout-grid'),
                     self::item('settings', 'General', 'admin.settings', ['admin.settings'], 'sliders-horizontal'),
                     self::item('organization', 'Organization', 'admin.settings.organization', ['admin.settings.organization*'], 'building-2'),
                     self::item('branding', 'Branding', 'admin.settings.branding', ['admin.settings.branding*'], 'palette'),
                     self::item('integrations', 'Integrations', 'admin.integrations.index', ['admin.integrations*'], 'plug'),
+                    self::item('backups', 'Backups and recovery', 'admin.backups.index', ['admin.backups*'], 'hard-drive', ['perm' => [['backup.view', 'backup.manage']], 'data' => 'data-backups-nav']),
+                    self::item('config-history', 'Configuration history', 'admin.config-history.index', ['admin.config-history*'], 'history', ['perm' => [['config.history.view', 'config.history.rollback']]]),
                     // The page itself requires platform.admin (it manages the internal CA), so the link is only shown to platform admins.
                     self::item('certificates', 'Certificates and trust', 'admin.settings.certificates.index', ['admin.settings.certificates*'], 'file-badge', ['perm' => [['platform.admin']]]),
                     self::item('users', 'Users', 'admin.access.users', ['admin.access', 'admin.access.users*'], 'users'),
@@ -244,10 +248,14 @@ final class AdminNavigation
      */
     private static function item(string $key, string $label, string $route, array $patterns, string $icon, array $extra = []): array
     {
-        return array_merge([
+        $item = array_merge([
             'key' => $key, 'label' => $label, 'route' => $route, 'fragment' => null, 'patterns' => $patterns,
-            'icon' => $icon, 'icon_raw' => null, 'children' => [], 'badge' => null, 'data' => null,
+            'icon' => $icon, 'icon_raw' => null, 'children' => [], 'badge' => null, 'data' => null, 'more' => false,
         ], $extra);
+        // Legacy pages stay reachable but are listed after the primary ones, collapsed under "More" (admin-nav partial).
+        $item['more'] = $item['more'] || $item['badge'] === 'Legacy';
+
+        return $item;
     }
 
     /**

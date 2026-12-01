@@ -707,7 +707,7 @@ class PolicyAndSoftwareLifecycleTest extends TestCase
             ],
         ]);
 
-        $controller = app(\App\Http\Controllers\Web\AdminConsoleController::class);
+        $controller = app(\App\Services\Assets\SoftwareInventorySummaryService::class);
         $method = new \ReflectionMethod($controller, 'collectSoftwareInventorySummary');
         $method->setAccessible(true);
 
@@ -727,7 +727,7 @@ class PolicyAndSoftwareLifecycleTest extends TestCase
 
     public function test_policy_catalog_includes_recurring_power_schedule_preset(): void
     {
-        $controller = app(\App\Http\Controllers\Web\AdminConsoleController::class);
+        $controller = app(\App\Services\Policies\PolicyCatalogService::class);
         $method = new \ReflectionMethod($controller, 'policyCatalog');
         $method->setAccessible(true);
 
@@ -1075,7 +1075,7 @@ class PolicyAndSoftwareLifecycleTest extends TestCase
             'finished_at' => now()->subMinute(),
         ]);
 
-        $controller = app(\App\Http\Controllers\Web\AdminConsoleController::class);
+        $controller = app(\App\Services\Packages\PackageUninstallService::class);
         $method = new \ReflectionMethod($controller, 'installedDeviceIdsForPackageVersion');
         $method->setAccessible(true);
 

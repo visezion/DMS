@@ -66,6 +66,10 @@ class JobAdminController extends Controller
         if (\App\Services\Identity\IdentityJobs::isIdentityJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('identity_job_type_reserved', 'Local administrator jobs are created from the Directory pages by a person.', 403);
         }
+        // Endpoint file backup jobs carry sealed repository credentials and are created only by the backup service (policy, permission, audit).
+        if (\App\Services\Backup\EndpointBackupService::isBackupJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('backup_job_type_reserved', 'Endpoint backup jobs are created from the Backups page by a person.', 403);
+        }
         // The consent question for remote support is created only by the remote session flow, so its answer can be trusted.
         if (\App\Services\Remote\RemoteRules::isRemoteJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('remote_job_type_reserved', 'Remote consent requests are created from the remote support flow by a person.', 403);

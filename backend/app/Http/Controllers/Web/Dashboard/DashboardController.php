@@ -1,0 +1,183 @@
+<?php
+
+namespace App\Http\Controllers\Web\Dashboard;
+
+use App\Http\Controllers\Controller;
+use App\Models\AuditLog;
+use App\Models\BehaviorAnomalyCase;
+use App\Models\ComplianceResult;
+use App\Models\Device;
+use App\Models\JobRun;
+use App\Models\KeyMaterial;
+use App\Models\PackageModel;
+use App\Models\Policy;
+use App\Support\Admin\ReadsControlPlaneSettings;
+use Illuminate\View\View;
+
+class DashboardController extends Controller
+{
+    use ReadsControlPlaneSettings;
+
+    public function dashboard(): View
+    {
+        $windowStart = now()->subDays(6)->startOfDay();
+        $onlineThreshold = now()->subMinutes(2);
+        $days = collect(range(6, 0))
+            ->map(fn (int $daysAgo) => now()->subDays($daysAgo)->toDateString())
+            ->values();
+        $retryingRuns = JobRun::query()->whereNotNull('next_retry_at')->where('status', 'pending')->count();
+        $complianceTotal = ComplianceResult::query()->count();
+        $complianceCompliant = ComplianceResult::query()->where('status', 'compliant')->count();
+        $complianceNonCompliant = ComplianceResult::query()->where('status', 'non_compliant')->count();
+        $jobFinalCount = JobRun::query()->whereIn('status', ['success', 'failed'])->count();
+        $jobSuccessCount = JobRun::query()->where('status', 'success')->count();
+        $devicesTotal = Device::query()->count();
+        $devicesPending = Device::query()->where('status', 'pending')->count();
+        $devicesOnline = Device::query()
+            ->whereNotIn('status', ['pending', 'quarantined'])
+            ->whereNotNull('last_seen_at')
+            ->where('last_seen_at', '>', $onlineThreshold)
+            ->count();
+        $devicesEnrolled = Device::query()->where('status', '!=', 'pending')->count();
+        $devicesOffline = max(0, $devicesTotal - $devicesOnline - $devicesPending);
+        $jobsPending = JobRun::query()->whereIn('status', ['pending', 'acked', 'running'])->count();
+        $jobsFailed = JobRun::query()->where('status', 'failed')->count();
+        $jobsSuccess = JobRun::query()->where('status', 'success')->count();
+        $replayRejects = JobRun::query()
+            ->where('status', 'failed')
+            ->where('result_payload', 'like', '%replay_detected%')
+            ->count();
+        $lastKeyRotation = KeyMaterial::query()
+            ->where('purpose', 'command_signing')
+            ->latest('created_at')
+            ->value('created_at');
+        $jobTrendRows = JobRun::query()
+            ->selectRaw('date(updated_at) as day, status, count(*) as total')
+            ->where('updated_at', '>=', $windowStart)
+            ->whereIn('status', ['success', 'failed', 'pending', 'acked', 'running'])
+            ->groupBy('day', 'status')
+            ->get()
+            ->groupBy('day');
+        $deviceTrendRows = Device::query()
+            ->selectRaw('date(created_at) as day, count(*) as total')
+            ->where('created_at', '>=', $windowStart)
+            ->groupBy('day')
+            ->pluck('total', 'day');
+        $auditTrendRows = AuditLog::query()
+            ->selectRaw('date(created_at) as day, count(*) as total')
+            ->where('created_at', '>=', $windowStart)
+            ->groupBy('day')
+            ->pluck('total', 'day');
+        $anomalyTrendRows = BehaviorAnomalyCase::query()
+            ->selectRaw('date(detected_at) as day, count(*) as total')
+            ->whereNotNull('detected_at')
+            ->where('detected_at', '>=', $windowStart)
+            ->groupBy('day')
+            ->pluck('total', 'day');
+        $jobTrend = $days->map(function (string $day) use ($jobTrendRows) {
+            $rows = collect($jobTrendRows->get($day, collect()));
+
+            return [
+                'day' => $day,
+                'label' => \Carbon\Carbon::parse($day)->format('M d'),
+                'success' => (int) (($rows->firstWhere('status', 'success')->total ?? 0)),
+                'failed' => (int) (($rows->firstWhere('status', 'failed')->total ?? 0)),
+                'active' => (int) $rows
+                    ->filter(fn ($row) => in_array((string) $row->status, ['pending', 'acked', 'running'], true))
+                    ->sum('total'),
+            ];
+        })->values();
+        $enrollmentTrend = $days->map(fn (string $day) => [
+            'day' => $day,
+            'label' => \Carbon\Carbon::parse($day)->format('M d'),
+            'total' => (int) ($deviceTrendRows[$day] ?? 0),
+        ])->values();
+        $auditTrend = $days->map(fn (string $day) => [
+            'day' => $day,
+            'label' => \Carbon\Carbon::parse($day)->format('M d'),
+            'total' => (int) ($auditTrendRows[$day] ?? 0),
+        ])->values();
+        $anomalyTrend = $days->map(fn (string $day) => [
+            'day' => $day,
+            'label' => \Carbon\Carbon::parse($day)->format('M d'),
+            'total' => (int) ($anomalyTrendRows[$day] ?? 0),
+        ])->values();
+
+        return view('admin.dashboard', [
+            'deviceAuthWarning' => $this->deviceAuthWarning(),
+            'metrics' => [
+                'devices_total' => $devicesTotal,
+                'devices_online' => $devicesOnline,
+                'devices_offline' => $devicesOffline,
+                'devices_pending' => $devicesPending,
+                'devices_enrolled' => $devicesEnrolled,
+                'jobs_pending' => $jobsPending,
+                'jobs_failed' => $jobsFailed,
+                'jobs_success' => $jobsSuccess,
+                'packages_total' => PackageModel::query()->count(),
+                'policies_total' => Policy::query()->count(),
+                'compliance_non_compliant' => $complianceNonCompliant,
+                'audit_events' => AuditLog::query()->count(),
+                'retrying_runs' => $retryingRuns,
+                'compliance_rate' => $complianceTotal > 0 ? round(($complianceCompliant / $complianceTotal) * 100, 1) : null,
+                'job_success_rate' => $jobFinalCount > 0 ? round(($jobSuccessCount / $jobFinalCount) * 100, 1) : null,
+                'replay_rejects' => $replayRejects,
+                'last_key_rotation' => $lastKeyRotation,
+            ],
+            'recent_jobs' => JobRun::query()->latest('updated_at')->limit(8)->get(),
+            'recent_devices' => Device::query()->latest('updated_at')->limit(8)->get(),
+            'recent_anomaly_cases' => BehaviorAnomalyCase::query()
+                ->with('device:id,hostname')
+                ->latest('detected_at')
+                ->limit(8)
+                ->get(),
+            'charts' => [
+                'job_trend' => $jobTrend,
+                'enrollment_trend' => $enrollmentTrend,
+                'audit_trend' => $auditTrend,
+                'anomaly_trend' => $anomalyTrend,
+                'device_status' => [
+                    'online' => $devicesOnline,
+                    'offline' => $devicesOffline,
+                    'pending' => $devicesPending,
+                ],
+                'job_status' => [
+                    'success' => $jobsSuccess,
+                    'failed' => $jobsFailed,
+                    'active' => $jobsPending,
+                ],
+                'compliance_status' => [
+                    'compliant' => $complianceCompliant,
+                    'non_compliant' => $complianceNonCompliant,
+                    'unknown' => max(0, $complianceTotal - $complianceCompliant - $complianceNonCompliant),
+                ],
+            ],
+            'ops' => [
+                'kill_switch' => $this->settingBool('jobs.kill_switch', false),
+                'max_retries' => $this->settingInt('jobs.max_retries', 3),
+                'base_backoff_seconds' => $this->settingInt('jobs.base_backoff_seconds', 30),
+                'allowed_script_hashes' => $this->settingArray('scripts.allowed_sha256', []),
+                'auto_allow_run_command_hashes' => $this->settingBool('scripts.auto_allow_run_command_hashes', false),
+                'delete_cleanup_before_uninstall' => $this->settingBool('devices.delete_cleanup_before_uninstall', false),
+                'package_download_url_mode' => $this->settingString('packages.download_url_mode', 'signed'),
+            ],
+            'endpointIntelligenceEnabled' => $this->settingBool('endpoint_intelligence.enabled', true),
+        ]);
+    }
+
+    /**
+     * Dashboard warning while unsigned devices are tolerated (compat mode) or exist at all.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function deviceAuthWarning(): ?array
+    {
+        try {
+            $summary = app(\App\Domain\Common\DeviceAuthStatus::class)->summary(10);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $summary['unsigned_count'] > 0 || $summary['legacy_allowed'] ? $summary : null;
+    }
+}

@@ -449,9 +449,14 @@
     $agentBackendRunning = (bool) ($runtimeStatus['agentBackendRunning'] ?? false);
     $agentBackendError = is_string($runtimeStatus['agentBackendError'] ?? null) ? $runtimeStatus['agentBackendError'] : null;
     $showRuntimePopup = (bool) ($runtimeStatus['showRuntimePopup'] ?? false);
-    $navFlags = ['super' => $topbarIsSuperAdmin, 'saas' => $topbarCanManageSaasTenants, 'intel' => $navShowEndpointIntelligence];
-    $navGroups = \App\Support\Navigation\AdminNavigation::visible($topbarCan, $navFlags);
+    // Navigation, breadcrumb trail and quick search all answer "may this user open it?" the same way (NavContext), which also
+    // checks the target route's own permission middleware, so no link ends in a 403.
+    $navContext = \App\Support\Navigation\NavContext::forRequest();
+    $navFlags = $navContext->flags();
+    $navGroups = \App\Support\Navigation\AdminNavigation::visible($navContext->canClosure(), $navFlags);
     $navCurrent = \App\Support\Navigation\AdminNavigation::current($navGroups);
+    $breadcrumbs = \App\Support\Navigation\Breadcrumbs::trail($navGroups, request()->route()?->getName(), $heading ?? $title ?? null, route('admin.dashboard'));
+    $paletteEntries = \App\Support\Navigation\CommandPalette::entries($navContext);
 @endphp
 <head>
     <meta charset="UTF-8" />
@@ -465,6 +470,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     {{-- No external fonts or icons: system font stack, inline Lucide icons. Tokens and components are inlined below. --}}
     @include('partials.design-system')
+    @include('partials.navigation-extras')
 </head>
 <body
     class="min-h-screen text-ink admin-layout-shell"
@@ -515,14 +521,34 @@
                 >
                     <x-icon name="menu" :size="20" />
                 </button>
-                <p class="ds-crumb">
-                    @if($navCurrent['group'])
-                        <span>{{ $navCurrent['group'] }}</span> <span aria-hidden="true">/</span>
-                    @endif
-                    <strong>{{ $navCurrent['item'] ?? ($heading ?? $title ?? $brandName) }}</strong>
-                </p>
+                <nav class="ds-crumb" aria-label="Breadcrumb" data-breadcrumb>
+                    <ol>
+                        @foreach($breadcrumbs as $crumb)
+                            <li>
+                                @if($crumb['url'] && ! $crumb['current'])
+                                    <a href="{{ $crumb['url'] }}">{{ $crumb['label'] }}</a>
+                                @elseif($crumb['current'])
+                                    <strong aria-current="page">{{ $crumb['label'] }}</strong>
+                                @else
+                                    <span>{{ $crumb['label'] }}</span>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ol>
+                </nav>
             </div>
             <div class="ds-topbar-right">
+                <button type="button" class="ds-search-btn" data-cmdk-open aria-haspopup="dialog" aria-label="Search pages, settings and actions" title="Quick search">
+                    <x-icon name="search" :size="16" />
+                    <span>Search</span>
+                    <kbd data-cmdk-hint>Ctrl K</kbd>
+                </button>
+                <button type="button" class="ds-icon-btn ds-search-btn--icon" data-cmdk-open aria-haspopup="dialog" aria-label="Search pages, settings and actions">
+                    <x-icon name="search" :size="20" />
+                </button>
+                <a href="{{ route('admin.settings.all') }}" class="ds-icon-btn ds-hide-sm" aria-label="All settings" title="All settings" data-settings-hub-link>
+                    <x-icon name="settings" :size="20" />
+                </a>
                 @if($topbarIsSuperAdmin)
                     <a href="{{ route('admin.security-hardening') }}" class="ds-chip-btn ds-hide-sm" data-tone="{{ $topbarSecurityScore >= 85 ? 'success' : ($topbarSecurityScore >= 65 ? 'warning' : 'danger') }}" title="Open Security hardening">
                         <x-icon name="shield-check" :size="16" />
@@ -1150,5 +1176,6 @@
         });
     })();
 </script>
+    @include('partials.command-palette', ['paletteEntries' => $paletteEntries])
 </body>
 </html>

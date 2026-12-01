@@ -47,7 +47,7 @@ class AdminNavigationTest extends TestCase
     public function test_groups_are_filtered_by_permission_flags(): void
     {
         $none = AdminNavigation::visible(fn ($p) => false, [], fn (string ...$p) => false);
-        $this->assertSame(['Software and updates', 'Records and help'], $this->groupLabels($none), 'only ungated items remain');
+        $this->assertSame(['Records and help'], $this->groupLabels($none), 'only ungated items remain');
 
         $devicesOnly = fn ($p) => (bool) array_intersect((array) $p, ['devices.read']);
         $labels = $this->groupLabels(AdminNavigation::visible($devicesOnly, [], fn (string ...$p) => false));

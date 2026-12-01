@@ -423,7 +423,8 @@ The agent talks to the DMS Freeze engine (Windows service `DmsFreeze`) over the 
 
 ## 6. Function Ownership Map
 - Web/UI controllers:
-  - `backend/app/Http/Controllers/Web/AdminConsoleController.php`
+  - `backend/app/Http/Controllers/Web/<Area>/*Controller.php` (Dashboard, Devices, Groups, Packages, Policies, Jobs, Agent, Access, Settings, Security, Profile, Saas, Docs, Notes, Audit; the former `AdminConsoleController` was split, see `docs/strategy/MODULES.md`)
+  - shared helpers: `backend/app/Services/{Policies,Packages,Agent,Devices,Assets}/*`, `backend/app/Support/Admin/*`
   - `backend/app/Http/Controllers/Web/AdminAuthController.php`
 - API controllers:
   - `backend/app/Http/Controllers/Api/V1/*`

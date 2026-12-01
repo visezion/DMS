@@ -18,3 +18,4 @@
         <div class="ds-page-header__actions">{{ $slot }}</div>
     @endif
 </header>
+<x-ui.module-menu />

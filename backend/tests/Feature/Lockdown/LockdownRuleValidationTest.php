@@ -54,8 +54,8 @@ class LockdownRuleValidationTest extends TestCase
     public function test_the_policy_catalog_page_lists_the_lockdown_presets(): void
     {
         $this->actingAs($this->makeSuperAdmin());
-        $keys = collect((new \ReflectionMethod(\App\Http\Controllers\Web\AdminConsoleController::class, 'policyCatalog'))
-            ->invoke(app(\App\Http\Controllers\Web\AdminConsoleController::class)))->pluck('key');
+        $keys = collect((new \ReflectionMethod(\App\Services\Policies\PolicyCatalogService::class, 'policyCatalog'))
+            ->invoke(app(\App\Services\Policies\PolicyCatalogService::class)))->pluck('key');
         foreach ([LockdownCatalog::KEY_AUDIT, LockdownCatalog::KEY_ENFORCE, LockdownCatalog::KEY_USB_BLOCK, LockdownCatalog::KEY_USB_READONLY] as $key) {
             $this->assertTrue($keys->contains($key), $key);
         }

@@ -17,7 +17,7 @@ other open/closed choices are remembered in localStorage.
 | Overview | Overview |
 | Devices | Enroll devices (devices.write), All devices (devices.read/write), Groups (groups.*), Inventory and assets (devices.*; Asset register also assets.view) |
 | Workstation Protection | the five Protection pages (protection.view) |
-| Software and updates | Software packages, Policies (+ catalog, categories), Updates (patch.view), Jobs, Agent delivery (no gate, as before) |
+| Software and updates | Software packages, Policies (+ catalog, categories), Updates (patch.view), Jobs, Agent delivery (jobs.write, the page's own requirement) |
 | Security | Application control (app_control.view), Security hardening (super-admin) |
 | Endpoint intelligence | Fleet health ... Simulation, each with its own permission; Autonomy, Autonomous decisions/policies, Risk mappings carry an "Experimental" tag |
 | People and support | Directory, Remote support, Helpdesk |
@@ -31,6 +31,56 @@ icon-injecting script keyed on link text. All routes and URLs are unchanged.
 
 To add a page: add one `self::item(...)` line to the right group in `AdminNavigation::definition()`. The navigation test
 fails if the route does not exist or the icon is missing.
+
+## Where everything lives (Settings hub, module tabs, quick search)
+
+Three layers, all driven by PHP definitions in `app/Support/Navigation/` and all permission-filtered by one rule
+(`NavContext::allows`: the entry's own `only`/`perm` gate AND the `permission:` middleware of its target route, so nothing links to a 403):
+
+| Layer | Where | Definition |
+|---|---|---|
+| Sidebar (daily work) | left menu, groups; legacy pages collapsed under "More" in a group | `AdminNavigation` |
+| Settings hub | `/admin/settings/all` ("All settings" first in the Settings group, gear icon in the top bar, Ctrl+K) | `SettingsCatalog` |
+| Module tabs | under the page header of Settings, Automation, Devices, Software and updates, Security, Account, Records, Platform | `ModuleMenus` (drawn by `<x-ui.page-header>` through `<x-ui.module-menu>`) |
+| Quick search | Ctrl+K / Cmd+K or the search box in the top bar; JSON embedded per user | `CommandPalette` (nav pages + hub entries + key actions) |
+| Breadcrumbs | top bar, every page: Home > Group > Page | `Breadcrumbs` |
+
+`/admin/settings` stays the General settings page (URL unchanged); the hub is `/admin/settings/all`.
+Modules that already draw their own tab strip (Helpdesk, Remote support, Network, Classrooms, Updates, Application control,
+Workstation Protection, Assets, Directory, Access control) are not in `ModuleMenus`, so a page never has two strips.
+
+### Hub categories and the screens in them
+
+| Category | Screens (page, who may open it) |
+|---|---|
+| Organization and branding | General settings (super-admin: platform defaults, sign-in and MFA policy, environment and transport, enrolment, agent policy, operations controls), Organization (settings.manage), Branding (super-admin) |
+| People and access | Users, Roles and permissions (super-admin), Directory sources LDAP/OIDC (directory.view), Sign-in and MFA policy (General settings), Local admin passwords (directory.view), My profile and MFA, My security keys (every admin). API tokens: there is no screen; tokens are issued through the API login |
+| Devices and agents | Enroll devices (devices.write), Agent delivery (jobs.write), Agent policy (General settings), Branch relays (relays.view/manage), Groups (groups.read) |
+| Protection and security | Protection settings, Protection policies, Protected drives, Engine updates (protection.view), Application control policies (app_control.view), Security hardening (super-admin), Certificates and trust (platform.admin) |
+| Software and updates | Software packages (packages.read), Policies (policies.read), Policy catalog (super-admin), Update rings (patch.view) |
+| Classrooms | Rooms, Profiles, Timetable (classroom.view or manage) |
+| Network | Network settings: SNMP credentials, OUI import, sweep opt-in (network.view; changing needs network.manage), Subnets |
+| Support | Helpdesk settings: SLA, automatic tickets, self-service link (helpdesk.manage), Remote support rules and device links (remote.view; saving rules needs settings.manage) |
+| Automation and AI | Workflows (automation.view), AI helpers and provider (ai.use), Endpoint intelligence and legacy tools (automation.view) |
+| Integrations and notifications | Integrations: LDAP, OIDC, MeshCentral, Guacamole, NetBox, AI/LLM provider, mail, chat, webhooks, and notification routing (settings.manage) |
+| Backup and recovery | Backups and restore drills (backup.view/manage), Endpoint file backup (endpoint_backup.manage), Configuration history (config.history.view) |
+| System | Platform settings (General), Organisations/tenants and Platform dashboard (SaaS mode, platform admin), Audit logs (audit.read), Documentation |
+
+### Module menus (tabs)
+
+Settings: All settings, General, Organization, Branding, Integrations, Certificates and trust, Users, Roles. Automation: Workflows, Runs and
+approvals, AI helpers, Endpoint intelligence and legacy. Devices: All devices, Enroll devices, Groups, Branch relays, Inventory and assets.
+Software and updates: Packages, Policies, Policy catalog and categories, Jobs, Agent delivery, Updates. Security: Security hardening,
+Application control, Workstation protection, Certificates and trust, Audit logs. Account: Profile and MFA, Security keys. Records and help:
+Audit logs, Documentation, Getting started, Admin notes. Helpdesk (own strip): Tickets, Knowledge base, Reports, Settings.
+A tab with no page of its own to highlight is a link out to a neighbouring module.
+
+### Adding a settings screen
+
+Add one `self::e(...)` line to the right category in `SettingsCatalog::definition()` (give it the route name; permission comes from the
+route's middleware, add `perm`/`only` only when the controller checks something the middleware does not). Add a tab to `ModuleMenus` if the
+module has no strip. Pages reached from Ctrl+K appear automatically from the sidebar and the hub. `tests/Feature/Web/SettingsHubTest.php` fails
+if a route is missing, an icon is missing, or any link the hub, sidebar or palette offers a user answers 403 or 404.
 
 ## Icons
 

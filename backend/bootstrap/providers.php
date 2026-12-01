@@ -7,4 +7,5 @@ return [
     App\Providers\AssetsHelpdeskServiceProvider::class,
     App\Providers\RemoteServiceProvider::class,
     App\Providers\AutomationServiceProvider::class,
+    App\Providers\BackupServiceProvider::class,
 ];

@@ -1,0 +1,789 @@
+<?php
+
+namespace App\Services\Policies;
+
+use App\Models\DmsJob;
+use App\Models\JobRun;
+use App\Models\PolicyRule;
+use App\Support\Admin\ReadsControlPlaneSettings;
+use Illuminate\Support\Str;
+
+class PolicyRemovalRuleBuilder
+{
+    use ReadsControlPlaneSettings;
+
+    public function queuePolicyRemovalProfileForDevice(string $deviceId, string $removedPolicyVersionId, ?int $createdBy): int
+    {
+        $cleanupRules = $this->buildPolicyRemovalRulesForDevice($deviceId, $removedPolicyVersionId);
+        if ($cleanupRules === []) {
+            return 0;
+        }
+
+        $job = DmsJob::query()->create([
+            'id' => (string) Str::uuid(),
+            'job_type' => 'apply_policy',
+            'status' => 'queued',
+            'priority' => 100,
+            'payload' => [
+                'policy_version_id' => $removedPolicyVersionId,
+                'cleanup' => true,
+                'rules' => $cleanupRules,
+            ],
+            'target_type' => 'device',
+            'target_id' => $deviceId,
+            'created_by' => $createdBy,
+        ]);
+
+        JobRun::query()->create([
+            'id' => (string) Str::uuid(),
+            'job_id' => $job->id,
+            'device_id' => $deviceId,
+            'status' => 'pending',
+            'next_retry_at' => null,
+        ]);
+
+        return 1;
+    }
+
+    private function buildPolicyRemovalRulesForDevice(string $deviceId, string $removedPolicyVersionId): array
+    {
+        $configuredRemoveRules = $this->policyRemovalRulesForVersion($removedPolicyVersionId);
+        $derivedRemoveRules = $this->deriveRemovalRulesFromPolicyVersion($removedPolicyVersionId);
+        if ($configuredRemoveRules === []) {
+            $configuredRemoveRules = $derivedRemoveRules;
+        } elseif ($derivedRemoveRules !== []) {
+            $configuredRemoveRules = collect($configuredRemoveRules)
+                ->merge($derivedRemoveRules)
+                ->filter(fn ($rule) => is_array($rule))
+                ->values()
+                ->all();
+        }
+        if ($configuredRemoveRules === []) {
+            return [];
+        }
+
+        $groupIds = \DB::table('device_group_memberships')
+            ->where('device_id', $deviceId)
+            ->pluck('device_group_id')
+            ->values();
+
+        $activeVersionIds = \DB::table('policy_assignments')
+            ->where(function ($query) use ($deviceId, $groupIds) {
+                $query->where(function ($q) use ($deviceId) {
+                    $q->where('target_type', 'device')->where('target_id', $deviceId);
+                });
+                if ($groupIds->isNotEmpty()) {
+                    $query->orWhere(function ($q) use ($groupIds) {
+                        $q->where('target_type', 'group')->whereIn('target_id', $groupIds);
+                    });
+                }
+            })
+            ->pluck('policy_version_id')
+            ->filter()
+            ->unique()
+            ->values();
+
+        $activeRegistrySignatures = [];
+        $activeScheduledTaskSignatures = [];
+        $activeCommandSignatures = [];
+        $activeLocalGroupSignatures = [];
+        $activeDnsSignatures = [];
+        $activeNetworkAdapterSignatures = [];
+        $activeUwfSignatures = [];
+        $activeTimeSignatures = [];
+        $activeWindowsUpdateSignatures = [];
+        if ($activeVersionIds->isNotEmpty()) {
+            $activeRules = PolicyRule::query()
+                ->whereIn('policy_version_id', $activeVersionIds)
+                ->whereIn('rule_type', ['registry', 'scheduled_task', 'command', 'local_group', 'dns', 'network_adapter', 'time', 'uwf', 'windows_update'])
+                ->get(['rule_type', 'rule_config']);
+
+            foreach ($activeRules as $rule) {
+                $config = is_array($rule->rule_config) ? $rule->rule_config : [];
+                $ruleType = (string) $rule->rule_type;
+                if ($ruleType === 'registry') {
+                    $signature = $this->registryRuleSignature($config);
+                    if ($signature !== null) {
+                        $activeRegistrySignatures[$signature] = true;
+                    }
+                    continue;
+                }
+
+                if ($ruleType === 'scheduled_task') {
+                    $signature = $this->scheduledTaskRuleSignature($config);
+                    if ($signature !== null && ! $this->isScheduledTaskMarkedAbsent($config)) {
+                        $activeScheduledTaskSignatures[$signature] = true;
+                    }
+                    continue;
+                }
+
+                if ($ruleType === 'command') {
+                    $signature = $this->commandRuleSignature($config);
+                    if ($signature !== null) {
+                        $activeCommandSignatures[$signature] = true;
+                    }
+                    continue;
+                }
+
+                if ($ruleType === 'local_group') {
+                    $signature = $this->localGroupRuleSignature($config);
+                    if ($signature !== null && ! $this->isLocalGroupMarkedAbsent($config)) {
+                        $activeLocalGroupSignatures[$signature] = true;
+                    }
+                    continue;
+                }
+
+                if ($ruleType === 'dns') {
+                    $signature = $this->networkSelectorSignature($config);
+                    if ($signature !== null) {
+                        $activeDnsSignatures[$signature] = true;
+                    }
+                    continue;
+                }
+
+                if ($ruleType === 'network_adapter') {
+                    $signature = $this->networkSelectorSignature($config);
+                    if ($signature !== null) {
+                        $activeNetworkAdapterSignatures[$signature] = true;
+                    }
+                    continue;
+                }
+
+                if ($ruleType === 'uwf') {
+                    $signature = $this->uwfRuleSignature($config);
+                    if ($signature !== null && ! $this->isUwfMarkedAbsent($config)) {
+                        $activeUwfSignatures[$signature] = true;
+                    }
+                    continue;
+                }
+
+                if ($ruleType === 'time') {
+                    $signature = $this->timeRuleSignature($config);
+                    if ($signature !== null) {
+                        $activeTimeSignatures[$signature] = true;
+                    }
+                    continue;
+                }
+
+                if ($ruleType === 'windows_update') {
+                    $signature = $this->windowsUpdateRuleSignature($config);
+                    if ($signature !== null) {
+                        $activeWindowsUpdateSignatures[$signature] = true;
+                    }
+                }
+            }
+        }
+
+        $cleanupRules = [];
+        $queuedRegistrySignatures = [];
+        $queuedScheduledTaskSignatures = [];
+        $queuedCommandSignatures = [];
+        $queuedLocalGroupSignatures = [];
+        $queuedDnsSignatures = [];
+        $queuedNetworkAdapterSignatures = [];
+        $queuedUwfSignatures = [];
+        $queuedTimeSignatures = [];
+        $queuedWindowsUpdateSignatures = [];
+        foreach ($configuredRemoveRules as $rule) {
+            if (! is_array($rule)) {
+                continue;
+            }
+            $type = strtolower((string) ($rule['type'] ?? ''));
+            $config = is_array($rule['config'] ?? null) ? $rule['config'] : [];
+
+            if ($type === 'uwf') {
+                $signature = $this->uwfRuleSignature($config);
+                if ($signature !== null && (isset($activeUwfSignatures[$signature]) || isset($queuedUwfSignatures[$signature]))) {
+                    continue;
+                }
+                $cleanupCommandRule = $this->buildUwfRemovalCommandRule();
+                $cleanupCommandSignature = $this->commandRuleSignature((array) ($cleanupCommandRule['config'] ?? []));
+                if ($cleanupCommandSignature !== null
+                    && (isset($activeCommandSignatures[$cleanupCommandSignature]) || isset($queuedCommandSignatures[$cleanupCommandSignature]))) {
+                    continue;
+                }
+                $cleanupRules[] = $cleanupCommandRule;
+                if ($signature !== null) {
+                    $queuedUwfSignatures[$signature] = true;
+                }
+                if ($cleanupCommandSignature !== null) {
+                    $queuedCommandSignatures[$cleanupCommandSignature] = true;
+                }
+                continue;
+            }
+
+            if ($type === 'local_group') {
+                $signature = $this->localGroupRuleSignature($config);
+                if ($signature === null) {
+                    continue;
+                }
+                if (isset($activeLocalGroupSignatures[$signature]) || isset($queuedLocalGroupSignatures[$signature])) {
+                    continue;
+                }
+                $cleanupRules[] = [
+                    'type' => 'local_group',
+                    'config' => $config + ['ensure' => 'absent', 'restore_previous' => true, 'strict_restore' => true],
+                    'enforce' => true,
+                ];
+                $queuedLocalGroupSignatures[$signature] = true;
+                continue;
+            }
+
+            if ($type === 'dns') {
+                $signature = $this->networkSelectorSignature($config);
+                if ($signature === null) {
+                    continue;
+                }
+                if (isset($activeDnsSignatures[$signature]) || isset($queuedDnsSignatures[$signature])) {
+                    continue;
+                }
+                $cleanupRules[] = [
+                    'type' => 'dns',
+                    'config' => $config + ['mode' => 'automatic'],
+                    'enforce' => true,
+                ];
+                $queuedDnsSignatures[$signature] = true;
+                continue;
+            }
+
+            if ($type === 'network_adapter') {
+                $signature = $this->networkSelectorSignature($config);
+                if ($signature === null) {
+                    continue;
+                }
+                if (isset($activeNetworkAdapterSignatures[$signature]) || isset($queuedNetworkAdapterSignatures[$signature])) {
+                    continue;
+                }
+                $cleanupRules[] = [
+                    'type' => 'network_adapter',
+                    'config' => $config + ['ipv4_mode' => 'dhcp'],
+                    'enforce' => true,
+                ];
+                $queuedNetworkAdapterSignatures[$signature] = true;
+                continue;
+            }
+
+            if ($type === 'time') {
+                $signature = $this->timeRuleSignature($config);
+                if ($signature !== null) {
+                    if (isset($activeTimeSignatures[$signature]) || isset($queuedTimeSignatures[$signature])) {
+                        continue;
+                    }
+                    $queuedTimeSignatures[$signature] = true;
+                }
+                $cleanupRules[] = [
+                    'type' => 'time',
+                    'config' => $config,
+                    'enforce' => true,
+                ];
+                continue;
+            }
+
+            if ($type === 'windows_update') {
+                $signature = $this->windowsUpdateRuleSignature($config);
+                if ($signature !== null) {
+                    if (isset($activeWindowsUpdateSignatures[$signature]) || isset($queuedWindowsUpdateSignatures[$signature])) {
+                        continue;
+                    }
+                    $queuedWindowsUpdateSignatures[$signature] = true;
+                }
+                $cleanupRules[] = [
+                    'type' => 'windows_update',
+                    'config' => $config,
+                    'enforce' => true,
+                ];
+                continue;
+            }
+
+            if ($type === 'registry') {
+                $signature = $this->registryRuleSignature($config);
+                if ($signature === null) {
+                    continue;
+                }
+                if (isset($activeRegistrySignatures[$signature]) || isset($queuedRegistrySignatures[$signature])) {
+                    continue;
+                }
+                $cleanupRules[] = [
+                    'type' => 'registry',
+                    'config' => $config + ['ensure' => 'absent'],
+                    'enforce' => true,
+                ];
+                $queuedRegistrySignatures[$signature] = true;
+                continue;
+            }
+
+            if ($type !== 'scheduled_task') {
+                if ($type !== 'command') {
+                    continue;
+                }
+                $signature = $this->commandRuleSignature($config);
+                if ($signature === null) {
+                    continue;
+                }
+                if (isset($activeCommandSignatures[$signature]) || isset($queuedCommandSignatures[$signature])) {
+                    continue;
+                }
+                $cleanupRules[] = [
+                    'type' => 'command',
+                    'config' => $config,
+                    'enforce' => true,
+                ];
+                $queuedCommandSignatures[$signature] = true;
+                continue;
+            }
+
+            $signature = $this->scheduledTaskRuleSignature($config);
+            if ($signature === null) {
+                continue;
+            }
+            if (isset($activeScheduledTaskSignatures[$signature]) || isset($queuedScheduledTaskSignatures[$signature])) {
+                continue;
+            }
+            $cleanupRules[] = [
+                'type' => 'scheduled_task',
+                'config' => $config + ['ensure' => 'absent'],
+                'enforce' => true,
+            ];
+            $queuedScheduledTaskSignatures[$signature] = true;
+        }
+
+        return $cleanupRules;
+    }
+
+    private function deriveRemovalRulesFromPolicyVersion(string $policyVersionId): array
+    {
+        $rules = PolicyRule::query()
+            ->where('policy_version_id', $policyVersionId)
+            ->whereIn('rule_type', ['registry', 'scheduled_task', 'command', 'local_group', 'dns', 'network_adapter', 'time', 'uwf', 'windows_update'])
+            ->get(['rule_type', 'rule_config']);
+
+        $removeRules = [];
+        foreach ($rules as $rule) {
+            $ruleType = (string) $rule->rule_type;
+            $config = is_array($rule->rule_config) ? $rule->rule_config : [];
+            $removeRules = array_merge($removeRules, $this->buildRemovalRulesForPolicyRule($ruleType, $config));
+        }
+
+        return array_values(array_filter($removeRules, fn ($rule) => is_array($rule)));
+    }
+
+    private function registryRuleSignature(array $config): ?string
+    {
+        $path = strtoupper(trim((string) ($config['path'] ?? '')));
+        $name = strtoupper(trim((string) ($config['name'] ?? '')));
+        if ($path === '' || $name === '') {
+            return null;
+        }
+
+        return $path.'|'.$name;
+    }
+
+    private function scheduledTaskRuleSignature(array $config): ?string
+    {
+        $taskName = strtoupper(trim((string) ($config['task_name'] ?? '')));
+        if ($taskName === '') {
+            return null;
+        }
+
+        return $taskName;
+    }
+
+    private function timeRuleSignature(array $config): ?string
+    {
+        $timezone = strtoupper(trim((string) ($config['timezone'] ?? '')));
+        $syncMode = strtoupper(trim((string) ($config['sync_mode'] ?? '')));
+        $servers = $config['ntp_servers'] ?? [];
+        $serverList = '';
+        if (is_array($servers)) {
+            $serverList = implode(',', array_map(
+                fn ($value) => strtoupper(trim((string) $value)),
+                $servers
+            ));
+        }
+
+        $signature = trim($timezone.'|'.$syncMode.'|'.$serverList, '|');
+        return $signature === '' ? null : $signature;
+    }
+
+    private function windowsUpdateRuleSignature(array $config): ?string
+    {
+        return array_key_exists('active_hours_start', $config)
+            || array_key_exists('active_hours_end', $config)
+            || array_key_exists('update_source', $config)
+            || array_key_exists('wsus_server', $config)
+            || array_key_exists('wsus_status_server', $config)
+            || array_key_exists('target_group', $config)
+            || array_key_exists('block_internet_updates', $config)
+            ? 'WINDOWS_UPDATE'
+            : null;
+    }
+
+    private function isScheduledTaskMarkedAbsent(array $config): bool
+    {
+        return strtolower(trim((string) ($config['ensure'] ?? 'present'))) === 'absent';
+    }
+
+    private function commandRuleSignature(array $config): ?string
+    {
+        $command = trim((string) ($config['command'] ?? ''));
+        if ($command === '') {
+            return null;
+        }
+
+        return hash('sha256', $command);
+    }
+
+    private function networkSelectorSignature(array $config): ?string
+    {
+        $alias = strtoupper(trim((string) ($config['interface_alias'] ?? '')));
+        if ($alias !== '') {
+            return 'ALIAS:'.$alias;
+        }
+
+        if (array_key_exists('interface_index', $config) && is_numeric($config['interface_index'])) {
+            return 'INDEX:'.(int) $config['interface_index'];
+        }
+
+        $description = strtoupper(trim((string) ($config['interface_description'] ?? '')));
+        if ($description !== '') {
+            return 'DESCRIPTION:'.$description;
+        }
+
+        return null;
+    }
+
+    private function copyNetworkSelectorConfig(array $config): array
+    {
+        $selector = [];
+        $alias = trim((string) ($config['interface_alias'] ?? ''));
+        if ($alias !== '') {
+            $selector['interface_alias'] = $alias;
+        }
+
+        if (array_key_exists('interface_index', $config) && is_numeric($config['interface_index'])) {
+            $selector['interface_index'] = (int) $config['interface_index'];
+        }
+
+        $description = trim((string) ($config['interface_description'] ?? ''));
+        if ($description !== '') {
+            $selector['interface_description'] = $description;
+        }
+
+        return $selector;
+    }
+
+    private function localGroupRuleSignature(array $config): ?string
+    {
+        $group = strtoupper(trim((string) ($config['group'] ?? '')));
+        if ($group === '') {
+            return null;
+        }
+
+        return $group;
+    }
+
+    private function uwfRuleSignature(array $config): ?string
+    {
+        $volume = strtoupper(trim((string) ($config['volume'] ?? 'C:')));
+        if ($volume === '') {
+            $volume = 'C:';
+        }
+
+        return $volume;
+    }
+
+    private function isUwfMarkedAbsent(array $config): bool
+    {
+        return strtolower(trim((string) ($config['ensure'] ?? 'present'))) === 'absent';
+    }
+
+    private function buildUwfRemovalCommandRule(): array
+    {
+        return [
+            'type' => 'command',
+            'config' => [
+                'command' => 'powershell.exe -NoProfile -ExecutionPolicy Bypass -EncodedCommand JABFAHIAcgBvAHIAQQBjAHQAaQBvAG4AUAByAGUAZgBlAHIAZQBuAGMAZQAgAD0AIAAnAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUAJwAKACQAcgBlAHMAdABvAHIAZQBSAG8AbwB0ACAAPQAgACcAQwA6AFwAUAByAG8AZwByAGEAbQBEAGEAdABhAFwARABNAFMAXABSAGUAcwB0AG8AcgBlACcACgAkAGYAcgBlAGUAegBlAFIAbwBvAHQAIAA9ACAAJwBDADoAXABQAHIAbwBnAHIAYQBtAEQAYQB0AGEAXABEAE0AUwBcAEYAcgBlAGUAegBlACcACgAkAHQAYQBzAGsATgBhAG0AZQAgAD0AIAAnAEQATQBTAC0ARgByAGUAZQB6AGUALQBGAGkAbgBhAGwAaQB6AGUAJwAKACQAcgB1AG4ATwBuAGMAZQBOAGEAbQBlACAAPQAgACcARABNAFMARgByAGUAZQB6AGUARgBpAG4AYQBsAGkAegBlACcACgAkAGEAdAB0AGUAbQBwAHQAUABhAHQAaAAgAD0AIABKAG8AaQBuAC0AUABhAHQAaAAgACQAZgByAGUAZQB6AGUAUgBvAG8AdAAgACcAYQB0AHQAZQBtAHAAdAAuAHQAeAB0ACcACgAKAFIAZQBtAG8AdgBlAC0ASQB0AGUAbQAgACgASgBvAGkAbgAtAFAAYQB0AGgAIAAkAHIAZQBzAHQAbwByAGUAUgBvAG8AdAAgACcAcABlAHIAcwBpAHMAdABlAG4AdAAtAHIAZQBzAHQAbwByAGUALgBqAHMAbwBuACcAKQAgAC0ARgBvAHIAYwBlACAALQBFAHIAcgBvAHIAQQBjAHQAaQBvAG4AIABTAGkAbABlAG4AdABsAHkAQwBvAG4AdABpAG4AdQBlAAoAUgBlAG0AbwB2AGUALQBJAHQAZQBtACAAKABKAG8AaQBuAC0AUABhAHQAaAAgACQAcgBlAHMAdABvAHIAZQBSAG8AbwB0ACAAJwBwAGUAbgBkAGkAbgBnAC0AcgBlAHMAdABvAHIAZQAuAGoAcwBvAG4AJwApACAALQBGAG8AcgBjAGUAIAAtAEUAcgByAG8AcgBBAGMAdABpAG8AbgAgAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUACgAKAHMAYwBoAHQAYQBzAGsAcwAuAGUAeABlACAALwBEAGUAbABlAHQAZQAgAC8AVABOACAAJAB0AGEAcwBrAE4AYQBtAGUAIAAvAEYAIAB8ACAATwB1AHQALQBOAHUAbABsAAoAUgBlAG0AbwB2AGUALQBJAHQAZQBtAFAAcgBvAHAAZQByAHQAeQAgAC0AUABhAHQAaAAgACcASABLAEwATQA6AFwAUwBvAGYAdAB3AGEAcgBlAFwATQBpAGMAcgBvAHMAbwBmAHQAXABXAGkAbgBkAG8AdwBzAFwAQwB1AHIAcgBlAG4AdABWAGUAcgBzAGkAbwBuAFwAUgB1AG4ATwBuAGMAZQAnACAALQBOAGEAbQBlACAAJAByAHUAbgBPAG4AYwBlAE4AYQBtAGUAIAAtAEUAcgByAG8AcgBBAGMAdABpAG8AbgAgAFMAaQBsAGUAbgB0AGwAeQBDAG8AbgB0AGkAbgB1AGUACgBSAGUAbQBvAHYAZQAtAEkAdABlAG0AIAAkAGEAdAB0AGUAbQBwAHQAUABhAHQAaAAgAC0ARgBvAHIAYwBlACAALQBFAHIAcgBvAHIAQQBjAHQAaQBvAG4AIABTAGkAbABlAG4AdABsAHkAQwBvAG4AdABpAG4AdQBlAAoACgAkAHUAdwBmACAAPQAgAEoAbwBpAG4ALQBQAGEAdABoACAAJABlAG4AdgA6AFcASQBOAEQASQBSACAAJwBTAHkAcwB0AGUAbQAzADIAXAB1AHcAZgBtAGcAcgAuAGUAeABlACcACgBpAGYAIAAoAFQAZQBzAHQALQBQAGEAdABoACAAJAB1AHcAZgApACAAewAKACAAIAAmACAAJAB1AHcAZgAgAGYAaQBsAHQAZQByACAAZABpAHMAYQBiAGwAZQAgAHwAIABPAHUAdAAtAE4AdQBsAGwACgAgACAAJgAgACQAdQB3AGYAIAB2AG8AbAB1AG0AZQAgAHUAbgBwAHIAbwB0AGUAYwB0ACAAQwA6ACAAfAAgAE8AdQB0AC0ATgB1AGwAbAAKAH0ACgAKAGkAZgAgACgAVABlAHMAdAAtAFAAYQB0AGgAIAAkAGYAcgBlAGUAegBlAFIAbwBvAHQAKQAgAHsACgAgACAAJABzAHQAYQB0AGUAUABhAHQAaAAgAD0AIABKAG8AaQBuAC0AUABhAHQAaAAgACQAZgByAGUAZQB6AGUAUgBvAG8AdAAgACcAcwB0AGEAdABlAC4AagBzAG8AbgAnAAoAIAAgACQAbwBiAGoAIAA9ACAAQAB7AAoAIAAgACAAIABzAHQAYQB0AGUAIAA9ACAAJwB1AG4AZgByAG8AegBlAG4AJwAKACAAIAAgACAAbQBlAHMAcwBhAGcAZQAgAD0AIAAnAEYAcgBlAGUAegBlACAAbQBvAGQAZQAgAGQAaQBzAGEAYgBsAGUAZAAgAGIAeQAgAEQATQBTACAAdQBuAGYAcgBlAGUAegBlACAAYQBjAHQAaQBvAG4ALgAnAAoAIAAgACAAIAB1AHQAYwAgAD0AIAAoAEcAZQB0AC0ARABhAHQAZQApAC4AVABvAFUAbgBpAHYAZQByAHMAYQBsAFQAaQBtAGUAKAApAC4AVABvAFMAdAByAGkAbgBnACgAJwBvACcAKQAKACAAIAB9ACAAfAAgAEMAbwBuAHYAZQByAHQAVABvAC0ASgBzAG8AbgAgAC0ARABlAHAAdABoACAANAAKACAAIABTAGUAdAAtAEMAbwBuAHQAZQBuAHQAIAAtAFAAYQB0AGgAIAAkAHMAdABhAHQAZQBQAGEAdABoACAALQBWAGEAbAB1AGUAIAAkAG8AYgBqACAALQBFAG4AYwBvAGQAaQBuAGcAIABVAFQARgA4ACAALQBGAG8AcgBjAGUACgB9AAoACgBzAGgAdQB0AGQAbwB3AG4ALgBlAHgAZQAgAC8AcgAgAC8AdAAgADAACgBlAHgAaQB0ACAAMAA=',
+                'run_as' => 'system',
+                'timeout_seconds' => 900,
+            ],
+            'enforce' => true,
+        ];
+    }
+
+    private function isLocalGroupMarkedAbsent(array $config): bool
+    {
+        return strtolower(trim((string) ($config['ensure'] ?? 'present'))) === 'absent';
+    }
+
+    private function policyRemovalRulesForVersion(string $policyVersionId): array
+    {
+        $profiles = collect($this->settingArray('policies.removal_profiles', []))
+            ->filter(fn ($row) => is_array($row))
+            ->values();
+
+        $profile = $profiles->first(fn ($row) => (string) ($row['policy_version_id'] ?? '') === $policyVersionId);
+        if (! is_array($profile)) {
+            return [];
+        }
+
+        $rules = $profile['rules'] ?? [];
+        return is_array($rules) ? array_values(array_filter($rules, fn ($rule) => is_array($rule))) : [];
+    }
+
+    public function backfillPolicyRemovalProfiles(?int $updatedBy): int
+    {
+        $profiles = collect($this->settingArray('policies.removal_profiles', []))
+            ->filter(fn ($row) => is_array($row))
+            ->values();
+        $existing = $profiles
+            ->mapWithKeys(fn ($row) => [(string) ($row['policy_version_id'] ?? '') => true])
+            ->all();
+
+        $rules = PolicyRule::query()
+            ->orderBy('order_index')
+            ->get(['policy_version_id', 'rule_type', 'rule_config'])
+            ->groupBy('policy_version_id');
+
+        $added = 0;
+        foreach ($rules as $policyVersionId => $versionRules) {
+            $policyVersionId = (string) $policyVersionId;
+            if ($policyVersionId === '' || isset($existing[$policyVersionId])) {
+                continue;
+            }
+
+            $removeRules = [];
+            foreach ($versionRules as $rule) {
+                $removeRules = array_merge(
+                    $removeRules,
+                    $this->buildRemovalRulesForPolicyRule(
+                        (string) ($rule->rule_type ?? ''),
+                        is_array($rule->rule_config) ? $rule->rule_config : []
+                    )
+                );
+            }
+
+            $profiles->push([
+                'policy_version_id' => $policyVersionId,
+                'rules' => array_values(array_filter($removeRules, fn ($rule) => is_array($rule))),
+                'updated_at' => now()->toIso8601String(),
+            ]);
+            $existing[$policyVersionId] = true;
+            $added++;
+        }
+
+        if ($added > 0) {
+            $this->saveSettingArray('policies.removal_profiles', $profiles->values()->all(), $updatedBy);
+        }
+
+        return $added;
+    }
+
+    public function upsertPolicyRemovalProfile(string $policyVersionId, string $ruleType, array $ruleConfig, ?int $updatedBy, ?array $overrideRules = null): void
+    {
+        $removeRules = is_array($overrideRules)
+            ? array_values(array_filter($overrideRules, fn ($rule) => is_array($rule)))
+            : $this->buildRemovalRulesForPolicyRule($ruleType, $ruleConfig);
+        $profiles = collect($this->settingArray('policies.removal_profiles', []))
+            ->filter(fn ($row) => is_array($row))
+            ->values();
+
+        $row = [
+            'policy_version_id' => $policyVersionId,
+            'rules' => $removeRules,
+            'updated_at' => now()->toIso8601String(),
+        ];
+
+        $index = $profiles->search(fn ($item) => (string) ($item['policy_version_id'] ?? '') === $policyVersionId);
+        if ($index === false) {
+            $profiles->push($row);
+        } else {
+            $profiles->put($index, $row);
+        }
+
+        $this->saveSettingArray('policies.removal_profiles', $profiles->values()->all(), $updatedBy);
+    }
+
+    public function deletePolicyRemovalProfile(string $policyVersionId, ?int $updatedBy): void
+    {
+        $profiles = collect($this->settingArray('policies.removal_profiles', []))
+            ->filter(fn ($row) => is_array($row))
+            ->reject(fn ($row) => (string) ($row['policy_version_id'] ?? '') === $policyVersionId)
+            ->values();
+
+        $this->saveSettingArray('policies.removal_profiles', $profiles->all(), $updatedBy);
+    }
+
+    public function buildRemovalRulesForPolicyRule(string $ruleType, array $ruleConfig): array
+    {
+        $type = strtolower(trim($ruleType));
+        if ($type === 'baseline_profile') {
+            $removeRules = $ruleConfig['remove_rules'] ?? [];
+            if (! is_array($removeRules)) {
+                return [];
+            }
+
+            return collect($removeRules)
+                ->filter(fn ($rule) => is_array($rule))
+                ->map(function (array $rule) {
+                    $removeType = strtolower(trim((string) ($rule['type'] ?? '')));
+                    $removeConfig = is_array($rule['config'] ?? null) ? $rule['config'] : [];
+                    $enforce = array_key_exists('enforce', $rule) ? (bool) $rule['enforce'] : true;
+                    if ($removeType === '' || $removeConfig === []) {
+                        return null;
+                    }
+
+                    return [
+                        'type' => $removeType,
+                        'config' => $removeConfig,
+                        'enforce' => $enforce,
+                    ];
+                })
+                ->filter()
+                ->values()
+                ->all();
+        }
+
+        if ($type === 'registry') {
+            $path = trim((string) ($ruleConfig['path'] ?? ''));
+            $name = trim((string) ($ruleConfig['name'] ?? ''));
+            if ($path === '' || $name === '') {
+                return [];
+            }
+
+            return [[
+                'type' => 'registry',
+                'config' => [
+                    'path' => $path,
+                    'name' => $name,
+                    'type' => (string) ($ruleConfig['type'] ?? 'STRING'),
+                    'ensure' => 'absent',
+                ],
+                'enforce' => true,
+            ]];
+        }
+
+        if ($type === 'local_group') {
+            $group = trim((string) ($ruleConfig['group'] ?? 'Administrators'));
+            if ($group === '') {
+                return [];
+            }
+
+            $removeConfig = [
+                'group' => $group,
+                'ensure' => 'absent',
+                'restore_previous' => true,
+                'strict_restore' => true,
+            ];
+            $stateKey = trim((string) ($ruleConfig['state_key'] ?? ''));
+            if ($stateKey !== '') {
+                $removeConfig['state_key'] = $stateKey;
+            }
+
+            return [[
+                'type' => 'local_group',
+                'config' => $removeConfig,
+                'enforce' => true,
+            ]];
+        }
+
+        if ($type === 'dns') {
+            $selectorConfig = $this->copyNetworkSelectorConfig($ruleConfig);
+            if ($selectorConfig === []) {
+                return [];
+            }
+
+            return [[
+                'type' => 'dns',
+                'config' => $selectorConfig + ['mode' => 'automatic'],
+                'enforce' => true,
+            ]];
+        }
+
+        if ($type === 'network_adapter') {
+            $selectorConfig = $this->copyNetworkSelectorConfig($ruleConfig);
+            if ($selectorConfig === []) {
+                return [];
+            }
+
+            return [[
+                'type' => 'network_adapter',
+                'config' => $selectorConfig + ['ipv4_mode' => 'dhcp'],
+                'enforce' => true,
+            ]];
+        }
+
+        if ($type === 'time') {
+            return [[
+                'type' => 'time',
+                'config' => [
+                    'sync_mode' => 'domhier',
+                ],
+                'enforce' => true,
+            ]];
+        }
+
+        if ($type === 'windows_update') {
+            return [[
+                'type' => 'windows_update',
+                'config' => [
+                    'active_hours_start' => 8,
+                    'active_hours_end' => 17,
+                    'update_source' => 'microsoft',
+                    'enable_target_group' => false,
+                    'block_internet_updates' => false,
+                ],
+                'enforce' => true,
+            ]];
+        }
+
+        if ($type === 'scheduled_task') {
+            $taskName = trim((string) ($ruleConfig['task_name'] ?? ''));
+            if ($taskName === '') {
+                return [];
+            }
+
+            return [[
+                'type' => 'scheduled_task',
+                'config' => [
+                    'task_name' => $taskName,
+                    'ensure' => 'absent',
+                ],
+                'enforce' => true,
+            ]];
+        }
+
+        if ($type === 'command') {
+            $command = trim((string) ($ruleConfig['command'] ?? ''));
+            if ($command === '') {
+                return [];
+            }
+
+            return [[
+                'type' => 'command',
+                'config' => [
+                    'command' => $command,
+                ],
+                'enforce' => true,
+            ]];
+        }
+
+        if ($type === 'reboot_restore_mode') {
+            return [[
+                'type' => 'reboot_restore_mode',
+                'config' => [
+                    'ensure' => 'absent',
+                    'enabled' => false,
+                    'persistent' => false,
+                    'remove_pending' => true,
+                ],
+                'enforce' => true,
+            ]];
+        }
+
+        if ($type === 'uwf') {
+            return [$this->buildUwfRemovalCommandRule()];
+        }
+
+        return [];
+    }
+}

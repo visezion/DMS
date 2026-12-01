@@ -23,6 +23,7 @@ RUN apk add --no-cache \
     oniguruma-dev \
     libzip-dev \
     postgresql-dev \
+    postgresql-client \
     mysql-client \
     $PHPIZE_DEPS \
     && docker-php-ext-install pdo pdo_mysql pdo_pgsql intl bcmath opcache \

@@ -214,7 +214,7 @@ class PlatformHardeningTest extends TestCase
     public function test_hash_fetch_refuses_redirects_into_private_ranges_and_bad_schemes(): void
     {
         Http::fake(['*' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest/meta-data'])]);
-        $controller = app(\App\Http\Controllers\Web\AdminConsoleController::class);
+        $controller = app(\App\Services\Packages\RemoteArtifactService::class);
         $method = new ReflectionMethod($controller, 'computeRemoteArtifactSha256');
 
         foreach (['http://93.184.216.34/pkg.exe' => 'Link-local|Private', 'file:///etc/passwd' => 'Only http', 'http://127.0.0.1/x' => 'Private', 'http://10.0.0.5/x' => 'Private'] as $url => $expected) {

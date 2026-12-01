@@ -1,0 +1,57 @@
+<x-admin-layout title="Configuration history" heading="Configuration history">
+    <div class="space-y-5" data-config-history-page>
+        <x-ui.page-header title="Configuration history" description="Every change to policies, protection policies, application control, agent policies and integration settings is kept as a version (secrets are never kept). Compare versions, and roll back by creating a new version from an old one." icon="history">
+            <x-ui.button :href="route('admin.backups.index')" icon="hard-drive">Backups</x-ui.button>
+        </x-ui.page-header>
+        @if (session('status'))<x-ui.alert tone="success"><span data-rollback-status>{{ session('status') }}</span></x-ui.alert>@endif
+        @if ($errors->any())<x-ui.alert tone="danger">@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
+
+        <form method="get" class="flex gap-2 items-end">
+            <x-ui.field label="Type"><select class="ds-select" name="type" onchange="this.form.submit()"><option value="">All</option>@foreach ($types as $k => $label)<option value="{{ $k }}" @selected($type === $k)>{{ $label }}</option>@endforeach</select></x-ui.field>
+        </form>
+
+        <div class="grid gap-5 lg:grid-cols-3">
+            <x-ui.card title="Items" flush>
+                <ul class="divide-y" data-config-entities>
+                    @forelse ($entities as $e)
+                        <li class="p-2"><a href="{{ route('admin.config-history.index', ['type' => $type, 'entity' => $e->entity_type.'|'.$e->entity_id]) }}">{{ $e->label ?: $e->entity_id }}</a>
+                            <div class="text-xs">{{ $types[$e->entity_type] ?? $e->entity_type }} · v{{ $e->version }} · {{ $e->created_at->diffForHumans() }}</div></li>
+                    @empty
+                        <li class="p-3 text-sm">No versions recorded yet. They appear the next time a policy, agent policy or integration changes.</li>
+                    @endforelse
+                </ul>
+            </x-ui.card>
+
+            <div class="lg:col-span-2 space-y-5">
+                @if ($selected)
+                    <x-ui.card title="{{ $selected->label }} - versions" flush>
+                        <div class="ds-table-wrap"><table class="ds-table" data-config-versions><thead><tr><th>Version</th><th>When</th><th>Source</th><th>Note</th><th></th></tr></thead><tbody>
+                        @foreach ($history as $v)
+                            <tr><td>v{{ $v->version }}</td><td>{{ $v->created_at->toDayDateTimeString() }}</td><td>{{ $v->source }}</td><td class="text-xs">{{ $v->note }}</td>
+                                <td class="whitespace-nowrap">
+                                    <a href="{{ route('admin.config-history.index', ['type' => $type, 'entity' => $entity, 'from' => max(1, $v->version - 1), 'to' => $v->version]) }}">Diff to previous</a>
+                                    @if ($canRollback && ! $loop->first)
+                                        <form method="post" action="{{ route('admin.config-history.rollback', ['id' => $v->id]) }}" class="inline" onsubmit="return confirm('Create a new version from this one?')">@csrf<x-ui.button size="sm" type="submit" data-rollback>Roll back to this version</x-ui.button></form>
+                                    @endif
+                                </td></tr>
+                        @endforeach
+                        </tbody></table></div>
+                    </x-ui.card>
+                    @if ($from && $to)
+                        <x-ui.card title="Changes v{{ $from->version }} to v{{ $to->version }}" flush>
+                            <div class="ds-table-wrap"><table class="ds-table" data-config-diff><thead><tr><th>Setting</th><th>Change</th><th>Before</th><th>After</th></tr></thead><tbody>
+                            @forelse ($diff as $d)
+                                <tr><td class="font-mono text-xs">{{ $d['path'] }}</td><td>{{ $d['change'] }}</td><td class="text-xs break-all">{{ is_scalar($d['old']) || $d['old'] === null ? var_export($d['old'], true) : json_encode($d['old']) }}</td><td class="text-xs break-all">{{ is_scalar($d['new']) || $d['new'] === null ? var_export($d['new'], true) : json_encode($d['new']) }}</td></tr>
+                            @empty
+                                <tr><td colspan="4">No differences.</td></tr>
+                            @endforelse
+                            </tbody></table></div>
+                        </x-ui.card>
+                    @endif
+                @else
+                    <x-ui.alert tone="info">Pick an item on the left to see its versions and compare them.</x-ui.alert>
+                @endif
+            </div>
+        </div>
+    </div>
+</x-admin-layout>

@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Http\Controllers\Web\Settings;
+
+use App\Http\Controllers\Controller;
+use App\Models\ControlPlaneSetting;
+use App\Services\AuditLogger;
+use App\Services\Uploads\SecureUploadStore;
+use App\Support\Admin\AuthorizesAdminAccess;
+use App\Support\Admin\ReadsControlPlaneSettings;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class BrandingController extends Controller
+{
+    use AuthorizesAdminAccess, ReadsControlPlaneSettings;
+
+    public function branding(): View
+    {
+        $this->ensureSuperAdminAccess();
+
+        return view('admin.settings-branding', [
+            'branding' => $this->brandingSettings(),
+        ]);
+    }
+
+    public function updateBranding(Request $request, AuditLogger $auditLogger): RedirectResponse
+    {
+        $this->ensureSuperAdminAccess();
+
+        $data = $request->validate([
+            'project_name' => ['nullable', 'string', 'max:80'],
+            'project_tagline' => ['nullable', 'string', 'max:160'],
+            'primary_color' => ['nullable', 'string', 'regex:/^#([A-Fa-f0-9]{6})$/'],
+            'accent_color' => ['nullable', 'string', 'regex:/^#([A-Fa-f0-9]{6})$/'],
+            'background_color' => ['nullable', 'string', 'regex:/^#([A-Fa-f0-9]{6})$/'],
+            'sidebar_tint' => ['nullable', 'string', 'regex:/^#([A-Fa-f0-9]{6})$/'],
+            'border_radius_px' => ['nullable', 'integer', 'min:0', 'max:32'],
+            'logo' => ['nullable', 'image', 'max:2048'],
+            'favicon' => ['nullable', 'image', 'max:1024'],
+            'remove_logo' => ['nullable', 'boolean'],
+            'remove_favicon' => ['nullable', 'boolean'],
+            'reset_defaults' => ['nullable', 'boolean'],
+        ]);
+
+        if ($request->boolean('reset_defaults')) {
+            $branding = $this->brandingDefaults();
+        } else {
+            $branding = array_merge($this->brandingDefaults(), $this->brandingSettings());
+            $branding['project_name'] = trim((string) ($data['project_name'] ?? $branding['project_name']));
+            $branding['project_tagline'] = trim((string) ($data['project_tagline'] ?? $branding['project_tagline']));
+            $branding['primary_color'] = strtoupper((string) ($data['primary_color'] ?? $branding['primary_color']));
+            $branding['accent_color'] = strtoupper((string) ($data['accent_color'] ?? $branding['accent_color']));
+            $branding['background_color'] = strtoupper((string) ($data['background_color'] ?? $branding['background_color']));
+            $branding['sidebar_tint'] = strtoupper((string) ($data['sidebar_tint'] ?? $branding['sidebar_tint']));
+            $branding['border_radius_px'] = (int) ($data['border_radius_px'] ?? $branding['border_radius_px']);
+        }
+
+        $uploads = app(SecureUploadStore::class);
+
+        if ($request->boolean('remove_logo')) {
+            $branding['logo_url'] = null;
+        }
+        if ($request->boolean('remove_favicon')) {
+            $branding['favicon_url'] = null;
+        }
+
+        if ($request->hasFile('logo')) {
+            $logoFile = $request->file('logo');
+            if ($logoFile) {
+                $branding['logo_url'] = url($uploads->storeImage($logoFile, 'branding', 'logo', 'logo'));
+            }
+        }
+        if ($request->hasFile('favicon')) {
+            $faviconFile = $request->file('favicon');
+            if ($faviconFile) {
+                $branding['favicon_url'] = url($uploads->storeImage($faviconFile, 'branding', 'favicon', 'favicon'));
+            }
+        }
+
+        ControlPlaneSetting::query()->updateOrCreate(
+            ['key' => 'ui.branding'],
+            ['value' => ['value' => $branding], 'updated_by' => $request->user()?->id]
+        );
+
+        $auditLogger->log('settings.branding.update.web', 'control_plane_settings', 'ui.branding', null, $branding, $request->user()?->id);
+
+        return back()->with('status', 'Branding updated successfully.');
+    }
+
+    private function brandingDefaults(): array
+    {
+        return [
+            'project_name' => 'DMS Admin',
+            'project_tagline' => 'Centralized control for Windows fleet operations',
+            'primary_color' => '#0EA5E9',
+            'accent_color' => '#F97316',
+            'background_color' => '#F1F5F9',
+            'sidebar_tint' => '#FFFFFF',
+            'border_radius_px' => 12,
+            'logo_url' => null,
+            'favicon_url' => null,
+        ];
+    }
+
+    private function brandingSettings(): array
+    {
+        $defaults = $this->brandingDefaults();
+        $stored = $this->settingArray('ui.branding', []);
+        return array_merge($defaults, is_array($stored) ? $stored : []);
+    }
+}

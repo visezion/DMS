@@ -2,7 +2,7 @@
 
 namespace Tests\Feature\Protection\Web;
 
-use App\Http\Controllers\Web\AdminConsoleController;
+use App\Services\Policies\PolicyDispatchService;
 use App\Models\DmsJob;
 use App\Models\JobRun;
 use App\Models\Policy;
@@ -257,7 +257,7 @@ class ProtectionWebHooksTest extends TestCase
 
     public function test_a_policy_with_the_retired_profile_name_dispatches_exactly_like_the_neutral_one(): void
     {
-        $controller = app(AdminConsoleController::class);
+        $controller = app(PolicyDispatchService::class);
         $normalize = new \ReflectionMethod($controller, 'normalizeRebootRestoreModeConfigForDispatch');
         $normalize->setAccessible(true);
 
@@ -303,7 +303,13 @@ class ProtectionWebHooksTest extends TestCase
         }
 
         // The only place the retired profile name may still appear is the compatibility alias in the controller.
-        $console = strtolower((string) file_get_contents(app_path('Http/Controllers/Web/AdminConsoleController.php')));
-        $this->assertSame(1, substr_count($console, 'deepfreeze'), 'one alias, nothing else');
+        $validator = strtolower((string) file_get_contents(app_path('Services/Policies/PolicyRuleValidator.php')));
+        $this->assertSame(1, substr_count($validator, 'deepfreeze'), 'one alias, nothing else');
+        foreach (array_merge(glob(app_path('Http/Controllers/Web/Policies/*.php')), glob(app_path('Services/Policies/*.php'))) as $file) {
+            if (basename($file) === 'PolicyRuleValidator.php') {
+                continue;
+            }
+            $this->assertStringNotContainsString('deepfreeze', strtolower((string) file_get_contents($file)), basename($file));
+        }
     }
 }
