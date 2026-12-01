@@ -101,3 +101,11 @@ Cross-language fixture. `backend/tests/Fixtures/keyset_contract.json` is produce
 - Still `run_command`, explicitly: the Jobs page "Run command", maintenance script tasks, and the remediation planner's script blueprints (service restart, process kill, file quarantine, diagnostics...). Those need the agent policy; the Jobs page now says so and, after queueing, warns when a target does not report `agent_security.run_command_enabled`.
 - Policy rules that carry a command line (`scheduled_task`, UWF `reboot_command`) are applied by the agent's policy engine, not as `run_command`, and are unchanged.
 - Tests: `backend/tests/Feature/Protection/NoImplicitRunCommandTest.php`; agent `PowerActionHandlerTests` (fake process runner, never shuts the host down).
+
+## Lab verification 2026-12-01 (Windows 11 Pro VM, Secure Boot + Memory Integrity, DMS Native Protection maintenance session)
+
+| Step | Result |
+|---|---|
+| 1.6.2 → 1.7.0 via dashboard push | Installed, but E-lab-1 (self-heal restored old binaries → new key → `invalid_signature`) and E-lab-2 (root never pinned). Recovered by hand. |
+| E-lab-3 (new) | The 1.7.0 agent refused the root-signed 1.7.1 package with `E_PACKAGE_SIGNATURE_INVALID` because it had no pinned root to check against — the fix could not be delivered. Fixed twice: the server now attaches `package_signature` at delivery only for devices whose `agent_security.trust_status` is `pinned`/`pinned_tofu` (hash still bound by the signed command envelope); the agent treats a signature it holds no key for as `Unverifiable` (allowed unless the signed policy requires signatures). |
+| 1.7.0 → 1.7.1 via `dms:agent:release push` (no manual steps) | **Success.** The 1.7.0 C# updater staged and swapped; 1.7.1 adopted the new files as baseline (`update_baseline_adopted_unverified`, expected for a pre-1.7.1 updater), manifest v2 with `agent_version=1.7.1`, no self-heal, **same device key** (DPAPI file unchanged), check-ins accepted, **trust root pinned** (`pinned_tofu`, `tofu_migration`), `device_key_storage=dpapi_machine`, `run_command_enabled=false`, lab HTTP override reported. |

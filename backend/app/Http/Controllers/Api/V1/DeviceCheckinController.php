@@ -223,7 +223,7 @@ class DeviceCheckinController extends Controller
             $expiresAt = $issuedAt->copy()->addMinutes($commandTtlMinutes);
 
             // Package signature is (re)made with the CURRENT trust root at delivery, so a root rotation cannot strand queued jobs.
-            $deliveryPayload = app(\App\Services\Packages\PackageIntegrity::class)->refreshForDelivery(is_array($job->payload) ? $job->payload : null) ?? $job->payload;
+            $deliveryPayload = app(\App\Services\Packages\PackageIntegrity::class)->refreshForDelivery(is_array($job->payload) ? $job->payload : null, $device) ?? $job->payload;
 
             $envelope = [
                 'schema' => 'dms.command.v1',

@@ -489,6 +489,16 @@ public sealed class DownloadSecurityTests : IDisposable
     }
 
     [Fact]
+    public void ASignature_WithNoKeyToCheckItAgainst_IsUnverifiable_NotInvalid()
+    {
+        // Lab finding E-lab-3: an agent that had not pinned the root refused every root-signed package as "invalid" and could not take the fix.
+        string signature = _root.Sign(PackageSignature.SigningText(Sha, "a.msi"));
+
+        Assert.Equal(PackageSignatureState.Unverifiable, PackageSignature.Verify(Sha, "a.msi", signature, Array.Empty<byte[]>()));
+        Assert.Equal(PackageSignatureState.Absent, PackageSignature.Verify(Sha, "a.msi", null, Array.Empty<byte[]>()));
+    }
+
+    [Fact]
     public async Task WhenThePolicyRequiresSignatures_AnUnsignedPackageIsRefused()
     {
         AgentSecurityContext context = Context(p => p.RequirePackageSignature = true);

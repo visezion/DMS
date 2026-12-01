@@ -83,6 +83,12 @@ public enum PackageSignatureState
 
     /// <summary>A signature was supplied and does not verify.</summary>
     Invalid,
+
+    /// <summary>
+    /// A signature was supplied but this agent holds no key to check it (no root pinned yet, no policy signing key). Treated like
+    /// <see cref="Absent"/>: the SHA-256 is still bound by the signed command envelope (lab finding E-lab-3).
+    /// </summary>
+    Unverifiable,
 }
 
 /// <summary>
@@ -100,8 +106,14 @@ public static class PackageSignature
             return PackageSignatureState.Absent;
         }
 
+        List<byte[]> keys = acceptedKeys.ToList();
+        if (keys.Count == 0)
+        {
+            return PackageSignatureState.Unverifiable;
+        }
+
         byte[] message = Encoding.UTF8.GetBytes(SigningText(sha256, fileName));
-        return acceptedKeys.Any(key => KeysetTrustValidator.VerifySignature(key, message, signatureBase64))
+        return keys.Any(key => KeysetTrustValidator.VerifySignature(key, message, signatureBase64))
             ? PackageSignatureState.Verified
             : PackageSignatureState.Invalid;
     }
@@ -287,12 +299,13 @@ public sealed class ArtifactFetcher
             }
 
             PackageSignatureState state = PackageSignature.Verify(actual, fileName, packageSignature, keys);
-            if (state == PackageSignatureState.Invalid || (state == PackageSignatureState.Absent && policy.RequirePackageSignature))
+            bool unchecked_ = state is PackageSignatureState.Absent or PackageSignatureState.Unverifiable;
+            if (state == PackageSignatureState.Invalid || (unchecked_ && policy.RequirePackageSignature))
             {
                 File.Delete(destinationPath);
                 throw new DownloadRefusedException(
                     state == PackageSignatureState.Invalid ? "E_PACKAGE_SIGNATURE_INVALID" : "E_PACKAGE_SIGNATURE_REQUIRED",
-                    state == PackageSignatureState.Invalid ? "The package signature does not verify." : "The signed policy requires a package signature.");
+                    state == PackageSignatureState.Invalid ? "The package signature does not verify." : "The signed policy requires a package signature that this agent can verify.");
             }
 
             return new Result(destinationPath, actual, state);

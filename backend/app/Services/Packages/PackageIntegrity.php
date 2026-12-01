@@ -78,12 +78,29 @@ class PackageIntegrity
      * @param  array<string,mixed>|null  $payload
      * @return array<string,mixed>|null
      */
-    public function refreshForDelivery(?array $payload): ?array
+    public function refreshForDelivery(?array $payload, ?\App\Models\Device $device = null): ?array
     {
         if (! is_array($payload) || empty($payload['download_url']) || ! self::isValidSha256($payload['sha256'] ?? null) || empty($payload['file_name'])) {
             return $payload;
         }
 
+        // A device that has not pinned the trust root cannot verify a root signature; agent 1.7.0 even refused such packages as
+        // "invalid" (lab finding E-lab-3), which stranded it below the fix. Its hash is still bound by the signed command envelope.
+        if ($device !== null && ! self::devicePinnedRoot($device)) {
+            unset($payload['package_signature']);
+
+            return $payload;
+        }
+
         return $this->withSignature($payload, strtolower((string) $payload['sha256']), (string) $payload['file_name']);
+    }
+
+    /** True when the device's last agent_security report says its keyset trust is pinned to a root. */
+    public static function devicePinnedRoot(\App\Models\Device $device): bool
+    {
+        $tags = is_array($device->tags) ? $device->tags : [];
+        $status = is_array($tags['agent_security'] ?? null) ? ($tags['agent_security']['trust_status'] ?? null) : null;
+
+        return in_array($status, ['pinned', 'pinned_tofu'], true);
     }
 }
