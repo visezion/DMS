@@ -379,10 +379,10 @@ class IntegrationsFrameworkTest extends TestCase
             public array $sent = [];
             public bool $fail = false;
             public function ping(array $settings): void { if ($this->fail) { throw new \RuntimeException('refused'); } }
-            public function send(array $settings, array $recipients, string $subject, string $body): void
+            public function send(array $settings, array $recipients, string $subject, string $body, ?string $html = null): void
             {
                 if ($this->fail) { throw new \RuntimeException('refused'); }
-                $this->sent[] = compact('settings', 'recipients', 'subject', 'body');
+                $this->sent[] = compact('settings', 'recipients', 'subject', 'body', 'html');
             }
         };
         $this->app->instance(SmtpGateway::class, $gateway);

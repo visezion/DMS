@@ -76,8 +76,8 @@ final class SmtpConnector implements Connector, Notifier
             'test-'.bin2hex(random_bytes(4)),
             'integration.test',
             'info',
-            'DMS test message',
-            'This is a test message from DMS. If you can read it, the email connector works.',
+            \App\Support\Branding::get()['name'].' test message',
+            'This is a test message from '.\App\Support\Branding::get()['name'].'. If you can read it, the email connector works.',
         ));
     }
 
@@ -88,11 +88,19 @@ final class SmtpConnector implements Connector, Notifier
             return Outcome::failed('No valid recipient address is configured.', false);
         }
 
-        $subject = '[DMS] '.strtoupper($event->severity).': '.$event->title;
-        $body = $event->body."\n\n---\nEvent: {$event->type}\nSeverity: {$event->severity}\nTime: ".($event->occurredAt ?? now()->toIso8601String())."\nID: {$event->id}\n";
+        $brandName = \App\Support\Branding::get()['name'];
+        $subject = '['.$brandName.'] '.strtoupper($event->severity).': '.$event->title;
+        $facts = "Event: {$event->type}\nSeverity: {$event->severity}\nTime: ".($event->occurredAt ?? now()->toIso8601String())."\nID: {$event->id}";
+        // Plain text stays the primary body; the HTML part is the branded alternative.
+        $body = $event->body."\n\n---\n".$facts."\n\n-- \nSent by ".$brandName."\n";
+        try {
+            $html = view('emails.notification', ['subject' => $subject, 'title' => $event->title, 'body' => $event->body, 'facts' => $facts])->render();
+        } catch (Throwable) {
+            $html = null; // the plain-text message is still sent
+        }
 
         try {
-            $this->gateway->send($this->settings($context), $recipients, preg_replace('/[\r\n]+/', ' ', $subject), $body);
+            $this->gateway->send($this->settings($context), $recipients, preg_replace('/[\r\n]+/', ' ', $subject), $body, $html);
         } catch (Throwable $e) {
             return Outcome::failed('Email not sent: '.$e->getMessage());
         }
@@ -112,7 +120,7 @@ final class SmtpConnector implements Connector, Notifier
             'username' => (string) $context->config('username', ''),
             'password' => (string) $context->secret('password', ''),
             'from_address' => (string) $context->config('from_address'),
-            'from_name' => (string) $context->config('from_name', 'DMS'),
+            'from_name' => (string) $context->config('from_name', '') ?: \App\Support\Branding::get()['name'],
         ];
     }
 }

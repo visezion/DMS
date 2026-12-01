@@ -45,7 +45,7 @@
         border: 1px solid var(--ei-border);
         border-radius: var(--brand-radius-2xl);
         background: var(--brand-primary-soft);
-        color: var(--brand-primary);
+        color: var(--ds-accent-text, var(--brand-primary));
     }
 
     .endpoint-intelligence-header__body {
@@ -60,7 +60,7 @@
     }
 
     .endpoint-intelligence-header__eyebrow {
-        color: var(--brand-primary);
+        color: var(--ds-accent-text, var(--brand-primary));
         font-size: 0.72rem;
         font-weight: 700;
         letter-spacing: 0.24em;
@@ -262,7 +262,7 @@
     }
 
     .endpoint-intelligence-shell .ei-link {
-        color: var(--brand-primary);
+        color: var(--ds-accent-text, var(--brand-primary));
     }
 
     .endpoint-intelligence-shell .ei-link:hover {
@@ -287,7 +287,7 @@
     .endpoint-intelligence-shell .ei-chip-primary {
         border-color: var(--brand-primary-border);
         background: var(--brand-primary-soft);
-        color: var(--brand-primary);
+        color: var(--ds-accent-text, var(--brand-primary));
     }
 
     .endpoint-intelligence-shell .ei-chip-accent {
@@ -297,15 +297,13 @@
     }
 
     .endpoint-intelligence-shell .ei-button-primary {
-        border-color: var(--brand-primary);
-        background: var(--brand-primary);
-        color: #ffffff;
+        border-color: var(--ds-accent-strong, #0369a1);
+        background: var(--ds-accent-strong, #0369a1);
+        color: var(--ds-on-accent, #ffffff);
     }
 
     .endpoint-intelligence-shell .ei-button-primary:hover {
-        background: var(--brand-accent, var(--brand-primary));
-        border-color: var(--brand-accent, var(--brand-primary));
-        color: #ffffff;
+        filter: brightness(0.92);
     }
 
     .endpoint-intelligence-shell .ei-button-accent {
@@ -392,7 +390,7 @@
     }
 
     .endpoint-intelligence-shell .ei-smart-nav__eyebrow {
-        color: var(--brand-primary);
+        color: var(--ds-accent-text, var(--brand-primary));
         font-size: 0.68rem;
         font-weight: 700;
         letter-spacing: 0.18em;
@@ -430,13 +428,13 @@
 
     .endpoint-intelligence-shell .ei-smart-tab:hover {
         border-color: var(--ei-border-strong);
-        color: var(--brand-primary);
+        color: var(--ds-accent-text, var(--brand-primary));
     }
 
     .endpoint-intelligence-shell .ei-smart-tab.is-active {
         border-color: var(--brand-primary-border);
         background: var(--brand-primary-soft);
-        color: var(--brand-primary);
+        color: var(--ds-accent-text, var(--brand-primary));
     }
 
     .endpoint-intelligence-shell .ei-smart-tab__icon {

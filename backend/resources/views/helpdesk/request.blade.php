@@ -5,13 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="no-referrer">
-    <title>Request help</title>
+    <title>{{ \App\Support\Branding::title('Request help') }}</title>
+    @include('partials.branding-head')
     <style>
         body { font-family: system-ui, Arial, sans-serif; background: #f1f5f9; color: #0f172a; margin: 0; padding: 24px; }
         main { max-width: 560px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 24px; }
         label { display: block; font-size: 14px; margin-top: 12px; }
         input, textarea { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #94a3b8; border-radius: 6px; font: inherit; margin-top: 4px; }
-        button { margin-top: 16px; padding: 10px 18px; border: 0; border-radius: 6px; background: #0f4c81; color: #fff; font: inherit; cursor: pointer; }
+        button { margin-top: 16px; padding: 10px 18px; border: 0; border-radius: 6px; background: var(--brand-primary-strong, #0f4c81); color: var(--brand-primary-on-strong, #fff); font: inherit; cursor: pointer; }
         .ok { background: #ecfdf5; border: 1px solid #6ee7b7; padding: 12px; border-radius: 8px; }
         .err { color: #b91c1c; font-size: 13px; }
         .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
@@ -19,6 +20,7 @@
 </head>
 <body>
 <main>
+    @include('partials.brand-mark')
     <h1>Request help</h1>
     @if ($done)
         <p class="ok" data-received>Thank you. Your request was received and the help desk will contact you at the e-mail address you gave.</p>

@@ -19,7 +19,7 @@ final class SymfonySmtpGateway implements SmtpGateway
         $transport->stop();
     }
 
-    public function send(array $settings, array $recipients, string $subject, string $body): void
+    public function send(array $settings, array $recipients, string $subject, string $body, ?string $html = null): void
     {
         $transport = $this->transport($settings);
         $email = (new Email())
@@ -27,6 +27,9 @@ final class SymfonySmtpGateway implements SmtpGateway
             ->to(...array_map(fn (string $a) => new Address($a), $recipients))
             ->subject($subject)
             ->text($body);
+        if ($html !== null && $html !== '') {
+            $email->html($html);
+        }
         (new Mailer($transport))->send($email);
     }
 

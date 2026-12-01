@@ -40,12 +40,17 @@
         --ds-sidebar-w: 17rem;
     }
 
+    /* Branding (App\Support\Branding): --brand-primary-strong / -on-strong / -on-dark are derived server-side so text and buttons
+       always reach 4.5:1 contrast, whatever primary colour was configured. The fallbacks are the stock sky-blue values. */
+    :root {
+        --ds-accent-strong: var(--brand-primary-strong, #0369a1);
+        --ds-accent-text: var(--brand-primary-strong, #0369a1);
+        --ds-on-accent: var(--brand-primary-on-strong, #ffffff);
+        --ds-focus: var(--brand-primary-strong, #0369a1);
+    }
     @supports (color: color-mix(in srgb, red 50%, blue)) {
         :root {
-            --ds-accent-strong: color-mix(in srgb, var(--brand-primary, #0ea5e9) 62%, #000);
-            --ds-accent-text: color-mix(in srgb, var(--brand-primary, #0ea5e9) 62%, #000);
             --ds-accent-soft: color-mix(in srgb, var(--brand-primary, #0ea5e9) 10%, #fff);
-            --ds-focus: color-mix(in srgb, var(--brand-primary, #0ea5e9) 62%, #000);
         }
     }
 
@@ -60,10 +65,7 @@
         --ds-muted: #9aaabf;
         --ds-hover: #1a2639;
 
-        --ds-accent-strong: #0369a1;
-        --ds-accent-text: #7dd3fc;
         --ds-accent-soft: #12304a;
-        --ds-focus: #7dd3fc;
 
         --ds-success-bg: #11301f; --ds-success-fg: #9be3b4; --ds-success-bd: #1f5a37;
         --ds-warning-bg: #3a2a0c; --ds-warning-fg: #f6d58b; --ds-warning-bd: #6b4d12;
@@ -72,12 +74,15 @@
         --ds-neutral-bg: #1a2639; --ds-neutral-fg: #c3cfdf; --ds-neutral-bd: #34455e;
     }
 
+    html[data-theme="dark"] {
+        --ds-accent-strong: var(--brand-primary-on-dark, #38bdf8);
+        --ds-accent-text: var(--brand-primary-on-dark, #7dd3fc);
+        --ds-on-accent: var(--brand-primary-on-on-dark, #0b1220);
+        --ds-focus: var(--brand-primary-on-dark, #7dd3fc);
+    }
     @supports (color: color-mix(in srgb, red 50%, blue)) {
         html[data-theme="dark"] {
-            --ds-accent-strong: color-mix(in srgb, var(--brand-primary, #0ea5e9) 62%, #000);
-            --ds-accent-text: color-mix(in srgb, var(--brand-primary, #0ea5e9) 55%, #fff);
             --ds-accent-soft: color-mix(in srgb, var(--brand-primary, #0ea5e9) 18%, #0f172a);
-            --ds-focus: color-mix(in srgb, var(--brand-primary, #0ea5e9) 55%, #fff);
         }
     }
 

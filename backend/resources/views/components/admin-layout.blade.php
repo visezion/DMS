@@ -1,57 +1,11 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 @php
-    $brandingSetting = \App\Models\ControlPlaneSetting::query()->find('ui.branding');
-    $branding = is_array($brandingSetting?->value ?? null) ? (($brandingSetting->value['value'] ?? []) ?: []) : [];
-    if (!is_array($branding)) {
-        $branding = [];
-    }
-    $brandName = trim((string) ($branding['project_name'] ?? 'DMS Admin')) ?: 'DMS Admin';
-    $brandTagline = trim((string) ($branding['project_tagline'] ?? 'Centralized control for Windows fleet operations')) ?: 'Centralized control for Windows fleet operations';
-    $brandPrimary = strtoupper((string) ($branding['primary_color'] ?? '#0EA5E9'));
-    $brandAccent = strtoupper((string) ($branding['accent_color'] ?? '#F97316'));
-    $brandBackground = strtoupper((string) ($branding['background_color'] ?? '#F1F5F9'));
-    $brandSidebarTint = strtoupper((string) ($branding['sidebar_tint'] ?? '#FFFFFF'));
-    $brandRadiusPx = max(0, min(32, (int) ($branding['border_radius_px'] ?? 12)));
-    $brandLogo = is_string($branding['logo_url'] ?? null) ? trim((string) $branding['logo_url']) : '';
-    $brandFavicon = is_string($branding['favicon_url'] ?? null) ? trim((string) $branding['favicon_url']) : '';
-    $currentScheme = strtolower((string) request()->getScheme());
-    $currentHost = strtolower((string) request()->getHost());
-    $normalizeLocalAssetScheme = function (?string $url) use ($currentScheme, $currentHost): string {
-        $url = trim((string) $url);
-        if ($url === '' || preg_match('/^https?:\/\//i', $url) !== 1) {
-            return $url;
-        }
-
-        $parts = parse_url($url);
-        if (!is_array($parts)) {
-            return $url;
-        }
-
-        $host = strtolower((string) ($parts['host'] ?? ''));
-        $scheme = strtolower((string) ($parts['scheme'] ?? 'http'));
-        if ($host === '' || $host !== $currentHost || $scheme === $currentScheme) {
-            return $url;
-        }
-
-        $userInfo = '';
-        if (isset($parts['user'])) {
-            $userInfo = (string) $parts['user'];
-            if (isset($parts['pass'])) {
-                $userInfo .= ':'.(string) $parts['pass'];
-            }
-            $userInfo .= '@';
-        }
-
-        $port = isset($parts['port']) ? ':'.$parts['port'] : '';
-        $path = (string) ($parts['path'] ?? '');
-        $query = isset($parts['query']) ? '?'.$parts['query'] : '';
-        $fragment = isset($parts['fragment']) ? '#'.$parts['fragment'] : '';
-
-        return $currentScheme.'://'.$userInfo.$host.$port.$path.$query.$fragment;
-    };
-    $brandLogo = $normalizeLocalAssetScheme($brandLogo);
-    $brandFavicon = $normalizeLocalAssetScheme($brandFavicon);
+    $brandData = \App\Support\Branding::get();
+    $brandName = $brandData['name'];
+    $brandTagline = $brandData['tagline'];
+    $brandLogo = $brandData['logo_url'];
+    $brandFavicon = $brandData['favicon_url'];
     $endpointIntelligenceSetting = \App\Models\ControlPlaneSetting::query()->find('endpoint_intelligence.enabled');
     $endpointIntelligenceEnabled = is_array($endpointIntelligenceSetting?->value ?? null)
         ? (bool) ($endpointIntelligenceSetting->value['value'] ?? true)
@@ -462,37 +416,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    <title>{{ $title ?? $brandName }}</title>
-    @if($brandFavicon !== '')
-        <link rel="icon" type="image/png" href="{{ $brandFavicon }}">
-    @endif
+    <title>{{ \App\Support\Branding::title($title ?? null) }}</title>
     @include('partials.theme-init')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     {{-- No external fonts or icons: system font stack, inline Lucide icons. Tokens and components are inlined below. --}}
     @include('partials.design-system')
     @include('partials.navigation-extras')
+    @include('partials.branding-head')
 </head>
 <body
     class="min-h-screen text-ink admin-layout-shell"
-    style="
-        --brand-primary: {{ $brandPrimary }};
-        --brand-primary-soft: {{ $brandPrimary }}1A;
-        --brand-primary-soft-2: {{ $brandPrimary }}26;
-        --brand-primary-border: {{ $brandPrimary }}66;
-        --brand-accent: {{ $brandAccent }};
-        --brand-accent-soft: {{ $brandAccent }}1A;
-        --brand-accent-soft-2: {{ $brandAccent }}26;
-        --brand-accent-border: {{ $brandAccent }}66;
-        --brand-radius-base: {{ $brandRadiusPx }}px;
-        --brand-radius-sm: max(2px, calc(var(--brand-radius-base) - 4px));
-        --brand-radius-md: max(4px, calc(var(--brand-radius-base) - 2px));
-        --brand-radius-lg: var(--brand-radius-base);
-        --brand-radius-xl: calc(var(--brand-radius-base) + 2px);
-        --brand-radius-2xl: calc(var(--brand-radius-base) + 4px);
-        --brand-radius-3xl: calc(var(--brand-radius-base) + 8px);
-        --brand-background: {{ $brandBackground }};
-        --brand-background-light: {{ $brandBackground }};
-    "
 >
 <a href="#main-content" class="ds-skip">Skip to content</a>
 <div id="admin-shell" class="ds-shell">

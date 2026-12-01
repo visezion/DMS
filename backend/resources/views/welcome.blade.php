@@ -1,32 +1,24 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 @php
-    $brandingSetting = \App\Models\ControlPlaneSetting::query()->find('ui.branding');
-    $branding = is_array($brandingSetting?->value ?? null) ? (($brandingSetting->value['value'] ?? []) ?: []) : [];
-    if (!is_array($branding)) {
-        $branding = [];
-    }
-
-    $brandName = trim((string) ($branding['project_name'] ?? config('app.name', 'DMS'))) ?: config('app.name', 'DMS');
-    $brandTagline = trim((string) ($branding['project_tagline'] ?? 'Centralized control for Windows fleet operations')) ?: 'Centralized control for Windows fleet operations';
-    $brandPrimary = strtoupper((string) ($branding['primary_color'] ?? '#0EA5E9'));
-    $brandAccent = strtoupper((string) ($branding['accent_color'] ?? '#F97316'));
-    $brandBackground = strtoupper((string) ($branding['background_color'] ?? '#F1F5F9'));
-    $brandSidebarTint = strtoupper((string) ($branding['sidebar_tint'] ?? '#FFFFFF'));
-    $brandLogo = is_string($branding['logo_url'] ?? null) ? trim((string) $branding['logo_url']) : '';
-    $brandFavicon = is_string($branding['favicon_url'] ?? null) ? trim((string) $branding['favicon_url']) : '';
+    $brandData = \App\Support\Branding::get();
+    $brandName = $brandData['name'];
+    $brandTagline = $brandData['tagline'];
+    $brandPrimary = $brandData['primary'];
+    $brandAccent = $brandData['accent'];
+    $brandBackground = $brandData['background'];
+    $brandSidebarTint = $brandData['sidebar_tint'];
+    $brandLogo = $brandData['logo_url'];
 
     $heroTitle = $brandName.' unifies endpoint control with precision';
 @endphp
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $brandName }} | Device Security Platform</title>
-    @if($brandFavicon !== '')
-        <link rel="icon" type="image/png" href="{{ $brandFavicon }}">
-    @endif
+    <title>{{ \App\Support\Branding::title('Device Security Platform') }}</title>
     @include('partials.theme-init')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.branding-head')
     <style>
         :root {
             --brand-primary: {{ $brandPrimary }};
@@ -67,8 +59,8 @@
         }
 
         .btn-primary {
-            background: var(--brand-primary);
-            color: #fff;
+            background: var(--brand-primary-strong);
+            color: var(--brand-primary-on-strong);
         }
 
         .btn-primary:hover {
@@ -193,9 +185,9 @@
         <div class="mx-auto flex w-full max-w-7xl items-center justify-between px-4 py-5 sm:px-6 lg:px-8">
             <div class="flex items-center gap-3">
                 @if($brandLogo !== '')
-                    <img src="{{ $brandLogo }}" alt="Brand logo" class="h-10 w-auto max-w-[11rem] object-contain">
+                    <img src="{{ $brandLogo }}" alt="{{ $brandName }}" class="h-10 w-auto max-w-[11rem] object-contain">
                 @else
-                    <div class="h-10 w-10 rounded-full text-white grid place-items-center font-bold" style="background: var(--brand-primary);">
+                    <div class="h-10 w-10 rounded-full grid place-items-center font-bold" style="background: var(--brand-primary-strong); color: var(--brand-primary-on-strong);">
                         {{ strtoupper(substr($brandName, 0, 1)) }}
                     </div>
                 @endif
@@ -269,9 +261,9 @@
                         <div class="core">
                             <div>
                                 @if($brandLogo !== '')
-                                    <img src="{{ $brandLogo }}" alt="Brand logo" class="mx-auto mb-2 h-10 w-auto max-w-[8rem] object-contain">
+                                    <img src="{{ $brandLogo }}" alt="{{ $brandName }}" class="mx-auto mb-2 h-10 w-auto max-w-[8rem] object-contain">
                                 @else
-                                    <div class="mx-auto mb-3 h-12 w-12 rounded-full text-white grid place-items-center font-bold" style="background: var(--brand-primary);">
+                                    <div class="mx-auto mb-3 h-12 w-12 rounded-full grid place-items-center font-bold" style="background: var(--brand-primary-strong); color: var(--brand-primary-on-strong);">
                                         {{ strtoupper(substr($brandName, 0, 1)) }}
                                     </div>
                                 @endif

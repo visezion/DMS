@@ -115,6 +115,38 @@ redefines the tokens. Type: system font stack, 0.875rem body, 1.5rem page title.
 Focus: 2px outline on `:focus-visible`. Phone: no horizontal page scroll (tables scroll inside `.ds-table-wrap`).
 Older Tailwind pages keep working through the existing dark-theme overrides in `resources/css/app.css`.
 
+## Branding
+
+One source: `App\Support\Branding` (never read `ui.branding` in a view). It reads Settings > Branding and the organisation name,
+caches per request, never throws, and falls back to defaults when nothing is configured or the database is down (setup wizard,
+error pages).
+
+**Configurable** (Settings > Branding, super admin): project name, tagline, primary colour, secondary accent, background, sidebar
+tint, corner radius, logo, favicon (uploads go through `SecureUploadStore`, served by `UploadedAssetController`). Name order:
+project name set in Branding, else the organisation name (`org.name`, set by the setup wizard), else "DMS". Defaults: name DMS,
+sky-blue primary, bundled shield mark instead of a logo, inline shield favicon (no external request).
+
+**Where it applies**: admin layout and every module page (title "<Page> · <Brand>", sidebar logo/name, favicon); sign-in, MFA and
+sign-up; welcome page; first-run setup wizard (defaults until the organisation name is saved, then that name); public helpdesk
+request form; error pages 403/404/409/419/429/500/503 (`resources/views/errors`, self-contained, no Vite/session/database
+needed); notification e-mails (branded HTML header with logo or name, plus a plain-text part, "[Brand] SEVERITY: title", From name
+defaults to the brand); asset label print page (brand line on each label). Partials: `partials/branding-head` (favicon +
+`:root` variables, include in every `<head>`), `partials/brand-mark`, `emails/notification`.
+Not branded on purpose: technical names (DMS Freeze, DMS Native Protection, job types), agent install scripts and the PKI root
+download (plain text), and the agent's on-PC messages (see below).
+
+**Contrast rules**: the configured primary is used as-is only for decoration (borders, tints, chart-like marks). Anything that
+carries text uses derived variables computed server-side by `Branding::derive()`: `--brand-primary-strong` (text and button
+background, at least 4.5:1 on white and on its own 10% tint, darkened step by step keeping the hue), `--brand-primary-on-strong`
+(white or near-black, whichever reads better on it), and for dark theme `--brand-primary-on-dark` (at least 4.5:1 on the dark
+surfaces and tint, lightened) with `--brand-primary-on-on-dark`. Design-system tokens map onto them: `--ds-accent-strong`,
+`--ds-accent-text`, `--ds-focus`, `--ds-on-accent`. New components must use the `--ds-*` tokens, never raw `--brand-primary` for
+text or a white label on `--brand-primary`. `tests/Unit/BrandingContrastTest` checks the rule for a spread of colours.
+
+**Agent-side text**: the agent's consent and lock messages do not carry the brand name today (the payloads have technician,
+method and reason only). Showing the organisation name there needs a server payload field plus an agent change and is
+deliberately not part of this change.
+
 ## Adding a page
 
 1. Route + controller as usual; return a view using `<x-admin-layout title="..." heading="...">`.

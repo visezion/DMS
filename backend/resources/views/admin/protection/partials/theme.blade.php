@@ -69,12 +69,12 @@
     .protection-shell .pr-header__icon {
         border: 1px solid var(--brand-primary-border, #94a3b8);
         background: var(--brand-primary-soft, #e0f2fe);
-        color: var(--brand-primary, #0ea5e9);
+        color: var(--ds-accent-text, #0ea5e9);
         border-radius: var(--brand-radius-2xl, 1rem);
     }
 
     .protection-shell .pr-eyebrow {
-        color: var(--brand-primary, #0ea5e9);
+        color: var(--ds-accent-text, #0ea5e9);
     }
 
     .protection-shell .pr-tabs {
@@ -100,13 +100,13 @@
     }
 
     .protection-shell .pr-tab:hover {
-        color: var(--brand-primary, #0ea5e9);
+        color: var(--ds-accent-text, #0ea5e9);
     }
 
     .protection-shell .pr-tab.is-active {
         border-color: var(--brand-primary-border, #94a3b8);
         background: var(--brand-primary-soft, #e0f2fe);
-        color: var(--brand-primary, #0ea5e9);
+        color: var(--ds-accent-text, #0ea5e9);
     }
 
     .protection-shell .pr-subtab {
@@ -122,11 +122,11 @@
     }
 
     .protection-shell .pr-subtab:hover {
-        color: var(--brand-primary, #0ea5e9);
+        color: var(--ds-accent-text, #0ea5e9);
     }
 
     .protection-shell .pr-subtab.is-active {
-        color: var(--brand-primary, #0ea5e9);
+        color: var(--ds-accent-text, #0ea5e9);
         border-bottom-color: var(--brand-primary, #0ea5e9);
         font-weight: 600;
     }
@@ -254,7 +254,7 @@
     }
 
     .protection-shell .pr-table a.pr-sort:hover {
-        color: var(--brand-primary, #0ea5e9);
+        color: var(--ds-accent-text, #0ea5e9);
     }
 
     /* Fill the row by default, with no specificity: a field that carries its own width utility (w-44 beside a button) must
@@ -317,12 +317,13 @@
     }
 
     .protection-shell .pr-btn-primary {
-        background: var(--brand-primary, #0ea5e9);
-        color: #ffffff;
+        background: var(--ds-accent-strong, #0369a1);
+        color: var(--ds-on-accent, #ffffff);
     }
 
     .protection-shell .pr-btn-primary:hover:not(:disabled) {
-        background: var(--brand-accent, var(--brand-primary, #0ea5e9));
+        background: var(--ds-accent-strong, #0369a1);
+        filter: brightness(0.92);
     }
 
     .protection-shell .pr-btn-secondary {
@@ -340,7 +341,7 @@
 
     .protection-shell .pr-btn-secondary:hover:not(:disabled) {
         border-color: var(--brand-primary, #0ea5e9);
-        color: var(--brand-primary, #0ea5e9);
+        color: var(--ds-accent-text, #0ea5e9);
     }
 
     .protection-shell .pr-btn-caution {

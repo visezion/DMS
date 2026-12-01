@@ -17,8 +17,9 @@ interface SmtpGateway
     /**
      * @param  array<string,mixed>  $settings
      * @param  array<int,string>  $recipients
+     * @param  string|null  $html  branded HTML alternative; $body stays the plain-text part
      *
      * @throws \Throwable
      */
-    public function send(array $settings, array $recipients, string $subject, string $body): void;
+    public function send(array $settings, array $recipients, string $subject, string $body, ?string $html = null): void;
 }

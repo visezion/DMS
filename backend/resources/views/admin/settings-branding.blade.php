@@ -1,7 +1,7 @@
 <x-admin-layout title="Branding" heading="Branding">
     @php
         $branding = array_merge([
-            'project_name' => 'DMS Admin',
+            'project_name' => 'DMS',
             'project_tagline' => 'Centralized control for Windows fleet operations',
             'primary_color' => '#0EA5E9',
             'accent_color' => '#F97316',
@@ -13,7 +13,7 @@
         ], is_array($branding ?? null) ? $branding : []);
     @endphp
 
-    <x-ui.page-header title="Branding" description="Customize project identity and UI color theme across the admin console." icon="palette">
+    <x-ui.page-header title="Branding" description="One identity for the whole product: console, sign-in, setup, public forms, error pages, e-mails and printed labels. Until a project name is set here, the organisation name (or DMS) is used. Text and buttons always get a readable variant of the primary colour, so low-contrast colours never break readability." icon="palette">
         <x-ui.button variant="secondary" icon="arrow-left" :href="route('admin.settings')">Back to Settings</x-ui.button>
     </x-ui.page-header>
 

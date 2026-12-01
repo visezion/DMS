@@ -43,13 +43,13 @@ return Application::configure(basePath: dirname(__DIR__))
                 return redirect()->route('admin.saas.tenants')->withErrors(['tenant' => $message]);
             }
 
-            return response($message, 409);
+            return response()->view('errors.409', ['exception' => new \RuntimeException($message)], 409);
         });
         $exceptions->render(function (\App\Exceptions\Tenancy\CrossTenantViolationException $e, \Illuminate\Http\Request $request) {
             $message = 'Cross-organisation access is not allowed.';
 
             return $request->expectsJson() || $request->is('api/*')
                 ? response()->json(['message' => $message, 'code' => 'cross_tenant'], 403)
-                : response($message, 403);
+                : response()->view('errors.403', ['exception' => new \RuntimeException($message)], 403);
         });
     })->create();

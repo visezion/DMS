@@ -350,6 +350,11 @@
             <h3 class="font-semibold text-lg text-slate-900">UI Update Log</h3>
             <span class="doc-kbd">Last update: 2026-12-01</span>
         </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-branding-everywhere">
+            <p class="font-medium text-slate-900">Branding now applies to every page: one name, logo, favicon and colour everywhere.</p>
+            <p>- Settings, Branding is now the single source for the console, sign-in, MFA, sign-up, the welcome page, the first-run setup wizard, the public help request form, all error pages (403, 404, 409, 419, 429, 500, 503), notification e-mails and printed asset labels. Page titles read "Page - Your name". Until a project name is set in Branding, your organisation name is used, then "DMS". Nothing is loaded from outside: the default mark and favicon are built in.</p>
+            <p>- If a chosen colour is hard to read (for example light yellow), text and buttons automatically use a darker or lighter variant of it, in light and dark theme, so contrast stays at least 4.5:1. The colour you picked is still used for borders and tints. E-mails now have a branded header and a plain-text version. The agent's on-PC messages do not show the brand name yet. See docs/strategy/DESIGN_SYSTEM.md, Branding.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-controller-split">
             <p class="font-medium text-slate-900">Behind the scenes: the admin console code is split by area. Nothing changes for you.</p>
             <p>- The single very large admin controller was split into focused controllers (devices, groups, packages, policies, jobs, agent delivery, access, settings, security, profile, tenants, docs, notes) with the shared logic moved into services. Every page, address, permission check, message and redirect behaves exactly as before. A new test checks that every route points at a real controller action, and module boundary rules (Deptrac) now run in CI so new cross-area dependencies are caught. See docs/strategy/MODULES.md.</p>

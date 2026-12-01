@@ -84,6 +84,7 @@ class BrandingController extends Controller
             ['value' => ['value' => $branding], 'updated_by' => $request->user()?->id]
         );
 
+        \App\Support\Branding::flush();
         $auditLogger->log('settings.branding.update.web', 'control_plane_settings', 'ui.branding', null, $branding, $request->user()?->id);
 
         return back()->with('status', 'Branding updated successfully.');
@@ -92,7 +93,7 @@ class BrandingController extends Controller
     private function brandingDefaults(): array
     {
         return [
-            'project_name' => 'DMS Admin',
+            'project_name' => 'DMS',
             'project_tagline' => 'Centralized control for Windows fleet operations',
             'primary_color' => '#0EA5E9',
             'accent_color' => '#F97316',
