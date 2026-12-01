@@ -138,7 +138,7 @@ function New-LabPolicy([ValidateSet('Audit', 'Enforce')][string]$Mode, [int]$Cou
 function Deploy-Cip([string]$cip) {
     $id = [IO.Path]::GetFileNameWithoutExtension($cip)
     if ($UseCiTool) {
-        $out = & $CiTool --update-policy $cip 2>&1
+        $out = & $CiTool --update-policy $cip --json 2>&1
         if ($LASTEXITCODE -ne 0) { throw "CiTool --update-policy failed ($LASTEXITCODE): $out" }
         return @{ method = 'CiTool'; rebootRequired = $false }
     }
@@ -170,7 +170,7 @@ function Remove-LabPolicy {
     if (-not $s.policyId) { return @{ removed = $false; note = 'no lab policy in state' } }
     $id = $s.policyId.Trim('{', '}')
     if ($UseCiTool) {
-        $out = & $CiTool --remove-policy "{$id}" 2>&1
+        $out = & $CiTool --remove-policy "{$id}" --json 2>&1
         Remove-Item (Join-Path $ActiveDir "{$id}.cip") -ErrorAction SilentlyContinue
         return @{ removed = ($LASTEXITCODE -eq 0); method = 'CiTool --remove-policy'; rebootRequired = $false; output = "$out" }
     }
@@ -201,13 +201,26 @@ function Test-PolicyPresent {
 
 # ------------------------------------------------------------------ standard user tests
 function Initialize-TestUser {
-    if (-not (Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue)) {
-        $pw = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ }) + '!a1'
-        New-LocalUser -Name $UserName -Password (ConvertTo-SecureString $pw -AsPlainText -Force) -PasswordNeverExpires -AccountNeverExpires | Out-Null
-        Add-LocalGroupMember -Group 'Users' -Member $UserName
-        $protected = ConvertTo-SecureString $pw -AsPlainText -Force | ConvertFrom-SecureString   # DPAPI, this machine and this admin only
-        Set-State @{ userSecret = $protected }
-    }
+    # A user that exists without a stored secret (an earlier run stopped half-way) gets a new password, so the tests can always log it on.
+    $exists = [bool](Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue)
+    if ($exists -and (Get-State).userSecret) { return }
+    $pw = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char]$_ }) + '!a1'
+    $secure = ConvertTo-SecureString $pw -AsPlainText -Force
+    if ($exists) { Set-LocalUser -Name $UserName -Password $secure -PasswordNeverExpires $true }
+    else { New-LocalUser -Name $UserName -Password $secure -PasswordNeverExpires -AccountNeverExpires | Out-Null }
+    # New local users are already in Users on most builds; "already a member" must not stop the script.
+    Add-LocalGroupMember -Group 'Users' -Member $UserName -ErrorAction SilentlyContinue
+    Set-State @{ userSecret = (Protect-LabSecret $pw) }
+}
+# Machine-scope DPAPI: user-scope DPAPI fails in a non-interactive SSH logon (no loaded profile). Lab-only throwaway account; any local
+# admin on this VM can read it, which is acceptable for a test user that the Cleanup stage deletes.
+function Protect-LabSecret([string]$plain) {
+    Add-Type -AssemblyName System.Security
+    [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes($plain), $null, 'LocalMachine'))
+}
+function Unprotect-LabSecret([string]$blob) {
+    Add-Type -AssemblyName System.Security
+    [Text.Encoding]::UTF8.GetString([Security.Cryptography.ProtectedData]::Unprotect([Convert]::FromBase64String($blob), $null, 'LocalMachine'))
 }
 function Initialize-TestBinaries {
     New-Item -ItemType Directory -Force -Path $LabRoot, $LabAllowedDir | Out-Null
@@ -222,14 +235,14 @@ function Initialize-TestBinaries {
 function Invoke-StdUserTests([string]$phase) {
     Initialize-TestUser
     $s = Get-State
-    $pw = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR((ConvertTo-SecureString $s.userSecret)))
+    $pw = Unprotect-LabSecret $s.userSecret
     $out = Join-Path $LabRoot "std-$phase.json"
     Remove-Item $out -ErrorAction SilentlyContinue
     $script = @"
 `$r = [ordered]@{}
 function T([string]`$n, [scriptblock]`$b) { try { `$r[`$n] = & `$b } catch { `$r[`$n] = 'EXCEPTION: ' + `$_.Exception.Message } }
 function RunExe([string]`$p, [string]`$a) {
-  try { `$pr = Start-Process -FilePath `$p -ArgumentList `$a -PassThru -WindowStyle Hidden; if (-not `$pr.WaitForExit(15000)) { `$pr.Kill(); return 'timeout' }; return 'ran, exit ' + `$pr.ExitCode }
+  try { `$sp = @{ FilePath = `$p; PassThru = `$true; WindowStyle = 'Hidden' }; if (`$a) { `$sp.ArgumentList = `$a }; `$pr = Start-Process @sp; if (-not `$pr.WaitForExit(15000)) { `$pr.Kill(); return 'timeout' }; return 'ran, exit ' + `$pr.ExitCode }
   catch { return 'NOT RUN: ' + `$_.Exception.Message }
 }
 `$r['whoami'] = [Security.Principal.WindowsIdentity]::GetCurrent().Name
@@ -253,8 +266,17 @@ T 'bcdedit_as_standard_user' { RunExe "`$env:windir\System32\bcdedit.exe" '/enum
     Start-ScheduledTask -TaskName $name
     $deadline = (Get-Date).AddSeconds(120)
     while ((Get-Date) -lt $deadline -and -not (Test-Path $out)) { Start-Sleep -Seconds 2 }
+    $taskInfo = Get-ScheduledTaskInfo -TaskName $name -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
-    if (-not (Test-Path $out)) { return [ordered]@{ error = 'standard-user test produced no result file (the test task itself may have been blocked)' } }
+    if (-not (Test-Path $out)) {
+        # Standard users lack "Log on as a batch job" on a default client, so the task may never start. App Control is device-wide
+        # (it applies to every user, admins included), so running the same probes as this admin still tests the policy; whoami says who ran them.
+        & powershell.exe -NoProfile -NonInteractive -File $scriptPath | Out-Null
+        if (-not (Test-Path $out)) { return [ordered]@{ error = 'test produced no result file'; taskLastResult = $taskInfo.LastTaskResult } }
+        $r = Get-Content $out -Raw | ConvertFrom-Json
+        $r | Add-Member -NotePropertyName note -NotePropertyValue ("standard-user task did not run (last result $($taskInfo.LastTaskResult)); probes ran as the admin") -Force
+        return $r
+    }
     Get-Content $out -Raw | ConvertFrom-Json
 }
 function Get-CiEvents([datetime]$since) {

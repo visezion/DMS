@@ -622,6 +622,9 @@
             @if($navCanViewProtection)
                 @include('admin.protection.partials.nav', ['mobile' => false])
             @endif
+            @if($topbarCan('app_control.view'))
+                <a class="nav-link block rounded-lg px-3 py-1.5 mt-1 {{ request()->routeIs('admin.lockdown*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.lockdown.index') }}" data-lockdown-nav>Application control</a>
+            @endif
             <details class="pt-2 group" {{ request()->routeIs('admin.agent*') ? 'open' : '' }}>
                 <summary class="list-none cursor-pointer rounded-lg px-3 py-1.5 flex items-center justify-between {{ request()->routeIs('admin.agent*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}">
                     <span>Deployment Center</span>
@@ -641,6 +644,8 @@
                         <a class="nav-link block rounded-lg px-3 py-1.5 {{ request()->routeIs('admin.settings') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.settings') }}">General</a>
                         <a class="nav-link block rounded-lg px-3 py-1.5 {{ request()->routeIs('admin.security-hardening*') || request()->routeIs('admin.security-command-center*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }} flex items-center gap-2" href="{{ route('admin.security-hardening') }}" data-iconized="1"><span aria-hidden="true" class="text-current"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-4 h-4"><path d="M12 3 5 6v6c0 5 3 7.7 7 9 4-1.3 7-4 7-9V6l-7-3Z"></path><path d="m9.5 12 1.8 1.8L14.8 10"></path></svg></span><span>Security Hardening</span></a>
                         <a class="nav-link block rounded-lg px-3 py-1.5 {{ request()->routeIs('admin.settings.branding*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.settings.branding') }}">Branding</a>
+                        <a class="nav-link block rounded-lg px-3 py-1.5 {{ request()->routeIs('admin.settings.certificates*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.settings.certificates.index') }}">Certificates & trust</a>
+                        <a class="nav-link block rounded-lg px-3 py-1.5 {{ request()->routeIs('admin.integrations*') || request()->routeIs('admin.settings.organization*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.integrations.index') }}">Integrations</a>
                     </div>
                 </details>
                 <details class="pt-2 group" {{ request()->routeIs('admin.access*') ? 'open' : '' }}>
@@ -1017,6 +1022,9 @@
                     @if($navCanViewProtection)
                         @include('admin.protection.partials.nav', ['mobile' => true])
                     @endif
+                    @if($topbarCan('app_control.view'))
+                        <a class="nav-link block rounded-lg px-3 py-2 mt-1 {{ request()->routeIs('admin.lockdown*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.lockdown.index') }}" data-lockdown-nav>Application control</a>
+                    @endif
 
                     <details class="pt-1 group" {{ request()->routeIs('admin.agent*') ? 'open' : '' }}>
                         <summary class="list-none cursor-pointer rounded-lg px-3 py-2 flex items-center justify-between {{ request()->routeIs('admin.agent*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}">
@@ -1038,6 +1046,8 @@
                                 <a class="nav-link block rounded-lg px-3 py-2 {{ request()->routeIs('admin.settings') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.settings') }}">General</a>
                                 <a class="nav-link block rounded-lg px-3 py-2 {{ request()->routeIs('admin.security-hardening*') || request()->routeIs('admin.security-command-center*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.security-hardening') }}">Security Hardening</a>
                                 <a class="nav-link block rounded-lg px-3 py-2 {{ request()->routeIs('admin.settings.branding*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.settings.branding') }}">Branding</a>
+                                <a class="nav-link block rounded-lg px-3 py-2 {{ request()->routeIs('admin.settings.certificates*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.settings.certificates.index') }}">Certificates & trust</a>
+                        <a class="nav-link block rounded-lg px-3 py-2 {{ request()->routeIs('admin.integrations*') || request()->routeIs('admin.settings.organization*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.integrations.index') }}">Integrations</a>
                             </div>
                         </details>
 

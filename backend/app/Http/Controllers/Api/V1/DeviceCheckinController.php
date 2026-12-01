@@ -519,6 +519,14 @@ class DeviceCheckinController extends Controller
                 $this->handleBaselineProfileResult($device, $job, $resultPayload, $run);
             }
         }
+        // Application control (lockdown): store the agent's report (apply_policy rule result, app_control_* job result).
+        if ($device && $job && is_array($resultPayload) && ($job->job_type === 'apply_policy' || \App\Services\Lockdown\LockdownRules::isLockdownJobType($job->job_type))) {
+            try {
+                app(\App\Services\Lockdown\AppControlReportIngestor::class)->ingestJobResult($device, $job, $resultPayload);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
         if ($job && $job->job_type === 'reconcile_software_inventory' && is_array($resultPayload)) {
             if ($device) {
                 $tags = is_array($device->tags) ? $device->tags : [];

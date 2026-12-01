@@ -355,6 +355,25 @@
             <h3 class="font-semibold text-lg text-slate-900">UI Update Log</h3>
             <span class="doc-kbd">Last update: 2026-12-01</span>
         </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-setup-pki">
+            <p class="font-medium text-slate-900">First-run setup wizard, internal certificate authority and dmsctl.</p>
+            <p>- New installs are set up in the browser at /setup: organization and time zone, first administrator (strong password and mandatory authenticator-app MFA), server address(es), and certificates. The wizard exists only until it is finished and only with the one-time token printed by <code>php artisan dms:setup --web</code> (Docker: <code>dmsctl setup-token</code>). Existing installations never get a wizard.</p>
+            <p>- DMS can generate its own certificate authority (ECDSA P-256 root and issuing CA, keys encrypted with APP_KEY), issue the server certificate for your host names/IPs, renew it automatically 30 days before expiry, and pin the root in agent installers. Or import your own CA, or use a public/ACME certificate from your proxy. Nothing is purchased or sent to a third party.</p>
+            <p>- Settings, Certificates & trust shows status and expiry warnings, lets a platform administrator download the root, re-issue the server certificate or rotate the issuing CA (password re-entry, audited), and has the switch for mutual TLS with device certificates (off by default; the agent does not request a client certificate yet). Browsers on PCs without the root installed will warn: the page explains how to install it without Group Policy.</p>
+            <p>- <code>deploy/scripts/dmsctl</code>: install, status, backup (encrypted with age or openssl), restore with --verify, upgrade with automatic rollback. See docs/strategy/SETUP_AND_PKI.md.</p>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-integrations">
+            <p class="font-medium text-slate-900">Settings &gt; Integrations and Settings &gt; Organization.</p>
+            <p>- New Integrations page: add email (SMTP), signed HTTPS webhook or syslog (SIEM) connectors from forms generated from each connector's schema. Secrets are stored encrypted and are never shown again. Test, enable/disable, health badge with last error, delivery log with retry, and Notification routing (which events go where).</p>
+            <p>- Alerts are queued in an outbox and delivered in the background with retry and back-off, so an offline mail server or SIEM never slows or breaks DMS. Routable events: protection alerts, agent security events (for example missed check-ins) and approval requests. Needs the settings.manage permission.</p>
+            <p>- New Organization page (name, support contact, time zone, default language, network form presets). The built-in example 10.0.0.x addresses in the DNS/IP policy forms are gone; set your own presets here.</p>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-lockdown">
+            <p class="font-medium text-slate-900">Application control (lockdown): audit first, approve apps, then enforce.</p>
+            <p>- New "Application control" page: each PC's mode (not set up, learning, enforcing) with audit progress in hours, the programs the PCs would have blocked with an "Allow this app" button (by fingerprint or whole folder), a "Ready to enforce" list and approvals waiting for a second person. Policies and a Lockdown card on the device page are included.</p>
+            <p>- Enforce is refused by the server unless every PC audited long enough, DMS itself would not be blocked, and a second person approved it. "Revert to audit" is one click with no approval. USB rules: Block USB storage and Read-only USB storage presets.</p>
+            <p>- AI assistants and automation cannot enforce, approve, remove or (by default) use the kill switch. Unsigned policies can be removed by a local administrator; DMS re-applies them. Students should not be local administrators.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-feature-reality">
             <p class="font-medium text-slate-900">Feature reality cleanup: removed or relabelled anything that did not work.</p>
             <p>- Removed the Engine Tuning page (its proposals were hardcoded); the old link redirects to Autonomy. Removed the unused "mesh id" field from device Quick Edit.</p>

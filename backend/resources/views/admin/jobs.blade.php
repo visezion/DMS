@@ -120,7 +120,13 @@
                         </div>
                     </div>
 
+                    @if(session('warning'))
+                        <div class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="run-command-policy-warning">{{ session('warning') }}</div>
+                    @endif
                     <div id="run-command-options" class="space-y-3">
+                        <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="run-command-policy-note">
+                            <strong>run_command is off by default on agents.</strong> A device runs it only after a signed agent policy enables it (Agent security &gt; Agent policy), and only for allowlisted script hashes. Restart and shut down use dedicated power actions and do not need it.
+                        </p>
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <label class="mb-1 block text-xs font-medium text-slate-600">Run As (run_command)</label>

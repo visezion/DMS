@@ -1,0 +1,57 @@
+<x-admin-layout title="Organization" heading="Organization">
+    @php $input = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm'; @endphp
+
+    <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
+        <h3 class="font-semibold">Organization</h3>
+        <p class="text-xs text-slate-600 mt-1">Basics about your organization. Everything here is optional and can be changed any time; nothing needs a code change.</p>
+        @unless($canSave)<p class="mt-2 text-xs text-amber-700">You can view these values. Changing them needs the platform administrator permission.</p>@endunless
+    </div>
+
+    <form method="POST" action="{{ route('admin.settings.organization.update') }}" class="rounded-2xl bg-white border border-slate-200 p-4 grid gap-4 md:grid-cols-2">
+        @csrf
+        <div>
+            <label class="text-xs uppercase text-slate-500" for="org_name">Organization name</label>
+            <input id="org_name" name="org_name" value="{{ old('org_name', $values['org_name']) }}" maxlength="120" class="{{ $input }}" @disabled(! $canSave) />
+            @error('org_name')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label class="text-xs uppercase text-slate-500" for="org_support_contact">Support contact</label>
+            <input id="org_support_contact" name="org_support_contact" value="{{ old('org_support_contact', $values['org_support_contact']) }}" maxlength="200" placeholder="helpdesk@example.org or extension 1234" class="{{ $input }}" @disabled(! $canSave) />
+        </div>
+        <div>
+            <label class="text-xs uppercase text-slate-500" for="org_timezone">Time zone</label>
+            <select id="org_timezone" name="org_timezone" class="{{ $input }}" @disabled(! $canSave)>
+                <option value="">Not set (server default)</option>
+                @foreach($timezones as $zone)
+                    <option value="{{ $zone }}" @selected(old('org_timezone', $values['org_timezone']) === $zone)>{{ $zone }}</option>
+                @endforeach
+            </select>
+            @error('org_timezone')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
+        </div>
+        <div>
+            <label class="text-xs uppercase text-slate-500" for="org_locale">Default language</label>
+            <select id="org_locale" name="org_locale" class="{{ $input }}" @disabled(! $canSave)>
+                <option value="">Not set (server default)</option>
+                @foreach($locales as $code => $label)
+                    <option value="{{ $code }}" @selected(old('org_locale', $values['org_locale']) === $code)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+
+        <div class="md:col-span-2 border-t border-slate-100 pt-3">
+            <h4 class="text-sm font-medium">Network form presets</h4>
+            <p class="text-xs text-slate-500">Optional values pre-filled in the DNS and IP policy forms. Leave empty to start with blank fields.</p>
+        </div>
+        @foreach(['preset_dns_primary' => 'Preferred DNS server', 'preset_dns_secondary' => 'Alternate DNS server', 'preset_address' => 'Example IPv4 address', 'preset_gateway' => 'Default gateway'] as $field => $label)
+            <div>
+                <label class="text-xs uppercase text-slate-500" for="{{ $field }}">{{ $label }}</label>
+                <input id="{{ $field }}" name="{{ $field }}" value="{{ old($field, $values[$field]) }}" placeholder="192.0.2.1" class="{{ $input }}" @disabled(! $canSave) />
+                @error($field)<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
+            </div>
+        @endforeach
+
+        @if($canSave)
+            <div class="md:col-span-2"><button class="rounded bg-skyline text-white px-4 py-2 text-sm">Save</button></div>
+        @endif
+    </form>
+</x-admin-layout>

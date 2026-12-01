@@ -75,6 +75,27 @@ docker compose --env-file docker.env -f docker-compose.prod.yml ps        # all 
 
 `deploy/scripts/docker-deploy.sh` performs the same steps (plus permission repair and cache warm-up) for updates.
 
+### One-command install, TLS and backups (`dmsctl`)
+
+`scripts/dmsctl` wraps the steps above for a Linux host (needs Docker with the compose plugin, openssl, curl). Full reference: `docs/strategy/SETUP_AND_PKI.md`.
+
+```bash
+deploy/scripts/dmsctl install --url https://dms.example.org   # env files with random secrets, compose up, migrate, prints the setup token
+# open http://<host>/setup, enter the token, finish the wizard (admin + MFA, server address, certificates)
+deploy/scripts/dmsctl enable-tls                              # nginx on 443 with the certificate issued by the internal CA
+deploy/scripts/dmsctl status
+DMS_BACKUP_AGE_RECIPIENT=age1... deploy/scripts/dmsctl backup # encrypted: DB + keys + CA + .env (never unencrypted)
+deploy/scripts/dmsctl restore FILE --verify                   # check a backup without touching the system
+deploy/scripts/dmsctl upgrade                                 # dump, pull, build, migrate, health check, rollback on failure
+```
+
+TLS files: the internal CA (or the wizard / Settings > Certificates & trust) writes `fullchain.pem`, `privkey.pem`, `ca.pem`, `ca-chain.pem` to
+`${APP_SHARED_DIR}/storage/app/pki/deploy`. `docker/docker-compose.tls.yml` mounts that folder read-only into nginx and swaps in `docker/nginx/tls.conf`
+(80 redirects to 443, TLS 1.2/1.3, HSTS off by default, proxy sets the `X-SSL-Client-*` headers used by the optional mutual-TLS mode). For Caddy see
+`docker/Caddyfile.example` (internal CA files or automatic Let's Encrypt); for a host-level nginx point `ssl_certificate`/`ssl_certificate_key` at the same files and
+copy the two `fastcgi_param HTTP_X_SSL_CLIENT_*` lines. Certificates renew automatically (scheduler, 30 days before expiry); run `dmsctl reload-proxy` afterwards.
+Browsers on PCs that have not installed the root CA will warn; the Certificates page explains how to install it without Group Policy.
+
 Local development: add the override to re-enable source bind mounts and publish Postgres/Valkey on `127.0.0.1` only:
 
 ```bash

@@ -26,13 +26,15 @@ final class ProtectionJobGuard
     public const CODE_JOB_TYPE = 'protection_job_type_reserved';
     public const CODE_RULE_TYPE = 'protection_rule_type_reserved';
     public const CODE_TOOLING = 'protection_tooling_reserved';
+    /** App Control jobs (kill switch, remove, report): only the Lockdown pages create them; AI may never enforce, remove or revert. */
+    public const CODE_LOCKDOWN_JOB = 'lockdown_job_type_reserved';
 
     /**
      * Policy rule types that change write-protection state; never part of an AI-proposed apply_policy payload.
      *
      * @var list<string>
      */
-    public const RESERVED_RULE_TYPES = ['workstation_protection', 'uwf', 'reboot_restore_mode'];
+    public const RESERVED_RULE_TYPES = ['workstation_protection', 'uwf', 'reboot_restore_mode', 'app_control', 'device_control'];
 
     /**
      * Whole-word tool names and substrings (matched case-insensitively) that identify direct protection, storage or
@@ -82,6 +84,15 @@ final class ProtectionJobGuard
     public static function violation(?string $jobType, array $payload = []): ?array
     {
         $type = self::normalize($jobType);
+
+        if (\App\Services\Lockdown\LockdownRules::isLockdownJobType($type)
+            && ! ($type === 'app_control_revert_to_audit' && (bool) config('lockdown.ai_may_use_kill_switch', false))) {
+            return [
+                'code' => self::CODE_LOCKDOWN_JOB,
+                'message' => 'Application control jobs are created only from the Lockdown pages by a person, never by remediation or autonomous response.',
+                'details' => ['job_type' => $type],
+            ];
+        }
 
         if (self::isReservedJobType($type)) {
             return [

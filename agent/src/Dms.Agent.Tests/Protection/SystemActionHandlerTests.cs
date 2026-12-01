@@ -39,6 +39,21 @@ public class PowerActionHandlerTests
     }
 
     [Fact]
+    public async Task ArbitraryCommandFields_AreIgnored_OnlyTheFixedShutdownExeIsStarted()
+    {
+        using var env = new TestEnv();
+
+        var run = await HandlerRun.RunAsync(
+            new PowerActionHandler(env.Runtime),
+            new { action = "restart", delay_seconds = 30, script = "calc.exe", command = "cmd /c del *", arguments = new[] { "/x" }, file_name = "powershell.exe" });
+
+        Assert.Equal("success", run.Status);
+        ProcessRequest request = Assert.Single(env.Processes.Requests);
+        Assert.Equal(env.Paths.ShutdownExe, request.FileName);
+        Assert.DoesNotContain(request.Arguments, a => a.Contains("calc") || a.Contains("del") || a == "/x");
+    }
+
+    [Fact]
     public async Task Message_IsSanitizedAndCapped_AndNeverBecomesASwitch()
     {
         using var env = new TestEnv();

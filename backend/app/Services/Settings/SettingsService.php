@@ -31,6 +31,25 @@ class SettingsService
         'session.secure_cookie' => ['type' => 'bool', 'default' => false],
         'security.break_glass_until' => ['type' => 'datetime', 'default' => null],
         'trust.root_offer_until' => ['type' => 'datetime', 'default' => null],
+        // First-run setup wizard and internal PKI (docs/strategy/SETUP_AND_PKI.md). org.name / org.timezone are defined below.
+        'setup.completed_at' => ['type' => 'datetime', 'default' => null],
+        'setup.token_hash' => ['type' => 'string', 'default' => null, 'secret' => true],
+        'setup.token_expires_at' => ['type' => 'datetime', 'default' => null],
+        'setup.wizard_admin_id' => ['type' => 'int', 'default' => null, 'min' => 1],
+        'server.public_urls' => ['type' => 'string', 'default' => null],
+        'server.cert_hosts' => ['type' => 'string', 'default' => null],
+        'pki.mode' => ['type' => 'enum', 'default' => null, 'values' => ['internal', 'imported', 'acme']],
+        'agent_transport.mtls' => ['type' => 'enum', 'default' => 'off', 'values' => ['off', 'optional', 'required']],
+        // Organization basics (Settings > Organization). Nothing here is required; empty means "not set".
+        'org.name' => ['type' => 'string', 'default' => null],
+        'org.support_contact' => ['type' => 'string', 'default' => null],
+        'org.timezone' => ['type' => 'string', 'default' => null],
+        'org.locale' => ['type' => 'string', 'default' => null],
+        // Optional prefills for the network policy forms (replace the former hardcoded example addresses).
+        'network.preset_dns_primary' => ['type' => 'string', 'default' => null],
+        'network.preset_dns_secondary' => ['type' => 'string', 'default' => null],
+        'network.preset_address' => ['type' => 'string', 'default' => null],
+        'network.preset_gateway' => ['type' => 'string', 'default' => null],
     ];
 
     /** @var array<string,mixed>|null */

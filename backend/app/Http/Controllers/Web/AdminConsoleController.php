@@ -2273,46 +2273,33 @@ class AdminConsoleController extends Controller
         }
 
         $device = Device::query()->findOrFail($deviceId);
-        $script = 'shutdown.exe /r /t 0';
-        $payload = [
-            'script' => $script,
-            'script_sha256' => strtolower(hash('sha256', $script)),
-        ];
-
-        if ($this->settingBool('scripts.auto_allow_run_command_hashes', false)) {
-            $allow = array_map('strtolower', $this->settingArray('scripts.allowed_sha256', []));
-            if (! in_array($payload['script_sha256'], $allow, true)) {
-                $updatedAllow = array_values(array_unique(array_merge($allow, [$payload['script_sha256']])));
-                ControlPlaneSetting::query()->updateOrCreate(
-                    ['key' => 'scripts.allowed_sha256'],
-                    ['value' => ['value' => $updatedAllow], 'updated_by' => $user->id]
-                );
-            }
+        // A restart is a typed `power_action` job (signed envelope, fixed shutdown.exe arguments on the agent), created by the
+        // protection command service: it never depends on run_command, which agents refuse unless a signed policy enables it.
+        try {
+            $result = app(\App\Services\Protection\ProtectionCommandService::class)->submit(new \App\Services\Protection\CommandSubmission(
+                action: \App\Services\Protection\ProtectionActionCatalog::POWER,
+                params: ['action' => 'restart', 'delay_seconds' => 0, 'message' => 'DMS: an administrator requested a restart of this computer.'],
+                deviceIds: [$device->id],
+                reason: 'Reboot requested from the device page.',
+                origin: 'human',
+                requestedBy: $user->id,
+            ));
+        } catch (\App\Exceptions\ProtectionException $e) {
+            return back()->withErrors(['device_reboot' => $e->getMessage()]);
         }
 
-        $job = DmsJob::query()->create([
-            'id' => (string) Str::uuid(),
-            'job_type' => 'run_command',
-            'status' => 'queued',
-            'priority' => (int) ($data['priority'] ?? 95),
-            'payload' => $payload,
-            'target_type' => 'device',
-            'target_id' => $device->id,
-            'created_by' => $user->id,
-        ]);
+        $command = $result->commands[0] ?? null;
+        if ($command === null) {
+            $skip = $result->skipped[0] ?? null;
 
-        JobRun::query()->create([
-            'id' => (string) Str::uuid(),
-            'job_id' => $job->id,
-            'device_id' => $device->id,
-            'status' => 'pending',
-            'next_retry_at' => null,
-        ]);
+            return back()->withErrors(['device_reboot' => (string) ($skip['reason'] ?? 'The restart could not be queued.')]);
+        }
 
-        $auditLogger->log('device.reboot.web', 'job', $job->id, null, [
+        $auditLogger->log('device.reboot.web', 'protection_command', $command->id, null, [
             'device_id' => $device->id,
-            'job_type' => 'run_command',
-            'script_sha256' => $payload['script_sha256'],
+            'job_type' => 'power_action',
+            'action' => 'restart',
+            'command_id' => $command->id,
         ], $user->id);
 
         return back()->with('status', 'Reboot job queued for device.');
@@ -2769,12 +2756,12 @@ class AdminConsoleController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
-            'rule_type' => ['required', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
+            'rule_type' => ['required', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
             'rule_json' => ['required', 'json'],
             'description' => ['nullable', 'string', 'max:240'],
             'applies_to' => ['nullable', 'in:device,group,both'],
             'remove_mode' => ['nullable', 'in:auto,json,command'],
-            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
+            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
             'remove_rule_json' => ['nullable', 'json'],
             'remove_command' => ['nullable', 'string', 'max:15000'],
         ]);
@@ -2869,12 +2856,12 @@ class AdminConsoleController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
-            'rule_type' => ['required', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
+            'rule_type' => ['required', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
             'rule_json' => ['required', 'json'],
             'description' => ['nullable', 'string', 'max:240'],
             'applies_to' => ['nullable', 'in:device,group,both'],
             'remove_mode' => ['nullable', 'in:auto,json,command'],
-            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
+            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
             'remove_rule_json' => ['nullable', 'json'],
             'remove_command' => ['nullable', 'string', 'max:15000'],
         ]);
@@ -3168,7 +3155,7 @@ class AdminConsoleController extends Controller
         $data = $request->validate([
             'version_number' => ['required', 'integer', 'min:1'],
             'apply_mode' => ['nullable', 'in:json,command'],
-            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
+            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
             'rule_json' => ['nullable', 'json'],
             'apply_command' => ['nullable', 'string', 'max:15000'],
             'apply_run_as' => ['nullable', 'in:default,elevated,system'],
@@ -3191,7 +3178,7 @@ class AdminConsoleController extends Controller
             'apply_uwf_overlay_warning_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
             'apply_uwf_overlay_critical_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
             'remove_mode' => ['nullable', 'in:auto,json,command'],
-            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
+            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
             'remove_rule_json' => ['nullable', 'json'],
             'remove_command' => ['nullable', 'string', 'max:15000'],
             'target_type' => ['nullable', 'in:device,group'],
@@ -3267,7 +3254,7 @@ class AdminConsoleController extends Controller
             'version_number' => ['required', 'integer', 'min:1'],
             'status' => ['required', 'in:draft,active,retired'],
             'apply_mode' => ['nullable', 'in:json,command'],
-            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
+            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
             'rule_json' => ['nullable', 'json'],
             'apply_command' => ['nullable', 'string', 'max:15000'],
             'apply_run_as' => ['nullable', 'in:default,elevated,system'],
@@ -3290,7 +3277,7 @@ class AdminConsoleController extends Controller
             'apply_uwf_overlay_warning_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
             'apply_uwf_overlay_critical_threshold_mb' => ['nullable', 'integer', 'min:64', 'max:1048576'],
             'remove_mode' => ['nullable', 'in:auto,json,command'],
-            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection'],
+            'remove_rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
             'remove_rule_json' => ['nullable', 'json'],
             'remove_command' => ['nullable', 'string', 'max:15000'],
             'enforce' => ['nullable', 'boolean'],
@@ -4941,6 +4928,9 @@ POWERSHELL;
         ]);
 
         $payload = json_decode($data['payload_json'], true, 512, JSON_THROW_ON_ERROR);
+        if ($data['job_type'] === 'apply_policy' && ($lockdownError = \App\Services\Lockdown\LockdownRules::firstErrorInPayload($payload)) !== null) {
+            return back()->withErrors(['job' => $lockdownError])->withInput();
+        }
         if (! $this->targetExistsInTenant((string) $data['target_type'], (string) $data['target_id'])) {
             return back()
                 ->withErrors(['target_id' => 'Selected target is not available in your organization.'])
@@ -5018,7 +5008,20 @@ POWERSHELL;
 
         $auditLogger->log('job.create.web', 'job', $job->id, null, $job->toArray(), $request->user()?->id);
 
-        return back()->with('status', 'Job queued.');
+        $redirect = back()->with('status', 'Job queued.');
+        if ($data['job_type'] === 'run_command') {
+            // run_command is OFF on agents unless a signed agent policy enables it: say so when the targets report it is off.
+            $blocked = Device::query()
+                ->whereIn('id', JobRun::query()->where('job_id', $job->id)->pluck('device_id'))
+                ->get(['id', 'tags'])
+                ->filter(fn (Device $d) => ! (bool) data_get($d->tags, 'agent_security.run_command_enabled', false))
+                ->count();
+            if ($blocked > 0) {
+                $redirect->with('warning', $blocked.' targeted device(s) do not report run_command as enabled in their agent policy. The agent will reject this job until a signed agent policy enables run_command (Agent security > Agent policy).');
+            }
+        }
+
+        return $redirect;
     }
 
     /**
@@ -8981,6 +8984,7 @@ CMD);
             'reboot_restore_mode' => $this->validateRebootRestoreModeRuleConfig($config),
             'uwf' => $this->validateUwfRuleConfig($config),
             'workstation_protection' => app(\App\Services\Protection\WorkstationProtectionRuleValidator::class)->firstError($config),
+            'app_control', 'device_control' => \App\Services\Lockdown\LockdownRules::firstError($ruleType, $config),
             default => 'Unsupported rule type.',
         };
     }
@@ -9929,6 +9933,7 @@ CMD);
             ['key' => 'lab_non_persistent_disable_hibernation', 'label' => 'Lab Non-Persistent: Disable Hibernation', 'name' => 'Non-Persistent Lab - Disable Hibernation', 'slug' => 'lab-non-persistent-disable-hibernation', 'category' => 'education/non_persistent', 'rule_type' => 'scheduled_task', 'rule_json' => ['task_name' => 'DisableHibernationDaily', 'ensure' => 'present', 'schedule' => 'daily', 'time' => '00:25', 'command' => 'powershell.exe -NoProfile -Command "powercfg.exe /h off"'], 'source' => 'default'],
             ['key' => 'lab_non_persistent_daily_reboot', 'label' => 'Lab Non-Persistent: Daily Reboot', 'name' => 'Non-Persistent Lab - Daily Forced Reboot', 'slug' => 'lab-non-persistent-daily-reboot', 'category' => 'education/non_persistent', 'rule_type' => 'scheduled_task', 'rule_json' => ['task_name' => 'LabDailyReboot', 'ensure' => 'present', 'schedule' => 'daily', 'time' => '03:30', 'command' => 'shutdown.exe /r /t 60 /f /c "Daily non-persistent lab reset"'], 'source' => 'default'],
             ['key' => 'lab_non_persistent_short_idle_lock', 'label' => 'Lab Non-Persistent: Short Idle Lock', 'name' => 'Non-Persistent Lab - Short Idle Timeout', 'slug' => 'lab-non-persistent-idle-lock', 'category' => 'education/non_persistent', 'rule_type' => 'registry', 'rule_json' => ['path' => 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'name' => 'InactivityTimeoutSecs', 'type' => 'DWORD', 'value' => 300], 'source' => 'default'],
+            ...\App\Services\Lockdown\LockdownCatalog::presets(),
         ];
 
         $defaultOverrides = collect($this->settingArray('policies.catalog_default_overrides', []))

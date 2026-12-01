@@ -16,6 +16,24 @@ return [
         'max_compat_days' => 90,
     ],
 
+    // Internal PKI (docs/strategy/SETUP_AND_PKI.md): ECDSA P-256 root + issuing CA, APP_KEY-encrypted keys.
+    'pki' => [
+        // Folder of encrypted CA/device key files (0700). Defaults to storage/app/pki.
+        'dir' => env('DMS_PKI_DIR'),
+        // Where the reverse proxy reads fullchain.pem + privkey.pem (mounted read-only into nginx/Caddy). Defaults to storage/app/pki/deploy.
+        'deploy_dir' => env('DMS_PKI_DEPLOY_DIR'),
+        'root_valid_years' => 20,
+        'intermediate_valid_years' => 5,
+        // Short-lived certificates replace a CRL: renewed automatically (dms:pki:renew, daily) when fewer than renew_before_days remain.
+        'server_valid_days' => (int) env('DMS_PKI_SERVER_VALID_DAYS', 90),
+        'device_valid_days' => (int) env('DMS_PKI_DEVICE_VALID_DAYS', 90),
+        'renew_before_days' => (int) env('DMS_PKI_RENEW_BEFORE_DAYS', 30),
+    ],
+
+    // First-run web setup wizard: one-time token printed by `php artisan dms:setup --web`.
+    'setup' => [
+        'token_ttl_minutes' => (int) env('DMS_SETUP_TOKEN_TTL_MINUTES', 120),
+    ],
     // Agent trust contracts (docs/strategy/AGENT_HARDENING.md): offline-style root key, root-signed keyset, signed packages.
     'trust' => [
         // Folder of the (APP_KEY-encrypted) root private key files. Defaults to storage/app/keys.

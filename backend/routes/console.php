@@ -92,3 +92,11 @@ Schedule::command('dms:protection:prune-events')->dailyAt('03:15');
 // Agent hardening: tamper-detection counterpart of the service ACL (missed check-ins) and event retention.
 Schedule::command('dms:agent-security:maintain --skip-prune')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('dms:agent-security:maintain --skip-missed')->dailyAt('03:40');
+
+// Integrations framework: health probes (with back-off/circuit breaker) and outbox delivery. Both are safe to overlap-skip.
+Schedule::command('dms:integrations:health')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('dms:integrations:deliver')->everyMinute()->withoutOverlapping(10);
+Schedule::command('dms:integrations:deliver --prune')->dailyAt('03:50');
+
+// Internal PKI: renew the server certificate inside its renewal window (docs/strategy/SETUP_AND_PKI.md).
+Schedule::command('dms:pki renew')->dailyAt('03:25')->withoutOverlapping(30);

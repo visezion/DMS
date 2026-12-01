@@ -5,6 +5,13 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.6.1-preview] - Unreleased
+
+- **vhdx upkeep no longer cancels the recovery provider's one-time WinPE boot.** `VhdxSessionManager.BootSequenceAllowed` still clears any `bootsequence` that names something other than a vhdx entry (reported as tampering),
+  except an entry that is recognised as the recovery provider's own: its id equals the `entry_id` recorded in `\DMSRecovery\pending-op.json` on the host volume AND the BCD shows it as an OS loader described
+  `DMS Recovery (WinPE)` booting `ramdisk=...\DMSRecovery\winpeoot.wim`. A description alone, an unrecorded id, a corrupt or missing pending file, a changed device, or a sequence that mixes the recovery entry with
+  any other entry is still cleared. Six hardening tests in `VhdxHardeningTests`. Closes the first known gap of 0.6.0-preview. Experimental, lab only.
+
 ## [0.6.0-preview] - Unreleased
 
 Decision D5 of the strategic assessment: the `vhdx` provider stays the primary reboot-to-restore engine; this adds a WinPE re-image recovery provider for BitLocker devices and emergency recovery. **Experimental,
@@ -21,7 +28,7 @@ lab only, unverified on real hardware (never run against a real BCD, DISM or man
 - **WinPE runner template** `recovery/winpe/dms-recovery-runner.ps1` (header "LAB ONLY. UNVERIFIED"), shipped in `bin\recovery\winpe` of the release: validates, verifies the image hash, unlocks BitLocker when asked, purges, applies with DISM,
   writes `result.json`, restarts.
 - The vhdx DISM capture exclusion list also names `\DMSRecovery`. `ReportTests` knows the `operation_only` reason.
-- Known gaps (design section 14): the vhdx upkeep clears a recovery boot sequence as "foreign"; no trust-anchor pin outside the volume; no wire ops, agent jobs, result reporting at engine start, escrow pipeline or post-restore BitLocker resume.
+- Known gaps (design section 14; the vhdx upkeep gap was closed in 0.6.1-preview): no trust-anchor pin outside the volume; no wire ops, agent jobs, result reporting at engine start, escrow pipeline or post-restore BitLocker resume.
 
 ## [0.5.3] - Unreleased
 

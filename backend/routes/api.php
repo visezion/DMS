@@ -38,6 +38,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/device/heartbeat', [DeviceCheckinController::class, 'heartbeat'])->middleware(['throttle:device-api', 'device.auth']);
     Route::post('/device/checkin', [DeviceCheckinController::class, 'checkin'])->middleware(['throttle:device-api', 'device.auth']);
     Route::post('/device/behavior-log', [DeviceBehaviorLogController::class, 'store'])->middleware(['device.auth', 'throttle:300,1']);
+    Route::post('/device/pki/certificate', [\App\Http\Controllers\Api\V1\DevicePkiController::class, 'issue'])->middleware(['throttle:device-api', 'device.auth']);
     Route::get('/device/keyset', [KeysetController::class, 'index'])->middleware('throttle:device-api');
     Route::get('/device/policies', [DeviceCheckinController::class, 'policies'])->middleware(['throttle:device-api', 'device.auth']);
     Route::post('/device/job-ack', [DeviceCheckinController::class, 'jobAck'])->middleware(['throttle:device-api', 'device.auth']);

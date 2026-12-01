@@ -56,12 +56,15 @@ internal static class ProcessRunner
                 Arguments = arguments,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                // A closed stdin: tools that end with "Press Enter to Continue" (CiTool without --json) must never wait on an inherited input.
+                RedirectStandardInput = true,
                 UseShellExecute = false,
                 CreateNoWindow = true,
             }
         };
 
         process.Start();
+        process.StandardInput.Close();
         CancellationToken kill = KillOnCancel.Value;
         using CancellationTokenRegistration killRegistration = kill.CanBeCanceled ? kill.Register(() => TryKillTree(process)) : default;
         string stdout = await process.StandardOutput.ReadToEndAsync(cancellationToken);

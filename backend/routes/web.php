@@ -305,3 +305,11 @@ Route::get('/packages/files/{packageFileId}/download', [AdminConsoleController::
     ->name('package.file.download');
 Route::get('/packages/files/{packageFileId}/download-public', [AdminConsoleController::class, 'downloadPackageFilePublic'])
     ->name('package.file.download.public');
+
+// First-run setup wizard, public root CA and Settings > Certificates & trust (docs/strategy/SETUP_AND_PKI.md).
+require __DIR__.'/setup.php';
+
+require __DIR__.'/integrations.php';
+
+// Lockdown: application control and device control (docs/strategy/APP_CONTROL_LOCKDOWN.md).
+require __DIR__.'/lockdown.php';

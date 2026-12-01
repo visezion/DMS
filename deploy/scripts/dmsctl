@@ -1,0 +1,428 @@
+#!/usr/bin/env bash
+# dmsctl: install, operate, back up and upgrade a DMS Docker deployment on a Linux host.
+#   dmsctl install [--url https://dms.example.org] [--port 80] [--dir /opt/dms]
+#   dmsctl status | setup-token | enable-tls | reload-proxy
+#   dmsctl backup [--out DIR]        encrypted archive: database + storage/app/{keys,pki} + .env
+#   dmsctl restore FILE --verify     decrypt and check an archive WITHOUT touching the running system
+#   dmsctl restore FILE --yes        restore into this deployment (stops the app, replaces DB and keys)
+#   dmsctl upgrade [--branch main]   pre-upgrade dump, pull, build, migrate, health check, rollback on failure
+# Documentation: docs/strategy/SETUP_AND_PKI.md and deploy/README.md. Needs: docker (with compose plugin), openssl, tar, curl.
+set -Eeuo pipefail
+
+APP_BASE="${APP_BASE:-/opt/dms}"
+REPO_DIR="${REPO_DIR:-}"
+SHARED_DIR="${SHARED_DIR:-$APP_BASE/shared}"
+BRANCH="${BRANCH:-}"
+DOCKER_BIN="${DOCKER_BIN:-docker}"
+BACKUP_DIR="${DMS_BACKUP_DIR:-$SHARED_DIR/backups}"
+# One of these protects backups: an age public key (recommended, non-interactive), or an openssl passphrase file.
+AGE_RECIPIENT="${DMS_BACKUP_AGE_RECIPIENT:-}"
+AGE_IDENTITY_FILE="${DMS_BACKUP_AGE_IDENTITY_FILE:-}"
+PASSPHRASE_FILE="${DMS_BACKUP_PASSPHRASE_FILE:-}"
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [[ -z "$REPO_DIR" ]]; then
+  # scripts/ lives in <repo>/deploy/scripts
+  REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+fi
+DOCKER_DIR="$REPO_DIR/deploy/docker"
+COMPOSE_BASE="$DOCKER_DIR/docker-compose.prod.yml"
+COMPOSE_TLS="$DOCKER_DIR/docker-compose.tls.yml"
+DOCKER_ENV="${DOCKER_ENV_FILE:-$SHARED_DIR/docker.env}"
+LARAVEL_ENV="$SHARED_DIR/.env"
+
+STAGE_DIRS=()
+cleanup() { local d; for d in "${STAGE_DIRS[@]:-}"; do [[ -n "$d" ]] && rm -rf "$d"; done; }
+trap cleanup EXIT
+
+log() { printf '[dmsctl] %s\n' "$*"; }
+warn() { printf '[dmsctl][warn] %s\n' "$*" >&2; }
+fail() { printf '[dmsctl][error] %s\n' "$*" >&2; exit 1; }
+
+need() { command -v "$1" >/dev/null 2>&1 || fail "'$1' is required but not installed."; }
+
+tls_files_present() { [[ -f "$SHARED_DIR/storage/app/pki/deploy/fullchain.pem" && -f "$SHARED_DIR/storage/app/pki/deploy/privkey.pem" ]]; }
+
+compose() {
+  local files=(-f "$COMPOSE_BASE")
+  if tls_files_present; then
+    files+=(-f "$COMPOSE_TLS")
+  fi
+  "$DOCKER_BIN" compose --env-file "$DOCKER_ENV" "${files[@]}" "$@"
+}
+
+artisan() { compose exec -T app php artisan "$@"; }
+
+env_get() { # env_get FILE KEY
+  local line
+  line="$(grep -E "^$2=" "$1" 2>/dev/null | head -n1 || true)"
+  line="${line#"$2"=}"
+  line="${line%\"}"; line="${line#\"}"
+  printf '%s' "$line"
+}
+
+env_set() { # env_set FILE KEY VALUE   (value written verbatim, no sed metacharacter surprises)
+  local file="$1" key="$2" value="$3" tmp
+  tmp="$(mktemp)"
+  if grep -Eq "^${key}=" "$file"; then
+    awk -v k="$key" -v v="$value" 'BEGIN{FS=OFS="="} $1==k {print k "=" v; next} {print}' "$file" >"$tmp"
+  else
+    cat "$file" >"$tmp"
+    printf '%s=%s\n' "$key" "$value" >>"$tmp"
+  fi
+  cat "$tmp" >"$file"
+  rm -f "$tmp"
+}
+
+random_secret() { openssl rand -hex 24; }
+
+prepare_dirs() {
+  mkdir -p "$SHARED_DIR/storage/app/keys" "$SHARED_DIR/storage/app/pki/deploy" "$SHARED_DIR/storage/framework/cache" \
+           "$SHARED_DIR/storage/framework/sessions" "$SHARED_DIR/storage/framework/views" "$SHARED_DIR/storage/logs" "$BACKUP_DIR"
+  chmod 700 "$SHARED_DIR/storage/app/keys" "$SHARED_DIR/storage/app/pki" "$BACKUP_DIR"
+  if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
+    chown -R 82:82 "$SHARED_DIR/storage" || true
+  fi
+}
+
+wait_healthy() {
+  local tries="${1:-60}" i
+  for ((i = 1; i <= tries; i++)); do
+    if artisan about --no-interaction >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 3
+  done
+  return 1
+}
+
+http_health() {
+  local port="" url
+  port="$(env_get "$DOCKER_ENV" APP_PORT)"; port="${port:-80}"
+  if tls_files_present; then
+    url="https://127.0.0.1:${DMS_TLS_PORT:-443}/up"
+  else
+    url="http://127.0.0.1:${port}/up"
+  fi
+  curl -fsSkL --max-time 10 -o /dev/null "$url"
+}
+
+# ----------------------------------------------------------------------------------------------- install
+
+cmd_install() {
+  local url="" port="" dir=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --url) url="${2:?--url needs a value}"; shift 2 ;;
+      --port) port="${2:?--port needs a value}"; shift 2 ;;
+      --dir) dir="${2:?--dir needs a value}"; shift 2 ;;
+      *) fail "Unknown option for install: $1" ;;
+    esac
+  done
+  if [[ -n "$dir" ]]; then
+    APP_BASE="$dir"; SHARED_DIR="$dir/shared"; DOCKER_ENV="$SHARED_DIR/docker.env"; LARAVEL_ENV="$SHARED_DIR/.env"; BACKUP_DIR="$SHARED_DIR/backups"
+  fi
+  need "$DOCKER_BIN"; need openssl; need curl; need tar
+  "$DOCKER_BIN" compose version >/dev/null 2>&1 || fail "The docker compose plugin is required."
+  [[ -f "$COMPOSE_BASE" ]] || fail "Compose file not found: $COMPOSE_BASE (run dmsctl from a checkout of the repository)."
+
+  log "Preparing $SHARED_DIR"
+  mkdir -p "$SHARED_DIR"
+  chmod 750 "$SHARED_DIR"
+  local first_install=0
+  if [[ ! -f "$LARAVEL_ENV" ]]; then
+    first_install=1
+    cp "$DOCKER_DIR/laravel.env.example" "$LARAVEL_ENV"
+    chmod 600 "$LARAVEL_ENV"
+  fi
+  if [[ ! -f "$DOCKER_ENV" ]]; then
+    cp "$DOCKER_DIR/docker.env.example" "$DOCKER_ENV"
+    chmod 600 "$DOCKER_ENV"
+  fi
+
+  local db_password
+  db_password="$(env_get "$DOCKER_ENV" POSTGRES_PASSWORD)"
+  if [[ -z "$db_password" || "$db_password" == "change_me" ]]; then
+    db_password="$(random_secret)"
+    env_set "$DOCKER_ENV" POSTGRES_PASSWORD "$db_password"
+  fi
+  env_set "$DOCKER_ENV" APP_SHARED_DIR "$SHARED_DIR"
+  [[ -n "$port" ]] && env_set "$DOCKER_ENV" APP_PORT "$port"
+  env_set "$LARAVEL_ENV" DB_PASSWORD "$db_password"
+  if [[ -z "$(env_get "$LARAVEL_ENV" APP_KEY)" ]]; then
+    env_set "$LARAVEL_ENV" APP_KEY "base64:$(openssl rand -base64 32)"
+    warn "A new APP_KEY was generated in $LARAVEL_ENV. It encrypts the CA/signing keys: back it up (dmsctl backup does)."
+  fi
+  if [[ -n "$url" ]]; then
+    env_set "$LARAVEL_ENV" APP_URL "${url%/}"
+  elif [[ "$first_install" -eq 1 ]]; then
+    warn "No --url given: APP_URL stays http://localhost. Set the real address in the wizard (step 3) or pass --url."
+  fi
+  prepare_dirs
+
+  log "Building and starting the stack (first build takes several minutes)"
+  compose up -d --build
+  log "Waiting for the application"
+  wait_healthy 100 || fail "The app container did not become ready. See: dmsctl status; docker compose logs app"
+  artisan migrate --force --no-interaction
+  artisan storage:link --no-interaction >/dev/null 2>&1 || true
+  artisan config:cache --no-interaction >/dev/null 2>&1 || true
+
+  log "Installed. No account exists yet."
+  cmd_setup_token
+}
+
+cmd_setup_token() {
+  need "$DOCKER_BIN"
+  artisan dms:setup --web --no-interaction || warn "No wizard token issued (setup is complete or users already exist)."
+}
+
+# ----------------------------------------------------------------------------------------------- status
+
+cmd_status() {
+  need "$DOCKER_BIN"
+  compose ps || true
+  echo
+  if http_health; then log "HTTP health: OK"; else warn "HTTP health: FAILED"; fi
+  artisan dms:pki status --no-interaction 2>/dev/null || warn "PKI status unavailable (app not running?)"
+  artisan dms:trust-root status --no-interaction 2>/dev/null || true
+  echo
+  df -h "$SHARED_DIR" 2>/dev/null | tail -n 1 || true
+  local latest
+  latest="$(ls -1t "$BACKUP_DIR"/dms-backup-* 2>/dev/null | head -n 1 || true)"
+  if [[ -n "$latest" ]]; then log "Latest backup: $latest"; else warn "No backup found in $BACKUP_DIR. Run: dmsctl backup"; fi
+}
+
+cmd_enable_tls() {
+  tls_files_present || fail "No server certificate yet. Create one in the wizard, Settings > Certificates & trust, or: dmsctl exec php artisan dms:pki init --host=dms.example.org"
+  log "Restarting nginx with TLS (ports 80 -> 443)"
+  compose up -d nginx
+}
+
+cmd_reload_proxy() {
+  compose exec -T nginx nginx -s reload
+}
+
+# ----------------------------------------------------------------------------------------------- backup / restore
+
+encrypt_stream() { # stdin -> stdout
+  if [[ -n "$AGE_RECIPIENT" ]]; then
+    need age
+    age -r "$AGE_RECIPIENT"
+  elif [[ -n "$PASSPHRASE_FILE" ]]; then
+    [[ -r "$PASSPHRASE_FILE" ]] || fail "Passphrase file not readable: $PASSPHRASE_FILE"
+    openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass "file:$PASSPHRASE_FILE"
+  else
+    fail "Set DMS_BACKUP_AGE_RECIPIENT (age public key, recommended) or DMS_BACKUP_PASSPHRASE_FILE (file with a long passphrase). Backups are never written unencrypted."
+  fi
+}
+
+decrypt_stream() { # stdin -> stdout
+  if [[ "${1:-}" == *.age ]]; then
+    need age
+    [[ -r "$AGE_IDENTITY_FILE" ]] || fail "Set DMS_BACKUP_AGE_IDENTITY_FILE to your age identity (private key) file."
+    age -d -i "$AGE_IDENTITY_FILE"
+  else
+    [[ -r "$PASSPHRASE_FILE" ]] || fail "Set DMS_BACKUP_PASSPHRASE_FILE to the passphrase file used for the backup."
+    openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass "file:$PASSPHRASE_FILE"
+  fi
+}
+
+backup_extension() { if [[ -n "$AGE_RECIPIENT" ]]; then echo "tar.gz.age"; else echo "tar.gz.enc"; fi; }
+
+cmd_backup() {
+  local out="$BACKUP_DIR"
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --out) out="${2:?--out needs a directory}"; shift 2 ;;
+      *) fail "Unknown option for backup: $1" ;;
+    esac
+  done
+  need "$DOCKER_BIN"; need tar; need openssl
+  [[ -n "$AGE_RECIPIENT" || -n "$PASSPHRASE_FILE" ]] || encrypt_stream </dev/null # prints the explanation and exits
+  mkdir -p "$out"; chmod 700 "$out"
+  local stamp stage archive
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  stage="$(mktemp -d)"
+  STAGE_DIRS+=("$stage")
+  archive="$out/dms-backup-$stamp.$(backup_extension)"
+
+  log "Dumping the database"
+  compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' >"$stage/database.dump"
+  [[ -s "$stage/database.dump" ]] || fail "The database dump is empty."
+
+  log "Copying keys, CA and configuration"
+  mkdir -p "$stage/storage/app"
+  for d in keys pki; do
+    [[ -d "$SHARED_DIR/storage/app/$d" ]] && cp -a "$SHARED_DIR/storage/app/$d" "$stage/storage/app/$d"
+  done
+  cp -a "$LARAVEL_ENV" "$stage/dot-env"
+  cp -a "$DOCKER_ENV" "$stage/docker.env"
+  (cd "$stage" && find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 sha256sum >MANIFEST.sha256)
+  printf 'created=%s\nhost=%s\n' "$stamp" "$(hostname)" >"$stage/INFO.txt"
+
+  log "Encrypting"
+  tar -C "$stage" -czf - . | encrypt_stream >"$archive"
+  chmod 600 "$archive"
+  sha256sum "$archive" >"$archive.sha256"
+  log "Backup written: $archive"
+  warn "The archive contains APP_KEY and every secret. Keep it (and the age identity / passphrase file) OFF this server, and test it with: dmsctl restore $archive --verify"
+}
+
+cmd_restore() {
+  local file="" verify=0 yes=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --verify) verify=1; shift ;;
+      --yes) yes=1; shift ;;
+      -*) fail "Unknown option for restore: $1" ;;
+      *) file="$1"; shift ;;
+    esac
+  done
+  [[ -n "$file" && -f "$file" ]] || fail "Usage: dmsctl restore FILE --verify | --yes"
+  [[ "$verify" -eq 1 || "$yes" -eq 1 ]] || fail "Say what you want: --verify (check only) or --yes (restore and replace the current data)."
+  need tar; need openssl
+
+  if [[ -f "$file.sha256" ]]; then
+    (cd "$(dirname "$file")" && sha256sum -c "$(basename "$file").sha256" >/dev/null) || fail "Checksum of the archive does not match: it is damaged or was modified."
+    log "Archive checksum OK"
+  else
+    warn "No $file.sha256 next to the archive; skipping the outer checksum."
+  fi
+
+  local stage
+  stage="$(mktemp -d)"
+  STAGE_DIRS+=("$stage")
+  decrypt_stream "$file" <"$file" | tar -xzf - -C "$stage" || fail "Decryption or extraction failed (wrong key/passphrase, or damaged archive)."
+  [[ -f "$stage/MANIFEST.sha256" && -s "$stage/database.dump" && -f "$stage/dot-env" ]] || fail "The archive is incomplete (manifest, database dump or .env missing)."
+  (cd "$stage" && sha256sum -c MANIFEST.sha256 >/dev/null) || fail "An entry inside the archive does not match the manifest."
+  grep -q '^APP_KEY=base64:' "$stage/dot-env" || fail "The archived .env has no APP_KEY: encrypted keys could not be read after a restore."
+  log "Manifest OK, APP_KEY present, files: $(find "$stage" -type f | wc -l)"
+
+  if command -v pg_restore >/dev/null 2>&1; then
+    pg_restore --list "$stage/database.dump" >/dev/null || fail "pg_restore cannot read the database dump."
+    log "Database dump readable (host pg_restore)"
+  else
+    compose exec -T postgres pg_restore --list <"$stage/database.dump" >/dev/null 2>&1 \
+      && log "Database dump readable (container pg_restore)" \
+      || warn "Could not list the dump (is the postgres container running? Install postgresql-client to verify offline)."
+  fi
+
+  if [[ "$verify" -eq 1 && "$yes" -eq 0 ]]; then
+    log "Verification passed. Nothing on this system was changed."
+    return 0
+  fi
+
+  need "$DOCKER_BIN"
+  log "Restoring: stopping app services"
+  compose stop nginx app queue scheduler agent-backend || true
+  compose up -d postgres
+  sleep 5
+  cp -a "$LARAVEL_ENV" "$LARAVEL_ENV.pre-restore.$(date -u +%s)" 2>/dev/null || true
+  cp "$stage/dot-env" "$LARAVEL_ENV"; chmod 600 "$LARAVEL_ENV"
+  compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' <"$stage/database.dump"
+  for d in keys pki; do
+    if [[ -d "$stage/storage/app/$d" ]]; then
+      rm -rf "${SHARED_DIR:?}/storage/app/$d"
+      cp -a "$stage/storage/app/$d" "$SHARED_DIR/storage/app/$d"
+    fi
+  done
+  prepare_dirs
+  compose up -d
+  wait_healthy 60 || fail "The app did not come back after the restore."
+  log "Restore finished. Check: dmsctl status"
+}
+
+# ----------------------------------------------------------------------------------------------- upgrade
+
+cmd_upgrade() {
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --branch) BRANCH="${2:?--branch needs a value}"; shift 2 ;;
+      *) fail "Unknown option for upgrade: $1" ;;
+    esac
+  done
+  need "$DOCKER_BIN"; need curl
+  local stamp dump project
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  project="$(env_get "$DOCKER_ENV" COMPOSE_PROJECT_NAME)"; project="${project:-dms}"
+  mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
+  dump="$BACKUP_DIR/pre-upgrade-$stamp.dump"
+
+  log "Pre-upgrade database dump: $dump"
+  compose exec -T postgres sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc' >"$dump"
+  [[ -s "$dump" ]] || fail "Pre-upgrade dump is empty; aborting before touching anything."
+  chmod 600 "$dump"
+
+  log "Tagging the running images for rollback"
+  local img
+  for img in app web; do
+    "$DOCKER_BIN" image inspect "${project}-${img}:latest" >/dev/null 2>&1 && "$DOCKER_BIN" tag "${project}-${img}:latest" "${project}-${img}:rollback" || true
+  done
+
+  if [[ -d "$REPO_DIR/.git" ]]; then
+    local before after
+    before="$(git -C "$REPO_DIR" rev-parse HEAD)"
+    local ref="@{upstream}"
+    if [[ -n "$BRANCH" ]]; then
+      git -C "$REPO_DIR" fetch --quiet origin "$BRANCH"
+      ref="origin/$BRANCH"
+    else
+      git -C "$REPO_DIR" fetch --quiet origin
+    fi
+    git -C "$REPO_DIR" merge --ff-only "$ref" >/dev/null || fail "Cannot fast-forward the checkout (local changes?). Nothing was changed."
+    after="$(git -C "$REPO_DIR" rev-parse HEAD)"
+    log "Code: ${before:0:8} -> ${after:0:8}"
+  else
+    warn "$REPO_DIR is not a git checkout; building the code that is there."
+  fi
+
+  local ok=1
+  { compose build && compose up -d && wait_healthy 100 && artisan migrate --force --no-interaction \
+      && artisan config:cache --no-interaction >/dev/null && sleep 5 && http_health; } || ok=0
+
+  if [[ "$ok" -eq 1 ]]; then
+    log "Upgrade succeeded."
+    return 0
+  fi
+
+  warn "Upgrade FAILED. Rolling back to the previous images."
+  for img in app web; do
+    "$DOCKER_BIN" image inspect "${project}-${img}:rollback" >/dev/null 2>&1 && "$DOCKER_BIN" tag "${project}-${img}:rollback" "${project}-${img}:latest" || true
+  done
+  compose up -d --no-build || true
+  if [[ "${DMS_UPGRADE_RESTORE_DB:-0}" == "1" ]]; then
+    warn "Restoring the pre-upgrade database dump (DMS_UPGRADE_RESTORE_DB=1)."
+    compose exec -T postgres sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner' <"$dump" || warn "Database restore failed; the dump is kept at $dump"
+  else
+    warn "Database migrations are NOT reverted automatically. If the old version misbehaves, restore: $dump (re-run with DMS_UPGRADE_RESTORE_DB=1, or use pg_restore)."
+  fi
+  wait_healthy 60 && http_health && warn "The previous version is serving again." || warn "The previous version is not healthy either: dmsctl status; docker compose logs app"
+  exit 1
+}
+
+cmd_exec() { need "$DOCKER_BIN"; compose exec app "$@"; }
+
+usage() { sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+
+main() {
+  local cmd="${1:-help}"
+  [[ $# -gt 0 ]] && shift
+  case "$cmd" in
+    install) cmd_install "$@" ;;
+    status) cmd_status ;;
+    setup-token) cmd_setup_token ;;
+    enable-tls) cmd_enable_tls ;;
+    reload-proxy) cmd_reload_proxy ;;
+    backup) cmd_backup "$@" ;;
+    restore) cmd_restore "$@" ;;
+    upgrade) cmd_upgrade "$@" ;;
+    exec) cmd_exec "$@" ;;
+    help | -h | --help) usage ;;
+    *) usage; fail "Unknown command: $cmd" ;;
+  esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi

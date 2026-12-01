@@ -28,6 +28,14 @@ class VerifyDeviceRequest
             ], 401);
         }
 
+        // Mutual TLS (agent_transport.mtls, default off). The certificate-issuing endpoint is exempt so a device can bootstrap.
+        if ($result['device'] && ! str_ends_with((string) optional($request->route())->uri(), 'device/pki/certificate')) {
+            $mtlsFailure = app(\App\Services\Pki\DeviceCertificateGuard::class)->evaluate($request, (string) $result['device']->id);
+            if ($mtlsFailure !== null) {
+                return response()->json(['message' => 'Device request authentication failed.', 'reason' => $mtlsFailure], 401);
+            }
+        }
+
         $this->logLegacyAcceptance($request, $result);
 
         $request->attributes->set('device_request_auth', $result);

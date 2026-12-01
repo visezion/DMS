@@ -185,6 +185,95 @@ public sealed class VhdxHardeningTests
         Assert.Empty(rig.World.Bcd.BootSequence);
     }
 
+    // ------------------------------------------------------------------ the recovery provider's one-time WinPE boot (0.6.1)
+
+    private const string RecoveryDevice = @"ramdisk=[C:]\DMSRecovery\winpe\boot.wim,{ramdiskoptions}";
+
+    private static void RecordPendingOp(VhdxRig rig, string? entryId)
+    {
+        var op = new Dms.Freeze.Core.Providers.Recovery.PendingOp { Op = "reimage", Nonce = "n1", EntryId = entryId };
+        string path = Path.Combine(rig.World.HostRoot, "DMSRecovery", "pending-op.json");
+        Assert.Null(rig.World.WriteAllBytes(path, System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(op, FreezeJson.Indented))));
+    }
+
+    private static async Task<string[]> SequenceAfterUpkeepAsync(VhdxRig rig, params string[] sequence)
+    {
+        await rig.World.Bcd.SetBootSequenceAsync(sequence, CancellationToken.None);
+        rig.Clock.Advance(TimeSpan.FromMinutes(5));
+        await rig.Provider.MaintainAsync(CancellationToken.None);
+
+        return (await Bcd(rig)).Manager.BootSequence.ToArray();
+    }
+
+    [Fact]
+    public async Task The_upkeep_leaves_the_one_time_boot_of_the_recovery_entry_the_recovery_provider_recorded()
+    {
+        var rig = new VhdxRig();
+        await rig.BootAsync();
+        string entry = rig.World.Bcd.AddLoader(Dms.Freeze.Core.Providers.Recovery.RecoveryPaths.EntryDescription, RecoveryDevice);
+        RecordPendingOp(rig, entry);
+
+        Assert.Equal(new[] { entry }, await SequenceAfterUpkeepAsync(rig, entry));
+    }
+
+    [Fact]
+    public async Task A_recovery_looking_entry_without_a_recorded_pending_operation_is_still_foreign()
+    {
+        var rig = new VhdxRig();
+        await rig.BootAsync();
+        string entry = rig.World.Bcd.AddLoader(Dms.Freeze.Core.Providers.Recovery.RecoveryPaths.EntryDescription, RecoveryDevice);
+
+        Assert.Empty(await SequenceAfterUpkeepAsync(rig, entry)); // description text alone proves nothing
+    }
+
+    [Fact]
+    public async Task A_pending_operation_that_names_another_entry_does_not_allow_a_recovery_looking_one()
+    {
+        var rig = new VhdxRig();
+        await rig.BootAsync();
+        string entry = rig.World.Bcd.AddLoader(Dms.Freeze.Core.Providers.Recovery.RecoveryPaths.EntryDescription, RecoveryDevice);
+        RecordPendingOp(rig, "{" + Guid.NewGuid() + "}");
+
+        Assert.Empty(await SequenceAfterUpkeepAsync(rig, entry));
+    }
+
+    [Fact]
+    public async Task A_recorded_entry_that_no_longer_boots_the_recovery_ramdisk_is_cleared_as_tampering()
+    {
+        var rig = new VhdxRig();
+        await rig.BootAsync();
+        string wrongDevice = rig.World.Bcd.AddLoader(Dms.Freeze.Core.Providers.Recovery.RecoveryPaths.EntryDescription, "partition=D:");
+        RecordPendingOp(rig, wrongDevice);
+        Assert.Empty(await SequenceAfterUpkeepAsync(rig, wrongDevice));
+
+        string renamed = rig.World.Bcd.AddLoader("Something else", RecoveryDevice);
+        RecordPendingOp(rig, renamed);
+        Assert.Empty(await SequenceAfterUpkeepAsync(rig, renamed));
+    }
+
+    [Fact]
+    public async Task A_corrupt_pending_operation_file_never_allows_a_foreign_boot_sequence()
+    {
+        var rig = new VhdxRig();
+        await rig.BootAsync();
+        string entry = rig.World.Bcd.AddLoader(Dms.Freeze.Core.Providers.Recovery.RecoveryPaths.EntryDescription, RecoveryDevice);
+        rig.World.WriteAllBytes(Path.Combine(rig.World.HostRoot, "DMSRecovery", "pending-op.json"), "{ not json"u8.ToArray());
+
+        Assert.Empty(await SequenceAfterUpkeepAsync(rig, entry));
+    }
+
+    [Fact]
+    public async Task A_sequence_that_mixes_the_recovery_entry_with_a_foreign_one_is_cleared()
+    {
+        var rig = new VhdxRig();
+        await rig.BootAsync();
+        string entry = rig.World.Bcd.AddLoader(Dms.Freeze.Core.Providers.Recovery.RecoveryPaths.EntryDescription, RecoveryDevice);
+        string foreign = rig.World.Bcd.AddLoader("Foreign OS", "partition=D:");
+        RecordPendingOp(rig, entry);
+
+        Assert.Empty(await SequenceAfterUpkeepAsync(rig, entry, foreign));
+    }
+
     [Fact]
     public async Task Boot_once_is_refused_for_unknown_targets_a_missing_original_and_a_baseline_booted_directly()
     {

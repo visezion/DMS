@@ -544,3 +544,9 @@ The assistant, the remediation planner and the autonomous response engine can pr
 - Example:
   - Deploy the engine to `Student Lab - Floor 2` (Protected Devices, Deploy engine), assign a `workstation_protection` policy, and restart the devices. Confirm they show Protected.
   - Install new software through a maintenance schedule: each device thaws, installs and is frozen again. A software job pushed to a protected device outside a window reports success and the change is gone after the next restart.
+
+### 2.5 Application control (lockdown) API and jobs
+
+- Policy versions (`POST /api/v1/admin/policies/{id}/versions`) accept rule types `app_control` and `device_control` (contract: `docs/strategy/APP_CONTROL_LOCKDOWN.md`). An `app_control` rule with `mode: enforce` is rejected (422) unless `config.approval.approval_id` is an approval recorded by the dashboard (approved by a second person, human, bound to this exact content). Violations come back as `rules.N.config` errors.
+- `POST /api/v1/admin/jobs` refuses `app_control_revert_to_audit`, `app_control_remove` and `app_control_report` (403 `lockdown_job_type_reserved`) and an `apply_policy` payload with an invalid lockdown rule (422 `lockdown_rule_invalid`). These jobs are created only from the dashboard (`/admin/lockdown`) by a signed-in person; there is no API that creates or decides an approval.
+- Device side: `POST /api/v1/device/job-result` stores the agent's App Control report from `apply_policy` rule rows (`app_control_report`), `app_control_report` results and `details.app_control_report` of the kill switch and remove results.

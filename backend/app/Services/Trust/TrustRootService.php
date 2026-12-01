@@ -257,7 +257,14 @@ class TrustRootService
     {
         $path = config('dms.trust.ca_certificate_path');
         if (! is_string($path) || trim($path) === '' || ! is_file($path)) {
-            return null;
+            // No explicit file: use the root of the internal PKI (docs/strategy/SETUP_AND_PKI.md) when one exists.
+            try {
+                return \Illuminate\Support\Facades\Schema::hasTable('pki_certificates') && $this->settings->get('pki.mode') !== 'acme'
+                    ? app(\App\Services\Pki\PkiService::class)->rootPem()
+                    : null;
+            } catch (\Throwable) {
+                return null;
+            }
         }
         $pem = trim((string) file_get_contents($path));
         if ($pem === '' || ! function_exists('openssl_x509_read') || @openssl_x509_read($pem) === false) {

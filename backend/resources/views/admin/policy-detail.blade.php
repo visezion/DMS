@@ -201,16 +201,16 @@
                             <div class="grid gap-3 md:grid-cols-2">
                                 <div>
                                     <label class="text-xs text-slate-500">Preferred DNS Server</label>
-                                    <input name="apply_dns_server_preferred" value="10.0.0.10" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.10" />
+                                    <input name="apply_dns_server_preferred" value="{{ app(App\Services\Settings\SettingsService::class)->get('network.preset_dns_primary', '') }}" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.10" />
                                 </div>
                                 <div>
                                     <label class="text-xs text-slate-500">Alternate DNS Server</label>
-                                    <input name="apply_dns_server_alternate" value="10.0.0.11" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.11" />
+                                    <input name="apply_dns_server_alternate" value="{{ app(App\Services\Settings\SettingsService::class)->get('network.preset_dns_secondary', '') }}" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.11" />
                                 </div>
                             </div>
                             <div>
                                 <label class="text-xs text-slate-500">Additional DNS Servers (optional)</label>
-                                <textarea name="apply_dns_server_additional" class="mt-1 min-h-16 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.12&#10;10.0.0.13"></textarea>
+                                <textarea name="apply_dns_server_additional" class="mt-1 min-h-16 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.12&#10;192.0.2.13"></textarea>
                                 <p class="mt-1 text-[11px] text-slate-500">Only use this when you need more than the preferred and alternate DNS entries.</p>
                             </div>
                         </div>
@@ -407,7 +407,7 @@
                             <div class="grid gap-3 md:grid-cols-2">
                                 <div>
                                     <label class="text-xs text-slate-500">IPv4 Address</label>
-                                    <input name="apply_network_address" value="10.0.0.25" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.25" />
+                                    <input name="apply_network_address" value="{{ app(App\Services\Settings\SettingsService::class)->get('network.preset_address', '') }}" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.25" />
                                 </div>
                                 <div>
                                     <label class="text-xs text-slate-500">Subnet Mask</label>
@@ -417,7 +417,7 @@
                             <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_160px] md:items-end">
                                 <div>
                                     <label class="text-xs text-slate-500">Default Gateway (optional)</label>
-                                    <input name="apply_network_gateway" value="10.0.0.1" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.1" />
+                                    <input name="apply_network_gateway" value="{{ app(App\Services\Settings\SettingsService::class)->get('network.preset_gateway', '') }}" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.1" />
                                 </div>
                                 <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                                     <p class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Stored As</p>
@@ -762,16 +762,16 @@ C:\ProgramData\DMS\Uwf</textarea>
                                     <div class="grid gap-3 md:grid-cols-2">
                                         <div>
                                             <label class="text-xs text-slate-500">Preferred DNS Server</label>
-                                            <input name="apply_dns_server_preferred" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.10" />
+                                            <input name="apply_dns_server_preferred" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.10" />
                                         </div>
                                         <div>
                                             <label class="text-xs text-slate-500">Alternate DNS Server</label>
-                                            <input name="apply_dns_server_alternate" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.11" />
+                                            <input name="apply_dns_server_alternate" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.11" />
                                         </div>
                                     </div>
                                     <div>
                                         <label class="text-xs text-slate-500">Additional DNS Servers (optional)</label>
-                                        <textarea name="apply_dns_server_additional" class="mt-1 min-h-16 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.12&#10;10.0.0.13"></textarea>
+                                        <textarea name="apply_dns_server_additional" class="mt-1 min-h-16 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.12&#10;192.0.2.13"></textarea>
                                         <p class="mt-1 text-[11px] text-slate-500">Use this only when the adapter should have more than two DNS servers.</p>
                                     </div>
                                 </div>
@@ -968,7 +968,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                                     <div class="grid gap-3 md:grid-cols-2">
                                         <div>
                                             <label class="text-xs text-slate-500">IPv4 Address</label>
-                                            <input name="apply_network_address" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.25" />
+                                            <input name="apply_network_address" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.25" />
                                         </div>
                                         <div>
                                             <label class="text-xs text-slate-500">Subnet Mask</label>
@@ -978,7 +978,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                                     <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_160px] md:items-end">
                                         <div>
                                             <label class="text-xs text-slate-500">Default Gateway (optional)</label>
-                                            <input name="apply_network_gateway" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.1" />
+                                            <input name="apply_network_gateway" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.1" />
                                         </div>
                                         <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                                             <p class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Stored As</p>
@@ -1510,7 +1510,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                         interface_index: null,
                         interface_description: '',
                         mode: 'static',
-                        servers: ['10.0.0.10', '10.0.0.11'],
+                        servers: @json(array_values(array_filter([app(App\Services\Settings\SettingsService::class)->get('network.preset_dns_primary'), app(App\Services\Settings\SettingsService::class)->get('network.preset_dns_secondary')]))),
                         dry_run: false,
                     };
                 };
@@ -1891,9 +1891,9 @@ C:\ProgramData\DMS\Uwf</textarea>
                         interface_index: null,
                         interface_description: '',
                         ipv4_mode: 'static',
-                        address: '10.0.0.25',
+                        address: @json((string) app(App\Services\Settings\SettingsService::class)->get('network.preset_address', '')),
                         prefix_length: 24,
-                        gateway: '10.0.0.1',
+                        gateway: @json((string) app(App\Services\Settings\SettingsService::class)->get('network.preset_gateway', '')),
                         dry_run: false,
                     };
                 };

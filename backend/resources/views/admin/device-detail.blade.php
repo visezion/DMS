@@ -188,6 +188,7 @@
                 <p class="text-sm font-medium text-slate-800">{{ $device->agent_version ?: 'Unknown' }}</p>
             </div>
         </div>
+        @include('admin.lockdown.partials.device-card', ['device' => $device])
         @if(!empty($protection_card))
             @php $pc = $protection_card; @endphp
             {{-- Dark theme: the status badge keeps the pale tint and dark text it has on every Workstation Protection page. The page's own rules

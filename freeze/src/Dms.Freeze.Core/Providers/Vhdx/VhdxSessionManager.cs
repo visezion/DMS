@@ -1293,7 +1293,7 @@ public sealed class VhdxSessionManager
             }
         }
 
-        if (obs.Bcd.Manager.BootSequence.Count > 0 && !BootSequenceAllowed(obs.Bcd.Manager.BootSequence, control))
+        if (obs.Bcd.Manager.BootSequence.Count > 0 && !BootSequenceAllowed(obs, control))
         {
             string? error = await _bcd.ClearBootSequenceAsync(cancellationToken).ConfigureAwait(false);
             (error is null ? fixes : failures).Add(error ?? "a foreign bootsequence was cleared");
@@ -1431,8 +1431,50 @@ public sealed class VhdxSessionManager
         }
     }
 
-    private static bool BootSequenceAllowed(IReadOnlyList<string> sequence, VhdxControl control) =>
-        sequence.All(id => BcdIds.Equal(id, control.EntryFrozen) || BcdIds.Equal(id, control.EntryThaw) || BcdIds.Equal(id, control.EntryTransition) || BcdIds.Equal(id, control.EntryOriginal));
+    private bool BootSequenceAllowed(VhdxObservation obs, VhdxControl control) =>
+        obs.Bcd!.Manager.BootSequence.All(id =>
+            BcdIds.Equal(id, control.EntryFrozen) || BcdIds.Equal(id, control.EntryThaw) || BcdIds.Equal(id, control.EntryTransition) || BcdIds.Equal(id, control.EntryOriginal)
+            || IsRecoveryBootEntry(id, obs));
+
+    /// <summary>
+    /// True when <paramref name="id"/> is the one-time WinPE entry of the recovery provider. Not recognised by description text alone (anybody can
+    /// name an entry that way): the id must be the entry GUID the recovery provider recorded in <c>\DMSRecovery\pending-op.json</c> on the host volume
+    /// AND the BCD must show that entry as an OS loader with that description booting a ramdisk from <c>\DMSRecovery\winpe\boot.wim</c>.
+    /// Anything else stays a foreign boot sequence (tamper) and is cleared.
+    /// </summary>
+    private bool IsRecoveryBootEntry(string id, VhdxObservation obs)
+    {
+        BootEntry? entry = obs.Bcd?.Find(id);
+        if (entry is null || entry.Kind != BootEntryKind.OsLoader || entry.Description != Recovery.RecoveryPaths.EntryDescription
+            || entry.Device is null
+            || !entry.Device.StartsWith("ramdisk=", StringComparison.OrdinalIgnoreCase)
+            || entry.Device.IndexOf(Recovery.RecoveryPaths.BcdPath(@"winpe\boot.wim"), StringComparison.OrdinalIgnoreCase) < 0)
+        {
+            return false;
+        }
+
+        string? hostRoot = obs.Facts.HostRoot;
+        if (string.IsNullOrEmpty(hostRoot))
+        {
+            return false;
+        }
+
+        try
+        {
+            byte[]? bytes = _host.ReadAllBytes(Path.Combine(hostRoot, Recovery.RecoveryPaths.RootName, "pending-op.json"));
+            if (bytes is null || bytes.Length == 0 || bytes.Length > 1_000_000)
+            {
+                return false;
+            }
+
+            Recovery.PendingOp? pending = FreezeJson.Deserialize<Recovery.PendingOp>(System.Text.Encoding.UTF8.GetString(bytes));
+            return pending?.EntryId is { Length: > 0 } recorded && BcdIds.Equal(recorded, id);
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return false;
+        }
+    }
 
     private static bool InDmsNativeRoot(VhdReference? vhd) =>
         vhd is not null && vhd.Path.StartsWith(@"\" + VhdxPaths.RootName + @"\", StringComparison.OrdinalIgnoreCase);
@@ -1502,7 +1544,7 @@ public sealed class VhdxSessionManager
                 }
             }
 
-            if (obs.Bcd.Manager.BootSequence.Count > 0 && !BootSequenceAllowed(obs.Bcd.Manager.BootSequence, control))
+            if (obs.Bcd.Manager.BootSequence.Count > 0 && !BootSequenceAllowed(obs, control))
             {
                 findings.BcdMismatches.Add("a foreign bootsequence is set");
             }

@@ -163,6 +163,17 @@ internal sealed class LockdownLab : IDisposable
         {
             if (file.EndsWith("CiTool.exe", StringComparison.OrdinalIgnoreCase))
             {
+                // Real CiTool ends with "Press Enter to Continue" and waits on stdin unless --json is given (seen on the lab VM, build 26300).
+                if (args.StartsWith("--update-policy", StringComparison.Ordinal) || args.StartsWith("--remove-policy", StringComparison.Ordinal))
+                {
+                    if (!args.EndsWith(" --json", StringComparison.Ordinal))
+                    {
+                        return (1, string.Empty, "test fake: CiTool policy changes must pass --json (it would wait for Enter otherwise)");
+                    }
+
+                    args = args[..^" --json".Length];
+                }
+
                 if (args.StartsWith("--update-policy", StringComparison.Ordinal))
                 {
                     string path = args["--update-policy ".Length..].Trim('"');

@@ -57,6 +57,20 @@ class PolicyAdminController extends Controller
             throw ProtectionException::validation($protectionErrors, 'The workstation_protection rule is invalid.');
         }
 
+        // app_control / device_control rules: validated like the agent does; an enforce rule needs an approval recorded by the Lockdown pages.
+        $lockdownErrors = [];
+        foreach ($payload['rules'] as $idx => $rule) {
+            if (is_array($rule) && \App\Services\Lockdown\LockdownRules::isLockdownRule($rule['type'] ?? null)) {
+                $message = \App\Services\Lockdown\LockdownRules::firstError((string) $rule['type'], $rule['config'] ?? []);
+                if ($message !== null) {
+                    $lockdownErrors["rules.$idx.config"][] = $message;
+                }
+            }
+        }
+        if ($lockdownErrors !== []) {
+            throw ProtectionException::validation($lockdownErrors, 'The application control or device control rule is invalid.');
+        }
+
         $version = PolicyVersion::query()->create([
             'id' => (string) Str::uuid(),
             'policy_id' => $policyId,

@@ -26,7 +26,7 @@ public sealed class AppControlDeployer(IProcessExecutor executor, AppControlPath
             case AppControlDeployMethod.CiTool:
             {
                 string named = EnsureNamed(id, cipPath);
-                (int code, string output, string error) = await executor.RunAsync(paths.CiToolPath, $"--update-policy \"{named}\"", cancellationToken).ConfigureAwait(false);
+                (int code, string output, string error) = await executor.RunAsync(paths.CiToolPath, $"--update-policy \"{named}\" --json", cancellationToken).ConfigureAwait(false);
                 return code == 0
                     ? new DeployOutcome(true, "deployed with CiTool", false)
                     : new DeployOutcome(false, "citool_update_failed: exit " + code + " " + Clip((error + " " + output).Trim()), false);
@@ -59,7 +59,7 @@ public sealed class AppControlDeployer(IProcessExecutor executor, AppControlPath
         {
             case AppControlDeployMethod.CiTool:
             {
-                (int code, string output, string error) = await executor.RunAsync(paths.CiToolPath, $"--remove-policy {{{id.ToString().ToUpperInvariant()}}}", cancellationToken).ConfigureAwait(false);
+                (int code, string output, string error) = await executor.RunAsync(paths.CiToolPath, $"--remove-policy {{{id.ToString().ToUpperInvariant()}}} --json", cancellationToken).ConfigureAwait(false);
                 if (code != 0)
                 {
                     return new DeployOutcome(false, "citool_remove_failed: exit " + code + " " + Clip((error + " " + output).Trim()), false);
