@@ -4,7 +4,7 @@
     $trendMax = max(1, collect($trend)->max(fn ($day) => $day['info'] + $day['warning'] + $day['critical']));
     $activeSeverity = $filters['severity'] ?? [];
 @endphp
-<x-protection.page title="Protection Events" description="Events reported by device engines and transitions recorded by the server. Times are shown in the application time zone.">
+<x-protection.page title="History" description="What happened on the lab PCs, newest first: restarts, maintenance, warnings and problems. Times use the application time zone.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Last 14 days</p>
         <div class="mt-3 overflow-x-auto pb-1">

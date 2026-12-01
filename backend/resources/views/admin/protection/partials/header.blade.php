@@ -17,7 +17,8 @@
         @endisset
     </div>
 
-    <nav class="pr-tabs mt-4 flex gap-2 overflow-x-auto pb-1" aria-label="Workstation Protection pages">
+    @php $activeGroup = \App\Support\Protection\Navigation::activeItem(); @endphp
+    <nav class="pr-tabs mt-4 flex flex-wrap gap-2" aria-label="Workstation Protection sections">
         @foreach (\App\Support\Protection\Navigation::items() as $item)
             <a href="{{ route($item['route']) }}" class="pr-tab {{ \App\Support\Protection\Navigation::isActive($item) ? 'is-active' : '' }}" @if (\App\Support\Protection\Navigation::isActive($item)) aria-current="page" @endif>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">{!! $item['icon'] !!}</svg>
@@ -25,4 +26,12 @@
             </a>
         @endforeach
     </nav>
+    @if ($activeGroup && count($activeGroup['children']) > 1)
+        <nav class="pr-subtabs mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-slate-200 pt-2" aria-label="{{ $activeGroup['label'] }} pages">
+            @foreach ($activeGroup['children'] as $child)
+                @php $childActive = $child['patterns'] !== [] && request()->routeIs(...$child['patterns']); @endphp
+                <a href="{{ \App\Support\Protection\Navigation::url($child) }}" class="pr-subtab {{ $childActive ? 'is-active' : '' }}" @if ($childActive) aria-current="page" @endif>{{ $child['label'] }}</a>
+            @endforeach
+        </nav>
+    @endif
 </section>

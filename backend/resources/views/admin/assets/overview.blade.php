@@ -48,7 +48,6 @@
                 <div class="flex flex-wrap gap-2">
                     <a href="{{ route('admin.intelligence.health') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50">Open Health</a>
                     <a href="{{ route('admin.intelligence.risk') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50">Open Risk</a>
-                    <a href="{{ route('admin.intelligence.tuning') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50">Open Tuning</a>
                 </div>
             </div>
             <div class="mt-3 grid gap-3 md:grid-cols-3">

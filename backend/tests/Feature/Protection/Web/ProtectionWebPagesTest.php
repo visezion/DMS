@@ -750,8 +750,8 @@ class ProtectionWebPagesTest extends TestCase
     public function test_the_page_title_and_heading_use_the_workstation_protection_name(): void
     {
         $this->get(route('admin.protection.devices'))->assertOk()
-            ->assertSee('<title>Protected Devices - Workstation Protection</title>', false)
+            ->assertSee('<title>Computers - Workstation Protection</title>', false)
             ->assertSee('Workstation Protection');
-        $this->get(route('admin.protection.releases'))->assertOk()->assertSee('<title>Engine &amp; Driver Releases - Workstation Protection</title>', false);
+        $this->get(route('admin.protection.releases'))->assertOk()->assertSee('<title>Engine updates - Workstation Protection</title>', false);
     }
 }

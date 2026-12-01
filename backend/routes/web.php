@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Route;
 $standaloneMode = (bool) config('dms.standalone_mode', true);
 
 Route::view('/', 'welcome');
+Route::get('/uploads/{kind}/{file}', [\App\Http\Controllers\Web\UploadedAssetController::class, 'show'])->where('file', '[A-Za-z0-9][A-Za-z0-9._-]*')->name('uploads.show');
 Route::get('/login', function () {
     return redirect()->route('admin.login');
 })->name('login');
@@ -25,13 +26,13 @@ Route::get('/login', function () {
 Route::middleware('guest')->group(function () use ($standaloneMode) {
     if (! $standaloneMode) {
         Route::get('/admin/signup', [AdminAuthController::class, 'registerForm'])->name('admin.signup');
-        Route::post('/admin/signup', [AdminAuthController::class, 'register'])->name('admin.signup.submit');
+        Route::post('/admin/signup', [AdminAuthController::class, 'register'])->middleware('throttle:self-signup')->name('admin.signup.submit');
     }
     Route::get('/admin/login', [AdminAuthController::class, 'loginForm'])->name('admin.login');
-    Route::post('/admin/login', [AdminAuthController::class, 'login'])->name('admin.login.submit');
+    Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:admin-login')->name('admin.login.submit');
     Route::get('/admin/login/captcha-refresh', [AdminAuthController::class, 'refreshCaptcha'])->name('admin.login.captcha.refresh');
     Route::get('/admin/login/mfa', [AdminAuthController::class, 'mfaForm'])->name('admin.login.mfa.form');
-    Route::post('/admin/login/mfa', [AdminAuthController::class, 'verifyMfa'])->name('admin.login.mfa.verify');
+    Route::post('/admin/login/mfa', [AdminAuthController::class, 'verifyMfa'])->middleware('throttle:admin-login')->name('admin.login.mfa.verify');
     Route::post('/admin/login/mfa/cancel', [AdminAuthController::class, 'cancelMfa'])->name('admin.login.mfa.cancel');
 });
 
@@ -109,19 +110,25 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     Route::post('/jobs/store-clear', [AdminConsoleController::class, 'storeAndClearJobs'])->middleware('permission:jobs.write')->name('jobs.store-clear');
     Route::post('/ops/settings', [AdminConsoleController::class, 'updateOps'])->middleware('permission:jobs.write')->name('ops.update');
     Route::post('/ops/kill-switch', [AdminConsoleController::class, 'toggleKillSwitch'])->middleware('permission:jobs.write')->name('ops.kill-switch');
-    Route::post('/ops/rotate-signing-key', [AdminConsoleController::class, 'rotateSigningKey'])->middleware('permission:jobs.write')->name('ops.rotate-key');
+    Route::post('/ops/rotate-signing-key', [AdminConsoleController::class, 'rotateSigningKey'])->middleware('permission:platform.admin')->name('ops.rotate-key');
+
+    // Signed set_agent_policy (run_command enablement, download origins, package signatures, inventory schedule).
+    Route::post('/agent-policies', [\App\Http\Controllers\Web\AgentPolicyController::class, 'store'])->middleware('permission:jobs.write')->name('agent-policies.store');
+    Route::post('/agent-policies/{policyId}/publish', [\App\Http\Controllers\Web\AgentPolicyController::class, 'publish'])->middleware('permission:jobs.write')->name('agent-policies.publish');
+    Route::post('/agent-policies/{policyId}/approve', [\App\Http\Controllers\Web\AgentPolicyController::class, 'approve'])->middleware('permission:remediation.approve')->name('agent-policies.approve');
+    Route::post('/agent-policies/{policyId}/reject', [\App\Http\Controllers\Web\AgentPolicyController::class, 'reject'])->middleware('permission:remediation.approve')->name('agent-policies.reject');
 
     Route::middleware('permission:jobs.write')->group(function () {
         Route::get('/agent', [AdminConsoleController::class, 'agent'])->name('agent');
-        Route::post('/agent/releases', [AdminConsoleController::class, 'uploadAgentRelease'])->name('agent.releases.upload');
-        Route::post('/agent/releases/autobuild', [AdminConsoleController::class, 'autoBuildAgentRelease'])->name('agent.releases.autobuild');
+        Route::post('/agent/releases', [AdminConsoleController::class, 'uploadAgentRelease'])->middleware('permission:platform.admin')->name('agent.releases.upload');
+        Route::post('/agent/releases/autobuild', [AdminConsoleController::class, 'autoBuildAgentRelease'])->middleware('permission:platform.admin')->name('agent.releases.autobuild');
         Route::post('/agent/releases/{releaseId}/activate', [AdminConsoleController::class, 'activateAgentRelease'])->name('agent.releases.activate');
         Route::delete('/agent/releases/{releaseId}', [AdminConsoleController::class, 'deleteAgentRelease'])->name('agent.releases.delete');
         Route::post('/agent/releases/generate', [AdminConsoleController::class, 'generateAgentInstaller'])->name('agent.releases.generate');
         Route::post('/agent/releases/generate-json', [AdminConsoleController::class, 'generateAgentInstallerJson'])->name('agent.releases.generate-json');
         Route::post('/agent/push-update', [AdminConsoleController::class, 'pushAgentUpdate'])->name('agent.push-update');
         Route::post('/agent/test-connectivity', [AdminConsoleController::class, 'testAgentApiConnectivity'])->name('agent.test-connectivity');
-        Route::post('/agent/backend/start', [AdminConsoleController::class, 'startAgentBackendServer'])->name('agent.backend.start');
+        Route::post('/agent/backend/start', [AdminConsoleController::class, 'startAgentBackendServer'])->middleware('permission:platform.admin')->name('agent.backend.start');
         Route::get('/agent/backend/status', [AdminConsoleController::class, 'agentBackendServerStatus'])->name('agent.backend.status');
     });
     Route::get('/getting-started', [AdminConsoleController::class, 'gettingStarted'])->name('getting-started');
@@ -138,14 +145,13 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     Route::post('/profile/mfa/disable', [AdminConsoleController::class, 'disableProfileMfa'])->name('profile.mfa.disable');
     Route::get('/settings', [AdminConsoleController::class, 'settings'])->name('settings');
     Route::get('/security-hardening', [AdminConsoleController::class, 'securityCommandCenter'])->name('security-hardening');
-    Route::get('/security-command-center', [AdminConsoleController::class, 'securityCommandCenter'])->name('security-command-center');
+    Route::redirect('/security-command-center', '/admin/security-hardening')->name('security-command-center');
     Route::get('/settings/branding', [AdminConsoleController::class, 'branding'])->name('settings.branding');
     Route::post('/settings/branding', [AdminConsoleController::class, 'updateBranding'])->name('settings.branding.update');
-    Route::post('/settings/signature-bypass', [AdminConsoleController::class, 'updateSignatureBypass'])->name('settings.signature-bypass');
     Route::post('/settings/endpoint-intelligence', [AdminConsoleController::class, 'updateEndpointIntelligence'])->name('settings.endpoint-intelligence');
     Route::post('/settings/auth-policy', [AdminConsoleController::class, 'updateAuthPolicy'])->name('settings.auth-policy');
-    Route::post('/settings/https-app-url', [AdminConsoleController::class, 'updateHttpsAppUrl'])->name('settings.https-app-url');
-    Route::post('/settings/environment-posture', [AdminConsoleController::class, 'updateEnvironmentPosture'])->name('settings.environment-posture');
+    Route::post('/settings/https-app-url', [AdminConsoleController::class, 'updateHttpsAppUrl'])->middleware('permission:platform.admin')->name('settings.https-app-url');
+    Route::post('/settings/environment-posture', [AdminConsoleController::class, 'updateEnvironmentPosture'])->middleware('permission:platform.admin')->name('settings.environment-posture');
     Route::get('/access', [AdminConsoleController::class, 'access'])->middleware('permission:access.read')->name('access');
     Route::get('/access/users', [AdminConsoleController::class, 'accessUsers'])->middleware('permission:access.read')->name('access.users');
     Route::get('/access/users/new', [AdminConsoleController::class, 'accessCreateUser'])->middleware('permission:access.write')->name('access.users.new');
@@ -222,7 +228,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     Route::post('/intelligence/autonomous/decisions/{decisionId}/reject', [AdminAutonomousResponseController::class, 'reject'])->middleware('permission:autonomous.approve')->name('intelligence.autonomous.decisions.reject');
     Route::post('/intelligence/autonomous/decisions/{decisionId}/execute', [AdminAutonomousResponseController::class, 'execute'])->middleware('permission:autonomous.execute')->name('intelligence.autonomous.decisions.execute');
     Route::post('/intelligence/autonomous/decisions/{decisionId}/rollback', [AdminAutonomousResponseController::class, 'rollback'])->middleware('permission:autonomous.execute')->name('intelligence.autonomous.decisions.rollback');
-    Route::get('/intelligence/tuning', [AdminEndpointIntelligenceController::class, 'engineTuning'])->middleware('permission:health.read')->name('intelligence.tuning');
+    Route::redirect('/intelligence/tuning', '/admin/intelligence/autonomy', 301); // Engine tuning page removed: it showed hardcoded proposals and no tuning is implemented.
     Route::get('/intelligence/executive/{deviceId}', [AdminEndpointIntelligenceController::class, 'executiveSummary'])->middleware('permission:health.read')->name('intelligence.executive');
 
     // Workstation Protection (DMS Freeze). Every route carries its slug. Pages need protection.view; the routes that

@@ -47,6 +47,9 @@ public enum ProviderReason
 
     /// <summary>The provider is implemented but the boot environment is not ready for it (the vhdx provider: Windows is not running from a VHDX in DMSNative, or the edition cannot native boot). Additive.</summary>
     BootEnvironmentNotReady,
+
+    /// <summary>The provider is implemented but protects nothing live: it only performs operations (the <c>recovery</c> re-image provider). Additive.</summary>
+    OperationOnly,
 }
 
 /// <summary><c>overlay.status</c> (contract 2).</summary>
@@ -183,6 +186,7 @@ public static class ProviderReasonExtensions
         ProviderReason.NotImplemented => "not_implemented",
         ProviderReason.ExperimentalDisabled => "experimental_disabled",
         ProviderReason.BootEnvironmentNotReady => "boot_environment_not_ready",
+        ProviderReason.OperationOnly => "operation_only",
         _ => throw new ArgumentOutOfRangeException(nameof(reason)),
     };
 

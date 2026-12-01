@@ -23,13 +23,13 @@
         @endif
         <div class="flex flex-wrap items-end gap-3">
             <div class="min-w-[14rem] flex-1">
-                <label for="{{ $formId }}-op" class="pr-label">{{ $fixedDevice ? 'Action for this device' : 'Action for the selected devices' }}</label>
+                <label for="{{ $formId }}-op" class="pr-label">{{ $fixedDevice ? 'Other actions for this PC' : 'What should the selected PCs do?' }}</label>
                 <select name="op" id="{{ $formId }}-op" class="pr-field" required>
-                    <option value="">Choose an action...</option>
+                    <option value="">Choose what to do...</option>
                     @foreach ($ops as $group)
                         <optgroup label="{{ $group['label'] }}">
                             @foreach ($group['ops'] as $operation)
-                                <option value="{{ $operation->key }}" @disabled(! $operation->supported())>{{ $operation->label }}@unless ($operation->supported()) - not supported in this engine build @endunless</option>
+                                <option value="{{ $operation->key }}" @disabled(! $operation->supported())@selected(($preselect ?? null) === $operation->key)>{{ $operation->label }}@unless ($operation->supported()) - not supported in this engine build @endunless</option>
                             @endforeach
                         </optgroup>
                     @endforeach
@@ -48,7 +48,7 @@
                 <span>{{ $bulkLabel }} ({{ number_format($bulkTotal) }} {{ \Illuminate\Support\Str::plural('device', $bulkTotal) }}).</span>
             </label>
         @endif
-        <p class="mt-2 text-[11px] text-slate-500">Actions that change protection, restart or remove software ask you to review the exact number of devices and give a reason before anything is sent. Options this engine build refuses are shown disabled.</p>
+        <p class="mt-2 text-[11px] text-slate-500">Before anything is sent you see exactly how many PCs are affected and give a reason. Options this engine build refuses are shown greyed out.</p>
     </div>
 
     @unless ($fixedDevice)

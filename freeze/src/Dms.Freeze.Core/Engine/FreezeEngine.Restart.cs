@@ -60,7 +60,7 @@ public sealed partial class FreezeEngine
     }
 
     /// <summary>Runs inside the mutation lock, after the commit that accompanied the request.</summary>
-    private async Task ExecuteRestartAsync(RestartRequest request, string source, string reason, RestartOutcome outcome, CancellationToken cancellationToken)
+    private async Task ExecuteRestartAsync(RestartRequest request, string source, string reason, RestartOutcome outcome, CancellationToken cancellationToken, bool exempt = false)
     {
         outcome.Requested = request.When;
         int delay = Math.Clamp(request.DelaySeconds, 0, 3600);
@@ -82,6 +82,7 @@ public sealed partial class FreezeEngine
                 DelaySeconds = delay,
                 Message = request.Message,
                 Reason = reason,
+                BlockedBy = "users_signed_in",
             };
             await CommitAsync(pending, cancellationToken).ConfigureAwait(false);
             outcome.DeferredReason = "users_signed_in";
@@ -94,9 +95,23 @@ public sealed partial class FreezeEngine
             return;
         }
 
-        if (!GuardAllows(_state, request.Force))
+        if (!exempt && !GuardAllows(_state, request.Force))
         {
             outcome.DeferredReason = "restart_loop_guard";
+            // Say so in the report ("waiting for restart"): the restart is NOT silently dropped.
+            EngineState blocked = _state.Clone();
+            blocked.BlockedRestart = new BlockedRestartInfo
+            {
+                Reason = reason,
+                BlockedBy = "restart_loop_guard",
+                Since = _state.BlockedRestart is { Reason: var earlier, BlockedBy: "restart_loop_guard" } known && earlier == reason ? known.Since : _clock.UtcNow,
+            };
+            if (blocked.PendingRestart is not null)
+            {
+                blocked.PendingRestart.BlockedBy = "restart_loop_guard";
+            }
+
+            await CommitAsync(blocked, cancellationToken).ConfigureAwait(false);
             Emit("restart_blocked_by_guard", EventSeverity.Warning, new Dictionary<string, object?>
             {
                 ["source"] = source,
@@ -147,8 +162,16 @@ public sealed partial class FreezeEngine
         outcome.Via = viaProvider ? "provider" : "shutdown";
         EngineState working = _state.Clone();
         working.PendingRestart = null;
+        working.BlockedRestart = null;
         working.RestartAttempts.RemoveAll(a => a.At < _clock.UtcNow - _options.RestartGuardWindow);
-        working.RestartAttempts.Add(new RestartAttempt { At = _clock.UtcNow, Source = source, Reason = reason });
+
+        // The guard counts only restarts the engine itself scheduled, and not those bounded by a dedicated guard (the refreeze completion) or forced by an operator: user and OS restarts
+        // never reach this code, an agent power_action restarts through shutdown.exe and not through the engine.
+        if (!exempt && !request.Force)
+        {
+            working.RestartAttempts.Add(new RestartAttempt { At = _clock.UtcNow, Source = source, Reason = reason });
+        }
+
         await CommitAsync(working, cancellationToken).ConfigureAwait(false);
         Emit("restart_scheduled", EventSeverity.Info, new Dictionary<string, object?>
         {
@@ -216,6 +239,7 @@ public sealed partial class FreezeEngine
             {
                 EngineState working = _state.Clone();
                 working.PendingRestart = null;
+                working.BlockedRestart = null;
                 await CommitAsync(working, cancellationToken).ConfigureAwait(false);
                 cleared = true;
             }
@@ -273,7 +297,7 @@ public sealed partial class FreezeEngine
             // A scheduled restart clears the intent; a blocked or failed one keeps it for the next tick.
             await ExecuteRestartAsync(
                 new RestartRequest { When = RestartWhen.Now, DelaySeconds = intent.DelaySeconds, Message = intent.Message },
-                "deferred", intent.Reason, outcome, cancellationToken).ConfigureAwait(false);
+                "deferred", intent.Reason, outcome, cancellationToken, intent.Exempt).ConfigureAwait(false);
         }
         finally
         {

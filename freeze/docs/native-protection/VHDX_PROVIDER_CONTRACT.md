@@ -165,3 +165,16 @@ Existing actions keep their meaning: `set_mode` frozen / thawed / thawed_restart
 - `errors[]` (report): `host_volume_low_space` (the message adds the advice in a persisting session) and the non-critical `maintenance_updates_paused`.
 - Thaw (`set_mode thawed`, maintenance) is refused with `state_conflict`, `details.reason = host_space` (`free_mb`, `warning_free_mb`) below the warning level; refreeze below the critical level stays refused;
   discarding the thaw is never refused for space.
+
+## 11. Refreeze display order and the boot-loop error *(engine 0.5.2)*
+
+- Boot configuration invariant: the default entry is always in `displayorder`. Expected `displayorder`: exactly `[the entry that boots next]`; during a refreeze's first step (phase `refreeze_pending`) `[transition, frozen]`.
+  A default outside the order is reported as `boot_configuration_tampered` ("the default entry is not in the boot menu order") and repaired in frozen, thaw and transition sessions.
+- `errors[]` / event `refreeze_boot_loop` (critical): the transition session was restarted twice for the same control state and still booted; `details`: `restarts`, `repaired`, `message`. After a repair one more restart
+  is requested; without a repair the restarts stop. State on the host: `\DMSNative\persist\refreeze-loop.json`.
+
+## 12. Pending restart *(engine 0.5.3)*
+
+`providers[<active>].details.pending_restart = { "reason": string, "blocked_by": "restart_loop_guard" | "users_signed_in" | "pending", "since": <timestamp> }` is present while a restart the engine wants
+has not happened; `errors[]` carries the warning `restart_pending` ("The PC must restart to finish <reason>. ..."). Both go away at the next boot, when the restart is scheduled or when it is cancelled.
+The refreeze completion restart ("refreeze: start the new frozen session") is exempt from the generic restart-loop guard (4 restarts per 60 minutes of engine-scheduled, non-forced, non-exempt restarts).

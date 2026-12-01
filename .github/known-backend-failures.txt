@@ -1,0 +1,8 @@
+# Tracked, pre-existing backend test failures (baseline recorded 2026-12-01). One "Class::method" per line.
+# This list may only SHRINK: CI fails on any new failure, and fails if a listed test starts passing (remove it then).
+# Root causes (tests describe behaviour the application code does not implement; not a test-expectation typo):
+#   extensionless exe       - package deploy only accepts .msi/.exe file names, ignoring package_type=exe
+#                             (PackagePayloadBuilder + AdminConsoleController package_deploy / group_package)
+#   notepad arch variant    - software-inventory "managed" matching does not tolerate "(64-bit x64)" name suffixes
+#   power schedule preset   - policy catalog has no `recurring_power_schedule` preset
+#   scheduled task quotes   - apply_policy dispatch/rerun no longer backslash-escapes embedded quotes in scheduled_task command

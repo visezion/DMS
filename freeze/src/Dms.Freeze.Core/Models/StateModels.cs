@@ -37,6 +37,8 @@ public sealed class EngineState
 
     [JsonPropertyName("pending_restart")] public PendingRestartIntent? PendingRestart { get; set; }
 
+    [JsonPropertyName("blocked_restart")] public BlockedRestartInfo? BlockedRestart { get; set; }
+
     /// <summary>File exclusions the engine itself added to the provider (only these are ever removed again).</summary>
     [JsonPropertyName("managed_file_exclusions")] public List<string> ManagedFileExclusions { get; set; } = new();
 
@@ -138,6 +140,22 @@ public sealed class PendingRestartIntent
     [JsonPropertyName("immediate")] public bool Immediate { get; set; }
 
     [JsonPropertyName("reason")] public string Reason { get; set; } = string.Empty;
+
+    /// <summary>The provider's own dedicated guard bounds this restart (the refreeze completion), so the generic restart-loop guard neither blocks nor counts it.</summary>
+    [JsonPropertyName("exempt")] public bool Exempt { get; set; }
+
+    /// <summary>Why the restart has not happened yet: <c>users_signed_in</c> or <c>restart_loop_guard</c>; <c>null</c> = not tried yet.</summary>
+    [JsonPropertyName("blocked_by")] public string? BlockedBy { get; set; }
+}
+
+/// <summary>A restart the engine wanted to make and could not (blocked by the loop guard): reported as <c>details.pending_restart</c> and the warning <c>restart_pending</c> until the machine restarts.</summary>
+public sealed class BlockedRestartInfo
+{
+    [JsonPropertyName("reason")] public string Reason { get; set; } = string.Empty;
+
+    [JsonPropertyName("blocked_by")] public string BlockedBy { get; set; } = string.Empty;
+
+    [JsonPropertyName("since")] public DateTimeOffset Since { get; set; }
 }
 
 /// <summary>Values the session restriction replaced, kept so they can be restored exactly.</summary>

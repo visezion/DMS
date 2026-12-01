@@ -137,3 +137,56 @@ public sealed class BootStoreException : Exception
     {
     }
 }
+
+/// <summary>
+/// The ONE way the boot manager's <c>default</c> is changed (engine 0.5.2). With <c>timeout 0</c> and a <c>default</c> that is not in <c>displayorder</c>, Windows Boot Manager boots the first
+/// <c>displayorder</c> entry instead (lab: a refreeze looped because an older engine in the transition session set the default but not the display order). So the default is never changed
+/// alone: every write leaves the default in the display order. Sequence: (1) the display order is widened to hold the current default, the new default and the old order, (2) the default is
+/// set, (3) the display order is set to <paramref name="finalOrder"/> (the new default first). A crash between the writes leaves a bootable configuration.
+/// </summary>
+public static class BootDefaultOrder
+{
+    /// <summary>Sets <paramref name="newDefault"/> and the final display order. Returns an error text, or <c>null</c>. Nothing is written when nothing differs.</summary>
+    public static async Task<string?> SetAsync(IBootConfigurationStore bcd, BootManagerState current, string newDefault, IReadOnlyList<string> finalOrder, CancellationToken cancellationToken)
+    {
+        var final = new List<string>(finalOrder);
+        if (!final.Any(id => BcdIds.Equal(id, newDefault)))
+        {
+            final.Insert(0, newDefault);
+        }
+
+        var widened = new List<string>(current.DisplayOrder);
+        foreach (string id in new[] { current.DefaultId, newDefault }.Where(id => id is not null).Cast<string>())
+        {
+            if (!widened.Any(w => BcdIds.Equal(w, id)))
+            {
+                widened.Add(id);
+            }
+        }
+
+        bool defaultChanges = !BcdIds.Equal(current.DefaultId, newDefault);
+        if (!defaultChanges)
+        {
+            // the default stays: the final order holds it, one write (or none)
+            return Same(current.DisplayOrder, final) ? null : await bcd.SetDisplayOrderAsync(final, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!Same(current.DisplayOrder, widened) && await bcd.SetDisplayOrderAsync(widened, cancellationToken).ConfigureAwait(false) is { } widenError)
+        {
+            return widenError;
+        }
+
+        if (await bcd.SetDefaultAsync(newDefault, cancellationToken).ConfigureAwait(false) is { } defaultError)
+        {
+            return defaultError;
+        }
+
+        return Same(widened, final) ? null : await bcd.SetDisplayOrderAsync(final, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static bool Same(IReadOnlyList<string> a, IReadOnlyList<string> b) => a.Count == b.Count && a.Zip(b).All(p => BcdIds.Equal(p.First, p.Second));
+
+    /// <summary>True when the default is missing from a non-empty display order (the boot manager then boots the first entry of the order).</summary>
+    public static bool DefaultOutsideOrder(BootManagerState manager) =>
+        manager.DefaultId is not null && manager.DisplayOrder.Count > 0 && !manager.DisplayOrder.Any(id => BcdIds.Equal(id, manager.DefaultId));
+}

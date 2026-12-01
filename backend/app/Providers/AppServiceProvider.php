@@ -17,6 +17,7 @@ use App\Observers\DeviceRiskScoreObserver;
 use App\Observers\JobRunObserver;
 use App\Observers\ProtectionRemediationLinkObserver;
 use App\Observers\ThreatFindingObserver;
+use App\Services\Settings\SettingsService;
 use App\Support\TenantContext;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -32,6 +33,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(TenantContext::class);
+        $this->app->singleton(SettingsService::class);
     }
 
     /**
@@ -52,9 +54,40 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('protection-recovery', fn (Request $request) => Limit::perMinute(10)->by('protection-recovery:'.($request->user()?->id ?? $request->ip())));
         RateLimiter::for('protection-secret', fn (Request $request) => Limit::perMinute(5)->by('protection-secret:'.($request->user()?->id ?? $request->ip())));
 
+        // Abuse limits for unauthenticated / device-facing endpoints (per IP, or per device where it is identified).
+        RateLimiter::for('admin-login', fn (Request $request) => Limit::perMinute(20)->by('admin-login:'.$request->ip()));
+        RateLimiter::for('self-signup', fn (Request $request) => Limit::perHour(5)->by('self-signup:'.$request->ip()));
+        RateLimiter::for('device-enroll', fn (Request $request) => Limit::perMinute(30)->by('device-enroll:'.$request->ip()));
+        RateLimiter::for('device-api', fn (Request $request) => Limit::perMinute(240)->by('device-api:'.($request->header('X-DMS-Device-Id') ?: $request->ip())));
+
+        $this->applyRuntimeSettings();
+
         Event::listen(
             AutonomousTriggerDetected::class,
             QueueAutonomousEvaluation::class
         );
+    }
+
+    /**
+     * DB-backed settings (SettingsService) that used to be written into .env from the web UI.
+     */
+    private function applyRuntimeSettings(): void
+    {
+        try {
+            $settings = $this->app->make(SettingsService::class);
+            $appUrl = $settings->get('app.url');
+            if (is_string($appUrl) && $appUrl !== '') {
+                config(['app.url' => $appUrl]);
+            }
+            if ($settings->get('session.secure_cookie')) {
+                config(['session.secure' => true]);
+            }
+            // The UI can only harden: debug can be forced off, never on.
+            if ($settings->get('app.force_debug_off')) {
+                config(['app.debug' => false]);
+            }
+        } catch (\Throwable) {
+            // Database not available yet (fresh install, migrations): settings default to config values.
+        }
     }
 }

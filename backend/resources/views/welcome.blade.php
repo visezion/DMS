@@ -224,8 +224,7 @@
                 @auth
                     <a href="{{ route('admin.dashboard') }}" class="rounded-full px-4 py-2 text-sm font-semibold btn-primary">Dashboard</a>
                 @else
-                    <a href="{{ route('admin.login') }}" class="rounded-full px-4 py-2 text-sm font-semibold btn-secondary">Log in</a>
-                    <a href="{{ route('admin.login') }}" class="rounded-full px-4 py-2 text-sm font-semibold btn-primary">Request a demo</a>
+                    <a href="{{ route('admin.login') }}" class="rounded-full px-4 py-2 text-sm font-semibold btn-primary">Log in</a>
                 @endauth
             </div>
         </div>

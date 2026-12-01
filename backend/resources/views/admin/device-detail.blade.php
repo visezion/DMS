@@ -547,6 +547,8 @@
                 @endforelse
             </div>
         </div>
+
+        @include('admin.partials.agent-security-panel', ['device' => $device])
     </div>
 
     <div id="job-toast-container" class="fixed top-5 right-5 z-50 space-y-2 pointer-events-none"></div>

@@ -231,6 +231,7 @@ final class ProtectionFormat
         }
 
         return [
+            'restart_pending' => 'The PC must restart to finish a protection change. Restart it when nobody is working on it.',
             'engine_unavailable' => 'The engine service did not answer on the device.',
             'unsupported_api_version' => 'The engine speaks a different API version than the agent.',
             'provider_unavailable' => 'No usable protection provider, or the provider does not support what was asked (for example persistent spaces, or commit/servicing with the native driver).',
@@ -282,20 +283,66 @@ final class ProtectionFormat
     }
 
     /**
-     * Operator-facing notice when the engine did not schedule a requested restart (result.restart.scheduled === false), or null.
+     * Plain-language reasons the engine gives for not scheduling a restart it was asked for (result.restart.deferred_reason).
+     * The command itself still succeeded: the change is only waiting for the next restart, so the PC is NOT in its new state yet.
+     *
+     * @var array<string,array{title:string,text:string}>
+     */
+    private const RESTART_DEFERRALS = [
+        'restart_loop_guard' => [
+            'title' => 'Waiting for restart',
+            'text' => 'The PC did not restart because it already restarted several times in the last hour (restart loop guard).',
+        ],
+        'users_signed_in' => [
+            'title' => 'Waiting until nobody is signed in',
+            'text' => 'The restart was held back because someone is signed in on the PC.',
+        ],
+        'executor_unavailable' => [
+            'title' => 'Waiting for restart',
+            'text' => 'The PC could not start the restart itself (its restart helper was not available).',
+        ],
+    ];
+
+    /**
+     * The restart a command asked for but the engine did not schedule (result.restart.scheduled === false), or null.
      *
      * @param  array<string,mixed>|null  $summary  a command's result_summary
+     * @return array{reason:string,title:string,text:string}|null
      */
-    public static function restartNotice(?array $summary): ?string
+    public static function restartDeferral(?array $summary): ?array
     {
         $restart = $summary['restart'] ?? null;
         if (! is_array($restart) || ($restart['scheduled'] ?? null) !== false || ($restart['requested'] ?? 'none') === 'none') {
             return null;
         }
-        $reason = (string) ($restart['deferred_reason'] ?? '');
-        $why = $reason === 'restart_loop_guard' ? 'restart-loop guard' : ($reason !== '' ? str_replace('_', ' ', $reason) : 'the engine declined');
+        return self::restartDeferralFor((string) ($restart['deferred_reason'] ?? ''));
+    }
 
-        return 'Restart not scheduled: '.$why.'. The change applies at the next restart; use Power, Restart to restart the device now.';
+    /**
+     * Title and plain text for one reason (restart_loop_guard, users_signed_in, executor_unavailable, or anything else the engine sends).
+     *
+     * @return array{reason:string,title:string,text:string}
+     */
+    public static function restartDeferralFor(string $reason): array
+    {
+        $known = self::RESTART_DEFERRALS[$reason] ?? [
+            'title' => 'Waiting for restart',
+            'text' => $reason !== '' ? 'The PC did not restart ('.str_replace('_', ' ', $reason).').' : 'The PC did not restart.',
+        ];
+
+        return ['reason' => $reason] + $known;
+    }
+
+    /**
+     * Operator-facing notice when the engine did not schedule a requested restart, or null.
+     *
+     * @param  array<string,mixed>|null  $summary  a command's result_summary
+     */
+    public static function restartNotice(?array $summary): ?string
+    {
+        $deferral = self::restartDeferral($summary);
+
+        return $deferral === null ? null : $deferral['title'].': '.$deferral['text'].' The change applies at the next restart.';
     }
 
     /**

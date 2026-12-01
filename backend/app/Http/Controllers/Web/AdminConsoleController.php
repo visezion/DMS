@@ -7,8 +7,6 @@ use App\Models\AgentRelease;
 use App\Models\AdminNote;
 use App\Models\AuditLog;
 use App\Models\BehaviorAnomalyCase;
-use App\Models\BehaviorRemediationExecution;
-use App\Models\DeviceBehaviorDriftEvent;
 use App\Models\ComplianceResult;
 use App\Models\ControlPlaneSetting;
 use App\Models\Device;
@@ -33,7 +31,9 @@ use App\Support\TenantContext;
 use App\Services\AgentBuildService;
 use App\Services\AuditLogger;
 use App\Services\CommandEnvelopeSigner;
+use App\Services\Settings\SettingsService;
 use App\Services\TotpService;
+use App\Services\Uploads\SecureUploadStore;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -137,71 +137,9 @@ class AdminConsoleController extends Controller
             'label' => \Carbon\Carbon::parse($day)->format('M d'),
             'total' => (int) ($anomalyTrendRows[$day] ?? 0),
         ])->values();
-        $baselineEnabled = $this->settingBool('behavior.baseline.enabled', false);
-        $baselineTablesReady = $baselineEnabled && Schema::hasTable('device_behavior_drift_events');
-        $baselineDriftEvents24h = 0;
-        $baselineDriftDevices7d = 0;
-        $baselineRiskContribution = 0.0;
-        if ($baselineTablesReady) {
-            $baselineWindowStart = now()->subDays(6)->startOfDay();
-            $baselineDayStart = now()->subDay();
-            $baselineQuery7d = DeviceBehaviorDriftEvent::query()
-                ->where('detected_at', '>=', $baselineWindowStart);
-            $baselineDriftEvents24h = DeviceBehaviorDriftEvent::query()
-                ->where('detected_at', '>=', $baselineDayStart)
-                ->count();
-            $baselineDriftDevices7d = (clone $baselineQuery7d)
-                ->distinct('device_id')
-                ->count('device_id');
-            $baselineDriftHigh7d = (clone $baselineQuery7d)
-                ->where('severity', 'high')
-                ->count();
-
-            $deviceRiskRate = min(100.0, ($baselineDriftDevices7d / max(1, $devicesEnrolled)) * 100);
-            $highSeverityRate = min(100.0, ($baselineDriftHigh7d / max(1, $devicesEnrolled)) * 100);
-            $baselineRiskContribution = round(min(100.0, ($deviceRiskRate * 0.65) + ($highSeverityRate * 0.35)), 1);
-        }
-        $remediationEnabled = $this->settingBool('behavior.remediation.enabled', false);
-        $remediationTablesReady = $remediationEnabled && Schema::hasTable('behavior_remediation_executions');
-        $remediationActions24h = 0;
-        $remediationActions7d = 0;
-        $remediationFailed7d = 0;
-        $remediationActive = 0;
-        $remediationRiskContribution = 0.0;
-        if ($remediationTablesReady) {
-            $remediationWindowStart = now()->subDays(6)->startOfDay();
-            $remediationActions24h = BehaviorRemediationExecution::query()
-                ->where('created_at', '>=', now()->subDay())
-                ->count();
-            $remediationActions7d = BehaviorRemediationExecution::query()
-                ->where('created_at', '>=', $remediationWindowStart)
-                ->count();
-            $remediationHighRisk7d = BehaviorRemediationExecution::query()
-                ->where('created_at', '>=', $remediationWindowStart)
-                ->where('risk_score', '>=', 0.9000)
-                ->count();
-            $remediationActive = BehaviorRemediationExecution::query()
-                ->leftJoin('jobs', 'jobs.id', '=', 'behavior_remediation_executions.dispatched_job_id')
-                ->whereIn('jobs.status', ['queued', 'running'])
-                ->count();
-            $remediationJobFailed7d = BehaviorRemediationExecution::query()
-                ->leftJoin('jobs', 'jobs.id', '=', 'behavior_remediation_executions.dispatched_job_id')
-                ->where('behavior_remediation_executions.created_at', '>=', $remediationWindowStart)
-                ->whereIn('jobs.status', ['failed'])
-                ->count();
-            $remediationDispatchFailed7d = BehaviorRemediationExecution::query()
-                ->where('created_at', '>=', $remediationWindowStart)
-                ->where('status', 'dispatch_failed')
-                ->count();
-            $remediationFailed7d = $remediationJobFailed7d + $remediationDispatchFailed7d;
-
-            $backlogRate = min(100.0, ($remediationActive / max(1, $remediationActions7d)) * 100);
-            $failureRate = min(100.0, ($remediationFailed7d / max(1, $remediationActions7d)) * 100);
-            $highRiskRate = min(100.0, ($remediationHighRisk7d / max(1, $remediationActions7d)) * 100);
-            $remediationRiskContribution = round(min(100.0, ($failureRate * 0.50) + ($backlogRate * 0.35) + ($highRiskRate * 0.15)), 1);
-        }
 
         return view('admin.dashboard', [
+            'deviceAuthWarning' => $this->deviceAuthWarning(),
             'metrics' => [
                 'devices_total' => $devicesTotal,
                 'devices_online' => $devicesOnline,
@@ -220,16 +158,6 @@ class AdminConsoleController extends Controller
                 'job_success_rate' => $jobFinalCount > 0 ? round(($jobSuccessCount / $jobFinalCount) * 100, 1) : null,
                 'replay_rejects' => $replayRejects,
                 'last_key_rotation' => $lastKeyRotation,
-                'behavior_baseline_enabled' => $baselineTablesReady,
-                'behavior_baseline_drift_events_24h' => $baselineDriftEvents24h,
-                'behavior_baseline_drift_devices_7d' => $baselineDriftDevices7d,
-                'behavior_baseline_risk' => $baselineRiskContribution,
-                'behavior_remediation_enabled' => $remediationTablesReady,
-                'behavior_remediation_actions_24h' => $remediationActions24h,
-                'behavior_remediation_actions_7d' => $remediationActions7d,
-                'behavior_remediation_failed_7d' => $remediationFailed7d,
-                'behavior_remediation_active' => $remediationActive,
-                'behavior_remediation_risk' => $remediationRiskContribution,
             ],
             'recent_jobs' => JobRun::query()->latest('updated_at')->limit(8)->get(),
             'recent_devices' => Device::query()->latest('updated_at')->limit(8)->get(),
@@ -1828,7 +1756,7 @@ class AdminConsoleController extends Controller
                 isset($installArgs['restart_service']) ? trim((string) $installArgs['restart_service']) : null
             );
             $payload['file_name'] = $file->file_name;
-            $payload['sha256'] = strtolower((string) $file->sha256);
+            $payload = app(\App\Services\Packages\PackageIntegrity::class)->apply($payload, $file);
             $payload['config_target_path'] = $targetPath;
         } elseif ($package->package_type === 'archive_bundle') {
             $file = PackageFile::query()->where('package_version_id', $version->id)->first();
@@ -1866,7 +1794,7 @@ class AdminConsoleController extends Controller
 
             $jobType = 'install_archive';
             $payload['download_url'] = $downloadUrl;
-            $payload['sha256'] = strtolower((string) $file->sha256);
+            $payload = app(\App\Services\Packages\PackageIntegrity::class)->apply($payload, $file);
             $payload['file_name'] = (string) $file->file_name;
             $payload['extract_to'] = $extractTo;
             $payload['clean_target'] = (bool) ($installArgs['clean_target'] ?? false);
@@ -1898,6 +1826,11 @@ class AdminConsoleController extends Controller
                 $publicBaseUrl
             );
             $extension = strtolower(pathinfo($file->file_name, PATHINFO_EXTENSION));
+            if (! in_array($extension, ['msi', 'exe'], true) && in_array((string) $package->package_type, ['msi', 'exe'], true) && $extension === '') {
+                // Extensionless artifact (e.g. "download"): fall back to the package type.
+                $extension = (string) $package->package_type;
+                $file->file_name = $file->file_name.'.'.$extension;
+            }
             if ($extension === 'msi') {
                 $jobType = 'install_msi';
                 $payload['msi_args'] = (string) ($installArgs['msi_args'] ?? '/qn /norestart');
@@ -1911,7 +1844,7 @@ class AdminConsoleController extends Controller
             }
 
             $payload['download_url'] = $downloadUrl;
-            $payload['sha256'] = strtolower((string) $file->sha256);
+            $payload = app(\App\Services\Packages\PackageIntegrity::class)->apply($payload, $file);
             $payload['file_name'] = $file->file_name;
         }
 
@@ -2162,8 +2095,7 @@ class AdminConsoleController extends Controller
             'file_name' => ['nullable', 'string', 'max:255'],
             'install_args_json' => ['nullable', 'json'],
             'uninstall_args_json' => ['nullable', 'json'],
-            // Size limit is controlled at PHP/web-server level.
-            'artifact' => ['nullable', 'file'],
+            'artifact' => ['nullable', 'file', 'max:'.(int) config('dms.max_package_artifact_kb', 1048576)],
             'detection_type' => ['required', 'in:registry,file,product_code,version'],
             'detection_value' => ['required', 'string', 'max:1000'],
             'config_target_path' => ['nullable', 'string', 'max:1000'],
@@ -2218,15 +2150,16 @@ class AdminConsoleController extends Controller
 
         if ($request->hasFile('artifact')) {
             $artifact = $request->file('artifact');
+            $safeArtifactName = $this->safeUploadFileName((string) $artifact->getClientOriginalName());
             $storedPath = $artifact->storeAs(
                 'package-artifacts/'.$package->id.'/'.$version->id,
-                Str::uuid().'_'.$artifact->getClientOriginalName()
+                Str::uuid().'_'.$safeArtifactName
             );
 
             PackageFile::query()->create([
                 'id' => (string) Str::uuid(),
                 'package_version_id' => $version->id,
-                'file_name' => $artifact->getClientOriginalName(),
+                'file_name' => $safeArtifactName,
                 'source_uri' => 'uploaded://'.$storedPath,
                 'size_bytes' => (int) ($artifact->getSize() ?? 0),
                 'sha256' => strtolower(hash_file('sha256', $artifact->getRealPath())),
@@ -2532,7 +2465,7 @@ class AdminConsoleController extends Controller
                 isset($installArgs['restart_service']) ? trim((string) $installArgs['restart_service']) : null
             );
             $payload['file_name'] = $file->file_name;
-            $payload['sha256'] = strtolower((string) $file->sha256);
+            $payload = app(\App\Services\Packages\PackageIntegrity::class)->apply($payload, $file);
             $payload['config_target_path'] = $targetPath;
         } elseif ($package->package_type === 'archive_bundle') {
             $file = PackageFile::query()->where('package_version_id', $version->id)->first();
@@ -2570,7 +2503,7 @@ class AdminConsoleController extends Controller
 
             $jobType = 'install_archive';
             $payload['download_url'] = $downloadUrl;
-            $payload['sha256'] = strtolower((string) $file->sha256);
+            $payload = app(\App\Services\Packages\PackageIntegrity::class)->apply($payload, $file);
             $payload['file_name'] = (string) $file->file_name;
             $payload['extract_to'] = $extractTo;
             $payload['clean_target'] = (bool) ($installArgs['clean_target'] ?? false);
@@ -2602,6 +2535,11 @@ class AdminConsoleController extends Controller
                 $publicBaseUrl
             );
             $extension = strtolower(pathinfo($file->file_name, PATHINFO_EXTENSION));
+            if (! in_array($extension, ['msi', 'exe'], true) && in_array((string) $package->package_type, ['msi', 'exe'], true) && $extension === '') {
+                // Extensionless artifact (e.g. "download"): fall back to the package type.
+                $extension = (string) $package->package_type;
+                $file->file_name = $file->file_name.'.'.$extension;
+            }
             if ($extension === 'msi') {
                 $jobType = 'install_msi';
             } elseif ($extension === 'exe') {
@@ -2613,7 +2551,7 @@ class AdminConsoleController extends Controller
             }
 
             $payload['download_url'] = $downloadUrl;
-            $payload['sha256'] = strtolower((string) $file->sha256);
+            $payload = app(\App\Services\Packages\PackageIntegrity::class)->apply($payload, $file);
             $payload['file_name'] = $file->file_name;
             if ($jobType === 'install_exe') {
                 $payload['silent_args'] = (string) ($installArgs['silent_args'] ?? '/S');
@@ -4512,12 +4450,43 @@ POWERSHELL;
         if (strtolower($type) === 'reboot_restore_mode') {
             $config = $this->normalizeRebootRestoreModeConfigForDispatch($config);
         }
+        if (strtolower($type) === 'scheduled_task') {
+            $config = $this->normalizeScheduledTaskConfigForDispatch($config);
+        }
 
         return [
             'type' => $type,
             'config' => $config,
             'enforce' => (bool) $rule->enforce,
         ];
+    }
+
+    /**
+     * Agent (ProcessRunner.EscapeForSchtasksTaskRun) normalises to exactly one backslash before
+     * each embedded quote and is idempotent, so the server emits the already-escaped form.
+     */
+    private function normalizeScheduledTaskConfigForDispatch(array $config): array
+    {
+        if (isset($config['command']) && is_string($config['command']) && $config['command'] !== '') {
+            $normalized = preg_replace('/\\\\+"/', '\\\\"', $config['command']) ?? $config['command'];
+            $config['command'] = preg_replace('/(?<!\\\\)"/', '\\\\"', $normalized) ?? $normalized;
+        }
+
+        return $config;
+    }
+
+    private function normalizePayloadForRerun(string $jobType, array $payload): array
+    {
+        if ($jobType !== 'apply_policy' || ! is_array($payload['rules'] ?? null)) {
+            return $payload;
+        }
+        foreach ($payload['rules'] as $i => $rule) {
+            if (is_array($rule) && strtolower((string) ($rule['type'] ?? '')) === 'scheduled_task' && is_array($rule['config'] ?? null)) {
+                $payload['rules'][$i]['config'] = $this->normalizeScheduledTaskConfigForDispatch($rule['config']);
+            }
+        }
+
+        return $payload;
     }
 
     private function normalizeRebootRestoreModeConfigForDispatch(array $config): array
@@ -4853,7 +4822,7 @@ POWERSHELL;
             'job_type' => (string) $source->job_type,
             'status' => 'queued',
             'priority' => $priority,
-            'payload' => is_array($source->payload) ? $source->payload : [],
+            'payload' => $this->normalizePayloadForRerun((string) $source->job_type, is_array($source->payload) ? $source->payload : []),
             'target_type' => $targetType,
             'target_id' => $targetId,
             'created_by' => $createdBy,
@@ -5455,8 +5424,19 @@ POWERSHELL;
 
     public function rotateSigningKey(Request $request, CommandEnvelopeSigner $signer, AuditLogger $auditLogger): RedirectResponse
     {
+        // Platform-level action (route middleware: platform.admin). Step-up: the operator re-enters their password.
+        $this->ensurePlatformAdminAccess();
+        $data = $request->validate(['confirm_password' => ['required', 'string', 'max:255']]);
+        if (! Hash::check((string) $data['confirm_password'], (string) $request->user()->password)) {
+            $auditLogger->log('keys.rotate.denied.web', 'key_material', 'command_signing', null, ['reason' => 'password_confirmation_failed'], $request->user()?->id);
+
+            return back()->withErrors(['rotate_key' => 'Password confirmation failed.']);
+        }
+
+        $previous = KeyMaterial::query()->where('purpose', 'command_signing')->where('status', 'active')->value('kid');
+        $auditLogger->log('keys.rotate.requested.web', 'key_material', 'command_signing', ['active_kid' => $previous], null, $request->user()?->id);
         $newKey = $signer->rotate();
-        $auditLogger->log('keys.rotate.web', 'key_material', $newKey->id, null, ['kid' => $newKey->kid], $request->user()?->id);
+        $auditLogger->log('keys.rotate.web', 'key_material', $newKey->id, ['active_kid' => $previous], ['kid' => $newKey->kid], $request->user()?->id);
 
         return back()->with('status', 'Command signing key rotated: '.$newKey->kid);
     }
@@ -5482,6 +5462,8 @@ POWERSHELL;
 
     public function startAgentBackendServer(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
+        // Dev-only host process launcher: disabled in production unless explicitly enabled (and always platform.admin).
+        abort_if(app()->environment('production') && ! (bool) config('dms.allow_backend_launcher', false), 404);
         $status = $this->agentBackendStatusData();
         if ($status['running']) {
             return back()->with('status', 'Agent backend server is already running.');
@@ -5573,11 +5555,11 @@ POWERSHELL;
             'version' => ['required', 'string', 'max:100'],
             'platform' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:500'],
-            'installer' => ['required', 'file', 'max:307200'],
+            'installer' => ['required', 'file', 'max:307200', 'extensions:exe,msi,zip'],
         ]);
 
         $file = $request->file('installer');
-        $fileName = $file->getClientOriginalName();
+        $fileName = $this->safeUploadFileName((string) $file->getClientOriginalName());
         $storagePath = $file->storeAs('agent-releases', Str::uuid().'_'.$fileName);
         $absolutePath = storage_path('app'.DIRECTORY_SEPARATOR.$storagePath);
 
@@ -5792,6 +5774,10 @@ POWERSHELL;
             'release_id' => $release->id,
             'release_version' => $release->version,
         ];
+        if (! \App\Services\Packages\PackageIntegrity::isValidSha256($payload['sha256'])) {
+            return back()->withErrors(['agent_push_update' => 'This release has no valid SHA-256; agents would refuse the update. Re-upload or rebuild it.'])->withInput();
+        }
+        $payload = app(\App\Services\Packages\PackageIntegrity::class)->withSignature($payload, $payload['sha256'], (string) $payload['file_name']);
 
         $createdJobs = 0;
         $createdRuns = 0;
@@ -6001,6 +5987,8 @@ $InstallerPath = Join-Path $WorkDir "__FILE_NAME__"
 $ExtractPath = Join-Path $WorkDir "agent"
 $TokenFile = Join-Path $WorkDir "enrollment-token.txt"
 $ApiFile = Join-Path $WorkDir "api-base-url.txt"
+$ExpectedSha256 = "__PACKAGE_SHA256__"
+$TrustBundleB64 = "__TRUST_BUNDLE_B64__"
 
 function Test-DmsAdmin {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -6027,7 +6015,20 @@ New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
 Set-Content -Path $TokenFile -Value $EnrollmentToken -Encoding UTF8
 Set-Content -Path $ApiFile -Value $ApiBaseUrl -Encoding UTF8
 
+if (-not [string]::IsNullOrWhiteSpace($TrustBundleB64)) {
+    # Pinned trust root (and internal CA) for the agent: trust-bundle.json in the data folder (dms.trust.v1).
+    [System.IO.File]::WriteAllBytes((Join-Path $WorkDir "trust-bundle.json"), [Convert]::FromBase64String($TrustBundleB64))
+}
+
 Invoke-WebRequest -Uri $DownloadUrl -OutFile $InstallerPath
+
+if (-not [string]::IsNullOrWhiteSpace($ExpectedSha256)) {
+    $ActualSha256 = (Get-FileHash -Path $InstallerPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($ActualSha256 -ne $ExpectedSha256.ToLowerInvariant()) {
+        Remove-Item -Path $InstallerPath -Force -ErrorAction SilentlyContinue
+        throw "Installer SHA-256 mismatch (expected $ExpectedSha256, got $ActualSha256). Aborting."
+    }
+}
 
 $InstallMode = $InstallMode.Trim().ToLowerInvariant()
 if ($InstallMode -ne "gui" -and $InstallMode -ne "silent") {
@@ -6070,8 +6071,14 @@ Write-Host "DMS agent installer completed."
 PS1;
 
         $script = str_replace(
-            ['__DOWNLOAD_URL__', '__ENROLLMENT_TOKEN__', '__API_BASE_URL__', '__INSTALL_MODE__', '__FILE_NAME__'],
-            [$downloadUrl, $token, $apiBaseUrl, $installMode, $release->file_name],
+            ['__DOWNLOAD_URL__', '__ENROLLMENT_TOKEN__', '__API_BASE_URL__', '__INSTALL_MODE__', '__FILE_NAME__', '__PACKAGE_SHA256__', '__TRUST_BUNDLE_B64__'],
+            [
+                $downloadUrl, $token, $apiBaseUrl, $installMode, $release->file_name,
+                strtolower((string) $release->sha256),
+                ($trustBundle = app(\App\Services\Trust\TrustRootService::class)->trustBundle()) !== null
+                    ? base64_encode((string) json_encode($trustBundle, JSON_UNESCAPED_SLASHES))
+                    : '',
+            ],
             $script
         );
 
@@ -6252,6 +6259,8 @@ CMD);
             'public_base_url' => $publicBaseUrl,
             'release_id' => $release->id,
             'release_version' => $release->version,
+            // Trust material for installer config (DMSCFG: TrustRootPublicKey, TrustRootKid, CaCertificatePem, PackageSha256).
+            'installer_config' => app(\App\Services\Trust\TrustRootService::class)->installerConfig((string) $release->sha256),
         ];
     }
 
@@ -7059,10 +7068,7 @@ CMD);
                 'auto_allow_run_command_hashes' => $this->settingBool('scripts.auto_allow_run_command_hashes', false),
                 'delete_cleanup_before_uninstall' => $this->settingBool('devices.delete_cleanup_before_uninstall', false),
             ],
-            'signatureBypassEnabled' => $this->settingBool(
-                'security.signature_bypass_enabled',
-                filter_var((string) env('DMS_SIGNATURE_BYPASS', 'false'), FILTER_VALIDATE_BOOL)
-            ),
+            'signatureBypassEnabled' => false /* signature bypass was removed from the server */,
             'endpointIntelligenceEnabled' => $this->settingBool('endpoint_intelligence.enabled', true),
             'authPolicy' => [
                 'require_mfa' => $this->settingBool('auth.require_mfa', false),
@@ -7085,10 +7091,7 @@ CMD);
     {
         $this->ensureSuperAdminAccess();
 
-        $signatureBypassEnabled = $this->settingBool(
-            'security.signature_bypass_enabled',
-            filter_var((string) env('DMS_SIGNATURE_BYPASS', 'false'), FILTER_VALIDATE_BOOL)
-        );
+        $signatureBypassEnabled = false /* signature bypass was removed from the server */;
 
         $authRequireMfa = $this->settingBool('auth.require_mfa', false);
         $authMaxAttempts = max(1, $this->settingInt('auth.max_login_attempts', 5));
@@ -7356,13 +7359,7 @@ CMD);
         if ($request->hasFile('avatar')) {
             $avatarFile = $request->file('avatar');
             if ($avatarFile) {
-                $uploadDir = public_path('uploads/avatars');
-                if (!is_dir($uploadDir)) {
-                    @mkdir($uploadDir, 0755, true);
-                }
-                $avatarName = 'avatar-'.$user->id.'-'.date('YmdHis').'-'.Str::lower(Str::random(8)).'.'.$avatarFile->getClientOriginalExtension();
-                $avatarFile->move($uploadDir, $avatarName);
-                $pref['avatar_url'] = '/uploads/avatars/'.$avatarName;
+                $pref['avatar_url'] = app(SecureUploadStore::class)->storeImage($avatarFile, 'avatars', 'avatar-'.$user->id, 'avatar');
             }
         }
 
@@ -7480,12 +7477,12 @@ CMD);
         }
 
         try {
-            $secret = Crypt::decryptString($user->mfa_secret);
+            Crypt::decryptString($user->mfa_secret);
         } catch (\Throwable) {
             return back()->withErrors(['profile_mfa' => 'Stored MFA secret is invalid. Generate setup secret again.']);
         }
 
-        if (! $totpService->verifyCode($secret, (string) $data['code'])) {
+        if (! app(\App\Services\MfaService::class)->verifyTotp($user, (string) $data['code'])) {
             return back()->withErrors(['profile_mfa' => 'Invalid MFA code.']);
         }
 
@@ -7497,7 +7494,12 @@ CMD);
             'mfa_enabled' => true,
         ], $user->id);
 
-        return back()->with('status', 'MFA is now enabled for your account.');
+        // Single-use recovery codes: shown once, stored only as hashes.
+        $recoveryCodes = app(\App\Services\MfaService::class)->generateRecoveryCodes($user);
+
+        return back()
+            ->with('status', 'MFA is now enabled for your account. Save your recovery codes now: they are shown only once.')
+            ->with('mfa_recovery_codes', $recoveryCodes);
     }
 
     public function disableProfileMfa(Request $request, AuditLogger $auditLogger): RedirectResponse
@@ -7571,10 +7573,7 @@ CMD);
             $branding['border_radius_px'] = (int) ($data['border_radius_px'] ?? $branding['border_radius_px']);
         }
 
-        $uploadDir = public_path('uploads/branding');
-        if (! is_dir($uploadDir)) {
-            @mkdir($uploadDir, 0755, true);
-        }
+        $uploads = app(SecureUploadStore::class);
 
         if ($request->boolean('remove_logo')) {
             $branding['logo_url'] = null;
@@ -7586,17 +7585,13 @@ CMD);
         if ($request->hasFile('logo')) {
             $logoFile = $request->file('logo');
             if ($logoFile) {
-                $logoName = 'logo-'.date('YmdHis').'-'.Str::lower(Str::random(8)).'.'.$logoFile->getClientOriginalExtension();
-                $logoFile->move($uploadDir, $logoName);
-                $branding['logo_url'] = url('uploads/branding/'.$logoName);
+                $branding['logo_url'] = url($uploads->storeImage($logoFile, 'branding', 'logo', 'logo'));
             }
         }
         if ($request->hasFile('favicon')) {
             $faviconFile = $request->file('favicon');
             if ($faviconFile) {
-                $faviconName = 'favicon-'.date('YmdHis').'-'.Str::lower(Str::random(8)).'.'.$faviconFile->getClientOriginalExtension();
-                $faviconFile->move($uploadDir, $faviconName);
-                $branding['favicon_url'] = url('uploads/branding/'.$faviconName);
+                $branding['favicon_url'] = url($uploads->storeImage($faviconFile, 'branding', 'favicon', 'favicon'));
             }
         }
 
@@ -7635,34 +7630,6 @@ CMD);
             'policyCategories' => $this->policyCategories(),
             'rulePresetJson' => collect($policyCatalog)->mapWithKeys(fn ($item) => [$item['rule_type'] => $item['rule_json']])->all(),
         ]);
-    }
-
-    public function updateSignatureBypass(Request $request, AuditLogger $auditLogger): RedirectResponse
-    {
-        $this->ensureSuperAdminAccess();
-
-        $enabled = (bool) $request->boolean('signature_bypass_enabled');
-
-        ControlPlaneSetting::query()->updateOrCreate(
-            ['key' => 'security.signature_bypass_enabled'],
-            ['value' => ['value' => $enabled], 'updated_by' => $request->user()?->id]
-        );
-
-        $envPath = base_path('.env');
-        $envUpdated = $this->upsertEnvBoolean($envPath, 'DMS_SIGNATURE_BYPASS', $enabled);
-        if ($envUpdated) {
-            Artisan::call('config:clear');
-        }
-
-        $auditLogger->log('settings.signature_bypass.update.web', 'control_plane_settings', 'security.signature_bypass_enabled', null, [
-            'enabled' => $enabled,
-            'env_synced' => $envUpdated,
-        ], $request->user()?->id);
-
-        return back()->with(
-            'status',
-            'Signature bypass '.($enabled ? 'enabled' : 'disabled').'. '.($enabled ? 'Use only for development/testing.' : 'Production-safe mode restored.')
-        );
     }
 
     public function updateEndpointIntelligence(Request $request, AuditLogger $auditLogger): RedirectResponse
@@ -7723,9 +7690,9 @@ CMD);
         return back()->with('status', 'Login lockout policy updated.');
     }
 
-    public function updateHttpsAppUrl(Request $request, AuditLogger $auditLogger): RedirectResponse
+    public function updateHttpsAppUrl(Request $request, AuditLogger $auditLogger, SettingsService $settings): RedirectResponse
     {
-        $this->ensureSuperAdminAccess();
+        $this->ensurePlatformAdminAccess();
 
         $data = $request->validate([
             'app_url' => ['required', 'url', 'max:255'],
@@ -7740,86 +7707,72 @@ CMD);
         }
 
         $secureCookie = (bool) ($data['enforce_secure_cookie'] ?? false);
-        $envPath = base_path('.env');
-        $appUrlUpdated = $this->upsertEnvValue($envPath, 'APP_URL', $appUrl);
-        $cookieUpdated = $this->upsertEnvBoolean($envPath, 'SESSION_SECURE_COOKIE', $secureCookie);
+        $before = [
+            'app_url' => $settings->get('app.url'),
+            'session_secure_cookie' => (bool) $settings->get('session.secure_cookie'),
+        ];
+        // Stored in the database (platform_settings); the web UI never edits .env files.
+        $settings->set('app.url', $appUrl, $request->user()?->id);
+        $settings->set('session.secure_cookie', $secureCookie, $request->user()?->id);
 
         ControlPlaneSetting::query()->updateOrCreate(
             ['key' => 'security.enforce_https_app_url'],
             ['value' => ['value' => true], 'updated_by' => $request->user()?->id]
         );
 
-        if ($appUrlUpdated || $cookieUpdated) {
-            Artisan::call('config:clear');
-        }
-
         $auditLogger->log(
             'settings.https_app_url.update.web',
-            'control_plane_settings',
-            'security.enforce_https_app_url',
-            null,
-            [
-                'app_url' => $appUrl,
-                'session_secure_cookie' => $secureCookie,
-                'env_app_url_updated' => $appUrlUpdated,
-                'env_session_secure_cookie_updated' => $cookieUpdated,
-            ],
+            'platform_settings',
+            'app.url',
+            $before,
+            ['app_url' => $appUrl, 'session_secure_cookie' => $secureCookie],
             $request->user()?->id
         );
 
-        return back()->with('status', 'HTTPS app URL policy updated.');
+        return back()->with('status', 'HTTPS app URL policy updated (stored in platform settings; .env is not modified).');
     }
 
-    public function updateEnvironmentPosture(Request $request, AuditLogger $auditLogger): RedirectResponse
+    public function updateEnvironmentPosture(Request $request, AuditLogger $auditLogger, SettingsService $settings): RedirectResponse
     {
-        $this->ensureSuperAdminAccess();
+        $this->ensurePlatformAdminAccess();
 
         $data = $request->validate([
-            'app_env' => ['required', 'string', 'max:32', 'regex:/^[a-zA-Z0-9_-]+$/'],
+            'app_env' => ['nullable', 'string', 'max:32', 'regex:/^[a-zA-Z0-9_-]+$/'],
             'disable_debug_mode' => ['nullable', 'boolean'],
             'secure_session_cookies' => ['nullable', 'boolean'],
         ]);
 
-        $appEnv = strtolower(trim((string) $data['app_env']));
+        // The environment name (APP_ENV) is not changeable at runtime; only hardening switches are, and they are
+        // one-way in the safe direction: debug can be forced off here, never on.
         $disableDebugMode = (bool) ($data['disable_debug_mode'] ?? false);
         $secureSessionCookies = (bool) ($data['secure_session_cookies'] ?? false);
-        $appDebugEnabled = ! $disableDebugMode;
+        $before = [
+            'force_debug_off' => (bool) $settings->get('app.force_debug_off'),
+            'session_secure_cookie' => (bool) $settings->get('session.secure_cookie'),
+        ];
 
-        $envPath = base_path('.env');
-        $appEnvUpdated = $this->upsertEnvValue($envPath, 'APP_ENV', $appEnv);
-        $debugUpdated = $this->upsertEnvBoolean($envPath, 'APP_DEBUG', $appDebugEnabled);
-        $secureCookieUpdated = $this->upsertEnvBoolean($envPath, 'SESSION_SECURE_COOKIE', $secureSessionCookies);
+        $settings->set('app.force_debug_off', $disableDebugMode, $request->user()?->id);
+        $settings->set('session.secure_cookie', $secureSessionCookies, $request->user()?->id);
 
         ControlPlaneSetting::query()->updateOrCreate(
             ['key' => 'security.environment_posture'],
             ['value' => ['value' => [
-                'app_env' => $appEnv,
+                'app_env' => (string) config('app.env'),
                 'disable_debug_mode' => $disableDebugMode,
                 'secure_session_cookies' => $secureSessionCookies,
             ]], 'updated_by' => $request->user()?->id]
         );
 
-        if ($appEnvUpdated || $debugUpdated || $secureCookieUpdated) {
-            Artisan::call('config:clear');
-        }
-
         $auditLogger->log(
             'settings.environment_posture.update.web',
-            'control_plane_settings',
+            'platform_settings',
             'security.environment_posture',
-            null,
-            [
-                'app_env' => $appEnv,
-                'disable_debug_mode' => $disableDebugMode,
-                'secure_session_cookies' => $secureSessionCookies,
-                'env_app_env_updated' => $appEnvUpdated,
-                'env_app_debug_updated' => $debugUpdated,
-                'env_session_secure_cookie_updated' => $secureCookieUpdated,
-            ],
+            $before,
+            ['force_debug_off' => $disableDebugMode, 'session_secure_cookie' => $secureSessionCookies],
             $request->user()?->id
         );
 
-        return back()->with('status', 'Environment posture updated.');
+        return back()->with('status', 'Environment posture updated (stored in platform settings; .env is not modified).');
     }
 
     public function createRole(Request $request, AuditLogger $auditLogger): RedirectResponse
@@ -8327,17 +8280,41 @@ CMD);
 
     private function computeRemoteArtifactSha256(string $url): array
     {
-        $this->assertRemoteArtifactUrlIsAllowed($url);
+        // Redirects are followed by hand so EVERY hop is validated (scheme, host, resolved IP) and the connection
+        // is pinned to the validated IP (no DNS rebinding between check and use).
+        $currentUrl = $url;
+        $response = null;
+        for ($hop = 0; $hop <= 5; $hop++) {
+            $pinnedIps = $this->assertRemoteArtifactUrlIsAllowed($currentUrl);
+            $options = ['stream' => true, 'allow_redirects' => false];
+            if ($pinnedIps !== []) {
+                $parts = parse_url($currentUrl);
+                $port = (int) ($parts['port'] ?? (strtolower((string) $parts['scheme']) === 'https' ? 443 : 80));
+                $options['curl'] = [CURLOPT_RESOLVE => [strtolower((string) $parts['host']).':'.$port.':'.$pinnedIps[0]]];
+            }
 
-        $response = Http::withOptions([
-            'stream' => true,
-            'allow_redirects' => ['max' => 5, 'strict' => false, 'referer' => true],
-        ])->timeout(180)->get($url);
+            $response = Http::withOptions($options)->timeout(180)->get($currentUrl);
+            if (! in_array($response->status(), [301, 302, 303, 307, 308], true)) {
+                break;
+            }
+
+            $location = trim((string) $response->header('Location'));
+            if ($location === '') {
+                throw new \RuntimeException('Redirect without Location header.');
+            }
+            $currentUrl = $this->resolveRedirectLocation($currentUrl, $location);
+            $response = null;
+        }
+
+        if ($response === null) {
+            throw new \RuntimeException('Too many redirects.');
+        }
 
         if (! $response->successful()) {
             throw new \RuntimeException('HTTP '.$response->status());
         }
 
+        $maxBytes = (int) config('dms.package_hash_max_bytes', 2 * 1024 * 1024 * 1024);
         $stream = $response->toPsrResponse()->getBody();
         $ctx = hash_init('sha256');
         $bytes = 0;
@@ -8348,6 +8325,9 @@ CMD);
                 break;
             }
             $bytes += strlen($chunk);
+            if ($bytes > $maxBytes) {
+                throw new \RuntimeException('Remote artifact exceeds the size limit.');
+            }
             hash_update($ctx, $chunk);
         }
 
@@ -8359,21 +8339,43 @@ CMD);
         ];
     }
 
-    private function assertRemoteArtifactUrlIsAllowed(string $url): void
+    private function resolveRedirectLocation(string $base, string $location): string
+    {
+        if (preg_match('#^[a-z][a-z0-9+.-]*://#i', $location)) {
+            return $location;
+        }
+
+        $parts = parse_url($base);
+        $origin = strtolower((string) ($parts['scheme'] ?? 'http')).'://'.($parts['host'] ?? '').(isset($parts['port']) ? ':'.$parts['port'] : '');
+        if (str_starts_with($location, '/')) {
+            return $origin.$location;
+        }
+
+        $dir = rtrim(dirname((string) ($parts['path'] ?? '/')), '/');
+
+        return $origin.$dir.'/'.$location;
+    }
+
+    /**
+     * Only http/https, no private/loopback/link-local/metadata destinations (checked on the resolved IPs).
+     *
+     * @return array<int,string> The validated IPs to pin the connection to (empty when private hosts are allowed by config).
+     */
+    private function assertRemoteArtifactUrlIsAllowed(string $url): array
     {
         $parts = parse_url($url);
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
-        $host = strtolower((string) ($parts['host'] ?? ''));
+        $host = strtolower(trim((string) ($parts['host'] ?? ''), '[]'));
 
         if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
             throw new \RuntimeException('Only http/https URLs with a valid host are allowed.');
         }
 
         if ((bool) config('dms.package_hash_allow_private_hosts', false)) {
-            return;
+            return [];
         }
 
-        if (in_array($host, ['localhost', '127.0.0.1', '::1'], true) || str_ends_with($host, '.local')) {
+        if (in_array($host, ['localhost', '127.0.0.1', '::1'], true) || str_ends_with($host, '.local') || str_ends_with($host, '.localhost') || str_ends_with($host, '.internal')) {
             throw new \RuntimeException('Private or local hosts are not allowed.');
         }
 
@@ -8393,7 +8395,13 @@ CMD);
             if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
                 throw new \RuntimeException('Private or reserved source hosts are not allowed.');
             }
+            // Link-local / metadata (169.254.0.0/16, fe80::/10) and carrier-grade NAT are never legitimate sources.
+            if (str_starts_with($ip, '169.254.') || str_starts_with(strtolower($ip), 'fe80:') || preg_match('/^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./', $ip)) {
+                throw new \RuntimeException('Link-local or shared-address source hosts are not allowed.');
+            }
         }
+
+        return $ips;
     }
 
     private function brandingDefaults(): array
@@ -9786,53 +9794,6 @@ CMD);
         );
     }
 
-    private function upsertEnvBoolean(string $envPath, string $key, bool $enabled): bool
-    {
-        if (! is_file($envPath)) {
-            return false;
-        }
-
-        $contents = (string) file_get_contents($envPath);
-        $value = $enabled ? 'true' : 'false';
-        $line = $key.'='.$value;
-        $pattern = '/^'.preg_quote($key, '/').'\s*=.*$/m';
-
-        if (preg_match($pattern, $contents)) {
-            $updated = preg_replace($pattern, $line, $contents);
-        } else {
-            $updated = rtrim($contents).PHP_EOL.$line.PHP_EOL;
-        }
-
-        if (! is_string($updated) || $updated === $contents) {
-            return false;
-        }
-
-        return file_put_contents($envPath, $updated) !== false;
-    }
-
-    private function upsertEnvValue(string $envPath, string $key, string $value): bool
-    {
-        if (! is_file($envPath)) {
-            return false;
-        }
-
-        $contents = (string) file_get_contents($envPath);
-        $line = $key.'='.$value;
-        $pattern = '/^'.preg_quote($key, '/').'\s*=.*$/m';
-
-        if (preg_match($pattern, $contents)) {
-            $updated = preg_replace($pattern, $line, $contents);
-        } else {
-            $updated = rtrim($contents).PHP_EOL.$line.PHP_EOL;
-        }
-
-        if (! is_string($updated) || $updated === $contents) {
-            return false;
-        }
-
-        return file_put_contents($envPath, $updated) !== false;
-    }
-
     private function replaceCustomCatalogCategory(string $from, string $to, ?int $updatedBy): int
     {
         $custom = collect($this->settingArray('policies.catalog_custom', []))
@@ -9940,6 +9901,7 @@ CMD);
             ['key' => 'disable_smbv1', 'label' => 'Disable SMBv1', 'name' => 'Disable SMBv1 Protocol', 'slug' => 'security-disable-smbv1', 'category' => 'security/network', 'rule_type' => 'registry', 'rule_json' => ['path' => 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\LanmanServer\\Parameters', 'name' => 'SMB1', 'type' => 'DWORD', 'value' => 0], 'source' => 'default'],
             ['key' => 'lock_screen_timeout', 'label' => 'Lock Screen Timeout', 'name' => 'Set Lock Screen Timeout', 'slug' => 'security-lock-screen-timeout', 'category' => 'security/endpoint_hardening', 'rule_type' => 'registry', 'rule_json' => ['path' => 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'name' => 'InactivityTimeoutSecs', 'type' => 'DWORD', 'value' => 900], 'source' => 'default'],
             ['key' => 'disable_telemetry', 'label' => 'Limit Telemetry', 'name' => 'Set Windows Telemetry to Security', 'slug' => 'security-limit-telemetry', 'category' => 'security/privacy', 'rule_type' => 'registry', 'rule_json' => ['path' => 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection', 'name' => 'AllowTelemetry', 'type' => 'DWORD', 'value' => 0], 'source' => 'default'],
+            ['key' => 'recurring_power_schedule', 'label' => 'Recurring Power Schedule (Daily Shutdown)', 'name' => 'Recurring Power Schedule', 'slug' => 'ops-recurring-power-schedule', 'category' => 'operations/maintenance', 'rule_type' => 'scheduled_task', 'rule_json' => ['task_name' => 'DmsRecurringPowerSchedule', 'ensure' => 'present', 'schedule' => 'daily', 'time' => '23:00', 'command' => 'shutdown.exe /s /t 60 /f /c "Scheduled power off"'], 'source' => 'default'],
             ['key' => 'weekly_reboot_task', 'label' => 'Weekly Reboot Task', 'name' => 'Weekly Maintenance Reboot', 'slug' => 'ops-weekly-reboot-task', 'category' => 'operations/maintenance', 'rule_type' => 'scheduled_task', 'rule_json' => ['task_name' => 'WeeklyMaintenanceReboot', 'ensure' => 'present', 'schedule' => 'weekly', 'time' => '04:00', 'command' => 'shutdown.exe /r /t 60 /c "Scheduled maintenance reboot"'], 'source' => 'default'],
             ['key' => 'daily_disk_cleanup', 'label' => 'Daily Disk Cleanup', 'name' => 'Daily Temp Cleanup Task', 'slug' => 'ops-daily-temp-cleanup', 'category' => 'operations/maintenance', 'rule_type' => 'scheduled_task', 'rule_json' => ['task_name' => 'DailyTempCleanup', 'ensure' => 'present', 'schedule' => 'daily', 'time' => '02:30', 'command' => 'powershell.exe -NoProfile -Command "Get-ChildItem $env:TEMP -Recurse -ErrorAction SilentlyContinue | Remove-Item -Force -Recurse -ErrorAction SilentlyContinue"'], 'source' => 'default'],
             ['key' => 'lab_exam_mode_cmd_off', 'label' => 'Lab Exam: Disable CMD', 'name' => 'Student Lab Exam Mode - Disable CMD', 'slug' => 'lab-exam-disable-cmd', 'category' => 'education/lab_lockdown', 'rule_type' => 'registry', 'rule_json' => ['path' => 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', 'name' => 'DisableCMD', 'type' => 'DWORD', 'value' => 1], 'source' => 'default'],
@@ -10104,6 +10066,30 @@ CMD);
         }
     }
 
+    /**
+     * Tolerate arch/edition suffixes in inventory names, e.g. "Notepad++ (64-bit x64)" vs package "Remote Notepad++".
+     * Matches when the suffix-stripped inventory name equals a package name or appears in it on word boundaries.
+     *
+     * @param  array<int,string|int>  $managedNames  lower-cased package names/slugs
+     */
+    private function inventoryNameMatchesManagedPackage(string $normalizedName, array $managedNames): bool
+    {
+        $stripped = trim((string) preg_replace('/\s*[\(\[][^\)\]]*[\)\]]\s*/', ' ', $normalizedName));
+        $stripped = trim((string) preg_replace('/\s+(x64|x86|amd64|win64|win32|64-bit|32-bit)$/i', '', $stripped));
+        if (strlen($stripped) < 4) {
+            return false;
+        }
+        $pattern = '/(?<![a-z0-9])'.preg_quote($stripped, '/').'(?![a-z0-9])/i';
+        foreach ($managedNames as $name) {
+            $name = (string) $name;
+            if ($name === $stripped || preg_match($pattern, $name) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private function collectSoftwareInventorySummary(string $search = ''): array
     {
         $normalizedSearch = Str::lower(trim($search));
@@ -10147,6 +10133,9 @@ CMD);
                 $publisher = trim((string) ($entry['publisher'] ?? ''));
                 $version = trim((string) ($entry['version'] ?? ''));
                 $isManaged = isset($managedNameLookup[$normalizedName]) || ($normalizedSlug !== '' && isset($managedNameLookup[$normalizedSlug]));
+                if (! $isManaged) {
+                    $isManaged = $this->inventoryNameMatchesManagedPackage($normalizedName, array_keys($managedNameLookup));
+                }
 
                 if (! isset($softwareByName[$normalizedName])) {
                     $softwareByName[$normalizedName] = [
@@ -10244,6 +10233,37 @@ CMD);
         }
 
         return $contents;
+    }
+
+    private function safeUploadFileName(string $name): string
+    {
+        $base = basename(str_replace('\\', '/', $name));
+        $base = preg_replace('/[^A-Za-z0-9._-]+/', '_', $base) ?? 'upload.bin';
+        $base = ltrim($base, '.');
+
+        return $base !== '' ? substr($base, -120) : 'upload.bin';
+    }
+
+    /**
+     * Dashboard warning while unsigned devices are tolerated (compat mode) or exist at all.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function deviceAuthWarning(): ?array
+    {
+        try {
+            $summary = app(\App\Domain\Common\DeviceAuthStatus::class)->summary(10);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $summary['unsigned_count'] > 0 || $summary['legacy_allowed'] ? $summary : null;
+    }
+
+    private function ensurePlatformAdminAccess(): void
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User && $user->hasPermission('platform.admin'), 403, 'Platform administrator permission (platform.admin) required.');
     }
 
     private function ensurePlatformSuperAdminAccess(): void

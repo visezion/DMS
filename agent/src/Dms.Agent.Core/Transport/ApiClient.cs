@@ -12,11 +12,27 @@ using Dms.Agent.Core.Jobs;
 using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Protocol;
 using Dms.Agent.Core.Runtime;
+using Dms.Agent.Core.Security;
 using Dms.Agent.Core.Telemetry;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
 
 namespace Dms.Agent.Core.Transport;
+
+/// <summary>Reads and writes environment variables of the process and of the machine (tests substitute a fake: the real machine environment is never touched).</summary>
+internal interface IAgentEnvironment
+{
+    string? Get(string name, EnvironmentVariableTarget target);
+
+    void Set(string name, string? value, EnvironmentVariableTarget target);
+}
+
+internal sealed class SystemAgentEnvironment : IAgentEnvironment
+{
+    public string? Get(string name, EnvironmentVariableTarget target) => Environment.GetEnvironmentVariable(name, target);
+
+    public void Set(string name, string? value, EnvironmentVariableTarget target) => Environment.SetEnvironmentVariable(name, value, target);
+}
 
 /// <summary>Wiring of an <see cref="ApiClient"/> beyond its defaults. Production uses the defaults; tests inject fakes.</summary>
 internal sealed class ApiClientOptions
@@ -33,11 +49,36 @@ internal sealed class ApiClientOptions
 
     /// <summary>The runtime diagnostics of a check-in (runs dism and uwfmgr). Defaults to the production collector.</summary>
     public Func<Dictionary<string, object?>>? RuntimeDiagnosticsCollector { get; init; }
+
+    /// <summary>Trust, secrets and policy wiring. Defaults to the production wiring (DPAPI, SYSTEM-only ACLs when no <see cref="Http"/> is injected).</summary>
+    public AgentSecurityContext? Security { get; init; }
+
+    /// <summary>The clock of the inventory schedule (tests).</summary>
+    public Func<DateTimeOffset>? Clock { get; init; }
+
+    /// <summary>Where the device id and the enrolment token variables live. Defaults to the real environment.</summary>
+    public IAgentEnvironment? AgentEnvironment { get; init; }
 }
 
 public sealed class ApiClient : IDeviceJobApi
 {
-    private readonly HttpClient _httpClient;
+    private readonly HttpClient? _http;
+    private readonly string? _transportRefusal;
+    private readonly AgentSecurityContext _security;
+    private readonly IAgentEnvironment _environment;
+    private readonly DeviceKeyStore _deviceKeyStore;
+    private readonly InventoryReportPlanner _inventoryPlanner;
+    private bool _enrollmentTokenConsumed;
+    private bool _serverSupportsInventoryDelta;
+    private bool _forceFullInventory;
+    private TimeSpan _fullInventoryInterval = InventoryReportPlanner.DefaultFullInterval;
+    private TimeSpan _collectInventoryInterval = InventoryReportPlanner.DefaultCollectInterval;
+    private Dictionary<string, object?>? _lastFullInventory;
+    private string _keysetTrustStatus = "unknown";
+
+    /// <summary>The HTTP client; throws when the transport policy refuses the configured server address (plain HTTP without the lab override, or no address).</summary>
+    private HttpClient _httpClient => _http ?? throw new InvalidOperationException(_transportRefusal ?? "The HTTP client is not available.");
+
     private readonly AgentBootstrapConfiguration _bootstrapConfiguration;
     private readonly IProtectionReporter? _protection;
     private readonly Func<CancellationToken, Task<Dictionary<string, object?>>> _inventoryCollector;
@@ -85,12 +126,42 @@ public sealed class ApiClient : IDeviceJobApi
         _behaviorIngestTokenPath = Path.Combine(_bootstrapConfiguration.DmsDirectory, "behavior-ingest-token.txt");
         _requestSigningPrivateKeyPath = Path.Combine(_bootstrapConfiguration.DmsDirectory, "device-request-signing.sk.b64");
         _requestSigningPublicKeyPath = Path.Combine(_bootstrapConfiguration.DmsDirectory, "device-request-signing.pk.b64");
+
+        bool production = options.Http is null;
+        _security = options.Security ?? AgentSecurityContext.Create(_bootstrapConfiguration, useDefaultHardening: production);
+        if (production && options.Security is null)
+        {
+            AgentSecurityContext.Current = _security;
+        }
+
+        _deviceKeyStore = new DeviceKeyStore(
+            _security.Secrets,
+            Path.Combine(_security.SecurityDirectory, "device-request-signing.sk.dpapi"),
+            _requestSigningPrivateKeyPath);
+        _inventoryPlanner = new InventoryReportPlanner(options.Clock);
+        _environment = options.AgentEnvironment ?? new SystemAgentEnvironment();
         _behaviorIngestToken = ResolveBehaviorIngestToken();
         _requestSigningPublicKeyBase64 = ResolveRequestSigningPublicKeyBase64();
 
-        _httpClient = options.Http ?? CreateHttpClient(_bootstrapConfiguration.ResolvedApiBaseUrl);
+        if (options.Http is not null)
+        {
+            _http = options.Http;
+        }
+        else if (_security.Transport.Allowed)
+        {
+            _http = CreateHttpClient(_bootstrapConfiguration.ResolvedApiBaseUrl, _security.PinnedCas());
+        }
+        else
+        {
+            _transportRefusal = _security.Transport.Reason;
+            _bootstrapConfiguration.WriteEnrollmentError(_security.Transport.Reason);
+        }
+
         _bootstrapConfiguration.WriteBootstrapState();
     }
+
+    /// <summary>The security wiring (trust root, secrets, signed policy, events) of this client.</summary>
+    internal AgentSecurityContext SecurityContext => _security;
 
     /// <inheritdoc/>
     public string? CurrentDeviceId
@@ -109,9 +180,18 @@ public sealed class ApiClient : IDeviceJobApi
         _lastCheckinId = checkinId;
         string agentVersion = ResolveAgentVersion();
         string agentBuild = ResolveAgentBuild();
-        var inventory = await _inventoryCollector(cancellationToken);
-        string? serialNumber = ResolveSerialNumber(inventory);
+        ApplyInventoryPolicy();
+        InventoryPlan inventoryPlan = _inventoryPlanner.Plan(_serverSupportsInventoryDelta, _fullInventoryInterval, _collectInventoryInterval, _forceFullInventory);
+        Dictionary<string, object?>? collectedInventory = inventoryPlan.Collect ? await _inventoryCollector(cancellationToken) : null;
+        if (collectedInventory is not null && inventoryPlan.Mode == InventoryMode.Full)
+        {
+            _lastFullInventory = collectedInventory;
+        }
+
+        InventoryReport inventoryReport = _inventoryPlanner.Build(inventoryPlan, collectedInventory, _serverSupportsInventoryDelta);
+        string? serialNumber = ResolveSerialNumber(collectedInventory ?? _lastFullInventory ?? []);
         var runtimeDiagnostics = _runtimeDiagnosticsCollector();
+        IReadOnlyList<SecurityEvent> securityEvents = _security.Events.Pending();
 
         // The protection report is optional and must never break a check-in: the reporter swallows probe and engine failures.
         JsonElement? protection = await CollectProtectionReportAsync(cancellationToken);
@@ -128,10 +208,21 @@ public sealed class ApiClient : IDeviceJobApi
                 ["os_version"] = Environment.OSVersion.VersionString,
                 ["serial_number"] = serialNumber,
                 ["checkin_id"] = checkinId,
-                ["inventory"] = inventory,
                 ["runtime_diagnostics"] = diagnostics,
                 ["uwf_status"] = BuildUwfStatus(diagnostics),
+                ["agent_security"] = BuildAgentSecurityReport(securityEvents),
             };
+            if (inventoryReport.Sections is not null)
+            {
+                payload["inventory"] = inventoryReport.Sections;
+            }
+
+            if (_serverSupportsInventoryDelta)
+            {
+                // Only for servers that announced delta support: the mode and the section hashes of the last inventory.
+                payload["inventory_mode"] = inventoryReport.Mode.ToString().ToLowerInvariant();
+                payload["inventory_hashes"] = inventoryReport.Hashes;
+            }
             if (protection is not null)
             {
                 payload["protection"] = protection.Value;
@@ -146,6 +237,7 @@ public sealed class ApiClient : IDeviceJobApi
         {
             response.Dispose();
             ClearPersistedDeviceId();
+            _inventoryPlanner.Reset();
             deviceId = await EnsureEnrolledAsync(cancellationToken);
             runtimeDiagnostics = _runtimeDiagnosticsCollector();
             response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, BuildPayload(deviceId, runtimeDiagnostics), cancellationToken);
@@ -156,6 +248,10 @@ public sealed class ApiClient : IDeviceJobApi
         CheckinResponseDto? responsePayload = await response.Content.ReadFromJsonAsync<CheckinResponseDto>(cancellationToken: cancellationToken);
         _bootstrapConfiguration.PersistCheckinInterval(responsePayload?.Bootstrap?.CheckinIntervalSeconds);
         PersistBehaviorIngestToken(responsePayload?.Bootstrap?.BehaviorIngestToken);
+        _inventoryPlanner.Commit(inventoryReport);
+        _forceFullInventory = false;
+        _security.Events.Acknowledge(securityEvents.Count);
+        ApplyServerInventoryBootstrap(responsePayload?.Bootstrap);
 
         // Tell the engine what the server stored (the recovery key and the events of the report above), so that it stops repeating them.
         await ForwardProtectionAckAsync(responsePayload?.ProtectionAck, cancellationToken);
@@ -263,7 +359,16 @@ public sealed class ApiClient : IDeviceJobApi
         response.EnsureSuccessStatusCode();
 
         KeysetResponseDto? keyset = await response.Content.ReadFromJsonAsync<KeysetResponseDto>(cancellationToken: cancellationToken);
-        return keyset?.Keys ?? [];
+        if (keyset is null)
+        {
+            return [.. _security.Validator.LastGoodKeys];
+        }
+
+        // The keys that verify commands only change when the keyset is signed by the pinned root (see KeysetTrustValidator). A refused
+        // keyset leaves the last good one in force and is reported as a security event.
+        KeysetDecision decision = _security.Validator.Validate(keyset);
+        _keysetTrustStatus = decision.Status;
+        return decision.Keys;
     }
 
     public async Task AckAsync(string jobRunId, CancellationToken cancellationToken)
@@ -445,6 +550,7 @@ public sealed class ApiClient : IDeviceJobApi
         }
 
         PersistDeviceId(enrolled.DeviceId);
+        ConsumeEnrollmentToken();
         _bootstrapConfiguration.PersistCheckinInterval(enrolled.Bootstrap?.CheckinIntervalSeconds);
         PersistBehaviorIngestToken(enrolled.Bootstrap?.BehaviorIngestToken);
         return enrolled.DeviceId;
@@ -473,10 +579,10 @@ public sealed class ApiClient : IDeviceJobApi
     private void PersistDeviceId(string deviceId)
     {
         File.WriteAllText(_deviceIdPath, deviceId);
-        Environment.SetEnvironmentVariable("DMS_DEVICE_ID", deviceId, EnvironmentVariableTarget.Process);
+        _environment.Set("DMS_DEVICE_ID", deviceId, EnvironmentVariableTarget.Process);
         try
         {
-            Environment.SetEnvironmentVariable("DMS_DEVICE_ID", deviceId, EnvironmentVariableTarget.Machine);
+            _environment.Set("DMS_DEVICE_ID", deviceId, EnvironmentVariableTarget.Machine);
         }
         catch
         {
@@ -559,8 +665,100 @@ public sealed class ApiClient : IDeviceJobApi
         return false;
     }
 
+    /// <summary>
+    /// The enrolment token is a one-time credential: after a successful enrolment it is removed from the file, from the process and from
+    /// the machine environment (a value that came from appsettings cannot be edited here and is only ignored from now on).
+    /// </summary>
+    private void ConsumeEnrollmentToken()
+    {
+        _enrollmentTokenConsumed = true;
+        SecretFileStore.ShredFile(_enrollmentTokenPath);
+        foreach (EnvironmentVariableTarget target in new[] { EnvironmentVariableTarget.Process, EnvironmentVariableTarget.Machine })
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(_environment.Get("DMS_ENROLLMENT_TOKEN", target)))
+                {
+                    _environment.Set("DMS_ENROLLMENT_TOKEN", null, target);
+                }
+            }
+            catch (Exception)
+            {
+                // Not permitted (not elevated): the token file and the in-memory copy are gone; the variable is reported by the diagnostics.
+            }
+        }
+
+        if (File.Exists(_enrollmentTokenPath))
+        {
+            _security.Events.Record("enrollment_token_not_removed", "The enrolment token file could not be deleted after enrolment.");
+        }
+    }
+
+    private void ApplyInventoryPolicy()
+    {
+        InventoryPolicy policy = _security.Policy.Current.Inventory;
+        if (policy.FullIntervalMinutes is { } full)
+        {
+            _fullInventoryInterval = TimeSpan.FromMinutes(Math.Clamp(full, 15, 1440));
+        }
+
+        if (policy.CollectIntervalSeconds is { } collect)
+        {
+            _collectInventoryInterval = TimeSpan.FromSeconds(Math.Clamp(collect, 60, 3600));
+        }
+    }
+
+    private void ApplyServerInventoryBootstrap(BootstrapDto? bootstrap)
+    {
+        if (bootstrap is null)
+        {
+            return;
+        }
+
+        if (bootstrap.InventoryDeltaSupported is { } delta)
+        {
+            _serverSupportsInventoryDelta = delta;
+        }
+
+        if (bootstrap.InventoryFullIntervalMinutes is { } full)
+        {
+            _fullInventoryInterval = TimeSpan.FromMinutes(Math.Clamp(full, 15, 1440));
+        }
+
+        if (bootstrap.InventoryCollectIntervalSeconds is { } collect)
+        {
+            _collectInventoryInterval = TimeSpan.FromSeconds(Math.Clamp(collect, 60, 3600));
+        }
+
+        if (bootstrap.InventoryFullRequested == true)
+        {
+            _forceFullInventory = true;
+        }
+    }
+
+    private Dictionary<string, object?> BuildAgentSecurityReport(IReadOnlyList<SecurityEvent> events)
+    {
+        AgentPolicy policy = _security.Policy.Current;
+        return new Dictionary<string, object?>
+        {
+            ["transport"] = _security.Transport.Label,
+            ["trust_status"] = _keysetTrustStatus,
+            ["trust_root_kids"] = _security.Validator.Bundle.RootKeys.Select(k => k.Kid).ToArray(),
+            ["trust_pin_source"] = _security.Validator.Bundle.PinSource,
+            ["device_key_storage"] = "dpapi_machine",
+            ["policy_version"] = policy.Version,
+            ["run_command_enabled"] = policy.RunCommand.Enabled,
+            ["events"] = events.Take(20).Select(e => new { at = e.At.ToString("O"), kind = e.Kind, detail = e.Detail }).ToArray(),
+        };
+    }
+
     private string? ResolveEnrollmentToken()
     {
+        if (_enrollmentTokenConsumed)
+        {
+            return null;
+        }
+
         if (!string.IsNullOrWhiteSpace(_bootstrapConfiguration.EnrollmentToken))
         {
             return _bootstrapConfiguration.EnrollmentToken;
@@ -592,14 +790,32 @@ public sealed class ApiClient : IDeviceJobApi
             return _behaviorIngestToken;
         }
 
-        if (File.Exists(_behaviorIngestTokenPath))
+        string protectedPath = Path.Combine(_security.SecurityDirectory, "behavior-ingest-token.dpapi");
+        try
         {
-            string fileToken = File.ReadAllText(_behaviorIngestTokenPath).Trim();
-            if (!string.IsNullOrWhiteSpace(fileToken))
+            byte[]? stored = _security.Secrets.Read(protectedPath);
+            if (stored is not null && Encoding.UTF8.GetString(stored).Trim() is { Length: > 0 } protectedToken)
             {
-                _behaviorIngestToken = fileToken;
+                _behaviorIngestToken = protectedToken;
                 return _behaviorIngestToken;
             }
+
+            if (File.Exists(_behaviorIngestTokenPath))
+            {
+                string fileToken = File.ReadAllText(_behaviorIngestTokenPath).Trim();
+                if (!string.IsNullOrWhiteSpace(fileToken))
+                {
+                    // Migration: the legacy plain-text token moves into the protected store.
+                    _security.Secrets.Write(protectedPath, Encoding.UTF8.GetBytes(fileToken));
+                    SecretFileStore.ShredFile(_behaviorIngestTokenPath);
+                    _behaviorIngestToken = fileToken;
+                    return _behaviorIngestToken;
+                }
+            }
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            // Unreadable token: the next check-in delivers a new one.
         }
 
         return string.Empty;
@@ -614,8 +830,8 @@ public sealed class ApiClient : IDeviceJobApi
 
         string normalized = token.Trim();
         _behaviorIngestToken = normalized;
-        Directory.CreateDirectory(_bootstrapConfiguration.DmsDirectory);
-        File.WriteAllText(_behaviorIngestTokenPath, normalized);
+        _security.Secrets.Write(Path.Combine(_security.SecurityDirectory, "behavior-ingest-token.dpapi"), Encoding.UTF8.GetBytes(normalized));
+        SecretFileStore.ShredFile(_behaviorIngestTokenPath);
     }
 
     private async Task<HttpResponseMessage> SendDeviceJsonAsync(
@@ -705,21 +921,8 @@ public sealed class ApiClient : IDeviceJobApi
 
     private byte[] ResolveOrCreateRequestSigningPrivateKeyBytes()
     {
-        if (File.Exists(_requestSigningPrivateKeyPath))
-        {
-            string encoded = File.ReadAllText(_requestSigningPrivateKeyPath).Trim();
-            byte[]? existing = DecodeBase64OrNull(encoded);
-            if (existing is { Length: 32 })
-            {
-                return existing;
-            }
-        }
-
-        byte[] privateKeyBytes = RandomNumberGenerator.GetBytes(32);
-        Directory.CreateDirectory(_bootstrapConfiguration.DmsDirectory);
-        File.WriteAllText(_requestSigningPrivateKeyPath, Convert.ToBase64String(privateKeyBytes));
-
-        return privateKeyBytes;
+        // The key lives DPAPI-protected in the SYSTEM-only Security folder; a legacy plain-text key is migrated (same key, same identity).
+        return _deviceKeyStore.GetOrCreate();
     }
 
     private static byte[]? DecodeBase64OrNull(string? value)
@@ -739,16 +942,10 @@ public sealed class ApiClient : IDeviceJobApi
         }
     }
 
-    private static HttpClient CreateHttpClient(string baseAddress)
+    private static HttpClient CreateHttpClient(string baseAddress, IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2> pinnedCas)
     {
-        SocketsHttpHandler handler = new()
-        {
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-            ConnectTimeout = TimeSpan.FromSeconds(10),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-            UseCookies = false,
-        };
+        // TLS 1.2+, no redirects, and, when an internal CA is pinned, only certificates that chain to it.
+        SocketsHttpHandler handler = MtlsHttpClientFactory.CreateHandler(pinnedCas);
 
         return new HttpClient(handler)
         {

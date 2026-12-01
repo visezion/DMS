@@ -342,17 +342,7 @@ fi
 log "Building app image"
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" build app
 
-log "Installing PHP dependencies inside app container"
-compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" run --rm app \
-  composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
-
-log "Building frontend assets with Node container"
-"${DOCKER_CMD[@]}" run --rm \
-  -v "$BACKEND_DIR:/app" \
-  -w /app \
-  node:20-alpine \
-  sh -lc "npm ci && npm run build"
-
+# PHP dependencies and frontend assets are baked into the image by deploy/docker/php/Dockerfile (no host bind mounts).
 log "Starting containers"
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" up -d --build
 

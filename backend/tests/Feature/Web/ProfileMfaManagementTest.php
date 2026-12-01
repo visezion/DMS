@@ -21,7 +21,7 @@ class ProfileMfaManagementTest extends TestCase
         ]);
 
         $totpService = $this->createMock(TotpService::class);
-        $totpService->method('verifyCode')->willReturn(true);
+        $totpService->method('verifyCodeOnce')->willReturn(1000);
         $this->app->instance(TotpService::class, $totpService);
 
         $this->actingAs($user)

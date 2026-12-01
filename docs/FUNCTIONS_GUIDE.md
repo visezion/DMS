@@ -2,7 +2,7 @@
 
 Complete functional inventory for the DMS workspace.
 
-Last updated: 2026-11-28
+Last updated: 2026-12-01
 
 ## Scope
 This guide covers:
@@ -44,11 +44,12 @@ Use this section as a quick map of what the platform does and why it exists.
   - Meaning: Role-based access and immutable audit trail for changes and actions.
   - Example: Grant helpdesk read-only access and audit who changed a policy.
 - **Endpoint intelligence (optional)**
-  - Meaning: Collect health/behavior telemetry and surface incidents, risk, and remediation queues.
+  - Meaning: Collect health/behavior telemetry and surface incidents, risk, and remediation queues. Scores are fixed-weight rules; the assistant and advisor run in rule-based mode unless an OpenAI key or HTTP advisor endpoint is configured. No models are trained.
   - Example: Review a new incident, approve remediation, and track the action history.
 - **Workstation Protection (DMS Freeze)**
+  - Status: **experimental, not production-ready.** The kernel driver is research only (branch `feature/dms-freeze-kernel-driver`). The production candidate is DMS Native Protection (`vhdx`, certificate-free), verified in a lab VM with Secure Boot ON and Memory Integrity (`freeze/docs/native-protection/PRODUCTION_READINESS_REPORT.md`); physical hardware is not yet tested. UWF is optional and only on Enterprise/Education.
   - Meaning: Reboot-to-restore protection for Windows PCs. Protected volumes return to their baseline at every restart. DMS shows the state each device confirmed, sends freeze, thaw and maintenance commands, and schedules the maintenance windows in which changes may last.
-  - Example: Protect `Student Lab - Floor 2`, then install new software in a Friday-evening maintenance window.
+  - Example (works only where the engine is validated; lab use only today): Protect `Student Lab - Floor 2`, then install new software in a Friday-evening maintenance window.
 
 ## 1. Web/Admin Functions
 Source: `backend/routes/web.php`
@@ -223,7 +224,7 @@ use Workstation Protection (1.12), so that permissions, approvals and audit appl
 - `GET /admin/intelligence/approvals` -> approval center
 - `GET /admin/intelligence/actions` -> remediation action history
 - `GET /admin/intelligence/autonomy` -> autonomy policy page
-- `GET /admin/intelligence/tuning` -> intelligence engine tuning
+- `GET /admin/intelligence/tuning` -> 301 redirect to Autonomy (the tuning page was removed; no tuning is implemented)
 
 ### 1.11 Signed/External Downloads
 - `GET /agent/releases/{releaseId}/download` -> signed agent release download
@@ -258,7 +259,9 @@ Every route carries a `permission:protection.*` slug. Pages need `protection.vie
 Source: `backend/routes/api.php`
 
 ### 2.1 Device and Auth Public Endpoints
-- `POST /api/v1/auth/login` -> issue Sanctum token
+- `POST /api/v1/auth/login` -> issue Sanctum token (expires after `auth.token_ttl_minutes`, default 8 h). Users with MFA must send `mfa_code` (TOTP or one-time recovery code); when `auth.require_mfa` is on, unenrolled users get 403 `mfa_enrollment_required`.
+- `POST /api/v1/auth/tokens` -> named, scoped, expiring API token (re-enter `password` and `mfa_code`; `abilities` = permission slugs; never `platform.*`)
+- `POST /api/v1/auth/logout-all` -> revoke every token of the caller
 - `POST /api/v1/device/enroll` -> enroll endpoint and issue device identity
 - `POST /api/v1/device/heartbeat` -> heartbeat/update liveness
 - `POST /api/v1/device/checkin` -> poll for commands
@@ -268,7 +271,7 @@ Source: `backend/routes/api.php`
 - `POST /api/v1/device/job-result` -> upload execution result
 - `POST /api/v1/device/compliance-report` -> upload compliance report
 - `POST /api/v1/device/behavior-log` -> ingest behavioral telemetry events (logon/app launch/file access)
-- `GET /api/v1/device/packages/{packageVersionId}/download-meta` -> fetch package metadata (URI/hash/size)
+- `GET /api/v1/device/packages/{packageVersionId}/download-meta` -> fetch package metadata (URI/hash/size). Requires device request signing and the version must be assigned to the calling device (404 otherwise)
 
 ### 2.2 Authenticated API Endpoints (`auth:sanctum`)
 - `GET /api/v1/auth/me` -> token identity

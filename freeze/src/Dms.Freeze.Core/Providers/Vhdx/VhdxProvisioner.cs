@@ -585,7 +585,8 @@ public sealed class VhdxProvisioner
         else
         {
             WriteRecord(paths, record);
-            if (await _bcd.SetDefaultAsync(record.EntryFrozen!, cancellationToken).ConfigureAwait(false) is { } defaultError)
+            // default and display order in one operation (the default is never outside the order)
+            if (await BootDefaultOrder.SetAsync(_bcd, snapshot.Manager, record.EntryFrozen!, [record.EntryFrozen!], cancellationToken).ConfigureAwait(false) is { } defaultError)
             {
                 return Failed(result, Fail("default_entry", defaultError));
             }
@@ -790,7 +791,7 @@ public sealed class VhdxProvisioner
             {
                 result.Steps.Add(new ProvisionStep("default_entry", "planned", $"default = {restoreTo}"));
             }
-            else if (await _bcd.SetDefaultAsync(restoreTo, cancellationToken).ConfigureAwait(false) is { } error)
+            else if (await BootDefaultOrder.SetAsync(_bcd, snapshot.Manager, restoreTo, [restoreTo], cancellationToken).ConfigureAwait(false) is { } error)
             {
                 return Failed(result, error);
             }
@@ -827,6 +828,12 @@ public sealed class VhdxProvisioner
         if (record.PreviousDisplayOrder is { Count: > 0 } previousOrder)
         {
             string[] restore = previousOrder.Where(id => snapshot.Find(id) is not null && !ours.Any(o => BcdIds.Equal(o, id))).ToArray();
+            string? defaultAfter = defaultIsOurs ? restoreTo : snapshot.Manager.DefaultId;
+            if (defaultAfter is not null && restore.Length > 0 && !restore.Any(id => BcdIds.Equal(id, defaultAfter)))
+            {
+                restore = [defaultAfter, .. restore]; // the default stays in the order: the boot manager would boot the first entry otherwise
+            }
+
             bool same = snapshot.Manager.DisplayOrder.Count == restore.Length && snapshot.Manager.DisplayOrder.Zip(restore).All(p => BcdIds.Equal(p.First, p.Second));
             if (restore.Length == 0 || same)
             {

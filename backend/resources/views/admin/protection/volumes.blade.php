@@ -7,7 +7,7 @@
     $flagValue = fn (string $key) => match ($filters[$key] ?? null) { '1', 'true' => '1', '0', 'false' => '0', default => '' };
     $bulkFilters = collect($filters)->only(['status', 'group_id', 'search'])->all();
 @endphp
-<x-protection.page title="Volume Management" description="Restore-on-restart per volume, exactly as each device's engine last reported it, for the current session and for the next restart.">
+<x-protection.page title="Protected drives" description="Whether each drive is restored at restart, as each PC last reported, now and for the next restart.">
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Volume totals">
         <x-protection.metric label="Volumes reported" :value="number_format($totals['volumes'])" :hint="'on '.number_format($totals['devices']).' devices'" />
         <x-protection.metric label="On in this session" :value="number_format($totals['protected_current'])" hint="Engine confirmed, last report" tone="emerald" />

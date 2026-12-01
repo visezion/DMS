@@ -35,7 +35,11 @@ public sealed class VhdxHardeningTests
         await AssertMenuIs(rig, control.EntryThaw);
         await rig.BootAsync();
         await rig.ConfigureAsync(VhdxRig.FrozenRequest());         // thaw -> transition
-        await AssertMenuIs(rig, control.EntryTransition);
+        // step 1 of the refreeze: the transition entry boots next, and the frozen entry stays in the order (an older engine in the transition session may not know the display order)
+        BootStoreSnapshot step1 = await rig.World.Bcd.ReadAsync(CancellationToken.None);
+        Assert.Equal(new[] { control.EntryTransition, control.EntryFrozen }, step1.Manager.DisplayOrder.ToArray());
+        Assert.Equal(control.EntryTransition, step1.Manager.DefaultId);
+        Assert.Equal(0, step1.Manager.TimeoutSeconds);
         await rig.BootAsync();                                     // transition: step 2 sets the frozen entry
         await AssertMenuIs(rig, control.EntryFrozen);
         await rig.BootAsync();
@@ -47,6 +51,7 @@ public sealed class VhdxHardeningTests
         await rig.BootAsync();
         Assert.True((await rig.Provider.DiscardThawAsync(CancellationToken.None)).Success); // discard
         await AssertMenuIs(rig, control.EntryFrozen);
+        Assert.Empty(rig.World.Bcd.Violations); // the default was never outside the display order, at any write
     }
 
     [Fact]

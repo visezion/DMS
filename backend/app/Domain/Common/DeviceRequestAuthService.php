@@ -4,6 +4,7 @@ namespace App\Domain\Common;
 
 use App\Models\Device;
 use App\Models\DeviceIdentity;
+use App\Services\Settings\SettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -23,15 +24,15 @@ class DeviceRequestAuthService
      */
     public function authorize(Request $request): array
     {
-        $mode = strtolower((string) config('services.endpoint_intelligence.device_request_auth_mode', 'required_for_signed_devices'));
         $claimedDeviceId = $this->resolveClaimedDeviceId($request);
         $device = $claimedDeviceId !== '' ? Device::query()->find($claimedDeviceId) : null;
         $identity = $device ? $this->resolveSigningIdentity($device->id) : null;
-        $requiresSignature = match ($mode) {
-            'required_for_all' => true,
-            'required_for_signed_devices' => $identity !== null,
-            default => false,
-        };
+        // No downgrade: a device that has (or ever had) a request-signing key must always sign. Unsigned requests are
+        // only tolerated in the time-boxed `compat` mode, and only for known devices that never registered a key.
+        $legacyAllowed = $device !== null
+            && $this->resolveMode()['legacy_allowed']
+            && ! $this->hasSigningKeyHistory($device->id);
+        $requiresSignature = ! $legacyAllowed;
 
         $signature = trim((string) $request->header('X-DMS-Signature', ''));
         $timestamp = trim((string) $request->header('X-DMS-Timestamp', ''));
@@ -122,6 +123,49 @@ class DeviceRequestAuthService
             'identity' => $identity,
             'should_log_legacy' => false,
         ];
+    }
+
+    /**
+     * Effective device-auth mode: the `device_auth.mode` platform setting wins, then the legacy env/config value,
+     * then the default (`required`). `compat` coming from the platform setting expires at `device_auth.compat_until`.
+     *
+     * @return array{mode:string,legacy_allowed:bool,compat_until:?\Illuminate\Support\Carbon}
+     */
+    public function resolveMode(): array
+    {
+        $settings = app(SettingsService::class);
+        $mode = $settings->get('device_auth.mode');
+        $fromSettings = is_string($mode) && $mode !== '';
+        if (! $fromSettings) {
+            $configured = strtolower(trim((string) config('services.endpoint_intelligence.device_request_auth_mode', '')));
+            $mode = match ($configured) {
+                'compat', 'required_for_signed_devices' => 'compat',
+                'required', 'required_for_all' => 'required',
+                default => (string) config('dms.device_auth.mode', 'required'),
+            };
+        }
+
+        $until = null;
+        $legacyAllowed = $mode === 'compat';
+        if ($legacyAllowed && $fromSettings) {
+            $raw = $settings->get('device_auth.compat_until');
+            $until = $raw ? \Illuminate\Support\Carbon::parse((string) $raw) : null;
+            // A settings-driven compat window must have an end; without one (or once it passed) it is `required`.
+            if ($until === null || $until->isPast()) {
+                $legacyAllowed = false;
+                $mode = 'required';
+            }
+        }
+
+        return ['mode' => $mode, 'legacy_allowed' => $legacyAllowed, 'compat_until' => $until];
+    }
+
+    private function hasSigningKeyHistory(string $deviceId): bool
+    {
+        return DeviceIdentity::query()
+            ->where('device_id', $deviceId)
+            ->where('identity_type', 'request_signing_ed25519')
+            ->exists();
     }
 
     private function resolveClaimedDeviceId(Request $request): string

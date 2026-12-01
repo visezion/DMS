@@ -50,21 +50,20 @@
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
             <p class="text-xs uppercase tracking-[0.18em] text-slate-500">DMS Native Protection</p>
-            <h3 class="mt-1 text-lg font-semibold text-slate-900">{{ $layout ? 'Manage DMS Native Protection on this PC' : 'Install DMS Native Protection on this PC' }}</h3>
         </div>
         <x-protection.badge tone="amber">experimental</x-protection.badge>
     </div>
 
-    <p class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-native-experimental role="note">
+    <p class="mt-2 text-xs text-slate-600" data-native-experimental role="note">
         <span class="font-semibold">Experimental: test on a spare lab PC with a full disk backup first.</span>
-        Not production-ready. BitLocker must be off. The original Windows stays on the PC as the recovery system.
+        Not production-ready. BitLocker must be off. The original Windows stays as the recovery system.
     </p>
 
     @if (! $layout)
         {{-- Step 1: the read-only check --}}
         <div class="mt-5" data-native-step="check">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="text-sm font-semibold text-slate-900">1. Check this PC</h4>
+                <h4 class="text-sm font-semibold text-slate-900">Step 1: Check this PC</h4>
                 @if ($pre['state'] === 'passed')<x-protection.badge tone="emerald" data-native-preflight-state="passed">ready to install</x-protection.badge>
                 @elseif ($pre['state'] === 'stale')<x-protection.badge tone="amber" data-native-preflight-state="stale">check is out of date</x-protection.badge>
                 @elseif ($pre['state'] === 'failed')<x-protection.badge tone="rose" data-native-preflight-state="failed">not ready</x-protection.badge>
@@ -117,7 +116,7 @@
 
         {{-- Step 2: install --}}
         <div class="mt-6" data-native-step="install">
-            <h4 class="text-sm font-semibold text-slate-900">2. Install</h4>
+            <h4 class="text-sm font-semibold text-slate-900">Step 2: Install</h4>
             @if ($can['manage'])
                 <div class="mt-2 flex flex-wrap items-start gap-3">
                     <form method="POST" action="{{ route('admin.protection.actions.start') }}">

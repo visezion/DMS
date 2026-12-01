@@ -69,13 +69,13 @@
                         @endphp
                         <tr data-command-row="{{ $command['id'] }}">
                             <td><a href="{{ route('admin.protection.devices.show', ['deviceId' => $command['device_id']]) }}" class="font-medium hover:underline">{{ $command['hostname'] ?? $command['device_id'] }}</a></td>
-                            <td><x-protection.badge :tone="ProtectionFormat::commandTone($command['status'])">{{ ProtectionFormat::commandStatusLabel($command['status']) }}</x-protection.badge></td>
+                            <td><x-protection.command-badge :command="$command" /></td>
                             <td class="text-xs text-slate-600">
                                 {{ ProtectionFormat::paramSummary($command['action'], $command['params']) }}
                                 @if ($command['error_code'])<p><span class="pr-mono">{{ $command['error_code'] }}</span> {{ ProtectionFormat::errorHint($command['error_code']) }}</p>@endif
                                 @if (data_get($command['result_summary'], 'reason'))<p><span class="pr-mono">{{ data_get($command['result_summary'], 'reason') }}</span> {{ ProtectionFormat::reasonHint(data_get($command['result_summary'], 'reason')) }}</p>@endif
                                 @if ($message)<p class="text-slate-500">{{ $message }}</p>@endif
-                                @include('admin.protection.partials.restart-notice', ['summary' => $command['result_summary']])
+                                @include('admin.protection.partials.restart-notice', ['summary' => $command['result_summary'], 'offerRestart' => $mayAct, 'deviceId' => $command['device_id'], 'ops' => $ops ?? []])
                             </td>
                             <td><x-protection.time :value="$command['created_at']" /></td>
                             <td>

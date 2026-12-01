@@ -4,11 +4,15 @@ namespace App\Http\Controllers\Web\Protection;
 
 use App\Models\ApprovalRequest;
 use App\Services\Protection\ProtectionApprovalGuard;
+use App\Models\DeviceProtectionState;
 use App\Services\Protection\Queries\ProtectionCommandQuery;
+use App\Services\Protection\Queries\ProtectionDeviceQuery;
 use App\Services\Protection\Queries\ProtectionEventQuery;
 use App\Services\Protection\Queries\ProtectionOverviewQuery;
 use App\Services\Protection\Queries\ProtectionReleaseQuery;
 use App\Services\Protection\Queries\ProtectionReportQuery;
+use App\Support\Protection\PlainStatus;
+use App\Support\Protection\UiOperations;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
@@ -25,9 +29,25 @@ class ProtectionOverviewController extends ProtectionWebController
         ProtectionReleaseQuery $releases,
         ProtectionCommandQuery $commands,
         ProtectionEventQuery $events,
+        ProtectionDeviceQuery $devices,
     ): View {
+        $access = $this->access($request);
+        $attention = $devices->paginate(['status' => PlainStatus::GROUPS[PlainStatus::GROUP_ATTENTION]], 6, 'display_status')->items();
+        $waiting = [];
+        foreach (DeviceProtectionState::query()->whereIn('device_id', array_column($attention, 'device_id'))->get(['device_id', 'providers', 'active_provider', 'errors']) as $state) {
+            $pending = PlainStatus::pendingRestart(['providers' => $state->providers, 'active_provider' => $state->active_provider, 'errors' => $state->errors]);
+            if ($pending !== null) {
+                $waiting[$state->device_id] = $pending;
+            }
+        }
+
         return view('admin.protection.overview', [
-            'can' => $this->access($request)->flags(),
+            'can' => $access->flags(),
+            'ops' => UiOperations::picker($access),
+            // The few computers that need someone: not protected, restart pending, a problem, or never reported
+            // (offline ones are counted, not listed).
+            'attention' => $attention,
+            'waiting' => $waiting,
             'overview' => $overview->overview(15, 5),
             'activeReleases' => $releases->active(),
             'recentCommands' => $commands->paginate([], 8, 1)->items(),

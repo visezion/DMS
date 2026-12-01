@@ -11,6 +11,17 @@ internal sealed class InstallerConfig
     public string FileName { get; set; } = string.Empty;
     public string ReleaseVersion { get; set; } = string.Empty;
 
+    /// <summary>SHA-256 (hex) of the package at <see cref="DownloadUrl"/>. When present the download is verified before anything runs.</summary>
+    public string PackageSha256 { get; set; } = string.Empty;
+
+    /// <summary>The offline root public key (Ed25519, base64) that the agent pins for command keysets and package signatures.</summary>
+    public string TrustRootPublicKey { get; set; } = string.Empty;
+
+    public string TrustRootKid { get; set; } = string.Empty;
+
+    /// <summary>The DMS internal CA certificate (PEM) that the agent pins for its server connection.</summary>
+    public string CaCertificatePem { get; set; } = string.Empty;
+
     public static InstallerConfig? LoadFromSelf()
     {
         foreach (string path in ResolveCandidatePaths())
@@ -111,6 +122,10 @@ internal sealed class InstallerConfig
             config.Token = config.Token.Trim();
             config.FileName = config.FileName.Trim();
             config.ReleaseVersion = config.ReleaseVersion.Trim();
+            config.PackageSha256 = (config.PackageSha256 ?? string.Empty).Trim();
+            config.TrustRootPublicKey = (config.TrustRootPublicKey ?? string.Empty).Trim();
+            config.TrustRootKid = (config.TrustRootKid ?? string.Empty).Trim();
+            config.CaCertificatePem = (config.CaCertificatePem ?? string.Empty).Trim();
 
             if (string.IsNullOrWhiteSpace(config.DownloadUrl) || string.IsNullOrWhiteSpace(config.ApiBaseUrl))
             {

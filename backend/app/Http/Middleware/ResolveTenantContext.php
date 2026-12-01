@@ -126,6 +126,15 @@ class ResolveTenantContext
             return null;
         }
 
+        // Expired tokens must not select a tenant context (auth:sanctum rejects them later, but this runs first).
+        if ($accessToken->expires_at !== null && $accessToken->expires_at->isPast()) {
+            return null;
+        }
+        $maxMinutes = (int) config('sanctum.expiration');
+        if ($maxMinutes > 0 && $accessToken->created_at !== null && $accessToken->created_at->lte(now()->subMinutes($maxMinutes))) {
+            return null;
+        }
+
         return $accessToken->tokenable;
     }
 }

@@ -80,7 +80,7 @@ class PackagePayloadBuilder
                 isset($installArgs['restart_service']) ? trim((string) $installArgs['restart_service']) : null
             );
             $payload['file_name'] = $file->file_name;
-            $payload['sha256'] = strtolower((string) $file->sha256);
+            $payload = $this->integrity()->apply($payload, $file);
             $payload['config_target_path'] = $targetPath;
 
             return ['job_type' => 'install_exe', 'payload' => $payload];
@@ -109,8 +109,8 @@ class PackagePayloadBuilder
             }
 
             $payload['download_url'] = $downloadUrl;
-            $payload['sha256'] = strtolower((string) $file->sha256);
             $payload['file_name'] = (string) $file->file_name;
+            $payload = $this->integrity()->apply($payload, $file);
             $payload['extract_to'] = $extractTo;
             $payload['clean_target'] = (bool) ($installArgs['clean_target'] ?? false);
             $payload['strip_top_level'] = (bool) ($installArgs['strip_top_level'] ?? false);
@@ -132,6 +132,11 @@ class PackagePayloadBuilder
         $this->assertReachableBase($publicBaseUrl);
         $downloadUrl = $this->resolveArtifactDownloadUrl($file, $expiresHours, $publicBaseUrl);
         $extension = strtolower(pathinfo($file->file_name, PATHINFO_EXTENSION));
+        if ($extension === '' && in_array((string) $package->package_type, ['msi', 'exe'], true)) {
+            // Extensionless artifact (e.g. "download"): fall back to the package type.
+            $extension = (string) $package->package_type;
+            $file->file_name = $file->file_name.'.'.$extension;
+        }
         if ($extension === 'msi') {
             $jobType = 'install_msi';
             $payload['msi_args'] = (string) ($installArgs['msi_args'] ?? '/qn /norestart');
@@ -147,8 +152,8 @@ class PackagePayloadBuilder
         }
 
         $payload['download_url'] = $downloadUrl;
-        $payload['sha256'] = strtolower((string) $file->sha256);
         $payload['file_name'] = $file->file_name;
+        $payload = $this->integrity()->apply($payload, $file);
 
         return ['job_type' => $jobType, 'payload' => $payload];
     }
@@ -335,6 +340,11 @@ class PackagePayloadBuilder
         }
 
         return $host === 'localhost' || $host === '127.0.0.1' || $host === '::1';
+    }
+
+    private function integrity(): PackageIntegrity
+    {
+        return app(PackageIntegrity::class);
     }
 
     private function assertReachableBase(string $publicBaseUrl): void

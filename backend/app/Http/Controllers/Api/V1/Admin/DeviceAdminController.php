@@ -27,7 +27,7 @@ class DeviceAdminController extends Controller
     {
         $device = Device::query()->findOrFail($id);
         $before = $device->toArray();
-        $device->update($request->only(['status', 'meshcentral_device_id', 'tags']));
+        $device->update($request->only(['status', 'tags']));
         $auditLogger->log('device.update', 'device', $device->id, $before, $device->toArray(), $request->user()?->id);
 
         return response()->json($device);

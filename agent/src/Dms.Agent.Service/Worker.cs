@@ -1,6 +1,7 @@
 using Dms.Agent.Core.Jobs;
 using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Runtime;
+using Dms.Agent.Core.Security;
 using Dms.Agent.Core.Telemetry;
 using Dms.Agent.Core.Transport;
 using Microsoft.Extensions.Hosting;
@@ -31,10 +32,12 @@ public sealed class Worker(
         Directory.CreateDirectory(DiagnosticsDir);
         try
         {
+            ReportUnexplainedGap();
             var tamperResult = await tamperProtection.ApplyStartupHardeningAsync(stoppingToken);
             if ((bool?) tamperResult.GetValueOrDefault("enabled") == true)
             {
                 logger.LogInformation("Tamper protection startup hardening applied.");
+                ReportIntegrityFindings(tamperResult);
             }
 
             var restoreResult = await startupRestoreApplier.ApplyPendingAsync(stoppingToken);
@@ -122,6 +125,7 @@ public sealed class Worker(
                             logger.LogWarning(telemetryEx, "Behavior telemetry upload failed");
                         }
 
+                        ReportUpdateHealth();
                         completed = true;
                         cycleSucceeded = true;
                         consecutiveFailureCount = 0;
@@ -167,6 +171,68 @@ public sealed class Worker(
                 ? ResolveCheckinIntervalSeconds()
                 : ResolveRecoveryDelaySeconds(consecutiveFailureCount);
             await Task.Delay(TimeSpan.FromSeconds(delaySeconds), stoppingToken);
+        }
+    }
+
+    /// <summary>
+    /// A local administrator can stop the service; the realistic control is to notice. When the agent starts and the last heartbeat is much older
+    /// than a check-in interval, a <c>agent_gap</c> security event goes to the server with the next check-in (the server also alerts on missed check-ins).
+    /// </summary>
+    private void ReportUnexplainedGap()
+    {
+        try
+        {
+            DateTimeOffset? last = File.Exists(LastHeartbeatPath) ? new DateTimeOffset(File.GetLastWriteTimeUtc(LastHeartbeatPath), TimeSpan.Zero) : null;
+            TimeSpan? gap = HeartbeatGapDetector.Evaluate(last, DateTimeOffset.UtcNow, ResolveCheckinIntervalSeconds());
+            if (gap is { } value)
+            {
+                AgentSecurityContext.Current.Events.Record("agent_gap", $"The agent was not running for about {(int)value.TotalMinutes} minute(s) (stopped, killed or the computer was off).");
+                logger.LogWarning("The agent was not running for about {Minutes} minute(s).", (int)value.TotalMinutes);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "The heartbeat gap could not be evaluated.");
+        }
+    }
+
+    private void ReportIntegrityFindings(Dictionary<string, object?> tamperResult)
+    {
+        try
+        {
+            if (tamperResult.GetValueOrDefault("integrity") is Dictionary<string, object?> integrity
+                && string.Equals(integrity.GetValueOrDefault("status") as string, "tamper_detected", StringComparison.Ordinal))
+            {
+                AgentSecurityContext.Current.Events.Record("integrity_tamper_detected", $"{integrity.GetValueOrDefault("mismatch_count")} program file(s) differ from the integrity manifest and could not be repaired.");
+            }
+            else if (tamperResult.GetValueOrDefault("integrity") is Dictionary<string, object?> repaired
+                && string.Equals(repaired.GetValueOrDefault("status") as string, "repaired", StringComparison.Ordinal))
+            {
+                AgentSecurityContext.Current.Events.Record("integrity_repaired", $"{repaired.GetValueOrDefault("mismatch_count")} program file(s) differed from the integrity manifest and were restored.");
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "The integrity findings could not be recorded.");
+        }
+    }
+
+    /// <summary>After a successful check-in the (new) version tells a pending updater that it is alive; the outcome of a finished update becomes a security event.</summary>
+    private void ReportUpdateHealth()
+    {
+        try
+        {
+            var state = new AgentUpdateState(Path.Combine(ProgramDataDir, "DMS", "Updates"));
+            state.MarkHealthyIfPending(typeof(Worker).Assembly.GetName().Version?.ToString() ?? "unknown");
+            if (state.CollectOutcome() is { } outcome)
+            {
+                AgentSecurityContext.Current.Events.Record($"agent_update_{outcome.Status}", outcome.Detail);
+                logger.LogInformation("Agent update finished: {Status} {Detail}", outcome.Status, outcome.Detail);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "The update state could not be evaluated.");
         }
     }
 

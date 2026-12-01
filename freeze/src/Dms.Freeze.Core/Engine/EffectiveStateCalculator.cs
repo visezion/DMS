@@ -58,6 +58,7 @@ public static class EffectiveStateCalculator
         ProviderReason.NotImplemented,
         ProviderReason.ExperimentalDisabled,
         ProviderReason.BootEnvironmentNotReady,
+        ProviderReason.OperationOnly,
     ];
 
     public static EffectiveStateResult Compute(EffectiveStateInputs input)

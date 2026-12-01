@@ -269,3 +269,35 @@ but a restart does not free space in a thaw (its writes persist), so `RestartRea
 *Limits.* The guard cannot stop a process that writes faster than the upkeep interval (the verification loop, seconds to minutes); the reserve is the margin for that. Pausing updates does not stop other writers
 (installers, a user copying files); a thaw session on a small host volume stays dangerous: size the host volume for the baseline plus child growth, and keep thaw sessions short. The policy values (`warning_free_mb`,
 `critical_free_mb`, `reserve_mb`) reach the provider through `configure` (0.4.5/0.5.0); the lab needs lower thresholds for its small disks.
+
+## 15. Version skew in the refreeze (0.5.2, lab finding)
+
+A refreeze runs engines of two versions on purpose. Step 1 runs in the thaw session (the engine installed in maintenance, say 0.5.1). It creates `transition.vhdx` as a differencing child of the CURRENT version
+(a child of the read-write thaw disk cannot be made), so the transition session runs the engine that is inside the OLD version (0.4.3 in the lab). That old engine performs step 2 (promote the thaw child to the next
+version, create the new frozen child, set the default to the frozen entry) and knows nothing newer than itself. **Everything step 1 leaves behind must therefore be safe for the oldest engine that can be in the
+previous version.** Whatever a newer release adds to the boot configuration (here the display order hardening of 0.4.4), the next release must assume that an older engine finishes the refreeze without it. The same
+holds for the first frozen session after the promotion: its engine is the new one again and cleans up (the order is reduced to the frozen entry alone).
+
+## 16. The default and the display order are one operation (0.5.2)
+
+With `timeout 0` the boot manager boots the `default`, but only if it is in `displayorder`; when it is not, it boots the FIRST entry of `displayorder`. Setting the default alone, or the order alone, can therefore
+leave a configuration that boots the wrong entry. `BootDefaultOrder.SetAsync` is the only code that changes the default: (1) widen the order (old order + old default + new default), (2) set the default, (3) set the
+final order (new default first). Each write leaves a bootable configuration, so a power loss between them is harmless. Users: rotation, `set_mode`, thaw, refreeze (step 1 final order [transition, frozen]), discard,
+rollback, the tamper repair, provisioning and `--undo` (which keeps the restored default in the restored order). The fake BCD records every write that leaves the default outside a non-empty order, and the lifecycle tests
+assert there is none. The expected order is `[next entry]` everywhere except refreeze step 1.
+
+## 17. Refreeze boot-loop guard (0.5.2)
+
+The transition session asks for a restart ("refreeze: start the new frozen session") when its step 2 is done. If the machine boots the transition session again anyway, restarting again cannot help. The guard
+counts the boots of the transition session per control state (`v<current version>-<frozen child>`, once per boot, persisted in `persist\refreeze-loop.json`). After 2 restarts it: stops asking; repairs default and display
+order itself; raises the critical error and event `refreeze_boot_loop` ("The refreeze restarted this computer N times and it still started the transition session ..."); restarts once more only when the repair worked; when
+it did not, it stays quiet for good and the message names the recovery (`dmsfreeze vhdx boot-once service-os`, or set the default entry to the frozen entry by hand). The record is deleted when a frozen session runs.
+It is a safety net: the display order of step 1 (section 15) is what prevents the loop; the guard bounds the damage of any other cause.
+
+## 18. The generic restart-loop guard and the refreeze (0.5.3, lab finding)
+
+The engine limits itself to 4 restarts it schedules in 60 minutes (a runaway engine must not reboot a PC forever). Lab: after several maintenance operations in the same hour the guard was full, and the transition
+session's single restart into the new frozen session was held back: the PC stayed in the transition session. The refreeze completion is a restart the PC cannot do without, and it is already bounded by its own
+guard (section 17: 2 restarts per control state, plus one after a repair), so it is **exempt** from the generic guard and does not use up its budget. The generic guard counts only restarts the engine scheduled
+itself (not user or OS restarts, not an agent `power_action`, not forced or exempt ones). A restart that is held back is never silent: `details.pending_restart {reason, blocked_by, since}` and the warning
+`restart_pending` ("The PC must restart to finish ...") stay in the report until the machine restarts, so the dashboard can show "Waiting for restart" and offer "Restart now".

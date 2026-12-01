@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\KeyMaterial;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 
 class CommandEnvelopeSigner
@@ -41,7 +42,7 @@ class CommandEnvelopeSigner
             mkdir(dirname($privatePath), 0700, true);
         }
 
-        file_put_contents($privatePath, base64_encode($secretKey));
+        $this->writeSecretKeyFile($privatePath, $secretKey);
 
         KeyMaterial::query()
             ->where('purpose', 'command_signing')
@@ -103,6 +104,19 @@ class CommandEnvelopeSigner
         ];
     }
 
+    private const ENCRYPTED_PREFIX = 'enc1:';
+
+    /**
+     * The private key is stored encrypted with the application key (APP_KEY), mode 0600. Files written by older
+     * versions (plaintext base64) are still readable and are re-written encrypted the first time they are read.
+     */
+    private function writeSecretKeyFile(string $path, string $secretKey): void
+    {
+        $payload = self::ENCRYPTED_PREFIX.Crypt::encryptString(base64_encode($secretKey));
+        file_put_contents($path, $payload, LOCK_EX);
+        @chmod($path, 0600);
+    }
+
     private function readSecretKey(KeyMaterial $key): ?string
     {
         $secretPath = Arr::get($key->metadata, 'private_key_path');
@@ -110,9 +124,29 @@ class CommandEnvelopeSigner
             return null;
         }
 
-        $decoded = base64_decode((string) file_get_contents($secretPath), true);
+        $contents = trim((string) file_get_contents($secretPath));
+        $legacy = false;
+        if (str_starts_with($contents, self::ENCRYPTED_PREFIX)) {
+            try {
+                $contents = Crypt::decryptString(substr($contents, strlen(self::ENCRYPTED_PREFIX)));
+            } catch (\Throwable) {
+                return null;
+            }
+        } else {
+            $legacy = true;
+        }
+
+        $decoded = base64_decode($contents, true);
         if (! is_string($decoded) || $decoded === '') {
             return null;
+        }
+
+        if ($legacy) {
+            try {
+                $this->writeSecretKeyFile($secretPath, $decoded);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
         }
 
         return $decoded;

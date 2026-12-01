@@ -13,8 +13,9 @@
     };
     $arrow = fn (string $column) => $sort === $column ? ($direction === 'asc' ? ' ▲' : ' ▼') : '';
 @endphp
-<div class="overflow-x-auto">
-    <table class="pr-table min-w-[58rem]">
+<label class="mb-2 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" class="rounded border-slate-300" data-pr-tech-toggle> Show technical columns (mode, protection type, overlay, last report)</label>
+<div class="overflow-x-auto pr-device-table" data-pr-device-table>
+    <table class="pr-table min-w-[30rem]">
         <thead>
             <tr>
                 @if ($selectable)
@@ -22,11 +23,11 @@
                 @endif
                 <th><a href="{{ $sortLink('hostname') }}" class="pr-sort">Device{{ $arrow('hostname') }}</a></th>
                 <th><a href="{{ $sortLink('display_status') }}" class="pr-sort">Status{{ $arrow('display_status') }}</a></th>
-                <th>Requested mode</th>
-                <th><a href="{{ $sortLink('engine_version') }}" class="pr-sort">Provider and engine{{ $arrow('engine_version') }}</a></th>
-                <th><a href="{{ $sortLink('overlay_used_percent') }}" class="pr-sort">Overlay{{ $arrow('overlay_used_percent') }}</a></th>
+                <th class="pr-tech-col">Requested mode</th>
+                <th class="pr-tech-col"><a href="{{ $sortLink('engine_version') }}" class="pr-sort">Protection type and engine{{ $arrow('engine_version') }}</a></th>
+                <th class="pr-tech-col"><a href="{{ $sortLink('overlay_used_percent') }}" class="pr-sort">Overlay{{ $arrow('overlay_used_percent') }}</a></th>
                 <th><a href="{{ $sortLink('last_seen_at') }}" class="pr-sort">Last seen{{ $arrow('last_seen_at') }}</a></th>
-                <th><a href="{{ $sortLink('reported_at') }}" class="pr-sort">Last report{{ $arrow('reported_at') }}</a></th>
+                <th class="pr-tech-col"><a href="{{ $sortLink('reported_at') }}" class="pr-sort">Last report{{ $arrow('reported_at') }}</a></th>
             </tr>
         </thead>
         <tbody>
@@ -54,13 +55,13 @@
                             <p class="mt-1 text-[11px] text-slate-500">phase: {{ $row['maintenance_phase'] }}</p>
                         @endif
                     </td>
-                    <td>
+                    <td class="pr-tech-col">
                         <span class="text-slate-800">{{ \App\Support\Protection\ProtectionFormat::modeLabel($row['requested_mode'], $row['thaw_restarts_remaining']) }}</span>
                         @if ($row['restart_required'] && $row['display_status'] !== 'offline')
                             <p class="text-[11px] text-amber-700">restart needed to apply</p>
                         @endif
                     </td>
-                    <td>
+                    <td class="pr-tech-col">
                         @if (! empty($row['provider_summary']))
                             @php $ps = $row['provider_summary']; @endphp
                             <span class="text-xs font-medium text-slate-800" data-provider-name="{{ $ps['id'] }}">{{ $ps['label'] }}</span>
@@ -91,7 +92,7 @@
                             @endif
                         </p>
                     </td>
-                    <td>
+                    <td class="pr-tech-col">
                         @if ($overlay['used_percent'] !== null)
                             <x-protection.bar :percent="$overlay['used_percent']" :tone="$overlayTone" :label="\App\Support\Protection\ProtectionFormat::megabytes($overlay['used_mb']).' of '.\App\Support\Protection\ProtectionFormat::megabytes($overlay['max_mb'])" />
                             @if (in_array($overlay['status'], ['warning', 'critical', 'exhausted'], true))
@@ -102,9 +103,20 @@
                         @endif
                     </td>
                     <td><x-protection.time :value="$row['last_seen_at']" /></td>
-                    <td><x-protection.time :value="$row['reported_at']" /></td>
+                    <td class="pr-tech-col"><x-protection.time :value="$row['reported_at']" /></td>
                 </tr>
             @endforeach
         </tbody>
     </table>
 </div>
+<style>
+    .protection-shell .pr-device-table:not(.show-tech) .pr-tech-col { display: none; }
+    .protection-shell .pr-device-table.show-tech table { min-width: 58rem; }
+</style>
+<script>
+    (function () {
+        var box = document.currentScript.parentNode.querySelector('[data-pr-tech-toggle]');
+        var wrap = document.currentScript.parentNode.querySelector('[data-pr-device-table]');
+        if (box && wrap) { box.addEventListener('change', function () { wrap.classList.toggle('show-tech', box.checked); }); }
+    })();
+</script>

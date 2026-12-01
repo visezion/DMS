@@ -58,30 +58,12 @@
             <p class="mt-1 text-xs text-slate-500">Restrict dangerous behaviors and keep production-safe defaults.</p>
 
             <div class="mt-4 space-y-4">
-                <form method="POST" action="{{ route('admin.settings.signature-bypass') }}" onsubmit="return confirm('Change signature bypass mode? Use enabled only for development/testing.');" class="rounded-xl border border-slate-200 bg-slate-50/40 p-3">
-                    @csrf
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <p class="text-sm font-medium text-slate-900">Signature Bypass (Dev Only)</p>
-                            <p class="mt-1 text-xs text-slate-600">Toggles <span class="font-mono">DMS_SIGNATURE_BYPASS</span> in environment and control plane setting.</p>
-                        </div>
-                        <label class="inline-flex items-center gap-2 text-sm">
-                            <input type="hidden" name="signature_bypass_enabled" value="0">
-                            <input type="checkbox" name="signature_bypass_enabled" value="1" {{ $signatureBypassEnabled ? 'checked' : '' }} class="rounded border-slate-300">
-                            Enable
-                        </label>
-                    </div>
-                    <div class="mt-3 flex justify-end">
-                        <button class="rounded bg-ink px-3 py-2 text-xs text-white">Save</button>
-                    </div>
-                </form>
-
                 <form method="POST" action="{{ route('admin.settings.endpoint-intelligence') }}" class="rounded-xl border border-slate-200 bg-slate-50/40 p-3">
                     @csrf
                     <div class="flex items-start justify-between gap-3">
                         <div>
                             <p class="text-sm font-medium text-slate-900">Endpoint Intelligence</p>
-                            <p class="mt-1 text-xs text-slate-600">Master switch for Fleet Health, Risk Dashboard, Incidents, Assistant, Remediation, Approvals, Action History, Autonomy, and Tuning.</p>
+                            <p class="mt-1 text-xs text-slate-600">Master switch for Fleet Health, Risk Dashboard, Incidents, Assistant, Remediation, Approvals, Action History, and Autonomy.</p>
                         </div>
                         <label class="inline-flex items-center gap-2 text-sm">
                             <input type="hidden" name="endpoint_intelligence_enabled" value="0">

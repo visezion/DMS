@@ -24,6 +24,17 @@ public sealed class FakeBootConfigurationStore : IBootConfigurationStore
 
     public string? FailNext { get; set; }
 
+    /// <summary>Every write that left the default outside a non-empty display order (the boot manager then boots the first entry of the order, not the default).</summary>
+    public List<string> Violations { get; } = new();
+
+    private void CheckInvariant(string after)
+    {
+        if (DisplayOrder.Count > 0 && DefaultId is not null && !DisplayOrder.Any(i => BcdIds.Equal(i, DefaultId)))
+        {
+            Violations.Add($"after '{after}': default {DefaultId} is not in displayorder [{string.Join(' ', DisplayOrder)}]");
+        }
+    }
+
     public bool IgnoreWrites { get; set; }
 
     public bool ReadFails { get; set; }
@@ -110,6 +121,7 @@ public sealed class FakeBootConfigurationStore : IBootConfigurationStore
         {
             _loaders.RemoveAll(l => BcdIds.Equal(l.Id, id));
             DisplayOrder.RemoveAll(i => BcdIds.Equal(i, id));
+            CheckInvariant("delete " + id);
         }
 
         return Task.FromResult(error);
@@ -145,6 +157,7 @@ public sealed class FakeBootConfigurationStore : IBootConfigurationStore
         if (error is null && !IgnoreWrites)
         {
             DefaultId = id;
+            CheckInvariant("default " + id);
         }
 
         return Task.FromResult(error);
@@ -169,6 +182,7 @@ public sealed class FakeBootConfigurationStore : IBootConfigurationStore
         {
             DisplayOrder.Clear();
             DisplayOrder.AddRange(ids);
+            CheckInvariant("displayorder " + string.Join(' ', ids));
         }
 
         return Task.FromResult(error);

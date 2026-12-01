@@ -147,9 +147,9 @@ class ProtectionWebAccessTest extends TestCase
         $this->actingAs($this->makeUser(['protection.view']));
         $html = $this->get(route('admin.protection.overview'))->assertOk()->getContent();
 
-        // Desktop and mobile navigation both carry the section with its twelve links.
+        // Desktop and mobile navigation both carry the section with its five links.
         $this->assertSame(2, substr_count($html, 'data-protection-nav'));
-        foreach (['Overview', 'Protected Devices', 'Groups', 'Policies', 'Volume Management', 'Persistent Storage', 'Maintenance Schedules', 'Protection Events', 'Recovery Management', 'Engine &amp; Driver Releases', 'Reports &amp; Analytics', 'Protection Settings'] as $label) {
+        foreach (['Overview', 'Computers', 'Maintenance', 'Settings', 'Reports and history'] as $label) {
             $this->assertGreaterThanOrEqual(2, substr_count($html, '<span>'.$label.'</span>'), $label.' is missing from the sidebars');
         }
         $this->assertStringContainsString("'Workstation Protection':", $html, 'the icon map has no entry for the section');

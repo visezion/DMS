@@ -6,6 +6,8 @@
         ['route' => 'admin.intelligence.autonomous.catalog', 'label' => 'Catalog'],
         ['route' => 'admin.intelligence.autonomous.simulate', 'label' => 'Simulation'],
     ];
+    $advisorRemote = trim((string) config('autonomous_response.ai.driver', 'local')) === 'http'
+        && trim((string) config('autonomous_response.ai.endpoint')) !== '';
 @endphp
 
 <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -13,7 +15,10 @@
         <div>
             <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Autonomous Response</p>
             <h2 class="text-xl font-semibold text-slate-900">{{ $title ?? 'Autonomous Response' }}</h2>
-            <p class="mt-1 text-sm text-slate-500">{{ $description ?? 'AI-powered autonomous response for endpoints.' }}</p>
+            @unless($advisorRemote)
+                <span class="mt-1 inline-block rounded-full border border-slate-300 bg-slate-50 px-2 py-0.5 text-xs font-medium text-slate-600">Rule-based mode (no AI model configured)</span>
+            @endunless
+            <p class="mt-1 text-sm text-slate-500">{{ $description ?? 'Policy-driven autonomous response for endpoints.' }}</p>
         </div>
     </div>
     <div class="mt-4 flex flex-wrap gap-2">

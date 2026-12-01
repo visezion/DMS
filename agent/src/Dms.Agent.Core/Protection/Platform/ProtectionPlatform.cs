@@ -173,13 +173,18 @@ public interface IArtifactDownloader
     Task<DownloadedArtifact> DownloadAsync(string url, string fileName, CancellationToken cancellationToken);
 }
 
-/// <summary>The existing helper (<c>ProcessRunner.DownloadArtifactAsync</c>), without its optional hash check (the caller reports the exact error code).</summary>
+/// <summary>The agent's secured download (<c>ArtifactFetcher</c>) without a hash check of its own (the caller verifies the measured hash and reports the exact error code).</summary>
 public sealed class ArtifactDownloader : IArtifactDownloader
 {
     public async Task<DownloadedArtifact> DownloadAsync(string url, string fileName, CancellationToken cancellationToken)
     {
-        (string path, string sha256) = await ProcessRunner.DownloadArtifactAsync(url, fileName, string.Empty, cancellationToken).ConfigureAwait(false);
-        return new DownloadedArtifact(path, sha256, new FileInfo(path).Length);
+        // The URL rules of the agent apply (DMS server origin or an origin of the signed policy, HTTPS); the hash is measured here and the caller verifies it.
+        string programData = Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData";
+        string root = Path.Combine(programData, "DMS", "Packages", DateTime.UtcNow.ToString("yyyyMMddHHmmss"));
+        string path = Path.Combine(root, string.IsNullOrWhiteSpace(fileName) ? "package.bin" : Path.GetFileName(fileName));
+        Dms.Agent.Core.Security.ArtifactFetcher.Result fetched = await new Dms.Agent.Core.Security.ArtifactFetcher(Dms.Agent.Core.Security.AgentSecurityContext.Current)
+            .DownloadMeasuredAsync(url, path, cancellationToken).ConfigureAwait(false);
+        return new DownloadedArtifact(fetched.Path, fetched.Sha256, new FileInfo(fetched.Path).Length);
     }
 }
 

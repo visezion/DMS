@@ -9,17 +9,31 @@ use Illuminate\Support\Str;
 
 class DeviceIngestionAuthService
 {
+    /**
+     * Returns the plaintext token only when it is first issued (or when a legacy plaintext token is migrated to a
+     * hash). Afterwards only the SHA-256 hash is stored and an empty string is returned.
+     */
     public function ensureBehaviorIngestToken(Device $device): string
     {
         $device->refresh();
         $tags = is_array($device->tags) ? $device->tags : [];
-        $existing = trim((string) data_get($tags, 'security.behavior_ingest_token', ''));
-        if ($existing !== '') {
-            return $existing;
+        $legacy = trim((string) data_get($tags, 'security.behavior_ingest_token', ''));
+        $hash = trim((string) data_get($tags, 'security.behavior_ingest_token_hash', ''));
+
+        if ($legacy !== '') {
+            data_set($tags, 'security.behavior_ingest_token_hash', hash('sha256', $legacy));
+            unset($tags['security']['behavior_ingest_token']);
+            $device->update(['tags' => $tags]);
+
+            return $legacy;
+        }
+
+        if ($hash !== '') {
+            return '';
         }
 
         $token = Str::random(64);
-        data_set($tags, 'security.behavior_ingest_token', $token);
+        data_set($tags, 'security.behavior_ingest_token_hash', hash('sha256', $token));
         data_set($tags, 'security.behavior_ingest_token_issued_at', now()->toIso8601String());
         $device->update(['tags' => $tags]);
 
@@ -33,10 +47,14 @@ class DeviceIngestionAuthService
     public function authorizeBehaviorLogRequest(Device $device, Request $request, array $payload): array
     {
         $tags = is_array($device->tags) ? $device->tags : [];
-        $expectedToken = trim((string) data_get($tags, 'security.behavior_ingest_token', ''));
+        $expectedHash = trim((string) data_get($tags, 'security.behavior_ingest_token_hash', ''));
+        $legacyToken = trim((string) data_get($tags, 'security.behavior_ingest_token', ''));
+        if ($expectedHash === '' && $legacyToken !== '') {
+            $expectedHash = hash('sha256', $legacyToken);
+        }
         $providedToken = trim((string) $request->header('X-DMS-Behavior-Token', ''));
 
-        if ($expectedToken !== '' && $providedToken !== '' && hash_equals($expectedToken, $providedToken)) {
+        if ($expectedHash !== '' && $providedToken !== '' && hash_equals($expectedHash, hash('sha256', $providedToken))) {
             return ['allowed' => true, 'reason' => 'validated by behavior ingestion token', 'auth_mode' => 'token'];
         }
 

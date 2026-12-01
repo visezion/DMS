@@ -443,6 +443,12 @@ public interface IProviderTunables
     void ApplyTunables(Models.HostSpaceConfig? hostSpace, Models.BaselineConfig? baseline);
 }
 
+/// <summary>Optional: a provider whose restart requests are bounded by its OWN guard, so that the generic restart-loop guard must not block or count them (the vhdx refreeze completion).</summary>
+public interface IProviderRestartExemption
+{
+    bool IsRestartGuardExempt(string reason);
+}
+
 /// <summary>Optional: a provider that has things to report on its own (the engine asks once at start).</summary>
 public interface IProviderEventSource
 {

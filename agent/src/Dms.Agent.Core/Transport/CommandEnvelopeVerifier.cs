@@ -13,7 +13,8 @@ namespace Dms.Agent.Core.Transport;
 public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
 {
     private readonly Dictionary<string, byte[]> _publicKeys = new(StringComparer.Ordinal);
-    private static readonly bool SignatureBypassEnabled = ReadFlag(Environment.GetEnvironmentVariable("DMS_SIGNATURE_BYPASS"));
+    // DMS_SIGNATURE_BYPASS was removed (audit T4): no environment variable, in any build, switches the signature check off.
+    private const bool SignatureBypassEnabled = false;
     private static readonly bool EnforcePayloadHash =
         string.Equals(Environment.GetEnvironmentVariable("DMS_ENFORCE_PAYLOAD_HASH"), "true", StringComparison.OrdinalIgnoreCase);
     private static readonly int CommandExpiryGraceSeconds = ReadIntEnvironment("DMS_COMMAND_EXPIRY_GRACE_SECONDS", 900, 0, 86400);
@@ -72,13 +73,6 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
             throw new InvalidOperationException(ErrorCodes.PayloadHash);
         }
 
-        if (SignatureBypassEnabled)
-        {
-            AssertAddressedToDevice(command.Envelope, expectedDeviceId);
-            replayProtector.AssertNotReplay(command.Envelope.CommandId, command.Envelope.Nonce, command.Envelope.Sequence);
-            return;
-        }
-
         VerifySignatureCore(command);
         AssertAddressedToDevice(command.Envelope, expectedDeviceId);
         replayProtector.AssertNotReplay(command.Envelope.CommandId, command.Envelope.Nonce, command.Envelope.Sequence);
@@ -98,29 +92,21 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
             ? leftId == rightId
             : string.Equals(left?.Trim(), right?.Trim(), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>How the bypass flag is read: only the word <c>true</c>, in any case, switches it on (so <c>1</c>, <c>yes</c> or an empty value do not).</summary>
+    /// <summary>How a boolean switch is read: only the word <c>true</c>, in any case, switches it on (so <c>1</c>, <c>yes</c> or an empty value do not).</summary>
     internal static bool ReadFlag(string? value) => string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// True when <c>DMS_SIGNATURE_BYPASS</c> is on: signatures are not checked at all. The protection job types are refused in that mode
-    /// (audit finding F-02), because a forged freeze, thaw, uninstall or power command would be accepted.
-    /// </summary>
+    /// <summary>Always <c>false</c>: the signature bypass switch no longer exists (kept so that callers and tests that inject their own value compile).</summary>
     public static bool SignatureBypassActive => SignatureBypassEnabled;
 
     /// <summary>
     /// Verifies the schema and the Ed25519 signature only: no expiry window and no replay bookkeeping. Used to verify a command again
-    /// that was persisted (a maintenance run continuing after a restart) before anything in it is executed. Never passes in bypass mode.
+    /// that was persisted (a maintenance run continuing after a restart) before anything in it is executed. 
     /// </summary>
     public void VerifySignatureOnly(SignedCommandDto command)
     {
         if (!string.Equals(command.Envelope.Schema, "dms.command.v1", StringComparison.Ordinal))
         {
             throw new InvalidOperationException(ErrorCodes.Schema);
-        }
-
-        if (SignatureBypassEnabled)
-        {
-            throw new InvalidOperationException(ErrorCodes.SigInvalid);
         }
 
         VerifySignatureCore(command);

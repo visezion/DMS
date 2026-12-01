@@ -142,7 +142,6 @@
                                     <option value="{{ $status }}" @selected($device->status === $status)>{{ $status }}</option>
                                 @endforeach
                             </select>
-                            <input name="meshcentral_device_id" placeholder="mesh id" value="{{ $device->meshcentral_device_id }}" class="w-full rounded-md border border-slate-300 px-2 py-1 text-[11px]"/>
                             <button class="rounded-md bg-ink px-2.5 py-1 text-[11px] font-medium text-white">Save</button>
                         </form>
                     </details>

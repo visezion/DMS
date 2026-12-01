@@ -1,130 +1,143 @@
+# DMS production stack. Self-contained images (no source bind mounts), internal network only:
+# the only published port is nginx (APP_PORT). Database and cache are NOT reachable from the host.
+# For local development add the override (from deploy/docker):
+#   docker compose --env-file docker.env -f docker-compose.prod.yml -f compose.dev.yml up -d --build
+x-app: &app
+  image: ${COMPOSE_PROJECT_NAME:-dms}-app:latest
+  restart: unless-stopped
+  working_dir: /var/www/html
+  volumes:
+    # Runtime state and configuration only, not source code.
+    - ${APP_SHARED_DIR}/storage:/var/www/html/storage
+    - ${APP_SHARED_DIR}/.env:/var/www/html/.env:ro
+  networks:
+    - dms
+
 services:
   app:
+    <<: *app
     build:
       context: ../..
       dockerfile: deploy/docker/php/Dockerfile
+      target: app
       args:
         DOTNET_CHANNEL: ${DOTNET_CHANNEL:-8.0}
-    image: ${COMPOSE_PROJECT_NAME:-dms}-app:latest
-    restart: unless-stopped
-    working_dir: /var/www/html
-    volumes:
-      - ${BACKEND_DIR}:/var/www/html
-      - ${AGENT_DIR:-/opt/dms/repo/agent}:/var/www/agent
-      # The agent project references the DMS Freeze client SDK (../freeze next to the agent folder); the build copies it to a writable work folder.
-      - ${FREEZE_DIR:-/opt/dms/repo/freeze}:/var/www/freeze:ro
-      - ${APP_SHARED_DIR}/storage:/var/www/html/storage
-      - ${APP_SHARED_DIR}/.env:/var/www/html/.env:ro
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
-      redis:
-        condition: service_started
-    networks:
-      - dms
+      valkey:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "php -r 'exit(@fsockopen(\"127.0.0.1\", 9000) ? 0 : 1);'"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
   queue:
-    image: ${COMPOSE_PROJECT_NAME:-dms}-app:latest
-    restart: unless-stopped
+    <<: *app
     command: sh /var/www/html/scripts/runtime/queue-worker.sh
-    working_dir: /var/www/html
-    volumes:
-      - ${BACKEND_DIR}:/var/www/html
-      - ${APP_SHARED_DIR}/storage:/var/www/html/storage
-      - ${APP_SHARED_DIR}/.env:/var/www/html/.env:ro
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
-      redis:
-        condition: service_started
+      valkey:
+        condition: service_healthy
       app:
         condition: service_started
-    networks:
-      - dms
+    healthcheck:
+      # The worker script refreshes this heartbeat file every 10s.
+      test: ["CMD-SHELL", "test $$(( $$(date -u +%s) - $$(cat /var/www/html/storage/runtime/queue-heartbeat 2>/dev/null || echo 0) )) -lt 60"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
   scheduler:
-    image: ${COMPOSE_PROJECT_NAME:-dms}-app:latest
-    restart: unless-stopped
+    <<: *app
     command: sh /var/www/html/scripts/runtime/scheduler-worker.sh
-    working_dir: /var/www/html
-    volumes:
-      - ${BACKEND_DIR}:/var/www/html
-      - ${APP_SHARED_DIR}/storage:/var/www/html/storage
-      - ${APP_SHARED_DIR}/.env:/var/www/html/.env:ro
     depends_on:
-      mysql:
+      postgres:
         condition: service_healthy
-      redis:
-        condition: service_started
+      valkey:
+        condition: service_healthy
       app:
         condition: service_started
-    networks:
-      - dms
 
+  # Health-probe stub only (see docs/strategy/STABILISATION.md); candidate for removal.
   agent-backend:
-    image: ${COMPOSE_PROJECT_NAME:-dms}-app:latest
-    restart: unless-stopped
+    <<: *app
     command: sh /var/www/html/scripts/runtime/agent-backend.sh
-    working_dir: /var/www/html
-    volumes:
-      - ${BACKEND_DIR}:/var/www/html
-      - ${APP_SHARED_DIR}/storage:/var/www/html/storage
-      - ${APP_SHARED_DIR}/.env:/var/www/html/.env:ro
     depends_on:
       app:
         condition: service_started
-    networks:
-      - dms
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8000/health >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   nginx:
-    image: nginx:1.27-alpine
+    build:
+      context: ../..
+      dockerfile: deploy/docker/php/Dockerfile
+      target: web
+    image: ${COMPOSE_PROJECT_NAME:-dms}-web:latest
     restart: unless-stopped
     ports:
       - "${APP_PORT:-80}:80"
     volumes:
-      - ${BACKEND_DIR}/public:/var/www/html/public:ro
       - ${APP_SHARED_DIR}/storage/app/public:/var/www/html/storage/app/public:ro
-      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      - app
+      app:
+        condition: service_started
+    healthcheck:
+      # Any HTTP response (even 4xx/5xx from the app) proves nginx is serving; wget exit 8 = HTTP error status.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1; [ $$? -eq 0 ] || [ $$? -eq 8 ]"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     networks:
       - dms
 
-  mysql:
-    image: mysql:8.4
+  # PostgreSQL: matches backend/.env.example and backend/docker-compose.yml (see STABILISATION.md).
+  postgres:
+    image: postgres:16-alpine
     restart: unless-stopped
-    command: --log-bin-trust-function-creators=1
     environment:
-      MYSQL_DATABASE: ${MYSQL_DATABASE:-dms}
-      MYSQL_USER: ${MYSQL_USER:-dms}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-change_me}
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-change_me_root}
-    ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      POSTGRES_DB: ${POSTGRES_DB:-dms}
+      POSTGRES_USER: ${POSTGRES_USER:-dms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in docker.env}
     volumes:
-      - mysql_data:/var/lib/mysql
+      - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 20
     networks:
       - dms
 
-  redis:
-    image: redis:7-alpine
+  # Valkey (BSD-3, Redis-protocol compatible; phpredis works unchanged). Reachable as host "valkey" or "redis".
+  valkey:
+    image: valkey/valkey:8-alpine
     restart: unless-stopped
-    command: redis-server --appendonly yes
-    ports:
-      - "${REDIS_PORT:-6379}:6379"
+    command: valkey-server --appendonly yes
     volumes:
-      - redis_data:/data
+      - valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     networks:
-      - dms
+      dms:
+        aliases:
+          - redis
 
 volumes:
-  mysql_data:
-  redis_data:
+  postgres_data:
+  valkey_data:
 
 networks:
   dms:

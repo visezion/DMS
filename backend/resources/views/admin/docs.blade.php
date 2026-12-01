@@ -353,7 +353,22 @@
     <section id="ui-updates" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 doc-shell">
         <div class="flex items-center justify-between gap-3">
             <h3 class="font-semibold text-lg text-slate-900">UI Update Log</h3>
-            <span class="doc-kbd">Last update: 2026-11-30</span>
+            <span class="doc-kbd">Last update: 2026-12-01</span>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-feature-reality">
+            <p class="font-medium text-slate-900">Feature reality cleanup: removed or relabelled anything that did not work.</p>
+            <p>- Removed the Engine Tuning page (its proposals were hardcoded); the old link redirects to Autonomy. Removed the unused "mesh id" field from device Quick Edit.</p>
+            <p>- Legacy UWF policy rules now report their true result. A UWF rule on a Windows edition without UWF stays non-compliant with the reason "not supported on this Windows edition" instead of being shown as compliant.</p>
+            <p>- Assistant and autonomous response show "Rule-based mode (no AI model configured)" unless an OpenAI key or HTTP advisor is configured. Scores are fixed-weight rules, not trained models.</p>
+            <p>- The welcome page "Request a demo" button was removed (it only opened the login page).</p>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-simpler-dashboard">
+            <p class="font-medium text-slate-900">Workstation Protection: simpler dashboard organised by task.</p>
+            <p>- Overview shows four big counts first (Protected, In maintenance, Needs attention, Offline), then the few PCs that need attention, each with one clear action, and big task buttons: Restart PCs, Start maintenance, Refreeze, Install protection on a PC, Get a recovery code. Buttons you may not use are hidden. Engine versions, protection types, commands and events moved into a collapsed "More details" section.</p>
+            <p>- Navigation has five items: Overview, Computers (all computers, rooms and groups, recovery codes), Maintenance, Settings (policies, engine updates, protected drives, saved-data space, protection settings) and Reports and history (reports, history, approvals). The pages under the open item show as a second row. Every page keeps its address; nothing was removed.</p>
+            <p>- Device Detail starts with a status card in plain words ("Protected: changes are erased at restart", "In maintenance: changes are kept until refreeze", "Needs attention", "Offline") and the few actions people use most: one main button for the state, a couple of others, a recovery code, install protection. All other actions are under "More actions". Provider lists, volumes, overlay, boot entries, integrity, history and the raw reports are in collapsed "Technical details" sections, and Microsoft UWF is only shown for a PC that actually uses it.</p>
+            <p>- The Computers list shows name, status and last seen; the technical columns are one tick away. Task buttons on Overview open the list with that action already chosen. Every action still goes through the same review page, reason, approval rules and audit trail as before.</p>
+            <p>- The experimental notice is one line: DMS Native Protection is experimental; test it on a spare lab PC with a full disk backup first. It is not production-ready.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-native-install">
             <p class="font-medium text-slate-900">Workstation Protection: install DMS Native Protection from the dashboard (experimental).</p>

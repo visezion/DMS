@@ -1,5 +1,6 @@
 @php
     use App\Services\Protection\ProtectionStatus;
+    use App\Support\Protection\PlainStatus;
     use App\Support\Protection\ProtectionFormat;
 
     $metrics = $overview['metrics'];
@@ -27,11 +28,104 @@
     $versionMax = max(1, collect($versions['versions'])->max('count') ?? 1);
     $trendMax = max(1, collect($trend)->max(fn ($day) => $day['info'] + $day['warning'] + $day['critical']));
 @endphp
-<x-protection.page title="Overview" description="Fleet-wide status of reboot-to-restore protection, taken from what each device last reported. Offline devices are never shown as protected.">
-    <x-slot:actions>
-        <a href="{{ route('admin.protection.devices') }}" class="pr-btn pr-btn-primary">Protected Devices</a>
-    </x-slot:actions>
+<x-protection.page title="Overview" description="Is the lab protected? Counts come from what each PC last reported; a PC that has not checked in recently is shown as Offline, never as Protected.">
+    @php
+        $groupCounts = PlainStatus::groupCounts($byStatus);
+        $groupLinks = [
+            PlainStatus::GROUP_PROTECTED => route('admin.protection.devices', ['status' => 'protected']),
+            PlainStatus::GROUP_MAINTENANCE => route('admin.protection.devices', ['status' => 'maintenance']),
+            PlainStatus::GROUP_ATTENTION => route('admin.protection.devices', ['status' => PlainStatus::attentionFilter()]),
+            PlainStatus::GROUP_OFFLINE => route('admin.protection.devices', ['status' => 'offline']),
+        ];
+        $tasks = array_values(array_filter([
+            ($can['operate'] ?? false) ? ['label' => 'Restart PCs', 'hint' => 'One PC, a room or all of them', 'href' => route('admin.protection.devices', ['task' => 'restart']), 'icon' => '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M20 4v5h-5"/>'] : null,
+            ($can['operate'] ?? false) ? ['label' => 'Start maintenance', 'hint' => 'Install software or updates', 'href' => route('admin.protection.devices', ['task' => 'maintenance_now']), 'icon' => '<path d="m14.5 6.5 3 3L8 19H5v-3l9.5-9.5Z"/><path d="m13 8 3 3"/>'] : null,
+            ($can['operate'] ?? false) ? ['label' => 'Refreeze', 'hint' => 'Protect PCs again after maintenance', 'href' => route('admin.protection.devices', ['task' => 'freeze_now']), 'icon' => '<path d="M12 3 5 6v6c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6l-7-3Z"/><path d="m9.5 12 1.8 1.8L14.5 10"/>'] : null,
+            ($can['manage'] ?? false) ? ['label' => 'Install protection on a PC', 'hint' => 'Check a new PC, then install', 'href' => route('admin.protection.devices', ['task' => 'install']), 'icon' => '<path d="M12 4v11"/><path d="m7.5 11 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/>'] : null,
+            ($can['recovery'] ?? false) ? ['label' => 'Get a recovery code', 'hint' => 'For someone locked out at a PC', 'href' => route('admin.protection.recovery'), 'icon' => '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M16 7l3 3M14 9l2 2"/>'] : null,
+        ]));
+    @endphp
 
+    @if ($total === 0)
+        <x-protection.empty title="No computers are enrolled yet">Enroll a PC first. Once its agent sends a protection report it shows up here with a status.</x-protection.empty>
+    @else
+        <section aria-label="How many computers are in each state">
+            <p class="mb-2 text-sm text-slate-600">{{ number_format($total) }} {{ \Illuminate\Support\Str::plural('computer', $total) }} in total. Select a box to see which ones.</p>
+            <div class="grid gap-3 grid-cols-2 xl:grid-cols-4">
+                @foreach (PlainStatus::GROUP_LABELS as $group => $groupLabel)
+                    <x-protection.metric :label="$groupLabel" :value="number_format($groupCounts[$group])" :hint="PlainStatus::GROUP_HINTS[$group]" :tone="$groupCounts[$group] === 0 && $group === PlainStatus::GROUP_ATTENTION ? 'slate' : PlainStatus::GROUP_TONES[$group]" :href="$groupLinks[$group]" data-count-group="{{ $group }}" />
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    @if ($tasks !== [])
+        <section aria-labelledby="tasks-heading">
+            <h3 id="tasks-heading" class="mb-2 text-base font-semibold text-slate-900">What do you want to do?</h3>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-overview-tasks>
+                @foreach ($tasks as $task)
+                    <a href="{{ $task['href'] }}" class="pr-big-btn">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-6 w-6 shrink-0" aria-hidden="true" style="color: var(--brand-primary, #0ea5e9)">{!! $task['icon'] !!}</svg>
+                        <span class="min-w-0">{{ $task['label'] }}<small>{{ $task['hint'] }}</small></span>
+                    </a>
+                @endforeach
+            </div>
+        </section>
+    @endif
+
+    @if ($pendingApprovals > 0)
+        <section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" data-overview-approvals>
+            <p><span class="font-semibold">{{ number_format($pendingApprovals) }} {{ \Illuminate\Support\Str::plural('request', $pendingApprovals) }} waiting for approval.</span>
+                Nothing happens on the PC until a second person approves. <a href="{{ route('admin.protection.recovery') }}#approvals" class="font-semibold underline">Review approvals</a></p>
+        </section>
+    @endif
+
+    @if ($total > 0)
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-needs-attention>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <h3 class="text-base font-semibold text-slate-900">Needs attention</h3>
+                @if ($groupCounts[PlainStatus::GROUP_ATTENTION] > count($attention))
+                    <a href="{{ $groupLinks[PlainStatus::GROUP_ATTENTION] }}" class="pr-btn pr-btn-secondary pr-btn-sm">See all {{ number_format($groupCounts[PlainStatus::GROUP_ATTENTION]) }}</a>
+                @endif
+            </div>
+            @if ($attention === [])
+                <p class="mt-3 text-sm text-slate-600">Nothing needs attention right now.@if ($groupCounts[PlainStatus::GROUP_OFFLINE] > 0) {{ number_format($groupCounts[PlainStatus::GROUP_OFFLINE]) }} {{ \Illuminate\Support\Str::plural('PC is', $groupCounts[PlainStatus::GROUP_OFFLINE]) }} offline, so {{ $groupCounts[PlainStatus::GROUP_OFFLINE] === 1 ? 'its' : 'their' }} protection cannot be confirmed.@endif</p>
+            @else
+                <ul class="mt-3 divide-y divide-slate-200">
+                    @foreach ($attention as $row)
+                        @php $rowStatus = $row['display_status']; @endphp
+                        <li class="flex flex-wrap items-center justify-between gap-3 py-3" data-attention-row="{{ $row['device_id'] }}">
+                            <div class="min-w-0">
+                                <a href="{{ route('admin.protection.devices.show', ['deviceId' => $row['device_id']]) }}" class="font-semibold text-slate-900 hover:underline">{{ $row['hostname'] }}</a>
+                                <p class="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-slate-600"><x-protection.status :status="$rowStatus" /> <span>{{ PlainStatus::headline($rowStatus) }}</span></p>
+                                @if (isset($waiting[$row['device_id']]))
+                                    <p class="mt-1 text-xs text-amber-800" data-attention-waiting="{{ $waiting[$row['device_id']]['reason'] }}"><x-protection.badge tone="amber">{{ $waiting[$row['device_id']]['title'] }}</x-protection.badge> {{ $waiting[$row['device_id']]['text'] }}</p>
+                                @endif
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                @if (isset($waiting[$row['device_id']]) && $rowStatus !== 'offline')
+                                    @include('admin.protection.partials.quick-action', ['op' => 'restart', 'label' => 'Restart now', 'deviceId' => $row['device_id'], 'class' => 'pr-btn pr-btn-primary', 'force' => true])
+                                @elseif ($rowStatus === 'unprotected')
+                                    @include('admin.protection.partials.quick-action', ['op' => 'freeze_now', 'label' => 'Refreeze', 'deviceId' => $row['device_id'], 'class' => 'pr-btn pr-btn-primary'])
+                                @elseif ($rowStatus === 'pending_restart')
+                                    @include('admin.protection.partials.quick-action', ['op' => 'restart', 'label' => 'Restart', 'deviceId' => $row['device_id'], 'class' => 'pr-btn pr-btn-primary'])
+                                @elseif ($rowStatus === 'error')
+                                    @include('admin.protection.partials.quick-action', ['op' => 'status', 'label' => 'Refresh status', 'deviceId' => $row['device_id'], 'class' => 'pr-btn pr-btn-primary'])
+                                @endif
+                                <a href="{{ route('admin.protection.devices.show', ['deviceId' => $row['device_id']]) }}" class="pr-btn pr-btn-secondary">{{ in_array($rowStatus, ['unprotected', 'pending_restart', 'error'], true) ? 'Open' : 'Open and fix' }}</a>
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            @endif
+        </section>
+    @endif
+
+    <p class="text-xs text-slate-500" data-experimental-line>DMS Native Protection is experimental: test it on a spare lab PC with a full disk backup first.</p>
+
+    <details class="pr-tech rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-overview-details>
+        <summary class="text-base font-semibold text-slate-900">More details: versions, protection types, commands and events</summary>
+        <div class="mt-5 space-y-5">
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-6" aria-label="Fleet counts">
         <x-protection.metric label="Enrolled devices" :value="number_format($total)" hint="Counted in exactly one status" :href="route('admin.protection.devices')" />
         <x-protection.metric label="Protection capable" :value="number_format($metrics['protection_capable'])" :hint="'of '.number_format($metrics['reported']).' that reported'" />
@@ -167,7 +261,7 @@
                             <tr>
                                 <td>{{ ProtectionFormat::actionLabel($command['action']) }}<p class="text-[11px] text-slate-500">{{ ProtectionFormat::paramSummary($command['action'], $command['params']) }}</p></td>
                                 <td><a href="{{ route('admin.protection.devices.show', ['deviceId' => $command['device_id']]) }}" class="hover:underline">{{ $command['hostname'] ?? $command['device_id'] }}</a></td>
-                                <td><x-protection.badge :tone="ProtectionFormat::commandTone($command['status'])">{{ ProtectionFormat::commandStatusLabel($command['status']) }}</x-protection.badge>@if ($command['error_code'])<p class="mt-1 text-[11px] text-slate-500 pr-mono">{{ $command['error_code'] }}</p>@endif</td>
+                                <td><x-protection.command-badge :command="$command" />@if ($command['error_code'])<p class="mt-1 text-[11px] text-slate-500 pr-mono">{{ $command['error_code'] }}</p>@endif</td>
                                 <td>
                                     <x-protection.time :value="$command['created_at']" />
                                     @if ($command['batch_id'])<a href="{{ route('admin.protection.batches.show', ['batchId' => $command['batch_id']]) }}" class="text-[11px] text-slate-500 underline">batch</a>@endif
@@ -223,4 +317,6 @@
             <p class="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-500"><span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-sky-500"></span>info</span><span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-amber-500"></span>warning</span><span class="inline-flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-rose-500"></span>critical</span></p>
         </article>
     </section>
+        </div>
+    </details>
 </x-protection.page>

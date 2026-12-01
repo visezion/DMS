@@ -7,6 +7,7 @@ using Dms.Freeze.Core.Platform;
 using Dms.Freeze.Core.Protocol;
 using Dms.Freeze.Core.Providers;
 using Dms.Freeze.Core.Providers.Native;
+using Dms.Freeze.Core.Providers.Recovery;
 using Dms.Freeze.Core.Providers.Stub;
 using Dms.Freeze.Core.Providers.Vhdx;
 using Dms.Freeze.Core.Providers.Uwf;
@@ -202,6 +203,10 @@ internal static class ServiceComposition
         IProtectionProvider vhdx = string.Equals(layout.Root, Path.Combine(platform.ProgramDataDirectory, "DMS", "Freeze"), StringComparison.OrdinalIgnoreCase)
             ? VhdxProtectionProvider.CreateDefault(runner, registry, platform, systemInfo, restartExecutor, layout.Root)
             : new StubProtectionProvider(ProviderCatalog.Vhdx);
+        // The recovery provider (re-image from a customer-built WinPE, experimental, never in auto). Same rule: a test data root gets the inert stub.
+        IProtectionProvider recovery = string.Equals(layout.Root, Path.Combine(platform.ProgramDataDirectory, "DMS", "Freeze"), StringComparison.OrdinalIgnoreCase)
+            ? RecoveryProtectionProvider.CreateDefault(runner, registry, platform, systemInfo, Version)
+            : new StubProtectionProvider(ProviderCatalog.Recovery);
 
         return new FreezeEngine(new EngineDependencies
         {
@@ -216,7 +221,7 @@ internal static class ServiceComposition
                 new UwfProtectionProvider(runner, registry, platform, fileSystem),
                 native,
                 vhdx,
-                new StubProtectionProvider(ProviderCatalog.Recovery),
+                recovery,
             ],
             Layout = layout,
             SecretProtector = new DpapiSecretProtector(),

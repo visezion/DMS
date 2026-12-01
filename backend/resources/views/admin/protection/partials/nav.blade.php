@@ -19,6 +19,14 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true">{!! $item['icon'] !!}</svg>
                 <span>{{ $item['label'] }}</span>
             </a>
+            @if ($active && count($item['children']) > 1)
+                <div class="ml-6 space-y-1 border-l border-slate-200 pl-3">
+                    @foreach ($item['children'] as $child)
+                        @php $childActive = $child['patterns'] !== [] && request()->routeIs(...$child['patterns']); @endphp
+                        <a class="block rounded-md px-2 py-1 text-sm {{ $childActive ? 'font-semibold text-slate-900' : 'text-slate-600 hover:text-slate-900' }}" href="{{ \App\Support\Protection\Navigation::url($child) }}">{{ $child['label'] }}</a>
+                    @endforeach
+                </div>
+            @endif
         @endforeach
     </div>
 </details>

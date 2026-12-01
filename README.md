@@ -17,7 +17,7 @@ Centralized Windows Device Management System (agent-based).
 
 ## Workspace Layout
 - `backend/`: Laravel 11 API-first backend with RBAC, audit logging, enrollment, check-in, jobs, policies, and packages.
-- `agent/`: .NET 8 Windows Service agent scaffold with job handlers and replay protection.
+- `agent/`: .NET 8 Windows Service agent with check-in, job handlers (policy, package, protection) and replay protection.
 - `docs/`: Architecture docs, implementation plans, and operational runbooks.
 
 ## System Architecture
@@ -43,7 +43,8 @@ Centralized Windows Device Management System (agent-based).
 | - Packages                        |
 | - Jobs                            |
 | - Audit Logs                      |
-| - AI / Behavior Center            |
+| - Endpoint Intelligence           |
+| - Assets, Protection (experimental)|
 | - Settings                        |
 +-----------------------------------+
                    |
@@ -52,16 +53,16 @@ Centralized Windows Device Management System (agent-based).
 |                                Laravel Backend API                                |
 |-----------------------------------------------------------------------------------|
 | Auth & RBAC | Device API | Policy Engine | Job Dispatcher | Package Service       |
-| Compliance Engine | Audit Service | Signing Service | Behavior API | Reporting    |
+| Compliance Engine | Audit Service | Signing Service | Rule-based Scoring | Reporting |
 +-----------------------------------------------------------------------------------+
           |                    |                     |                     |
           |                    |                     |                     |
           v                    v                     v                     v
 +----------------+   +-------------------+   +------------------+   +----------------+
-| MySQL Database |   | File / Package    |   | Signing Keys     |   | AI Runtime      |
-|                |   | Storage           |   | and Rotation     |   | Behavior Models |
-| - devices      |   | - agent releases  |   | - active key     |   | - train/retrain |
-| - jobs         |   | - installers      |   | - previous keys  |   | - inference     |
+| MySQL Database |   | File / Package    |   | Signing Keys     |   | Scoring (rules) |
+|                |   | Storage           |   | and Rotation     |   | Fixed weights   |
+| - devices      |   | - agent releases  |   | - active key     |   | - no model train|
+| - jobs         |   | - installers      |   | - previous keys  |   | - optional LLM  |
 | - policies     |   | - packages        |   | - key history    |   | - recommendations |
 | - assignments  |   | - metadata        |   |                  |   |                 |
 | - compliance   |   +-------------------+   +------------------+   +----------------+
@@ -189,6 +190,8 @@ Main entry points:
 - `Application Management` -> `Software Packages`
 - `Policy Center` -> `Policies`, `Policy Catalog`, `Policy Categories`
 - `Deployment Center` -> `Agent Delivery`
+- `Endpoint Intelligence` -> health and risk scores (rule-based, fixed weights), incidents, remediation, approvals, autonomy, assistant. The assistant and advisor run in rule-based mode unless an OpenAI key or HTTP advisor endpoint is configured; no models are trained.
+- `Assets` (software and hardware inventory) and `Protection` (DMS Freeze, experimental: see [freeze/docs/KNOWN_LIMITATIONS.md](freeze/docs/KNOWN_LIMITATIONS.md))
 - `Settings`, `Access Control`, `Docs`, `Audit Logs`
 
 Enrollment flow:

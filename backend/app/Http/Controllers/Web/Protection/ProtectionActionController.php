@@ -213,8 +213,11 @@ class ProtectionActionController extends ProtectionWebController
         $paginator = $this->linkable($commands->paginate(['batch_id' => $batchId], 50, $this->pageNumber($request)), $request);
         $approval = $first->approval_request_id !== null ? ApprovalRequest::query()->find($first->approval_request_id) : null;
 
+        $access = $this->access($request);
+
         return view('admin.protection.batch', [
-            'can' => $this->access($request)->flags(),
+            'can' => $access->flags(),
+            'ops' => UiOperations::picker($access),
             'batchId' => $batchId,
             'action' => $first->action,
             'reason' => $first->reason,

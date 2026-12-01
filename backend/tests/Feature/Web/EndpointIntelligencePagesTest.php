@@ -76,8 +76,7 @@ class EndpointIntelligencePagesTest extends TestCase
 
         $this->actingAs($user)
             ->get('/admin/intelligence/tuning')
-            ->assertOk()
-            ->assertSee('Tuning');
+            ->assertRedirect('/admin/intelligence/autonomy');
     }
 
     public function test_endpoint_intelligence_detail_pages_render_with_seeded_records(): void

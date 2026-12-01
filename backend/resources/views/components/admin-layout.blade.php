@@ -205,7 +205,7 @@
         return $securitySettings->has($key) ? $securitySettings->get($key) : $default;
     };
 
-    $securitySignatureBypassEnabled = (bool) $securityGet('security.signature_bypass_enabled', filter_var((string) env('DMS_SIGNATURE_BYPASS', 'false'), FILTER_VALIDATE_BOOL));
+    $securitySignatureBypassEnabled = false;
     $securityDefaultRequireMfa = !app()->environment(['local', 'testing']);
     $securityAuthRequireMfa = (bool) $securityGet('auth.require_mfa', $securityDefaultRequireMfa);
     $securityAuthMaxAttempts = max(1, (int) $securityGet('auth.max_login_attempts', 5));
@@ -616,12 +616,6 @@
                                         <span>Simulation</span>
                                     </a>
                                 @endif
-                                @if($navCanReadHealth)
-                                    <a class="nav-link flex items-center gap-2 rounded-lg px-3 py-1.5 {{ request()->routeIs('admin.intelligence.tuning*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.intelligence.tuning') }}">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true"><path d="M4 6h7"/><path d="M13 6h7"/><path d="M4 18h11"/><path d="M17 18h3"/><path d="M9 3v6"/><path d="M15 15v6"/><circle cx="12" cy="6" r="1.8"/><circle cx="16" cy="18" r="1.8"/></svg>
-                                        <span>Tuning</span>
-                                    </a>
-                                @endif
                             </div>
                         </details>
             @endif
@@ -1014,12 +1008,6 @@
                                     <a class="nav-link flex items-center gap-2 rounded-lg px-3 py-2 {{ request()->routeIs('admin.intelligence.autonomous.simulate*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.intelligence.autonomous.simulate') }}">
                                         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true"><path d="M8 8a4 4 0 1 1 5.7 3.6L12 13l1.7 1.4A4 4 0 1 1 8 16"/><path d="M8 8h8"/><path d="M8 16h8"/></svg>
                                         <span>Simulation</span>
-                                    </a>
-                                @endif
-                                @if($navCanReadHealth)
-                                    <a class="nav-link flex items-center gap-2 rounded-lg px-3 py-2 {{ request()->routeIs('admin.intelligence.tuning*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.intelligence.tuning') }}">
-                                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="h-4 w-4" aria-hidden="true"><path d="M4 6h7"/><path d="M13 6h7"/><path d="M4 18h11"/><path d="M17 18h3"/><path d="M9 3v6"/><path d="M15 15v6"/><circle cx="12" cy="6" r="1.8"/><circle cx="16" cy="18" r="1.8"/></svg>
-                                        <span>Tuning</span>
                                     </a>
                                 @endif
                             </div>

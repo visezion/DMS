@@ -8,7 +8,7 @@ namespace Dms.Agent.Core.Runtime;
 
 public sealed class AgentTamperProtection
 {
-    private const string DefaultServiceName = "DMSAgent";
+    private const string DefaultServiceName = AgentServiceNames.Canonical;
     private static readonly string ProgramData = Environment.GetEnvironmentVariable("ProgramData")
         ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)
         ?? @"C:\ProgramData";
@@ -44,6 +44,7 @@ public sealed class AgentTamperProtection
         Directory.CreateDirectory(_backupRoot);
 
         var aclResult = await HardenSensitiveAclAsync(cancellationToken);
+        var serviceResult = await HardenServiceAsync(cancellationToken);
         var watchdogResult = await EnsureWatchdogTaskAsync(cancellationToken);
         var integrityResult = await ValidateAndRepairCriticalFilesAsync(cancellationToken);
 
@@ -52,6 +53,7 @@ public sealed class AgentTamperProtection
             ["enabled"] = true,
             ["status"] = "applied",
             ["acl"] = aclResult,
+            ["service_acl"] = serviceResult,
             ["watchdog"] = watchdogResult,
             ["integrity"] = integrityResult,
         };
@@ -65,6 +67,11 @@ public sealed class AgentTamperProtection
             Path.Combine(_dmsRoot, "device-id.txt"),
             Path.Combine(_dmsRoot, "device-hmac-secret.txt"),
             Path.Combine(_dmsRoot, "api-base-url.txt"),
+            Path.Combine(_dmsRoot, "behavior-ingest-token.txt"),
+            Path.Combine(_dmsRoot, "device-request-signing.sk.b64"),
+            Path.Combine(_dmsRoot, "last-error.txt"),
+            Path.Combine(_dmsRoot, "Diagnostics", "last-error.txt"),
+            Path.Combine(_dmsRoot, "Updates"),
             _securityRoot,
         };
 
@@ -80,7 +87,10 @@ public sealed class AgentTamperProtection
                 continue;
             }
 
-            string args = $"\"{target}\" /inheritance:r /grant:r SYSTEM:(F) Administrators:(F)";
+            // A folder passes its rights on to the files created in it; a file gets the plain rights.
+            string args = Directory.Exists(target)
+                ? $"\"{target}\" /inheritance:r /grant:r SYSTEM:(OI)(CI)(F) Administrators:(OI)(CI)(F)"
+                : $"\"{target}\" /inheritance:r /grant:r SYSTEM:(F) Administrators:(F)";
             var result = await ProcessRunner.RunAsync("icacls.exe", args, cancellationToken);
             bool success = result.ExitCode == 0;
             if (!success)
@@ -105,17 +115,36 @@ public sealed class AgentTamperProtection
         };
     }
 
+    /// <summary>
+    /// Restricts the service itself: SYSTEM and Administrators keep full control, everybody else may only query it (see
+    /// <see cref="ServiceSecurity"/>; a local administrator can still stop the service, which is detected and reported, not prevented).
+    /// </summary>
+    private async Task<Dictionary<string, object?>> HardenServiceAsync(CancellationToken cancellationToken)
+    {
+        string serviceName = Environment.GetEnvironmentVariable("DMS_SERVICE_NAME") ?? DefaultServiceName;
+        try
+        {
+            return await ServiceSecurity.ApplyAsync(ProcessRunner.RunAsync, serviceName, cancellationToken);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return new Dictionary<string, object?> { ["service"] = serviceName, ["success"] = false, ["error"] = ex.Message };
+        }
+    }
+
     private async Task<Dictionary<string, object?>> EnsureWatchdogTaskAsync(CancellationToken cancellationToken)
     {
         string serviceName = Environment.GetEnvironmentVariable("DMS_SERVICE_NAME") ?? DefaultServiceName;
-        string escapedService = serviceName.Replace("'", "''");
+        // The watchdog starts whichever of the canonical name and the legacy name exists (installations from before the rename).
+        string names = string.Join(",", new[] { serviceName }.Concat(AgentServiceNames.All).Distinct(StringComparer.OrdinalIgnoreCase).Select(n => "'" + n.Replace("'", "''") + "'"));
         string scriptBody = string.Join(Environment.NewLine, new[]
         {
             "$ErrorActionPreference = 'SilentlyContinue'",
-            $"$svc = Get-Service -Name '{escapedService}' -ErrorAction SilentlyContinue",
-            "if ($null -eq $svc) { exit 0 }",
-            "if ($svc.Status -ne 'Running') {",
-            $"  Start-Service -Name '{escapedService}' -ErrorAction SilentlyContinue",
+            $"foreach ($name in @({names})) {{",
+            "  $svc = Get-Service -Name $name -ErrorAction SilentlyContinue",
+            "  if ($null -eq $svc) { continue }",
+            "  if ($svc.Status -ne 'Running') { Start-Service -Name $name -ErrorAction SilentlyContinue }",
+            "  break",
             "}",
         });
         await File.WriteAllTextAsync(_watchdogScriptPath, scriptBody, cancellationToken);

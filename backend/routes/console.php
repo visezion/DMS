@@ -88,3 +88,7 @@ Schedule::command('dms:protection:dispatch-maintenance')
     ->runInBackground();
 
 Schedule::command('dms:protection:prune-events')->dailyAt('03:15');
+
+// Agent hardening: tamper-detection counterpart of the service ACL (missed check-ins) and event retention.
+Schedule::command('dms:agent-security:maintain --skip-prune')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('dms:agent-security:maintain --skip-missed')->dailyAt('03:40');

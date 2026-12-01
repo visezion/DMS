@@ -85,6 +85,7 @@ public sealed partial class FreezeEngine
                 long count = (working.LastBoot?.BootCount ?? 0) + 1;
                 working.LastBoot = new BootRecord { BootTime = boot.BootTime, UptimeSeconds = boot.Uptime.TotalSeconds, SeenAt = _clock.UtcNow, BootCount = count };
                 working.PendingRestart = null;
+                working.BlockedRestart = null; // the machine restarted: whatever was waiting for it is over
                 Emit("boot_detected", EventSeverity.Info, new Dictionary<string, object?> { ["boot_count"] = count });
             }
             else if (working.LastBoot is { } last)
@@ -254,6 +255,7 @@ public sealed partial class FreezeEngine
                         Message = $"DMS Freeze: this computer will restart ({reason}).",
                         Reason = $"{provider.Id}: {reason}",
                         Immediate = true,
+                        Exempt = provider is IProviderRestartExemption exemption && exemption.IsRestartGuardExempt(reason),
                     };
                     Emit("provider_restart_requested", EventSeverity.Warning, new Dictionary<string, object?> { ["provider"] = provider.Id, ["reason"] = reason });
                     recorded = true;

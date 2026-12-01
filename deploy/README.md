@@ -12,7 +12,7 @@ This folder provides a practical production deployment flow for the Laravel back
 - `nginx/dms.conf`: Nginx site template.
 - `supervisor/dms-queue.conf`: queue worker process template.
 - `supervisor/dms-scheduler.conf`: scheduler worker process template.
-- `docker/docker-compose.prod.yml`: Docker production stack (nginx, app, queue, scheduler, agent-backend, mysql, redis).
+- `docker/docker-compose.prod.yml`: Docker production stack (nginx, app, queue, scheduler, agent-backend, postgres, valkey).
 - `docker/docker.env.example`: Docker compose env template.
 - `docker/laravel.env.example`: Laravel env template for Docker mode.
 
@@ -56,6 +56,35 @@ RELEASES_TO_KEEP=5 \
 ENABLE_ASSET_BUILD=0 \
 bash deploy/scripts/deploy.sh
 ```
+
+## Install with Docker
+
+The stack is self-contained: PHP dependencies, built frontend assets and the agent/engine sources are baked into the
+images, PostgreSQL 16 and Valkey 8 run on an internal network, and **only nginx publishes a port** (`APP_PORT`).
+
+```bash
+cd deploy/docker
+mkdir -p /opt/dms/shared/storage
+cp docker.env.example docker.env                 # set POSTGRES_PASSWORD, APP_PORT, APP_SHARED_DIR
+cp laravel.env.example /opt/dms/shared/.env      # set APP_KEY, APP_URL, DB_PASSWORD (= POSTGRES_PASSWORD)
+docker compose --env-file docker.env -f docker-compose.prod.yml up -d --build
+docker compose --env-file docker.env -f docker-compose.prod.yml exec app php artisan key:generate --force   # first install only
+docker compose --env-file docker.env -f docker-compose.prod.yml exec app php artisan migrate --force
+docker compose --env-file docker.env -f docker-compose.prod.yml ps        # all services should report "healthy"
+```
+
+`deploy/scripts/docker-deploy.sh` performs the same steps (plus permission repair and cache warm-up) for updates.
+
+Local development: add the override to re-enable source bind mounts and publish Postgres/Valkey on `127.0.0.1` only:
+
+```bash
+docker compose --env-file docker.env -f docker-compose.prod.yml -f compose.dev.yml up -d --build
+```
+
+Upgrading an existing MySQL-based Docker install: the production compose now uses PostgreSQL. Dump your data first
+(`php artisan` export or `mysqldump`), set `DB_CONNECTION=pgsql`, `DB_HOST=postgres`, `DB_PORT=5432` in the shared `.env`,
+add `POSTGRES_*` values to `docker.env`, and re-import. Data is not migrated automatically. See
+`docs/strategy/STABILISATION.md`.
 
 ## Docker Deploy (One Command, GitHub-Connected)
 
@@ -175,7 +204,7 @@ Service startup behavior:
 
 - Docker service is enabled and started.
 - Apache service is enabled and started when `WITH_APACHE=1`.
-- App containers are started: `nginx`, `app`, `queue`, `scheduler`, `agent-backend`, `mysql`, `redis`.
+- App containers are started: `nginx`, `app`, `queue`, `scheduler`, `agent-backend`, `postgres`, `valkey`.
 - Post-start automation runs: `migrate --force`, `db:seed --force` (default), cache warmup.
 
 ## Docker Troubleshooting

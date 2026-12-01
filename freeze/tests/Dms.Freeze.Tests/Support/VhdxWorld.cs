@@ -178,6 +178,12 @@ public sealed class VhdxWorld : IVhdxHost, IDifferencingDiskService
     public void Boot()
     {
         string? id = Bcd.BootSequence.FirstOrDefault() ?? Bcd.DefaultId;
+        // The boot manager with timeout 0: a default that is not in the display order is NOT booted, the first entry of the order is (the lab's boot loop).
+        if (Bcd.BootSequence.Count == 0 && Bcd.DisplayOrder.Count > 0 && !Bcd.DisplayOrder.Any(i => BcdIds.Equal(i, id)))
+        {
+            id = Bcd.DisplayOrder[0];
+        }
+
         BootEntry entry = Bcd.ReadAsync(CancellationToken.None).GetAwaiter().GetResult().Find(id!)
             ?? throw new UnbootableException("the default entry does not exist");
         VhdReference? vhd = entry.OsDeviceVhd;

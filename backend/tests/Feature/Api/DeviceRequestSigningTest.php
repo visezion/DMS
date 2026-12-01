@@ -93,18 +93,17 @@ class DeviceRequestSigningTest extends TestCase
         $this->assertTrue($identity->fresh()->valid_to->isPast());
     }
 
-    public function test_an_expired_key_is_named_in_the_legacy_warning_in_the_default_mode(): void
+    public function test_an_expired_key_is_never_downgraded_to_unsigned_access_in_compat_mode(): void
     {
-        Log::spy();
+        // compat (the test default) only tolerates devices that never had a key; an expired key still has to sign.
         $device = $this->makeDevice();
         [, $secretKey] = $this->registerSigningKey($device, now()->subDay());
 
-        $this->signedHeartbeat($device, $secretKey)->assertOk();
-
-        Log::shouldHaveReceived('warning')
-            ->withArgs(fn (string $message, array $context = []): bool => $message === 'Legacy unsigned device request accepted.'
-                && ($context['reason'] ?? null) === 'signing_key_expired')
-            ->once();
+        $this->signedHeartbeat($device, $secretKey)
+            ->assertStatus(401)
+            ->assertJsonPath('reason', 'signing_key_expired');
+        $this->postJson('/api/v1/device/heartbeat', ['device_id' => $device->id, 'agent_version' => '2.0.0'])
+            ->assertStatus(401);
     }
 
     public function test_the_renew_command_gives_an_expired_key_another_year_and_audits_it(): void

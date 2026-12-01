@@ -162,6 +162,14 @@
                 @endif
             </div>
 
+            @if(session('mfa_recovery_codes'))
+                <div class="rounded-xl border border-amber-300 bg-amber-50 p-3">
+                    <p class="text-xs font-medium text-amber-900">Recovery codes (shown once). Each works one time if you lose your authenticator.</p>
+                    <pre class="mt-2 text-xs font-mono text-slate-800">{{ implode("
+", session('mfa_recovery_codes')) }}</pre>
+                </div>
+            @endif
+
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p class="text-xs font-medium text-slate-700">2. Enable / Disable</p>
                 <form method="POST" action="{{ route('admin.profile.mfa.enable') }}" class="mt-2 space-y-2">

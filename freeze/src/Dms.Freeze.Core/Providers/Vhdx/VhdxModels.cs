@@ -94,6 +94,34 @@ public sealed class VhdxOptions
     public const int ExpandOnMountRequired = 4;
 }
 
+/// <summary>
+/// The boot-loop guard's memory, <c>\DMSNative\persist\refreeze-loop.json</c> (survives restarts): how often the transition session asked for the "start the new frozen session" restart for one
+/// control state and still found itself in the transition session.
+/// </summary>
+public sealed class RefreezeLoopRecord
+{
+    public const string FileName = "refreeze-loop.json";
+
+    /// <summary>The control state the count belongs to (current version and frozen child): a new refreeze starts again from zero.</summary>
+    [JsonPropertyName("key")] public string Key { get; set; } = string.Empty;
+
+    /// <summary>Restarts requested so far (one per boot of the transition session).</summary>
+    [JsonPropertyName("count")] public int Count { get; set; }
+
+    /// <summary>The boot time of the last boot that was counted.</summary>
+    [JsonPropertyName("last_boot")] public string? LastBoot { get; set; }
+
+    /// <summary>The guard stopped the restarts and repaired the boot configuration.</summary>
+    [JsonPropertyName("tripped")] public bool Tripped { get; set; }
+
+    [JsonPropertyName("repaired")] public bool Repaired { get; set; }
+
+    /// <summary>The boot in which the repair was made (the one restart after the repair is allowed in this boot only).</summary>
+    [JsonPropertyName("repair_boot")] public string? RepairBoot { get; set; }
+
+    [JsonPropertyName("tripped_at")] public DateTimeOffset? TrippedAt { get; set; }
+}
+
 /// <summary>The files of the layout on the host volume, built from the host root.</summary>
 public sealed class VhdxPaths
 {

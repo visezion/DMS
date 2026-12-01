@@ -258,7 +258,9 @@ class NativePhase6Test extends TestCase
 
         $this->get(route('admin.protection.devices.show', $device->id))->assertOk()
             ->assertSee('data-restart-not-scheduled', false)
-            ->assertSee('Restart not scheduled: restart-loop guard');
+            ->assertSee('Waiting for restart')
+            ->assertSee('restart loop guard')
+            ->assertSee('data-status-waiting="restart_loop_guard"', false);
     }
 
     // ---- releases --------------------------------------------------------------------------------

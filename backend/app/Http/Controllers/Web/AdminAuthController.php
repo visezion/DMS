@@ -8,7 +8,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\TotpService;
+use App\Services\MfaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -240,10 +240,10 @@ class AdminAuthController extends Controller
         ]);
     }
 
-    public function verifyMfa(Request $request, TotpService $totpService): RedirectResponse
+    public function verifyMfa(Request $request, MfaService $mfa): RedirectResponse
     {
         $data = $request->validate([
-            'code' => ['required', 'string', 'min:6', 'max:8'],
+            'code' => ['required', 'string', 'min:6', 'max:16'],
         ]);
 
         $userId = (int) $request->session()->get('admin_mfa_user_id', 0);
@@ -264,13 +264,7 @@ class AdminAuthController extends Controller
             return back()->withErrors(['code' => $this->lockoutErrorMessage($email, $ip)]);
         }
 
-        try {
-            $secret = Crypt::decryptString($user->mfa_secret);
-        } catch (\Throwable) {
-            return back()->withErrors(['code' => 'Stored MFA secret is invalid. Reconfigure MFA in profile settings.']);
-        }
-
-        if (! $totpService->verifyCode($secret, (string) $data['code'])) {
+        if (! $mfa->verify($user, (string) $data['code'])) {
             $this->registerFailedAttempt($email, $ip, $policy);
             if ($this->isLockedOut($email, $ip)) {
                 return back()->withErrors(['code' => $this->lockoutErrorMessage($email, $ip)]);
@@ -623,6 +617,6 @@ class AdminAuthController extends Controller
             return false;
         }
 
-        return filter_var((string) env('DMS_SELF_SIGNUP_ENABLED', 'true'), FILTER_VALIDATE_BOOL);
+        return filter_var((string) env('DMS_SELF_SIGNUP_ENABLED', 'false'), FILTER_VALIDATE_BOOL);
     }
 }

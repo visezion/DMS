@@ -370,6 +370,8 @@ session writes to the overlay is discarded at the next restart.
   pending and happens once nobody is signed in, for up to 24 hours. The reboot-loop guard (at most 4
   engine-requested restarts in 60 minutes) can block it (event `restart_blocked_by_guard`); without a restart
   the restored mode takes effect at the next restart. `{ "when": "none" }` turns the restart off.
+- *Amended (engine 0.5.3):* the guard counts only restarts the engine itself scheduled (not user/OS restarts, not `power_action`, not forced ones) and does not apply to the vhdx refreeze completion restart.
+  A restart that is blocked or waiting for users is reported: `providers[<active>].details.pending_restart { reason, blocked_by, since }` and the warning `restart_pending`.
 - The job result is posted **once**, at the end, with a per-phase/per-task log. Intermediate progress is
   visible through `protection.maintenance` in check-in reports.
 

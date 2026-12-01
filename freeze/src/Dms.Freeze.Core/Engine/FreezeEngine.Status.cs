@@ -53,6 +53,13 @@ public sealed partial class FreezeEngine
             extra.Add(new ReportError { Code = problem.Code, Message = problem.Message, Severity = problem.Critical ? EventSeverity.Critical : EventSeverity.Warning });
         }
 
+        // A restart the engine wants and has not made (blocked by the loop guard, or waiting for the users to sign out) is said out loud, never dropped silently.
+        object? pendingRestart = PendingRestartReport(state, out string? pendingText);
+        if (pendingText is not null)
+        {
+            extra.Add(new ReportError { Code = ErrorCodes.RestartPending, Message = pendingText, Severity = EventSeverity.Warning });
+        }
+
         // C-2/C-5: when the filter is active in this session, the engine's directories must be excluded in THIS session.
         if (selection.Active is not null && !_stateCorrupt)
         {
@@ -90,6 +97,11 @@ public sealed partial class FreezeEngine
             ExtraErrors = extra,
         });
 
+        if (pendingRestart is not null && selection.Active is not null && built.Providers.FirstOrDefault(p => p.Id == selection.Active.Id) is { } activeProvider)
+        {
+            activeProvider.Details["pending_restart"] = pendingRestart;
+        }
+
         if (_stateSpaceUnavailable)
         {
             // Not "the state file is corrupt": the state is fine, it is just not reachable. Say so, once, as the critical error the contract defines.
@@ -103,6 +115,31 @@ public sealed partial class FreezeEngine
         }
 
         return built;
+    }
+
+    /// <summary>
+    /// <c>details.pending_restart</c> of the active provider: <c>{ reason, blocked_by, since }</c> for a restart the engine wants and has not made (a deferred intent, or one the loop guard blocked),
+    /// with the plain text of the <c>restart_pending</c> warning. <c>null</c> when no restart is waiting.
+    /// </summary>
+    private static object? PendingRestartReport(EngineState state, out string? text)
+    {
+        text = null;
+        string? reason = state.PendingRestart?.Reason ?? state.BlockedRestart?.Reason;
+        if (reason is null)
+        {
+            return null;
+        }
+
+        string blockedBy = state.PendingRestart?.BlockedBy ?? state.BlockedRestart?.BlockedBy ?? "pending";
+        DateTimeOffset since = state.BlockedRestart?.Since ?? state.PendingRestart!.RequestedAt;
+        string why = blockedBy switch
+        {
+            "restart_loop_guard" => " The automatic restart was held back by the restart-loop guard; restart the PC now (or ask the dashboard to).",
+            "users_signed_in" => " It happens when nobody is signed in; restart the PC now (or ask the dashboard to) to do it sooner.",
+            _ => " It is about to happen; restart the PC now to do it sooner.",
+        };
+        text = $"The PC must restart to finish {reason}.{why}";
+        return new Dictionary<string, object?> { ["reason"] = reason, ["blocked_by"] = blockedBy, ["since"] = FreezeJson.FormatTimestamp(since) };
     }
 
     /// <summary>The preflight checklist plus events and a log tail (<c>protection_diagnostics</c>).</summary>

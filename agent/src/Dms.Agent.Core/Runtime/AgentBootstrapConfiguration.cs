@@ -4,7 +4,9 @@ namespace Dms.Agent.Core.Runtime;
 
 public sealed class AgentBootstrapConfiguration
 {
-    private const string DefaultApiBaseUrl = "http://localhost/api/v1/";
+    // There is no default server address any more: an agent without a configured address does not talk (it used to fall back to plain
+    // HTTP on localhost). The placeholder keeps the URL non-null and is recognised by its "fallback" source.
+    private const string DefaultApiBaseUrl = "https://dms-not-configured.invalid/api/v1/";
     private const int FallbackCheckinIntervalSeconds = 60;
     private const int MinCheckinIntervalSeconds = 1;
     private const int MaxCheckinIntervalSeconds = 300;
@@ -54,6 +56,15 @@ public sealed class AgentBootstrapConfiguration
     public int CheckinIntervalSeconds { get; }
     public string CheckinIntervalSource { get; }
 
+    /// <summary>The SYSTEM-only folder for secrets, trust material and security state (<c>%ProgramData%\DMS\Security</c>).</summary>
+    public string SecurityDirectory => Path.Combine(DmsDirectory, "Security");
+
+    /// <summary>The explicit lab override that allows plain HTTP to a remote host (<c>DMS_ALLOW_INSECURE_HTTP=true</c> or <c>Dms:AllowInsecureHttp</c>).</summary>
+    public bool AllowInsecureHttp { get; private set; }
+
+    /// <summary>The parsed <c>appsettings.json</c> next to the program (trust provisioning reads from it).</summary>
+    internal JsonElement? AppSettings { get; private set; }
+
     public static AgentBootstrapConfiguration Load(string? programDataRoot = null, string? baseDirectory = null)
     {
         string resolvedProgramData = programDataRoot
@@ -76,6 +87,10 @@ public sealed class AgentBootstrapConfiguration
         (string? enrollmentToken, string enrollmentTokenSource) = ResolveEnrollmentToken(enrollmentTokenPath, appSettings);
         (int checkinIntervalSeconds, string checkinIntervalSource) = ResolveCheckinIntervalSeconds(checkinIntervalPath, appSettings);
 
+        bool? appInsecure = TryWalkJson(appSettings, out JsonElement insecureNode, "Dms", "AllowInsecureHttp")
+            ? insecureNode.ValueKind switch { JsonValueKind.True => true, JsonValueKind.False => false, _ => null }
+            : null;
+
         return new AgentBootstrapConfiguration(
             resolvedProgramData,
             resolvedBaseDirectory,
@@ -84,7 +99,11 @@ public sealed class AgentBootstrapConfiguration
             enrollmentToken,
             enrollmentTokenSource,
             checkinIntervalSeconds,
-            checkinIntervalSource);
+            checkinIntervalSource)
+        {
+            AppSettings = appSettings,
+            AllowInsecureHttp = Dms.Agent.Core.Transport.TransportPolicy.ReadLabOverride(Environment.GetEnvironmentVariable, appInsecure),
+        };
     }
 
     public void PersistCheckinInterval(int? seconds)
@@ -110,6 +129,7 @@ public sealed class AgentBootstrapConfiguration
             ["checkin_interval_seconds"] = CheckinIntervalSeconds,
             ["checkin_interval_source"] = CheckinIntervalSource,
             ["device_id_path"] = DeviceIdPath,
+            ["allow_insecure_http_override"] = AllowInsecureHttp,
         };
 
         WriteAtomically(BootstrapStatePath, JsonSerializer.Serialize(payload));

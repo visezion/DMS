@@ -31,7 +31,20 @@ class User extends Authenticatable
         'password',
         'remember_token',
         'mfa_secret',
+        'mfa_recovery_codes',
+        'mfa_last_step',
     ];
+
+    protected static function booted(): void
+    {
+        // A password change (or reset) invalidates every API token of the account.
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('password')) {
+                $user->forceFill(['password_changed_at' => now()])->saveQuietly();
+                $user->tokens()->delete();
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -39,6 +52,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'is_active' => 'boolean',
+            'password_changed_at' => 'datetime',
             'mfa_enabled' => 'boolean',
         ];
     }
@@ -57,6 +71,18 @@ class User extends Authenticatable
     {
         if (! $this->is_active) {
             return false;
+        }
+
+        // Platform-level permissions never come from the tenant-scoped `super-admin` slug: the user must be a
+        // platform user (no tenant) and hold the permission explicitly through a role.
+        if (str_starts_with($permissionSlug, 'platform.')) {
+            if (! empty($this->tenant_id)) {
+                return false;
+            }
+
+            return $this->roles()
+                ->whereHas('permissions', fn ($q) => $q->where('slug', $permissionSlug))
+                ->exists();
         }
 
         if ($this->roles()->where('slug', 'super-admin')->exists()) {

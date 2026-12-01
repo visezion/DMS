@@ -559,7 +559,7 @@ class EndpointIntelligenceTest extends TestCase
             ],
         ];
 
-        $this->postJson('/api/v1/device/checkin', [
+        $checkinResponse = $this->postJson('/api/v1/device/checkin', [
             'device_id' => $device->id,
             'agent_version' => '1.9.0',
             'agent_build' => 'test-build',
@@ -579,7 +579,9 @@ class EndpointIntelligenceTest extends TestCase
             ],
         ])->assertOk();
 
-        $token = app(DeviceIngestionAuthService::class)->ensureBehaviorIngestToken($device);
+        // The token is shown once (only its hash is stored afterwards): it comes back in the check-in bootstrap block.
+        $token = (string) $checkinResponse->json('bootstrap.behavior_ingest_token');
+        $this->assertNotSame('', $token);
 
         $this->withHeader('X-DMS-Behavior-Token', $token)->postJson('/api/v1/device/behavior-log', [
             'device_id' => $device->id,

@@ -126,7 +126,7 @@ class ProtectionJobLifecycleTest extends TestCase
         $this->assertSame('succeeded', $command->status);
         $this->assertSame(['requested' => 'now', 'scheduled' => false, 'deferred_reason' => 'restart_loop_guard'], $command->result_summary['restart']);
         $this->assertCount(1, $command->result_summary['warnings']);
-        $this->assertStringContainsString('Restart not scheduled: restart-loop guard', \App\Support\Protection\ProtectionFormat::restartNotice($command->result_summary));
+        $this->assertStringContainsString('Waiting for restart: The PC did not restart because it already restarted several times in the last hour (restart loop guard).', \App\Support\Protection\ProtectionFormat::restartNotice($command->result_summary));
         $this->assertNull(\App\Support\Protection\ProtectionFormat::restartNotice(['restart' => ['requested' => 'now', 'scheduled' => true]]));
     }
 

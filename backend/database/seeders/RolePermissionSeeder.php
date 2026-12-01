@@ -2,108 +2,41 @@
 
 namespace Database\Seeders;
 
-use App\Models\Permission;
-use App\Models\Role;
-use App\Models\Tenant;
-use App\Models\User;
-use App\Services\CommandEnvelopeSigner;
+use App\Services\Setup\InitialSetupService;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
+use InvalidArgumentException;
 
+/**
+ * Seeds permissions, the platform super-admin role and the default tenant. It never invents credentials:
+ * the first administrator is created only when DMS_SEED_ADMIN_EMAIL and DMS_SEED_ADMIN_PASSWORD are both set
+ * (and the password passes the policy). Otherwise run `php artisan dms:setup`.
+ * Under APP_ENV=testing a fixture admin is created so test suites keep their fixtures.
+ */
 class RolePermissionSeeder extends Seeder
 {
     public function run(): void
     {
-        app(CommandEnvelopeSigner::class)->ensureActiveKey();
-
-        $adminName = trim((string) env('DMS_SEED_ADMIN_NAME', 'DMS Admin'));
-        if ($adminName === '') {
-            $adminName = 'DMS Admin';
-        }
-
-        $adminEmail = strtolower(trim((string) env('DMS_SEED_ADMIN_EMAIL', 'admin@example.com')));
-        if ($adminEmail === '' || filter_var($adminEmail, FILTER_VALIDATE_EMAIL) === false) {
-            $adminEmail = 'admin@example.com';
-        }
-
-        $adminPassword = trim((string) env('DMS_SEED_ADMIN_PASSWORD', 'admin123'));
-        if ($adminPassword === '') {
-            $adminPassword = 'admin123';
-        }
+        $setup = app(InitialSetupService::class);
 
         $tenantName = trim((string) env('DMS_SEED_TENANT_NAME', 'Default Tenant'));
-        if ($tenantName === '') {
-            $tenantName = 'Default Tenant';
+        $tenantSlug = trim((string) env('DMS_SEED_TENANT_SLUG', 'default'));
+        $setup->ensureRbac($tenantName !== '' ? $tenantName : 'Default Tenant', $tenantSlug !== '' ? $tenantSlug : 'default');
+
+        $testing = app()->environment('testing');
+        $adminName = trim((string) env('DMS_SEED_ADMIN_NAME', 'DMS Admin'));
+        $adminEmail = trim((string) env('DMS_SEED_ADMIN_EMAIL', $testing ? 'admin@example.com' : ''));
+        $adminPassword = trim((string) env('DMS_SEED_ADMIN_PASSWORD', $testing ? 'admin123' : ''));
+
+        if ($adminEmail === '' || $adminPassword === '') {
+            $this->command?->warn('No administrator seeded (DMS_SEED_ADMIN_EMAIL / DMS_SEED_ADMIN_PASSWORD not set). Run: php artisan dms:setup');
+
+            return;
         }
 
-        $tenantSlugInput = trim((string) env('DMS_SEED_TENANT_SLUG', 'default'));
-        $tenantSlug = Str::slug($tenantSlugInput);
-        if ($tenantSlug === '') {
-            $tenantSlug = 'default';
+        try {
+            $setup->createAdmin($adminName, $adminEmail, $adminPassword, enforcePolicy: ! $testing);
+        } catch (InvalidArgumentException $exception) {
+            $this->command?->error('Administrator not seeded: '.$exception->getMessage().' Run: php artisan dms:setup');
         }
-
-        $permissionSlugs = [
-            'devices.read', 'devices.write',
-            'groups.read', 'groups.write',
-            'packages.read', 'packages.write',
-            'policies.read', 'policies.write',
-            'jobs.read', 'jobs.write',
-            'audit.read',
-            'access.read', 'access.write',
-            'health.read',
-            'risk.read', 'risk.write',
-            'incidents.read', 'incidents.review',
-            'assistant.use', 'assistant.convert',
-            'remediation.read', 'remediation.plan', 'remediation.execute', 'remediation.approve',
-            'autonomy.manage',
-            'autonomous.read', 'autonomous.manage', 'autonomous.approve', 'autonomous.execute',
-            'protection.view', 'protection.operate', 'protection.manage', 'protection.recovery', 'protection.releases',
-        ];
-
-        foreach ($permissionSlugs as $slug) {
-            Permission::query()->firstOrCreate([
-                'slug' => $slug,
-            ], [
-                'id' => (string) Str::uuid(),
-                'name' => $slug,
-            ]);
-        }
-
-        $tenant = Tenant::query()->firstOrCreate([
-            'slug' => $tenantSlug,
-        ], [
-            'id' => (string) Str::uuid(),
-            'name' => $tenantName,
-            'status' => 'active',
-            'settings' => [],
-        ]);
-        if ($tenant->status !== 'active') {
-            $tenant->forceFill(['status' => 'active'])->save();
-        }
-
-        $adminRole = Role::query()->firstOrCreate([
-            'slug' => 'super-admin',
-            'tenant_id' => null,
-        ], [
-            'id' => (string) Str::uuid(),
-            'name' => 'Super Admin',
-        ]);
-
-        $adminRole->permissions()->sync(Permission::query()->pluck('id'));
-
-        $admin = User::query()->firstOrCreate([
-            'email' => $adminEmail,
-        ], [
-            'tenant_id' => null,
-            'name' => $adminName,
-            'password' => Hash::make($adminPassword),
-            'is_active' => true,
-        ]);
-        if (! empty($admin->tenant_id)) {
-            $admin->forceFill(['tenant_id' => null])->save();
-        }
-
-        $admin->roles()->syncWithoutDetaching([$adminRole->id]);
     }
 }

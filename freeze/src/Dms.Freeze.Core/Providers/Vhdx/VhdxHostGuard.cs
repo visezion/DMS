@@ -81,6 +81,9 @@ public sealed class VhdxHostGuard
         }
     }
 
+    /// <summary>Queues an event for the engine (the other protective checks of the manager use the same channel).</summary>
+    public void Raise(string type, EventSeverity severity, Dictionary<string, object?> details) => Note(type, severity, details);
+
     private void Note(string type, EventSeverity severity, Dictionary<string, object?> details)
     {
         lock (_notes)

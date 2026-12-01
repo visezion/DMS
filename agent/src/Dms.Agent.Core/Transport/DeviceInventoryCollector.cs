@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net.NetworkInformation;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Win32;
 
@@ -47,7 +46,6 @@ internal static class DeviceInventoryCollector
             ["installed_software"] = GetInstalledSoftware(),
             ["running_processes"] = GetProcesses(),
             ["services"] = GetServices(),
-            ["geolocation"] = await GetGeoAsync(cancellationToken),
             ["windows_telemetry"] = await WindowsExtendedTelemetryCollector.CollectAsync(cancellationToken),
         };
 
@@ -389,21 +387,9 @@ $bios = Get-CimInstance Win32_BIOS
         return process.ExitCode == 0 ? output : null;
     }
 
-    private static async Task<Dictionary<string, object?>?> GetGeoAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
-            using var res = await http.GetAsync("http://ip-api.com/json/?fields=status,country,regionName,city,lat,lon,query,timezone", cancellationToken);
-            if (!res.IsSuccessStatusCode) return null;
-            var json = await res.Content.ReadFromJsonAsync<Dictionary<string, object?>>(cancellationToken: cancellationToken);
-            return json;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    // Geolocation: the call to a third-party IP-geolocation service that used to be here (about once a minute) was removed on purpose.
+    // It leaked the public IP of every device to a third party. If location is wanted later it must be an optional integration that an
+    // administrator configures (default off), never a built-in call to an outside service.
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Auto)]
     private sealed class MEMORYSTATUSEX

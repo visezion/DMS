@@ -10,12 +10,28 @@
     $tabUrl = fn (?string $status) => route('admin.protection.devices', array_filter(array_merge($query, ['status' => $status]), fn ($v) => $v !== null && $v !== ''));
     $boolOptions = ['' => 'any', '1' => 'yes', '0' => 'no'];
     $boolValue = fn (string $key) => array_key_exists($key, $filters) ? ($filters[$key] ? '1' : '0') : '';
+    $attentionList = \App\Support\Protection\PlainStatus::GROUPS[\App\Support\Protection\PlainStatus::GROUP_ATTENTION];
+    $attentionCount = array_sum(array_map(fn ($k) => $statusCounts[$k] ?? 0, $attentionList));
+    // Arriving from an Overview task button: preselect that action, so the page only asks "which PCs?".
+    $task = (string) request()->query('task', '');
+    $taskHints = [
+        'restart' => 'Tick the PCs to restart, then press Continue. You review the list before anything is sent.',
+        'maintenance_now' => 'Tick the PCs to put into maintenance, then press Continue. They restart to enter maintenance.',
+        'freeze_now' => 'Tick the PCs to refreeze, then press Continue. Each one restarts, and what was changed during maintenance is kept as the new clean state.',
+        'install' => 'Open the PC you want to protect (click its name). It shows "Check this PC" first, then the install button.',
+    ];
+    $preselect = array_key_exists($task, $taskHints) && $task !== 'install' && \App\Support\Protection\PlainStatus::available($ops ?? [], $task) ? $task : null;
     $moreActive = collect(['engine_version', 'overlay_status', 'requested_mode', 'engine_installed', 'restart_required', 'has_recovery_key', 'capable'])->contains(fn ($k) => array_key_exists($k, $filters));
 @endphp
-<x-protection.page title="Protected Devices" description="Every enrolled device with the status its engine reported. Select devices to freeze, thaw, restart, run maintenance, deploy the engine and more.">
+<x-protection.page title="Computers" description="Every enrolled PC and its status. Tick PCs, choose what to do, and Continue. You always review before anything is sent.">
+    @if (isset($taskHints[$task]))
+        <p class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-task-hint role="note">{{ $taskHints[$task] }}</p>
+    @endif
+
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <nav class="flex flex-wrap gap-2" aria-label="Filter by status">
             <a href="{{ $tabUrl(null) }}" class="pr-tab {{ $activeStatus === [] ? 'is-active' : '' }}">All <span class="text-slate-500">{{ number_format($totalAll) }}</span></a>
+            <a href="{{ $tabUrl(implode(',', $attentionList)) }}" class="pr-tab {{ $activeStatus === $attentionList ? 'is-active' : '' }}" data-attention-tab>Needs attention <span class="text-slate-500">{{ number_format($attentionCount) }}</span></a>
             @foreach (ProtectionStatus::DISPLAY_STATUSES as $statusKey)
                 <a href="{{ $tabUrl($statusKey) }}" class="pr-tab {{ $activeStatus === [$statusKey] ? 'is-active' : '' }}" data-status-tab="{{ $statusKey }}">{{ ProtectionFormat::statusLabel($statusKey) }} <span class="text-slate-500">{{ number_format($statusCounts[$statusKey] ?? 0) }}</span></a>
             @endforeach
@@ -40,9 +56,9 @@
                     </select>
                 </div>
                 <div>
-                    <label for="f-provider" class="pr-label">Provider</label>
+                    <label for="f-provider" class="pr-label">Protection type</label>
                     <select id="f-provider" name="provider" class="pr-field">
-                        <option value="">Any provider</option>
+                        <option value="">Any protection type</option>
                         @foreach (ProtectionDeviceQuery::PROVIDERS as $provider)
                             <option value="{{ $provider }}" @selected(($filters['provider'] ?? null) === $provider)>{{ $provider === 'none' ? 'none (no provider active)' : $provider }}</option>
                         @endforeach
@@ -120,7 +136,7 @@
             </x-protection.empty>
         @else
             <form method="POST" action="{{ route('admin.protection.actions.start') }}" id="bulk-devices" class="space-y-3">
-                @include('admin.protection.partials.action-bar', ['formId' => 'bulk-devices', 'bulkFilters' => $filters, 'bulkTotal' => $devices->total(), 'bulkLabel' => 'Apply to every device matching the current filters and status tab, not only the selected rows'])
+                @include('admin.protection.partials.action-bar', ['formId' => 'bulk-devices', 'bulkFilters' => $filters, 'bulkTotal' => $devices->total(), 'bulkLabel' => 'Apply to every device matching the current filters and status tab, not only the selected rows', 'preselect' => $preselect])
                 @include('admin.protection.partials.device-table', ['devices' => $devices, 'selectable' => ! empty($ops)])
             </form>
             <div class="mt-4">{{ $devices->links('admin.protection.partials.pagination') }}</div>

@@ -364,6 +364,8 @@
         </section>
     </div>
 
+    @include('admin.partials.agent-policy-panel', ['scopeType' => 'group', 'scopeId' => $group->id, 'scopeLabel' => $group->name])
+
     <script>
         (function () {
             document.querySelectorAll('.searchable-select-form').forEach(function (form) {

@@ -39,6 +39,9 @@ public sealed class VhdxRig
     /// <summary>Replaces the disk service the provider uses (failure injection).</summary>
     public IDifferencingDiskService? DiskOverride { get; set; }
 
+    /// <summary>Replaces the boot configuration store the provider uses (an older engine that does not touch the display order).</summary>
+    public IBootConfigurationStore? BcdOverride { get; set; }
+
     public VhdxProtectionProvider Provider { get; private set; } = null!;
 
     public string OriginalEntry { get; private set; } = string.Empty;
@@ -68,7 +71,7 @@ public sealed class VhdxRig
     /// <summary>A service start: new objects over the same machine.</summary>
     public void NewService()
     {
-        var manager = new VhdxSessionManager(World.CrashingBcd, DiskOverride ?? World, World, Info, Registry, Platform, Clock, Links(), Options, Security);
+        var manager = new VhdxSessionManager(BcdOverride ?? World.CrashingBcd, DiskOverride ?? World, World, Info, Registry, Platform, Clock, Links(), Options, Security);
         Provider = new VhdxProtectionProvider(manager, Platform, Info, Restart);
     }
 

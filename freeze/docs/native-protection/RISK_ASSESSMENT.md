@@ -46,3 +46,9 @@ Owners are roles, to be named by the product owner. Evidence references: `FEASIB
 Likelihood high on small disks with Windows Update in maintenance (lab, real); impact high (hang, possible baseline damage, no remote recovery without the boot-once path). Controls: reserve file, update pause, thaw
 admission at the warning level, discard at any level, critical events (see `VHDX_PROVIDER_DESIGN.md`, "Host-exhaustion guard"). Residual: medium. Verify on the lab VM: fill the host volume in a thaw session
 with the reserve on and off, confirm the release, the pause and the discard.
+
+## R-SKEW: version skew in the refreeze (engine 0.5.2)
+
+The transition session runs the engine of the previous baseline version. A boot configuration that only the newer engine can keep consistent loops the machine (lab: three restarts). Controls: step 1 leaves a
+configuration an older engine can finish ([transition, frozen]), default and display order are one operation, the tamper check covers "default not in the order", and the boot-loop guard stops the restarts, repairs and
+reports `refreeze_boot_loop`. Residual: medium; any future boot configuration change needs a skew review (`VHDX_PROVIDER_DESIGN.md` section 15) and a lab refreeze from the oldest supported engine.

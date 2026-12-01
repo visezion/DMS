@@ -1,0 +1,30 @@
+# Developer override. Usage (from deploy/docker):
+#   docker compose --env-file docker.env -f docker-compose.prod.yml -f compose.dev.yml up -d --build
+# Re-adds source bind mounts and publishes DB/cache ports on localhost only. NOT for production.
+x-dev-src: &dev-src
+  volumes:
+    - ${BACKEND_DIR}:/var/www/html
+    - ${AGENT_DIR:-../../agent}:/var/www/agent
+    - ${FREEZE_DIR:-../../freeze}:/var/www/freeze:ro
+    - ${APP_SHARED_DIR}/storage:/var/www/html/storage
+    - ${APP_SHARED_DIR}/.env:/var/www/html/.env:ro
+
+services:
+  app:
+    <<: *dev-src
+  queue:
+    <<: *dev-src
+  scheduler:
+    <<: *dev-src
+  agent-backend:
+    <<: *dev-src
+  nginx:
+    volumes:
+      - ${BACKEND_DIR}/public:/var/www/html/public:ro
+      - ${APP_SHARED_DIR}/storage/app/public:/var/www/html/storage/app/public:ro
+  postgres:
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+  valkey:
+    ports:
+      - "127.0.0.1:${VALKEY_PORT:-6379}:6379"

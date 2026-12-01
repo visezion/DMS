@@ -354,7 +354,7 @@ class ProtectionNoticesAndRefusalsTest extends TestCase
         // Once the engine stops reporting it, the device is protected again.
         $this->postCheckin($device, $this->protectionReport(['state_revision' => 44, 'errors' => []]))->assertOk();
         $this->assertSame('protected', DeviceProtectionState::query()->where('device_id', $device->id)->value('display_status'));
-        $this->assertSame(['state_not_durable', 'driver_filter_without_driver', 'layout_moved', 'state_space_unavailable', 'host_volume_low_space', 'boot_configuration_tampered', 'baseline_integrity_failed', 'child_rotation_failed', 'native_boot_not_active'], \App\Services\Protection\ProtectionStatus::REPORT_ONLY_ERROR_CODES);
+        $this->assertSame(['restart_pending', 'state_not_durable', 'driver_filter_without_driver', 'layout_moved', 'state_space_unavailable', 'host_volume_low_space', 'boot_configuration_tampered', 'baseline_integrity_failed', 'child_rotation_failed', 'native_boot_not_active'], \App\Services\Protection\ProtectionStatus::REPORT_ONLY_ERROR_CODES);
     }
 
     public function test_state_not_durable_is_not_a_code_an_operation_may_return(): void

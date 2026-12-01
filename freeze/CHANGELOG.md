@@ -5,6 +5,58 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.6.0-preview] - Unreleased
+
+Decision D5 of the strategic assessment: the `vhdx` provider stays the primary reboot-to-restore engine; this adds a WinPE re-image recovery provider for BitLocker devices and emergency recovery. **Experimental,
+lab only, unverified on real hardware (never run against a real BCD, DISM or manage-bde); not production-ready.** Design `docs/native-protection/RECOVERY_PROVIDER_DESIGN.md`, contract
+`RECOVERY_PROVIDER_CONTRACT.md`, lab plan `RECOVERY_LAB_PLAN.md`.
+
+- **`recovery` provider** replaces the stub (real data root only; test roots keep the stub): `Providers/Recovery` (`RecoveryManager`, `WinPeBuilder`, `RecoveryProtectionProvider`) over interfaces (file host, BCD store, BitLocker
+  controller, imaging, VSS), tested over fakes. It is an **operations provider**: `available=false`, new additive `ProviderReason` `operation_only`, readiness in `providers[recovery].details`; every protection call is refused.
+- **Preflight** (WinPE/ADK present, WinPE and baseline hashes, free space, UEFI, BitLocker), **capture-baseline** (VSS + DISM, SHA-256 manifest, never overwrites), **re-image request** (hidden WinPE ramdisk BCD entry,
+  `pending-op.json` with a nonce, `manage-bde -protectors -disable -RebootCount 1` when BitLocker is on and the key escrow is confirmed, one-time `bootsequence`, every failure undoes the previous steps), **boot-once**,
+  **cancel**, **status**. The engine does not restart the PC itself in this release.
+- **Console:** `dmsfreeze recovery preflight|build-winpe|capture|reimage|boot-once|cancel|status` (local, elevated, `--dry-run`); `recovery challenge|redeem` unchanged. `build-winpe` drives the customer's own ADK + WinPE add-on
+  (documented optional-component order, hash recorded); DMS never ships WinPE or the ADK.
+- **WinPE runner template** `recovery/winpe/dms-recovery-runner.ps1` (header "LAB ONLY. UNVERIFIED"), shipped in `bin\recovery\winpe` of the release: validates, verifies the image hash, unlocks BitLocker when asked, purges, applies with DISM,
+  writes `result.json`, restarts.
+- The vhdx DISM capture exclusion list also names `\DMSRecovery`. `ReportTests` knows the `operation_only` reason.
+- Known gaps (design section 14): the vhdx upkeep clears a recovery boot sequence as "foreign"; no trust-anchor pin outside the volume; no wire ops, agent jobs, result reporting at engine start, escrow pipeline or post-restore BitLocker resume.
+
+## [0.5.3] - Unreleased
+
+Lab (0.5.2, refreeze from v4, the old engine 0.5.1 in the transition session): the refreeze itself worked, but the generic engine restart-loop guard (4 restarts per 60 minutes) held back the transition
+session's "refreeze: start the new frozen session" restart, and also set_mode thaw/refreeze restarts the dashboard asked for (`deferred_reason: restart_loop_guard`), so the PC stayed parked in the transition session
+until somebody restarted it.
+
+- **The refreeze completion restart is exempt from the generic guard** (`IProviderRestartExemption`, implemented by the vhdx provider for reasons starting with `refreeze:`; the intent carries `exempt`): it is
+  bounded by the dedicated refreeze-loop guard (2 restarts, plus one after a repair, per control state), so it is neither blocked nor counted. The generic guard still bounds everything else; discard and rollback
+  have no provider-initiated restart (the operator's `set_mode`/maintenance restart stays behind the guard).
+- **A restart that does not happen is reported**: a restart blocked by the guard (`restart_loop_guard`) or waiting for the users (`users_signed_in`) shows in the report as `providers[active].details.pending_restart =
+  { reason, blocked_by, since }` and the warning `restart_pending` ("The PC must restart to finish <reason>. ..."), until the machine restarts or the restart is scheduled or cancelled. The dashboard can show
+  "Waiting for restart" with a "Restart now" button (`protection_set_mode`/`power_action` with `restart`, or `schedule_restart` with `force` at the device).
+- **The guard counts only what the engine itself scheduled**: 4 restarts per 60 minutes (`FreezeEngineOptions.MaxRestartsPerWindow`, `RestartGuardWindow`), recorded when the engine's restart executor accepts them. Not counted:
+  restarts by users, Windows or the power button (the engine only sees a new boot), an agent `power_action` (it restarts through `shutdown.exe`, not through the engine), forced restarts and exempt ones.
+
+## [0.5.2] - Unreleased
+
+Lab bug (real, 0.5.1 in a thaw, refreeze with an older engine in the transition session): boot loop of three restarts, recovered by hand with `bcdedit /displayorder {frozen}`.
+The refreeze's step 1 (engine of the thaw, new) created `transition.vhdx` as a child of the CURRENT version and set default = transition and `displayorder` = [transition] (the 0.4.4 hardening). The
+transition session runs the engine inside that old version (0.4.3, version skew is inherent: a child of the read-write thaw disk cannot be made). It promoted the new version, created the child and
+set default = frozen, but it does not know the display order, so the order stayed [transition]; with `timeout 0` and a default that is not in `displayorder` the boot manager boots the first entry of the
+order: the transition session again, and its `RestartReason` restarted the machine three times.
+
+- **Default and display order are one operation** (`BootDefaultOrder.SetAsync`, used by the rotation, `set_mode`, thaw, refreeze, discard, rollback, repair, provisioning and undo): the order is widened to hold the
+  old default, the new default and the old order, the default is set, then the order is set to its final value (the new default first). The default is outside a non-empty order after no write (the fake BCD
+  of the tests records every violation). `--undo` keeps the restored default in the restored order.
+- **Refreeze step 1 makes the transition boot safe for an older engine**: `displayorder` = [transition, frozen] (timeout 0 still hides the menu), so when the old engine sets the default to the frozen entry the
+  boot manager boots it. The frozen session's engine (new, inside the promoted version) re-applies the hardening: the order is exactly [frozen].
+- **Boot-loop guard** in the transition session: after the engine asked twice for "refreeze: start the new frozen session" (counted once per boot, per control state `v<current>-<frozen child>`, kept in
+  `\DMSNative\persist\refreeze-loop.json`) and still finds itself in the transition session, it stops asking, repairs default and display order itself, raises the critical error/event `refreeze_boot_loop` (plain text)
+  and restarts once more only if the repair worked; if it could not repair it stops for good and says how to recover (`boot-once service-os` or the default entry by hand). The record is removed in the frozen session.
+- **Tamper check**: a default that is not in the display order is a boot configuration problem ("the default entry is not in the boot menu order") reported and repaired in frozen, thaw and transition sessions, not
+  only an entry count or timeout mismatch.
+
 ## [0.5.1] - Unreleased
 
 Lab finding (real): in a THAW session of baseline v3 Windows Update downloaded and installed updates (.NET CU, Defender platform, 2 GB SoftwareDistribution, CBS reboot pending); the host volume (78 GB disk) fell

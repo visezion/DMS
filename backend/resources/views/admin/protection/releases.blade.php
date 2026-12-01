@@ -3,7 +3,7 @@
 
     $statusTone = fn (string $status) => match ($status) { 'active' => 'emerald', 'retired' => 'slate', default => 'amber' };
 @endphp
-<x-protection.page title="Engine & Driver Releases" description="Releases of the protection engine that devices install and update from. A release can bundle the native kernel driver: its version, protocol and signing are read from the package.">
+<x-protection.page title="Engine updates" description="The protection software versions PCs install and update from. Deploy to PCs from the Computers page.">
     <section class="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950" data-driver-notice>
         <p class="text-base font-semibold">Native kernel driver: test-signed, lab only.</p>
         <p class="mt-2">The driver protects secondary volumes and, with the <span class="pr-mono">system_volume</span> capability (Phase 6, protocol 3), the system volume C:, with a RAM or disk overlay. It is signed with a <strong>test certificate</strong>, so it loads only on devices where Windows test signing is turned on. A production-signed driver does not exist yet, so do not deploy it to devices you cannot put in test-signing mode.</p>

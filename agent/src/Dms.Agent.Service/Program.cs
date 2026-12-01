@@ -25,7 +25,9 @@ builder.Configuration
 builder.Logging.ClearProviders();
 builder.Logging.AddEventLog();
 
-builder.Services.AddWindowsService(options => options.ServiceName = "DMS Agent");
+// One canonical service name (DMSAgent, what the installer script registers). Installations that were registered as "DMS Agent" keep working:
+// the service control manager does not check this name for an own-process service, and the watchdog and updater handle both names.
+builder.Services.AddWindowsService(options => options.ServiceName = AgentServiceNames.Canonical);
 
 // DMS Freeze integration: one runtime (engine client, report service, platform services) shared by the API client and the job processor.
 builder.Services.AddSingleton<IProtectionLogger>(sp => new LoggerProtectionLogger(sp.GetRequiredService<ILoggerFactory>().CreateLogger("Dms.Agent.Protection")));

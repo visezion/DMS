@@ -15,7 +15,7 @@
         'assistant' => ['admin.intelligence.assistant*'],
         'approvals' => ['admin.intelligence.approvals*'],
         'remediation' => ['admin.intelligence.remediation*', 'admin.intelligence.actions*'],
-        'autonomy' => ['admin.intelligence.autonomy*', 'admin.intelligence.autonomous*', 'admin.intelligence.tuning*'],
+        'autonomy' => ['admin.intelligence.autonomy*', 'admin.intelligence.autonomous*'],
     ];
 
     $currentKey = array_key_first($pagePatterns);

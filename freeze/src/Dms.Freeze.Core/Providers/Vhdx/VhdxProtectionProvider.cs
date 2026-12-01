@@ -14,7 +14,7 @@ namespace Dms.Freeze.Core.Providers.Vhdx;
 /// BCD's default entry, <c>FilterCurrent</c> from the disk Windows is actually running from).
 /// </para>
 /// </summary>
-public sealed class VhdxProtectionProvider : IProtectionProvider, IProviderEventSource, IProviderTunables
+public sealed class VhdxProtectionProvider : IProtectionProvider, IProviderEventSource, IProviderTunables, IProviderRestartExemption
 {
     private readonly VhdxSessionManager _manager;
     private readonly IPlatform _platform;
@@ -171,6 +171,9 @@ public sealed class VhdxProtectionProvider : IProtectionProvider, IProviderEvent
         _manager.Options.ReserveMb = hostSpace?.ReserveMb ?? defaults.ReserveMb;
         _manager.Options.KeepVersions = baseline?.KeepVersions ?? defaults.KeepVersions;
     }
+
+    /// <summary>The restart that completes a refreeze is bounded by the dedicated refreeze-loop guard (2 restarts + one after a repair, per control state), not by the generic one.</summary>
+    public bool IsRestartGuardExempt(string reason) => reason.StartsWith("refreeze:", StringComparison.Ordinal);
 
     private static Dictionary<string, object?> ServiceOpDetails(Install.ServiceOpResult result) => new()
     {

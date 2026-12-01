@@ -199,6 +199,11 @@ try {
     Copy-Item -LiteralPath (Join-Path $FreezeRoot 'installer\install-engine.ps1') -Destination $installer
     Copy-Item -LiteralPath (Join-Path $FreezeRoot 'installer\uninstall-engine.ps1') -Destination $installer
 
+    # The WinPE-side runner template of the experimental recovery provider (next to dmsfreeze.exe: 'recovery build-winpe' copies it into the customer-built WinPE). WinPE itself is never shipped.
+    $runnerDir = Join-Path $bin 'recovery\winpe'
+    New-Item -ItemType Directory -Force -Path $runnerDir | Out-Null
+    Copy-Item -LiteralPath (Join-Path $FreezeRoot 'recovery\winpe\dms-recovery-runner.ps1') -Destination $runnerDir
+
     Set-Content -LiteralPath (Join-Path $stage 'VERSION') -Value $version -Encoding Ascii
     Set-Content -LiteralPath (Join-Path $stage 'INSTALL.txt') -Encoding Ascii -Value @(
         "DMS Freeze engine $version ($RuntimeId)",

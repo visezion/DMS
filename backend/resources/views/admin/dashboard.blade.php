@@ -18,40 +18,11 @@
         $jobSuccessRate = (float) ($metrics['job_success_rate'] ?? 0);
         $pendingRate = round((((int) ($metrics['jobs_pending'] ?? 0)) / $deviceTotal) * 100, 1);
         $failureRate = round((((int) ($metrics['jobs_failed'] ?? 0)) / $deviceTotal) * 100, 1);
-        $baselineEnabled = (bool) ($metrics['behavior_baseline_enabled'] ?? false);
-        $baselineRiskContribution = (float) ($metrics['behavior_baseline_risk'] ?? 0.0);
-        $remediationEnabled = (bool) ($metrics['behavior_remediation_enabled'] ?? false);
-        $remediationRiskContribution = (float) ($metrics['behavior_remediation_risk'] ?? 0.0);
-
-        if ($baselineEnabled && $remediationEnabled) {
-            $riskScore = max(0, min(100,
-                (100 - $onlineRate) * 0.26
-                + (100 - $complianceRate) * 0.28
-                + (100 - $jobSuccessRate) * 0.22
-                + ($baselineRiskContribution * 0.12)
-                + ($remediationRiskContribution * 0.12)
-            ));
-        } elseif ($baselineEnabled) {
-            $riskScore = max(0, min(100,
-                (100 - $onlineRate) * 0.30
-                + (100 - $complianceRate) * 0.32
-                + (100 - $jobSuccessRate) * 0.26
-                + ($baselineRiskContribution * 0.12)
-            ));
-        } elseif ($remediationEnabled) {
-            $riskScore = max(0, min(100,
-                (100 - $onlineRate) * 0.30
-                + (100 - $complianceRate) * 0.33
-                + (100 - $jobSuccessRate) * 0.25
-                + ($remediationRiskContribution * 0.12)
-            ));
-        } else {
-            $riskScore = max(0, min(100,
-                (100 - $onlineRate) * 0.34
-                + (100 - $complianceRate) * 0.36
-                + (100 - $jobSuccessRate) * 0.30
-            ));
-        }
+        $riskScore = max(0, min(100,
+            (100 - $onlineRate) * 0.34
+            + (100 - $complianceRate) * 0.36
+            + (100 - $jobSuccessRate) * 0.30
+        ));
         $riskLabel = $riskScore >= 60 ? 'Needs Attention' : ($riskScore >= 35 ? 'Watch Closely' : 'Healthy');
         $riskTone = $riskScore >= 60 ? 'text-amber-800 bg-amber-100 border-amber-300' : ($riskScore >= 35 ? 'text-amber-700 bg-amber-50 border-amber-200' : 'text-emerald-700 bg-emerald-50 border-emerald-200');
 
@@ -143,6 +114,30 @@
         $missingHealthDevices = (int) data_get($intelligenceFreshness ?? [], 'health_missing_devices', 0);
         $missingRiskDevices = (int) data_get($intelligenceFreshness ?? [], 'risk_missing_devices', 0);
     @endphp
+
+    @if(! empty($deviceAuthWarning))
+        <div class="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-4" role="alert" data-testid="device-auth-warning">
+            <p class="text-sm font-semibold text-amber-900">
+                Device authentication: {{ $deviceAuthWarning['unsigned_count'] }} device(s) have no request-signing key.
+            </p>
+            <p class="mt-1 text-xs text-amber-800">
+                @if($deviceAuthWarning['legacy_allowed'])
+                    Compat mode accepts their unsigned requests{{ $deviceAuthWarning['compat_until'] ? ' until '.$deviceAuthWarning['compat_until'] : '' }}; after that they are rejected.
+                @else
+                    Their requests are rejected. Re-enrol them with a new enrollment token.
+                @endif
+                Run <span class="font-mono">php artisan dms:device-auth status</span> for the full list.
+            </p>
+            @if(! empty($deviceAuthWarning['unsigned']))
+                <ul class="mt-2 list-disc pl-5 text-xs text-amber-900">
+                    @foreach($deviceAuthWarning['unsigned'] as $unsignedDevice)
+                        <li>{{ $unsignedDevice['hostname'] ?? $unsignedDevice['id'] }} <span class="font-mono text-amber-700">{{ $unsignedDevice['id'] }}</span></li>
+                    @endforeach
+                </ul>
+            @endif
+        </div>
+    @endif
+
 <div id="admin-dashboard-root" class="dashboard-shell space-y-4">
         <section class="hero-surface p-4 lg:p-5">
             <div class="relative z-10">

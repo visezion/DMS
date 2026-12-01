@@ -8,6 +8,18 @@ running the existing tests; anything not checked is marked "not verified". Test 
 machine used) are in [`TEST_RESULTS.md`](TEST_RESULTS.md). The baseline section keeps the numbers measured before the
 DMS Freeze work; the integration sections do not repeat any test count.
 
+## Current state (2026-12-01)
+
+Added after the original integration write-up; the sections below describe the foundation-branch state and are partly stale.
+
+- **Kernel driver:** research only, on branch `feature/dms-freeze-kernel-driver`. Not a production path (no signing certificate; cannot load with Secure Boot).
+- **DMS Native Protection (`vhdx`, certificate-free):** the production candidate, **experimental**. Lab-verified in one VM (Windows 11 Pro) with Secure Boot ON and Memory Integrity running in a thaw session; see [native-protection/PRODUCTION_READINESS_REPORT.md](native-protection/PRODUCTION_READINESS_REPORT.md). **Physical hardware not tested.** Nothing here is production-ready.
+- **UWF:** optional, Enterprise/Education/IoT Enterprise only.
+- **Legacy `uwf` result rewriting (baseline item 1) is removed.** `DeviceCheckinController` no longer converts failed or non-compliant `uwf` rule results to compliant; the true status is stored with the reason "not supported on this Windows edition" where the agent reported an unsupported edition. Covered by `backend/tests/Feature/Api/UwfResultHonestyTest.php`.
+- **Removed as non-functional:** Engine/Rule Tuning page (hardcoded proposals; `/admin/intelligence/tuning` redirects), `meshcentral_device_id` form field, empty `RemoteConnect`, `deepfreeze` and `Dms.Agent.UiController` leftovers, agent placeholder classes.
+- **AI labels:** Assistant and autonomous advisor show "Rule-based mode (no AI model configured)" unless an OpenAI key or HTTP advisor is configured. Scores are fixed-weight rules, not trained models.
+- **Deferred (file locked by security remediation):** dashboard behavior-anomaly/remediation widgets and the "Start backend server" button in `AdminConsoleController`.
+
 ## Baseline capability matrix (pre-DMS Freeze audit)
 
 ### Method
@@ -579,6 +591,19 @@ the `/admin/docs` update log describe the multi-provider model and that the cert
 Not done or not verified: Firefox and Safari, tablet widths, keyboard and screen-reader use, a deployment behind Apache, and submitting the forms (no command
 was created). "Forget stored key" (S-5) was not seen, because it appears only after a refused key. The layout fixes need a browser with CSS `:has()` and
 `contain: inline-size`. The Phase 5 pages were checked by feature tests only, not yet in a browser (layout at phone width, the dark theme and the provider-selector script of Volume Management need a look). A driver is registered only as part of an engine release package; there is no separate driver release or deployment, and no production-signed driver exists (test-signed, lab only).
+
+**Simpler dashboard organised by task (2026-12-01).** A presentation change only: no behaviour, permission, approval, validation, API or AI change.
+Overview now shows four plain counts (Protected, In maintenance, Needs attention, Offline; `PlainStatus` groups the existing display statuses, and
+"Protected" still means exactly the display status `protected`), a short Needs-attention list with one action per PC (Refreeze, Restart or Refresh
+status, posted through the same `protection.actions.start` review flow), and up to five task buttons that respect `protection.operate`,
+`protection.manage` and `protection.recovery`. Everything previously on Overview is kept under a collapsed "More details". Navigation went from twelve
+items to five (Overview, Computers, Maintenance, Settings, Reports and history) with the pages of the open item as a second row; all route names and
+URLs are unchanged. Device Detail starts with a plain status card and quick actions; provider list, compatibility, volumes, overlay, exclusions,
+configuration, kernel driver, maintenance sessions, events and command history are collapsed "Technical details"; UWF rows show only for a PC whose
+active provider is UWF; raw JSON stays inside nested collapsed details. The Computers list hides its technical columns behind a tick box and gains a
+"Needs attention" tab and `?task=` preselection of the action. The experimental notice is one line. Tested by `SimplifiedDashboardTest` plus the existing
+protection tests. Not verified: Firefox and Safari, screen readers, and the Tailwind classes used by the new markup need `npm run build` on deploy
+(the layout-critical rules are inline in the page theme).
 
 ### D6. AI integration
 

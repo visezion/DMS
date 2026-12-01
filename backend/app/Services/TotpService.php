@@ -17,20 +17,40 @@ class TotpService
 
     public function verifyCode(string $secret, string $code, int $window = 1, int $timeStep = 30, int $digits = 6): bool
     {
+        return $this->matchStep($secret, $code, null, $window, $timeStep, $digits) !== null;
+    }
+
+    /**
+     * Verifies a code and refuses any time step at or before $lastUsedStep (replay protection).
+     * Returns the matched step so the caller can persist it, or null when the code is not acceptable.
+     */
+    public function verifyCodeOnce(string $secret, string $code, ?int $lastUsedStep, int $window = 1, int $timeStep = 30, int $digits = 6): ?int
+    {
+        return $this->matchStep($secret, $code, $lastUsedStep, $window, $timeStep, $digits);
+    }
+
+    private function matchStep(string $secret, string $code, ?int $lastUsedStep, int $window, int $timeStep, int $digits): ?int
+    {
         $normalizedCode = preg_replace('/\D+/', '', $code) ?? '';
         if ($normalizedCode === '' || strlen($normalizedCode) !== $digits) {
-            return false;
+            return null;
         }
 
         $counter = intdiv(time(), $timeStep);
         for ($i = -$window; $i <= $window; $i++) {
-            $otp = $this->totp($secret, $counter + $i, $digits);
-            if (hash_equals($otp, $normalizedCode)) {
-                return true;
+            $step = $counter + $i;
+            $otp = $this->totp($secret, $step, $digits);
+            // A secret that cannot be decoded never matches anything.
+            if ($otp !== null && hash_equals($otp, $normalizedCode)) {
+                if ($lastUsedStep !== null && $step <= $lastUsedStep) {
+                    return null;
+                }
+
+                return $step;
             }
         }
 
-        return false;
+        return null;
     }
 
     public function provisioningUri(string $accountLabel, string $secret, string $issuer = 'DMS'): string
@@ -41,11 +61,11 @@ class TotpService
         return "otpauth://totp/{$label}?secret={$secret}&issuer={$issuerEncoded}&algorithm=SHA1&digits=6&period=30";
     }
 
-    private function totp(string $secret, int $counter, int $digits): string
+    private function totp(string $secret, int $counter, int $digits): ?string
     {
         $secretKey = $this->base32Decode($secret);
         if ($secretKey === '') {
-            return str_repeat('0', $digits);
+            return null;
         }
 
         $binaryCounter = pack('N*', 0, $counter);

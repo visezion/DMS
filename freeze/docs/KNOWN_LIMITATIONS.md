@@ -2,6 +2,15 @@
 
 Status: 2026-11-28 (integration). This list is meant to be uncomfortable. A limitation that is not written here is not thereby absent.
 
+## Current state (2026-12-01): read this first
+
+This section supersedes any older statement below that says no protection has been run anywhere.
+
+- **Kernel driver (`DmsFreezeFlt`): research only.** It lives on branch `feature/dms-freeze-kernel-driver`. It is not the production path, needs a driver-signing certificate that does not exist, and cannot load with Secure Boot on. Sections 1 and 4 below describe it and are kept as research record.
+- **Production candidate: DMS Native Protection (`vhdx` provider).** Certificate-free (Microsoft-signed boot components, VirtDisk and BCD only), **experimental, not production-ready**. Lab evidence is in [native-protection/PRODUCTION_READINESS_REPORT.md](native-protection/PRODUCTION_READINESS_REPORT.md): VM-verified (one VMware VM, Windows 11 Pro) with Secure Boot ON and with Memory Integrity running in a thaw session. **Physical hardware has NOT been tested.** Also not done: restart/power-loss statistics, Windows 10, Education/Enterprise, cumulative updates in maintenance, performance and tamper tests. A host-space exhaustion in a thaw session crashed the lab VM (E18).
+- **UWF provider: optional**, Windows Enterprise / Education / IoT Enterprise only. It is unavailable on Pro/Home; a legacy `uwf` policy rule on such an edition now reports its true non-compliant/failed status with the reason "not supported on this Windows edition". DMS no longer rewrites those results to compliant.
+- Wherever the older sections below say "never run on a real machine", that remains true for physical machines and for the kernel driver.
+
 ## 1. Environment blockers (why validation is missing)
 
 | Blocker | Effect |

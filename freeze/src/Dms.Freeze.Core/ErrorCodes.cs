@@ -70,6 +70,12 @@ public static class ErrorCodes
     /// <summary>Report-only (vhdx): Windows Update was paused in a thaw session because the host volume is running out of space.</summary>
     public const string MaintenanceUpdatesPaused = "maintenance_updates_paused";
 
+    /// <summary>Report-only (vhdx, critical): the transition session was restarted repeatedly and still boots again; the boot configuration was repaired by the engine.</summary>
+    public const string RefreezeBootLoop = "refreeze_boot_loop";
+
+    /// <summary>Report-only (warning): the engine wants the PC restarted to finish something and the restart has not happened (blocked by the loop guard, or waiting for users to sign out).</summary>
+    public const string RestartPending = "restart_pending";
+
     /// <summary>Report-only (vhdx provider): the boot entries were changed outside the engine (critical when they could not be restored, warning once restored).</summary>
     public const string BootConfigurationTampered = "boot_configuration_tampered";
 
@@ -90,7 +96,7 @@ public static class ErrorCodes
         RestartRequired, OverlayCritical, OverlayExhausted, VerificationFailed, Timeout, Unauthorized,
         RecoveryCodeInvalid, RecoveryLockedOut, ArtifactHashMismatch, DownloadFailed, InstallFailed,
         InternalError, StateNotDurable, DriverFilterWithoutDriver, LayoutMoved, StateSpaceUnavailable, DriverUpdatePending,
-        ProviderConflict, HostVolumeLowSpace, MaintenanceUpdatesPaused, BootConfigurationTampered, BaselineIntegrityFailed, ChildRotationFailed, NativeBootNotActive,
+        ProviderConflict, HostVolumeLowSpace, MaintenanceUpdatesPaused, RefreezeBootLoop, RestartPending, BootConfigurationTampered, BaselineIntegrityFailed, ChildRotationFailed, NativeBootNotActive,
     ];
 
     public static bool IsKnown(string? code) => code is not null && All.Contains(code);

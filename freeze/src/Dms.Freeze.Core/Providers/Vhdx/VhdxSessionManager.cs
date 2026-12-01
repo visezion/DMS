@@ -1192,6 +1192,23 @@ public sealed class VhdxSessionManager
     private string RelativeOf(VhdxPaths paths, string file) => Path.Combine(paths.Root, file);
 
     /// <summary>
+    /// The display order the boot manager must have: only the entry that boots next. Exception, the first step of a refreeze (phase <c>RefreezePending</c>): [transition, frozen]. The transition
+    /// session runs the engine that is inside the OLD version (a child of the read-write thaw disk cannot be made, so the version skew is inherent), and that engine may not know the display
+    /// order hardening: when it sets the default to the frozen entry without touching the display order, the boot manager must still find the frozen entry in it. The frozen session's engine
+    /// then reduces the order to the frozen entry alone.
+    /// </summary>
+    private IReadOnlyList<string> ExpectedOrder(VhdxControl control, string expected, VhdxPaths paths)
+    {
+        if (control.Phase == VhdxPhase.RefreezePending && BcdIds.Equal(expected, control.EntryTransition) && control.EntryFrozen is { } frozen
+            && ExpectedFile(control, frozen) is { } frozenFile && _host.FileExists(RelativeOf(paths, frozenFile)))
+        {
+            return [expected, frozen];
+        }
+
+        return [expected];
+    }
+
+    /// <summary>
     /// Compares the BCD with control and fixes every difference, each one verified by readback, and NEVER points an entry or the default at a file that
     /// does not exist. Returns the failures (empty = converged).
     /// </summary>
@@ -1250,35 +1267,23 @@ public sealed class VhdxSessionManager
         }
 
         string? expected = ExpectedDefault(control);
-        if (expected is not null && !BcdIds.Equal(obs.Bcd.Manager.DefaultId, expected))
+        bool defaultMismatch = expected is not null && !BcdIds.Equal(obs.Bcd.Manager.DefaultId, expected);
+        bool expectedUsable = expected is not null && ExpectedFile(control, expected) is { } usableFile && _host.FileExists(RelativeOf(obs.Paths, usableFile));
+        if (defaultMismatch && !expectedUsable)
         {
-            string? file = ExpectedFile(control, expected);
-            if (file is null || !_host.FileExists(RelativeOf(obs.Paths, file)))
-            {
-                failures.Add($"the default entry cannot be set to {expected}: its disk file does not exist");
-            }
-            else
-            {
-                string? error = await _bcd.SetDefaultAsync(expected, cancellationToken).ConfigureAwait(false);
-                if (error is null)
-                {
-                    fixes.Add($"default -> {expected}");
-                }
-                else
-                {
-                    failures.Add(error);
-                }
-            }
+            failures.Add($"the default entry cannot be set to {expected}: its disk file does not exist");
         }
 
-        // No boot menu for students: the menu shows ONLY the entry that boots next and does not wait. The other entries stay in the store (a bootsequence still boots them).
-        if (expected is not null && ExpectedFile(control, expected) is { } expectedFile && _host.FileExists(RelativeOf(obs.Paths, expectedFile)))
+        // The default and the display order are ONE operation (BootDefaultOrder): never a default outside the order. No boot menu for students: the menu shows only the entry that
+        // boots next (in a refreeze's first step also the frozen entry, see ExpectedOrder) and does not wait. The other entries stay in the store (a bootsequence still boots them).
+        if (expected is not null && expectedUsable)
         {
-            IReadOnlyList<string> order = obs.Bcd.Manager.DisplayOrder;
-            if (!(order.Count == 1 && BcdIds.Equal(order[0], expected)))
+            IReadOnlyList<string> wantedOrder = ExpectedOrder(control, expected, obs.Paths);
+            bool orderWrong = !(obs.Bcd.Manager.DisplayOrder.Count == wantedOrder.Count && obs.Bcd.Manager.DisplayOrder.Zip(wantedOrder).All(p => BcdIds.Equal(p.First, p.Second)));
+            if (defaultMismatch || orderWrong)
             {
-                string? error = await _bcd.SetDisplayOrderAsync([expected], cancellationToken).ConfigureAwait(false);
-                (error is null ? fixes : failures).Add(error ?? "displayorder -> the next entry only");
+                string? error = await BootDefaultOrder.SetAsync(_bcd, obs.Bcd.Manager, expected, wantedOrder, cancellationToken).ConfigureAwait(false);
+                (error is null ? fixes : failures).Add(error ?? (defaultMismatch ? $"default -> {expected} (displayorder with it)" : "displayorder -> the next entry only"));
             }
 
             if (obs.Bcd.Manager.TimeoutSeconds != VhdxOptions.MenuTimeoutSeconds)
@@ -1483,9 +1488,12 @@ public sealed class VhdxSessionManager
             if (expected is not null && ExpectedFile(control, expected) is { } expectedPath && _host.FileExists(RelativeOf(obs.Paths, expectedPath)))
             {
                 IReadOnlyList<string> order = obs.Bcd.Manager.DisplayOrder;
-                if (!(order.Count == 1 && BcdIds.Equal(order[0], expected)))
+                IReadOnlyList<string> wantedOrder = ExpectedOrder(control, expected, obs.Paths);
+                if (!(order.Count == wantedOrder.Count && order.Zip(wantedOrder).All(p => BcdIds.Equal(p.First, p.Second))))
                 {
-                    findings.BcdMismatches.Add($"the boot menu shows {order.Count} entr{(order.Count == 1 ? "y" : "ies")} instead of only the next one");
+                    findings.BcdMismatches.Add(BootDefaultOrder.DefaultOutsideOrder(obs.Bcd.Manager)
+                        ? "the default entry is not in the boot menu order (the boot manager would boot the first entry of the order instead)"
+                        : $"the boot menu shows {order.Count} entr{(order.Count == 1 ? "y" : "ies")} instead of {(wantedOrder.Count == 1 ? "only the next one" : "the next one and the frozen entry")}");
                 }
 
                 if (obs.Bcd.Manager.TimeoutSeconds != VhdxOptions.MenuTimeoutSeconds)
@@ -1613,7 +1621,7 @@ public sealed class VhdxSessionManager
                 obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            return RestartReason(obs, control);
+            return await DecideRestartAsync(obs, control, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -1642,6 +1650,106 @@ public sealed class VhdxSessionManager
         }
 
         return changed;
+    }
+
+    /// <summary>The first part of the upkeep result: the restart reason, behind the boot-loop guard for the transition session.</summary>
+    private async Task<string?> DecideRestartAsync(VhdxObservation obs, VhdxControl control, CancellationToken cancellationToken)
+    {
+        string? reason = RestartReason(obs, control);
+        if (obs.Paths is null)
+        {
+            return reason;
+        }
+
+        string file = Path.Combine(obs.Paths.PersistDirectory, RefreezeLoopRecord.FileName);
+        if (obs.Slot is VhdxSlot.ChildA or VhdxSlot.ChildB)
+        {
+            if (_host.FileExists(file))
+            {
+                _host.DeleteFile(file); // the frozen session is running: the loop, if there was one, is over
+            }
+
+            return reason;
+        }
+
+        if (reason is null || !(obs.Slot == VhdxSlot.Transition && control.Phase == VhdxPhase.Idle))
+        {
+            return reason;
+        }
+
+        // The transition session asks for the restart into the new frozen session. If that was already asked twice for this control state and the machine still boots the transition
+        // session, restarting again changes nothing (a boot loop, seen in the lab: an older engine in the transition session left the display order wrong): stop, repair, report, and
+        // restart once more only after a successful repair.
+        string key = $"v{control.CurrentVersion}-{control.FrozenChild}";
+        string boot = _systemInfo.GetBootInfo().BootTime.ToString("O");
+        RefreezeLoopRecord record = ReadLoopRecord(file);
+        if (record.Key != key)
+        {
+            record = new RefreezeLoopRecord { Key = key };
+        }
+
+        if (record.LastBoot == boot)
+        {
+            return record.Tripped ? (record.Repaired && record.RepairBoot == boot ? reason : null) : reason;
+        }
+
+        if (record.Tripped)
+        {
+            record.LastBoot = boot; // restarted after the repair and still here: no further restart, the critical error stays
+            WriteLoopRecord(file, record, obs.Paths);
+            return null;
+        }
+
+        if (record.Count < MaxRefreezeRestarts)
+        {
+            record.Count++;
+            record.LastBoot = boot;
+            WriteLoopRecord(file, record, obs.Paths);
+            return reason;
+        }
+
+        IReadOnlyList<string> failures = await ConvergeAsync(await ObserveAsync(cancellationToken).ConfigureAwait(false), control, cancellationToken).ConfigureAwait(false);
+        record.Tripped = true;
+        record.Repaired = failures.Count == 0;
+        record.LastBoot = boot;
+        record.RepairBoot = boot;
+        record.TrippedAt = _clock.UtcNow;
+        WriteLoopRecord(file, record, obs.Paths);
+        Guard.Raise(ErrorCodes.RefreezeBootLoop, EventSeverity.Critical, new Dictionary<string, object?>
+        {
+            ["restarts"] = record.Count,
+            ["repaired"] = record.Repaired,
+            ["message"] = RefreezeLoopMessage(record, failures),
+        });
+        return record.Repaired ? reason : null;
+    }
+
+    /// <summary>How many times the transition session may ask for the restart before the loop guard acts.</summary>
+    public const int MaxRefreezeRestarts = 2;
+
+    private static string RefreezeLoopMessage(RefreezeLoopRecord record, IReadOnlyList<string> failures) =>
+        record.Repaired
+            ? $"The refreeze restarted this computer {record.Count} times and it still started the transition session (the boot configuration did not point at the new frozen session). The engine repaired the boot configuration and restarts once more."
+            : $"The refreeze restarted this computer {record.Count} times and it still started the transition session, and the boot configuration could not be repaired automatically ({string.Join("; ", failures)}). Automatic restarts stopped: boot the service OS (dmsfreeze vhdx boot-once service-os) or set the default boot entry to the frozen entry by hand.";
+
+    private RefreezeLoopRecord ReadLoopRecord(string file)
+    {
+        try
+        {
+            return _host.ReadAllBytes(file) is { } bytes
+                ? System.Text.Json.JsonSerializer.Deserialize<RefreezeLoopRecord>(System.Text.Encoding.UTF8.GetString(bytes)) ?? new RefreezeLoopRecord()
+                : new RefreezeLoopRecord();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return new RefreezeLoopRecord();
+        }
+    }
+
+    private void WriteLoopRecord(string file, RefreezeLoopRecord record, VhdxPaths paths)
+    {
+        _host.EnsureDirectory(paths.PersistDirectory);
+        _host.WriteAllBytes(file, System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(record)));
     }
 
     private string? RestartReason(VhdxObservation obs, VhdxControl control)
@@ -1776,6 +1884,11 @@ public sealed class VhdxSessionManager
         if (control?.LastRotationError is { } rotationError)
         {
             problems.Add(new ProviderProblem(ErrorCodes.ChildRotationFailed, "The next frozen child is not prepared, so the next boot would not start clean: " + rotationError, true));
+        }
+
+        if (obs.Slot == VhdxSlot.Transition && ReadLoopRecord(Path.Combine(obs.Paths.PersistDirectory, RefreezeLoopRecord.FileName)) is { Tripped: true } loop)
+        {
+            problems.Add(new ProviderProblem(ErrorCodes.RefreezeBootLoop, RefreezeLoopMessage(loop, Array.Empty<string>()), true));
         }
 
         VolumeFacts? hostVolume = obs.Facts.HostLetter is null ? null : _systemInfo.GetVolumeFacts(obs.Facts.HostLetter);

@@ -611,31 +611,6 @@ class AdminEndpointIntelligenceController extends Controller
         return response()->json($rollback, 201);
     }
 
-    public function engineTuning(): View
-    {
-        $freshness = $this->currentPosture->fleetFreshness();
-
-        return view('admin.endpoint-intelligence.tuning', [
-            'metrics' => [
-                'health_scores_7d' => DeviceHealthScore::query()->where('created_at', '>=', now()->subDays(7))->count(),
-                'risk_scores_7d' => DeviceRiskScore::query()->where('created_at', '>=', now()->subDays(7))->count(),
-                'findings_reviewed_7d' => ThreatFinding::query()->whereNotNull('reviewed_at')->where('reviewed_at', '>=', now()->subDays(7))->count(),
-                'assistant_sessions_7d' => AssistantSession::query()->where('created_at', '>=', now()->subDays(7))->count(),
-                'stale_health_devices' => data_get($freshness, 'stale_health_devices', 0),
-                'stale_risk_devices' => data_get($freshness, 'stale_risk_devices', 0),
-                'health_latest_age_min' => data_get($freshness, 'health_latest.age_minutes'),
-                'risk_latest_age_min' => data_get($freshness, 'risk_latest.age_minutes'),
-            ],
-            'suggestions' => [
-                ['engine' => 'Health', 'suggestion' => 'Tune disk pressure penalty for kiosk devices with small system partitions.', 'status' => 'review'],
-                ['engine' => 'Risk', 'suggestion' => 'Promote failed login burst to high severity when paired with suspicious PowerShell.', 'status' => 'review'],
-                ['engine' => 'Assistant', 'suggestion' => 'Add grounded examples for remediation summaries with rollback-safe recommendations.', 'status' => 'review'],
-                ['engine' => 'Remediation', 'suggestion' => 'Allow semi-auto inventory reruns for medium confidence device-health degradations.', 'status' => 'review'],
-            ],
-            'freshness' => $freshness,
-        ]);
-    }
-
     public function executiveSummary(string $deviceId): View
     {
         $device = Device::query()->findOrFail($deviceId);

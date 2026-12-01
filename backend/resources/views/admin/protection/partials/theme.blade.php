@@ -109,6 +109,113 @@
         color: var(--brand-primary, #0ea5e9);
     }
 
+    .protection-shell .pr-subtab {
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: rgb(71 85 105);
+        padding: 0.2rem 0;
+        border-bottom: 2px solid transparent;
+    }
+
+    html[data-theme="dark"] .protection-shell .pr-subtab {
+        color: rgb(203 213 225);
+    }
+
+    .protection-shell .pr-subtab:hover {
+        color: var(--brand-primary, #0ea5e9);
+    }
+
+    .protection-shell .pr-subtab.is-active {
+        color: var(--brand-primary, #0ea5e9);
+        border-bottom-color: var(--brand-primary, #0ea5e9);
+        font-weight: 600;
+    }
+
+    /* The status card at the top of Device Detail: a coloured edge for the state, the words say the same thing. */
+    .protection-shell .pr-status-card {
+        border: 1px solid var(--pr-border);
+        border-left-width: 6px;
+        border-radius: var(--brand-radius-2xl, 1rem);
+        background: var(--pr-panel);
+        padding: 1.25rem;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+    }
+
+    .protection-shell .pr-status-card[data-tone="protected"] { border-left-color: #10b981; }
+    .protection-shell .pr-status-card[data-tone="maintenance"] { border-left-color: #0ea5e9; }
+    .protection-shell .pr-status-card[data-tone="attention"] { border-left-color: #f59e0b; }
+    .protection-shell .pr-status-card[data-tone="offline"] { border-left-color: #94a3b8; }
+
+    /* Big task buttons (Overview) and quick actions (Device Detail). */
+    .protection-shell .pr-big-btn {
+        display: flex;
+        min-height: 3.5rem;
+        align-items: center;
+        gap: 0.75rem;
+        width: 100%;
+        border: 1px solid var(--pr-border);
+        border-radius: var(--brand-radius-xl, 1rem);
+        background: var(--pr-panel);
+        padding: 0.75rem 1rem;
+        text-align: left;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: rgb(15 23 42);
+    }
+
+    html[data-theme="dark"] .protection-shell .pr-big-btn {
+        color: var(--theme-text, #dbe7f5);
+    }
+
+    .protection-shell .pr-big-btn:hover {
+        border-color: var(--brand-primary, #0ea5e9);
+        background: var(--brand-primary-soft, #e0f2fe);
+    }
+
+    .protection-shell .pr-big-btn:focus-visible,
+    .protection-shell .pr-subtab:focus-visible,
+    .protection-shell .pr-tab:focus-visible {
+        outline: 2px solid var(--brand-primary, #0ea5e9);
+        outline-offset: 2px;
+    }
+
+    .protection-shell .pr-big-btn small {
+        display: block;
+        font-size: 0.75rem;
+        font-weight: 400;
+        color: rgb(100 116 139);
+    }
+
+    html[data-theme="dark"] .protection-shell .pr-big-btn small {
+        color: var(--theme-text-muted, #94a3b8);
+    }
+
+    /* "Technical details" sections: collapsed by default, with a plain Show / Hide cue. */
+    .protection-shell details.pr-tech > summary {
+        cursor: pointer;
+        list-style: none;
+    }
+
+    .protection-shell details.pr-tech > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .protection-shell details.pr-tech > summary::after {
+        content: "Show";
+        float: right;
+        font-size: 0.75rem;
+        font-weight: 500;
+        color: rgb(100 116 139);
+    }
+
+    .protection-shell details.pr-tech[open] > summary::after {
+        content: "Hide";
+    }
+
+    html[data-theme="dark"] .protection-shell details.pr-tech > summary::after {
+        color: var(--theme-text-muted, #94a3b8);
+    }
+
     .protection-shell .pr-table {
         width: 100%;
         border-collapse: collapse;

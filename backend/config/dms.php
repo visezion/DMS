@@ -8,6 +8,46 @@ return [
     'replay_window_seconds' => (int) env('DMS_REPLAY_WINDOW_SECONDS', 300),
     'keyset_cache_seconds' => (int) env('DMS_KEYSET_CACHE_SECONDS', 300),
     'package_hash_allow_private_hosts' => env('DMS_PACKAGE_HASH_ALLOW_PRIVATE_HOSTS', false),
+    // Device -> server request authentication. `required`: every device request must carry a valid Ed25519
+    // signature (fresh installs). `compat`: devices that never registered a signing key may call unsigned until
+    // the window set by `dms:device-auth compat` ends (upgrade path; see docs/strategy/SECURITY_REMEDIATION.md).
+    'device_auth' => [
+        'mode' => env('DMS_DEVICE_AUTH_MODE', 'required'),
+        'max_compat_days' => 90,
+    ],
+
+    // Agent trust contracts (docs/strategy/AGENT_HARDENING.md): offline-style root key, root-signed keyset, signed packages.
+    'trust' => [
+        // Folder of the (APP_KEY-encrypted) root private key files. Defaults to storage/app/keys.
+        'key_dir' => env('DMS_TRUST_KEY_DIR'),
+        // Path of the internal CA certificate (PEM) that agents pin; exposed to installer bundles.
+        'ca_certificate_path' => env('DMS_TRUST_CA_CERT_PATH'),
+        // How long a root rotation stays in the keyset (agents that still pin the old root apply it, then verify against the new one).
+        'rotation_publish_days' => (int) env('DMS_TRUST_ROTATION_PUBLISH_DAYS', 120),
+        // The one-time root offer for agents enrolled before pinning stays open this long after `dms:trust-root init`.
+        'offer_days' => (int) env('DMS_TRUST_OFFER_DAYS', 60),
+    ],
+
+    // Agent check-in security telemetry (agent_security) and missed check-in alerts.
+    'agent_security' => [
+        'events_per_checkin' => 50,
+        'events_per_device_max' => 500,
+        'event_retention_days' => (int) env('DMS_AGENT_SECURITY_RETENTION_DAYS', 180),
+        // A device not seen for this many check-in intervals raises a `checkin_missed` event.
+        'missed_checkin_intervals' => (int) env('DMS_MISSED_CHECKIN_INTERVALS', 10),
+        'missed_checkin_min_minutes' => (int) env('DMS_MISSED_CHECKIN_MIN_MINUTES', 15),
+        // Inventory delta protocol announced in bootstrap.
+        'inventory_delta_supported' => (bool) env('DMS_INVENTORY_DELTA_SUPPORTED', true),
+        'inventory_full_interval_minutes' => (int) env('DMS_INVENTORY_FULL_INTERVAL_MINUTES', 360),
+        'inventory_collect_interval_seconds' => (int) env('DMS_INVENTORY_COLLECT_INTERVAL_SECONDS', 300),
+    ],
+
+    // Interactive API tokens (POST /api/v1/auth/login) expire after this many minutes (setting auth.token_ttl_minutes overrides).
+    'api_token_ttl_minutes' => (int) env('DMS_API_TOKEN_TTL_MINUTES', 480),
+
+    // Web-UI launcher for the Python agent backend (host process). Dev only; blocked in production unless enabled.
+    'allow_backend_launcher' => env('DMS_ALLOW_BACKEND_LAUNCHER', false),
+
     'supported_locales' => [
         'en' => 'English',
         'tr' => 'Turkce',

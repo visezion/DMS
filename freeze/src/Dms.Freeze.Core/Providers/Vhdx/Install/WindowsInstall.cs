@@ -206,7 +206,7 @@ public sealed class DismImagingService : IImagingService
     private static readonly TimeSpan LongTimeout = TimeSpan.FromHours(6);
     private static readonly Regex Percent = new(@"(?<p>\d{1,3}(?:[.,]\d+)?)\s*%", RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    private const string ExclusionList = "[ExclusionList]\r\n\\DMSNative\r\n\\pagefile.sys\r\n\\hiberfil.sys\r\n\\swapfile.sys\r\n\\System Volume Information\r\n\\$Recycle.Bin\r\n\r\n[CompressionExclusionList]\r\n*.mp3\r\n*.zip\r\n*.cab\r\n";
+    private const string ExclusionList = "[ExclusionList]\r\n\\DMSNative\r\n\\DMSRecovery\r\n\\pagefile.sys\r\n\\hiberfil.sys\r\n\\swapfile.sys\r\n\\System Volume Information\r\n\\$Recycle.Bin\r\n\r\n[CompressionExclusionList]\r\n*.mp3\r\n*.zip\r\n*.cab\r\n";
 
     private readonly IProcessRunner _runner;
     private readonly IPlatform _platform;

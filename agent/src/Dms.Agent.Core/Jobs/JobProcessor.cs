@@ -64,6 +64,15 @@ internal sealed class JobProcessorOptions
 
     public MaintenanceOptions? Maintenance { get; init; }
 
+    /// <summary>Where the replay state is persisted (<c>null</c>: memory only, as in tests).</summary>
+    public string? ReplayStatePath { get; init; }
+
+    /// <summary>The signed agent policy (run_command, download origins, ...). Defaults to the production store.</summary>
+    public Dms.Agent.Core.Security.AgentPolicyStore? Policy { get; init; }
+
+    /// <summary>Where run_command is audited (<c>null</c>: the default folder).</summary>
+    public string? RunCommandAuditPath { get; init; }
+
     public NativeInstallOptions? NativeInstall { get; init; }
 
     /// <summary>How old the protection state used for <c>protection_notice</c> may be before it is refreshed.</summary>
@@ -91,7 +100,13 @@ public sealed class JobProcessor
     }
 
     public JobProcessor(ApiClient apiClient, ProtectionRuntime runtime)
-        : this((IDeviceJobApi)apiClient, new JobProcessorOptions { Runtime = runtime })
+        : this((IDeviceJobApi)apiClient, new JobProcessorOptions
+        {
+            Runtime = runtime,
+            ReplayStatePath = Path.Combine(apiClient.SecurityContext.SecurityDirectory, "replay-state.json"),
+            Policy = apiClient.SecurityContext.Policy,
+            RunCommandAuditPath = Path.Combine(apiClient.SecurityContext.SecurityDirectory, "audit", "run-command.jsonl"),
+        })
     {
     }
 
@@ -99,7 +114,8 @@ public sealed class JobProcessor
     {
         _api = api;
         _runtime = options.Runtime;
-        _verifier = new CommandEnvelopeVerifier(new ReplayProtector());
+        // The replay state of the live verifier survives a restart of the service (a captured, unexpired command cannot be replayed by restarting the agent).
+        _verifier = new CommandEnvelopeVerifier(new ReplayProtector(options.ReplayStatePath));
         _resumeVerifier = new CommandEnvelopeVerifier(new ReplayProtector());
         _signatureBypassActive = options.SignatureBypassActive ?? (() => CommandEnvelopeVerifier.SignatureBypassActive);
         _noticeMaxAge = options.NoticeMaxAge;
@@ -135,8 +151,12 @@ public sealed class JobProcessor
             new Handlers.ExeUninstallHandler(),
             new Handlers.ArchiveUninstallHandler(),
             new Handlers.SoftwareInventoryReconcileHandler(),
-            new Handlers.PolicyApplyHandler(new EngineWorkstationProtectionRule(_runtime), _signatureBypassActive),
-            new Handlers.ScriptHandler(),
+            new Handlers.PolicyApplyHandler(new EngineWorkstationProtectionRule(_runtime), _signatureBypassActive, null, null),
+            new Dms.Agent.Core.Lockdown.AppControlRevertToAuditHandler(Dms.Agent.Core.Lockdown.AppControlRuleHolder.Instance),
+            new Dms.Agent.Core.Lockdown.AppControlRemoveHandler(Dms.Agent.Core.Lockdown.AppControlRuleHolder.Instance),
+            new Dms.Agent.Core.Lockdown.AppControlReportHandler(Dms.Agent.Core.Lockdown.AppControlRuleHolder.Instance),
+            new Handlers.ScriptHandler(options.Policy ?? Dms.Agent.Core.Security.AgentPolicyStore.Default, options.RunCommandAuditPath),
+            new Handlers.AgentPolicyHandler(options.Policy ?? Dms.Agent.Core.Security.AgentPolicyStore.Default),
             new Handlers.SnapshotCreateHandler(),
             new Handlers.SnapshotRestoreHandler(),
             new Handlers.AgentUpdateHandler(),

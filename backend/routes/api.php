@@ -32,18 +32,18 @@ use App\Http\Controllers\Api\V1\Protection\SettingsController as ProtectionSetti
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:admin-login');
 
-    Route::post('/device/enroll', [EnrollmentController::class, 'enroll']);
-    Route::post('/device/heartbeat', [DeviceCheckinController::class, 'heartbeat'])->middleware('device.auth');
-    Route::post('/device/checkin', [DeviceCheckinController::class, 'checkin'])->middleware('device.auth');
+    Route::post('/device/enroll', [EnrollmentController::class, 'enroll'])->middleware('throttle:device-enroll');
+    Route::post('/device/heartbeat', [DeviceCheckinController::class, 'heartbeat'])->middleware(['throttle:device-api', 'device.auth']);
+    Route::post('/device/checkin', [DeviceCheckinController::class, 'checkin'])->middleware(['throttle:device-api', 'device.auth']);
     Route::post('/device/behavior-log', [DeviceBehaviorLogController::class, 'store'])->middleware(['device.auth', 'throttle:300,1']);
-    Route::get('/device/keyset', [KeysetController::class, 'index']);
-    Route::get('/device/policies', [DeviceCheckinController::class, 'policies'])->middleware('device.auth');
-    Route::post('/device/job-ack', [DeviceCheckinController::class, 'jobAck'])->middleware('device.auth');
-    Route::post('/device/job-result', [DeviceCheckinController::class, 'jobResult'])->middleware('device.auth');
-    Route::post('/device/compliance-report', [DeviceCheckinController::class, 'complianceReport'])->middleware('device.auth');
-    Route::get('/device/packages/{packageVersionId}/download-meta', [PackageController::class, 'downloadMeta']);
+    Route::get('/device/keyset', [KeysetController::class, 'index'])->middleware('throttle:device-api');
+    Route::get('/device/policies', [DeviceCheckinController::class, 'policies'])->middleware(['throttle:device-api', 'device.auth']);
+    Route::post('/device/job-ack', [DeviceCheckinController::class, 'jobAck'])->middleware(['throttle:device-api', 'device.auth']);
+    Route::post('/device/job-result', [DeviceCheckinController::class, 'jobResult'])->middleware(['throttle:device-api', 'device.auth']);
+    Route::post('/device/compliance-report', [DeviceCheckinController::class, 'complianceReport'])->middleware(['throttle:device-api', 'device.auth']);
+    Route::get('/device/packages/{packageVersionId}/download-meta', [PackageController::class, 'downloadMeta'])->middleware(['throttle:device-api', 'device.auth']);
 
     // Workstation Protection engine artifact: authorised by a relative signed URL carried in the install job.
     Route::get('/protection/engine-releases/{releaseId}/download', [ProtectionReleaseController::class, 'download'])
@@ -53,6 +53,8 @@ Route::prefix('v1')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
+        Route::post('/auth/logout-all', [AuthController::class, 'logoutAll']);
+        Route::post('/auth/tokens', [AuthController::class, 'createApiToken'])->middleware('throttle:admin-login');
 
         Route::prefix('/admin')->group(function () {
             Route::get('/devices', [DeviceAdminController::class, 'index'])->middleware('permission:devices.read');

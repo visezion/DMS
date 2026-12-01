@@ -91,6 +91,8 @@ final class ProtectionStatus
      * engine and agent state fail closed.
      */
     public const REPORT_ONLY_ERROR_CODES = [
+        // Engine 0.5.3: a restart is needed to finish a change and has not happened yet. A warning, never critical by itself.
+        'restart_pending',
         'state_not_durable', 'driver_filter_without_driver', 'layout_moved', 'state_space_unavailable',
         // DMS Native Protection (`vhdx`, experimental), draft contract v0: report only, never returned by an operation.
         'host_volume_low_space', 'boot_configuration_tampered', 'baseline_integrity_failed', 'child_rotation_failed', 'native_boot_not_active',

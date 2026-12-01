@@ -6,7 +6,7 @@
     $appZone = (string) config('app.timezone', 'UTC');
     $localInput = fn ($iso) => ($t = ProtectionTime::parse($iso)) ? $t->setTimezone($appZone)->format('Y-m-d\TH:i') : '';
 @endphp
-<x-protection.page title="Maintenance Schedules" description="Changes made to a protected device are discarded at restart, unless they run inside a maintenance window. A window thaws the device, runs its tasks and freezes the device again.">
+<x-protection.page title="Scheduled maintenance" description="Changes on a protected PC are erased at restart, unless they happen in a maintenance window. A window unfreezes the PC, runs its tasks and refreezes it.">
     <x-slot:actions>
         @if ($can['manage'])
             <a href="{{ route('admin.protection.schedules.create') }}" class="pr-btn pr-btn-primary">Create schedule</a>

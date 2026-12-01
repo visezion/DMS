@@ -197,7 +197,7 @@ class ProtectionWebHooksTest extends TestCase
             ->assertSee('The native kernel driver is test-signed and lab only.')
             ->assertSee('Workstation Protection (DMS Freeze) pages added.')
             ->assertSee('Workstation Protection: native kernel driver provider (Phase 5).')
-            ->assertSee('Last update: 2026-11-30')
+            ->assertSee('Last update: 2026-12-01')
             ->assertSee('href="#workstation-protection"', false)
             ->getContent();
 

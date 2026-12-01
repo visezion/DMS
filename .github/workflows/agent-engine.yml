@@ -1,0 +1,41 @@
+name: Agent and engine
+
+on:
+  pull_request:
+    paths:
+      - agent/**
+      - freeze/**
+      - .github/workflows/agent-engine.yml
+  push:
+    branches: [main]
+    paths:
+      - agent/**
+      - freeze/**
+      - .github/workflows/agent-engine.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agent-engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: dotnet test (Windows)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: agent/global.json
+
+      # Each solution restores with the NuGet.Config next to it (agent/NuGet.Config, freeze/NuGet.Config).
+      # The kernel driver in freeze/driver is research code: it is not part of either solution and is never built in CI.
+      - name: Agent tests
+        run: dotnet test agent/Dms.Agent.sln --nologo --configuration Release
+
+      - name: Freeze engine tests
+        run: dotnet test freeze/Dms.Freeze.sln --nologo --configuration Release

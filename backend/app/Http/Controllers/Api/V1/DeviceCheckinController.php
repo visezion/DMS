@@ -51,6 +51,9 @@ class DeviceCheckinController extends Controller
             'serial_number' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', 'string'],
             'inventory' => ['nullable', 'array'],
+            'inventory_mode' => ['nullable', 'in:full,delta,unchanged'],
+            'inventory_hashes' => ['nullable', 'array', 'max:400'],
+            'agent_security' => ['nullable', 'array'],
             'runtime_diagnostics' => ['nullable', 'array'],
             'uwf_status' => ['nullable', 'array'],
         ]);
@@ -63,10 +66,10 @@ class DeviceCheckinController extends Controller
         if (! empty($payload['agent_build'])) {
             $tags['agent_build'] = (string) $payload['agent_build'];
         }
-        if (isset($payload['inventory']) && is_array($payload['inventory'])) {
-            $tags['inventory'] = $payload['inventory'];
-            $tags['inventory_updated_at'] = now()->toIso8601String();
-        }
+        // Inventory delta protocol (full / delta / unchanged, or a legacy full inventory) and the agent_security report.
+        $tags = app(\App\Services\Inventory\InventoryMerger::class)->apply($tags, $payload);
+        $tags = app(\App\Services\AgentSecurity\AgentSecurityService::class)->ingest($device, $tags, $payload['agent_security'] ?? null);
+        app(\App\Services\AgentSecurity\AgentSecurityService::class)->onCheckin($device, $device->last_seen_at);
         if (isset($payload['runtime_diagnostics']) && is_array($payload['runtime_diagnostics'])) {
             $tags['runtime_diagnostics'] = $payload['runtime_diagnostics'];
             $tags['runtime_diagnostics_updated_at'] = now()->toIso8601String();
@@ -115,6 +118,9 @@ class DeviceCheckinController extends Controller
             'os_version' => ['nullable', 'string', 'max:255'],
             'serial_number' => ['nullable', 'string', 'max:255'],
             'inventory' => ['nullable', 'array'],
+            'inventory_mode' => ['nullable', 'in:full,delta,unchanged'],
+            'inventory_hashes' => ['nullable', 'array', 'max:400'],
+            'agent_security' => ['nullable', 'array'],
             'runtime_diagnostics' => ['nullable', 'array'],
             'uwf_status' => ['nullable', 'array'],
         ]);
@@ -127,10 +133,10 @@ class DeviceCheckinController extends Controller
         if (! empty($payload['agent_build'])) {
             $tags['agent_build'] = (string) $payload['agent_build'];
         }
-        if (isset($payload['inventory']) && is_array($payload['inventory'])) {
-            $tags['inventory'] = $payload['inventory'];
-            $tags['inventory_updated_at'] = now()->toIso8601String();
-        }
+        // Inventory delta protocol (full / delta / unchanged, or a legacy full inventory) and the agent_security report.
+        $tags = app(\App\Services\Inventory\InventoryMerger::class)->apply($tags, $payload);
+        $tags = app(\App\Services\AgentSecurity\AgentSecurityService::class)->ingest($device, $tags, $payload['agent_security'] ?? null);
+        app(\App\Services\AgentSecurity\AgentSecurityService::class)->onCheckin($device, $device->last_seen_at);
         if (isset($payload['runtime_diagnostics']) && is_array($payload['runtime_diagnostics'])) {
             $tags['runtime_diagnostics'] = $payload['runtime_diagnostics'];
             $tags['runtime_diagnostics_updated_at'] = now()->toIso8601String();
@@ -204,6 +210,9 @@ class DeviceCheckinController extends Controller
             $issuedAt = now()->utc();
             $expiresAt = $issuedAt->copy()->addMinutes($commandTtlMinutes);
 
+            // Package signature is (re)made with the CURRENT trust root at delivery, so a root rotation cannot strand queued jobs.
+            $deliveryPayload = app(\App\Services\Packages\PackageIntegrity::class)->refreshForDelivery(is_array($job->payload) ? $job->payload : null) ?? $job->payload;
+
             $envelope = [
                 'schema' => 'dms.command.v1',
                 'command_id' => $run->id,
@@ -216,9 +225,9 @@ class DeviceCheckinController extends Controller
                 'issued_at' => $this->toDotNetDateTimeOffset($issuedAt),
                 'expires_at' => $this->toDotNetDateTimeOffset($expiresAt),
                 'type' => $job->job_type,
-                'payload' => $job->payload,
+                'payload' => $deliveryPayload,
                 // Keep payload hash aligned with agent-side hash candidates.
-                'payload_sha256' => $this->payloadHashForAgent($job->payload),
+                'payload_sha256' => $this->payloadHashForAgent($deliveryPayload),
             ];
 
             $attempt = max(0, (int) ($run->attempt_count ?? 0));
@@ -723,6 +732,11 @@ class DeviceCheckinController extends Controller
         return $id;
     }
 
+    /**
+     * Legacy UWF rules: record the TRUE status the agent reported. This used to rewrite failed or
+     * non-compliant UWF results to compliant by message matching; it no longer changes status,
+     * exit code, rule compliance or compliance_status. It only adds an honest reason.
+     */
     private function normalizeApplyPolicyUwfCompatibilityResult(string $status, array $resultPayload, ?int $exitCode): array
     {
         if (! in_array($status, ['non_compliant', 'failed'], true)) {
@@ -734,91 +748,27 @@ class DeviceCheckinController extends Controller
             return [$status, $resultPayload, $exitCode];
         }
 
-        $allUwfUnsupported = true;
-        foreach ($rules as $rule) {
-            if (! is_array($rule)) {
-                $allUwfUnsupported = false;
-                break;
+        $unsupportedCount = 0;
+        foreach ($rules as $index => $rule) {
+            if (! is_array($rule) || strtolower((string) ($rule['type'] ?? '')) !== 'uwf') {
+                continue;
             }
-
-            $ruleType = strtolower((string) ($rule['type'] ?? ''));
-            if ($ruleType !== 'uwf') {
-                $allUwfUnsupported = false;
-                break;
-            }
-
             $message = strtolower((string) ($rule['message'] ?? ''));
             $unsupported = str_contains($message, 'requires enterprise/education/iot enterprise')
                 || str_contains($message, 'uwf not supported on this windows edition')
                 || (str_contains($message, 'edition=windows') && str_contains($message, 'pro'));
-            if (! $unsupported) {
-                $allUwfUnsupported = false;
-                break;
+            if ($unsupported) {
+                $unsupportedCount++;
+                $rules[$index]['reason'] = 'not supported on this Windows edition (UWF requires Enterprise or Education)';
             }
         }
 
-        if (! $allUwfUnsupported) {
-            $allUwfRebootProgress = true;
-            foreach ($rules as $rule) {
-                if (! is_array($rule)) {
-                    $allUwfRebootProgress = false;
-                    break;
-                }
-
-                $ruleType = strtolower((string) ($rule['type'] ?? ''));
-                if ($ruleType !== 'uwf') {
-                    $allUwfRebootProgress = false;
-                    break;
-                }
-
-                $message = strtolower((string) ($rule['message'] ?? ''));
-                $isRebootProgress = str_contains($message, 'reboot queued')
-                    || str_contains($message, 'pending reboot')
-                    || str_contains($message, 'reboot cooldown active');
-                if (! $isRebootProgress) {
-                    $allUwfRebootProgress = false;
-                    break;
-                }
-            }
-
-            if (! $allUwfRebootProgress) {
-                return [$status, $resultPayload, $exitCode];
-            }
-
-            $normalizedRules = array_map(function ($rule) {
-                if (! is_array($rule)) {
-                    return $rule;
-                }
-                $message = trim((string) ($rule['message'] ?? ''));
-                $rule['compliant'] = true;
-                $rule['message'] = $message !== '' ? "accepted (uwf reboot in progress): {$message}" : 'accepted (uwf reboot in progress)';
-                return $rule;
-            }, $rules);
-
-            $resultPayload['rules'] = $normalizedRules;
-            $resultPayload['compliance_status'] = 'compliant';
-            $resultPayload['uwf_reboot_in_progress'] = true;
-            unset($resultPayload['error']);
-
-            return ['success', $resultPayload, 0];
+        if ($unsupportedCount > 0) {
+            $resultPayload['rules'] = $rules;
+            $resultPayload['uwf_unsupported_edition'] = true;
         }
 
-        $normalizedRules = array_map(function ($rule) {
-            if (! is_array($rule)) {
-                return $rule;
-            }
-            $message = (string) ($rule['message'] ?? '');
-            $rule['compliant'] = true;
-            $rule['message'] = $message !== '' ? "skipped (unsupported platform): {$message}" : 'skipped (unsupported platform)';
-            return $rule;
-        }, $rules);
-
-        $resultPayload['rules'] = $normalizedRules;
-        $resultPayload['compliance_status'] = 'compliant';
-        $resultPayload['uwf_skipped_unsupported_platform'] = true;
-        unset($resultPayload['error']);
-
-        return ['success', $resultPayload, 0];
+        return [$status, $resultPayload, $exitCode];
     }
 
     private function isPolicyTransportVerificationFailure(array $resultPayload): bool
@@ -1646,8 +1596,8 @@ class DeviceCheckinController extends Controller
         return [
             'checkin_interval_seconds' => $checkinInterval,
             'nonce_window_seconds' => $nonceWindow,
-            'behavior_ingest_token' => $this->ingestionAuth->ensureBehaviorIngestToken($device),
-        ];
+            'behavior_ingest_token' => $this->ingestionAuth->ensureBehaviorIngestToken($device) ?: null,
+        ] + app(\App\Services\Inventory\InventoryMerger::class)->bootstrapFields(is_array($device->tags) ? $device->tags : []);
     }
 
     private function resolveDeviceCheckinIntervalSeconds(Device $device): int

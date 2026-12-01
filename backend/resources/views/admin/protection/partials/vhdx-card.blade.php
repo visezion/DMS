@@ -20,16 +20,16 @@
 <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-vhdx-card>
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">DMS Native Protection</p>
-            <h3 class="mt-1 text-lg font-semibold text-slate-900">Certificate-free protection: Windows boots from a protected disk image</h3>
+            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">DMS Native Protection (experimental)</p>
+            <h3 class="mt-1 text-lg font-semibold text-slate-900">Protection health of this PC</h3>
         </div>
         <p class="flex flex-wrap gap-1">
             <x-protection.badge tone="amber" data-vhdx-stability>experimental</x-protection.badge>
-            @if ($vhdx['active'])<x-protection.badge tone="sky">active provider</x-protection.badge>@else<x-protection.badge>not the active provider</x-protection.badge>@endif
+            @if ($vhdx['active'])<x-protection.badge tone="sky">in use</x-protection.badge>@else<x-protection.badge>not in use</x-protection.badge>@endif
         </p>
     </div>
 
-    <p class="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-vhdx-bitlocker-notice role="note">
+    <p class="mt-2 text-xs text-slate-600" data-vhdx-bitlocker-notice role="note">
         <span class="font-semibold">Experimental, not production-ready.</span> {{ $vhdx['bitlocker_notice'] }}
     </p>
 
@@ -44,6 +44,14 @@
         <p class="mt-4 text-sm text-slate-500" data-vhdx-no-boot>This device has not reported boot facts yet. The facts below appear after the engine's next report.</p>
     @endif
 
+    <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3" data-vhdx-plain-summary>
+        <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Right now</dt><dd class="font-medium">@if ($vhdx['session'] === 'frozen')Protected: changes are erased at restart @elseif ($vhdx['session'] === 'thawed')Unprotected: changes are kept @else Not reported @endif</dd></div>
+        <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Disk space left for protection</dt><dd class="font-medium {{ in_array($vhdx['host_status'], ['warning', 'critical'], true) ? 'text-rose-700' : '' }}">{{ $vhdx['host_free_mb'] !== null ? VhdxProviderFacts::gigabytes($vhdx['host_free_mb']) : ProtectionFormat::EMPTY }}@if ($vhdx['host_status'] === 'critical') (critically low)@elseif ($vhdx['host_status'] === 'warning') (low)@endif</dd></div>
+        <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Next restart starts clean</dt><dd class="font-medium {{ $vhdx['next_child_ready'] === false ? 'text-rose-700' : '' }}">{{ $yesNoUnknown($vhdx['next_child_ready']) }}</dd></div>
+    </dl>
+
+    <details class="pr-tech mt-4 rounded-xl border border-slate-200 p-4" data-vhdx-technical>
+        <summary class="text-sm font-semibold text-slate-900">Technical details</summary>
     <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
         <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Booted from</dt><dd class="font-medium" data-vhdx-booted-from>{{ $vhdx['booted_from'] !== null ? VhdxProviderFacts::locationLabel($vhdx['booted_from']) : ProtectionFormat::EMPTY }}</dd></div>
         <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">This session</dt><dd data-vhdx-session>@if ($vhdx['session'])<x-protection.badge :tone="$sessionTone">{{ $vhdx['session'] }}</x-protection.badge>@else<span class="text-slate-400">{{ ProtectionFormat::EMPTY }}</span>@endif</dd></div>
@@ -101,6 +109,8 @@
             </table>
         </div>
     @endif
+
+    </details>
 
     <p class="mt-4 text-xs text-slate-500">These are facts from the device's last report. The status of the device stays Protected only while the engine reports its state as protected; nothing on this card changes that. Diagnostics are the first step for any warning above; this page offers no repair action.</p>
 </section>
