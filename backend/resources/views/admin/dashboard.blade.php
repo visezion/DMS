@@ -22,8 +22,8 @@
         if ($killSwitchOn) {
             $attention[] = ['tone' => 'danger', 'icon' => 'power', 'text' => 'The kill switch is on: new commands are not being sent to devices.', 'url' => route('admin.settings'), 'link' => 'Review', 'show' => $can('jobs.write')];
         }
-        if (! empty($deviceAuthWarning)) {
-            $attention[] = ['tone' => 'warning', 'icon' => 'key-round', 'text' => $deviceAuthWarning['unsigned_count'].' device(s) have no request-signing key.', 'url' => '#device-auth-warning', 'link' => 'See details', 'show' => true];
+        if (! empty($deviceAuthWarning) && (int) ($deviceAuthWarning['unsigned_count'] ?? 0) > 0) {
+            $attention[] =['tone' => 'warning', 'icon' => 'key-round', 'text' => $deviceAuthWarning['unsigned_count'].' device(s) have no request-signing key.', 'url' => '#device-auth-warning', 'link' => 'See details', 'show' => true];
         }
         if ($failedJobs > 0) {
             $attention[] = ['tone' => 'danger', 'icon' => 'circle-x', 'text' => $failedJobs.' job run(s) failed.', 'url' => route('admin.jobs'), 'link' => 'Open jobs', 'show' => $can('jobs.read') || $can('jobs.write')];
@@ -67,7 +67,13 @@
         @endif
     </x-ui.page-header>
 
-    @if(! empty($deviceAuthWarning))
+    @if(! empty($deviceAuthWarning) && (int) ($deviceAuthWarning['unsigned_count'] ?? 0) === 0)
+        {{-- Grace (compat) mode is still on but nothing depends on it: suggest strict mode instead of warning. --}}
+        <x-ui.alert tone="info" id="device-auth-warning" data-testid="device-auth-compat-unneeded">
+            <p class="font-semibold">Every device signs its requests.</p>
+            <p class="mt-1">Device sign-in is still in grace (compat) mode{{ $deviceAuthWarning['compat_until'] ? ' until '.$deviceAuthWarning['compat_until'] : '' }}, which no device needs. Switch to strict mode with <span class="font-mono">php artisan dms:device-auth required</span>.</p>
+        </x-ui.alert>
+    @elseif(! empty($deviceAuthWarning))
         <x-ui.alert tone="warning" id="device-auth-warning" data-testid="device-auth-warning">
             <p class="font-semibold">Device authentication: {{ $deviceAuthWarning['unsigned_count'] }} device(s) have no request-signing key.</p>
             <p class="mt-1">
