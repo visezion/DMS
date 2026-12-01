@@ -48,7 +48,8 @@ class AgentTrustContractsTest extends TestCase
 
     private function agentKeysetText(array $keyset): string
     {
-        // generated_at is parsed to a DateTimeOffset and printed as .NET "O" in UTC.
+        // generated_at is parsed to a DateTimeOffset and printed by KeysetTrustValidator.ContractTime: UTC, 7 fractional digits, trailing "Z"
+        // (NOT DateTimeOffset "O", which prints "+00:00": that was finding E-lab-2; see KeysetContractFixtureTest + agent KeysetContractFixtureTests).
         $at = new \DateTimeImmutable($keyset['generated_at']);
         $text = "dms.keyset.v1\n".$at->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d\TH:i:s').'.'.str_pad($at->format('u').'0', 7, '0').'Z'."\n";
         $keys = $keyset['keys'];

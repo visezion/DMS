@@ -1,5 +1,6 @@
 using System.ServiceProcess;
 using System.Text.Json;
+using Dms.Agent.Updater.Baseline;
 
 namespace Dms.Agent.Updater;
 
@@ -67,6 +68,12 @@ public sealed class UpdaterEngine(IServiceControl services, Func<DateTimeOffset>
 
     public TimeSpan ServiceTimeout { get; init; } = TimeSpan.FromSeconds(60);
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(5);
+    /// <summary>Reads the version of an agent file (tests substitute it: their files are not PE files).</summary>
+    public Func<string, Version?> ReadVersion { get; init; } = IntegrityBaseline.ReadFileVersion;
+
+    /// <summary>The ACL applied to the Security folder and the update record. Tests pass <c>null</c>.</summary>
+    public Action<string>? Restrict { get; init; } = IntegrityBaseline.RestrictAcl;
+
     public TimeSpan StartDelay { get; init; } = TimeSpan.FromSeconds(3);
 
     /// <returns>The status written to the result file: <c>committed</c>, <c>rolled_back</c> or <c>rollback_failed</c>.</returns>
@@ -75,9 +82,11 @@ public sealed class UpdaterEngine(IServiceControl services, Func<DateTimeOffset>
         string svc = ResolveService(plan);
         int windowMinutes = Math.Clamp(plan.RollbackWindowMinutes, 3, 60);
         _sleep(StartDelay);
+        Version? oldVersion = null;
         try
         {
             services.Stop(svc, ServiceTimeout);
+            oldVersion = ReadVersion(Path.Combine(plan.InstallDirectory, "Dms.Agent.Service.dll"));
             if (Directory.Exists(plan.BackupDirectory))
             {
                 Directory.Delete(plan.BackupDirectory, recursive: true);
@@ -86,6 +95,7 @@ public sealed class UpdaterEngine(IServiceControl services, Func<DateTimeOffset>
             Directory.CreateDirectory(plan.BackupDirectory);
             CopyTree(plan.InstallDirectory, plan.BackupDirectory);
             CopyTree(plan.SourceDirectory, plan.InstallDirectory);
+            RefreshBaseline(plan, oldVersion);
             services.Start(svc, ServiceTimeout);
 
             DateTimeOffset deadline = _now().AddMinutes(windowMinutes);
@@ -118,6 +128,7 @@ public sealed class UpdaterEngine(IServiceControl services, Func<DateTimeOffset>
                 if (Directory.Exists(plan.BackupDirectory))
                 {
                     CopyTree(plan.BackupDirectory, plan.InstallDirectory);
+                    RestoreBaselineAfterRollback(plan, oldVersion);
                 }
 
                 services.Start(svc, ServiceTimeout);
@@ -130,6 +141,51 @@ public sealed class UpdaterEngine(IServiceControl services, Func<DateTimeOffset>
                 return "rollback_failed";
             }
         }
+    }
+
+    /// <summary>
+    /// The commit of the integrity baseline, BEFORE the new version starts (finding E-lab-1): the installed files must be exactly the files
+    /// of the verified package, then manifest, backup and update record are rewritten for the new version. Any failure aborts the update
+    /// (rollback), so the baseline never lags behind the installed files. No security folder in the plan (older agent): nothing to do.
+    /// </summary>
+    private void RefreshBaseline(UpdatePlan plan, Version? oldVersion)
+    {
+        if (string.IsNullOrWhiteSpace(plan.SecurityDirectory))
+        {
+            return;
+        }
+
+        Dictionary<string, string> source = IntegrityBaseline.HashCriticalFiles(plan.SourceDirectory);
+        Dictionary<string, string> installed = IntegrityBaseline.HashCriticalFiles(plan.InstallDirectory);
+        foreach ((string name, string hash) in source)
+        {
+            if (!installed.TryGetValue(name, out string? now) || !string.Equals(now, hash, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"{name} in the install folder is not the file of the verified package");
+            }
+        }
+
+        Version newVersion = ReadVersion(Path.Combine(plan.SourceDirectory, "Dms.Agent.Service.dll"))
+            ?? throw new InvalidOperationException("the new package has no readable agent version");
+        if (oldVersion is not null && newVersion < oldVersion)
+        {
+            throw new InvalidOperationException($"refusing to install {newVersion} over {oldVersion}: downgrades are not supported");
+        }
+
+        IntegrityBaseline.Refresh(plan.InstallDirectory, plan.SecurityDirectory, newVersion, plan.TargetSha256, _now(),
+            Restrict, Restrict);
+    }
+
+    private void RestoreBaselineAfterRollback(UpdatePlan plan, Version? oldVersion)
+    {
+        if (string.IsNullOrWhiteSpace(plan.SecurityDirectory) || oldVersion is null)
+        {
+            return;
+        }
+
+        // The old files are back: the baseline must describe them again, or the old agent would see the new manifest as tampering.
+        IntegrityBaseline.Refresh(plan.InstallDirectory, plan.SecurityDirectory, oldVersion, string.Empty, _now(),
+            Restrict, Restrict, allowOlder: true);
     }
 
     private string ResolveService(UpdatePlan plan)

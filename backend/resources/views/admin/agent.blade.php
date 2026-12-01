@@ -173,6 +173,9 @@
                                         <input name="priority" type="number" min="1" max="1000" value="100" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
                                     </div>
                                     <div class="sm:col-span-3">
+                                        <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" name="allow_downgrade" value="1" /> Allow downgrade (unsupported below 1.7.0: the device loses its protected key)</label>
+                                    </div>
+                                    <div class="sm:col-span-3">
                                         <label class="mb-1 block text-xs uppercase text-slate-500">Public Base URL</label>
                                         <input name="public_base_url" value="{{ old('public_base_url', $defaultPublicBase) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
                                     </div>

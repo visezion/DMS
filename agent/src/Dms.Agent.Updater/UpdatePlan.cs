@@ -15,6 +15,12 @@ public sealed class UpdatePlan
     [JsonPropertyName("rollback_window_minutes")] public int RollbackWindowMinutes { get; set; } = 10;
     [JsonPropertyName("service_names")] public List<string> ServiceNames { get; set; } = [];
 
+    /// <summary>The verified SHA-256 of the package (goes into the update record). Empty for plans of older agents.</summary>
+    [JsonPropertyName("target_sha256")] public string TargetSha256 { get; set; } = string.Empty;
+
+    /// <summary>The SYSTEM-only <c>Security</c> folder that holds the integrity manifest, the backup and the update record. Empty: no baseline refresh (older agents).</summary>
+    [JsonPropertyName("security_directory")] public string SecurityDirectory { get; set; } = string.Empty;
+
     public static UpdatePlan? Parse(string json)
     {
         try

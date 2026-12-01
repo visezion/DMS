@@ -139,6 +139,7 @@ class AgentController extends Controller
             'stagger_seconds' => ['nullable', 'integer', 'min:0', 'max:3600'],
             'priority' => ['nullable', 'integer', 'min:1', 'max:1000'],
             'public_base_url' => ['nullable', 'url'],
+            'allow_downgrade' => ['nullable', 'boolean'],
         ]);
 
         if ($data['target_scope'] !== 'all' && empty($data['target_id'])) {
@@ -174,11 +175,29 @@ class AgentController extends Controller
         }
         $payload = app(\App\Services\Packages\PackageIntegrity::class)->withSignature($payload, $payload['sha256'], (string) $payload['file_name']);
 
+        // Never push an older release than a device runs (downgrades below 1.7.0 strand the device key), unless forced.
+        $allowDowngrade = (bool) ($data['allow_downgrade'] ?? false);
+        $skippedDowngrades = 0;
+        $isDowngradeFor = fn (?string $deviceVersion): bool => ! $allowDowngrade
+            && \App\Services\Agent\AgentVersionGuard::isDowngrade($deviceVersion, $release->version);
+        if ($data['target_scope'] === 'device') {
+            $target = Device::query()->findOrFail((string) $data['target_id']);
+            if ($isDowngradeFor($target->agent_version)) {
+                return back()->withErrors(['agent_push_update' => \App\Services\Agent\AgentVersionGuard::refusalMessage((string) $target->hostname, $target->agent_version, $release->version)])->withInput();
+            }
+        }
+
         $createdJobs = 0;
         $createdRuns = 0;
 
         if ($data['target_scope'] === 'all') {
-            $deviceIds = Device::query()->pluck('id');
+            $deviceIds = Device::query()->get(['id', 'agent_version'])
+                ->reject(function ($d) use ($isDowngradeFor, &$skippedDowngrades) {
+                    $skip = $isDowngradeFor($d->agent_version);
+                    $skippedDowngrades += $skip ? 1 : 0;
+
+                    return $skip;
+                })->pluck('id');
             $index = 0;
             foreach ($deviceIds as $deviceId) {
                 $job = DmsJob::query()->create([
@@ -221,6 +240,12 @@ class AgentController extends Controller
             $deviceIds = \DB::table('device_group_memberships')
                 ->where('device_group_id', $targetId)
                 ->pluck('device_id');
+            $deviceIds = $deviceIds->reject(function ($id) use ($isDowngradeFor, &$skippedDowngrades) {
+                $skip = $isDowngradeFor(Device::query()->whereKey($id)->value('agent_version'));
+                $skippedDowngrades += $skip ? 1 : 0;
+
+                return $skip;
+            })->values();
             $index = 0;
             foreach ($deviceIds as $deviceId) {
                 JobRun::query()->create([
@@ -265,7 +290,9 @@ class AgentController extends Controller
             'expires_at' => $expiresAt->toIso8601String(),
         ], $request->user()?->id);
 
-        return back()->with('status', "Agent update queued. Jobs: {$createdJobs}, runs: {$createdRuns}.");
+        $note = $skippedDowngrades > 0 ? " {$skippedDowngrades} device(s) already run a newer agent and were skipped (use Allow downgrade to force; unsupported below 1.7.0)." : '';
+
+        return back()->with('status', "Agent update queued. Jobs: {$createdJobs}, runs: {$createdRuns}.".$note);
     }
 
     public function testAgentApiConnectivity(Request $request, AuditLogger $auditLogger): RedirectResponse

@@ -49,6 +49,9 @@ public sealed class AgentUpdatePlan
     public int RollbackWindowMinutes { get; init; } = 10;
 
     public string TargetSha256 { get; init; } = string.Empty;
+
+    /// <summary>Where the integrity manifest, backup and update record live; the updater refreshes them after the swap. Empty: no refresh.</summary>
+    public string SecurityDirectory { get; init; } = string.Empty;
 }
 
 public interface IUpdateLauncher
@@ -68,6 +71,8 @@ public sealed class UpdatePlanFile
     [JsonPropertyName("result_path")] public string ResultPath { get; set; } = string.Empty;
     [JsonPropertyName("rollback_window_minutes")] public int RollbackWindowMinutes { get; set; }
     [JsonPropertyName("service_names")] public List<string> ServiceNames { get; set; } = [];
+    [JsonPropertyName("target_sha256")] public string TargetSha256 { get; set; } = string.Empty;
+    [JsonPropertyName("security_directory")] public string SecurityDirectory { get; set; } = string.Empty;
 
     public static UpdatePlanFile From(AgentUpdatePlan plan) => new()
     {
@@ -79,6 +84,8 @@ public sealed class UpdatePlanFile
         ResultPath = plan.ResultPath,
         RollbackWindowMinutes = Math.Clamp(plan.RollbackWindowMinutes, 3, 60),
         ServiceNames = [.. AgentServiceNames.All],
+        TargetSha256 = plan.TargetSha256,
+        SecurityDirectory = plan.SecurityDirectory,
     };
 
     public string ToJson() => JsonSerializer.Serialize(this);

@@ -13,10 +13,16 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>true</SelfContained>
     <RootNamespace>Dms.Agent.Updater</RootNamespace>
+    <DefineConstants>$(DefineConstants);UPDATER_LINK</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
     <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The very same baseline code as the agent's startup check (manifest, backup, update record): BCL only, so it can be linked. -->
+    <Compile Include="..\Dms.Agent.Core\Runtime\IntegrityBaseline.cs" Link="IntegrityBaseline.cs" />
   </ItemGroup>
 
   <ItemGroup>

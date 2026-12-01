@@ -257,10 +257,10 @@ public sealed class KeysetTrustOptions
 /// The trust root of server-to-device commands. The command-signing keyset that the server hands out is only accepted when it is signed by
 /// a root key that was pinned out of band (installer, administrator) and never by the server channel alone:
 /// <list type="bullet">
-/// <item>Signed text: <c>dms.keyset.v1\n{generated_at UTC "O"}\n</c> then one line <c>kid|alg|status|public_key_base64\n</c> per key, sorted by kid (ordinal).
+/// <item>Signed text: <c>dms.keyset.v1\n{generated_at UTC, 7 fractional digits, trailing Z}\n</c> then one line <c>kid|alg|status|public_key_base64\n</c> per key, sorted by kid (ordinal).
 /// Signature: Ed25519 over the UTF-8 bytes (not a hash), carried as <c>root_signature {kid, alg, sig}</c>.</item>
 /// <item>Rotation: <c>root_rotation {new_kid, new_public_key_base64, effective_from, signature}</c>, signed by a currently pinned root over
-/// <c>dms.root-rotation.v1\n{new_kid}\n{new_public_key_base64}\n{effective_from UTC "O"}\n</c>. The new root replaces the old ones.</item>
+/// <c>dms.root-rotation.v1\n{new_kid}\n{new_public_key_base64}\n{effective_from UTC, same shape}\n</c>. The new root replaces the old ones.</item>
 /// <item>Anti-rollback: a keyset whose <c>generated_at</c> is older than the last accepted one (beyond a small tolerance) is refused.</item>
 /// </list>
 /// A refused keyset never replaces the keys in use: the last good keyset stays active, so an attacker on the channel cannot change what is trusted.
@@ -352,7 +352,8 @@ public sealed class KeysetTrustValidator
         }
 
         bool rotated = false;
-        if (keyset.RootRotation is { } rotation && applyRotation)
+        // The server keeps publishing the rotation for months; an agent that already pinned the new root must not choke on it.
+        if (keyset.RootRotation is { } rotation && applyRotation && !_bundle.RootKeys.Any(r => string.Equals(r.PublicKeyBase64, rotation.NewPublicKeyBase64, StringComparison.Ordinal)))
         {
             if (!TryApplyRotation(rotation))
             {
@@ -458,7 +459,7 @@ public sealed class KeysetTrustValidator
     public static string KeysetSigningText(KeysetResponseDto keyset)
     {
         var builder = new StringBuilder("dms.keyset.v1\n");
-        builder.Append(keyset.GeneratedAt.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
+        builder.Append(ContractTime(keyset.GeneratedAt)).Append('\n');
         foreach (KeysetKeyDto key in keyset.Keys.OrderBy(k => k.Kid, StringComparer.Ordinal))
         {
             builder.Append(key.Kid).Append('|').Append(key.Alg).Append('|').Append(key.Status).Append('|').Append(key.PublicKeyBase64).Append('\n');
@@ -467,8 +468,15 @@ public sealed class KeysetTrustValidator
         return builder.ToString();
     }
 
+    /// <summary>
+    /// UTC time in the contract shape <c>2026-12-01T15:13:49.0000000Z</c>. NOT <c>DateTimeOffset.ToString("O")</c>, which prints <c>+00:00</c>
+    /// instead of <c>Z</c> and made every real keyset signature fail (finding E-lab-2).
+    /// </summary>
+    public static string ContractTime(DateTimeOffset value) =>
+        value.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fffffff'Z'", System.Globalization.CultureInfo.InvariantCulture);
+
     public static string RotationSigningText(RootRotationDto rotation) =>
-        $"dms.root-rotation.v1\n{rotation.NewKid}\n{rotation.NewPublicKeyBase64}\n{rotation.EffectiveFrom.ToUniversalTime().ToString("O", System.Globalization.CultureInfo.InvariantCulture)}\n";
+        $"dms.root-rotation.v1\n{rotation.NewKid}\n{rotation.NewPublicKeyBase64}\n{ContractTime(rotation.EffectiveFrom)}\n";
 
     private bool VerifyRootSignature(KeysetResponseDto keyset)
     {

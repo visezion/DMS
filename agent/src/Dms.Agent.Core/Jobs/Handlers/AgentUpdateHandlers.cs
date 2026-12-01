@@ -158,6 +158,9 @@ public sealed class AgentUpdateHandler : IJobHandler
             ResultPath = state.ResultPath,
             RollbackWindowMinutes = windowMinutes,
             TargetSha256 = actualSha256,
+            SecurityDirectory = _updatesRoot is null
+                ? Path.Combine(programData, "DMS", "Security")
+                : Path.Combine(Path.GetDirectoryName(updatesRoot.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)) ?? updatesRoot, "Security"),
         };
         state.WritePending(plan);
 
