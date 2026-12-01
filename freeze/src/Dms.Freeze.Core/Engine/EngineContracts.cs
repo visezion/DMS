@@ -223,6 +223,33 @@ public sealed class EndMaintenanceResult : MutationResult
     public RestartOutcome Restart { get; set; } = new();
 }
 
+/// <summary>Arguments of <c>discard_maintenance</c>: throw away what was changed in the maintenance (thawed) session and go back to the protected baseline.</summary>
+public sealed class DiscardMaintenanceRequest
+{
+    /// <summary>When given it must be the active maintenance session; omitted = the active session, or a thawed device without a session.</summary>
+    public string? MaintenanceId { get; set; }
+
+    public RestartRequest? Restart { get; set; }
+
+    public string? CommandId { get; set; }
+}
+
+/// <summary>Result of <c>discard_maintenance</c>.</summary>
+public sealed class DiscardMaintenanceResult : MutationResult
+{
+    public string? MaintenanceId { get; set; }
+
+    public RequestedMode RequestedMode { get; set; }
+
+    public bool NextSessionVerified { get; set; }
+
+    public bool RestartRequired { get; set; }
+
+    public long StateRevision { get; set; }
+
+    public RestartOutcome Restart { get; set; } = new();
+}
+
 /// <summary>Arguments of <c>schedule_restart</c>.</summary>
 public sealed class ScheduleRestartRequest
 {

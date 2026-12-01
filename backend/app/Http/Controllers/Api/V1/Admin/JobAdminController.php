@@ -48,6 +48,16 @@ class JobAdminController extends Controller
             throw ProtectionException::rule('patch_job_type_reserved', 'Update installation jobs are created from the Updates pages by a person.', 403);
         }
 
+        // Classroom jobs (profiles, screen lock) are created by the Classroom pages and the timetable, for a person.
+        if (\App\Services\Classroom\ClassroomRules::isClassroomJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('classroom_job_type_reserved', 'Classroom jobs are created from the Classroom pages by a person.', 403);
+        }
+
+        // Network discovery and SNMP polls carry credentials and probe the network: the Network pages create them, for a person.
+        if (\App\Services\Network\NetworkRules::isNetworkJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('network_job_type_reserved', 'Network jobs are created from the Network pages by a person.', 403);
+        }
+
         // Application control jobs and rules go through the Lockdown pages (permissions, second-person approval, audit gate).
         if (\App\Services\Lockdown\LockdownRules::isLockdownJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('lockdown_job_type_reserved', 'Application control jobs are created from the Lockdown pages by a person.', 403);
@@ -55,6 +65,10 @@ class JobAdminController extends Controller
         // Local-admin password rotation and temporary admin rights are created by the identity services (permission, approval, audit).
         if (\App\Services\Identity\IdentityJobs::isIdentityJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('identity_job_type_reserved', 'Local administrator jobs are created from the Directory pages by a person.', 403);
+        }
+        // The consent question for remote support is created only by the remote session flow, so its answer can be trusted.
+        if (\App\Services\Remote\RemoteRules::isRemoteJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('remote_job_type_reserved', 'Remote consent requests are created from the remote support flow by a person.', 403);
         }
         if ((string) $payload['job_type'] === 'apply_policy' && ($lockdownError = \App\Services\Lockdown\LockdownRules::firstErrorInPayload($payload['payload'])) !== null) {
             throw ProtectionException::rule('lockdown_rule_invalid', $lockdownError, 422);

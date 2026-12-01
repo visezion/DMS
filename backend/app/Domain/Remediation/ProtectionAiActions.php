@@ -64,6 +64,7 @@ final class ProtectionAiActions
         ProtectionActionCatalog::CONFIGURE,
         ProtectionActionCatalog::MAINTENANCE,
         ProtectionActionCatalog::MAINTENANCE_CANCEL,
+        ProtectionActionCatalog::DISCARD_MAINTENANCE,
         ProtectionActionCatalog::ENGINE_INSTALL,
         ProtectionActionCatalog::ENGINE_UNINSTALL,
         ProtectionActionCatalog::SET_LOCAL_PASSWORD,

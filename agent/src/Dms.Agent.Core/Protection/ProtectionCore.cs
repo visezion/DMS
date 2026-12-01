@@ -192,6 +192,7 @@ public static class ProtectionJobTypes
     public const string Diagnostics = "protection_diagnostics";
     public const string Maintenance = "protection_maintenance";
     public const string MaintenanceCancel = "protection_maintenance_cancel";
+    public const string DiscardMaintenance = "protection_discard_maintenance";
     public const string EngineInstall = "protection_engine_install";
     public const string EngineUninstall = "protection_engine_uninstall";
     public const string NativePreflight = "protection_native_preflight";
@@ -206,7 +207,7 @@ public static class ProtectionJobTypes
     /// <summary>Every job type of the integration.</summary>
     public static readonly IReadOnlySet<string> All = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        SetMode, Configure, Status, Diagnostics, Maintenance, MaintenanceCancel, EngineInstall, EngineUninstall,
+        SetMode, Configure, Status, Diagnostics, Maintenance, MaintenanceCancel, DiscardMaintenance, EngineInstall, EngineUninstall,
         NativePreflight, NativeInstall, NativeUninstall, NativeBootOnce, SetLocalPassword, PowerAction, NotifyUsers, WakeOnLan,
     };
 

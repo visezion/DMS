@@ -385,6 +385,27 @@ public class FakeEngine(FakeClock clock) : IFreezeEngineClient
         };
     }));
 
+    public Task<DiscardMaintenanceResult> DiscardMaintenanceAsync(DiscardMaintenanceRequest request, CancellationToken cancellationToken = default) => Task.FromResult(Mutate("discard_maintenance", request.CommandId, request, () =>
+    {
+        if (Session is null && RequestedMode is not (Dms.Freeze.Core.Models.RequestedMode.Thawed or Dms.Freeze.Core.Models.RequestedMode.Maintenance))
+        {
+            throw new FreezeApiException(ErrorCodes.StateConflict, "There is nothing to discard.");
+        }
+
+        string? id = Session?.Id;
+        Session = null;
+        RequestedMode = Dms.Freeze.Core.Models.RequestedMode.Frozen;
+        return new DiscardMaintenanceResult
+        {
+            MaintenanceId = id,
+            RequestedMode = Dms.Freeze.Core.Models.RequestedMode.Frozen,
+            NextSessionVerified = true,
+            RestartRequired = true,
+            StateRevision = ++_revision,
+            Restart = Restart(request.Restart),
+        };
+    }));
+
     public Task<GetEventsResult> GetEventsAsync(GetEventsRequest? request = null, CancellationToken cancellationToken = default) =>
         Task.FromResult(Read("get_events", request, () => new GetEventsResult()));
 

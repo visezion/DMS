@@ -148,6 +148,9 @@ internal sealed class RecordingClient : IFreezeEngineClient
     public Task<EndMaintenanceResult> EndMaintenanceAsync(EndMaintenanceRequest request, CancellationToken cancellationToken = default) =>
         Run("end_maintenance", request, () => new EndMaintenanceResult { MaintenanceId = "maint-1", RequestedMode = RequestedMode.Frozen, RestartRequired = true });
 
+    public Task<DiscardMaintenanceResult> DiscardMaintenanceAsync(DiscardMaintenanceRequest request, CancellationToken cancellationToken = default) =>
+        Run("discard_maintenance", request, () => new DiscardMaintenanceResult { MaintenanceId = "maint-1", RequestedMode = RequestedMode.Frozen, RestartRequired = true });
+
     public Task<GetEventsResult> GetEventsAsync(GetEventsRequest? request = null, CancellationToken cancellationToken = default) =>
         Run("get_events", request, () => new GetEventsResult { Events = Events, UnackedCount = Events.Count });
 

@@ -30,6 +30,8 @@ final class ProtectionJobGuard
     public const CODE_LOCKDOWN_JOB = 'lockdown_job_type_reserved';
     /** Patch install / policy jobs: only the Updates pages create them; AI may recommend, never approve or run. */
     public const CODE_PATCH_JOB = 'patch_job_type_reserved';
+    /** Classroom jobs (lock, lab profile, exam mode): a person only. */
+    public const CODE_CLASSROOM_JOB = 'classroom_job_type_reserved';
 
     /**
      * Policy rule types that change write-protection state; never part of an AI-proposed apply_policy payload.
@@ -101,6 +103,33 @@ final class ProtectionJobGuard
             return [
                 'code' => self::CODE_PATCH_JOB,
                 'message' => 'Installing updates is done only from the Updates pages by a person, never by remediation or autonomous response. AI may recommend updates.',
+                'details' => ['job_type' => $type],
+            ];
+        }
+
+        // Classroom jobs lock screens and restrict what students can use: a person (or the timetable they set up) only. AI may suggest.
+        if (\App\Services\Classroom\ClassroomRules::isChangingJobType($type)) {
+            return [
+                'code' => self::CODE_CLASSROOM_JOB,
+                'message' => 'Classroom controls (screen lock, lab profiles, exam mode) are used only from the Classroom pages by a person, never by remediation or autonomous response. AI may suggest.',
+                'details' => ['job_type' => $type],
+            ];
+        }
+
+        // Network scans, sweeps and SNMP polls (with credentials): a person only. AI may describe the network, never probe it.
+        if (\App\Services\Network\NetworkRules::isNetworkJobType($type)) {
+            return [
+                'code' => 'network_probe_person_only',
+                'message' => 'Network discovery, sweeps and switch polls are started only from the Network pages by a person, never by remediation, AI or autonomous response.',
+                'details' => ['job_type' => $type],
+            ];
+        }
+
+        // Remote support is started only by a person; AI and autonomous response never ask for, or open, a remote session.
+        if (\App\Services\Remote\RemoteRules::isRemoteJobType($type)) {
+            return [
+                'code' => 'remote_support_person_only',
+                'message' => 'Remote support sessions are started only by a person in the console, never by remediation, AI or autonomous response.',
                 'details' => ['job_type' => $type],
             ];
         }

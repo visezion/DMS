@@ -272,6 +272,9 @@ public sealed class OpDispatcher
             case EngineOps.EndMaintenance:
                 return await _engine.EndMaintenanceAsync(Bind<EndMaintenanceRequest>(args, op), token).ConfigureAwait(false);
 
+            case EngineOps.DiscardMaintenance:
+                return await _engine.DiscardMaintenanceAsync(Bind<DiscardMaintenanceRequest>(args, op), token).ConfigureAwait(false);
+
             case EngineOps.AckEvents:
                 return await _engine.AckEventsAsync(Bind<AckEventsRequest>(args, op), token).ConfigureAwait(false);
 

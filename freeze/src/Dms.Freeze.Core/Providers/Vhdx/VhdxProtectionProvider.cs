@@ -14,7 +14,7 @@ namespace Dms.Freeze.Core.Providers.Vhdx;
 /// BCD's default entry, <c>FilterCurrent</c> from the disk Windows is actually running from).
 /// </para>
 /// </summary>
-public sealed class VhdxProtectionProvider : IProtectionProvider, IProviderEventSource, IProviderTunables, IProviderRestartExemption
+public sealed class VhdxProtectionProvider : IProtectionProvider, IProviderEventSource, IProviderTunables, IProviderRestartExemption, IProviderDiscardThaw
 {
     private readonly VhdxSessionManager _manager;
     private readonly IPlatform _platform;

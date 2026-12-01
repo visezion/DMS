@@ -53,6 +53,12 @@
                             @if ($can['protection'])
                                 <form method="post" action="{{ route('admin.patch.runs.devices.refreeze', ['runId' => $run->id, 'rdId' => $rd->id]) }}" onsubmit="return confirm('Freeze this PC in its current state? The problem stays on record.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Freeze it as it is</button></form>
                             @endif
+                            @if (auth()->user()?->hasPermission('protection.manage'))
+                                <form method="post" action="{{ route('admin.protection.actions.start') }}" data-discard-changes>@csrf
+                                    <input type="hidden" name="return_to" value="{{ url()->full() }}"><input type="hidden" name="device_ids[]" value="{{ $rd->device_id }}"><input type="hidden" name="op" value="discard_maintenance">
+                                    <button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit" title="Throws away the updates and every other change made while the PC was unfrozen. Needs a reason and an approval.">Discard the changes</button>
+                                </form>
+                            @endif
                         </div>
                     @endif
                 </li>

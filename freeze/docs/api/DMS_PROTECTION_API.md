@@ -135,6 +135,7 @@ installs, `RolePermissionSeeder` for fresh installs; both idempotent). Permissio
 | `action` | Permission | Always needs approval |
 |---|---|---|
 | `set_mode`, `status`, `diagnostics`, `maintenance_cancel`, `power`, `notify`, `wake_on_lan` | `protection.operate` | no |
+| `discard_maintenance` | `protection.manage` | **always** (it throws away maintenance work); reason required; never offered to AI |
 | `configure`, `maintenance`, `set_local_password` | `protection.manage` | no |
 | `engine_install` | `protection.releases` | no |
 | `engine_uninstall` | `protection.recovery` | **yes** (every origin) |
@@ -400,6 +401,7 @@ Properties common to every protection job:
 | `diagnostics` -> `protection_diagnostics` | `{include_events, max_events}` |
 | `maintenance` -> `protection_maintenance` | contract 4.1 object, section 4.2 |
 | `maintenance_cancel` -> `protection_maintenance_cancel` | `{maintenance_id}` |
+| `discard_maintenance` -> `protection_discard_maintenance` | `{maintenance_id?, restart, reason}` |
 | `engine_install` -> `protection_engine_install` | `{version, artifact_url, sha256, size_bytes, allow_downgrade}` |
 | `engine_uninstall` -> `protection_engine_uninstall` | `{reason}` |
 | `set_local_password` -> `protection_set_local_password` | `{password_hash}` (`pbkdf2-sha256$600000$<salt_b64>$<hash_b64>`) |

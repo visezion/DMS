@@ -291,6 +291,85 @@ public sealed partial class FreezeEngine
     }
 
     /// <summary>
+    /// <c>discard_maintenance</c>: forgets everything done in the thawed (maintenance) session and returns to the protected baseline. Only a
+    /// provider that can do it (<see cref="IProviderDiscardThaw"/>, the vhdx provider) is accepted; any other provider is refused before
+    /// anything changes. It ends the maintenance session without its tasks' results: the caller (the agent) reports it as discarded.
+    /// </summary>
+    public Task<DiscardMaintenanceResult> DiscardMaintenanceAsync(DiscardMaintenanceRequest request, CancellationToken cancellationToken)
+    {
+        EnsureInitialised();
+        if (request.MaintenanceId is not null && !Guid.TryParse(request.MaintenanceId, out _))
+        {
+            throw new FreezeException(ErrorCodes.InvalidRequest, "maintenance_id must be a uuid.");
+        }
+
+        RestartRequest restart = ValidateRestart(request.Restart);
+
+        return ExecuteAsync("discard_maintenance", request.CommandId, false, async context =>
+        {
+            EngineState working = context.State;
+            MaintenanceSession? session = working.Maintenance;
+            if (request.MaintenanceId is not null)
+            {
+                session = RequireSession(working, request.MaintenanceId);
+            }
+
+            ProtectionConfiguration configuration = working.Configuration ?? await DefaultConfigurationAsync(cancellationToken).ConfigureAwait(false);
+            ProviderSelection selection = await _selector.SelectAsync(configuration.Provider, cancellationToken).ConfigureAwait(false);
+            IProtectionProvider provider = selection.RequireProvider();
+            if (provider is not IProviderDiscardThaw discard)
+            {
+                throw new FreezeException(ErrorCodes.ProviderUnavailable,
+                    $"The {provider.Id} provider cannot discard maintenance changes. Only the vhdx (reboot to restore) provider can.");
+            }
+
+            // A session, a thawed requested mode, or a current session the provider confirms as thawed (a window that was already
+            // cancelled but whose thawed session still runs) all have something to discard.
+            bool thawedMode = working.RequestedMode is RequestedMode.Maintenance or RequestedMode.Thawed or RequestedMode.ThawedLocked or RequestedMode.ThawedRestarts;
+            if (session is null && !thawedMode)
+            {
+                ProviderState current = await ReadFreshAsync(provider, VolumesToRead(configuration), cancellationToken).ConfigureAwait(false);
+                if (IsCurrentSessionThawed(current, ProtectedVolumeNames(configuration)) != true)
+                {
+                    throw new FreezeException(ErrorCodes.StateConflict, "There is nothing to discard: the device is not in a thawed or maintenance session.",
+                        new Dictionary<string, object?> { ["reason"] = "not_thawed" });
+                }
+            }
+
+            ProviderOpResult result = await discard.DiscardThawAsync(cancellationToken).ConfigureAwait(false);
+            if (!result.Success)
+            {
+                throw ProviderFailure(result);
+            }
+
+            working.RequestedMode = RequestedMode.Frozen;
+            working.ThawRestartsRemaining = null;
+            working.Maintenance = null;
+
+            Emit("maintenance_discarded", EventSeverity.Warning, new Dictionary<string, object?>
+            {
+                ["maintenance_id"] = session?.Id,
+                ["prior_mode"] = session?.PriorMode.ToWire(),
+                ["tasks_completed"] = session?.TasksCompleted,
+            });
+
+            ProviderState verified = await ReadFreshAsync(provider, VolumesToRead(configuration), cancellationToken).ConfigureAwait(false);
+            var outcome = new RestartOutcome { Requested = restart.When };
+            QueueRestart(context, restart, "maintenance", "maintenance changes discarded", outcome);
+
+            return new DiscardMaintenanceResult
+            {
+                MaintenanceId = session?.Id,
+                RequestedMode = RequestedMode.Frozen,
+                NextSessionVerified = true,
+                RestartRequired = ProviderStateAnalysis.RestartRequired(verified) == true,
+                StateRevision = _stateStore.NextSequence,
+                Restart = outcome,
+            };
+        }, cancellationToken);
+    }
+
+    /// <summary>
     /// Re-requests the mode that was active before the maintenance session and clears the session. Used by <c>end_maintenance</c>
     /// and by deadline enforcement. Throws when the provider cannot be configured/verified (the session then stays active).
     /// </summary>

@@ -65,6 +65,10 @@ public sealed class FreezeEngineClient : IFreezeEngineClient
     public Task<EndMaintenanceResult> EndMaintenanceAsync(EndMaintenanceRequest request, CancellationToken cancellationToken = default) =>
         CallAsync<EndMaintenanceResult>(EngineOps.EndMaintenance, Require(request), cancellationToken);
 
+    /// <inheritdoc />
+    public Task<DiscardMaintenanceResult> DiscardMaintenanceAsync(DiscardMaintenanceRequest request, CancellationToken cancellationToken = default) =>
+        CallAsync<DiscardMaintenanceResult>(EngineOps.DiscardMaintenance, Require(request), cancellationToken);
+
     /// <inheritdoc/>
     public Task<GetEventsResult> GetEventsAsync(GetEventsRequest? request = null, CancellationToken cancellationToken = default) =>
         CallAsync<GetEventsResult>(EngineOps.GetEvents, request ?? new GetEventsRequest(), cancellationToken);

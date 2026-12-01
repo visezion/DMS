@@ -113,6 +113,7 @@ public static class EngineOps
     public const string BeginMaintenance = "begin_maintenance";
     public const string UpdateMaintenance = "update_maintenance";
     public const string EndMaintenance = "end_maintenance";
+    public const string DiscardMaintenance = "discard_maintenance";
     public const string GetEvents = "get_events";
     public const string AckEvents = "ack_events";
     public const string AckRecoveryKey = "ack_recovery_key";
@@ -138,6 +139,7 @@ public static class EngineOps
         [BeginMaintenance] = OpAccess.Privileged,
         [UpdateMaintenance] = OpAccess.Privileged,
         [EndMaintenance] = OpAccess.Privileged,
+        [DiscardMaintenance] = OpAccess.Privileged,
         [AckEvents] = OpAccess.Privileged,
         [AckRecoveryKey] = OpAccess.Privileged,
         [SetLocalPassword] = OpAccess.Privileged,

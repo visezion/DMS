@@ -449,6 +449,15 @@ public interface IProviderRestartExemption
     bool IsRestartGuardExempt(string reason);
 }
 
+/// <summary>
+/// Optional: a provider that can throw away the changes made in a thawed (maintenance) session and go back to the protected baseline
+/// (the vhdx provider's discard of the thaw child). The engine's <c>discard_maintenance</c> operation needs it.
+/// </summary>
+public interface IProviderDiscardThaw
+{
+    Task<ProviderOpResult> DiscardThawAsync(CancellationToken cancellationToken);
+}
+
 /// <summary>Optional: a provider that has things to report on its own (the engine asks once at start).</summary>
 public interface IProviderEventSource
 {

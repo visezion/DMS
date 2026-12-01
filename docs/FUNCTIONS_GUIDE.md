@@ -321,7 +321,7 @@ Errors use `{message, code, errors?, details?}`.
 - Devices, groups, volumes: `GET /devices`, `GET /devices/{deviceId}`, `GET /groups`, `GET /groups/{groupId}/devices`, `GET /volumes`, `GET /volumes/totals`, `GET /persistent-spaces`
 - Events: `GET /events`, `GET /events/types`, `GET /events/trend`
 - Policies: `GET /policies`, `POST /policies/validate` (checks a `workstation_protection` configuration without saving)
-- Commands: `POST /commands` (one command per target device; actions `set_mode`, `configure`, `status`, `diagnostics`, `maintenance`, `maintenance_cancel`, `engine_install`, `engine_uninstall`, `set_local_password`, `power`, `notify`, `wake_on_lan`; the `Idempotency-Key` header is supported), `GET /commands`, `GET /commands/catalog`, `GET /commands/{commandId}`, `GET /command-batches/{batchId}`, `POST /commands/{commandId}/cancel`, `POST /approvals/{approvalId}/approve|reject`
+- Commands: `POST /commands` (one command per target device; actions `set_mode`, `configure`, `status`, `diagnostics`, `maintenance`, `maintenance_cancel`, `discard_maintenance`, `engine_install`, `engine_uninstall`, `set_local_password`, `power`, `notify`, `wake_on_lan`; the `Idempotency-Key` header is supported), `GET /commands`, `GET /commands/catalog`, `GET /commands/{commandId}`, `GET /command-batches/{batchId}`, `POST /commands/{commandId}/cancel`, `POST /approvals/{approvalId}/approve|reject`
 - Maintenance: `GET|POST /schedules`, `POST /schedules/preview`, `GET|PUT|PATCH|DELETE /schedules/{id}`, `GET /schedules/{id}/executions`, `GET /maintenance-executions`, `GET|POST /blackouts`, `PUT|PATCH|DELETE /blackouts/{id}`
 - Engine releases: `GET|POST /releases`, `PUT|PATCH|DELETE /releases/{id}`, `POST /releases/{id}/activate|retire|deploy` (deploy accepts `force` and `allow_downgrade`)
 - Recovery: `POST /recovery/response` (throttled; returns the 10-digit code once), `POST /devices/{deviceId}/recovery-key/forget` (forgets the stored recovery key so the next key the engine delivers is stored; body `reason`, 5 to 500 characters; `409 recovery_key_unavailable` when no key is stored, `409 no_refused_recovery_key` when the device has not offered a different key), `GET /recovery/operations`, `GET /recovery/coverage`
@@ -404,7 +404,7 @@ Primary sources:
 - `restore_snapshot`
 - `update_agent`
 - `uninstall_agent`
-- Protection job types (5.3): `protection_set_mode`, `protection_configure`, `protection_status`, `protection_diagnostics`, `protection_maintenance`, `protection_maintenance_cancel`, `protection_engine_install`, `protection_engine_uninstall`, `protection_set_local_password`, `power_action`, `notify_users`, `wake_on_lan`
+- Protection job types (5.3): `protection_set_mode`, `protection_configure`, `protection_status`, `protection_diagnostics`, `protection_maintenance`, `protection_maintenance_cancel`, `protection_discard_maintenance`, `protection_engine_install`, `protection_engine_uninstall`, `protection_set_local_password`, `power_action`, `notify_users`, `wake_on_lan`
 
 ### 5.3 Workstation Protection (agent)
 Source: `agent/src/Dms.Agent.Core/Protection/**`, `agent/src/Dms.Agent.Core/Jobs/Handlers/RebootRestoreProfiles.cs`. Contract: `freeze/docs/INTEGRATION_CONTRACT.md` section 4.

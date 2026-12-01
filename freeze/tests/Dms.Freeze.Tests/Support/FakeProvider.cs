@@ -12,7 +12,7 @@ namespace Dms.Freeze.Tests.Support;
 /// type or size, even one equal to the next-session value, so a test that passes proves the engine itself never asks.
 /// Failure injection covers unreadable state, ignored writes and failing calls.
 /// </summary>
-public sealed class FakeProvider : IProtectionProvider
+public sealed class FakeProvider : IProtectionProvider, IProviderDiscardThaw
 {
     public const ProviderFeatures AllFeatures =
         ProviderFeatures.VolumeProtection | ProviderFeatures.Overlay | ProviderFeatures.FileExclusions | ProviderFeatures.RegistryExclusions
@@ -325,6 +325,18 @@ public sealed class FakeProvider : IProtectionProvider
         }
 
         return Task.FromResult(ProviderOpResult.Ok());
+    }
+
+    public Task<ProviderOpResult> DiscardThawAsync(CancellationToken cancellationToken)
+    {
+        Calls.Add("discard_thaw");
+        ProviderOpResult result = Intercept?.Invoke("discard_thaw") ?? ProviderOpResult.Ok();
+        if (result.Success)
+        {
+            FilterNext = true;
+        }
+
+        return Task.FromResult(result);
     }
 
     public Task<ProviderOpResult> CommitFileAsync(string path, CancellationToken cancellationToken)

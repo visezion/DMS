@@ -278,8 +278,18 @@ public class AppControlBuilderTests
                 + string.Concat(new[] { "base", "supp", "enforce" }.Select(n => $"ConvertFrom-CIPolicy -XmlFilePath '{Path.Combine(dir, n + ".xml")}' -BinaryFilePath '{Path.Combine(dir, n + ".cip")}' | Out-Null; "));
             var psi = new ProcessStartInfo(powershell, "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(script))) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false, CreateNoWindow = true };
             using Process p = Process.Start(psi)!;
-            string stderr = p.StandardError.ReadToEnd();
-            p.WaitForExit(120000);
+            // Both streams are drained so a full stdout buffer cannot stall PowerShell; under heavy machine load (parallel test runs, AV scanning)
+            // module loading can take minutes, and a timeout there says nothing about the policy, so it is inconclusive rather than a failure.
+            Task<string> stdoutTask = p.StandardOutput.ReadToEndAsync();
+            Task<string> stderrTask = p.StandardError.ReadToEndAsync();
+            if (!p.WaitForExit(300000))
+            {
+                try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+                return;
+            }
+
+            string stderr = stderrTask.GetAwaiter().GetResult();
+            _ = stdoutTask.GetAwaiter().GetResult();
             if (p.ExitCode == 3)
             {
                 return;

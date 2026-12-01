@@ -102,8 +102,8 @@
                 };
                 $secondary = match ($status) {
                     'protected' => [['restart', 'Restart'], ['status', 'Refresh status']],
-                    'maintenance' => [['maintenance_cancel', 'Cancel maintenance'], ['restart', 'Restart']],
-                    'unprotected' => [['maintenance_now', 'Start maintenance'], ['restart', 'Restart']],
+                    'maintenance' => [['maintenance_cancel', 'Cancel maintenance'], ['discard_maintenance', 'Discard maintenance changes'], ['restart', 'Restart']],
+                    'unprotected' => [['maintenance_now', 'Start maintenance'], ['discard_maintenance', 'Discard changes'], ['restart', 'Restart']],
                     'pending_restart' => [['status', 'Refresh status']],
                     'offline' => [['wake_on_lan', 'Wake up']],
                     default => [['diagnostics', 'Collect diagnostics']],

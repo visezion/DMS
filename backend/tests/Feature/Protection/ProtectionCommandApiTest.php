@@ -240,6 +240,7 @@ class ProtectionCommandApiTest extends TestCase
             'diagnostics' => ['action' => 'diagnostics'],
             'maintenance' => ['action' => 'maintenance', 'params' => ['duration_minutes' => 60, 'tasks' => [['type' => 'inventory']]], 'reason' => 'testing'],
             'maintenance_cancel' => ['action' => 'maintenance_cancel', 'params' => ['maintenance_id' => (string) Str::uuid()]],
+            'discard_maintenance' => ['action' => 'discard_maintenance', 'reason' => 'update broke the image'],
             'engine_install' => ['action' => 'engine_install', 'params' => ['release_id' => $release->id]],
             'engine_uninstall' => ['action' => 'engine_uninstall', 'reason' => 'decommission'],
             'set_local_password' => ['action' => 'set_local_password'],
@@ -333,7 +334,10 @@ class ProtectionCommandApiTest extends TestCase
         $response = $this->getJson('/api/v1/protection/commands/catalog', $this->operator())->assertOk();
 
         $actions = collect($response->json('actions'))->keyBy('action');
-        $this->assertCount(16, $actions);
+        $this->assertCount(count(ProtectionActionCatalog::actions()), $actions);
+        $this->assertTrue($actions['discard_maintenance']['requires_approval']);
+        $this->assertTrue($actions['discard_maintenance']['reason_required']);
+        $this->assertFalse($actions['discard_maintenance']['allowed'], 'needs protection.manage');
         $this->assertTrue($actions['native_install']['requires_approval']);
         $this->assertFalse($actions['native_install']['allowed'], 'needs protection.manage');
         $this->assertTrue($actions['native_preflight']['allowed']);

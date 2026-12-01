@@ -189,6 +189,7 @@
             </div>
         </div>
         @include('admin.lockdown.partials.device-card', ['device' => $device])
+        @include('admin.remote.partials.device-card', ['device' => $device])
         @if(!empty($protection_card))
             @php $pc = $protection_card; @endphp
             {{-- Dark theme: the status badge keeps the pale tint and dark text it has on every Workstation Protection page. The page's own rules
@@ -306,6 +307,8 @@
             <pre id="inventory-json" class="device-detail-code mt-2 text-xs bg-slate-50 border border-slate-200 rounded p-3 overflow-auto max-h-72">{{ json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
         </details>
     </div>
+
+    @include('admin.helpdesk.partials.device-panel')
 
     <div class="grid gap-4 lg:grid-cols-2">
         <div class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">

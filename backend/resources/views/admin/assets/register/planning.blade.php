@@ -1,0 +1,34 @@
+<x-assets.page title="Replacement planning" description="Lists computers that meet the thresholds you set. DMS ships with no thresholds: a rule you leave empty is not applied. Assets without the needed data are marked unknown instead of being guessed.">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 class="text-lg font-semibold text-slate-900">Thresholds</h3>
+        @if ($can['manage'])
+            <form method="post" action="{{ route('admin.assets.planning.save') }}" class="mt-3 grid gap-3 md:grid-cols-3" data-planning-form>
+                @csrf
+                <label class="text-xs text-slate-600">Older than (years)<input class="pr-field w-full" type="number" step="0.5" min="0" name="max_age_years" value="{{ $thresholds['max_age_years'] }}"></label>
+                <label class="text-xs text-slate-600">Warranty ends within (days)<input class="pr-field w-full" type="number" min="0" name="warranty_within_days" value="{{ $thresholds['warranty_within_days'] }}"></label>
+                <label class="text-xs text-slate-600">Less RAM than (GB)<input class="pr-field w-full" type="number" min="0" name="min_ram_gb" value="{{ $thresholds['min_ram_gb'] }}"></label>
+                <label class="text-xs text-slate-600">Less disk than (GB)<input class="pr-field w-full" type="number" min="0" name="min_disk_gb" value="{{ $thresholds['min_disk_gb'] }}"></label>
+                <label class="text-xs text-slate-600">Licence expiry warning (days)<input class="pr-field w-full" type="number" min="0" name="license_warn_days" value="{{ $thresholds['license_warn_days'] }}"></label>
+                <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="flag_expired_warranty" value="1" @checked($thresholds['flag_expired_warranty'])> Flag warranties that already ended</label>
+                <div class="md:col-span-3"><button class="pr-btn" type="submit">Save thresholds</button></div>
+            </form>
+        @else
+            <p class="mt-2 text-sm text-slate-600">Only people with assets.manage can change thresholds.</p>
+        @endif
+    </section>
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-replacement-plan>
+        @php $flagged = $plan->filter(fn ($p) => $p['reasons'] !== []); $unknown = $plan->filter(fn ($p) => $p['reasons'] === [] && $p['unknown'] !== []); @endphp
+        <h3 class="text-lg font-semibold text-slate-900">Candidates ({{ $flagged->count() }})</h3>
+        @if ($flagged->isEmpty())
+            <x-protection.empty title="Nothing meets the thresholds">Set at least one threshold above, or no computer is affected by the ones set.</x-protection.empty>
+        @else
+            <div class="mt-2 overflow-x-auto"><table class="pr-table w-full text-sm"><thead><tr><th>Asset</th><th>Assigned to</th><th>Why</th></tr></thead><tbody>
+                @foreach ($flagged as $p)<tr data-plan-row><td><a class="text-skyline underline" href="{{ route('admin.assets.register.show', ['assetId' => $p['asset']->id]) }}">{{ $p['asset']->asset_tag }}</a> {{ $p['asset']->name }}</td><td>{{ $p['asset']->assigned_label }}</td><td>{{ implode('; ', $p['reasons']) }}</td></tr>@endforeach
+            </tbody></table></div>
+        @endif
+        @if ($unknown->isNotEmpty())
+            <h3 class="mt-5 text-base font-semibold text-slate-900">Cannot be judged yet ({{ $unknown->count() }})</h3>
+            <ul class="mt-1 list-disc pl-5 text-sm text-slate-600">@foreach ($unknown->take(100) as $p)<li>{{ $p['asset']->asset_tag }} {{ $p['asset']->name }}: missing {{ implode(', ', $p['unknown']) }}</li>@endforeach</ul>
+        @endif
+    </section>
+</x-assets.page>

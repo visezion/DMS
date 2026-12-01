@@ -77,6 +77,11 @@ final class UiOperations
                 'Ends the maintenance session the device reports and re-requests its previous mode.',
                 'Devices that report no running maintenance are skipped.', 'caution'),
 
+            new UiOperation('discard_maintenance', 'Discard maintenance changes', 'discard_maintenance', 'maintenance', true,
+                'Throws away everything changed on the device while it was thawed or in maintenance and goes back to its protected state. Always needs an approval and a reason.',
+                'Every change made since the device was thawed is lost for good: installed software, updates and settings. The device needs a restart to be protected again. Only devices protected by DMS Native Protection (reboot to restore) can do this.',
+                'danger', null, null, ['now', 'if_no_users', 'none']),
+
             new UiOperation('status', 'Refresh status', 'status', 'status', false,
                 'Asks the device for a fresh protection report.'),
             new UiOperation('diagnostics', 'Collect diagnostics', 'diagnostics', 'status', false,
@@ -371,6 +376,7 @@ final class UiOperations
             'audit_only' => ['mode' => 'audit_only', 'restart' => self::noRestart()],
 
             'maintenance_now' => self::maintenance($input),
+            'discard_maintenance' => ['restart' => self::restart($op, $input)],
             'maintenance_cancel', 'status', 'engine_uninstall', 'set_local_password' => [],
             'native_preflight', 'native_uninstall' => [],
             'native_boot_once' => ['target' => 'service-os', 'restart' => self::restart($op, $input)],

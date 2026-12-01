@@ -57,6 +57,8 @@ internal sealed class StatusOnlyClient : IFreezeEngineClient
 
     public Task<DiagnosticsResult> DiagnosticsAsync(DiagnosticsRequest? request = null, CancellationToken cancellationToken = default) => throw Unexpected();
 
+    public Task<DiscardMaintenanceResult> DiscardMaintenanceAsync(DiscardMaintenanceRequest request, CancellationToken cancellationToken = default) => throw Unexpected();
+
     public Task<ScheduleRestartResult> ScheduleRestartAsync(ScheduleRestartRequest request, CancellationToken cancellationToken = default) => throw Unexpected();
 
     public Task<CancelRestartResult> CancelRestartAsync(CancellationToken cancellationToken = default) => throw Unexpected();

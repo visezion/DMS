@@ -433,7 +433,7 @@ class DeviceCheckinController extends Controller
         $maxRetries = max(0, (int) ($this->settingInt('jobs.max_retries', 3)));
         $baseBackoffSeconds = max(5, (int) ($this->settingInt('jobs.base_backoff_seconds', 30)));
         $retryable = $status === 'failed' && ($attempt <= $maxRetries || $isTransient);
-        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type))))) {
+        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type) || \App\Services\Classroom\ClassroomRules::disablesAutoRetry($job->job_type) || \App\Services\Network\NetworkRules::disablesAutoRetry($job->job_type))))) {
             // Re-running a freeze/thaw, restart or maintenance window automatically would repeat disruptive actions, and a
             // state conflict does not resolve by waiting: an operator has to thaw the device first.
             $retryable = false;
@@ -531,6 +531,22 @@ class DeviceCheckinController extends Controller
         if ($device && $job && is_array($resultPayload) && \App\Services\Patch\PatchRules::isPatchJobType($job->job_type)) {
             try {
                 app(\App\Services\Patch\PatchResultIngestor::class)->ingestJobResult($device, $job, $resultPayload);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Network: discovery results fill the address list, SNMP polls fill the switches; SNMP credentials are removed from the stored job.
+        if ($device && $job && is_array($resultPayload) && \App\Services\Network\NetworkRules::isNetworkJobType($job->job_type)) {
+            try {
+                app(\App\Services\Network\NetworkResultIngestor::class)->ingestJobResult($device, $job, $resultPayload);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Classroom: profile apply / revert results and the sign-in report of a lab PC.
+        if ($device && $job && is_array($resultPayload) && \App\Services\Classroom\ClassroomRules::isClassroomJobType($job->job_type)) {
+            try {
+                app(\App\Services\Classroom\ClassroomResultIngestor::class)->ingestJobResult($device, $job, $resultPayload);
             } catch (\Throwable $e) {
                 report($e);
             }

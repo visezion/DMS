@@ -107,7 +107,7 @@ Rules:
 | Public | `hello` | yes | yes |
 | Read-only | `get_status`, `get_events`, `diagnostics`, `recovery_challenge` | yes | yes, no password |
 | Self-authenticating | `recovery_redeem` | yes | yes, no password (the recovery code is the proof; a wrong code counts toward the lockout) |
-| Privileged | `set_mode`, `configure`, `begin_maintenance`, `update_maintenance`, `end_maintenance`, `ack_events`, `ack_recovery_key`, `set_local_password`, `schedule_restart`, `cancel_restart`, `commit_file`, `commit_registry` | yes, trusted by identity | yes **and**, when a local password is configured, `auth.password` or a valid `auth.recovery_token` |
+| Privileged | `set_mode`, `configure`, `begin_maintenance`, `update_maintenance`, `end_maintenance`, `discard_maintenance`, `ack_events`, `ack_recovery_key`, `set_local_password`, `schedule_restart`, `cancel_restart`, `commit_file`, `commit_registry` | yes, trusted by identity | yes **and**, when a local password is configured, `auth.password` or a valid `auth.recovery_token` |
 
 - `get_status` with `include_recovery_key: true` counts as privileged for an administrator (the key can mint recovery codes).
 - Wrong or missing password → `unauthorized` with `details.password_required: true`. After **5** wrong passwords the console is locked for
@@ -267,6 +267,12 @@ If the sessions cannot be enumerated the engine assumes somebody is signed in an
 ### 5.16 `commit_file` / `commit_registry`
 Make one change permanent without thawing. Args: `path`; `key` and optional `value`. The same deny-list as for exclusions applies (committing into protected system locations is a
 maintenance session's job): `exclusion_denied`. Result: `{ committed, target }`. Requires the active provider to support the commit (`provider_unavailable` otherwise). Events: `file_committed`, `registry_committed` (warning).
+
+### 5.16a `discard_maintenance`
+Args: `maintenance_id` (optional uuid, must be the active session), `restart` (as in `end_maintenance`), `command_id`. Throws away every change made in the thawed session and goes back to the protected baseline
+(vhdx provider: the thaw child is dropped and a fresh frozen child is created). The session ends without its tasks' completion and the requested mode becomes `frozen`. Result: `{ maintenance_id, requested_mode: "frozen",
+next_session_verified, restart_required, state_revision, restart }`. Errors: `state_conflict` (not thawed, or the provider reports a wrong session), `provider_unavailable` (the provider cannot discard: uwf, native, recovery),
+`maintenance_not_found`. Event: `maintenance_discarded` (warning). A restart is needed to be protected again.
 
 ### 5.17 Idempotency (`command_id`)
 Every state-changing operation accepts `command_id`. The first **successful** execution is remembered (512 commands, 14 days, persisted); a repeated id returns the original result with

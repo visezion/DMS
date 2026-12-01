@@ -13,6 +13,7 @@ final class ProtectionActionCatalog
     public const DIAGNOSTICS = 'diagnostics';
     public const MAINTENANCE = 'maintenance';
     public const MAINTENANCE_CANCEL = 'maintenance_cancel';
+    public const DISCARD_MAINTENANCE = 'discard_maintenance';
     public const ENGINE_INSTALL = 'engine_install';
     public const ENGINE_UNINSTALL = 'engine_uninstall';
     public const SET_LOCAL_PASSWORD = 'set_local_password';
@@ -60,6 +61,7 @@ final class ProtectionActionCatalog
         self::DIAGNOSTICS => ['job_type' => 'protection_diagnostics', 'permission' => self::PERM_OPERATE, 'requires_engine' => false, 'always_approval' => false, 'ai_approval' => false, 'priority' => 80, 'reason_required' => false, 'supersedes' => false],
         self::MAINTENANCE => ['job_type' => 'protection_maintenance', 'permission' => self::PERM_MANAGE, 'requires_engine' => true, 'always_approval' => false, 'ai_approval' => true, 'priority' => 100, 'reason_required' => true, 'supersedes' => false],
         self::MAINTENANCE_CANCEL => ['job_type' => 'protection_maintenance_cancel', 'permission' => self::PERM_OPERATE, 'requires_engine' => true, 'always_approval' => false, 'ai_approval' => true, 'priority' => 120, 'reason_required' => false, 'supersedes' => false],
+        self::DISCARD_MAINTENANCE => ['job_type' => 'protection_discard_maintenance', 'permission' => self::PERM_MANAGE, 'requires_engine' => true, 'always_approval' => true, 'ai_approval' => true, 'priority' => 120, 'reason_required' => true, 'supersedes' => false],
         self::ENGINE_INSTALL => ['job_type' => 'protection_engine_install', 'permission' => self::PERM_RELEASES, 'requires_engine' => false, 'always_approval' => false, 'ai_approval' => true, 'priority' => 100, 'reason_required' => false, 'supersedes' => false],
         self::ENGINE_UNINSTALL => ['job_type' => 'protection_engine_uninstall', 'permission' => self::PERM_RECOVERY, 'requires_engine' => true, 'always_approval' => true, 'ai_approval' => true, 'priority' => 100, 'reason_required' => true, 'supersedes' => false],
         self::SET_LOCAL_PASSWORD => ['job_type' => 'protection_set_local_password', 'permission' => self::PERM_MANAGE, 'requires_engine' => true, 'always_approval' => false, 'ai_approval' => true, 'priority' => 100, 'reason_required' => false, 'supersedes' => true],

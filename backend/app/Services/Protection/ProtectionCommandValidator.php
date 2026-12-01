@@ -37,6 +37,7 @@ class ProtectionCommandValidator
             ProtectionActionCatalog::DIAGNOSTICS => $this->diagnostics($params),
             ProtectionActionCatalog::MAINTENANCE => $this->maintenance($params),
             ProtectionActionCatalog::MAINTENANCE_CANCEL => $this->maintenanceCancel($params),
+            ProtectionActionCatalog::DISCARD_MAINTENANCE => $this->discardMaintenance($params),
             ProtectionActionCatalog::ENGINE_INSTALL => $this->engineInstall($params),
             ProtectionActionCatalog::ENGINE_UNINSTALL => $this->empty($params),
             ProtectionActionCatalog::NATIVE_PREFLIGHT, ProtectionActionCatalog::NATIVE_UNINSTALL => $this->empty($params),
@@ -184,6 +185,35 @@ class ProtectionCommandValidator
         }
 
         return ['maintenance_id' => strtolower((string) $params['maintenance_id'])];
+    }
+
+    /**
+     * Throws away the changes of the maintenance (thawed) session. maintenance_id is optional: without it the device discards
+     * whatever thawed session it is in. The restart object is the usual one (a restart is needed to be protected again).
+     *
+     * @param  array<string,mixed>  $params
+     * @return array<string,mixed>
+     */
+    private function discardMaintenance(array $params): array
+    {
+        $validator = Validator::make($params, ['maintenance_id' => ['nullable', 'string'], 'restart' => ['nullable', 'array']]);
+        $this->failIfInvalid($validator);
+
+        $errors = [];
+        $normalized = [];
+        if (isset($params['maintenance_id']) && $params['maintenance_id'] !== '') {
+            if (! Str::isUuid((string) $params['maintenance_id'])) {
+                $errors['params.maintenance_id'][] = 'maintenance_id must be a UUID.';
+            } else {
+                $normalized['maintenance_id'] = strtolower((string) $params['maintenance_id']);
+            }
+        }
+        $normalized['restart'] = $this->restart($params['restart'] ?? null, $errors);
+        if ($errors !== []) {
+            throw ProtectionException::validation($errors);
+        }
+
+        return $normalized;
     }
 
     /**

@@ -34,6 +34,9 @@ final class ProtectionPresenter
      */
     public static function jobPayload(?string $jobType, mixed $payload): mixed
     {
+        if (is_array($payload) && \App\Services\Network\NetworkRules::isNetworkJobType($jobType)) {
+            return \App\Services\Network\NetworkJobs::redact($payload); // SNMP credentials never show on the job pages
+        }
         if (! is_array($payload) || ! ProtectionActionCatalog::isProtectionJobType($jobType)) {
             return $payload;
         }

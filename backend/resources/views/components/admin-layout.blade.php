@@ -513,6 +513,9 @@
                         <a class="nav-link block rounded-lg px-3 py-1.5 {{ request()->routeIs('admin.assets.hardware') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.assets.hardware') }}">Hardware Inventory</a>
                         <a class="nav-link block rounded-lg px-3 py-1.5 {{ request()->routeIs('admin.assets.software') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.assets.software') }}">Software Inventory</a>
                         <a class="nav-link block rounded-lg px-3 py-1.5 {{ request()->routeIs('admin.assets.clients') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.assets.clients') }}">Client Management</a>
+                        @if($topbarCan('assets.view'))
+                            <a class="nav-link block rounded-lg px-3 py-1.5 {{ request()->routeIs('admin.assets.register*', 'admin.assets.licences', 'admin.assets.planning', 'admin.assets.reports') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.assets.register') }}" data-asset-register-nav>Asset Register</a>
+                        @endif
                     </div>
                 </details>
             @endif
@@ -630,6 +633,18 @@
             @endif
             @if($topbarCan('patch.view'))
                 <a class="nav-link block rounded-lg px-3 py-1.5 mt-1 {{ request()->routeIs('admin.patch*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.patch.index') }}" data-patch-nav>Updates</a>
+            @endif
+            @if($topbarCan('remote.view'))
+                <a class="nav-link block rounded-lg px-3 py-1.5 mt-1 {{ request()->routeIs('admin.remote*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.remote.sessions') }}" data-remote-nav>Remote support</a>
+            @endif
+            @if($topbarCan('helpdesk.view'))
+                <a class="nav-link block rounded-lg px-3 py-1.5 mt-1 {{ request()->routeIs('admin.helpdesk*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.helpdesk.index') }}" data-helpdesk-nav>Helpdesk</a>
+            @endif
+            @if($topbarCan(['classroom.view', 'classroom.teach', 'classroom.manage']))
+                <a class="nav-link block rounded-lg px-3 py-1.5 mt-1 {{ request()->routeIs('admin.classroom*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.classroom.index') }}" data-classroom-nav>Classrooms</a>
+            @endif
+            @if($topbarCan('network.view'))
+                <a class="nav-link block rounded-lg px-3 py-1.5 mt-1 {{ request()->routeIs('admin.network*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.network.index') }}" data-network-nav>Network</a>
             @endif
             <details class="pt-2 group" {{ request()->routeIs('admin.agent*') ? 'open' : '' }}>
                 <summary class="list-none cursor-pointer rounded-lg px-3 py-1.5 flex items-center justify-between {{ request()->routeIs('admin.agent*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}">
@@ -916,6 +931,9 @@
                                 <a class="nav-link block rounded-lg px-3 py-2 {{ request()->routeIs('admin.assets.hardware') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.assets.hardware') }}">Hardware Inventory</a>
                                 <a class="nav-link block rounded-lg px-3 py-2 {{ request()->routeIs('admin.assets.software') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.assets.software') }}">Software Inventory</a>
                                 <a class="nav-link block rounded-lg px-3 py-2 {{ request()->routeIs('admin.assets.clients') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.assets.clients') }}">Client Management</a>
+                                @if($topbarCan('assets.view'))
+                                    <a class="nav-link block rounded-lg px-3 py-2 {{ request()->routeIs('admin.assets.register*', 'admin.assets.licences', 'admin.assets.planning', 'admin.assets.reports') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.assets.register') }}" data-asset-register-nav>Asset Register</a>
+                                @endif
                             </div>
                         </details>
                     @endif
@@ -1036,6 +1054,15 @@
             @endif
                     @if($topbarCan('patch.view'))
                         <a class="nav-link block rounded-lg px-3 py-2 mt-1 {{ request()->routeIs('admin.patch*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.patch.index') }}" data-patch-nav>Updates</a>
+                    @endif
+                    @if($topbarCan('helpdesk.view'))
+                        <a class="nav-link block rounded-lg px-3 py-2 mt-1 {{ request()->routeIs('admin.helpdesk*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.helpdesk.index') }}" data-helpdesk-nav>Helpdesk</a>
+                    @endif
+                    @if($topbarCan(['classroom.view', 'classroom.teach', 'classroom.manage']))
+                        <a class="nav-link block rounded-lg px-3 py-2 mt-1 {{ request()->routeIs('admin.classroom*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.classroom.index') }}" data-classroom-nav>Classrooms</a>
+                    @endif
+                    @if($topbarCan('network.view'))
+                        <a class="nav-link block rounded-lg px-3 py-2 mt-1 {{ request()->routeIs('admin.network*') ? 'bg-skyline text-white' : 'text-slate-700 hover:bg-white' }}" href="{{ route('admin.network.index') }}" data-network-nav>Network</a>
                     @endif
 
                     <details class="pt-1 group" {{ request()->routeIs('admin.agent*') ? 'open' : '' }}>

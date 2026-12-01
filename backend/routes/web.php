@@ -317,3 +317,14 @@ require __DIR__.'/directory.php';
 // Lockdown: application control and device control (docs/strategy/APP_CONTROL_LOCKDOWN.md).
 require __DIR__.'/lockdown.php';
 require __DIR__.'/patch.php';
+
+// Remote support: MeshCentral / Guacamole / RustDesk sessions with consent and audit (docs/strategy/REMOTE_SUPPORT.md).
+require __DIR__.'/remote.php';
+
+// Assets & lifecycle register and the ITSM-lite helpdesk (docs/strategy/ASSETS_AND_HELPDESK.md).
+require __DIR__.'/assets.php';
+require __DIR__.'/helpdesk.php';
+require __DIR__.'/classroom.php';
+
+// Network visibility: subnets, devices seen on the network, switches and ports (docs/strategy/NETWORK.md).
+require __DIR__.'/network.php';

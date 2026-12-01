@@ -612,6 +612,7 @@ class ProtectionCommandService
             ProtectionActionCatalog::STATUS => [],
             ProtectionActionCatalog::DIAGNOSTICS => $params,
             ProtectionActionCatalog::MAINTENANCE_CANCEL => ['maintenance_id' => $params['maintenance_id']],
+            ProtectionActionCatalog::DISCARD_MAINTENANCE => array_filter(['maintenance_id' => $params['maintenance_id'] ?? null, 'restart' => $params['restart'] ?? null, 'reason' => (string) ($command->reason ?? '')], fn ($v) => $v !== null),
             ProtectionActionCatalog::ENGINE_UNINSTALL => ['reason' => (string) ($command->reason ?? '')],
             ProtectionActionCatalog::SET_LOCAL_PASSWORD => $this->localPasswordPayload(),
             ProtectionActionCatalog::POWER, ProtectionActionCatalog::NOTIFY => $params,

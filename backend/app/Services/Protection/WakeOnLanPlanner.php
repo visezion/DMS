@@ -3,7 +3,10 @@
 namespace App\Services\Protection;
 
 use App\Models\Device;
+use App\Models\Network\NetworkSubnet;
+use App\Services\Network\Ipv4Cidr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Plans Wake-on-LAN delivery: which MAC to wake and which online device ("relay") in the same
@@ -53,9 +56,16 @@ class WakeOnLanPlanner
         $subnets = array_values(array_unique(array_map(fn (string $ip) => self::subnetKey($ip), $ips)));
         $gateways = $this->gateways($tags);
 
-        $cacheKey = implode('|', $subnets).'#'.implode('|', $gateways);
+        // The Network module knows real prefix lengths (a /23 or a /26): when the target sits in a known subnet, the relay must be inside it and the
+        // directed broadcast is that subnet's broadcast. Without IPAM data the /24 / same-gateway inference above is all there is.
+        $cidr = $this->knownSubnet($ips);
+        if ($cidr !== null) {
+            $subnets = array_values(array_unique(array_merge($subnets, $cidr->slash24Prefixes())));
+        }
+
+        $cacheKey = implode('|', $subnets).'#'.implode('|', $gateways).'#'.($cidr ?? '');
         if (! array_key_exists($cacheKey, $relayCache)) {
-            $relayCache[$cacheKey] = $this->findRelay($target, $subnets, $gateways, $offlineAfter);
+            $relayCache[$cacheKey] = $this->findRelay($target, $subnets, $gateways, $offlineAfter, $cidr);
         }
         $relay = $relayCache[$cacheKey];
         if (! $relay instanceof Device) {
@@ -65,7 +75,7 @@ class WakeOnLanPlanner
             ));
         }
 
-        $broadcast = $broadcastOverride ?? $this->broadcastFor($subnets, $relay);
+        $broadcast = $broadcastOverride ?? ($cidr?->broadcastIp() ?? $this->broadcastFor($subnets, $relay));
 
         return [
             'ok' => true,
@@ -80,10 +90,37 @@ class WakeOnLanPlanner
     }
 
     /**
+     * The IPAM subnet (Network module) that contains one of the target's addresses, when one is known and small enough to reason about (/20 to /30).
+     *
+     * @param  list<string>  $ips
+     */
+    private function knownSubnet(array $ips): ?Ipv4Cidr
+    {
+        try {
+            if (! Schema::hasTable('network_subnets')) {
+                return null;
+            }
+            $rows = NetworkSubnet::query()->where('prefix', '>=', 20)->where('prefix', '<=', 30)->orderByDesc('prefix')->get(['cidr']);
+            foreach ($ips as $ip) {
+                foreach ($rows as $row) {
+                    $cidr = Ipv4Cidr::tryParse($row->cidr);
+                    if ($cidr !== null && $cidr->contains($ip)) {
+                        return $cidr;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return null;
+    }
+
+    /**
      * @param  list<string>  $subnets  "a.b.c" prefixes
      * @param  list<string>  $gateways
      */
-    private function findRelay(Device $target, array $subnets, array $gateways, int $offlineAfter): ?Device
+    private function findRelay(Device $target, array $subnets, array $gateways, int $offlineAfter, ?Ipv4Cidr $cidr = null): ?Device
     {
         $cutoff = ProtectionTime::now()->subMinutes(max(1, $offlineAfter));
 
@@ -110,6 +147,9 @@ class WakeOnLanPlanner
             $candidateTags = is_array($candidate->tags) ? $candidate->tags : [];
             $candidateSubnets = array_map(fn (string $ip) => self::subnetKey($ip), $this->ipv4Addresses($candidateTags));
             $sameSubnet = array_intersect($subnets, $candidateSubnets) !== [];
+            if ($cidr !== null) {
+                $sameSubnet = collect($this->ipv4Addresses($candidateTags))->contains(fn (string $ip) => $cidr->contains($ip));
+            }
             $sameGateway = $gateways !== [] && array_intersect($gateways, $this->gateways($candidateTags)) !== [];
             if (! $sameSubnet && ! $sameGateway) {
                 continue;

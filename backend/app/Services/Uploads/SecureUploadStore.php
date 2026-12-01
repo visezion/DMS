@@ -72,4 +72,52 @@ class SecureUploadStore
 
         return is_file($path) ? ['path' => $path, 'content_type' => (string) $contentType] : null;
     }
+
+    /** @var array<string,string> MIME type => extension for private (signed-in only) attachments. No HTML, SVG, scripts or archives. */
+    public const ATTACHMENT_TYPES = [
+        'image/png' => 'png', 'image/jpeg' => 'jpg', 'image/gif' => 'gif', 'image/webp' => 'webp',
+        'application/pdf' => 'pdf', 'text/plain' => 'txt',
+    ];
+
+    /**
+     * Stores a private attachment under storage/app/private/{kind} with a generated name and a server-derived extension.
+     * It is never web-served from a public path; the owning controller streams it after an authorisation check.
+     *
+     * @return array{stored_name:string,mime:string,size:int}
+     */
+    public function storePrivateFile(UploadedFile $file, string $kind, string $field = 'file', int $maxBytes = 5 * 1024 * 1024): array
+    {
+        if (! preg_match('/^[a-z0-9-]{3,40}$/', $kind)) {
+            throw new \InvalidArgumentException('Unknown upload kind.');
+        }
+        $mime = strtolower((string) $file->getMimeType());
+        $extension = self::ATTACHMENT_TYPES[$mime] ?? null;
+        if ($extension === null || $file->getSize() > $maxBytes) {
+            throw ValidationException::withMessages([$field => 'Only PNG, JPEG, GIF, WebP, PDF or plain-text files up to '.intdiv($maxBytes, 1048576).' MB are accepted.']);
+        }
+        $directory = $this->privateDirectory($kind);
+        if (! is_dir($directory)) {
+            mkdir($directory, 0755, true);
+        }
+        $name = date('YmdHis').'-'.Str::lower(Str::random(24)).'.'.$extension;
+        $size = (int) $file->getSize();
+        $file->move($directory, $name);
+
+        return ['stored_name' => $name, 'mime' => $mime, 'size' => $size];
+    }
+
+    public function privateDirectory(string $kind): string
+    {
+        return storage_path('app'.DIRECTORY_SEPARATOR.'private'.DIRECTORY_SEPARATOR.$kind);
+    }
+
+    public function resolvePrivate(string $kind, string $storedName): ?string
+    {
+        if (! preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/', $storedName) || str_contains($storedName, '..')) {
+            return null;
+        }
+        $path = $this->privateDirectory($kind).DIRECTORY_SEPARATOR.$storedName;
+
+        return is_file($path) ? $path : null;
+    }
 }

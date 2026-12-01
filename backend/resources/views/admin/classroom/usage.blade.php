@@ -1,0 +1,34 @@
+<x-classroom.page title="Usage" description="How busy each room was, from the sign-ins the PCs reported while classes were running. Sign-in records name users and are deleted after {{ $retention }} days.">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-occupancy>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-lg font-semibold text-slate-900">Busiest PCs in use, by hour of the day (last {{ $days }} days)</h3>
+            <form method="get" class="flex items-center gap-2 text-xs text-slate-600">Days <select name="days" class="pr-field" onchange="this.form.submit()">@foreach ([7, 14, 30, 90] as $d)<option value="{{ $d }}" @selected($days === $d)>{{ $d }}</option>@endforeach</select></form>
+        </div>
+        <div class="mt-3 overflow-x-auto">
+            <table class="min-w-full text-xs">
+                <thead><tr class="text-left text-slate-500"><th class="py-1 pr-3">Room</th><th class="pr-3">PCs</th><th class="pr-3">Sign-ins</th>@for ($h = 6; $h <= 22; $h++)<th class="px-1 text-center">{{ $h }}</th>@endfor</tr></thead>
+                <tbody>
+                    @foreach ($occupancy as $row)
+                        <tr class="border-t border-slate-100" data-occupancy-row data-room-name="{{ $row['room']->name }}">
+                            <td class="py-1 pr-3 font-medium text-slate-800">{{ $row['room']->name }}</td><td class="pr-3">{{ $row['pcs'] }}</td><td class="pr-3">{{ $row['signins'] }}</td>
+                            @for ($h = 6; $h <= 22; $h++)
+                                @php $v = $row['hours'][$h]; $pct = $row['pcs'] > 0 ? min(100, (int) round($v * 100 / $row['pcs'])) : 0; @endphp
+                                <td class="px-1 text-center" title="{{ $v }} of {{ $row['pcs'] }} PCs"><span class="inline-block min-w-[1.6rem] rounded px-1 {{ $v === 0 ? 'text-slate-300' : ($pct >= 70 ? 'bg-emerald-200 text-emerald-900' : 'bg-sky-100 text-sky-900') }}">{{ $v }}</span></td>
+                            @endfor
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </section>
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-run-usage>
+        <h3 class="text-lg font-semibold text-slate-900">Recent classes</h3>
+        <ul class="mt-2 divide-y divide-slate-100 text-sm">
+            @forelse ($runs as $run)
+                <li class="py-2" data-run-usage-row>{{ $run->starts_at->timezone(config('app.timezone'))->format('D j M H:i') }} &middot; <strong>{{ $run->title }}</strong> in {{ $rooms[$run->room_id]->name ?? 'room' }}: {{ $summary[$run->id]['students'] ?? 0 }} user(s) on {{ $summary[$run->id]['pcs'] ?? 0 }} PC(s)</li>
+            @empty
+                <li class="py-2 text-slate-500">No classes have run yet.</li>
+            @endforelse
+        </ul>
+    </section>
+</x-classroom.page>

@@ -5,6 +5,13 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.6.2-preview] - Unreleased
+
+- **`discard_maintenance` local API operation** (privileged). Throws away everything done in the thawed (maintenance) session and returns to the protected baseline: the engine asks the active provider through the new
+  optional `IProviderDiscardThaw` (implemented by the vhdx provider, whose `DiscardThawAsync` already existed but had no wire command), ends the maintenance session without running its tasks' completion, re-requests `frozen`,
+  emits the `maintenance_discarded` event (warning) and queues the optional restart. A device that is not in a thawed or maintenance session is refused with `state_conflict`; a provider that cannot discard (uwf, native,
+  recovery) with `provider_unavailable`; a wrong `maintenance_id` with `maintenance_not_found`. Idempotent by `command_id`. `IFreezeEngineClient.DiscardMaintenanceAsync`. Five engine tests. Experimental, lab only.
+
 ## [0.6.1-preview] - Unreleased
 
 - **vhdx upkeep no longer cancels the recovery provider's one-time WinPE boot.** `VhdxSessionManager.BootSequenceAllowed` still clears any `bootsequence` that names something other than a vhdx entry (reported as tampering),

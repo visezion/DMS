@@ -412,6 +412,13 @@ public sealed class MaintenanceOrchestrator
         }
     }
 
+    /// <summary>The id of the maintenance run this agent still has open (not finished and not yet posted), or <c>null</c>.</summary>
+    public string? ActiveMaintenanceId()
+    {
+        MaintenanceState? state = _store.Load();
+        return state is null || state.ResultPosted || state.FinalOutcome is not null ? null : state.MaintenanceId;
+    }
+
     /// <summary>
     /// Cancels the run with this id: stops the task that is running, ends the engine's window with outcome <c>cancelled</c> (the engine
     /// restores the prior mode; a restart re-freezes a device the window had thawed) and posts the

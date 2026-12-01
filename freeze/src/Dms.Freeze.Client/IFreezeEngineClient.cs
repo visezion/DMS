@@ -34,6 +34,9 @@ public interface IFreezeEngineClient
     /// <summary>Ends the maintenance window and re-requests the mode that was active before it (optionally restarting).</summary>
     Task<EndMaintenanceResult> EndMaintenanceAsync(EndMaintenanceRequest request, CancellationToken cancellationToken = default);
 
+    /// <summary>Throws away the changes of the maintenance (thawed) session and returns to the protected baseline (vhdx provider only).</summary>
+    Task<DiscardMaintenanceResult> DiscardMaintenanceAsync(DiscardMaintenanceRequest request, CancellationToken cancellationToken = default);
+
     /// <summary>The engine's recent events (acknowledged or not) and how many are still unacknowledged.</summary>
     Task<GetEventsResult> GetEventsAsync(GetEventsRequest? request = null, CancellationToken cancellationToken = default);
 

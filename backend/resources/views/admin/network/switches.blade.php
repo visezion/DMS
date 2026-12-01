@@ -1,0 +1,20 @@
+<x-network.page title="Switches and ports" description="Switches are read over SNMP by a computer that can reach them (so switches on other networks work too). You see their ports and which devices are plugged into each port.">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        @forelse ($switches as $s)
+            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 first:border-0" data-switch="{{ $s->address }}">
+                <div><a class="font-semibold underline" href="{{ route('admin.network.switches.show', ['switchId' => $s->id]) }}">{{ $s->name }}</a>
+                    <span class="text-sm text-slate-600">{{ $s->address }} &middot; {{ $s->last_poll_status === 'ok' ? 'read '.$s->last_polled_at?->diffForHumans() : ($s->last_poll_status === 'failed' ? 'last read failed: '.$s->last_error : 'not read yet') }}</span></div>
+                @if ($can['probe'])<form method="post" action="{{ route('admin.network.switches.poll', ['switchId' => $s->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Poll now</button></form>@endif
+            </div>
+        @empty
+            <p class="text-sm text-slate-600">No switches added yet.</p>
+        @endforelse
+    </section>
+    @if ($can['manage'])
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="font-semibold text-slate-900">Add a switch</h3>
+            @if ($credentials->isEmpty())<p class="mt-1 text-sm text-amber-800">Save SNMP credentials under Settings first.</p>@endif
+            @include('admin.network.partials.switch-form', ['action' => route('admin.network.switches.store'), 'switch' => null, 'credentials' => $credentials, 'probes' => $probes])
+        </section>
+    @endif
+</x-network.page>
