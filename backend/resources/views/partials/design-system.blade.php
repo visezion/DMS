@@ -242,10 +242,25 @@
     .ds-page-header h1 { margin: 0; font-size: 1.5rem; line-height: 1.25; font-weight: 700; color: var(--ds-text); overflow-wrap: anywhere; }
     .ds-page-header p.ds-page-header__desc { margin: 0.25rem 0 0; max-width: 46rem; font-size: 0.9375rem; color: var(--ds-text-2); }
     .ds-page-header__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+    /* Short description + "?" that opens the full explanation (native <details>: keyboard and screen-reader friendly, no script). */
+    .ds-page-header__descrow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.25rem 0.375rem; margin-top: 0.25rem; }
+    .ds-page-header__descrow p.ds-page-header__desc { margin: 0; }
+    .ds-help { position: relative; display: inline-block; }
+    .ds-help__btn { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; color: var(--ds-muted); }
+    .ds-help__btn::-webkit-details-marker { display: none; }
+    .ds-help__btn:hover, .ds-help[open] .ds-help__btn { color: var(--ds-accent-text, var(--ds-text)); background: var(--ds-surface-2, rgba(127,127,127,.12)); }
+    .ds-help__btn:focus-visible { outline: 2px solid var(--ds-focus, currentColor); outline-offset: 2px; }
+    .ds-help__panel { position: absolute; z-index: 30; top: calc(100% + 0.375rem); left: 0; width: min(28rem, calc(100vw - 2rem)); padding: 0.75rem 0.875rem; border: 1px solid var(--ds-border); border-radius: 0.75rem; background: var(--ds-surface, #fff); color: var(--ds-text); box-shadow: 0 10px 30px rgba(15,23,42,.14); font-size: 0.875rem; line-height: 1.55; }
+    .ds-help__panel p { margin: 0; }
+    .ds-help__panel .ds-help__title { margin-bottom: 0.25rem; font-weight: 600; }
+    @media (max-width: 639px) { .ds-help__panel { position: fixed; left: 1rem; right: 1rem; top: auto; width: auto; } }
 
-    .ds-tabs { display: flex; flex-wrap: nowrap; gap: 0.25rem; overflow-x: auto; max-width: 100%; border-bottom: 1px solid var(--ds-border); scrollbar-width: thin; }
+    /* The base line is an inset shadow (not a border + negative tab margin), so nothing overflows vertically: no stray vertical
+       scrollbar next to the tabs. Sideways scrolling stays for narrow screens, without a visible scrollbar. */
+    .ds-tabs { display: flex; flex-wrap: nowrap; gap: 0.25rem; overflow-x: auto; overflow-y: hidden; max-width: 100%; box-shadow: inset 0 -1px 0 var(--ds-border); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .ds-tabs::-webkit-scrollbar { display: none; }
     .ds-tab {
-        display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; padding: 0.55rem 0.85rem; margin-bottom: -1px;
+        display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; padding: 0.55rem 0.85rem; flex: 0 0 auto;
         font-size: 0.875rem; font-weight: 600; color: var(--ds-text-2); text-decoration: none; border-bottom: 2px solid transparent;
     }
     .ds-tab:hover { color: var(--ds-text); }

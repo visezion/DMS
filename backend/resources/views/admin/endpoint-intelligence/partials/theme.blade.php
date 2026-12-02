@@ -408,9 +408,12 @@
         display: flex;
         gap: 0.7rem;
         overflow-x: auto;
+        overflow-y: hidden;
         padding: 0.95rem 0 0.2rem;
-        scrollbar-width: thin;
+        scrollbar-width: none;
     }
+
+    .endpoint-intelligence-shell .ei-smart-nav__tabs::-webkit-scrollbar { display: none; }
 
     .endpoint-intelligence-shell .ei-smart-tab {
         display: inline-flex;
