@@ -226,7 +226,9 @@
     }
 
     /* ---- page ------------------------------------------------------------------------------------------------------- */
-    .ds-page { width: 100%; max-width: 90rem; margin: 0 auto; padding: 1.25rem 1rem 3rem; display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+    /* Pages use the full width of the content area (owner preference); text blocks keep their own reading measure. */
+    .ds-page { width: 100%; max-width: none; margin: 0; padding: 1.25rem 1rem 3rem; display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+    @media (min-width: 1024px) { .ds-page { padding-left: 1.75rem; padding-right: 1.75rem; } }
     @media (min-width: 1024px) { .ds-page { padding: 1.75rem 2rem 4rem; gap: 1.5rem; } }
     .ds-page > * { min-width: 0; }
 
