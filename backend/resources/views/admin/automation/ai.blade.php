@@ -1,6 +1,6 @@
 <x-admin-layout title="AI helpers" heading="AI helpers">
     @php $lic = ['green' => 'bg-green-100 text-green-800', 'amber' => 'bg-amber-100 text-amber-800', 'red' => 'bg-red-100 text-red-800', 'unknown' => 'bg-slate-100 text-slate-700']; @endphp
-    <x-ui.page-header title="AI helpers" description="Optional. They summarise, explain and draft. They only propose: they cannot run, approve or publish anything, and they never see passwords or keys." icon="sparkles">
+    <x-ui.page-header title="AI helpers" description="Optional AI that only suggests" help="Optional. They summarise, explain and draft. They only propose: they cannot run, approve or publish anything, and they never see passwords or keys." icon="sparkles">
         <x-ui.button :href="route('admin.integrations.index')" icon="plug">AI model settings</x-ui.button>
     </x-ui.page-header>
     @if ($errors->any())<x-ui.alert tone="danger" data-errors>@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif

@@ -5,7 +5,7 @@
         $updatedToday = $pageNotes->filter(fn ($n) => $n->updated_at && $n->updated_at->isToday())->count();
     @endphp
 
-    <x-ui.page-header title="Admin Notes" description="Capture operational context, deployment reminders and incident handover details in one place." icon="notebook-pen" />
+    <x-ui.page-header title="Admin Notes" description="Operational notes and handovers" help="Capture operational context, deployment reminders and incident handover details in one place." icon="notebook-pen" />
 
     <section class="ds-stats">
         <x-ui.stat label="Total" :value="$notes->total()" icon="notebook-pen" />

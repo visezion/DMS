@@ -1,4 +1,4 @@
-<x-network.page title="Network settings" description="SNMP credentials, the vendor list and optional integrations.">
+<x-network.page title="Network settings" description="SNMP, vendors and integrations" help="SNMP credentials, the vendor list and optional integrations.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h3 class="font-semibold text-slate-900">SNMP credentials</h3>
         <p class="text-sm text-slate-600">Read-only access to switches. They are stored encrypted, sent only to the computer that reads the switch, and never shown again. Use SNMPv3 where the switch supports it: v2c sends its community in clear text on your network.</p>

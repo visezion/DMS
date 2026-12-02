@@ -25,7 +25,7 @@
     $commandStatuses = ['succeeded', 'failed', 'queued', 'sent', 'acked', 'running', 'pending_approval', 'expired', 'cancelled', 'rejected'];
     $presetFrom = fn (int $days) => now()->subDays($days - 1)->format('Y-m-d');
 @endphp
-<x-protection.page title="Reports" description="How maintenance and commands went in a date range, and the PCs that need attention now. Status figures describe the lab right now, not the range.">
+<x-protection.page title="Reports" description="Maintenance and command results" help="How maintenance and commands went in a date range, and the PCs that need attention now. Status figures describe the lab right now, not the range.">
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <form method="GET" action="{{ route('admin.protection.reports') }}" class="flex flex-wrap items-end gap-3">
             <div><label for="rp-from" class="pr-label">From</label><input id="rp-from" type="date" name="from" value="{{ $from }}" class="pr-field"></div>

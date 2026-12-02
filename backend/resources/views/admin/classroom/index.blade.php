@@ -1,4 +1,4 @@
-<x-classroom.page title="Rooms now" description="Every lab and classroom, who is teaching in it and how many PCs are online. A lecturer can open a room only while one of their own classes is running in it.">
+<x-classroom.page title="Rooms now" description="Labs and who is teaching" help="Every lab and classroom, who is teaching in it and how many PCs are online. A lecturer can open a room only while one of their own classes is running in it.">
     @if (count($suggestions))
         <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" data-suggestions>
             <p class="font-semibold">Suggestions (nothing is done automatically)</p>

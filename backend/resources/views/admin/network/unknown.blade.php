@@ -1,4 +1,4 @@
-<x-network.page title="Unknown devices" description="Devices that were seen on the network but do not run the DMS agent. Decide what each one is.">
+<x-network.page title="Unknown devices" description="Devices without the DMS agent" help="Devices that were seen on the network but do not run the DMS agent. Decide what each one is.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         @if ($unknown->isEmpty())
             <p class="text-sm text-slate-600">Nothing unknown right now.</p>

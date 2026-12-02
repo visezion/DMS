@@ -1,4 +1,4 @@
-@props(['title', 'description' => null])
+@props(['title', 'description' => null, 'help' => null])
 @php
     $viewer = auth()->user();
     $tabs = [
@@ -15,7 +15,7 @@
 <x-admin-layout :title="$title.' - Classrooms'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-classroom-page>
-        <x-ui.page-header :title="$title" :description="$description" icon="graduation-cap" eyebrow="Classrooms and labs" />
+        <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="graduation-cap" eyebrow="Classrooms and labs" />
         <x-ui.tabs label="Classroom sections" :items="collect($tabs)->reject(fn ($t) => $t['perm'] === 'view' && ! $canRead)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->values()->all()" />
         @if (is_array($classroomError) && ! empty($classroomError['message']))
             <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-classroom-error data-error-code="{{ $classroomError['code'] ?? '' }}"><p class="font-semibold">{{ $classroomError['message'] }}</p></section>

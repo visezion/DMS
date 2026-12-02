@@ -19,7 +19,8 @@ return [
     'profile' => [
         'title' => 'My Profile',
         'account' => 'Account',
-        'account_help' => 'Your login identity and avatar.',
+        'account_help' => 'Your login identity and avatar. Change your name, e-mail, time zone and password here.',
+        'account_short' => 'Your login and avatar',
         'preferences' => 'Profile & Preferences',
         'full_name' => 'Full Name',
         'email' => 'Email',

@@ -1,6 +1,6 @@
 <x-admin-layout title="Person" heading="Directory">
     @php $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-600'; @endphp
-    @include('admin.directory.partials.subnav', ['title' => ($person->display_name ?: $person->username), 'description' => 'State: '.$person->state.($person->state_changed_at ? ' since '.$person->state_changed_at->format('Y-m-d H:i') : '')])
+    @include('admin.directory.partials.subnav', ['title' => ($person->display_name ?: $person->username), 'description' => 'Directory person', 'help' => 'State: '.$person->state.($person->state_changed_at ? ' since '.$person->state_changed_at->format('Y-m-d H:i') : '')])
 
     @if($readOnly)
         <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 mb-4 text-sm text-amber-900" data-readonly-note>

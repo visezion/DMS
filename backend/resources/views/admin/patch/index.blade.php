@@ -2,7 +2,7 @@
     $sev = $overview['missing_by_severity'];
     $stateTone = ['awaiting_approval' => 'amber', 'scheduled' => 'sky', 'running' => 'sky', 'needs_attention' => 'rose'];
 @endphp
-<x-patch.page title="Updates" description="See which PCs are missing Windows updates, decide what is approved, and patch protected PCs safely: thaw, install, check, freeze again.">
+<x-patch.page title="Updates" description="Windows updates across PCs" help="See which PCs are missing Windows updates, decide what is approved, and patch protected PCs safely: thaw, install, check, freeze again.">
     <section aria-label="Counts">
         <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <x-protection.metric label="Missing critical" :value="number_format($sev['critical'])" :hint="$overview['devices_missing_critical'].' PC(s) affected'" :tone="$sev['critical'] > 0 ? 'rose' : 'emerald'" data-count="critical" />

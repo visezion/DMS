@@ -37,7 +37,7 @@
         $ruleTypes = $catalogItems->pluck('item.rule_type')->filter()->unique()->count();
     @endphp
 <div class="catalog-shell space-y-4">
-        <x-ui.page-header title="Policy Catalog" description="Create reusable rule templates for faster policy authoring, then maintain them in one place." icon="library">
+        <x-ui.page-header title="Policy Catalog" description="Reusable policy templates" help="Create reusable rule templates for faster policy authoring, then maintain them in one place." icon="library">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
         </x-ui.page-header>
 

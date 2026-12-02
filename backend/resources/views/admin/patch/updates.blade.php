@@ -1,5 +1,5 @@
 @php $sevTone = ['critical' => 'rose', 'important' => 'amber', 'moderate' => 'sky', 'low' => 'slate']; @endphp
-<x-patch.page title="Updates" description="The updates PCs are missing. Approve what should be installed. Declined updates are never installed.">
+<x-patch.page title="Updates" description="Approve missing updates" help="The updates PCs are missing. Approve what should be installed. Declined updates are never installed.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <nav class="flex flex-wrap gap-2 text-sm" aria-label="Filter">
             @foreach (['pending' => 'Waiting for a decision', 'approved' => 'Approved', 'declined' => 'Declined', 'all' => 'All'] as $key => $label)

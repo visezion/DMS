@@ -4,7 +4,7 @@
         $activeTenant = $activeTenantId ? $tenantMap->get($activeTenantId) : null;
     @endphp
 
-    <x-ui.page-header title="SaaS dashboard" description="Platform-wide totals across tenants, users, devices and jobs." icon="layout-dashboard" />
+    <x-ui.page-header title="SaaS dashboard" description="Totals across tenants" help="Platform-wide totals across tenants, users, devices and jobs." icon="layout-dashboard" />
 
     <section class="ds-stats">
         <x-ui.stat label="Tenants" :value="(int) ($summary['tenants_total'] ?? 0)" :hint="'Active '.(int) ($summary['tenants_active'] ?? 0).' / Inactive '.(int) ($summary['tenants_inactive'] ?? 0)" icon="building-2" />

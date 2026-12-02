@@ -1,6 +1,6 @@
 <x-admin-layout title="Local admin passwords" heading="Directory">
     @php $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm'; $badge = ['ok' => 'bg-green-100 text-green-800', 'pending' => 'bg-amber-100 text-amber-800', 'rotating' => 'bg-amber-100 text-amber-800', 'failed' => 'bg-red-100 text-red-800']; @endphp
-    @include('admin.directory.partials.subnav', ['title' => 'Local administrator passwords', 'description' => 'DMS sets a different random password for a local administrator account on each computer, keeps it encrypted, and changes it again after use. Windows LAPS cannot do this without Active Directory or Entra, so DMS does it itself.'])
+    @include('admin.directory.partials.subnav', ['title' => 'Local administrator passwords', 'description' => 'Unique local admin passwords', 'help' => 'DMS sets a different random password for a local administrator account on each computer, keeps it encrypted, and changes it again after use. Windows LAPS cannot do this without Active Directory or Entra, so DMS does it itself.'])
 
     <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 overflow-x-auto">
         <table class="w-full text-sm"><thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3">Computer</th><th class="pr-3">Account</th><th class="pr-3">Status</th><th class="pr-3">Changed</th><th class="pr-3">Next change</th><th></th></tr></thead><tbody>

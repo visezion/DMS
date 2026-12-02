@@ -1,5 +1,5 @@
 @php use App\Services\Lockdown\LockdownText; @endphp
-<x-lockdown.page title="Policies" description="Application control and USB rules. Start with the audit policy: it blocks nothing.">
+<x-lockdown.page title="Policies" description="Application and USB rules" help="Application control and USB rules. Start with the audit policy: it blocks nothing.">
     @include('admin.lockdown.partials.approvals', ['approvals' => $approvals, 'can' => $can, 'userId' => $userId])
 
     @if ($can['audit'] || $can['device_control'])

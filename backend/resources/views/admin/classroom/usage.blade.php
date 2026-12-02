@@ -1,4 +1,4 @@
-<x-classroom.page title="Usage" description="How busy each room was, from the sign-ins the PCs reported while classes were running. Sign-in records name users and are deleted after {{ $retention }} days.">
+<x-classroom.page title="Usage" description="How busy each room was" help="How busy each room was, from the sign-ins the PCs reported while classes were running. Sign-in records name users and are deleted after {{ $retention }} days.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-occupancy>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-lg font-semibold text-slate-900">Busiest PCs in use, by hour of the day (last {{ $days }} days)</h3>

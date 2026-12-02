@@ -3,7 +3,7 @@
 
     $opTone = fn (?string $status) => match ($status) { 'issued' => 'emerald', 'approved' => 'sky', 'pending_approval' => 'amber', 'rejected', 'expired' => 'rose', default => 'slate' };
 @endphp
-<x-protection.page title="Recovery codes and approvals" description="Give a recovery code to someone locked out at a PC, and approve or reject requests that need a second person.">
+<x-protection.page title="Recovery codes and approvals" description="Codes and second-person approvals" help="Give a recovery code to someone locked out at a PC, and approve or reject requests that need a second person.">
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Recovery coverage">
         <x-protection.metric label="Devices with a recovery key" :value="number_format($coverage['devices_with_recovery_key'])" hint="Codes can be produced for these" />
         <x-protection.metric label="Engines installed" :value="number_format($coverage['engines_installed'])" />

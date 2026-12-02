@@ -1,6 +1,6 @@
 <x-admin-layout title="Package Detail" heading="Package Detail">
     <div class="space-y-6">
-        <x-ui.page-header :title="$package->name" :description="'Software package '.$package->slug.' from '.($package->publisher ?: 'no publisher').', type '.strtoupper((string) $package->package_type).'. Add versions and review rollouts below.'" icon="package">
+        <x-ui.page-header :title="$package->name" description="Software package" :help="'Software package '.$package->slug.' from '.($package->publisher ?: 'no publisher').', type '.strtoupper((string) $package->package_type).'. Add versions and review rollouts below.'" icon="package">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.packages')">Back to Packages</x-ui.button>
             <form method="POST" action="{{ route('admin.packages.delete', $package->id) }}" onsubmit="return confirm('Delete package {{ $package->name }} and all versions/files/jobs?');">
                 @csrf

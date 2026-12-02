@@ -4,7 +4,7 @@
     [$statusLabel, $statusTone] = $statusText[$card['status']];
     $history = is_array($scan?->history) ? $scan->history : [];
 @endphp
-<x-patch.page :title="$device->hostname" description="Update status of this PC.">
+<x-patch.page :title="$device->hostname" description="Update status of this PC" help="Update status of this PC: which updates are missing, installed or failed, and what the next patch run will do.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-device-card>
         <div class="flex flex-wrap items-center justify-between gap-2">
             <x-protection.badge :tone="$statusTone" data-device-status>{{ $statusLabel }}</x-protection.badge>

@@ -110,7 +110,7 @@
         }
     </style>
     <div class="security-hardening-shell space-y-4">
-    <x-ui.page-header title="Security hardening" description="A read-only view of runtime controls, environment flags and job health. These checks report status; they do not change settings." icon="shield-check">
+    <x-ui.page-header title="Security hardening" description="Read-only security checks" help="A read-only view of runtime controls, environment flags and job health. These checks report status; they do not change settings." icon="shield-check">
         <x-ui.button variant="secondary" icon="settings" :href="route('admin.settings')">Open Security Settings</x-ui.button>
     </x-ui.page-header>
 

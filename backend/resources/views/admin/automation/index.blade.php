@@ -4,7 +4,7 @@
                  'succeeded' => 'bg-green-100 text-green-800', 'running' => 'bg-sky-100 text-sky-800', 'pending' => 'bg-sky-100 text-sky-800', 'waiting' => 'bg-sky-100 text-sky-800',
                  'awaiting_approval' => 'bg-amber-100 text-amber-800', 'failed' => 'bg-red-100 text-red-800', 'timed_out' => 'bg-red-100 text-red-800', 'cancelled' => 'bg-slate-200 text-slate-700', 'rejected' => 'bg-slate-200 text-slate-700'];
     @endphp
-    <x-ui.page-header title="Automation" description="Workflows run on a schedule, on a DMS event or by hand. Anything that changes protection, power or software waits for a person's approval, and every step is recorded." icon="bot">
+    <x-ui.page-header title="Automation" description="Workflows with approvals" help="Workflows run on a schedule, on a DMS event or by hand. Anything that changes protection, power or software waits for a person's approval, and every step is recorded." icon="bot">
         @if ($can['edit'])<x-ui.button variant="primary" icon="plus" :href="route('admin.automation.workflows.create')">New workflow</x-ui.button>@endif
     </x-ui.page-header>
 

@@ -1,5 +1,5 @@
 <x-admin-layout title="Getting Started" heading="Getting Started">
-    <x-ui.page-header title="Getting Started" description="A quick guide to what each module does, where to find it and the normal daily workflow." icon="book-open" />
+    <x-ui.page-header title="Getting Started" description="What each module does" help="A quick guide to what each module does, where to find it and the normal daily workflow." icon="book-open" />
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
         <h3 class="text-lg font-semibold">1. What This System Does</h3>

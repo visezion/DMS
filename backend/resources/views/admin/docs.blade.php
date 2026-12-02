@@ -322,7 +322,7 @@
             'It helps less experienced admins work consistently because the platform explains what is wrong and which next action is appropriate.',
         ];
     @endphp
-<x-ui.page-header title="Docs" description="The operator handbook for daily administration, incident response and rollout tasks." icon="book-open" />
+<x-ui.page-header title="Docs" description="Operator handbook" help="The operator handbook for daily administration, incident response and rollout tasks." icon="book-open" />
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 doc-shell">
         <div class="space-y-4">

@@ -7,7 +7,7 @@
         'offline' => '#94a3b8', 'unsupported' => '#8b5cf6', 'error' => '#f43f5e', 'unknown' => '#cbd5e1',
     ];
 @endphp
-<x-protection.page title="Rooms and groups" description="Protection status per room or group. Open one to act on all of its PCs at once.">
+<x-protection.page title="Rooms and groups" description="Status per room or group" help="Protection status per room or group. Open one to act on all of its PCs at once.">
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <form method="GET" action="{{ route('admin.protection.groups') }}" class="flex flex-wrap items-end gap-3">
             <div class="min-w-[14rem] flex-1">

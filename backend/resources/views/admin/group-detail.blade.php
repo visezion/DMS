@@ -71,7 +71,7 @@
         }
     </style>
     <div class="group-detail-shell space-y-4">
-<x-ui.page-header :title="$group->name" :description="($group->description ?: 'No description').'. Last update: '.$group->updated_at.'.'" icon="users">
+<x-ui.page-header :title="$group->name" description="Device group" :help="($group->description ?: 'No description').'. Last update: '.$group->updated_at.'. Manage the members, policies and packages of this group below.'" icon="users">
         <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.groups')">Back to Groups</x-ui.button>
         <form method="POST" action="{{ route('admin.groups.delete', $group->id) }}" onsubmit="return confirm('Delete this group? Members will be detached and cleanup jobs will be queued.');">
             @csrf

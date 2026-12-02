@@ -1,4 +1,4 @@
-@props(['title', 'description' => null])
+@props(['title', 'description' => null, 'help' => null])
 @php
     $tabs = [
         ['label' => 'Overview', 'route' => 'admin.patch.index', 'patterns' => ['admin.patch.index', 'admin.patch.devices*']],
@@ -12,7 +12,7 @@
 <x-admin-layout :title="$title.' - Updates'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-patch-page>
-        <x-ui.page-header :title="$title" :description="$description" icon="refresh-cw" eyebrow="Updates" />
+        <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="refresh-cw" eyebrow="Updates" />
         <x-ui.tabs label="Updates sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
         @if (is_array($patchError) && ! empty($patchError['message']))
             <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-patch-error data-error-code="{{ $patchError['code'] ?? '' }}"><p class="font-semibold">{{ $patchError['message'] }}</p></section>

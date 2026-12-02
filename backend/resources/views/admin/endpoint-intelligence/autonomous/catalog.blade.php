@@ -1,7 +1,8 @@
 <x-admin-layout title="Autonomous Action Catalog" heading="Endpoint Intelligence">
     @include('admin.endpoint-intelligence.autonomous.partials.subnav', [
         'title' => 'Action Catalog',
-        'description' => 'Review safety class, reversibility, target support, and execution strategy for autonomous actions.',
+        'short' => 'Autonomous actions and safety',
+        'help' => 'Review safety class, reversibility, target support, and execution strategy for autonomous actions.',
     ])
 
     <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

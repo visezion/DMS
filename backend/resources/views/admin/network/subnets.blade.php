@@ -1,4 +1,4 @@
-<x-network.page title="Subnets" description="The networks DMS knows about, how many of their addresses were seen, and how full they are. Subnets are found automatically from the agents; you can add or correct them.">
+<x-network.page title="Subnets" description="Known networks and how full they are" help="The networks DMS knows about, how many of their addresses were seen, and how full they are. Subnets are found automatically from the agents; you can add or correct them.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         @if ($stats->isEmpty())
             <p class="text-sm text-slate-600">No subnets yet.</p>

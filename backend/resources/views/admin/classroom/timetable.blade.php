@@ -1,4 +1,4 @@
-<x-classroom.page title="Timetable" description="Classes by room and time. When a class starts, its lab profile is applied to the room's PCs; when it ends, the profile is taken off and the PCs are cleaned up. Times are in {{ $tz }}.">
+<x-classroom.page title="Timetable" description="Classes by room and time" help="Classes by room and time. When a class starts, its lab profile is applied to the room's PCs; when it ends, the profile is taken off and the PCs are cleaned up. Times are in {{ $tz }}.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-upcoming-runs>
         <h3 class="text-lg font-semibold text-slate-900">Coming up</h3>
         <ul class="mt-2 divide-y divide-slate-100 text-sm">

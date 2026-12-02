@@ -1,6 +1,6 @@
 <x-admin-layout title="Import people" heading="Directory">
     @php $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm'; @endphp
-    @include('admin.directory.partials.subnav', ['title' => 'Import people from a CSV file', 'description' => 'Preview first: nothing changes until you choose "Import". People are matched by user name; people that come from a directory server are never changed by an import.'])
+    @include('admin.directory.partials.subnav', ['title' => 'Import people from a CSV file', 'description' => 'Add people from a CSV file', 'help' => 'Preview first: nothing changes until you choose "Import". People are matched by user name; people that come from a directory server are never changed by an import.'])
 
     <form method="POST" action="{{ route('admin.directory.users.import.run') }}" enctype="multipart/form-data" class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 grid gap-3">
         @csrf

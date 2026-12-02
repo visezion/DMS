@@ -1,6 +1,6 @@
 <x-admin-layout title="Endpoint file backup" heading="Endpoint file backup">
     <div class="space-y-5" data-endpoint-backup-page>
-        <x-ui.page-header title="Endpoint file backup" description="Optional: back up user folders of Windows PCs to your own restic repository (restic is BSD-2-Clause free software; DMS does not bundle it). On DMS Freeze PCs keep user data in persistent folders or on a data drive, otherwise a restart discards it." icon="monitor">
+        <x-ui.page-header title="Endpoint file backup" description="Optional file backup for PCs" help="Optional: back up user folders of Windows PCs to your own restic repository (restic is BSD-2-Clause free software; DMS does not bundle it). On DMS Freeze PCs keep user data in persistent folders or on a data drive, otherwise a restart discards it." icon="monitor">
             <x-ui.button :href="route('admin.backups.index')" icon="hard-drive">Server backups</x-ui.button>
         </x-ui.page-header>
         @if (session('status'))<x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>@endif

@@ -1,4 +1,4 @@
-<x-network.page title="Find an address" description="Search by IP address, MAC address, name or vendor.">
+<x-network.page title="Find an address" description="Find by IP, MAC, name or vendor" help="Search by IP address, MAC address, name or vendor.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <form method="get" action="{{ route('admin.network.search') }}" class="flex gap-2">
             <input name="q" value="{{ $term }}" placeholder="192.168.10.7, aa:bb:cc, printer, HP" class="w-full max-w-md rounded border-slate-300 text-sm">

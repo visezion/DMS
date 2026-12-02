@@ -6,7 +6,7 @@
     $overdue = $schedule['enabled'] && $next !== null && $next->lt(now()->subMinutes(5));
     $summary = $schedule['execution_summary'] ?? [];
 @endphp
-<x-protection.page :title="$schedule['name']" :description="$schedule['description'] ?: 'Maintenance schedule and its run history.'">
+<x-protection.page :title="$schedule['name']" description="Maintenance schedule" :help="$schedule['description'] ?: 'Maintenance schedule and its run history.'">
     <x-slot:actions>
         <a href="{{ route('admin.protection.schedules') }}" class="pr-btn pr-btn-secondary">All schedules</a>
         @if ($can['manage'])

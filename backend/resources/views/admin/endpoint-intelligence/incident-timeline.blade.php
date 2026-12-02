@@ -1,6 +1,6 @@
 <x-admin-layout :title="$incident->title" heading="Incident Timeline">
     <div class="endpoint-intelligence-shell space-y-5">
-    <x-ui.page-header title="Incident Timeline" :description="$incident->title" icon="siren" />
+    <x-ui.page-header title="Incident Timeline" description="Events in this incident" :help="$incident->title.'. The timeline lists the related findings and actions in the order they happened.'" icon="siren" />
     <section class="ds-stats">
         <x-ui.stat label="Severity" :value="ucfirst((string) $incident->severity)" icon="triangle-alert" />
         <x-ui.stat label="Confidence" :value="$incident->confidence" />

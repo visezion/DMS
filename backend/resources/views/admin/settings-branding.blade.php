@@ -13,7 +13,7 @@
         ], is_array($branding ?? null) ? $branding : []);
     @endphp
 
-    <x-ui.page-header title="Branding" description="One identity for the whole product: console, sign-in, setup, public forms, error pages, e-mails and printed labels. Until a project name is set here, the organisation name (or DMS) is used. Text and buttons always get a readable variant of the primary colour, so low-contrast colours never break readability." icon="palette">
+    <x-ui.page-header title="Branding" description="Name, logo and colours" help="One identity for the whole product: console, sign-in, setup, public forms, error pages, e-mails and printed labels. Until a project name is set here, the organisation name (or DMS) is used. Text and buttons always get a readable variant of the primary colour, so low-contrast colours never break readability." icon="palette">
         <x-ui.button variant="secondary" icon="arrow-left" :href="route('admin.settings')">Back to Settings</x-ui.button>
     </x-ui.page-header>
 

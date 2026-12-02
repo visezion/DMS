@@ -1,5 +1,5 @@
 <x-admin-layout title="Policies" heading="Policy Enforcement">
-    <x-ui.page-header title="Policies" description="Create policies from presets, then manage the policies you have created." icon="scroll-text">
+    <x-ui.page-header title="Policies" description="Create and manage policies" help="Create policies from presets, then manage the policies you have created." icon="scroll-text">
         <x-ui.button variant="secondary" icon="layers" :href="route('admin.catalog')">Preset library</x-ui.button>
     </x-ui.page-header>
 <section class="rounded-2xl bg-white border border-slate-200 p-4 space-y-4 policy-shell">

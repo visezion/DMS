@@ -1,6 +1,6 @@
 <x-admin-layout title="Configuration history" heading="Configuration history">
     <div class="space-y-5" data-config-history-page>
-        <x-ui.page-header title="Configuration history" description="Every change to policies, protection policies, application control, agent policies and integration settings is kept as a version (secrets are never kept). Compare versions, and roll back by creating a new version from an old one." icon="history">
+        <x-ui.page-header title="Configuration history" description="Versions of every setting" help="Every change to policies, protection policies, application control, agent policies and integration settings is kept as a version (secrets are never kept). Compare versions, and roll back by creating a new version from an old one." icon="history">
             <x-ui.button :href="route('admin.backups.index')" icon="hard-drive">Backups</x-ui.button>
         </x-ui.page-header>
         @if (session('status'))<x-ui.alert tone="success"><span data-rollback-status>{{ session('status') }}</span></x-ui.alert>@endif

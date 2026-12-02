@@ -1,5 +1,5 @@
 <x-admin-layout title="Directory" heading="Directory">
-    @include('admin.directory.partials.subnav', ['title' => 'Directory', 'description' => 'The people, groups and computers of your organisation. DMS keeps this itself; connecting a directory server or single sign-on is optional.'])
+    @include('admin.directory.partials.subnav', ['title' => 'Directory', 'description' => 'People, groups and computers', 'help' => 'The people, groups and computers of your organisation. DMS keeps this itself; connecting a directory server or single sign-on is optional.'])
 
     <section class="ds-stats">
         <x-ui.stat label="People" :value="$counts['users']" :hint="'active ('.$counts['users_inactive'].' suspended or disabled)'" icon="users" :href="route('admin.directory.users.index')" />

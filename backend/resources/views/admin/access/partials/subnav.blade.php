@@ -14,7 +14,7 @@
     ];
 @endphp
 
-<x-ui.page-header :title="$title" :description="$description" icon="user-cog">
+<x-ui.page-header :title="$title" :description="$description" :help="$help ?? null" icon="user-cog">
     <x-ui.badge tone="neutral" :label="$scopeLabel" icon="layers" />
 </x-ui.page-header>
 

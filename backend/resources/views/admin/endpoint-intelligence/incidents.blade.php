@@ -23,6 +23,7 @@
             'heroIcon' => 'siren',
             'eyebrow' => 'Incidents',
             'title' => 'Understand related security events in one place',
+            'short' => 'Related security events',
             'description' => 'Incidents group related findings into one investigation view so admins can follow the story of an event instead of reviewing isolated alerts one by one.',
             'actions' => $heroActions,
         ])

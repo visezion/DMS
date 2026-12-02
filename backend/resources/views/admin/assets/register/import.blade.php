@@ -1,4 +1,4 @@
-<x-assets.page title="Import assets" description="Upload a CSV file. You see a preview first and nothing is saved until you confirm. Rows are matched by asset tag, else by serial number; a matching row updates that asset, any other row creates one.">
+<x-assets.page title="Import assets" description="Import assets from a CSV file" help="Upload a CSV file. You see a preview first and nothing is saved until you confirm. Rows are matched by asset tag, else by serial number; a matching row updates that asset, any other row creates one.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <form method="post" action="{{ route('admin.assets.register.import.preview') }}" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3" data-import-form>
             @csrf

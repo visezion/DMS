@@ -8,7 +8,7 @@
     $stateTone = ['done' => 'emerald', 'failed' => 'rose', 'attention' => 'rose', 'skipped' => 'slate', 'deferred' => 'amber', 'queued' => 'slate'];
     $open = in_array($run->status, ['scheduled', 'running', 'awaiting_approval'], true);
 @endphp
-<x-patch.page :title="$run->name" description="Live progress per PC. This page refreshes itself while the run is open.">
+<x-patch.page :title="$run->name" description="Live progress per PC" help="Live progress per PC. This page refreshes itself while the run is open.">
     @if ($open)<meta http-equiv="refresh" content="30">@endif
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-run-summary>
         <div class="flex flex-wrap items-center justify-between gap-2">

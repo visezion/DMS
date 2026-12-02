@@ -50,6 +50,7 @@
             return match (strtolower((string) $status)) {
                 'pending_approval' => [
                     'label' => 'Approve this plan',
+                    'short' => 'Review and run fixes',
                     'description' => 'A human decision is required before it can run.',
                 ],
                 'approved', 'validated', 'ready' => [

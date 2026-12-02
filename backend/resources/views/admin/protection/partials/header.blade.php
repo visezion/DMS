@@ -1,4 +1,4 @@
-<x-ui.page-header :title="$title" :description="$description" icon="shield-check" :eyebrow="$eyebrow">
+<x-ui.page-header :title="$title" :description="$description" :help="$help ?? null" icon="shield-check" :eyebrow="$eyebrow">
     @isset($actions){{ $actions }}@endisset
 </x-ui.page-header>
 

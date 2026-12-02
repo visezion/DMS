@@ -28,7 +28,7 @@
     $versionMax = max(1, collect($versions['versions'])->max('count') ?? 1);
     $trendMax = max(1, collect($trend)->max(fn ($day) => $day['info'] + $day['warning'] + $day['critical']));
 @endphp
-<x-protection.page title="Overview" description="Is the lab protected? Counts come from what each PC last reported; a PC that has not checked in recently is shown as Offline, never as Protected.">
+<x-protection.page title="Overview" description="Is the lab protected?" help="Is the lab protected? Counts come from what each PC last reported; a PC that has not checked in recently is shown as Offline, never as Protected.">
     @php
         $groupCounts = PlainStatus::groupCounts($byStatus);
         $groupLinks = [

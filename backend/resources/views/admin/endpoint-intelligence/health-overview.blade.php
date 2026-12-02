@@ -37,6 +37,7 @@
             'heroIcon' => 'heart-pulse',
             'eyebrow' => 'Fleet Health',
             'title' => 'Simple view of what needs attention now',
+            'short' => 'What needs attention now',
             'description' => 'Start with devices in critical or degraded health, then review fresh high-priority findings and pending remediation work.',
             'badges' => $heroBadges,
             'actions' => $heroActions,

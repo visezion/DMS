@@ -1,4 +1,4 @@
-<x-classroom.page title="Lab profiles" description="A profile is applied to a room's PCs when a class starts and taken off when it ends. Application and website limits are a classroom deterrent. A local administrator can bypass them, so students must use standard accounts.">
+<x-classroom.page title="Lab profiles" description="Limits applied while a class runs" help="A profile is applied to a room's PCs when a class starts and taken off when it ends. Application and website limits are a classroom deterrent. A local administrator can bypass them, so students must use standard accounts.">
     <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" data-limits-note>
         <p class="font-semibold">What these controls can and cannot do</p>
         <ul class="mt-1 list-disc pl-5">

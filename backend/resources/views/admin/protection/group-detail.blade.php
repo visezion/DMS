@@ -9,7 +9,7 @@
     $tabUrl = fn (?string $status) => route('admin.protection.groups.show', ['groupId' => $group->id] + array_filter(array_merge($query, ['status' => $status]), fn ($v) => $v !== null && $v !== ''));
     $bulkFilters = ['group_id' => $group->id] + $filters;
 @endphp
-<x-protection.page :title="$group->name" description="Members of this group with their protection status. Choose an action for selected members, or for every member of the group.">
+<x-protection.page :title="$group->name" description="Members and their status" help="Members of this group with their protection status. Choose an action for selected members, or for every member of the group.">
     <x-slot:actions>
         <a href="{{ route('admin.protection.groups') }}" class="pr-btn pr-btn-secondary">All groups</a>
         @if ($can['groups_read'])

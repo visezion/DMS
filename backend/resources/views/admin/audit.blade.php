@@ -1,5 +1,5 @@
 <x-admin-layout title="Audit" heading="Audit logs">
-    <x-ui.page-header title="Audit logs" description="An append-only record of who did what: entries cannot be edited or removed." icon="scroll-text" />
+    <x-ui.page-header title="Audit logs" description="Who did what, append-only" help="An append-only record of who did what. Entries cannot be edited or removed. Filter the list to investigate a change." icon="scroll-text" />
 
     <x-ui.card title="Audit Events" icon="history" flush>
         <div class="ds-table-wrap">

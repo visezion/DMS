@@ -6,7 +6,7 @@
         $fmtUptime = function ($s) { if ($s === null) { return '-'; } $s = (int) $s; return $s >= 86400 ? intdiv($s, 86400).' d '.intdiv($s % 86400, 3600).' h' : ($s >= 3600 ? intdiv($s, 3600).' h '.intdiv($s % 3600, 60).' min' : intdiv($s, 60).' min'); };
     @endphp
     <div class="protection-shell space-y-5" data-relays-page>
-        <x-ui.page-header title="Branch relays" description="A relay on a branch network keeps devices working while the link to the server is down, queues their results and serves cached downloads. Register a relay here, give it the one-time token, and watch its status." icon="router" eyebrow="Devices" />
+        <x-ui.page-header title="Branch relays" description="Keep branch offices working offline" help="A relay on a branch network keeps devices working while the link to the server is down, queues their results and serves cached downloads. Register a relay here, give it the one-time token, and watch its status." icon="router" eyebrow="Devices" />
 
         @if (session('status'))
             <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-relay-status>{{ session('status') }}</section>

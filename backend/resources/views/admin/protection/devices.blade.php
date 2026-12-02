@@ -23,7 +23,7 @@
     $preselect = array_key_exists($task, $taskHints) && $task !== 'install' && \App\Support\Protection\PlainStatus::available($ops ?? [], $task) ? $task : null;
     $moreActive = collect(['engine_version', 'overlay_status', 'requested_mode', 'engine_installed', 'restart_required', 'has_recovery_key', 'capable'])->contains(fn ($k) => array_key_exists($k, $filters));
 @endphp
-<x-protection.page title="Computers" description="Every enrolled PC and its status. Tick PCs, choose what to do, and Continue. You always review before anything is sent.">
+<x-protection.page title="Computers" description="Every enrolled PC and its status" help="Every enrolled PC and its status. Tick PCs, choose what to do, and Continue. You always review before anything is sent.">
     @if (isset($taskHints[$task]))
         <p class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-task-hint role="note">{{ $taskHints[$task] }}</p>
     @endif

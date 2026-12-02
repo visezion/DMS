@@ -1,4 +1,4 @@
-<x-classroom.page :title="$room->name" description="Live view of this room. Locking, messaging and sign-out apply to the PCs you tick, or to all of them when none is ticked. This console never shows screen content.">
+<x-classroom.page :title="$room->name" description="Live view of this room" help="Live view of this room. Locking, messaging and sign-out apply to the PCs you tick, or to all of them when none is ticked. This console never shows screen content.">
     @php $s = $state; @endphp
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-room-header>
         @if ($run)

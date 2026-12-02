@@ -1,4 +1,4 @@
-@props(['title', 'description' => null])
+@props(['title', 'description' => null, 'help' => null])
 @php
     $tabs = [
         ['label' => 'Overview', 'route' => 'admin.lockdown.index', 'patterns' => ['admin.lockdown.index', 'admin.lockdown.apps*']],
@@ -8,7 +8,7 @@
 <x-admin-layout :title="$title.' - Application control'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-lockdown-page>
-        <x-ui.page-header :title="$title" :description="$description" icon="app-window" eyebrow="Application control" />
+        <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="app-window" eyebrow="Application control" />
         <x-ui.tabs label="Application control sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
         @include('admin.lockdown.partials.flash')
         {{ $slot }}

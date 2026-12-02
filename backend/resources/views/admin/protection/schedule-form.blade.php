@@ -3,7 +3,7 @@
     $weekdayNames = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
     $selectedDays = array_map('intval', (array) ($v['weekdays'] ?? []));
 @endphp
-<x-protection.page :title="$editing ? 'Edit schedule' : 'Create schedule'" description="A schedule opens a maintenance window at a wall-clock time in a time zone: each device is thawed, runs the tasks and is frozen again.">
+<x-protection.page :title="$editing ? 'Edit schedule' : 'Create schedule'" description="Set up a maintenance window" help="A schedule opens a maintenance window at a wall-clock time in a time zone: each device is thawed, runs the tasks and is frozen again.">
     <x-slot:actions>
         <a href="{{ $editing ? route('admin.protection.schedules.show', ['scheduleId' => $schedule['id']]) : route('admin.protection.schedules') }}" class="pr-btn pr-btn-secondary">Cancel</a>
     </x-slot:actions>

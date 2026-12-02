@@ -27,6 +27,7 @@
             'heroIcon' => 'sparkles',
             'eyebrow' => 'AI Assistant',
             'title' => 'Ask one operational question and get a grounded next step',
+            'short' => 'Ask about your endpoints',
             'description' => 'Use the assistant to explain what is happening, identify likely causes, and suggest safe follow-up actions using current endpoint intelligence context.',
             'badges' => $heroBadges,
             'actions' => $heroActions,

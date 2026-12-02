@@ -1,4 +1,4 @@
-<x-assets.page title="Asset register" description="Every device and piece of equipment with its tag, owner, location, purchase and warranty data. Managed computers appear here by themselves from the agent inventory.">
+<x-assets.page title="Asset register" description="Every device and piece of equipment" help="Every device and piece of equipment with its tag, owner, location, purchase and warranty data. Managed computers appear here by themselves from the agent inventory.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <form method="get" class="flex flex-wrap items-end gap-2" data-asset-filter>
             <label class="text-xs text-slate-600">Search<input class="pr-field" name="q" value="{{ $q }}" placeholder="Tag, name, serial, model, person, room" maxlength="100"></label>

@@ -23,6 +23,7 @@
             'heroIcon' => 'history',
             'eyebrow' => 'Action History',
             'title' => 'Review what ran, what failed, and what was rolled back',
+            'short' => 'History of response actions',
             'description' => 'This page is the audit-style history for remediation outcomes. Use it to confirm results, spot failures, and inspect rollback records.',
             'actions' => $heroActions,
         ])

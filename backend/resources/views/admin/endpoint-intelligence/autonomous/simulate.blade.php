@@ -1,7 +1,8 @@
 <x-admin-layout title="Autonomous Response Simulation" heading="Endpoint Intelligence">
     @include('admin.endpoint-intelligence.autonomous.partials.subnav', [
         'title' => 'Simulation And Manual Evaluation',
-        'description' => 'Preview confidence, rationale, and execution mode before allowing autonomous actions.',
+        'short' => 'Try a decision safely',
+        'help' => 'Preview confidence, rationale, and execution mode before allowing autonomous actions.',
     ])
 
     <section class="mt-5 grid gap-5 xl:grid-cols-[0.95fr,1.05fr]">

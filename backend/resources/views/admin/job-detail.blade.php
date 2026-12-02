@@ -186,7 +186,7 @@
                 default => 'warning',
             };
         @endphp
-        <x-ui.page-header :title="$job->job_type" :description="'Job '.$job->id" icon="list-checks">
+        <x-ui.page-header :title="$job->job_type" description="Device job" :help="'Job '.$job->id.'. Shows the status of this job on each device and lets you retry or cancel it where allowed.'" icon="list-checks">
             <x-ui.badge :tone="$statusBadgeTone" :label="$job->status" />
             @unless($isProtectionJob)
             <form method="POST" action="{{ route('admin.jobs.rerun', $job->id) }}" onsubmit="return confirm('Re-run this job with the same payload and target?');">

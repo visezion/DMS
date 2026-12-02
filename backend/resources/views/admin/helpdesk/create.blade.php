@@ -1,4 +1,4 @@
-<x-helpdesk.page title="New ticket" description="Link the device or asset so the technician sees its health and can reach the existing actions from the ticket.">
+<x-helpdesk.page title="New ticket" description="Open a ticket for a device" help="Link the device or asset so the technician sees its health and can reach the existing actions from the ticket.">
     <form method="post" action="{{ route('admin.helpdesk.store') }}" class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-2" data-ticket-form>
         @csrf
         <label class="text-xs text-slate-600 md:col-span-2">Subject<input class="pr-field w-full" name="subject" value="{{ old('subject') }}" required maxlength="255"></label>

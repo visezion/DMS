@@ -6,7 +6,7 @@
     @endphp
 
 <div class="enroll-shell space-y-5">
-    <x-ui.page-header title="Enroll Devices" description="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
+    <x-ui.page-header title="Enroll Devices" description="Add new PCs" help="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
 
     <section class="enroll-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 

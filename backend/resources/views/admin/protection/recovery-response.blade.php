@@ -1,7 +1,7 @@
 @php
     use App\Support\Protection\ProtectionFormat;
 @endphp
-<x-protection.page title="Recovery response" description="The answer to a recovery challenge for one device.">
+<x-protection.page title="Recovery response" description="Answer to a recovery challenge" help="The answer to a recovery challenge for one device. Read it out to the person at the PC.">
     <x-slot:actions>
         <a href="{{ route('admin.protection.recovery') }}" class="pr-btn pr-btn-secondary">Recovery Management</a>
         <a href="{{ route('admin.protection.devices.show', ['deviceId' => $device->id]) }}" class="pr-btn pr-btn-secondary">{{ $device->hostname }}</a>

@@ -1,4 +1,4 @@
-<x-assets.page title="Asset reports" description="Counts computed from the register and from agent inventory.">
+<x-assets.page title="Asset reports" description="Counts from register and inventory" help="Counts computed from the register and from agent inventory. Use them for audits and budgeting.">
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-asset-report>
         <x-protection.metric label="Assets" :value="$summary['total']" :hint="$summary['managed'].' managed, '.$summary['unmanaged'].' unmanaged'" />
         @foreach (\App\Models\Assets\Asset::STATUSES as $k => $l)<x-protection.metric :label="$l" :value="$summary['by_status'][$k] ?? 0" />@endforeach

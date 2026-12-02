@@ -1,6 +1,6 @@
 <x-admin-layout title="Group" heading="Directory">
     @php $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100'; $rule = $group->rule ?? ['match' => 'all', 'conditions' => []]; @endphp
-    @include('admin.directory.partials.subnav', ['title' => $group->name, 'description' => ($group->kind === 'dynamic' ? 'Dynamic group: members follow the rule.' : 'Static group.').' '.$effective.' person(s) in total, counting nested groups.'])
+    @include('admin.directory.partials.subnav', ['title' => $group->name, 'description' => 'Directory group', 'help' => ($group->kind === 'dynamic' ? 'Dynamic group: members follow the rule.' : 'Static group.').' '.$effective.' person(s) in total, counting nested groups.'])
 
     @if($readOnly)
         <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 mb-4 text-sm text-amber-900" data-readonly-note>This group comes from {{ $sourceLabel }} and is read-only here. Membership follows the source directory.</div>

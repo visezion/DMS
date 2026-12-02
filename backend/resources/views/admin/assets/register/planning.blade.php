@@ -1,4 +1,4 @@
-<x-assets.page title="Replacement planning" description="Lists computers that meet the thresholds you set. DMS ships with no thresholds: a rule you leave empty is not applied. Assets without the needed data are marked unknown instead of being guessed.">
+<x-assets.page title="Replacement planning" description="Computers due for replacement" help="Lists computers that meet the thresholds you set. DMS ships with no thresholds: a rule you leave empty is not applied. Assets without the needed data are marked unknown instead of being guessed.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h3 class="text-lg font-semibold text-slate-900">Thresholds</h3>
         @if ($can['manage'])

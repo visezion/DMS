@@ -1,5 +1,5 @@
 @php $a = $asset; $v = fn ($f, $d = '') => old($f, $a?->{$f} instanceof \Carbon\CarbonInterface ? $a->{$f}->toDateString() : ($a?->{$f} ?? $d)); @endphp
-<x-assets.page :title="$a ? 'Edit '.$a->asset_tag : 'Add asset'" description="Equipment that has no agent (monitors, printers, projectors, network gear) is registered here. Fields of a managed computer that the agent reports are filled in automatically; if you change one by hand your value is kept.">
+<x-assets.page :title="$a ? 'Edit '.$a->asset_tag : 'Add asset'" description="Register equipment without an agent" help="Equipment that has no agent (monitors, printers, projectors, network gear) is registered here. Fields of a managed computer that the agent reports are filled in automatically; if you change one by hand your value is kept.">
     <form method="post" action="{{ $a ? route('admin.assets.register.update', ['assetId' => $a->id]) : route('admin.assets.register.store') }}" class="space-y-5" data-asset-form>
         @csrf
         <section class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3">

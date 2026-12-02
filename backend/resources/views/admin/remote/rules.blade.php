@@ -1,5 +1,5 @@
 @php $modes = \App\Services\Remote\RemoteRules::MODES; @endphp
-<x-remote.page title="Rules per group" description="Decide when the person at the computer must agree. A computer in several groups gets the strictest rule. With no rule at all, DMS always asks the person at the PC.">
+<x-remote.page title="Rules per group" description="When the user must agree" help="Decide when the person at the computer must agree. A computer in several groups gets the strictest rule. With no rule at all, DMS always asks the person at the PC.">
     @php
         $rows = [['id' => null, 'name' => 'Default (computers with no group rule)', 'policy' => $default]];
         foreach ($groups as $g) { $rows[] = ['id' => $g->id, 'name' => $g->name, 'policy' => $groupPolicies[$g->id] ?? null]; }

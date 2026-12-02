@@ -1,4 +1,4 @@
-<x-helpdesk.page title="Helpdesk settings" description="SLA targets, tickets that DMS opens by itself, and the request form for people who cannot sign in to DMS.">
+<x-helpdesk.page title="Helpdesk settings" description="SLA targets and request form" help="SLA targets, tickets that DMS opens by itself, and the request form for people who cannot sign in to DMS.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-sla-settings>
         <h3 class="text-lg font-semibold text-slate-900">SLA targets</h3>
         <p class="text-sm text-slate-600">Minutes from when the ticket is created (calendar time, no business-hours calendar). Leave a field empty for no target; with no target a ticket has no due time and cannot breach.</p>

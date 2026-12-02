@@ -1,4 +1,4 @@
-@props(['title', 'description' => null])
+@props(['title', 'description' => null, 'help' => null])
 @php
     $tabs = [
         ['label' => 'Sessions', 'route' => 'admin.remote.sessions', 'patterns' => ['admin.remote.sessions*']],
@@ -8,7 +8,7 @@
 @endphp
 <x-admin-layout :title="$title.' - Remote support'" :heading="$title">
     <div class="space-y-5" data-remote-page>
-        <x-ui.page-header :title="$title" :description="$description" icon="monitor-up" eyebrow="Remote support">
+        <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="monitor-up" eyebrow="Remote support">
             <x-ui.button variant="secondary" icon="plug" :href="route('admin.integrations.index')">Set up MeshCentral, Guacamole or RustDesk</x-ui.button>
         </x-ui.page-header>
         <x-ui.tabs label="Remote support sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />

@@ -14,7 +14,7 @@
         });
     @endphp
 <div class="groups-simple space-y-4">
-        <x-ui.page-header title="Groups" description="Organise devices into groups. Open a group to manage its members, policies and packages." icon="users">
+        <x-ui.page-header title="Groups" description="Organise devices into groups" help="Organise devices into groups. Open a group to manage its members, policies and packages." icon="users">
             <x-ui.button variant="primary" icon="plus" :href="route('admin.groups.create-page')">Create Group</x-ui.button>
         </x-ui.page-header>
 

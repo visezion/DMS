@@ -16,7 +16,7 @@
         $groupNameMap = collect($groups ?? [])->pluck('name', 'id');
     @endphp
 <div class="jobs-shell space-y-4">
-        <x-ui.page-header title="Jobs" description="Dispatch actions to devices, watch their status and manage retries." icon="list-checks">
+        <x-ui.page-header title="Jobs" description="Actions sent to devices" help="Dispatch actions to devices, watch their status and manage retries." icon="list-checks">
             <span class="ds-badge" data-tone="{{ $ops['kill_switch'] ? 'danger' : 'neutral' }}"><x-icon :name="$ops['kill_switch'] ? 'power' : 'circle-dashed'" :size="16" /><span>Kill switch: {{ $ops['kill_switch'] ? 'enabled' : 'disabled' }}</span></span>
             <span class="ds-badge" data-tone="neutral"><x-icon name="refresh-cw" :size="16" /><span>Retry: {{ $ops['max_retries'] }} attempts</span></span>
             <span class="ds-badge" data-tone="neutral"><x-icon name="clock" :size="16" /><span>Backoff: {{ $ops['base_backoff_seconds'] }}s</span></span>

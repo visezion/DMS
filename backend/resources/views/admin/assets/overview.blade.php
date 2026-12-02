@@ -6,7 +6,7 @@
         $riskFreshnessAge = (string) data_get($intelligenceFreshness ?? [], 'risk_latest.age_human', 'No data yet');
         $findingFreshnessAge = (string) data_get($intelligenceFreshness ?? [], 'finding_latest.age_human', 'No active findings');
     @endphp
-    <x-ui.page-header title="Asset overview" description="How many devices report inventory and what software is installed across the fleet." icon="boxes" eyebrow="Assets and lifecycle" />
+    <x-ui.page-header title="Asset overview" description="Inventory across all devices" help="How many devices report inventory and what software is installed across the fleet. Use the tabs to open hardware, software and the asset register." icon="boxes" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4">

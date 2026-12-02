@@ -1,5 +1,5 @@
 <x-admin-layout title="Policy Detail" heading="Policy Detail">
-<x-ui.page-header :title="$policy->name" :description="'Policy '.$policy->slug.' in category '.$policy->category.'. Edit its settings and manage its versions below.'" icon="scroll-text">
+<x-ui.page-header :title="$policy->name" description="Policy settings and versions" :help="'Policy '.$policy->slug.' in category '.$policy->category.'. Edit its settings and manage its versions below.'" icon="scroll-text">
         <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
         <form method="POST" action="{{ route('admin.policies.delete', $policy->id) }}" onsubmit="return confirm('Delete this policy? Versions must be deleted first.')">
             @csrf

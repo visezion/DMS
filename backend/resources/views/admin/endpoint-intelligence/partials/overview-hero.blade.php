@@ -9,7 +9,7 @@
 @endphp
 
 {{-- The short page name (eyebrow) is the single h1; the longer lead sentence is kept as the first line of the description. --}}
-<x-ui.page-header :title="$eyebrow" :description="trim(($title !== '' ? $title.'. ' : '').($description ?? ''))" :icon="$heroIcon">
+<x-ui.page-header :title="$eyebrow" :description="$short ?? ''" :help="trim(($title !== '' ? $title.'. ' : '').($description ?? ''))" :icon="$heroIcon">
     @foreach ($actions as $i => $action)
         <x-ui.button :variant="$i === 0 ? 'primary' : 'secondary'" :href="$action['href'] ?? '#'">{{ $action['label'] ?? '' }}</x-ui.button>
     @endforeach

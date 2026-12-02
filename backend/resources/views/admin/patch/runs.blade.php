@@ -1,5 +1,5 @@
 @php $tone = ['awaiting_approval' => 'amber', 'scheduled' => 'sky', 'running' => 'sky', 'needs_attention' => 'rose', 'completed' => 'emerald', 'cancelled' => 'slate', 'rejected' => 'slate']; @endphp
-<x-patch.page title="Patch runs" description="A patch run installs approved updates inside a window. Protected PCs are thawed first, checked after the install, and frozen again only when everything is fine.">
+<x-patch.page title="Patch runs" description="Installs inside a time window" help="A patch run installs approved updates inside a window. Protected PCs are thawed first, checked after the install, and frozen again only when everything is fine.">
     @if ($can['run'])
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-new-run>
             <h3 class="text-lg font-semibold text-slate-900">Schedule a patch run</h3>

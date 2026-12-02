@@ -149,7 +149,7 @@
             color: var(--dd-subtle-text) !important;
         }
     </style>
-    <x-ui.page-header :title="$device->hostname" :description="'Windows device. Review its status, run actions and check protection below.'" icon="monitor">
+    <x-ui.page-header :title="$device->hostname" description="Windows device" help="Review this device's status, run actions on it and check its protection below." icon="monitor">
         <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.devices')">Back to Devices</x-ui.button>
     </x-ui.page-header>
     <div class="device-detail-shell space-y-4">

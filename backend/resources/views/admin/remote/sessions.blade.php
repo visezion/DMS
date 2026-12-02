@@ -2,7 +2,7 @@
     $label = ['awaiting_approval' => 'Waiting for approval', 'awaiting_consent' => 'Waiting for the person at the PC', 'ready' => 'Ready to open', 'active' => 'Open', 'ended' => 'Ended', 'declined' => 'Declined', 'expired' => 'Expired', 'failed' => 'Failed', 'cancelled' => 'Cancelled'];
     $consent = ['not_required' => 'Not required by the rule', 'pending' => 'Asked, no answer yet', 'granted' => 'Person said yes', 'denied' => 'Person said no', 'timeout' => 'No answer (counts as no)', 'no_user' => 'Nobody signed in', 'notified' => 'Person was told', 'failed' => 'Could not ask'];
 @endphp
-<x-remote.page title="Remote sessions" description="Who connected to which computer, how, why, and whether the person at the computer agreed. Start a session from a computer's page.">
+<x-remote.page title="Remote sessions" description="Who connected to which computer" help="Who connected to which computer, how, why, and whether the person at the computer agreed. Start a session from a computer's page.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-remote-sessions>
         @if ($sessions->isEmpty())
             <p class="text-sm text-slate-600">No remote sessions yet. Open a computer under Devices and choose "Remote support".</p>

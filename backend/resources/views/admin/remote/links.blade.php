@@ -1,4 +1,4 @@
-<x-remote.page title="Computer links" description="Which entry in the remote tool belongs to which DMS computer. Automatic matches are only suggestions; nobody can connect through one until a person confirms it.">
+<x-remote.page title="Computer links" description="Match remote tools to computers" help="Which entry in the remote tool belongs to which DMS computer. Automatic matches are only suggestions; nobody can connect through one until a person confirms it.">
     @if ($can['start'])
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="text-lg font-semibold text-slate-900">Find matches</h3>

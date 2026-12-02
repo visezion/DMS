@@ -1,6 +1,6 @@
 <x-admin-layout title="Endpoint intelligence and legacy tools" heading="Endpoint intelligence and legacy tools">
     @php $user = auth()->user(); $can = fn (string $p) => $user && $user->hasPermission($p); @endphp
-    <x-ui.page-header title="Endpoint intelligence and legacy tools" description="The earlier AI, autonomy and remediation pages are still here with all their data. New automation is built as workflows, which have approvals, a dry run and a full audit trail." icon="activity">
+    <x-ui.page-header title="Endpoint intelligence and legacy tools" description="Older AI and remediation pages" help="The earlier AI, autonomy and remediation pages are still here with all their data. New automation is built as workflows, which have approvals, a dry run and a full audit trail." icon="activity">
         <x-ui.button :href="route('admin.automation.index')">Back to Automation</x-ui.button>
     </x-ui.page-header>
 

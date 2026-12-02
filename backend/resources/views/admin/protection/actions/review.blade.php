@@ -5,7 +5,7 @@
     $noun = \Illuminate\Support\Str::plural('device', $count);
     $returnTo = $payload['return_to'] ?? route('admin.protection.devices');
 @endphp
-<x-protection.page :title="'Review: '.$op->label" description="Nothing has been sent yet. Check which devices are affected and what will happen, then confirm.">
+<x-protection.page :title="'Review: '.$op->label" description="Check before confirming" help="Nothing has been sent yet. Check which devices are affected and what will happen, then confirm.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-review-targets>
         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Affected devices</p>
         <p class="mt-2 text-4xl font-semibold text-slate-900" data-target-count>{{ number_format($count) }} <span class="text-lg font-normal text-slate-500">{{ $noun }}</span></p>

@@ -3,7 +3,7 @@
         $totalDevices = (int) collect($devices ?? [])->count();
     @endphp
 <div class="group-create-simple space-y-4">
-        <x-ui.page-header title="Create Group" description="Create the group now. You can always add more members, policies, and packages later." icon="users">
+        <x-ui.page-header title="Create Group" description="Create a device group" help="Create the group now. You can always add more members, policies, and packages later." icon="users">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.groups')">Back to Groups</x-ui.button>
         </x-ui.page-header>
 

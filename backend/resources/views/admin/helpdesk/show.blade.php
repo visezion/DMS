@@ -7,7 +7,7 @@
         return $text.($doneAt === null && $due->gt($now) ? ' (in '.$now->diffForHumans($due, ['syntax' => \Carbon\CarbonInterface::DIFF_ABSOLUTE]).')' : '');
     };
 @endphp
-<x-helpdesk.page :title="$ticket->reference().' '.$ticket->subject" :description="(\App\Models\Helpdesk\Ticket::TYPES[$ticket->type] ?? $ticket->type).' opened '.$ticket->created_at->toDateTimeString().' via '.str_replace('_', ' ', $ticket->source)">
+<x-helpdesk.page :title="$ticket->reference().' '.$ticket->subject" :description="(\App\Models\Helpdesk\Ticket::TYPES[$ticket->type] ?? $ticket->type).' · '.str_replace('_', ' ', $ticket->source)" :help="(\App\Models\Helpdesk\Ticket::TYPES[$ticket->type] ?? $ticket->type).' opened '.$ticket->created_at->toDateTimeString().' via '.str_replace('_', ' ', $ticket->source).'. Update the status, reply and link the device or asset from this page.'">
     <section class="grid gap-4 lg:grid-cols-3">
         <div class="space-y-4 lg:col-span-2">
             <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-ticket-summary>

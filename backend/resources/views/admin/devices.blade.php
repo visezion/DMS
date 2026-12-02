@@ -16,7 +16,7 @@
         $pendingCount = $pageDevices->where('status', 'pending')->count();
     @endphp
 
-    <x-ui.page-header title="Devices" description="See every enrolled device, check its status and open it to manage it." icon="monitor">
+    <x-ui.page-header title="Devices" description="Every enrolled device" help="See every enrolled device, check its status and open it to manage it." icon="monitor">
         <x-ui.button variant="primary" icon="plus" :href="route('admin.enroll-devices')">Enroll New Device</x-ui.button>
     </x-ui.page-header>
 

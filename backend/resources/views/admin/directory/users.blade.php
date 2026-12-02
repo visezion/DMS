@@ -3,7 +3,7 @@
         $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm';
         $badge = ['active' => 'bg-green-100 text-green-800', 'suspended' => 'bg-amber-100 text-amber-800', 'disabled' => 'bg-slate-200 text-slate-700', 'deleted' => 'bg-red-100 text-red-800'];
     @endphp
-    @include('admin.directory.partials.subnav', ['title' => 'People', 'description' => 'End users of your organisation. They are separate from console administrators; link a person to an administrator account on their page if needed.'])
+    @include('admin.directory.partials.subnav', ['title' => 'People', 'description' => 'End users of your organisation', 'help' => 'End users of your organisation. They are separate from console administrators; link a person to an administrator account on their page if needed.'])
 
     <form method="GET" class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 grid gap-3 md:grid-cols-5" role="search">
         <div class="md:col-span-2"><label class="text-xs uppercase text-slate-500" for="q">Search</label>

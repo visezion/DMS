@@ -1,5 +1,5 @@
 <x-admin-layout title="Automation run" heading="Automation run">
-    <x-ui.page-header :title="($run->definition['name'] ?? 'Workflow').($run->dry_run ? ' (dry run)' : '')" :description="'Run '.$run->id.', status '.str_replace('_', ' ', $run->status).'.'" icon="history">
+    <x-ui.page-header :title="($run->definition['name'] ?? 'Workflow').($run->dry_run ? ' (dry run)' : '')" :description="'Workflow run · '.str_replace('_', ' ', $run->status)" :help="'Run '.$run->id.', status '.str_replace('_', ' ', $run->status).'. Shows every step of this run and what became of it. Dry runs never change anything.'" icon="history">
         <x-ui.button :href="route('admin.automation.runs')">All runs</x-ui.button>
     </x-ui.page-header>
     @if (session('status'))<x-ui.alert tone="success" data-status>{{ session('status') }}</x-ui.alert>@endif

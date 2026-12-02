@@ -6,7 +6,7 @@
     $dmsWarn = collect($devices)->filter(fn ($d) => $d['dms_would_block'] > 0 || $d['dms_blocked'] > 0)->count();
     $canAllow = $can['audit'] || $can['enforce'];
 @endphp
-<x-lockdown.page title="Application control" description="Decide which programs may run on the PCs. DMS first watches without blocking, you approve the apps you need, then you turn blocking on.">
+<x-lockdown.page title="Application control" description="Control which programs may run" help="Decide which programs may run on the PCs. DMS first watches without blocking, you approve the apps you need, then you turn blocking on.">
     <section aria-label="Counts">
         <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <x-protection.metric label="Learning (audit)" :value="number_format($byMode['audit'] ?? 0)" hint="Nothing is blocked yet" tone="sky" data-count="audit" />

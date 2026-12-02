@@ -3,7 +3,7 @@
     $pending = $approvals->firstWhere('status', 'pending');
     $readyToAsk = $mode === 'audit' && $gate['ready'] && ! ($pending && $pending->expires_at?->isFuture());
 @endphp
-<x-lockdown.page :title="$policy->name" description="Mode, audit evidence, who approved what, and the buttons to go forward or back.">
+<x-lockdown.page :title="$policy->name" description="Mode, audit and approvals" help="Mode, audit evidence, who approved what, and the buttons to go forward or back.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-policy-summary>
         <div class="flex flex-wrap items-center gap-2">
             <x-protection.badge :tone="LockdownText::MODE_TONES[$mode]" data-policy-mode="{{ $mode }}">{{ LockdownText::mode($mode) }}</x-protection.badge>

@@ -28,7 +28,7 @@
         }
     @endphp
 
-    <x-ui.page-header :title="__('ui.profile.title')" :description="__('ui.profile.account_help')" icon="user" />
+    <x-ui.page-header :title="__('ui.profile.title')" :description="__('ui.profile.account_short')" :help="__('ui.profile.account_help')" icon="user" />
 
     <div class="grid gap-4 lg:grid-cols-3">
         <div class="rounded-2xl bg-white border border-slate-200 p-4">

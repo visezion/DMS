@@ -61,7 +61,7 @@
         };
     @endphp
 
-    <x-ui.page-header title="Overview" description="Fleet status at a glance: what is online, what needs attention and where to go next." icon="layout-dashboard">
+    <x-ui.page-header title="Overview" description="Fleet status at a glance" help="Fleet status at a glance: what is online, what needs attention and where to go next." icon="layout-dashboard">
         @if($can('devices.write'))
             <x-ui.button variant="primary" icon="plus" :href="route('admin.enroll-devices')">Enroll devices</x-ui.button>
         @endif

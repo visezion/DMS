@@ -4,7 +4,7 @@
         $can = (object) $can;
     @endphp
     <div class="space-y-5" data-backups-page>
-        <x-ui.page-header title="Backups and recovery" description="Encrypted backups of this DMS server (database, keys, certificate authority, settings), checked automatically and tested with restore drills. Restoring the live server is done on the host with dmsctl, never from this page." icon="hard-drive">
+        <x-ui.page-header title="Backups and recovery" description="Encrypted server backups" help="Encrypted backups of this DMS server (database, keys, certificate authority, settings), checked automatically and tested with restore drills. Restoring the live server is done on the host with dmsctl, never from this page." icon="hard-drive">
             @if ($can->manage)
                 <form method="post" action="{{ route('admin.backups.run') }}">@csrf<x-ui.button variant="primary" type="submit" icon="play" data-backup-run>Back up now</x-ui.button></form>
             @endif

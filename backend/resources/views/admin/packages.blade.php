@@ -40,7 +40,7 @@
         $shouldOpenCreateModal = $errors->any() || filled(old('name')) || filled(old('slug')) || filled(old('publisher'));
     @endphp
 <div class="package-library space-y-6">
-        <x-ui.page-header title="Software Packages" description="Manage the software you deploy to devices and open a package to see its versions and rollout history." icon="package">
+        <x-ui.page-header title="Software Packages" description="Software you deploy" help="Manage the software you deploy to devices and open a package to see its versions and rollout history." icon="package">
             <x-ui.button variant="primary" icon="plus" type="button" id="open-package-create-modal">Create Package</x-ui.button>
         </x-ui.page-header>
 

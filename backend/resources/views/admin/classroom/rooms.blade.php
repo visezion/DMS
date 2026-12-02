@@ -1,4 +1,4 @@
-<x-classroom.page title="Rooms and PCs" description="A room is a set of PCs. A PC belongs to one room. You can fill a room from an existing device group (for example the Protection group of that lab).">
+<x-classroom.page title="Rooms and PCs" description="Rooms and their PCs" help="A room is a set of PCs. A PC belongs to one room. You can fill a room from an existing device group (for example the Protection group of that lab).">
     @foreach ($rooms as $room)
         @php $members = ($links->get($room->id) ?? collect())->keyBy('device_id'); @endphp
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-room-row data-room-name="{{ $room->name }}">

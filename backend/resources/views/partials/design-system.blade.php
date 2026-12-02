@@ -243,15 +243,20 @@
     .ds-page-header p.ds-page-header__desc { margin: 0.25rem 0 0; max-width: 46rem; font-size: 0.9375rem; color: var(--ds-text-2); }
     .ds-page-header__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
     /* Short description + "?" that opens the full explanation (native <details>: keyboard and screen-reader friendly, no script). */
-    .ds-page-header__descrow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0.25rem 0.375rem; margin-top: 0.25rem; }
-    .ds-page-header__descrow p.ds-page-header__desc { margin: 0; }
+    .ds-page-header__descrow { display: flex; flex-wrap: nowrap; align-items: center; gap: 0.375rem; margin-top: 0.25rem; min-width: 0; }
+    /* Always one line: a few words; anything longer is cut with an ellipsis and its full text is behind the "?" button. */
+    .ds-page-header__descrow p.ds-page-header__desc { margin: 0; min-width: 0; max-width: 40rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .ds-help { position: relative; display: inline-block; }
     .ds-help__btn { list-style: none; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; border-radius: 999px; color: var(--ds-muted); }
     .ds-help__btn::-webkit-details-marker { display: none; }
     .ds-help__btn:hover, .ds-help[open] .ds-help__btn { color: var(--ds-accent-text, var(--ds-text)); background: var(--ds-surface-2, rgba(127,127,127,.12)); }
     .ds-help__btn:focus-visible { outline: 2px solid var(--ds-focus, currentColor); outline-offset: 2px; }
-    .ds-help__panel { position: absolute; z-index: 30; top: calc(100% + 0.375rem); left: 0; width: min(28rem, calc(100vw - 2rem)); padding: 0.75rem 0.875rem; border: 1px solid var(--ds-border); border-radius: 0.75rem; background: var(--ds-surface, #fff); color: var(--ds-text); box-shadow: 0 10px 30px rgba(15,23,42,.14); font-size: 0.875rem; line-height: 1.55; }
+    .ds-help__panel { position: absolute; z-index: 30; top: calc(100% + 0.375rem); left: 0; width: min(34rem, calc(100vw - 2rem)); max-height: min(70vh, 32rem); overflow-y: auto; padding: 0.75rem 0.875rem; border: 1px solid var(--ds-border); border-radius: 0.75rem; background: var(--ds-surface, #fff); color: var(--ds-text); box-shadow: 0 10px 30px rgba(15,23,42,.14); font-size: 0.875rem; line-height: 1.55; }
     .ds-help__panel p { margin: 0; }
+    .ds-help__panel h3 { margin: 0.75rem 0 0.25rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ds-muted); }
+    .ds-help__panel ul { margin: 0; padding-left: 1.1rem; list-style: disc; }
+    .ds-help__panel li { margin: 0.125rem 0; }
+    .ds-help__panel a { color: var(--ds-accent-text, inherit); text-decoration: underline; }
     .ds-help__panel .ds-help__title { margin-bottom: 0.25rem; font-weight: 600; }
     @media (max-width: 639px) { .ds-help__panel { position: fixed; left: 1rem; right: 1rem; top: auto; width: auto; } }
 

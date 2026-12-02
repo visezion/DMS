@@ -7,7 +7,7 @@
         $inUseCount = $categoryRows->filter(fn ($row) => ((int) ($row['policy_count'] ?? 0) + (int) ($row['preset_count'] ?? 0)) > 0)->count();
     @endphp
 <div class="policy-cat-shell space-y-4">
-        <x-ui.page-header title="Policy Categories" description="Organise policies and catalog presets under stable category paths, then rename or retire them safely." icon="layers">
+        <x-ui.page-header title="Policy Categories" description="Organise policies by category" help="Organise policies and catalog presets under stable category paths, then rename or retire them safely." icon="layers">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
         </x-ui.page-header>
 

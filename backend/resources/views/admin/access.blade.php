@@ -25,7 +25,7 @@
         })->values();
     @endphp
 
-    <x-ui.page-header title="Access Control" description="Manage roles, permissions and staff accounts." icon="user-cog" />
+    <x-ui.page-header title="Access Control" description="Manage roles and staff accounts" help="Manage roles, permissions and staff accounts." icon="user-cog" />
 
     <section class="ds-stats">
         <x-ui.stat label="Roles" :value="$summary['roles_total']" hint="Custom access profiles available for assignment." icon="shield-check" />

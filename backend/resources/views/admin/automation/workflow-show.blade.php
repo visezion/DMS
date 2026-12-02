@@ -1,6 +1,6 @@
 <x-admin-layout :title="$workflow->name" heading="Workflow">
     @php $tone = ['published' => 'bg-green-100 text-green-800', 'draft' => 'bg-amber-100 text-amber-800', 'archived' => 'bg-slate-200 text-slate-700']; @endphp
-    <x-ui.page-header :title="$workflow->name" :description="$workflow->description ?: 'Trigger: '.$workflow->trigger_type.($workflow->trigger_event ? ' ('.$workflow->trigger_event.')' : '')" icon="bot">
+    <x-ui.page-header :title="$workflow->name" :description="'Trigger: '.$workflow->trigger_type" :help="$workflow->description ?: 'Trigger: '.$workflow->trigger_type.($workflow->trigger_event ? ' ('.$workflow->trigger_event.')' : '').'. Review its steps, run it as a dry run first, and publish it when it is ready.'" icon="bot">
         <x-ui.button :href="route('admin.automation.index')">All workflows</x-ui.button>
     </x-ui.page-header>
     @if (session('status'))<x-ui.alert tone="success" data-status>{{ session('status') }}</x-ui.alert>@endif

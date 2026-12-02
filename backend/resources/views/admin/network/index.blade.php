@@ -1,4 +1,4 @@
-<x-network.page title="Network overview" description="What the computers running the DMS agent can see on the network. Nothing is scanned unless you turn a sweep on for a subnet.">
+<x-network.page title="Network overview" description="What the agents can see" help="What the computers running the DMS agent can see on the network. Nothing is scanned unless you turn a sweep on for a subnet.">
     <section class="grid gap-3 sm:grid-cols-4">
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs uppercase tracking-wide text-slate-500">Subnets</p><p class="mt-1 text-2xl font-semibold" data-count-subnets>{{ $stats->count() }}</p></div>
         <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs uppercase tracking-wide text-slate-500">Addresses seen</p><p class="mt-1 text-2xl font-semibold">{{ $addressCount }}</p></div>

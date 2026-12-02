@@ -9,7 +9,7 @@
     $mayDecide = $approval !== null && ($permissionFlags[(string) $approval->required_role] ?? false);
     $order = ['pending_approval', 'queued', 'sent', 'acked', 'running', 'succeeded', 'failed', 'expired', 'cancelled', 'rejected'];
 @endphp
-<x-protection.page :title="ProtectionFormat::actionLabel($action).' batch'" description="Everything one request created, and what became of each command.">
+<x-protection.page :title="ProtectionFormat::actionLabel($action).' batch'" description="What one request created" help="Everything one request created, and what became of each command.">
     <x-slot:actions>
         <a href="{{ route('admin.protection.devices') }}" class="pr-btn pr-btn-secondary">Protected Devices</a>
     </x-slot:actions>

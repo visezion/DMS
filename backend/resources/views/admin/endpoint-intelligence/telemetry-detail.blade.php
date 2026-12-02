@@ -32,7 +32,7 @@
             </section>
         @endif
 
-        <x-ui.page-header :title="$device->hostname" description="Device Telemetry: the latest stored snapshot, or a live preview from the last check-in." icon="activity">
+        <x-ui.page-header :title="$device->hostname" description="Latest device telemetry" help="Device Telemetry: the latest stored snapshot, or a live preview from the last check-in." icon="activity">
             <x-ui.button variant="secondary" icon="heart-pulse" :href="route('admin.intelligence.health.device', $device->id)">Device Health</x-ui.button>
             <x-ui.button variant="secondary" icon="file-text" :href="route('admin.intelligence.executive', $device->id)">Executive Summary</x-ui.button>
             <x-ui.button variant="secondary" icon="sparkles" :href="route('admin.intelligence.assistant')">AI Assistant</x-ui.button>

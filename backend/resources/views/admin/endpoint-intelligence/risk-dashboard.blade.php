@@ -32,6 +32,7 @@
             'heroIcon' => 'shield-alert',
             'eyebrow' => 'Risk Dashboard',
             'title' => 'See what is risky, why it matters, and what to review first',
+            'short' => 'What is risky and why',
             'description' => 'Use this page to identify endpoints with elevated risk, review active findings, and move into approvals or remediation when action is needed.',
             'badges' => $heroBadges,
             'actions' => $heroActions,

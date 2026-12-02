@@ -1,4 +1,4 @@
-<x-network.page :title="$switch->name" :description="trim(($switch->sys_descr ?? '').' '.($switch->sys_uptime_seconds ? 'Up '.\Illuminate\Support\Carbon::now()->subSeconds($switch->sys_uptime_seconds)->diffForHumans(null, true).'.' : ''))">
+<x-network.page :title="$switch->name" :description="'Network switch'" :help="trim(($switch->sys_descr ?? '').' '.($switch->sys_uptime_seconds ? 'Up '.\Illuminate\Support\Carbon::now()->subSeconds($switch->sys_uptime_seconds)->diffForHumans(null, true).'.' : '')) ?: 'Its ports and the devices plugged into each port.'">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <p class="text-sm text-slate-600">{{ $switch->address }} &middot;
             @if ($switch->last_poll_status === 'ok') read {{ $switch->last_polled_at?->diffForHumans() }}

@@ -19,7 +19,7 @@
         $killSwitchConfirmPhrase = $killSwitchEnabled ? 'RESTORE DISPATCH' : 'PAUSE DISPATCH';
     @endphp
 
-    <x-ui.page-header title="Settings" description="Structured controls for security, environment posture, enrollment and runtime operations." icon="settings">
+    <x-ui.page-header title="Settings" description="Security and runtime controls" help="Structured controls for security, environment posture, enrollment and runtime operations." icon="settings">
         <x-ui.button variant="primary" icon="palette" :href="route('admin.settings.branding')">Open Branding</x-ui.button>
     </x-ui.page-header>
 

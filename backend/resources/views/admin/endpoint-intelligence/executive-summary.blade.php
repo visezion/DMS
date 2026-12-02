@@ -1,6 +1,6 @@
 <x-admin-layout :title="'Executive Summary: '.$device->hostname" heading="Device Executive Summary">
     <div class="endpoint-intelligence-shell space-y-5">
-    <x-ui.page-header title="Device Executive Summary" description="A short summary of this device: health, risk and its current incident." icon="file-text">
+    <x-ui.page-header title="Device Executive Summary" description="Short device summary" help="A short summary of this device: health, risk and its current incident. Handy for handovers and reports." icon="file-text">
         <x-ui.button variant="secondary" icon="activity" :href="route('admin.intelligence.telemetry.device', $device->id)">Telemetry Detail</x-ui.button>
     </x-ui.page-header>
     <section class="ds-stats">

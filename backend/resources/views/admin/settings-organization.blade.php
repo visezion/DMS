@@ -1,7 +1,7 @@
 <x-admin-layout title="Organization" heading="Organization">
     @php $input = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm'; @endphp
 
-    <x-ui.page-header title="Organization" description="Basics about your organization. Everything here is optional and can be changed any time; nothing needs a code change." icon="building-2" />
+    <x-ui.page-header title="Organization" description="Basics about your organisation" help="Basics about your organization. Everything here is optional and can be changed any time; nothing needs a code change." icon="building-2" />
     @unless($canSave)<x-ui.alert tone="warning">You can view these values. Changing them needs the platform administrator permission.</x-ui.alert>@endunless
 
     <form method="POST" action="{{ route('admin.settings.organization.update') }}" class="rounded-2xl bg-white border border-slate-200 p-4 grid gap-4 md:grid-cols-2">

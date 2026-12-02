@@ -1,4 +1,4 @@
-<x-helpdesk.page title="Tickets" description="Incidents, service requests, changes and maintenance in one queue, with SLA due times.">
+<x-helpdesk.page title="Tickets" description="One queue for all requests" help="Incidents, service requests, changes and maintenance in one queue, with SLA due times. Open a ticket to work on it.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <form method="get" class="flex flex-wrap items-end gap-2" data-ticket-filter>
             <label class="text-xs text-slate-600">Search<input class="pr-field" name="q" value="{{ $f['q'] }}" placeholder="TKT-00012, subject, requester" maxlength="100"></label>

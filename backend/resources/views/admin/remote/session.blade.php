@@ -3,7 +3,7 @@
     $consent = ['not_required' => 'Not required by the rule', 'pending' => 'Asked, no answer yet', 'granted' => 'The person said yes', 'denied' => 'The person said no', 'timeout' => 'Nobody answered (counts as no)', 'no_user' => 'Nobody is signed in', 'notified' => 'The person was told', 'failed' => 'The PC could not ask'];
     $open = in_array($session->status, ['awaiting_approval', 'awaiting_consent', 'ready', 'active'], true);
 @endphp
-<x-remote.page title="Remote session" description="Every step of this session is recorded in the audit log.">
+<x-remote.page title="Remote session" description="Recorded in the audit log" help="Every step of this session is recorded in the audit log. Open the audit log to review it.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-remote-session>
         <dl class="grid gap-3 text-sm md:grid-cols-2">
             <div><dt class="text-xs uppercase text-slate-500">Computer</dt><dd>@if ($device)<a class="underline" href="{{ route('admin.devices.show', ['deviceId' => $device->id]) }}">{{ $device->hostname }}</a>@else Removed computer @endif</dd></div>

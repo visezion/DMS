@@ -30,7 +30,7 @@
         return implode(' · ', $parts);
     };
 @endphp
-<x-protection.page title="Policies" description="Rules for how PCs are protected, kept as ordinary policies. Create, version and assign them on the policy pages, then push the settings to PCs from here.">
+<x-protection.page title="Policies" description="Rules for protecting PCs" help="Rules for how PCs are protected, kept as ordinary policies. Create, version and assign them on the policy pages, then push the settings to PCs from here.">
     <x-slot:actions>
         @if ($can['policies_read'])
             <a href="{{ route('admin.policies') }}" class="pr-btn pr-btn-primary">Open Policies</a>

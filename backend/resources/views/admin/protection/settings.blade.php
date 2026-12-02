@@ -6,7 +6,7 @@
     $val = fn (string $key) => old($key, $settings[$key]);
     $passwordErrors = $errors->getBag('password');
 @endphp
-<x-protection.page title="Protection settings" description="Limits and warning levels, and the local password PCs ask for before someone at the keyboard can change protection.">
+<x-protection.page title="Protection settings" description="Limits, warnings and PC password" help="Limits and warning levels, and the local password PCs ask for before someone at the keyboard can change protection.">
     <form method="POST" action="{{ route('admin.protection.settings.update') }}" class="space-y-5">
         @csrf
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

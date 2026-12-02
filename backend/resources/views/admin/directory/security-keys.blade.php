@@ -1,6 +1,6 @@
 <x-admin-layout title="My security keys" heading="My security keys">
     @php $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm'; @endphp
-    <x-ui.page-header title="Security keys and passkeys" description="Use a hardware key or a passkey as your second step when signing in to the console. You can register several (keep a spare). The authenticator app and recovery codes keep working." icon="fingerprint" />
+    <x-ui.page-header title="Security keys and passkeys" description="Hardware keys and passkeys" help="Use a hardware key or a passkey as your second step when signing in to the console. You can register several (keep a spare). The authenticator app and recovery codes keep working." icon="fingerprint" />
     @if($errors->has('keys'))<x-ui.alert tone="danger">{{ $errors->first('keys') }}</x-ui.alert>@endif
 
     @if($newCodes)

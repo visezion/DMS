@@ -10,7 +10,7 @@
         $btn = 'rounded px-3 py-1 text-xs';
     @endphp
 
-    <x-ui.page-header title="Integrations" description="Connect DMS to your own mail server, SIEM or automation. Every integration is optional: DMS keeps working when one is down, and messages are queued and retried." icon="plug">
+    <x-ui.page-header title="Integrations" description="Connect email, SSO and other services" help="Connect DMS to your own mail server, SIEM or automation. Every integration is optional: DMS keeps working when one is down, and messages are queued and retried." icon="plug">
         <x-ui.button variant="secondary" icon="building-2" :href="route('admin.settings.organization')">Organization settings</x-ui.button>
     </x-ui.page-header>
 

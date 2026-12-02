@@ -1,5 +1,5 @@
 <x-admin-layout title="Software Inventory" heading="Software Inventory">
-    <x-ui.page-header title="Software inventory" description="Installed software reported by devices, and what is managed." icon="package" eyebrow="Assets and lifecycle" />
+    <x-ui.page-header title="Software inventory" description="Installed software on devices" help="Software reported by devices, and which of it is managed by DMS. Use it to find where a program is installed." icon="package" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4">

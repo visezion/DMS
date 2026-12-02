@@ -2,7 +2,7 @@
     $specs = (array) ($asset->specs ?? []);
     $types = ['created' => 'sky', 'inventory' => 'violet', 'assigned' => 'emerald', 'unassigned' => 'slate', 'moved' => 'indigo', 'status' => 'amber', 'repair' => 'orange', 'maintenance' => 'orange', 'retired' => 'slate', 'disposed' => 'rose'];
 @endphp
-<x-assets.page :title="$asset->asset_tag.' '.($asset->name ? '- '.$asset->name : '')" description="One record for the whole life of this equipment: what it is, who has it, where it is, what it cost and everything that happened to it.">
+<x-assets.page :title="$asset->asset_tag.' '.($asset->name ? '- '.$asset->name : '')" description="Life history of this equipment" help="One record for the whole life of this equipment: what it is, who has it, where it is, what it cost and everything that happened to it.">
     <section class="grid gap-4 lg:grid-cols-3">
         <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2" data-asset-summary>
             <div class="flex flex-wrap items-center justify-between gap-2">

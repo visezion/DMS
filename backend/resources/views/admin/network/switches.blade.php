@@ -1,4 +1,4 @@
-<x-network.page title="Switches and ports" description="Switches are read over SNMP by a computer that can reach them (so switches on other networks work too). You see their ports and which devices are plugged into each port.">
+<x-network.page title="Switches and ports" description="Switches read over SNMP" help="Switches are read over SNMP by a computer that can reach them (so switches on other networks work too). You see their ports and which devices are plugged into each port.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         @forelse ($switches as $s)
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 first:border-0" data-switch="{{ $s->address }}">

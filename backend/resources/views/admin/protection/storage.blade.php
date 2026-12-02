@@ -3,7 +3,7 @@
 
     $spaceTone = fn (?string $status) => match ($status) { 'attached' => 'emerald', 'detached' => 'amber', 'missing', 'error' => 'rose', default => 'slate' };
 @endphp
-<x-protection.page title="Saved-data space" description="Space that keeps users' files across restarts on PCs whose other drives are restored. Shows what PCs report.">
+<x-protection.page title="Saved-data space" description="Space for users' files" help="Space that keeps users' files across restarts on PCs whose other drives are restored. Shows what PCs report.">
     <section class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-persistent-notice>
         <p class="font-semibold">Persistent spaces work with the native kernel driver, on a thawed host volume.</p>
         <p class="mt-1">A persistent space is a fixed-size virtual disk (64 MiB to 1 TiB, up to 8 per volume) with a drive letter or hidden. Its contents survive restarts on a frozen volume. <strong>Creating or deleting a space changes the volume layout, so the host volume must be thawed</strong>: a device whose volume is frozen refuses with <span class="pr-mono">persistent_space_requires_thawed</span>. Thaw the device, change the spaces, then freeze again. The UWF provider does not support persistent spaces (<span class="pr-mono">provider_unavailable</span>). The engine also keeps its own <em>state space</em> (kind &quot;state&quot;) on a frozen system volume; it is listed here but you do not manage it.</p>

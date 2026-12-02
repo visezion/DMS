@@ -1,7 +1,8 @@
 <x-admin-layout title="Autonomous Decisions" heading="Endpoint Intelligence">
     @include('admin.endpoint-intelligence.autonomous.partials.subnav', [
         'title' => 'Autonomous Decisions Dashboard',
-        'description' => 'Review pending approvals, auto-executed actions, failures, and rollback-ready responses.',
+        'short' => 'Pending and executed decisions',
+        'help' => 'Review pending approvals, auto-executed actions, failures, and rollback-ready responses.',
     ])
 
     <section class="ds-stats">

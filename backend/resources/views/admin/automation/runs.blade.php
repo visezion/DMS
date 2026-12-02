@@ -1,5 +1,5 @@
 <x-admin-layout title="Automation runs" heading="Automation runs">
-    <x-ui.page-header title="Runs" description="Every run of every workflow, newest first. Dry runs are marked and never change anything." icon="history">
+    <x-ui.page-header title="Runs" description="Every workflow run" help="Every run of every workflow, newest first. Dry runs are marked and never change anything." icon="history">
         <x-ui.button variant="secondary" :href="route('admin.automation.index')">Back to workflows</x-ui.button>
     </x-ui.page-header>
     <div class="rounded-2xl border border-slate-200 bg-white p-4" data-runs>

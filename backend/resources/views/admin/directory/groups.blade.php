@@ -1,6 +1,6 @@
 <x-admin-layout title="Groups" heading="Directory">
     @php $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm'; @endphp
-    @include('admin.directory.partials.subnav', ['title' => 'Groups', 'description' => 'A static group has the members you add (people, computers or other groups). A dynamic group fills itself from a rule, for example "department equals Science".'])
+    @include('admin.directory.partials.subnav', ['title' => 'Groups', 'description' => 'Static and dynamic groups', 'help' => 'A static group has the members you add (people, computers or other groups). A dynamic group fills itself from a rule, for example "department equals Science".'])
 
     <form method="GET" class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 flex gap-2" role="search">
         <input name="q" value="{{ $q }}" placeholder="Search groups" class="{{ $inputClass }}" aria-label="Search groups"><button class="rounded bg-skyline text-white px-4 py-2 text-sm">Search</button>

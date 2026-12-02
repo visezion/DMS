@@ -6,7 +6,7 @@
         $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm';
     @endphp
 
-    <x-ui.page-header :title="$manifest->name" :description="$manifest->description" icon="plug">
+    <x-ui.page-header :title="$manifest->name" description="Integration settings" :help="$manifest->description" icon="plug">
         <x-ui.button variant="secondary" icon="arrow-right" :href="route('admin.integrations.index')">Back to Integrations</x-ui.button>
     </x-ui.page-header>
 

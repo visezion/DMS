@@ -39,7 +39,7 @@
     $hasPendingCommand = collect($commandHistory->items())->contains(fn ($c) => in_array($c['status'], ['pending_approval', 'queued', 'sent'], true));
     $usesUwf = ($p['active_provider'] ?? null) === 'uwf';
 @endphp
-<x-protection.page :title="$device['hostname']" description="What state this PC is in, and what you can do about it.">
+<x-protection.page :title="$device['hostname']" description="State and actions for this PC" help="What state this PC is in, and what you can do about it.">
     <x-slot:actions>
         @if ($can['devices_read'])
             <a href="{{ route('admin.devices.show', ['deviceId' => $device['id']]) }}" class="pr-btn pr-btn-secondary">Device page</a>

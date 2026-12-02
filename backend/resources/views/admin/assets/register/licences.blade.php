@@ -1,5 +1,5 @@
 @php $tone = ['compliant' => 'emerald', 'over' => 'rose', 'expired' => 'rose', 'expiring' => 'amber']; $label = ['compliant' => 'compliant', 'over' => 'more installs than seats', 'expired' => 'expired', 'expiring' => 'expiring soon']; @endphp
-<x-assets.page title="Software and licences" description="Installed software comes from agent inventory (one count per device). A licence record names the title to match, the seats you own and when it expires; compliance compares installs with seats.">
+<x-assets.page title="Software and licences" description="Installs versus licences" help="Installed software comes from agent inventory (one count per device). A licence record names the title to match, the seats you own and when it expires; compliance compares installs with seats.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-license-compliance>
         <h3 class="text-lg font-semibold text-slate-900">Licence compliance</h3>
         @if ($compliance->isEmpty())

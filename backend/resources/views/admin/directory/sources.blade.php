@@ -1,6 +1,6 @@
 <x-admin-layout title="Sources and sign-in" heading="Directory">
     @php $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm'; $btn = 'rounded px-3 py-1 text-xs'; @endphp
-    @include('admin.directory.partials.subnav', ['title' => 'Sources and sign-in', 'description' => 'Optional. DMS works without any of this. A directory server fills the Directory automatically; single sign-on lets administrators sign in with your identity provider. Local sign-in with a password and MFA always remains for break-glass accounts.'])
+    @include('admin.directory.partials.subnav', ['title' => 'Sources and sign-in', 'description' => 'Optional directory and SSO', 'help' => 'Optional. DMS works without any of this. A directory server fills the Directory automatically; single sign-on lets administrators sign in with your identity provider. Local sign-in with a password and MFA always remains for break-glass accounts.'])
 
     <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
         <h3 class="font-semibold mb-2">Connected sources</h3>

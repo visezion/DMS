@@ -1,6 +1,6 @@
 <x-admin-layout :title="'Device Health: '.$device->hostname" :heading="$device->hostname">
     <div class="endpoint-intelligence-shell space-y-5">
-    <x-ui.page-header :title="$device->hostname" description="Health score, risk and signal recency for this device." icon="heart-pulse">
+    <x-ui.page-header :title="$device->hostname" description="Health and risk of this device" help="Health score, risk and signal recency for this device. Use it to decide whether the device needs attention." icon="heart-pulse">
         <x-ui.button variant="secondary" icon="activity" :href="route('admin.intelligence.telemetry.device', $device->id)">Telemetry Detail</x-ui.button>
         <x-ui.button variant="secondary" icon="file-text" :href="route('admin.intelligence.executive', $device->id)">Executive Summary</x-ui.button>
     </x-ui.page-header>

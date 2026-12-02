@@ -3,7 +3,7 @@
     $sevs = ['critical', 'important', 'moderate', 'low'];
     $classes = ['security' => 'Security', 'critical' => 'Critical', 'rollup' => 'Rollups', 'update' => 'Other updates', 'definition' => 'Definitions'];
 @endphp
-<x-patch.page title="Rings" description="Rings roll updates out in steps: a pilot group first, then everyone, then the PCs that must not break. Each ring has its own Windows Update settings and approval rule.">
+<x-patch.page title="Rings" description="Roll updates out in steps" help="Rings roll updates out in steps: a pilot group first, then everyone, then the PCs that must not break. Each ring has its own Windows Update settings and approval rule.">
     @foreach ($rings as $ring)
         @php $rule = $ring->auto_approve ?? []; @endphp
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-ring-row data-ring-name="{{ $ring->name }}">

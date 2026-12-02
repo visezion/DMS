@@ -1,6 +1,6 @@
 <x-admin-layout title="Computers" heading="Directory">
     @php $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm'; @endphp
-    @include('admin.directory.partials.subnav', ['title' => 'Computers', 'description' => 'Computer objects of your organisation. Linking one to an enrolled device ties the directory entry to the managed machine.'])
+    @include('admin.directory.partials.subnav', ['title' => 'Computers', 'description' => 'Computers in your organisation', 'help' => 'Computer objects of your organisation. Linking one to an enrolled device ties the directory entry to the managed machine.'])
 
     <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 flex flex-wrap items-end gap-3">
         <form method="GET" class="flex gap-2" role="search"><input name="q" value="{{ $q }}" placeholder="Search computers" class="{{ $inputClass }}" aria-label="Search computers"><button class="rounded bg-skyline text-white px-4 py-2 text-sm">Search</button></form>

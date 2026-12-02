@@ -1,7 +1,8 @@
 <x-admin-layout title="Risk To Action Mappings" heading="Endpoint Intelligence">
     @include('admin.endpoint-intelligence.autonomous.partials.subnav', [
         'title' => 'Risk To Action Mapping Manager',
-        'description' => 'Map findings and incidents into candidate response actions and priorities.',
+        'short' => 'Risk to action mapping',
+        'help' => 'Map findings and incidents into candidate response actions and priorities.',
     ])
 
     <section class="mt-5 grid gap-5 xl:grid-cols-[0.9fr,1.1fr]">

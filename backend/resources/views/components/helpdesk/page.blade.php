@@ -1,4 +1,4 @@
-@props(['title', 'description' => null])
+@props(['title', 'description' => null, 'help' => null])
 @php
     $u = auth()->user();
     $tabs = [
@@ -11,7 +11,7 @@
 <x-admin-layout :title="$title.' - Helpdesk'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-helpdesk-page>
-        <x-ui.page-header :title="$title" :description="$description" icon="life-buoy" eyebrow="Helpdesk" />
+        <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="life-buoy" eyebrow="Helpdesk" />
         <x-ui.tabs label="Helpdesk sections" :items="collect($tabs)->filter(fn ($t) => $u && $u->hasPermission($t[3]))->map(fn ($t) => ['label' => $t[0], 'url' => route($t[1]), 'active' => request()->routeIs(...$t[2])])->values()->all()" />
         @include('admin.helpdesk.partials.flash')
         {{ $slot }}

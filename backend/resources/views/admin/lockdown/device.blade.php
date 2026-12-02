@@ -5,7 +5,7 @@
     $events = $report?->report['events'] ?? null;
     $policies = $report?->report['active_policies'] ?? [];
 @endphp
-<x-lockdown.page :title="$device->hostname" description="Application control on this PC: what mode it is in, how far the audit is, and what would be blocked.">
+<x-lockdown.page :title="$device->hostname" description="Application control on this PC" help="Application control on this PC: what mode it is in, how far the audit is, and what would be blocked.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-device-lockdown>
         <div class="flex flex-wrap items-center gap-2">
             <x-protection.badge :tone="LockdownText::MODE_TONES[$row['mode']] ?? 'slate'" data-mode="{{ $row['mode'] }}">{{ LockdownText::mode($row['mode']) }}</x-protection.badge>

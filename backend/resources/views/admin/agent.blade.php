@@ -1,5 +1,5 @@
 <x-admin-layout title="Agent Delivery" heading="Agent Delivery and Client Install">
-    <x-ui.page-header title="Agent Delivery" description="Build, upload and roll out the Windows agent, and keep one stable active release." icon="download" />
+    <x-ui.page-header title="Agent Delivery" description="Build and roll out the Windows agent" help="Build, upload and roll out the Windows agent, and keep one stable active release." icon="download" />
 
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div class="px-5 pt-3">

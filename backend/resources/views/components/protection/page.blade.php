@@ -1,4 +1,4 @@
-@props(['title', 'description' => null, 'eyebrow' => 'Workstation Protection'])
+@props(['title', 'description' => null, 'help' => null, 'eyebrow' => 'Workstation Protection'])
 <x-admin-layout :title="$title.' - Workstation Protection'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5">

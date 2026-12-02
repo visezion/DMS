@@ -14,7 +14,7 @@
     }
 @endphp
 
-<x-ui.page-header :title="$title ?? 'Autonomous Response'" :description="$description ?? 'Policy-driven autonomous response for endpoints.'" icon="bot" eyebrow="Autonomous Response" />
+<x-ui.page-header :title="$title ?? 'Autonomous Response'" :description="$short ?? 'Self-healing, experimental'" :help="$help ?? ($description ?? 'Policy-driven autonomous response for endpoints.')" icon="bot" eyebrow="Autonomous Response" />
 <div class="flex flex-wrap gap-2">
     <x-ui.badge tone="warning" label="Experimental" />
     @unless($advisorRemote)

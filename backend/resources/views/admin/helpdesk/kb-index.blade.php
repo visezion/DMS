@@ -1,4 +1,4 @@
-<x-helpdesk.page title="Knowledge base" description="Step-by-step answers technicians can link from a ticket.">
+<x-helpdesk.page title="Knowledge base" description="Answers technicians can link" help="Step-by-step answers technicians can link from a ticket. Create an article to add one.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <form method="get" class="flex flex-wrap items-end gap-2"><label class="text-xs text-slate-600">Search<input class="pr-field" name="q" value="{{ $q }}" maxlength="100"></label><button class="pr-btn pr-btn-secondary" type="submit">Search</button>@if ($manage)<a class="pr-btn" href="{{ route('admin.helpdesk.kb.create') }}">New article</a>@endif</form>
         @if ($articles->isEmpty())

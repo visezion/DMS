@@ -1,4 +1,4 @@
-@props(['title', 'description' => null])
+@props(['title', 'description' => null, 'help' => null])
 @php
     $tabs = [
         ['label' => 'Overview', 'route' => 'admin.network.index', 'patterns' => ['admin.network.index']],
@@ -14,7 +14,7 @@
 <x-admin-layout :title="$title.' - Network'" :heading="$title">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-network-page>
-        <x-ui.page-header :title="$title" :description="$description" icon="network" eyebrow="Network" />
+        <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="network" eyebrow="Network" />
         <x-ui.tabs label="Network sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
         @if (is_string($networkError) && $networkError !== '')
             <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-network-error><p class="font-semibold">{{ $networkError }}</p></section>

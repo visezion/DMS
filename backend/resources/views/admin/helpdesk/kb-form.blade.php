@@ -1,4 +1,4 @@
-<x-helpdesk.page :title="$article ? 'Edit article' : 'New article'" description="Markdown. Raw HTML is removed and only safe links are kept when the article is shown.">
+<x-helpdesk.page :title="$article ? 'Edit article' : 'New article'" description="Write in Markdown" help="Markdown. Raw HTML is removed and only safe links are kept when the article is shown.">
     <form method="post" action="{{ $article ? route('admin.helpdesk.kb.update', ['articleId' => $article->id]) : route('admin.helpdesk.kb.store') }}" class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-kb-form>
         @csrf
         <label class="text-xs text-slate-600">Title<input class="pr-field w-full" name="title" value="{{ old('title', $article?->title) }}" required maxlength="190"></label>

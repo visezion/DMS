@@ -1,5 +1,5 @@
 @php $dur = fn ($m) => \App\Services\Helpdesk\HelpdeskReports::duration($m); @endphp
-<x-helpdesk.page title="Helpdesk reports" description="Computed from the tickets themselves. Times are calendar time; nothing is compared with outside benchmarks.">
+<x-helpdesk.page title="Helpdesk reports" description="Ticket counts and SLA results" help="Computed from the tickets themselves. Times are calendar time; nothing is compared with outside benchmarks.">
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <form method="get" class="flex items-end gap-2"><label class="text-xs text-slate-600">Period<select name="days" class="pr-field">@foreach ([7, 30, 90, 180, 365] as $d)<option value="{{ $d }}" @selected($days === $d)>Last {{ $d }} days</option>@endforeach</select></label><button class="pr-btn pr-btn-secondary" type="submit">Show</button></form>
     </section>

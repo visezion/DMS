@@ -1,5 +1,5 @@
 <x-admin-layout title="New workflow" heading="New workflow">
-    <x-ui.page-header title="New workflow" description="A workflow is a trigger, optional conditions and a list of steps. It is saved as a draft: it cannot run for real until a person publishes it." icon="bot" />
+    <x-ui.page-header title="New workflow" description="Trigger, conditions and steps" help="A workflow is a trigger, optional conditions and a list of steps. It is saved as a draft: it cannot run for real until a person publishes it." icon="bot" />
     @if ($errors->any())<x-ui.alert tone="danger" data-form-errors>@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
     <form method="post" action="{{ route('admin.automation.workflows.store') }}" class="space-y-3">
         @csrf
