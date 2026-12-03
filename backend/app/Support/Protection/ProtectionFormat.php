@@ -249,6 +249,7 @@ final class ProtectionFormat
             'overlay_exhausted' => 'The overlay is full.',
             'verification_failed' => 'The engine could not read back the configuration, so it claims nothing.',
             'timeout' => 'The operation timed out.',
+            'delivery_unacked' => 'The device kept checking in but never acknowledged the command, so the server stopped sending it. Check the agent on that PC.',
             'unauthorized' => 'The engine refused the caller.',
             'recovery_code_invalid' => 'The recovery code was wrong, used or expired.',
             'recovery_locked_out' => 'Too many wrong recovery codes; the device is locked out for 15 minutes.',

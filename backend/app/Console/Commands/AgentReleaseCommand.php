@@ -55,6 +55,10 @@ class AgentReleaseCommand extends Command
 
         $this->info("Building agent {$version} ...");
         $build = $builder->build($version, (string) $this->option('runtime'), ! $this->option('framework-dependent'));
+        $this->line((string) ($build['source_summary'] ?? 'Agent source: unknown'));
+        if (! empty($build['source_warning'])) {
+            $this->warn('WARNING: '.$build['source_warning']);
+        }
 
         $relative = 'agent-releases/builds/'.$build['zip_name'];
         $target = storage_path('app'.DIRECTORY_SEPARATOR.$relative);
@@ -73,7 +77,7 @@ class AgentReleaseCommand extends Command
             'storage_path' => $relative,
             'size_bytes' => $build['size_bytes'],
             'sha256' => $build['sha256'],
-            'notes' => 'Built with dms:agent:release',
+            'notes' => AgentBuildService::releaseNote('Built with dms:agent:release', $build),
             'is_active' => false,
         ]);
         if (! $this->option('no-activate')) {
@@ -83,6 +87,8 @@ class AgentReleaseCommand extends Command
 
         $audit->log('agent.release.build.cli', 'agent_release', $release->id, null, [
             'version' => $version, 'sha256' => $release->sha256, 'activated' => ! $this->option('no-activate'),
+            'source_commit' => $build['source_commit'] ?? null, 'source_dirty' => $build['source_dirty'] ?? null,
+            'source_warning' => $build['source_warning'] ?? null,
         ]);
         $this->info("Registered {$release->version} ({$release->file_name}, {$release->size_bytes} bytes)");
         $this->line("SHA-256: {$release->sha256}");

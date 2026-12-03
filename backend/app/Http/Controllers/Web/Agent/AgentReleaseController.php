@@ -23,7 +23,7 @@ class AgentReleaseController extends Controller
         $data = $request->validate([
             'version' => ['required', 'string', 'max:100'],
             'platform' => ['nullable', 'string', 'max:50'],
-            'notes' => ['nullable', 'string', 'max:500'],
+            'notes' => ['nullable', 'string', 'max:255'],
             'installer' => ['required', 'file', 'max:307200', 'extensions:exe,msi,zip'],
         ]);
 
@@ -83,7 +83,7 @@ class AgentReleaseController extends Controller
                 'storage_path' => $relativeStorage,
                 'size_bytes' => $build['size_bytes'],
                 'sha256' => $build['sha256'],
-                'notes' => 'Auto-built via dashboard',
+                'notes' => AgentBuildService::releaseNote('Auto-built via dashboard', $build),
                 'is_active' => false,
                 'uploaded_by' => $request->user()?->id,
             ]);
@@ -96,6 +96,9 @@ class AgentReleaseController extends Controller
             $auditLogger->log('agent.release.autobuild.web', 'agent_release', $release->id, null, [
                 'file_name' => $release->file_name,
                 'sha256' => $release->sha256,
+                'source_commit' => $build['source_commit'] ?? null,
+                'source_dirty' => $build['source_dirty'] ?? null,
+                'source_warning' => $build['source_warning'] ?? null,
             ], $request->user()?->id);
 
             return back()->with('status', 'Agent auto-build succeeded and release created: '.$release->file_name)

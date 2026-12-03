@@ -245,14 +245,14 @@ class PackagePayloadBuilder
         $metadata = is_array($file->signature_metadata) ? $file->signature_metadata : [];
         $storagePath = trim((string) ($metadata['storage_path'] ?? ''));
         if ($storagePath !== '') {
-            return str_replace('\\', '/', ltrim($storagePath, '/\\'));
+            return PackageDeliveryService::safeRelativeStoragePath($storagePath);
         }
 
         $sourceUri = trim((string) ($file->source_uri ?? ''));
         if (str_starts_with($sourceUri, 'uploaded://')) {
             $fromUri = trim(substr($sourceUri, strlen('uploaded://')));
             if ($fromUri !== '') {
-                return str_replace('\\', '/', ltrim($fromUri, '/\\'));
+                return PackageDeliveryService::safeRelativeStoragePath($fromUri);
             }
         }
 

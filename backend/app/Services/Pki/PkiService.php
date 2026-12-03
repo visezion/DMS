@@ -231,7 +231,7 @@ class PkiService
             throw new RuntimeException('No usable issuing CA (not created, or APP_KEY changed since it was generated).');
         }
         $sans = SanList::parse($hosts);
-        $days = max(1, (int) config('dms.pki.server_valid_days', 90));
+        $days = $this->daysWithinIssuer(max(1, (int) config('dms.pki.server_valid_days', 90)), $ca);
 
         $record = $this->withConfig(function (string $cnf) use ($sans, $ca, $caKey, $days) {
             $opts = $this->keyOptions($cnf);
@@ -361,7 +361,7 @@ class PkiService
             throw new InvalidArgumentException('Unsupported key: use ECDSA P-256/P-384 or RSA 2048+.');
         }
 
-        $days = max(1, (int) config('dms.pki.device_valid_days', 90));
+        $days = $this->daysWithinIssuer(max(1, (int) config('dms.pki.device_valid_days', 90)), $ca);
         $record = $this->withConfig(function (string $cnf) use ($csrPem, $ca, $caKey, $deviceId, $days) {
             file_put_contents($cnf, "\n[v3_device]\nbasicConstraints=critical,CA:FALSE\nkeyUsage=critical,digitalSignature\nextendedKeyUsage=clientAuth\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid\nsubjectAltName=URI:urn:dms:device:{$deviceId}\n", FILE_APPEND);
             $x509 = openssl_csr_sign($csrPem, $ca->certificate_pem, $caKey, $days, $this->keyOptions($cnf) + ['x509_extensions' => 'v3_device'], $this->serial());
@@ -472,6 +472,20 @@ class PkiService
     }
 
     // ---------------------------------------------------------------- internals
+
+    /** A leaf must never outlive the issuing CA that signs it (and an expired CA must not sign at all). */
+    private function daysWithinIssuer(int $days, PkiCertificate $ca): int
+    {
+        if ($ca->not_after === null) {
+            return $days;
+        }
+        $remaining = (int) floor(now()->diffInDays($ca->not_after, false));
+        if ($remaining < 1) {
+            throw new RuntimeException('The issuing CA has expired or expires within a day; rotate it before issuing certificates.');
+        }
+
+        return min($days, $remaining);
+    }
 
     private function createIssuingCa(string $organisation, string $cnf, mixed $rootCert, mixed $rootKey): PkiCertificate
     {

@@ -34,8 +34,15 @@ class JobAdminController extends Controller
             'payload' => ['required', 'array'],
             'target_type' => ['required', 'in:device,group'],
             'target_id' => ['required', 'string'],
-            'priority' => ['nullable', 'integer'],
+            'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
+
+        // The target must exist in the caller's organisation (tenant scoping applies to these lookups).
+        if ($payload['target_type'] === 'device') {
+            Device::query()->findOrFail($payload['target_id']);
+        } else {
+            abort_unless(\App\Models\DeviceGroup::query()->whereKey($payload['target_id'])->exists(), 404, 'Device group not found.');
+        }
 
         // Workstation Protection jobs carry their own permissions, approvals and idempotency (command_id): they are
         // created only through /api/v1/protection/commands, never through the generic job endpoint.
@@ -79,13 +86,14 @@ class JobAdminController extends Controller
         }
 
         if ((string) $payload['job_type'] === 'uninstall_agent') {
-            $payload['payload'] = $payload['payload'] + [
+            // Server-side confirmation fields win over anything the caller put in the payload (no forged approver or TTL).
+            $payload['payload'] = array_merge($payload['payload'], [
                 'admin_confirmed' => true,
                 'admin_confirmed_at' => now()->toIso8601String(),
                 'admin_confirmed_by_user_id' => $request->user()?->id,
                 'admin_confirmation_ttl_minutes' => 30,
                 'admin_confirmation_nonce' => (string) Str::uuid(),
-            ];
+            ]);
         }
 
         $job = DmsJob::query()->create([

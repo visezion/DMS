@@ -159,6 +159,25 @@ class PkiServiceTest extends TestCase
         $this->pki()->issueDeviceCertificate('someone-else', $csr);
     }
 
+    public function test_leaf_certificates_never_outlive_the_issuing_ca_and_an_expired_ca_cannot_sign(): void
+    {
+        $this->pki()->initialiseCa('Acme');
+        $opts = $this->clientKeyOptions();
+        $key = openssl_pkey_new($opts);
+        openssl_csr_export(openssl_csr_new(['commonName' => 'dev-9'], $key, $opts), $csr);
+
+        $ca = $this->pki()->issuingCa();
+        // pretend the CA has ~10 days left: only the DB record is consulted for the cap
+        $ca->forceFill(['not_after' => now()->addDays(10)->addHour()])->save();
+        $issued = $this->pki()->issueDeviceCertificate('dev-9', $csr);
+        $leafEnd = openssl_x509_parse($issued['certificate_pem'])['validTo_time_t'];
+        $this->assertLessThanOrEqual(now()->addDays(11)->getTimestamp(), $leafEnd);
+
+        $ca->forceFill(['not_after' => now()->subDay()])->save();
+        $this->expectException(\RuntimeException::class);
+        $this->pki()->issueDeviceCertificate('dev-9', $csr);
+    }
+
     public function test_device_csr_with_extra_subject_fields_is_refused(): void
     {
         $this->pki()->initialiseCa('Acme');

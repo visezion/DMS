@@ -26,8 +26,12 @@ class DeviceAdminController extends Controller
     public function update(Request $request, string $id, AuditLogger $auditLogger): JsonResponse
     {
         $device = Device::query()->findOrFail($id);
+        $data = $request->validate([
+            'status' => ['sometimes', 'in:pending,online,offline,quarantined'],
+            'tags' => ['sometimes', 'nullable', 'array'],
+        ]);
         $before = $device->toArray();
-        $device->update($request->only(['status', 'tags']));
+        $device->update($data);
         $auditLogger->log('device.update', 'device', $device->id, $before, $device->toArray(), $request->user()?->id);
 
         return response()->json($device);

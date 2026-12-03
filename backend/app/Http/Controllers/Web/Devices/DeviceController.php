@@ -456,6 +456,8 @@ class DeviceController extends Controller
             'revoked_at' => now(),
             'updated_at' => now(),
         ]);
+        // The device's client certificates (mTLS) must stop working together with its signing identity.
+        app(\App\Services\Pki\PkiService::class)->revokeDevice($deviceId, 'Device re-enrolled');
 
         $rawToken = Str::random(64);
         EnrollmentToken::query()->create([
@@ -787,6 +789,8 @@ class DeviceController extends Controller
                 'devices' => 0,
             ];
         }
+
+        app(\App\Services\Pki\PkiService::class)->revokeDevice($device->id, 'Device deleted');
 
         return \DB::transaction(function () use ($device) {
             $runIds = JobRun::query()

@@ -72,6 +72,81 @@ class ProtectionJobLifecycleTest extends TestCase
         $this->assertNotNull($command->fresh()->dispatched_at);
     }
 
+    public function test_a_command_the_device_never_acks_stops_being_redelivered_and_fails_visibly(): void
+    {
+        $device = $this->makeDevice();
+        $command = $this->submit('set_mode', ['mode' => 'frozen'], $device);
+
+        for ($i = 0; $i < 20; $i++) {
+            $this->assertCount(1, $this->postCheckin($device)->json('commands'), "delivery {$i}");
+        }
+        $this->assertCount(1, $this->postCheckin($device)->json('commands'), 'the cap alone never fails a command still inside its TTL');
+        $this->travel(16)->minutes();
+        $response = $this->postCheckin($device);
+
+        $response->assertOk();
+        $this->assertSame([], $response->json('commands'));
+        $run = JobRun::query()->findOrFail($command->job_run_id);
+        $this->assertSame('failed', $run->status);
+        $this->assertSame('failed', DmsJob::query()->find($run->job_id)->status);
+        $this->assertSame('failed', $command->fresh()->status);
+        $this->assertSame('delivery_unacked', $command->fresh()->error_code);
+        $this->assertSame(1, \App\Models\JobEvent::query()->where('job_run_id', $run->id)->where('event_type', 'dispatch_exhausted')->count());
+        $this->assertSame([], $this->postCheckin($device)->json('commands'));
+    }
+
+    public function test_a_real_result_overrides_a_delivery_unacked_failure_and_late_progress_does_not_reopen_a_run(): void
+    {
+        $device = $this->makeDevice();
+        $command = $this->submit('set_mode', ['mode' => 'frozen'], $device);
+        for ($i = 0; $i < 20; $i++) {
+            $this->postCheckin($device);
+        }
+        $this->travel(16)->minutes();
+        $this->postCheckin($device);
+        $this->assertSame('delivery_unacked', $command->fresh()->error_code);
+
+        $this->postResult($command, 'success', ['ok' => true], 0)->assertOk();
+        $this->assertSame('succeeded', $command->fresh()->status);
+        $this->assertSame('success', JobRun::query()->find($command->job_run_id)->status);
+
+        $this->postResult($command, 'running', [])->assertOk()->assertJsonPath('ignored', 'late_progress');
+        $this->assertSame('success', JobRun::query()->find($command->job_run_id)->status);
+    }
+
+    public function test_a_command_waiting_behind_a_long_running_job_is_not_failed_by_the_cap(): void
+    {
+        $device = $this->makeDevice();
+        $command = $this->submit('set_mode', ['mode' => 'frozen'], $device);
+        $run = JobRun::query()->findOrFail($command->job_run_id);
+        for ($i = 0; $i < 25; $i++) {
+            \App\Models\JobEvent::query()->create(['job_run_id' => $run->id, 'event_type' => 'dispatched', 'event_payload' => []]);
+        }
+        $job2 = DmsJob::query()->findOrFail($run->job_id)->replicate(); $job2->id = (string) Str::uuid(); $job2->save();
+        $busy = $run->replicate(); $busy->job_id = $job2->id; $busy->id = (string) Str::uuid(); $busy->status = 'acked'; $busy->acked_at = now(); $busy->save();
+
+        $this->travel(16)->minutes();
+
+        $this->assertCount(1, $this->postCheckin($device)->json('commands'));
+        $this->assertSame('pending', $run->fresh()->status);
+    }
+
+    public function test_deliveries_before_a_retry_do_not_count_towards_the_unacked_cap(): void
+    {
+        $device = $this->makeDevice();
+        $command = $this->submit('set_mode', ['mode' => 'frozen'], $device);
+        $run = JobRun::query()->findOrFail($command->job_run_id);
+        for ($i = 0; $i < 25; $i++) {
+            \App\Models\JobEvent::query()->create(['job_run_id' => $run->id, 'event_type' => 'dispatched', 'event_payload' => []]);
+        }
+        $this->travel(1)->minutes();
+        $run->forceFill(['finished_at' => now()])->save();
+        $this->travel(1)->minutes();
+
+        $this->assertCount(1, $this->postCheckin($device)->json('commands'));
+        $this->assertSame('pending', $run->fresh()->status);
+    }
+
     public function test_expired_commands_are_not_delivered(): void
     {
         $device = $this->makeDevice();

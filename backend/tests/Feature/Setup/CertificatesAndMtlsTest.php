@@ -224,6 +224,24 @@ class CertificatesAndMtlsTest extends TestCase
         $heartbeat($device, $secret, ['X-SSL-Client-Verify' => 'SUCCESS', 'X-SSL-Client-Serial' => $serial])->assertStatus(401)->assertJsonPath('reason', 'client_certificate_rejected');
     }
 
+    public function test_a_forged_fingerprint_header_cannot_stand_in_for_the_presented_serial(): void
+    {
+        $this->bootPki();
+        [$device, $secret] = $this->signedDevice();
+        [$other, $otherSecret] = $this->signedDevice();
+        $mine = $this->signedDevicePost('/api/v1/device/pki/certificate', ['csr_pem' => $this->csrFor($device->id)], $device->id, $secret)->json();
+        $theirs = $this->signedDevicePost('/api/v1/device/pki/certificate', ['csr_pem' => $this->csrFor($other->id)], $other->id, $otherSecret)->json();
+        app(SettingsService::class)->set('agent_transport.mtls', 'required');
+
+        // The proxy verified the OTHER device's certificate (its serial); the client also sent my certificate's fingerprint header.
+        $this->withServerVariables([
+            'HTTP_X_SSL_CLIENT_VERIFY' => 'SUCCESS',
+            'HTTP_X_SSL_CLIENT_SERIAL' => strtoupper($theirs['serial']),
+            'HTTP_X_SSL_CLIENT_FINGERPRINT' => strtoupper($mine['fingerprint_sha256']),
+        ])->signedDevicePost('/api/v1/device/heartbeat', ['device_id' => $device->id, 'agent_version' => '2.0.0'], $device->id, $secret)
+            ->assertStatus(401)->assertJsonPath('reason', 'client_certificate_rejected');
+    }
+
     public function test_page_cannot_switch_to_required_without_device_certificates(): void
     {
         $this->bootPki();

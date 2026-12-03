@@ -49,6 +49,37 @@ class ProtectionJobLifecycle
     }
 
     /**
+     * The server stopped re-delivering a command the device never acknowledged: it ends as failed, visibly.
+     */
+    public function deliveryExhausted(JobRun $run, ?DmsJob $job, string $message): void
+    {
+        $commands = ProtectionCommand::query()
+            ->where('job_run_id', $run->id)
+            ->whereIn('status', [ProtectionCommand::STATUS_QUEUED, ProtectionCommand::STATUS_SENT])
+            ->get();
+        foreach ($commands as $command) {
+            $command->forceFill([
+                'status' => ProtectionCommand::STATUS_FAILED,
+                'finished_at' => ProtectionTime::now(),
+                'error_code' => 'delivery_unacked',
+                'result_summary' => ['message' => $message, 'dispatch_failed' => true],
+            ])->save();
+            $this->events->record(
+                $command->device_id,
+                ProtectionEventRecorder::TYPE_COMMAND_FINISHED,
+                'warning',
+                sprintf('Command "%s" failed (delivery_unacked).', $command->action),
+                ['command_id' => $command->id, 'action' => $command->action, 'status' => ProtectionCommand::STATUS_FAILED, 'error_code' => 'delivery_unacked']
+            );
+        }
+
+        MaintenanceExecution::query()
+            ->where('job_run_id', $run->id)
+            ->where('status', MaintenanceExecution::STATUS_DISPATCHED)
+            ->update(['status' => MaintenanceExecution::STATUS_FAILED, 'outcome' => 'delivery_unacked', 'finished_at' => ProtectionTime::now(), 'updated_at' => now()]);
+    }
+
+    /**
      * The device acknowledged the job (it started working on it).
      */
     public function acked(JobRun $run): void
@@ -144,6 +175,8 @@ class ProtectionJobLifecycle
         $command = ProtectionCommand::query()
             ->where('job_run_id', $run->id)
             ->whereIn('status', [ProtectionCommand::STATUS_SUCCEEDED, ProtectionCommand::STATUS_FAILED])
+            // The server gave up on delivery (never acked): a real result from the device is more truthful and is processed normally.
+            ->where(fn ($q) => $q->whereNull('error_code')->orWhere('error_code', '!=', 'delivery_unacked'))
             ->first();
         if ($command === null) {
             return null;

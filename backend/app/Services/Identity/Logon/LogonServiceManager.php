@@ -99,7 +99,13 @@ class LogonServiceManager
         if (! is_dir($dir)) {
             mkdir($dir, 0700, true);
         }
-        file_put_contents($path, $token."\n");
+        // The file must never exist with wider rights than 0600, not even for an instant: create it restricted, then write.
+        $oldUmask = umask(0077);
+        try {
+            file_put_contents($path, $token."\n");
+        } finally {
+            umask($oldUmask);
+        }
         @chmod($path, 0600);
         $service->forceFill(['token_hash' => self::hash($token), 'token_rotated_at' => now(), 'updated_by' => $actorId])->save();
         unset($token);

@@ -46,6 +46,11 @@ class DeviceCertificateGuard
         $verify = strtoupper(trim((string) $request->headers->get('X-SSL-Client-Verify', '')));
         $serial = ltrim(strtolower(str_replace(':', '', trim((string) $request->headers->get('X-SSL-Client-Serial', '')))), '0');
         $fingerprint = strtolower(str_replace(':', '', trim((string) $request->headers->get('X-SSL-Client-Fingerprint', ''))));
+        // The serial is set by the proxy on every request; the fingerprint header is only a fallback for proxies that cannot send a serial.
+        // When a serial is present it alone decides, so a client-supplied fingerprint can never stand in for another device's certificate.
+        if ($serial !== '') {
+            $fingerprint = '';
+        }
         $presented = $verify !== '' && $verify !== 'NONE' && ($serial !== '' || $fingerprint !== '');
 
         if (! $presented) {

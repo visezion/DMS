@@ -213,9 +213,34 @@ class DeviceCheckinController extends Controller
         // Keep sequence in 32-bit safe range for older agents while still monotonic.
         $sequenceBase = now()->timestamp;
         $commandTtlMinutes = max(1, min(60, $this->settingInt('jobs.command_ttl_minutes', 15)));
-        $commands = $runs->values()->map(function (JobRun $run, int $index) use ($signer, $sequenceBase, $device, $commandTtlMinutes) {
+        // A command the agent never acknowledges would otherwise be re-delivered on every check-in forever.
+        $maxDispatches = max(1, $this->settingInt('jobs.max_unacked_dispatches', 20));
+        // Only deliveries since the last result count: a run re-queued for a retry starts over.
+        $dispatchCounts = $runs->isEmpty() ? collect() : JobEvent::query()
+            ->join('job_runs', 'job_runs.id', '=', 'job_events.job_run_id')
+            ->whereIn('job_events.job_run_id', $runs->pluck('id')->all())
+            ->where('job_events.event_type', 'dispatched')
+            ->where(function ($query) {
+                $query->whereNull('job_runs.finished_at')->orWhereColumn('job_events.created_at', '>', 'job_runs.finished_at');
+            })
+            ->selectRaw('job_events.job_run_id as run_id, count(*) as aggregate, min(job_events.created_at) as first_at')
+            ->groupBy('job_events.job_run_id')
+            ->get()
+            ->keyBy('run_id');
+        // An agent that is busy with an earlier command (it processes a batch sequentially) is alive, not ignoring this one.
+        $deviceBusy = $dispatchCounts->isNotEmpty() && JobRun::query()->where('device_id', $device->id)->whereIn('status', ['acked', 'running'])->exists();
+        $latestAck = $dispatchCounts->isNotEmpty() ? JobRun::query()->where('device_id', $device->id)->max('acked_at') : null;
+        $commands = $runs->values()->map(function (JobRun $run, int $index) use ($signer, $sequenceBase, $device, $commandTtlMinutes, $maxDispatches, $dispatchCounts, $deviceBusy, $latestAck) {
             $job = DmsJob::query()->find($run->job_id);
             if (! $job) {
+                return null;
+            }
+            $stats = $dispatchCounts->get($run->id);
+            if ($stats !== null && (int) $stats->aggregate >= $maxDispatches && ! $deviceBusy
+                && \Illuminate\Support\Carbon::parse($stats->first_at, 'UTC')->lte(now()->subMinutes($commandTtlMinutes))
+                && ($latestAck === null || \Illuminate\Support\Carbon::parse($latestAck, 'UTC')->lte(\Illuminate\Support\Carbon::parse($stats->first_at, 'UTC')))) {
+                $this->failUnackedRun($run, $job, (int) $stats->aggregate);
+
                 return null;
             }
 
@@ -284,6 +309,31 @@ class DeviceCheckinController extends Controller
         }
 
         return response()->json($response);
+    }
+
+    /**
+     * The device was handed the command $dispatches times without ever acknowledging it: stop re-delivering and surface it as failed.
+     */
+    private function failUnackedRun(JobRun $run, DmsJob $job, int $dispatches): void
+    {
+        $message = sprintf('The device did not acknowledge the command after %d deliveries.', $dispatches);
+        $run->forceFill([
+            'status' => 'failed',
+            'finished_at' => now(),
+            'next_retry_at' => null,
+            'last_error' => 'delivery_unacked: '.$message,
+        ])->save();
+        JobEvent::query()->create([
+            'job_run_id' => $run->id,
+            'event_type' => 'dispatch_exhausted',
+            'event_payload' => ['at' => now()->toIso8601String(), 'dispatches' => $dispatches],
+        ]);
+        $this->syncJobStatus($job->id);
+        try {
+            $this->protectionLifecycle->deliveryExhausted($run, $job, $message);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public function policies(Request $request): JsonResponse
@@ -410,6 +460,10 @@ class DeviceCheckinController extends Controller
         // A finished protection command keeps its first terminal result: a different, later result for the same run is
         // recorded as `late_result_ignored` and acknowledged (so the agent stops retrying) without touching run or command.
         if (in_array((string) $run->status, self::TERMINAL_RUN_STATUSES, true)) {
+            if ($status === 'running') {
+                // A progress report that arrives after the run ended (network reordering) must not reopen it.
+                return response()->json(['ok' => true, 'duplicate' => true, 'ignored' => 'late_progress', 'retry_scheduled' => false, 'next_retry_at' => null, 'device_deleted' => false, 'fallback_job_id' => null]);
+            }
             try {
                 $late = $this->protectionLifecycle->ignoreLateResult($run, $job, $status, is_array($resultPayload) ? $resultPayload : null);
             } catch (\Throwable $e) {

@@ -59,6 +59,9 @@ class AgentBuildService
             ]);
         }
 
+        // Record exactly which agent source goes into the build (a stale worktree once shipped a release without new code).
+        $source = $this->describeSource($agentRoot);
+
         $process->setTimeout(1800);
         $process->run();
 
@@ -67,6 +70,7 @@ class AgentBuildService
         }
 
         $output = trim($process->getOutput());
+        $output = $source['summary']."\n".($source['warning'] !== null ? 'WARNING: '.$source['warning']."\n" : '').$output;
         preg_match('/Artifact:\s*(.+\.zip)/i', $output, $matches);
         $zipPath = $matches[1] ?? null;
 
@@ -86,7 +90,79 @@ class AgentBuildService
             'size_bytes' => filesize($zipPath),
             'sha256' => hash_file('sha256', $zipPath),
             'log' => $output,
+            'source_commit' => $source['commit'],
+            'source_dirty' => $source['dirty'],
+            'source_warning' => $source['warning'],
+            'source_summary' => $source['summary'],
+            'backend_commit' => $source['backend_commit'],
         ];
+    }
+
+    /**
+     * Short text for AgentRelease.notes (column is 255 chars).
+     */
+    public static function releaseNote(string $prefix, array $build): string
+    {
+        $commit = $build['source_commit'] ?? null;
+        if (! is_string($commit) || $commit === '') {
+            return $prefix.' | source commit unknown (not a git checkout)';
+        }
+
+        return $prefix.' | source '.substr($commit, 0, 12).(! empty($build['source_dirty']) ? ' (dirty)' : '')
+            .(! empty($build['source_warning']) ? ' | differs from backend HEAD' : '');
+    }
+
+    /**
+     * @return array{commit:?string,dirty:?bool,backend_commit:?string,warning:?string,summary:string}
+     */
+    public function describeSource(string $agentRoot): array
+    {
+        $commit = $this->gitHead($agentRoot);
+        $dirty = $commit !== null ? $this->gitDirty($agentRoot) : null;
+        $backendCommit = $this->gitHead(base_path());
+        $warning = null;
+
+        if ($commit !== null && $backendCommit !== null && $commit !== $backendCommit) {
+            $warning = 'agent source commit '.substr($commit, 0, 12).' differs from backend HEAD '.substr($backendCommit, 0, 12)
+                .'; make sure the agent worktree ('.$agentRoot.') is up to date.';
+        }
+
+        $summary = $commit === null
+            ? 'Agent source: '.$agentRoot.' (not a git repository; commit unknown)'
+            : 'Agent source: '.$agentRoot.' @ '.$commit.($dirty ? ' (DIRTY: uncommitted changes)' : '');
+
+        return ['commit' => $commit, 'dirty' => $dirty, 'backend_commit' => $backendCommit, 'warning' => $warning, 'summary' => $summary];
+    }
+
+    /** `git rev-parse HEAD` of a path that is the root of its own work tree, or null. Overridable in tests. */
+    protected function gitHead(string $path): ?string
+    {
+        $out = $this->runGit($path, ['rev-parse', 'HEAD']);
+
+        return $out !== null && preg_match('/^[0-9a-f]{40,64}$/', $out) === 1 ? $out : null;
+    }
+
+    protected function gitDirty(string $path): ?bool
+    {
+        $out = $this->runGit($path, ['status', '--porcelain']);
+
+        return $out === null ? null : $out !== '';
+    }
+
+    protected function runGit(string $path, array $args): ?string
+    {
+        if (! is_dir($path)) {
+            return null;
+        }
+        try {
+            $process = new Process(array_merge(['git', '-C', $path], $args));
+            $process->setTimeout(15);
+            $process->run();
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return $process->isSuccessful() ? trim($process->getOutput()) : null;
     }
 
     private function sanitizeToken(string $value, string $fallback): string

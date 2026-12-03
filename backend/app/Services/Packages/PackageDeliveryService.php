@@ -179,19 +179,38 @@ class PackageDeliveryService
         return $host === 'localhost' || $host === '127.0.0.1' || $host === '::1';
     }
 
+    /**
+     * A stored artifact path is relative to storage/app. Anything that could leave it (".." segments, drive letters,
+     * NUL bytes) is rejected, so a crafted storage_path / uploaded:// URI cannot make the server read or delete other files.
+     */
+    public static function safeRelativeStoragePath(string $path): ?string
+    {
+        $path = str_replace('\\', '/', ltrim(trim($path), '/\\'));
+        if ($path === '' || str_contains($path, "\0") || preg_match('#^[A-Za-z]:#', $path) === 1) {
+            return null;
+        }
+        foreach (explode('/', $path) as $segment) {
+            if ($segment === '..' || $segment === '.') {
+                return null;
+            }
+        }
+
+        return $path;
+    }
+
     public function resolvePackageArtifactStoragePath(PackageFile $file): ?string
     {
         $metadata = is_array($file->signature_metadata) ? $file->signature_metadata : [];
         $storagePath = trim((string) ($metadata['storage_path'] ?? ''));
         if ($storagePath !== '') {
-            return str_replace('\\', '/', ltrim($storagePath, '/\\'));
+            return PackageDeliveryService::safeRelativeStoragePath($storagePath);
         }
 
         $sourceUri = trim((string) ($file->source_uri ?? ''));
         if (str_starts_with($sourceUri, 'uploaded://')) {
             $fromUri = trim(substr($sourceUri, strlen('uploaded://')));
             if ($fromUri !== '') {
-                return str_replace('\\', '/', ltrim($fromUri, '/\\'));
+                return PackageDeliveryService::safeRelativeStoragePath($fromUri);
             }
         }
 

@@ -324,15 +324,19 @@ class TrustRootService
 
     private function createKey(string $kid, bool $activate = true): KeyMaterial
     {
-        $keypair = sodium_crypto_sign_keypair();
-        $secret = sodium_crypto_sign_secretkey($keypair);
-        $public = sodium_crypto_sign_publickey($keypair);
-
         $dir = $this->keyDir();
         if (! is_dir($dir)) {
             mkdir($dir, 0700, true);
         }
         $path = $dir.DIRECTORY_SEPARATOR.'root-'.preg_replace('/[^A-Za-z0-9._-]/', '_', $kid).'.sk';
+        // Never overwrite an existing root key file: a repeated (or look-alike) kid would destroy the private key of the root it names.
+        if (is_file($path) || $this->query()->where('kid', $kid)->exists()) {
+            throw new RuntimeException("A trust root with the key id '{$kid}' already exists; choose a different kid.");
+        }
+
+        $keypair = sodium_crypto_sign_keypair();
+        $secret = sodium_crypto_sign_secretkey($keypair);
+        $public = sodium_crypto_sign_publickey($keypair);
         file_put_contents($path, self::ENCRYPTED_PREFIX.Crypt::encryptString(base64_encode($secret)), LOCK_EX);
         @chmod($path, 0600);
 
