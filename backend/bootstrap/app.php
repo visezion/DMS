@@ -30,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'permission' => RequirePermission::class,
             'device.auth' => VerifyDeviceRequest::class,
+            'identity.service' => \App\Http\Middleware\VerifyIdentityService::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

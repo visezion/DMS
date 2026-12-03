@@ -79,6 +79,17 @@ Request (`directory.access.manage`: computer, directory person or account, 5 min
 - **DMS Freeze:** on a frozen PC a restart reverts the group change anyway (the SAM is restored), and the sweep treats "not a member" as done. If an installation excludes the account database from the freeze and the agent state is reverted, an orphaned right could remain; do not exclude `C:\Windows\System32\config`.
 - Generic job and approval APIs refuse the identity job types and approval types (`JobAdminController`, `ProtectionApprovalGuard`), so every grant went through the pages above.
 
+## 7. Windows sign-in (backend part of the DMS Identity Agent)
+
+Design, wire formats and the agent/service components: `IDENTITY_LOGON_CONTRACT.md` (the authentication service is built into DMS and runs on the DMS server host). The Laravel backend provides:
+
+- **Settings** (Settings, People and access, "Windows sign-in"; tabs Authentication activity / Service / Settings): selections and policies only, stored in `control_plane_settings` under `identity.logon.*` (OpenLDAP connection, Samba AD connection, username attribute, attribute map, auto-provisioning, rate limits, `on_bridge_unavailable`, timeout, service port, tile texts, event retention). Keys or attribute maps that look like passwords or secrets are refused; every change is audited.
+- **Connections** live in Integrations: the existing `ldap` connector (OpenLDAP search account) and the new `samba_ad` connector (DCs, LDAPS, reset account, base DN, managed OU, write DC, marker attribute, realm, NetBIOS). Passwords are connector secrets (encrypted with APP_KEY).
+- **Built-in service channel**: enabling the service creates a local token (hash in `identity_logon_services`; the plain token is written once to `storage/app/identity/service.token`, or `service-<tenant>.token` when multi-tenant; rotate with `php artisan dms:identity:service-token`). Loopback-only endpoints (peer must be 127.0.0.1/::1, no proxy headers, and the token): `GET /api/v1/identity/service/config` (settings plus the directory account secrets, issuing CA PEM, revoked device-certificate serials, ETag, no-store), `POST /api/v1/identity/service/health`, `POST /api/v1/identity/logon-events` (batch up to 500, idempotent on service + request id, any password-like key refuses the whole batch).
+- **Authentication Activity**: KPIs (successful, failed, average and 95th percentile latency), filters, hourly/daily chart, link to the computer; a "Windows sign-in" card on the device page (health from inventory `identity_logon` and the last attempts). Events are pruned daily (`dms:identity:logon-prune`, retention setting, default 90 days).
+- **Agent jobs** `identity_logon_install`, `identity_logon_configure`, `identity_logon_uninstall`, `identity_logon_status`: queued as identity jobs through the existing signed pipeline from the Service page (permission `identity.logon.manage`), refused by the generic job endpoint. Install references an uploaded package (signed time-limited download link, server-computed SHA-256); configure points at `https://<public host>:<service port>` with the DMS issuing CA PEM. The `identity_logon` health an agent reports (inventory or job result) is shown.
+- Permissions `identity.logon.view` and `identity.logon.manage`, granted to super-admin roles by migration like the other identity permissions.
+
 ## Threat notes
 
 - **Tenancy of secrets:** connector secrets (bind password, client secret) use the framework's write-only encrypted storage; none are logged, audited or returned.

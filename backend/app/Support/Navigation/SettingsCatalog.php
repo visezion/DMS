@@ -39,6 +39,7 @@ final class SettingsCatalog
                     self::e('Directory sources (LDAP, OIDC)', 'Connect LDAP, Active Directory or OIDC single sign-on.', 'admin.directory.sources.index', 'contact', ['keywords' => 'ldap oidc sso active directory single sign-on']),
                     self::e('Sign-in and MFA policy', 'Require MFA, lockout and session rules (General settings, Security controls).', 'admin.settings', 'fingerprint', ['only' => 'super', 'keywords' => 'mfa two-factor password lockout session']),
                     self::e('Local admin passwords', 'Rotating local administrator passwords and who may reveal them.', 'admin.directory.laps.index', 'lock-keyhole', ['keywords' => 'laps local administrator']),
+                    self::e('Windows sign-in', 'Let people sign in to Windows with their directory account: connections, limits and the sign-in service.', 'admin.identity.logon.settings', 'key-round', ['perm' => [['identity.logon.view']], 'keywords' => 'windows logon credential provider openldap samba domain tile']),
                     self::e('My profile and MFA', 'Your own name, language, password and MFA device.', 'admin.profile', 'user-cog', ['keywords' => 'account password mfa authenticator locale']),
                     self::e('My security keys', 'Passkeys and hardware keys for your own account.', 'admin.account.keys', 'key-round', ['keywords' => 'passkey webauthn yubikey']),
                 ],

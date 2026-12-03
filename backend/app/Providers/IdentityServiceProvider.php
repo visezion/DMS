@@ -10,8 +10,12 @@ use App\Models\DmsJob;
 use App\Models\JobRun;
 use App\Services\Identity\IdentityJobs;
 use App\Services\Identity\LapsService;
+use App\Services\Identity\Logon\LogonJobService;
 use App\Services\Identity\TempAdminService;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Throwable;
 
@@ -29,6 +33,9 @@ class IdentityServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Built-in Windows sign-in service (loopback only): limited per token, so a runaway service cannot flood the backend.
+        RateLimiter::for('identity-service-api', fn (Request $request) => Limit::perMinute(1200)->by('identity-service-api:'.hash('sha256', (string) $request->bearerToken())));
+
         JobRun::updated(function (JobRun $run): void {
             if (! in_array($run->status, ['success', 'failed'], true) || ! $run->wasChanged(['status', 'result_payload'])) {
                 return;
@@ -38,7 +45,9 @@ class IdentityServiceProvider extends ServiceProvider
                 if (! $job || ! IdentityJobs::isIdentityJobType($job->job_type)) {
                     return;
                 }
-                if ($job->job_type === IdentityJobs::ROTATE) {
+                if (IdentityJobs::isLogonJobType($job->job_type)) {
+                    app(LogonJobService::class)->ingestResult($run, $job);
+                } elseif ($job->job_type === IdentityJobs::ROTATE) {
                     app(LapsService::class)->ingestRotationResult($run, $job);
                 } else {
                     app(TempAdminService::class)->ingestResult($run, $job);
@@ -50,6 +59,7 @@ class IdentityServiceProvider extends ServiceProvider
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             $schedule->command('dms:identity:run-due')->everyMinute()->withoutOverlapping(10);
+            $schedule->command('dms:identity:logon-prune')->dailyAt('03:40');
         });
     }
 }

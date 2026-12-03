@@ -335,6 +335,8 @@ require __DIR__.'/integrations.php';
 
 // Identity & access: directory, LDAP/OIDC sources, passkeys, local-admin passwords, temporary admin (docs/strategy/IDENTITY.md).
 require __DIR__.'/directory.php';
+// Windows sign-in: settings, built-in service, authentication activity (docs/strategy/IDENTITY_LOGON_CONTRACT.md).
+require __DIR__.'/identity-logon.php';
 
 // Lockdown: application control and device control (docs/strategy/APP_CONTROL_LOCKDOWN.md).
 require __DIR__.'/lockdown.php';

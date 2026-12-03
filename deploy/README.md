@@ -20,10 +20,24 @@ This folder provides a practical production deployment flow for the Laravel back
 
 - Ubuntu 22.04+
 - Nginx
-- PHP-FPM 8.2 with required extensions
+- PHP-FPM 8.2 with required extensions (below)
 - MySQL 8+ (or PostgreSQL if you prefer)
 - Redis
 - Supervisor
+
+### Required PHP extensions
+
+`ldap`, `sodium`, `intl`, `mbstring`, `openssl`, `pdo` with the driver of your database (`pdo_mysql`, `pdo_pgsql` or `pdo_sqlite`), `bcmath`, `curl`, `xml`, `zip`.
+`ldap` is needed for directory sync (Active Directory, Samba AD, OpenLDAP, 389 DS) and Windows sign-in; `composer install` refuses to run without it (`ext-ldap` in `composer.json`), and `deploy/scripts/smoke-check.sh` checks it.
+
+Ubuntu 22.04/24.04:
+
+```bash
+sudo apt-get install -y php8.2-fpm php8.2-cli php8.2-ldap php8.2-intl php8.2-mbstring php8.2-bcmath php8.2-curl php8.2-xml php8.2-zip php8.2-mysql php8.2-pgsql php8.2-sqlite3
+```
+
+Windows (XAMPP, lab only): in `C:\xampp\php\php.ini` remove the `;` in front of `extension=ldap`, then restart PHP (Apache, or `php artisan serve`).
+The Docker image (`deploy/docker/php/Dockerfile`) already includes `ldap`.
 
 ## One-Time Server Setup
 

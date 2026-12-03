@@ -251,6 +251,21 @@ class VhdxProviderTest extends TestCase
         $this->assertSame('C:', $details['host_volume']);
     }
 
+    public function test_the_thaw_and_transition_slots_and_their_boot_entries_are_kept(): void
+    {
+        // Engine 0.4+ shape, as CIU reported it in a thaw session: they were folded into "unknown" and the entries dropped.
+        $report = $this->vhdxReport([
+            'booted_from' => 'thaw', 'session' => 'thawed', 'next_boot' => 'transition',
+            'boot_entries' => ['frozen' => '{f}', 'thaw' => '{t}', 'transition' => '{r}', 'default' => 'thaw', 'consistent' => true],
+        ]);
+
+        $boot = (new ProtectionReportNormalizer())->normalize($report)['fields']['boot'];
+
+        $this->assertSame('thaw', $boot['booted_from']);
+        $this->assertSame('transition', $boot['next_boot']);
+        $this->assertSame(['{f}', '{t}', '{r}', 'thaw'], [$boot['boot_entries']['frozen'], $boot['boot_entries']['thaw'], $boot['boot_entries']['transition'], $boot['boot_entries']['default']]);
+    }
+
     public function test_a_boot_object_that_is_not_an_object_is_a_non_fatal_problem(): void
     {
         $result = (new ProtectionReportNormalizer())->normalize($this->vhdxReport([], ['boot' => 'nope']));

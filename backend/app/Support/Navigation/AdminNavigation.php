@@ -95,6 +95,7 @@ final class AdminNavigation
             [
                 'key' => 'people', 'label' => 'People and support', 'icon' => 'users', 'items' => [
                     self::item('directory', 'Directory', 'admin.directory.index', ['admin.directory*', 'admin.account.keys*'], 'contact', ['perm' => [['directory.view']], 'data' => 'data-directory-nav']),
+                    self::item('identity-logon', 'Windows sign-in', 'admin.identity.logon.activity', ['admin.identity.logon*'], 'activity', ['perm' => [['identity.logon.view']], 'data' => 'data-identity-logon-nav']),
                     self::item('remote', 'Remote support', 'admin.remote.sessions', ['admin.remote*'], 'monitor-up', ['perm' => [['remote.view']], 'data' => 'data-remote-nav']),
                     self::item('helpdesk', 'Helpdesk', 'admin.helpdesk.index', ['admin.helpdesk*'], 'life-buoy', ['perm' => [['helpdesk.view']], 'data' => 'data-helpdesk-nav']),
                 ],

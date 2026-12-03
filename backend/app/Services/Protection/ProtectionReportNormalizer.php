@@ -606,7 +606,8 @@ class ProtectionReportNormalizer
 
             return $number !== null && $number >= 0 ? $number : null;
         };
-        $locations = ['child_a', 'child_b', 'base'];
+        // thaw and transition are the maintenance slots of engine 0.4+; they were folded into "unknown" (seen on CIU in a thaw session).
+        $locations = ['child_a', 'child_b', 'base', 'thaw', 'transition'];
         $provider = $this->string($boot['provider'] ?? null, 32);
 
         $out = [
@@ -648,10 +649,13 @@ class ProtectionReportNormalizer
         }
         if ($this->isObject($boot['boot_entries'] ?? null)) {
             $e = $boot['boot_entries'];
+            // Engine 0.4+ reports frozen, thaw and transition entries; baseline is the pre-0.4 shape, kept for older engines.
             $out['boot_entries'] = [
                 'frozen' => $this->string($e['frozen'] ?? null, 64),
+                'thaw' => $this->string($e['thaw'] ?? null, 64),
+                'transition' => $this->string($e['transition'] ?? null, 64),
                 'baseline' => $this->string($e['baseline'] ?? null, 64),
-                'default' => $enum($e['default'] ?? null, ['frozen', 'baseline', 'other'], null),
+                'default' => $enum($e['default'] ?? null, ['frozen', 'thaw', 'transition', 'baseline', 'other'], null),
                 'consistent' => $this->bool($e['consistent'] ?? null),
             ];
         }

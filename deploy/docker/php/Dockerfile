@@ -25,8 +25,9 @@ RUN apk add --no-cache \
     postgresql-dev \
     postgresql-client \
     mysql-client \
+    openldap-dev \
     $PHPIZE_DEPS \
-    && docker-php-ext-install pdo pdo_mysql pdo_pgsql intl bcmath opcache \
+    && docker-php-ext-install pdo pdo_mysql pdo_pgsql intl bcmath opcache ldap \
     && pecl install redis \
     && docker-php-ext-enable redis \
     && ln -sf /usr/bin/python3 /usr/bin/python \

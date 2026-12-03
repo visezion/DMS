@@ -16,9 +16,26 @@ class IdentityJobs
     public const GRANT = 'local_admin_grant';
     public const REVOKE = 'local_admin_revoke';
 
+    // Windows sign-in (identity agent, docs/strategy/IDENTITY_LOGON_CONTRACT.md section 5).
+    public const LOGON_INSTALL = 'identity_logon_install';
+    public const LOGON_CONFIGURE = 'identity_logon_configure';
+    public const LOGON_UNINSTALL = 'identity_logon_uninstall';
+    public const LOGON_STATUS = 'identity_logon_status';
+
+    /** @return list<string> */
+    public static function logonJobTypes(): array
+    {
+        return [self::LOGON_INSTALL, self::LOGON_CONFIGURE, self::LOGON_UNINSTALL, self::LOGON_STATUS];
+    }
+
+    public static function isLogonJobType(?string $type): bool
+    {
+        return in_array(strtolower(trim((string) $type)), self::logonJobTypes(), true);
+    }
+
     public static function isIdentityJobType(?string $type): bool
     {
-        return in_array(strtolower(trim((string) $type)), [self::ROTATE, self::GRANT, self::REVOKE], true);
+        return in_array(strtolower(trim((string) $type)), [self::ROTATE, self::GRANT, self::REVOKE, ...self::logonJobTypes()], true);
     }
 
     /**

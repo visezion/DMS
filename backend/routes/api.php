@@ -51,6 +51,17 @@ Route::prefix('v1')->group(function () {
         ->middleware('signed:relative')
         ->name('protection.engine.release.download');
 
+    // Windows sign-in (docs/strategy/IDENTITY_LOGON_CONTRACT.md). The built-in service calls these over loopback with its local token
+    // (the config includes directory account secrets); the package download is authorised by the relative signed URL of the install job.
+    Route::middleware(['throttle:identity-service-api', 'identity.service'])->prefix('identity')->group(function () {
+        Route::get('/service/config', [\App\Http\Controllers\Api\V1\Identity\ServiceController::class, 'config']);
+        Route::post('/service/health', [\App\Http\Controllers\Api\V1\Identity\ServiceController::class, 'health']);
+        Route::post('/logon-events', [\App\Http\Controllers\Api\V1\Identity\LogonEventController::class, 'store']);
+    });
+    Route::get('/identity/logon-packages/{packageId}/download', [\App\Http\Controllers\Api\V1\Identity\ServiceController::class, 'download'])
+        ->middleware('signed:relative')
+        ->name('identity.logon.package.download');
+
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
