@@ -184,7 +184,13 @@ class ProtectionIngestionService
 
     /**
      * A report is stale when it is older than what is already stored: a lower state revision from the
-     * same engine installation, or (when revisions cannot be compared) an earlier collection time.
+     * same engine installation that was not collected later, or (when revisions cannot be compared) an
+     * earlier collection time.
+     *
+     * A lower revision collected later is a real report: the engine state of a PC protected by DMS Native
+     * Protection is a copy taken when the baseline was captured, so after the restart into the protected
+     * Windows (and again after every frozen restart) the revision starts below the last one the original
+     * Windows reported (lab finding E-lab-5). Rejecting those hid the protected state for good.
      *
      * @param  array<string,mixed>  $fields
      */
@@ -192,11 +198,15 @@ class ProtectionIngestionService
     {
         $incomingInstall = $fields['engine']['install_id'] ?? $state->engine_install_id;
         $sameInstall = $incomingInstall === $state->engine_install_id;
+        $collectedLater = ($fields['collected_at'] ?? null) !== null
+            && $state->collected_at !== null
+            && $fields['collected_at']->gt($state->collected_at);
 
         if (
             $sameInstall
             && isset($fields['state_revision'], $state->state_revision)
             && (int) $fields['state_revision'] < (int) $state->state_revision
+            && ! $collectedLater
         ) {
             return true;
         }

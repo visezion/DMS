@@ -338,6 +338,20 @@ class ProtectionIngestionTest extends TestCase
         $this->assertSame('protected', $this->stateOf($device->id)->effective_state, 'a new install id resets revision ordering');
     }
 
+    public function test_a_lower_revision_collected_later_is_accepted_after_a_restart_into_a_restored_baseline(): void
+    {
+        // E-lab-5: the protected Windows carries the engine state captured with its baseline, so its revision restarts lower.
+        $device = $this->makeDevice();
+        $this->postCheckin($device, $this->protectionReport(['state_revision' => 9, 'effective_state' => 'unsupported', 'collected_at' => '2026-12-03T09:30:01Z']))->assertOk();
+
+        $this->postCheckin($device, $this->protectionReport(['state_revision' => 8, 'effective_state' => 'protected', 'collected_at' => '2026-12-03T10:17:16Z']))->assertOk();
+        $this->assertSame('protected', $this->stateOf($device->id)->effective_state);
+        $this->assertSame(8, (int) $this->stateOf($device->id)->state_revision);
+
+        $this->postCheckin($device, $this->protectionReport(['state_revision' => 7, 'effective_state' => 'unprotected', 'collected_at' => '2026-12-03T10:00:00Z']))->assertOk();
+        $this->assertSame('protected', $this->stateOf($device->id)->effective_state, 'a lower revision collected earlier is still stale');
+    }
+
     public function test_reported_events_are_inserted_idempotently_and_acknowledged(): void
     {
         $device = $this->makeDevice();
