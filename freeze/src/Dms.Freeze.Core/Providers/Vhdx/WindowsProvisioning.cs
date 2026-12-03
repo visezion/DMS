@@ -103,17 +103,29 @@ public sealed class WindowsOfflineImage : IOfflineImage
             int controlSet = match.Success ? Convert.ToInt32(match.Groups[1].Value, 16) : 1;
             string key = $@"HKLM\{HiveName}\ControlSet{controlSet:D3}\{keyBelowControlSet}";
             string? error = await RegAsync(["add", key, "/v", name, "/t", "REG_DWORD", "/d", value.ToString(System.Globalization.CultureInfo.InvariantCulture), "/f"], cancellationToken).ConfigureAwait(false);
-            if (error is null)
+            if (error is not null)
             {
-                ProcessResult back = await RunRegAsync(["query", key, "/v", name], cancellationToken).ConfigureAwait(false);
-                if (!Regex.IsMatch(back.StandardOutput, $@"{Regex.Escape(name)}\s+REG_DWORD\s+0x0*{value:x}", RegexOptions.IgnoreCase))
-                {
-                    error = $"{name} could not be read back after it was written";
-                }
+                return error;
             }
 
-            return error;
+            // Parsed, not text-matched (E-lab-5: a control character had slipped into the old pattern and no read-back ever matched); the
+            // message carries what reg printed.
+            ProcessResult back = await RunRegAsync(["query", key, "/v", name], cancellationToken).ConfigureAwait(false);
+            if (ReadDword(back.StandardOutput, name) == value)
+            {
+                return null;
+            }
+
+            string printed = $"{back.StandardOutput} {back.StandardError}".Trim();
+            return $"{name} could not be read back after it was written (reg query exit {back.ExitCode}: {(printed.Length > 300 ? printed[..300] : printed)})";
         }, cancellationToken);
+
+    /// <summary>The value of a REG_DWORD line of <c>reg query</c> output (<c>    name    REG_DWORD    0x1f</c>), or null.</summary>
+    internal static int? ReadDword(string? output, string name)
+    {
+        Match m = Regex.Match(output ?? string.Empty, $@"^\s*{Regex.Escape(name)}\s+REG_DWORD\s+0x([0-9a-fA-F]+)\s*$", RegexOptions.IgnoreCase | RegexOptions.Multiline);
+        return m.Success && int.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int v) ? v : null;
+    }
 
     public Task<string?> ClearMountedDevicesAsync(OfflineSession session, CancellationToken cancellationToken) =>
         WithSystemHiveAsync(session, async () =>

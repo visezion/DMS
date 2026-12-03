@@ -554,6 +554,7 @@ public sealed class NativeInstaller
         string vhdx = state.VhdxPath!;
         OfflineSession session = await _offline.OpenAsync(vhdx, cancellationToken).ConfigureAwait(false);
         string? error = null;
+        string? fastStartupWarning = null;
         try
         {
             if (!session.Ok)
@@ -562,15 +563,17 @@ public sealed class NativeInstaller
             }
             else
             {
-                // Fast Startup and hibernation off: a hibernated or fast-started VHDX would resume stale state. ExpandOnMount is set by the provisioning.
-                foreach ((string key, string name) in new[] { (@"Control\Session Manager\Power", "HiberbootEnabled"), (@"Control\Power", "HibernateEnabled") })
+                // Hibernation off is required: a hibernated VHDX would resume stale state, and the vhdx readiness refuses to freeze with it on.
+                // Fast Startup is a hybrid shutdown that needs hibernation, so with HibernateEnabled = 0 it cannot run; HiberbootEnabled = 0 is
+                // belt and braces and only warns (lab E-lab-5: its read-back failed on CIU and threw away a 40-minute capture).
+                error = await _offline.SetSystemDwordAsync(session, @"Control\Power", "HibernateEnabled", 0, cancellationToken).ConfigureAwait(false);
+                if (error is not null)
                 {
-                    error = await _offline.SetSystemDwordAsync(session, key, name, 0, cancellationToken).ConfigureAwait(false);
-                    if (error is not null)
-                    {
-                        error = $"{name} could not be set in the new baseline: {error}";
-                        break;
-                    }
+                    error = $"HibernateEnabled could not be set in the new baseline: {error}";
+                }
+                else if (await _offline.SetSystemDwordAsync(session, @"Control\Session Manager\Power", "HiberbootEnabled", 0, cancellationToken).ConfigureAwait(false) is { } hiberboot)
+                {
+                    fastStartupWarning = $"HiberbootEnabled could not be confirmed in the new baseline ({hiberboot}); Fast Startup cannot run anyway because hibernation is off";
                 }
             }
         }
@@ -594,7 +597,9 @@ public sealed class NativeInstaller
             return saveError;
         }
 
-        steps.Add(new ProvisionStep(InstallPhases.BcdReady, "performed", "Fast Startup and hibernation turned off in the baseline"));
+        steps.Add(new ProvisionStep(InstallPhases.BcdReady, "performed", fastStartupWarning is null
+            ? "Fast Startup and hibernation turned off in the baseline"
+            : "hibernation turned off in the baseline; warning: " + fastStartupWarning));
         Report(progress, InstallPhases.BcdReady, 100);
         return null;
     }

@@ -5,6 +5,14 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.6.4-preview] - Unreleased
+
+Lab E-lab-5, second CIU attempt with 0.6.3-preview: the convert failed at 85 % (`bcd_ready`, "HiberbootEnabled could not be read back after it was written") and rolled back cleanly. Cause: a backspace character (0x08) had replaced the `\b` at the end of the offline read-back pattern in `WindowsOfflineImage.SetSystemDwordAsync`, so no read-back could ever match; the provisioning tests use a fake offline image and did not see it.
+
+- The read-back parses the DWORD (`WindowsOfflineImage.ReadDword`) and the error now includes what `reg query` printed.
+- `HibernateEnabled = 0` is set first and stays required; `HiberbootEnabled = 0` (Fast Startup) only warns, since Fast Startup cannot run with hibernation off.
+- Tests: `OfflineRegistryReadBackTests` run the real `WindowsOfflineImage` over a scripted `reg.exe`. A scan found and fixed the same stray character in two docs.
+
 ## [0.6.3-preview] - Unreleased
 
 Lab E-lab-5 (physical Windows 11 24H2 PC, `vhdx convert`): the protected Windows booted from the VHDX child with system drive D: (the physical partition kept C:), `state_commit_failed` on `D:\ProgramData\...`, a
@@ -32,7 +40,7 @@ still mapped `\DosDevices\C:` to the physical partition.
 
 - **vhdx upkeep no longer cancels the recovery provider's one-time WinPE boot.** `VhdxSessionManager.BootSequenceAllowed` still clears any `bootsequence` that names something other than a vhdx entry (reported as tampering),
   except an entry that is recognised as the recovery provider's own: its id equals the `entry_id` recorded in `\DMSRecovery\pending-op.json` on the host volume AND the BCD shows it as an OS loader described
-  `DMS Recovery (WinPE)` booting `ramdisk=...\DMSRecovery\winpeoot.wim`. A description alone, an unrecorded id, a corrupt or missing pending file, a changed device, or a sequence that mixes the recovery entry with
+  `DMS Recovery (WinPE)` booting `ramdisk=...\DMSRecovery\winpe\boot.wim`. A description alone, an unrecorded id, a corrupt or missing pending file, a changed device, or a sequence that mixes the recovery entry with
   any other entry is still cleared. Six hardening tests in `VhdxHardeningTests`. Closes the first known gap of 0.6.0-preview. Experimental, lab only.
 
 ## [0.6.0-preview] - Unreleased
