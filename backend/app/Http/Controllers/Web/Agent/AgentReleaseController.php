@@ -170,6 +170,7 @@ class AgentReleaseController extends Controller
             'api_base_url' => ['nullable', 'url'],
             'public_base_url' => ['nullable', 'url'],
             'install_mode' => ['nullable', Rule::in(['silent', 'gui'])],
+            'lab_allow_http' => ['nullable', 'boolean'],
         ]);
 
         try {
@@ -189,6 +190,7 @@ class AgentReleaseController extends Controller
             'api_base_url' => ['nullable', 'url'],
             'public_base_url' => ['nullable', 'url'],
             'install_mode' => ['nullable', Rule::in(['silent', 'gui'])],
+            'lab_allow_http' => ['nullable', 'boolean'],
         ]);
 
         try {
@@ -225,6 +227,14 @@ class AgentReleaseController extends Controller
             $installMode = 'silent';
         }
 
+        // The hardened agent refuses plain HTTP to a remote server (commands and tokens would cross the network unencrypted).
+        // Generating such an installer silently produced an agent that never connects; now it is refused with an explanation,
+        // unless the operator explicitly chooses the lab-only override, which the install script then applies on the PC.
+        $labAllowHttp = (bool) ($data['lab_allow_http'] ?? false);
+        if (str_starts_with(strtolower($apiBaseUrl), 'http://') && ! $labAllowHttp) {
+            throw new \InvalidArgumentException('The server address is plain HTTP ('.$apiBaseUrl.'). The DMS agent refuses plain HTTP so commands and tokens are never sent unencrypted, so this installer would install an agent that never connects. Use an https:// address (Settings > Certificates and trust), or for a lab only tick "Lab only: allow plain HTTP".');
+        }
+
         $rawToken = Str::random(64);
         $token = EnrollmentToken::query()->create([
             'id' => (string) Str::uuid(),
@@ -242,6 +252,7 @@ class AgentReleaseController extends Controller
             'token' => $rawToken,
             'api_base_url' => $apiBaseUrl,
             'install_mode' => $installMode,
+            'lab_allow_http' => $labAllowHttp ? 1 : 0,
             'tenant' => app(AgentReleaseLinkService::class)->releaseTenantRouteValue($release),
         ]);
         $launcherUrl = app(AgentReleaseLinkService::class)->buildSignedUrl($publicBaseUrl, 'agent.release.launcher', $expiresAt, [
@@ -249,11 +260,13 @@ class AgentReleaseController extends Controller
             'token' => $rawToken,
             'api_base_url' => $apiBaseUrl,
             'install_mode' => $installMode,
+            'lab_allow_http' => $labAllowHttp ? 1 : 0,
             'tenant' => app(AgentReleaseLinkService::class)->releaseTenantRouteValue($release),
         ]);
         $auditLogger->log('agent.release.generate_installer.web', 'agent_release', $release->id, null, [
             'expires_at' => $expiresAt->toIso8601String(),
             'token_id' => $token->id,
+            'lab_allow_http' => $labAllowHttp,
         ], $request->user()?->id);
 
         $copyCommand = "powershell -NoProfile -ExecutionPolicy Bypass -Command '\$scriptPath = Join-Path \$env:TEMP ''install-dms-agent.ps1''; Invoke-WebRequest -UseBasicParsing ''{$scriptUrl}'' -OutFile \$scriptPath; Start-Process -FilePath ''powershell.exe'' -Verb RunAs -ArgumentList @(''-NoProfile'',''-ExecutionPolicy'',''Bypass'',''-File'',\$scriptPath)'";
@@ -270,6 +283,7 @@ class AgentReleaseController extends Controller
             'token' => $rawToken,
             'api_base_url' => $apiBaseUrl,
             'public_base_url' => $publicBaseUrl,
+            'lab_allow_http' => $labAllowHttp,
             'release_id' => $release->id,
             'release_version' => $release->version,
             // Trust material for installer config (DMSCFG: TrustRootPublicKey, TrustRootKid, CaCertificatePem, PackageSha256).

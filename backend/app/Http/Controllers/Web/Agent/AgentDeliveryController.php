@@ -46,6 +46,8 @@ class AgentDeliveryController extends Controller
         if (! in_array($installMode, ['silent', 'gui'], true)) {
             $installMode = 'silent';
         }
+        // Part of the signed URL, so it cannot be added by someone who only has the link.
+        $labAllowHttp = (string) $request->query('lab_allow_http', '0') === '1';
 
         $script = <<<'PS1'
 $ErrorActionPreference = "Stop"
@@ -62,6 +64,25 @@ $TokenFile = Join-Path $WorkDir "enrollment-token.txt"
 $ApiFile = Join-Path $WorkDir "api-base-url.txt"
 $ExpectedSha256 = "__PACKAGE_SHA256__"
 $TrustBundleB64 = "__TRUST_BUNDLE_B64__"
+$LabAllowHttp = "__LAB_ALLOW_HTTP__" -eq "1"
+
+# The agent refuses plain HTTP to a remote server (commands and tokens would cross the network unencrypted).
+$ApiUri = [Uri]$ApiBaseUrl
+$PlainHttpRemote = ($ApiUri.Scheme -eq "http") -and -not $ApiUri.IsLoopback
+if ($PlainHttpRemote -and -not $LabAllowHttp) {
+    Write-Host ""
+    Write-Host "============================================================" -ForegroundColor Red
+    Write-Host " DMS AGENT NOT INSTALLED: the server address is plain HTTP" -ForegroundColor Red
+    Write-Host "   $ApiBaseUrl" -ForegroundColor Red
+    Write-Host " The DMS agent refuses plain HTTP so that commands and tokens" -ForegroundColor Red
+    Write-Host " are never sent unencrypted. It would install but never connect." -ForegroundColor Red
+    Write-Host " Fix: use an https:// server address (Settings > Certificates" -ForegroundColor Red
+    Write-Host " and trust), or for a LAB ONLY generate the installer again with" -ForegroundColor Red
+    Write-Host " 'Lab only: allow plain HTTP' ticked." -ForegroundColor Red
+    Write-Host "============================================================" -ForegroundColor Red
+    Write-Host ""
+    throw "Plain HTTP server address without the lab-only override; nothing was installed."
+}
 
 function Test-DmsAdmin {
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
@@ -83,6 +104,16 @@ if (-not (Test-DmsAdmin)) {
 }
 
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
+if ($PlainHttpRemote -and $LabAllowHttp) {
+    Write-Host ""
+    Write-Host "============================================================" -ForegroundColor Yellow
+    Write-Host " LAB ONLY: plain HTTP to $ApiBaseUrl is allowed on this PC." -ForegroundColor Yellow
+    Write-Host " Commands and tokens are NOT encrypted on the network." -ForegroundColor Yellow
+    Write-Host " The dashboard flags this device. Do not use in production." -ForegroundColor Yellow
+    Write-Host "============================================================" -ForegroundColor Yellow
+    Write-Host ""
+    [Environment]::SetEnvironmentVariable("DMS_ALLOW_INSECURE_HTTP", "true", "Machine")
+}
 [Environment]::SetEnvironmentVariable("DMS_API_BASE_URL", $ApiBaseUrl, "Machine")
 [Environment]::SetEnvironmentVariable("DMS_ENROLLMENT_TOKEN", $EnrollmentToken, "Machine")
 Set-Content -Path $TokenFile -Value $EnrollmentToken -Encoding UTF8
@@ -144,13 +175,14 @@ Write-Host "DMS agent installer completed."
 PS1;
 
         $script = str_replace(
-            ['__DOWNLOAD_URL__', '__ENROLLMENT_TOKEN__', '__API_BASE_URL__', '__INSTALL_MODE__', '__FILE_NAME__', '__PACKAGE_SHA256__', '__TRUST_BUNDLE_B64__'],
+            ['__DOWNLOAD_URL__', '__ENROLLMENT_TOKEN__', '__API_BASE_URL__', '__INSTALL_MODE__', '__FILE_NAME__', '__PACKAGE_SHA256__', '__TRUST_BUNDLE_B64__', '__LAB_ALLOW_HTTP__'],
             [
                 $downloadUrl, $token, $apiBaseUrl, $installMode, $release->file_name,
                 strtolower((string) $release->sha256),
                 ($trustBundle = app(\App\Services\Trust\TrustRootService::class)->trustBundle()) !== null
                     ? base64_encode((string) json_encode($trustBundle, JSON_UNESCAPED_SLASHES))
                     : '',
+                $labAllowHttp ? '1' : '0',
             ],
             $script
         );
@@ -174,6 +206,7 @@ PS1;
             'token' => (string) $request->query('token'),
             'api_base_url' => (string) $request->query('api_base_url', rtrim(config('app.url'), '/').'/api/v1'),
             'install_mode' => $installMode,
+            'lab_allow_http' => (string) $request->query('lab_allow_http', '0') === '1' ? 1 : 0,
             'tenant' => app(AgentReleaseLinkService::class)->releaseTenantRouteValue($release),
         ]);
         $launcher = app(AgentReleaseLinkService::class)->buildAgentInstallLauncherScript($scriptUrl);

@@ -79,6 +79,17 @@
                             </div>
                         </div>
 
+@php $plainHttpServer = str_starts_with(strtolower((string) $defaultApiBase), 'http://'); @endphp
+                        @if($plainHttpServer)
+                            <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-plain-http-notice>
+                                <strong>The server address is plain HTTP.</strong> The DMS agent refuses plain HTTP so commands and tokens are never sent unencrypted.
+                                Use an https:// address (Settings &gt; Certificates and trust). For a test lab only, tick the box below: the installer then allows HTTP on that PC and the dashboard flags it.
+                            </div>
+                            <label class="mt-2 flex items-center gap-2 text-xs font-medium text-amber-900">
+                                <input type="checkbox" id="lab-allow-http-oneclick" value="1" />
+                                Lab only: allow plain HTTP (commands and tokens are not encrypted on the network)
+                            </label>
+                        @endif
                         <div class="mt-4 flex flex-wrap gap-2">
                             @if($activeRelease)
                                 <button
@@ -152,6 +163,10 @@
                                 <label class="mb-1 block text-xs uppercase text-slate-500">Public Base URL</label>
                                 <input name="public_base_url" value="{{ old('public_base_url', $defaultPublicBase) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                             </div>
+                            <label class="flex items-start gap-2 text-xs text-slate-600">
+                                <input type="checkbox" name="lab_allow_http" value="1" class="mt-0.5" @checked(old('lab_allow_http')) />
+                                <span><strong>Lab only: allow plain HTTP.</strong> Needed only when the address above starts with http://. Commands and tokens are then not encrypted on the network; the dashboard flags such devices.</span>
+                            </label>
                         </form>
                     </div>
                 </div>
@@ -293,7 +308,8 @@
                                 expires_hours: 87600,
                                 api_base_url: oneClickBtn.getAttribute('data-api-base-url'),
                                 public_base_url: oneClickBtn.getAttribute('data-public-base-url'),
-                                install_mode: installMode
+                                install_mode: installMode,
+                                lab_allow_http: !!(document.getElementById('lab-allow-http-oneclick') || {}).checked
                             })
                         });
                         const data = await response.json().catch(function () { return {}; });
