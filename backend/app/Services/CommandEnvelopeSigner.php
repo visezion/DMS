@@ -258,9 +258,21 @@ class CommandEnvelopeSigner
         return json_encode($value, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
     }
 
+    /**
+     * Wire form: keys in delivery order, non-ASCII text as raw UTF-8. Agents up to 1.7.1 rebuild this with .NET's relaxed encoder,
+     * which writes UTF-8 the same way but escapes it differently from PHP's default (é vs é, " vs \"), so the
+     * escaped form never verified for a payload with an accented letter, a dash or a quote (lab finding E-lab-4). Agent 1.7.2 also
+     * rebuilds PHP's exact output for every mode, emoji included (tests/Fixtures/command_envelope_contract.json).
+     */
     private function wireJson(array $envelope): string
     {
-        return json_encode($envelope, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
+        return json_encode($envelope, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    /** The exact bytes Ed25519 signs for a mode (used by the cross-language fixture test). */
+    public function signingMessage(array $envelope, string $mode): string
+    {
+        return $this->signingMessageForMode($envelope, strtolower($mode));
     }
 
     private function signingMessageForMode(array $envelope, string $mode): string

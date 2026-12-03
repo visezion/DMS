@@ -285,9 +285,11 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        var candidates = canonicalCandidates
-            .Concat(wireCandidates)
-            .SelectMany(BuildServerEscapeVariants)
+        var candidates = BuildPhpEnvelopeCandidates(command.Envelope)
+            .Concat(canonicalCandidates
+                .Concat(wireCandidates)
+                .SelectMany(BuildServerEscapeVariants))
+            .Distinct(StringComparer.Ordinal)
             .SelectMany(canonical => new[]
             {
                 // Current mode: sign SHA-256(canonical envelope)
@@ -359,11 +361,61 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
         }
     }
 
+    /// <summary>
+    /// The envelope exactly as the server's PHP encodes it (E-lab-4): canonical (sorted keys) and wire (delivery order) forms, each with
+    /// non-ASCII escaped (PHP default) and raw (JSON_UNESCAPED_UNICODE, the wire form from server E-lab-4 on).
+    /// </summary>
+    private static IEnumerable<string> BuildPhpEnvelopeCandidates(CommandEnvelopeDto envelope)
+    {
+        string[] issuedVariants = new[]
+        {
+            envelope.IssuedAt.ToString("O", CultureInfo.InvariantCulture),
+            envelope.IssuedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+        }.Distinct(StringComparer.Ordinal).ToArray();
+
+        string[] expiresVariants = new[]
+        {
+            envelope.ExpiresAt.ToString("O", CultureInfo.InvariantCulture),
+            envelope.ExpiresAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+        }.Distinct(StringComparer.Ordinal).ToArray();
+
+        foreach (string issued in issuedVariants)
+        {
+            foreach (string expires in expiresVariants)
+            {
+                // Same field order as DeviceCheckinController builds the envelope.
+                var ordered = new Dictionary<string, object?>
+                {
+                    ["schema"] = envelope.Schema,
+                    ["command_id"] = envelope.CommandId,
+                    ["device_id"] = envelope.DeviceId,
+                    ["sequence"] = envelope.Sequence,
+                    ["nonce"] = envelope.Nonce,
+                    ["issued_at"] = issued,
+                    ["expires_at"] = expires,
+                    ["type"] = envelope.Type,
+                    ["payload"] = envelope.Payload,
+                    ["payload_sha256"] = envelope.PayloadSha256,
+                };
+                JsonElement element = JsonSerializer.SerializeToElement(ordered);
+
+                foreach (bool unescapedUnicode in new[] { true, false })
+                {
+                    yield return PhpJson.Encode(element, unescapedUnicode, sortKeys: false);
+                    yield return PhpJson.Encode(element, unescapedUnicode, sortKeys: true);
+                }
+            }
+        }
+    }
+
     private static HashSet<string> BuildPayloadHashCandidates(Dictionary<string, object?> payload, string defaultJson)
     {
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             HashOf(defaultJson),
+            // The server's canonical payload hash, byte-exact (E-lab-4).
+            HashOf(PhpJson.Encode(payload, unescapedUnicode: false, sortKeys: true)),
+            HashOf(PhpJson.Encode(payload, unescapedUnicode: true, sortKeys: true)),
         };
 
         // Legacy server payload hashing may escape "/" as "\/".
