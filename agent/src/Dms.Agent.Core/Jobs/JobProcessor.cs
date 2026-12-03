@@ -75,6 +75,9 @@ internal sealed class JobProcessorOptions
 
     public NativeInstallOptions? NativeInstall { get; init; }
 
+    /// <summary>The DMS Identity Agent lifecycle (default: the real one). Tests pass one built on fakes.</summary>
+    public Dms.Agent.Core.Identity.Logon.LogonRuntime? IdentityLogon { get; init; }
+
     /// <summary>How old the protection state used for <c>protection_notice</c> may be before it is refreshed.</summary>
     public TimeSpan NoticeMaxAge { get; init; } = TimeSpan.FromSeconds(30);
 }
@@ -89,6 +92,7 @@ public sealed class JobProcessor
     private readonly MaintenanceOrchestrator _maintenance;
     private readonly NativeInstallRunner _nativeInstall;
     private readonly Dms.Agent.Core.Identity.IdentityRuntime _identity;
+    private readonly Dms.Agent.Core.Identity.Logon.LogonRuntime _logon;
     private readonly Dms.Agent.Core.Classroom.ClassroomRuntime _classroom;
     private readonly SemaphoreSlim _softwareGate = new(1, 1);
     private readonly Func<bool> _signatureBypassActive;
@@ -187,6 +191,9 @@ public sealed class JobProcessor
         // Local administrator password rotation and temporary admin rights (agent/src/Dms.Agent.Core/Identity).
         _identity = new Dms.Agent.Core.Identity.IdentityRuntime(new Dms.Agent.Core.Identity.IdentityStore(Path.Combine(_runtime.Paths.AgentStateDirectory, "identity"), _runtime.HardenDirectory), protection: _runtime.Reports);
         handlers.AddRange(_identity.Handlers);
+        // DMS Identity Agent lifecycle (credential provider + logon service): agent/src/Dms.Agent.Core/Identity/Logon.
+        _logon = options.IdentityLogon ?? Dms.Agent.Core.Identity.Logon.LogonRuntime.CreateDefault(_runtime.Reports, (kind, detail) => Dms.Agent.Core.Security.AgentSecurityContext.Current.Events.Record(kind, detail));
+        handlers.AddRange(_logon.Handlers);
         // Classroom & lab management (lab profiles, screen lock, usage report): agent/src/Dms.Agent.Core/Classroom.
         _classroom = Dms.Agent.Core.Classroom.ClassroomRuntime.CreateDefault(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory);
         handlers.AddRange(_classroom.Handlers);
@@ -213,6 +220,7 @@ public sealed class JobProcessor
     {
         _maintenance.ResumeIfPending(lifetime);
         _nativeInstall.ResumeIfPending(lifetime);
+        _logon.Start(); // crash-loop watch of the sign-in credential provider (only does anything when it is installed)
         _identity.Start(); // enforces the expiry of temporary admin rights, also after a restart
         _classroom.Start(); // resumes (or reverts, once expired) the lab profile of a running class
     }
@@ -318,9 +326,10 @@ public sealed class JobProcessor
             return;
         }
 
-        if (ProtectionJobTypes.IsProtectionJob(envelope.Type) && _signatureBypassActive())
+        if ((ProtectionJobTypes.IsProtectionJob(envelope.Type) || Dms.Agent.Core.Identity.Logon.LogonJobTypes.IsLogonJob(envelope.Type)) && _signatureBypassActive())
         {
             // F-02: with DMS_SIGNATURE_BYPASS nothing proves who sent the command, so freeze, thaw, uninstall and power commands are refused.
+            // The same goes for the sign-in component (a credential provider runs inside the Windows sign-in screen).
             var refused = new Dictionary<string, object?>
             {
                 ["error_code"] = "unauthorized",

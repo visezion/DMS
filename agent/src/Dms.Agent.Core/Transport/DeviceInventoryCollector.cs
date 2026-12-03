@@ -49,6 +49,12 @@ internal static class DeviceInventoryCollector
             ["windows_telemetry"] = await WindowsExtendedTelemetryCollector.CollectAsync(cancellationToken),
         };
 
+        // DMS Identity Agent health (only when it was ever installed here; contract section 5).
+        if (Dms.Agent.Core.Identity.Logon.LogonRuntime.InventorySection() is { } identityLogon)
+        {
+            data["identity_logon"] = identityLogon;
+        }
+
         lock (Sync)
         {
             _cached = data;
