@@ -110,7 +110,7 @@ Cross-language fixture. `backend/tests/Fixtures/keyset_contract.json` is produce
 | E-lab-3 (new) | The 1.7.0 agent refused the root-signed 1.7.1 package with `E_PACKAGE_SIGNATURE_INVALID` because it had no pinned root to check against — the fix could not be delivered. Fixed twice: the server now attaches `package_signature` at delivery only for devices whose `agent_security.trust_status` is `pinned`/`pinned_tofu` (hash still bound by the signed command envelope); the agent treats a signature it holds no key for as `Unverifiable` (allowed unless the signed policy requires signatures). |
 | 1.7.0 → 1.7.1 via `dms:agent:release push` (no manual steps) | **Success.** The 1.7.0 C# updater staged and swapped; 1.7.1 adopted the new files as baseline (`update_baseline_adopted_unverified`, expected for a pre-1.7.1 updater), manifest v2 with `agent_version=1.7.1`, no self-heal, **same device key** (DPAPI file unchanged), check-ins accepted, **trust root pinned** (`pinned_tofu`, `tofu_migration`), `device_key_storage=dpapi_machine`, `run_command_enabled=false`, lab HTTP override reported. |
 
-## Lab verification 2026-12-03 (physical spare PC "CIU", Windows 10, agent 1.7.1 over lab HTTP)
+## Lab verification 2026-12-03 (physical spare PC "CIU", Windows 11 24H2 build 26100, agent 1.7.1 over lab HTTP)
 
 | Step | Result |
 |---|---|
