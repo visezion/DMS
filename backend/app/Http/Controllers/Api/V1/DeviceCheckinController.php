@@ -407,6 +407,21 @@ class DeviceCheckinController extends Controller
         $status = $payload['status'];
         $resultPayload = $payload['result_payload'] ?? null;
         $exitCode = $payload['exit_code'] ?? null;
+        // A finished protection command keeps its first terminal result: a different, later result for the same run is
+        // recorded as `late_result_ignored` and acknowledged (so the agent stops retrying) without touching run or command.
+        if (in_array((string) $run->status, self::TERMINAL_RUN_STATUSES, true)) {
+            try {
+                $late = $this->protectionLifecycle->ignoreLateResult($run, $job, $status, is_array($resultPayload) ? $resultPayload : null);
+            } catch (\Throwable $e) {
+                report($e);
+                $late = null;
+            }
+            if ($late !== null) {
+                $auditLogger->log('job.result_ignored', 'job_run', $run->id, null, $late + $this->relayAuditFields($relayed), null, $run->device_id);
+
+                return response()->json(['ok' => true, 'duplicate' => true, 'ignored' => 'late_result', 'retry_scheduled' => false, 'next_retry_at' => null, 'device_deleted' => false, 'fallback_job_id' => null]);
+            }
+        }
         $resultEvidence = [
             'execution_duration_ms' => $payload['execution_duration_ms'] ?? null,
             'stdout_sha256' => $payload['stdout_sha256'] ?? null,

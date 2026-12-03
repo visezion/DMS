@@ -69,6 +69,9 @@ public class FakeEngine(FakeClock clock) : IFreezeEngineClient
     public bool SessionThawed { get; set; }
 
     public FakeSession? Session { get; set; }
+
+    /// <summary>When set the report is the vhdx provider's and this Windows booted from that slot (<c>child_a</c>, <c>thaw</c>, <c>other</c>, ...).</summary>
+    public string? BootedFrom { get; set; }
     public bool RestartPending { get; set; }
 
     /// <summary>When false the engine refuses to schedule restarts (the reboot-loop guard).</summary>
@@ -147,6 +150,12 @@ public class FakeEngine(FakeClock clock) : IFreezeEngineClient
             Events = [.. Events.Where(e => !AckedEventIds.Contains(e.Id))],
             StateRevision = ++_revision,
         };
+        if (BootedFrom is not null)
+        {
+            report.ActiveProvider = "vhdx";
+            report.Boot = new BootReport { BootedFrom = BootedFrom };
+        }
+
         if (includeKey && RecoveryKey is not null && AckedKeyId != RecoveryKey.KeyId)
         {
             report.RecoveryKey = new RecoveryKeyReport { KeyId = RecoveryKey.KeyId, SecretB64 = RecoveryKey.SecretB64 };

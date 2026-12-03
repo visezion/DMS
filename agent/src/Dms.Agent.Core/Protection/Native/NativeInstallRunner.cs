@@ -142,20 +142,66 @@ public sealed partial class NativeInstallRunner
     private readonly INativeInstallResultSink _sink;
     private readonly Func<SignedCommandDto, CancellationToken, Task<bool>> _verify;
     private readonly NativeInstallOptions _options;
+    private readonly Func<CancellationToken, Task<bool>> _runsFromVirtualDisk;
     private readonly object _gate = new();
     private readonly List<NativeProgressEvent> _events = [];
     private CancellationToken _lifetime = CancellationToken.None;
     private int _lastBucket = -1;
 
     public NativeInstallRunner(
-        ProtectionRuntime runtime, NativeInstallStore store, INativeInstallResultSink sink, Func<SignedCommandDto, CancellationToken, Task<bool>> verify, NativeInstallOptions? options = null)
+        ProtectionRuntime runtime, NativeInstallStore store, INativeInstallResultSink sink, Func<SignedCommandDto, CancellationToken, Task<bool>> verify, NativeInstallOptions? options = null,
+        Func<CancellationToken, Task<bool>>? runsFromVirtualDisk = null)
     {
         _rt = runtime;
         _store = store;
         _sink = sink;
         _verify = verify;
         _options = options ?? new NativeInstallOptions();
+        _runsFromVirtualDisk = runsFromVirtualDisk ?? DetectVirtualDiskBootAsync;
     }
+
+    /// <summary>The <c>booted_from</c> values of the engine's <c>vhdx</c> boot report that are DMS virtual disks (everything but <c>other</c> / <c>unknown</c>).</summary>
+    private static readonly string[] VirtualDiskSlots = ["child_a", "child_b", "thaw", "transition", "base"];
+
+    /// <summary>
+    /// True when this Windows runs from a DMS virtual disk, i.e. it IS the protected Windows a conversion produces. The engine's protection report
+    /// (<c>vhdx</c> provider, <c>boot.booted_from</c>) decides; when the engine cannot answer, the Windows <c>IsNativeVhdBoot</c> API does (a physical
+    /// install is never a native VHD boot, so a "true" there can never be a convertible PC).
+    /// </summary>
+    private async Task<bool> DetectVirtualDiskBootAsync(CancellationToken ct)
+    {
+        try
+        {
+            ProtectionReport report = await _rt.Engine.GetStatusAsync(null, ct).ConfigureAwait(false);
+            if (report.Boot is { } boot && string.Equals(report.ActiveProvider ?? boot.Provider, "vhdx", StringComparison.OrdinalIgnoreCase))
+            {
+                return VirtualDiskSlots.Contains(boot.BootedFrom, StringComparer.OrdinalIgnoreCase);
+            }
+
+            return false;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _rt.Log.Warning("The engine could not say which disk Windows runs from; asking Windows.", ex);
+        }
+
+        try
+        {
+            return OperatingSystem.IsWindows() && IsNativeVhdBootNative(out bool native) && native;
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "IsNativeVhdBoot")]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool IsNativeVhdBootNative([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)] out bool native);
 
     [GeneratedRegex(@"^phase=(?<phase>[a-z_]+)\s+percent=(?<p>\d{1,3})\s*$")]
     private static partial Regex ProgressPattern();
@@ -331,7 +377,7 @@ public sealed partial class NativeInstallRunner
             }
 
             NativeInstallJob? job = _store.Load();
-            if (job is null || (job.State != NativeInstallJob.Running && job.ResultPosted))
+            if (job is null || job.ResultPosted)
             {
                 return;
             }
@@ -368,6 +414,27 @@ public sealed partial class NativeInstallRunner
 
             if (job.State != NativeInstallJob.Running)
             {
+                await PostPendingAsync(job).ConfigureAwait(false);
+                return;
+            }
+
+            // The record of a conversion is part of the image it captured: at the first boot of the protected Windows it still says "running".
+            // That Windows runs from the DMS virtual disk, so the conversion is over (never run convert in it).
+            if (await _runsFromVirtualDisk(_lifetime).ConfigureAwait(false))
+            {
+                _rt.Log.Warning($"The native install {job.CommandId} was still recorded as running, but this Windows runs from the DMS virtual disk: it is finished, not continued.");
+                bool reachedDone = job.Phase == "done";
+                Progress(job, "done", 100);
+                Finish(job, NativeInstallJob.Succeeded, 0, new Dictionary<string, object?>
+                {
+                    ["message"] = reachedDone
+                        ? "DMS Native Protection was installed; this Windows runs from the DMS virtual disk."
+                        : "The installation finished: this Windows runs from the DMS virtual disk.",
+                    ["mode"] = job.Mode,
+                    ["phase"] = "done",
+                    ["restart_scheduled"] = false,
+                    ["completed_after_restart"] = true,
+                });
                 await PostPendingAsync(job).ConfigureAwait(false);
                 return;
             }
@@ -689,6 +756,13 @@ public sealed partial class NativeInstallRunner
 
     private void Finish(NativeInstallJob job, string state, int exitCode, Dictionary<string, object?> result)
     {
+        if (job.ResultPosted)
+        {
+            // The server already has the one result of this command: a second, different one is never made.
+            _rt.Log.Warning($"The native install {job.CommandId} already has its result posted; a later outcome ({state}) is ignored.");
+            return;
+        }
+
         job.State = state;
         job.FinalStatus = state == NativeInstallJob.Succeeded ? "success" : "failed";
         job.FinalResult = JsonSerializer.SerializeToElement(result);

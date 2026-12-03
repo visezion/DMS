@@ -126,6 +126,8 @@ dmsfreeze vhdx service-op          (run by the helper task; not for operators)
 Space: `used x 1.7 + critical host-space threshold (10 GB) + page file` (a fixed VHDX: the larger of that and WIM + disk size, the disk being used x 1.25 + 10 GB). Example: 40 GB used needs 68 + 10 + 2 = 80 GB free
 on the host volume. The default host volume is the system volume; `--host-volume` picks another NTFS volume. `--critical-free-mb` / `--warning-free-mb` change the thresholds used for the planning.
 
+> **Lab finding E-lab-5 (2026-12-03):** the first convert on a physical PC booted the protected Windows as drive D: (stale `MountedDevices` in the captured image), which caused a sign-in loop. Since engine 0.6.3-preview the offline preparation empties `MountedDevices`, a system drive gate sends a mis-lettered session back to the service OS, and convert, abort and rollback refuse to run inside a protected session. **Run convert on a VM before any physical PC** until this is re-verified.
+
 **convert** (from the original, physical Windows, elevated; phases and percent ranges in `VHDX_PROVIDER_CONTRACT.md` section 9):
 1. preflight; 2. VSS snapshot of the system volume (exposed through a directory link at `\DMSNative\tmp\shadow`); 3. `dism /Capture-Image` into `\DMSNative\tmp\capture.wim` (excluding `\DMSNative\`, the page file, the hibernation file,
 the recycle bin); 4. create `\DMSNative\base\base-v1.vhdx` (dynamic by default, virtual size = the source volume; `--fixed`: used x 1.25 + 10 GB), GPT + NTFS, mounted at `\DMSNative\tmp\mnt`; 5. `dism /Apply-Image`;

@@ -417,4 +417,75 @@ class ProtectionJobLifecycleTest extends TestCase
 
         $this->assertSame('protected', DeviceProtectionState::query()->where('device_id', $device->id)->firstOrFail()->display_status);
     }
+
+    private function finishedNativeInstall(string $firstStatus): array
+    {
+        $device = $this->makeDevice();
+        $command = $this->submit('set_mode', ['mode' => 'frozen'], $device);
+        $this->postCheckin($device)->assertOk();
+        $this->postJson('/api/v1/device/job-ack', ['job_run_id' => $command->job_run_id, 'device_id' => $device->id])->assertOk();
+        $this->postResult($command, $firstStatus, $firstStatus === 'success' ? ['message' => 'done'] : ['error_code' => 'install_failed'])->assertOk();
+
+        return [$device, $command->fresh()];
+    }
+
+    private function lateEvents(Device $device)
+    {
+        return ProtectionEvent::query()->withoutGlobalScopes()->where('device_id', $device->id)->where('type', 'late_result_ignored')->get();
+    }
+
+    public function test_a_later_failed_result_does_not_override_a_succeeded_command(): void
+    {
+        [$device, $command] = $this->finishedNativeInstall('success');
+        $this->assertSame('succeeded', $command->status);
+        $finishedAt = $command->finished_at;
+        $summary = $command->result_summary;
+
+        $this->travel(3)->minutes();
+        $response = $this->postResult($command, 'failed', ['error_code' => 'install_failed']);
+        $response->assertOk()->assertJson(['ok' => true, 'retry_scheduled' => false]);
+        // Posting the same late result again stays a single event.
+        $this->postResult($command, 'failed', ['error_code' => 'install_failed'])->assertOk();
+
+        $command->refresh();
+        $this->assertSame('succeeded', $command->status);
+        $this->assertSame('success', $command->result_status);
+        $this->assertNull($command->error_code);
+        $this->assertEquals($finishedAt, $command->finished_at);
+        $this->assertSame($summary, $command->result_summary);
+        $this->assertSame('success', JobRun::query()->find($command->job_run_id)->status);
+        $this->assertSame(1, ProtectionEvent::query()->withoutGlobalScopes()->where('device_id', $device->id)->where('type', 'command_finished')->count());
+
+        $events = $this->lateEvents($device);
+        $this->assertCount(1, $events);
+        $this->assertSame('warning', $events[0]->severity);
+        $this->assertSame('failed', $events[0]->details['incoming_status']);
+        $this->assertSame('install_failed', $events[0]->details['incoming_error_code']);
+        $this->assertSame('succeeded', $events[0]->details['kept_status']);
+    }
+
+    public function test_a_later_success_does_not_override_a_failed_command(): void
+    {
+        [$device, $command] = $this->finishedNativeInstall('failed');
+        $this->assertSame('failed', $command->status);
+
+        $this->postResult($command, 'success', ['message' => 'done'])->assertOk();
+
+        $command->refresh();
+        $this->assertSame('failed', $command->status);
+        $this->assertSame('install_failed', $command->error_code);
+        $this->assertCount(1, $this->lateEvents($device));
+        $this->assertSame(1, ProtectionEvent::query()->withoutGlobalScopes()->where('device_id', $device->id)->where('type', 'command_finished')->count());
+    }
+
+    public function test_an_identical_repost_of_a_finished_result_records_no_late_event(): void
+    {
+        [$device, $command] = $this->finishedNativeInstall('success');
+
+        $this->postResult($command, 'success', ['message' => 'done'])->assertOk();
+
+        $this->assertSame('succeeded', $command->fresh()->status);
+        $this->assertCount(0, $this->lateEvents($device));
+        $this->assertSame(1, ProtectionEvent::query()->withoutGlobalScopes()->where('device_id', $device->id)->where('type', 'command_finished')->count());
+    }
 }

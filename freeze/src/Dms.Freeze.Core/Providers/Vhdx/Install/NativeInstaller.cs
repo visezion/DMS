@@ -52,6 +52,18 @@ public sealed class NativeInstaller
         _security = security;
     }
 
+    /// <summary>The error code (the start of the error text) of convert, abort and rollback in a protected session.</summary>
+    public const string ProtectedSessionCode = "running_in_protected_session";
+
+    /// <summary>True when this Windows runs from a VHD / the DMS virtual disk (a baseline, a child, the thaw or transition disk). An unreadable boot location counts as physical, as in the preflight.</summary>
+    private async Task<bool> InProtectedSessionAsync(CancellationToken cancellationToken)
+    {
+        VhdxBootFacts boot = await _vhdxHost.ReadBootFactsAsync(cancellationToken).ConfigureAwait(false);
+        return boot.Readable && VhdxPaths.Classify(boot.RunningDiskLocation) != VhdxSlot.Other;
+    }
+
+    private const string ProtectedSessionDetail = ProtectedSessionCode + ": Windows runs from a VHD (a protected session); convert, abort and rollback only run from the original physical Windows, and nothing was changed";
+
     public Task<PreflightReport> PreflightAsync(InstallRequest request, CancellationToken cancellationToken) => _preflight.RunAsync(request, cancellationToken);
 
     private string HostLetter(InstallRequest request) => NativePreflight.NormalizeLetter(request.HostVolume) ?? NativePreflight.NormalizeLetter(_platform.SystemDrive) ?? "C:";
@@ -84,6 +96,12 @@ public sealed class NativeInstaller
             var failed = new InstallResult { Error = detail, Phase = phase, RolledBack = rolledBack, DryRun = request.DryRun, Preflight = report };
             failed.Steps.AddRange(steps);
             return failed;
+        }
+
+        // First of all, before anything that can modify or delete: the protected Windows is never converted, rolled back or cleaned up from inside.
+        if (await InProtectedSessionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return Fail(InstallPhases.Preflight, ProtectedSessionDetail);
         }
 
         if (!request.DryRun && !_systemInfo.IsProcessElevated())
@@ -708,6 +726,13 @@ public sealed class NativeInstaller
     /// <summary>Removes everything a not-yet-provisioned installation created: snapshot, WIM, disk, state, empty folders. Returns whether nothing was left behind.</summary>
     private async Task<bool> RollbackAsync(InstallState state, VhdxPaths paths, List<ProvisionStep> steps, CancellationToken cancellationToken)
     {
+        // Re-checked here whatever the caller did: the rollback deletes, and in a protected session it would delete the disk Windows is running from.
+        if (await InProtectedSessionAsync(CancellationToken.None).ConfigureAwait(false))
+        {
+            steps.Add(new ProvisionStep("rollback", "refused", ProtectedSessionDetail));
+            return false;
+        }
+
         var notes = new List<string>();
         await RemoveCaptureArtifactsAsync(state, paths, cancellationToken, notes).ConfigureAwait(false);
 
@@ -739,6 +764,11 @@ public sealed class NativeInstaller
         var paths = new VhdxPaths(letter + @"\");
         var store = new InstallStateStore(_vhdxHost, paths);
         var steps = new List<ProvisionStep>();
+        if (await InProtectedSessionAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return Failed(ProtectedSessionDetail);
+        }
+
         if (!_systemInfo.IsProcessElevated())
         {
             return Failed("this command needs an elevated prompt");

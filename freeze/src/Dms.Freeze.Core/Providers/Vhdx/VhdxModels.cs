@@ -122,6 +122,23 @@ public sealed class RefreezeLoopRecord
     [JsonPropertyName("tripped_at")] public DateTimeOffset? TrippedAt { get; set; }
 }
 
+/// <summary>
+/// What the system drive gate did, <c>\DMSNative\persist\system-drive-gate.json</c>: the boot it acted in and how often it asked for the self-recovery (the bound that
+/// keeps a failing recovery from looping).
+/// </summary>
+public sealed class SystemDriveGateRecord
+{
+    public const string FileName = "system-drive-gate.json";
+
+    [JsonPropertyName("boot")] public string? Boot { get; set; }
+
+    [JsonPropertyName("attempts")] public int Attempts { get; set; }
+
+    [JsonPropertyName("last_at")] public DateTimeOffset? LastAt { get; set; }
+
+    [JsonPropertyName("outcome")] public string? Outcome { get; set; }
+}
+
 /// <summary>The files of the layout on the host volume, built from the host root.</summary>
 public sealed class VhdxPaths
 {

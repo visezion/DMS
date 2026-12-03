@@ -95,7 +95,52 @@ public sealed class WindowsOfflineImage : IOfflineImage
         return result.Ok ? new OfflineSession(mount, null) : new OfflineSession(null, "the baseline could not be mounted: " + result.Describe());
     }
 
-    public async Task<string?> SetSystemDwordAsync(OfflineSession session, string keyBelowControlSet, string name, int value, CancellationToken cancellationToken)
+    public Task<string?> SetSystemDwordAsync(OfflineSession session, string keyBelowControlSet, string name, int value, CancellationToken cancellationToken) =>
+        WithSystemHiveAsync(session, async () =>
+        {
+            ProcessResult select = await RunRegAsync(["query", $@"HKLM\{HiveName}\Select", "/v", "Current"], cancellationToken).ConfigureAwait(false);
+            Match match = Regex.Match(select.StandardOutput, @"Current\s+REG_DWORD\s+0x([0-9a-fA-F]+)");
+            int controlSet = match.Success ? Convert.ToInt32(match.Groups[1].Value, 16) : 1;
+            string key = $@"HKLM\{HiveName}\ControlSet{controlSet:D3}\{keyBelowControlSet}";
+            string? error = await RegAsync(["add", key, "/v", name, "/t", "REG_DWORD", "/d", value.ToString(System.Globalization.CultureInfo.InvariantCulture), "/f"], cancellationToken).ConfigureAwait(false);
+            if (error is null)
+            {
+                ProcessResult back = await RunRegAsync(["query", key, "/v", name], cancellationToken).ConfigureAwait(false);
+                if (!Regex.IsMatch(back.StandardOutput, $@"{Regex.Escape(name)}\s+REG_DWORD\s+0x0*{value:x}", RegexOptions.IgnoreCase))
+                {
+                    error = $"{name} could not be read back after it was written";
+                }
+            }
+
+            return error;
+        }, cancellationToken);
+
+    public Task<string?> ClearMountedDevicesAsync(OfflineSession session, CancellationToken cancellationToken) =>
+        WithSystemHiveAsync(session, async () =>
+        {
+            // MountedDevices is a top-level key of SYSTEM (not under a control set). Every value goes, the key stays; a missing key has nothing to clear.
+            string key = $@"HKLM\{HiveName}\MountedDevices";
+            ProcessResult exists = await RunRegAsync(["query", key], cancellationToken).ConfigureAwait(false);
+            if (!exists.Succeeded)
+            {
+                return null;
+            }
+
+            string? error = await RegAsync(["delete", key, "/va", "/f"], cancellationToken).ConfigureAwait(false);
+            if (error is null)
+            {
+                ProcessResult back = await RunRegAsync(["query", key], cancellationToken).ConfigureAwait(false);
+                if (!back.Succeeded || Regex.IsMatch(back.StandardOutput, @"^\s+\S.*\sREG_\w+\s", RegexOptions.Multiline))
+                {
+                    error = "MountedDevices still has values after they were deleted";
+                }
+            }
+
+            return error;
+        }, cancellationToken);
+
+    /// <summary>Loads the baseline's SYSTEM hive, runs <paramref name="body"/>, and unloads it again (retried: the handle can linger). Returns the first error.</summary>
+    private async Task<string?> WithSystemHiveAsync(OfflineSession session, Func<Task<string?>> body, CancellationToken cancellationToken)
     {
         string hiveFile = Path.Combine(session.WindowsRoot!, "Windows", "System32", "config", "SYSTEM");
         string? load = await RegAsync(["load", @"HKLM\" + HiveName, hiveFile], cancellationToken).ConfigureAwait(false);
@@ -107,19 +152,7 @@ public sealed class WindowsOfflineImage : IOfflineImage
         string? error = null;
         try
         {
-            ProcessResult select = await RunRegAsync(["query", $@"HKLM\{HiveName}\Select", "/v", "Current"], cancellationToken).ConfigureAwait(false);
-            Match match = Regex.Match(select.StandardOutput, @"Current\s+REG_DWORD\s+0x([0-9a-fA-F]+)");
-            int controlSet = match.Success ? Convert.ToInt32(match.Groups[1].Value, 16) : 1;
-            string key = $@"HKLM\{HiveName}\ControlSet{controlSet:D3}\{keyBelowControlSet}";
-            error = await RegAsync(["add", key, "/v", name, "/t", "REG_DWORD", "/d", value.ToString(System.Globalization.CultureInfo.InvariantCulture), "/f"], cancellationToken).ConfigureAwait(false);
-            if (error is null)
-            {
-                ProcessResult back = await RunRegAsync(["query", key, "/v", name], cancellationToken).ConfigureAwait(false);
-                if (!Regex.IsMatch(back.StandardOutput, $@"{Regex.Escape(name)}\s+REG_DWORD\s+0x0*{value:x}\b", RegexOptions.IgnoreCase))
-                {
-                    error = $"{name} could not be read back after it was written";
-                }
-            }
+            error = await body().ConfigureAwait(false);
         }
         finally
         {

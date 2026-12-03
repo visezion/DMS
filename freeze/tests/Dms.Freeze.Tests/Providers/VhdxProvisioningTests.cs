@@ -24,6 +24,11 @@ public sealed class FakeOfflineImage : IOfflineImage
 
     public string? CloseError { get; set; }
 
+    public string? MountedDevicesError { get; set; }
+
+    /// <summary>How many times MountedDevices was emptied.</summary>
+    public int MountedDevicesCleared { get; private set; }
+
     public List<string> Dwords { get; } = new();
 
     public const string Root = @"M:\mnt";
@@ -48,6 +53,18 @@ public sealed class FakeOfflineImage : IOfflineImage
         }
 
         Dwords.Add($@"{keyBelowControlSet}\{name}={value}");
+        _world.ModifyOffline(_world.Version(1));
+        return Task.FromResult<string?>(null);
+    }
+
+    public Task<string?> ClearMountedDevicesAsync(OfflineSession session, CancellationToken cancellationToken)
+    {
+        if (MountedDevicesError is not null)
+        {
+            return Task.FromResult<string?>(MountedDevicesError);
+        }
+
+        MountedDevicesCleared++;
         _world.ModifyOffline(_world.Version(1));
         return Task.FromResult<string?>(null);
     }
@@ -179,6 +196,7 @@ public sealed class VhdxProvisioningTests
         // 3. offline preparation: the DWORD, the junctions inside the image, the baseline detached afterwards
         Assert.Equal(1, rig.Offline.Opens);
         Assert.Equal(@"Services\FsDepends\Parameters\VirtualDiskExpandOnMount=4", Assert.Single(rig.Offline.Dwords));
+        Assert.Equal(1, rig.Offline.MountedDevicesCleared); // the source PC's drive letter mapping would give the VHDX D:
         Assert.False(rig.Offline.Attached);
         string stateLink = Path.Combine(FakeOfflineImage.Root, "ProgramData", "DMS", "Freeze", "state");
         Assert.True(rig.Dirs.IsJunction(stateLink, out string? target));

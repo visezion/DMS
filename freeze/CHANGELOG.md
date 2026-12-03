@@ -5,6 +5,22 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.6.3-preview] - Unreleased
+
+Lab E-lab-5 (physical Windows 11 24H2 PC, `vhdx convert`): the protected Windows booted from the VHDX child with system drive D: (the physical partition kept C:), `state_commit_failed` on `D:\ProgramData\...`, a
+sign-in loop (every registry path says C:\), and the agent re-ran `vhdx convert` inside the protected session, whose preflight failed and whose rollback ran there. The captured image's `HKLM\SYSTEM\MountedDevices`
+still mapped `\DosDevices\C:` to the physical partition.
+
+- **MountedDevices is emptied in the baseline, offline** (`IOfflineImage.ClearMountedDevicesAsync`, `reg delete ... /va /f` on the loaded SYSTEM hive, verified by readback; the key stays, Windows rebuilds it): step of the
+  provisioning's `offline_prepare`, so convert and build-baseline both get it, once (the baseline is never reopened once children exist). A failure stops the provisioning.
+- **System drive gate** (vhdx provider upkeep, once per engine run, only in a session booted from the DMS virtual disk): the system drive must be `C:` and every real user profile (`S-1-5-21-*` in ProfileList) must be on it.
+  Otherwise the critical event `system_drive_mismatch` (`system_drive`, `expected`, `offending_profile_paths`), then the self-recovery of `vhdx uninstall --request` (`\DMSNative\pending-service-op.json` on the host volume,
+  reached through the control record's volume root, plus the one-time boot into the service OS; events `system_drive_recovery_requested` / `system_drive_recovery_skipped`) and a restart reason the engine carries out behind
+  its restart guard. No loop: one attempt per boot, at most 2 per layout (`persist\system-drive-gate.json`), never over a request that is already pending.
+- **`vhdx convert`, `convert --abort`, `build-baseline` and the rollback refuse in a protected session** with `running_in_protected_session`, before anything that modifies or deletes (the rollback re-checks itself).
+- **The DISM capture excludes `\ProgramData\DMS\Agent\state\native-install`** (the agent's running install job record).
+- Tests: `ProtectedSessionTests` (11).
+
 ## [0.6.2-preview] - Unreleased
 
 - **`discard_maintenance` local API operation** (privileged). Throws away everything done in the thawed (maintenance) session and returns to the protected baseline: the engine asks the active provider through the new

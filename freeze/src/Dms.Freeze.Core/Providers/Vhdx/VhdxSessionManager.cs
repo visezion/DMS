@@ -1395,6 +1395,18 @@ public sealed class VhdxSessionManager
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            return await BootOnceCoreAsync(target, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>The boot-once work without the lock (the upkeep already holds it).</summary>
+    private async Task<ProviderOpResult> BootOnceCoreAsync(string target, CancellationToken cancellationToken)
+    {
+        {
             if (!string.Equals(target, "service-os", StringComparison.OrdinalIgnoreCase))
             {
                 return ProviderOpResult.Fail(ErrorCodes.InvalidRequest, "the only boot-once target is service-os")
@@ -1424,10 +1436,6 @@ public sealed class VhdxSessionManager
             return error is null
                 ? ProviderOpResult.Ok([new ProviderStep("boot_sequence", true, $"the next restart boots {original} once")])
                 : ProviderOpResult.Fail(ErrorCodes.VerificationFailed, error);
-        }
-        finally
-        {
-            _gate.Release();
         }
     }
 
@@ -1663,12 +1671,168 @@ public sealed class VhdxSessionManager
                 obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
             }
 
+            // First-boot health gate: a protected Windows that did not get C: cannot sign anybody in (the profile paths say C:\), so it asks for the way out.
+            if (await SystemDriveGateAsync(obs, cancellationToken).ConfigureAwait(false) is { } gateReason)
+            {
+                return gateReason;
+            }
+
             return await DecideRestartAsync(obs, control, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>The drive letter the protected Windows must have (the registry of the baseline says C:\ everywhere).</summary>
+    public const string ExpectedSystemDrive = "C:";
+
+    /// <summary>How many times the gate may ask for the self-recovery per layout; after that it only reports (a failing recovery must not loop).</summary>
+    public const int MaxSystemDriveRecoveries = 2;
+
+    private bool _systemDriveChecked;
+
+    /// <summary>
+    /// The system drive gate (lab E-lab-5: a converted PC booted its VHDX as D: because the captured MountedDevices still mapped C: to the physical partition). Once per
+    /// engine run, in a session booted from the DMS virtual disk: the running Windows must have <c>C:</c> as its system drive and every real user profile
+    /// (<c>S-1-5-21-*</c> under ProfileList) must live on it. Otherwise: the critical event <c>system_drive_mismatch</c>, then the self-recovery of <c>vhdx uninstall --request</c>
+    /// (<c>\DMSNative\pending-service-op.json</c> on the host volume, reached by its volume GUID, plus the one-time boot into the service OS) and the restart reason, which the
+    /// engine carries out behind its restart guard. Bounded by <see cref="MaxSystemDriveRecoveries"/> and by one attempt per boot, recorded in persist. Never throws.
+    /// </summary>
+    private async Task<string?> SystemDriveGateAsync(VhdxObservation obs, CancellationToken cancellationToken)
+    {
+        if (_systemDriveChecked || obs.Paths is null || obs.Slot is VhdxSlot.Other or VhdxSlot.Base)
+        {
+            return null;
+        }
+
+        try
+        {
+            string system = _platform.SystemDrive.TrimEnd('\\').ToUpperInvariant();
+            List<string> foreign = ForeignProfilePaths(system);
+            _systemDriveChecked = true;
+            if (system == ExpectedSystemDrive && foreign.Count == 0)
+            {
+                return null;
+            }
+
+            Guard.Raise("system_drive_mismatch", EventSeverity.Critical, new Dictionary<string, object?>
+            {
+                ["system_drive"] = system,
+                ["expected"] = ExpectedSystemDrive,
+                ["offending_profile_paths"] = foreign,
+                ["slot"] = VhdxPaths.Wire(obs.Slot),
+            });
+
+            string recordPath = Path.Combine(obs.Paths.PersistDirectory, SystemDriveGateRecord.FileName);
+            DateTimeOffset bootTime = _systemInfo.GetBootInfo().BootTime;
+            SystemDriveGateRecord record = ReadGateRecord(recordPath);
+            if (record.Boot is { } last && DateTimeOffset.TryParse(last, out DateTimeOffset lastBoot) && Math.Abs((lastBoot - bootTime).TotalSeconds) < 60)
+            {
+                return null; // already handled in this boot (the engine restarted inside it)
+            }
+
+            string requestPath = Path.Combine(obs.Paths.Root, Install.ServiceOsHelper.RequestFileName);
+            string? skipped = null;
+            string? reason = null;
+            if (record.Attempts >= MaxSystemDriveRecoveries)
+            {
+                skipped = $"the self-recovery was already requested {record.Attempts} times and the system drive is still wrong; automatic recovery stopped";
+            }
+            else if (_host.FileExists(requestPath))
+            {
+                skipped = "a service-OS request is already pending (the next restart boots the service OS)";
+            }
+            else
+            {
+                var request = new Install.ServiceOpRequest
+                {
+                    Op = Install.ServiceOpRequest.OpUndo,
+                    RequestedAt = _clock.UtcNow,
+                    RequestedBy = "dms-freeze engine: system_drive_mismatch",
+                };
+                if (_host.WriteAllBytes(requestPath, System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(request))) is { } writeError)
+                {
+                    skipped = "the service-OS request could not be written: " + writeError;
+                }
+                else
+                {
+                    ProviderOpResult bootOnce = await BootOnceCoreAsync("service-os", cancellationToken).ConfigureAwait(false);
+                    if (!bootOnce.Success)
+                    {
+                        _host.DeleteFile(requestPath); // no half-armed request: without the one-time boot nothing would act on it
+                        skipped = "the one-time boot into the service OS could not be set: " + bootOnce.Message;
+                    }
+                    else
+                    {
+                        reason = $"system drive is {system}, not {ExpectedSystemDrive}: restarting into the service OS to remove the protection";
+                    }
+                }
+            }
+
+            record.Boot = bootTime.ToString("O");
+            record.Attempts++;
+            record.LastAt = _clock.UtcNow;
+            record.Outcome = reason is null ? "not_requested: " + skipped : "requested";
+            WriteGateRecord(recordPath, record, obs.Paths);
+            Guard.Raise(reason is null ? "system_drive_recovery_skipped" : "system_drive_recovery_requested", reason is null ? EventSeverity.Critical : EventSeverity.Warning,
+                new Dictionary<string, object?> { ["system_drive"] = system, ["detail"] = reason ?? skipped, ["attempts"] = record.Attempts });
+            return reason;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Guard.Raise("provider_error", EventSeverity.Warning, new Dictionary<string, object?> { ["message"] = "the system drive check failed: " + ex.Message });
+            return null;
+        }
+    }
+
+    private SystemDriveGateRecord ReadGateRecord(string file)
+    {
+        try
+        {
+            return _host.ReadAllBytes(file) is { } bytes
+                ? System.Text.Json.JsonSerializer.Deserialize<SystemDriveGateRecord>(System.Text.Encoding.UTF8.GetString(bytes)) ?? new SystemDriveGateRecord()
+                : new SystemDriveGateRecord();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return new SystemDriveGateRecord();
+        }
+    }
+
+    private void WriteGateRecord(string file, SystemDriveGateRecord record, VhdxPaths paths)
+    {
+        _host.EnsureDirectory(paths.PersistDirectory);
+        _host.WriteAllBytes(file, System.Text.Encoding.UTF8.GetBytes(System.Text.Json.JsonSerializer.Serialize(record)));
+    }
+
+    /// <summary>The ProfileImagePath of every real user profile (<c>S-1-5-21-*</c>) that is not on <paramref name="systemDrive"/>. Service and system profiles are not considered.</summary>
+    private List<string> ForeignProfilePaths(string systemDrive)
+    {
+        const string ProfileList = @"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList";
+        var foreign = new List<string>();
+        foreach (string sid in _registry.GetSubKeyNames(ProfileList))
+        {
+            if (!sid.StartsWith("S-1-5-21-", StringComparison.OrdinalIgnoreCase) || sid.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            string? path = _registry.GetString(ProfileList + "\\" + sid, "ProfileImagePath");
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                continue;
+            }
+
+            path = path.Replace("%SystemDrive%", systemDrive, StringComparison.OrdinalIgnoreCase);
+            if (!path.StartsWith(systemDrive + "\\", StringComparison.OrdinalIgnoreCase))
+            {
+                foreign.Add(path);
+            }
+        }
+
+        return foreign;
     }
 
     /// <summary>Records identifier, size and timestamp of versions that have none (a version is only sealed while it is closed). Returns true when something changed.</summary>

@@ -38,6 +38,7 @@ class ProtectionEventRecorder
     public const TYPE_MAINTENANCE_FINISHED = 'maintenance_finished';
     public const TYPE_PROTECTION_NOTICE = 'protection_notice';
     public const TYPE_JOB_STATE_CONFLICT = 'job_state_conflict';
+    public const TYPE_LATE_RESULT_IGNORED = 'late_result_ignored';
 
     /**
      * Server event types, for filter dropdowns.
@@ -70,6 +71,7 @@ class ProtectionEventRecorder
             self::TYPE_MAINTENANCE_FINISHED,
             self::TYPE_PROTECTION_NOTICE,
             self::TYPE_JOB_STATE_CONFLICT,
+            self::TYPE_LATE_RESULT_IGNORED,
         ];
     }
 

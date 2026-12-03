@@ -104,8 +104,11 @@ internal sealed class NativeHarness : IDisposable
         }
     }
 
+    /// <summary>Whether this Windows runs from the DMS virtual disk; <c>null</c> uses the runner's own detection (the engine report, <see cref="FakeEngine.BootedFrom"/>).</summary>
+    public Func<CancellationToken, Task<bool>>? RunsFromVirtualDisk { get; set; } = _ => Task.FromResult(false);
+
     public NativeInstallRunner NewAgentProcess() =>
-        Runner = new NativeInstallRunner(Env.CreateRuntime(), Store, Sink, (command, _) => Verify(command), Options);
+        Runner = new NativeInstallRunner(Env.CreateRuntime(), Store, Sink, (command, _) => Verify(command), Options, RunsFromVirtualDisk);
 
     public static object Payload(string mode = "convert", bool fixedVhdx = false, object? image = null, object? restart = null) => new Dictionary<string, object?>
     {
@@ -552,6 +555,86 @@ public class NativeInstallTests
         Assert.Equal("success", status);
         Assert.True(Result(replay).GetProperty("replayed").GetBoolean());
         Assert.Equal(1, h.ConsoleCalls.Count(c => c[1] == "convert"));
+    }
+
+    // ------------------------------------------------------------------------------------------------------------------------ resume inside the protected Windows
+
+    [Theory]
+    [InlineData("capture", "this Windows runs from the DMS virtual disk")]
+    [InlineData("done", "this Windows runs from the DMS virtual disk")]
+    public async Task A_job_resumed_inside_the_protected_windows_is_finished_as_succeeded_and_never_converts_again(string phase, string expected)
+    {
+        using var h = new NativeHarness();
+        h.RunsFromVirtualDisk = _ => Task.FromResult(true);
+        NativeInstallJob job = Interrupted();
+        job.Phase = phase;
+        h.Store.Save(job);
+        h.NewAgentProcess();
+
+        h.Runner.ResumeIfPending(CancellationToken.None);
+        await h.SettleAsync();
+
+        Assert.Empty(h.ConsoleCalls); // no vhdx convert (nor preflight, nor --abort)
+        (_, string status, int code, Dictionary<string, object?> result) = Assert.Single(h.Sink.Posted);
+        Assert.Equal("success", status);
+        Assert.Equal(0, code);
+        Assert.Contains(expected, Result(result).Str("message"));
+        NativeInstallJob saved = h.Store.Load()!;
+        Assert.Equal(NativeInstallJob.Succeeded, saved.State);
+        Assert.True(saved.ResultPosted);
+        h.NewAgentProcess();
+        h.Runner.ResumeIfPending(CancellationToken.None);
+        await h.SettleAsync();
+        Assert.Single(h.Sink.Posted);
+        Assert.Empty(h.ConsoleCalls);
+    }
+
+    [Theory]
+    [InlineData("child_a", true)]
+    [InlineData("thaw", true)]
+    [InlineData("base", true)]
+    [InlineData("other", false)]
+    [InlineData("unknown", false)]
+    [InlineData(null, false)]
+    public async Task The_engine_report_decides_whether_windows_runs_from_the_virtual_disk(string? bootedFrom, bool virtualDisk)
+    {
+        using var h = new NativeHarness();
+        h.RunsFromVirtualDisk = null; // the runner's own detection
+        h.Env.Engine.BootedFrom = bootedFrom;
+        h.Store.Save(Interrupted());
+        h.NewAgentProcess();
+
+        h.Runner.ResumeIfPending(CancellationToken.None);
+        await h.SettleAsync();
+
+        Assert.Equal(!virtualDisk, h.ConsoleCalls.Any(c => c[1] == "convert"));
+        Assert.Equal("success", h.Sink.Posted.Single().Status);
+    }
+
+    [Fact]
+    public async Task A_job_whose_result_was_already_posted_is_not_posted_or_changed_again()
+    {
+        using var h = new NativeHarness();
+        h.RunsFromVirtualDisk = _ => Task.FromResult(true);
+        NativeInstallJob job = Interrupted();
+        job.State = NativeInstallJob.Running;
+        job.ResultPosted = true;
+        h.Store.Save(job);
+        h.NewAgentProcess();
+
+        h.Runner.ResumeIfPending(CancellationToken.None);
+        await h.SettleAsync();
+
+        Assert.Empty(h.Sink.Posted);
+        Assert.Empty(h.ConsoleCalls);
+
+        // and a late failure (an old run that ends after the post) cannot replace the posted success
+        h.Store.Save(new NativeInstallJob { CommandId = "p", State = NativeInstallJob.Succeeded, FinalStatus = "success", FinalResult = NativeHarness.Json(new { message = "ok" }), ResultPosted = true, SignedCommand = job.SignedCommand });
+        h.NewAgentProcess();
+        h.Runner.ResumeIfPending(CancellationToken.None);
+        await h.SettleAsync();
+        Assert.Empty(h.Sink.Posted);
+        Assert.Equal("success", h.Store.Load()!.FinalStatus);
     }
 
     // ------------------------------------------------------------------------------------------------------------------------ uninstall and boot once

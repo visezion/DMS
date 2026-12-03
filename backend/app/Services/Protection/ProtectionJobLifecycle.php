@@ -127,6 +127,55 @@ class ProtectionJobLifecycle
     }
 
     /**
+     * First terminal result wins: a protection command that already finished keeps its outcome when the device posts a
+     * different result for the same job run (a buggy agent re-run). Nothing is changed and no second `command_finished` is
+     * emitted; a `late_result_ignored` warning event records what was received and what was kept. Recorded once per
+     * (run, incoming status, incoming error code).
+     *
+     * @param  array<string,mixed>|null  $result  result payload (already redacted)
+     * @return array<string,mixed>|null  details of the ignored result, or null when the result must be processed normally
+     */
+    public function ignoreLateResult(JobRun $run, ?DmsJob $job, string $status, ?array $result): ?array
+    {
+        if ($job === null || ! ProtectionActionCatalog::isProtectionJobType($job->job_type) || (string) $run->status === $status) {
+            return null;
+        }
+
+        $command = ProtectionCommand::query()
+            ->where('job_run_id', $run->id)
+            ->whereIn('status', [ProtectionCommand::STATUS_SUCCEEDED, ProtectionCommand::STATUS_FAILED])
+            ->first();
+        if ($command === null) {
+            return null;
+        }
+
+        $errorCode = $this->errorCode(is_array($result) ? $result : []);
+        $details = [
+            'command_id' => $command->id,
+            'action' => $command->action,
+            'job_run_id' => $run->id,
+            'incoming_status' => $status,
+            'incoming_error_code' => $errorCode,
+            'kept_status' => $command->status,
+            'kept_error_code' => $command->error_code,
+        ];
+        try {
+            $this->events->recordOnce(
+                $command->device_id,
+                $run->id.':'.$status.':'.($errorCode ?? ''),
+                ProtectionEventRecorder::TYPE_LATE_RESULT_IGNORED,
+                'warning',
+                sprintf('Late "%s"%s result for command "%s" ignored: it already %s.', $status, $errorCode ? " ($errorCode)" : '', $command->action, $command->status),
+                $details
+            );
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return $details;
+    }
+
+    /**
      * Step 2: update commands (and maintenance executions) from the stored outcome.
      *
      * @param  array<string,mixed>|null  $result  result payload (already redacted)

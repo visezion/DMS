@@ -36,6 +36,12 @@ public interface IOfflineImage
     /// <summary>Sets a DWORD under <c>HKLM\SYSTEM\ControlSet00N\<paramref name="keyBelowControlSet"/></c> of the offline SYSTEM hive (the current control set), verified by readback.</summary>
     Task<string?> SetSystemDwordAsync(OfflineSession session, string keyBelowControlSet, string name, int value, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Deletes every value of <c>HKLM\SYSTEM\MountedDevices</c> in the offline SYSTEM hive (the key stays). A captured image carries the source PC's mapping
+    /// (<c>\DosDevices\C:</c> to the physical partition); left in, the booted VHDX volume is given D: instead of C:. Windows rebuilds the key on first boot.
+    /// </summary>
+    Task<string?> ClearMountedDevicesAsync(OfflineSession session, CancellationToken cancellationToken);
+
     /// <summary>Unmounts, detaches and verifies it is detached. Always called after <see cref="OpenAsync"/>.</summary>
     Task<string?> CloseAsync(OfflineSession session, string vhdPath, CancellationToken cancellationToken);
 }
@@ -334,12 +340,12 @@ public sealed class VhdxProvisioner
         // ---- 3. offline preparation (the LAST change to the baseline) ----
         if (record.OfflinePrepared || (_host.FileExists(childA) && ParentIs(childA, layoutBase)))
         {
-            result.Steps.Add(new ProvisionStep("offline_prepare", "done", "the baseline was prepared before (ExpandOnMount, state junctions) or has children; it is never opened again once children exist"));
+            result.Steps.Add(new ProvisionStep("offline_prepare", "done", "the baseline was prepared before (ExpandOnMount, MountedDevices, state junctions) or has children; it is never opened again once children exist"));
         }
         else if (dry)
         {
             result.Steps.Add(new ProvisionStep("offline_prepare", "planned",
-                $"attach {layoutBase} offline; set FsDepends\\Parameters\\{VhdxOptions.ExpandOnMountValue} = 4 in its SYSTEM hive; junction the engine and agent state into {guidRoot}DMSNative\\persist; detach"
+                $"attach {layoutBase} offline; set FsDepends\\Parameters\\{VhdxOptions.ExpandOnMountValue} = 4 and delete the MountedDevices values in its SYSTEM hive; junction the engine and agent state into {guidRoot}DMSNative\\persist; detach"
                 + (request.StageDirectory is null ? string.Empty : $"; stage {request.StageDirectory}")));
         }
         else
@@ -361,7 +367,7 @@ public sealed class VhdxProvisioner
 
             record.OfflinePrepared = true;
             WriteRecord(paths, record);
-            result.Steps.Add(new ProvisionStep("offline_prepare", "performed", "ExpandOnMount = 4, engine and agent state junctions, persist directories; detached"));
+            result.Steps.Add(new ProvisionStep("offline_prepare", "performed", "ExpandOnMount = 4, MountedDevices cleared (the VHDX gets C: on first boot), engine and agent state junctions, persist directories; detached"));
         }
 
         // ---- seal the identifiers (after the last modification) ----
@@ -685,7 +691,7 @@ public sealed class VhdxProvisioner
         _host.WriteAllBytes(RecordPath(paths), bytes);
     }
 
-    /// <summary>Attach offline, set ExpandOnMount in the SYSTEM hive, make the state junctions, stage files, detach. Always detaches.</summary>
+    /// <summary>Attach offline, set ExpandOnMount and clear MountedDevices in the SYSTEM hive, make the state junctions, stage files, detach. Always detaches.</summary>
     private async Task<string?> PrepareOfflineAsync(string layoutBase, VhdxPaths paths, string guidRoot, string? stage, CancellationToken cancellationToken)
     {
         OfflineSession session = await _offline.OpenAsync(layoutBase, cancellationToken).ConfigureAwait(false);
@@ -701,6 +707,14 @@ public sealed class VhdxProvisioner
             error = await _offline.SetSystemDwordAsync(session, @"Services\FsDepends\Parameters", VhdxOptions.ExpandOnMountValue, VhdxOptions.ExpandOnMountRequired, cancellationToken).ConfigureAwait(false);
             if (error is not null)
             {
+                return error;
+            }
+
+            // The baseline is only ever opened here (never again once children exist), so the stale drive letter mapping of the source PC is dropped exactly once.
+            error = await _offline.ClearMountedDevicesAsync(session, cancellationToken).ConfigureAwait(false);
+            if (error is not null)
+            {
+                error = "MountedDevices could not be cleared in the baseline: " + error;
                 return error;
             }
 
