@@ -41,10 +41,14 @@ class CertificatesController extends Controller
         ]);
     }
 
-    public function downloadRoot(): Response
+    public function downloadRoot(): Response|RedirectResponse
     {
         $pem = $this->pki->rootPem();
-        abort_if($pem === null, 404);
+        if ($pem === null) {
+            // A bare 404 here looked like a broken page; explain what is missing instead.
+            return redirect()->route('admin.settings.certificates.index')
+                ->withErrors(['pki' => 'No certificate authority exists yet, so there is no root certificate to download. Create it first (setup wizard, or php artisan dms:pki init).']);
+        }
         $this->audit->log('pki.root.downloaded', 'pki', 'root', null, null, auth()->id());
 
         return response($pem, 200, [

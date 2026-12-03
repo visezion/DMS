@@ -87,6 +87,16 @@ class CertificatesAndMtlsTest extends TestCase
         $this->get(route('admin.settings.certificates.root'))->assertOk()->assertHeader('Content-Type', 'application/x-pem-file');
     }
 
+    public function test_without_a_certificate_authority_the_download_explains_instead_of_404(): void
+    {
+        $this->actingAs($this->admin());
+
+        $this->get(route('admin.settings.certificates.index'))->assertOk()->assertSee('No certificate authority exists yet', false);
+        $this->get(route('admin.settings.certificates.root'))
+            ->assertRedirect(route('admin.settings.certificates.index'))
+            ->assertSessionHasErrors('pki');
+    }
+
     public function test_acme_mode_page_has_no_ca_warnings(): void
     {
         app(SettingsService::class)->set('pki.mode', 'acme');

@@ -7,6 +7,10 @@
 
     <x-ui.page-header title="Certificates & trust" description="Trust for devices and browsers" help="The certificates that let devices and browsers trust this server. Check expiry dates here and download the root certificate for new devices." icon="file-badge" />
 
+    @error('pki')
+        <div class="mb-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert" data-pki-error>{{ $message }}</div>
+    @enderror
+
     @foreach ($status['warnings'] as $warning)
         <div class="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" role="alert">{{ $warning }}</div>
     @endforeach
@@ -52,8 +56,12 @@
     <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
         <h3 class="font-semibold">Distribute the root certificate</h3>
         <p class="text-xs text-slate-600 mt-1">
-            <a class="text-skyline underline" href="{{ route('admin.settings.certificates.root') }}">Download the root CA (PEM)</a>
-            @if ($status['root'] ?? $status['issuing']) &middot; SHA-256 <span class="font-mono break-all">{{ $fp(($status['root'] ?? $status['issuing'])['fingerprint_sha256']) }}</span>@endif
+            @if ($status['root'] ?? $status['issuing'])
+                <a class="text-skyline underline" href="{{ route('admin.settings.certificates.root') }}">Download the root CA (PEM)</a>
+                &middot; SHA-256 <span class="font-mono break-all">{{ $fp(($status['root'] ?? $status['issuing'])['fingerprint_sha256']) }}</span>
+            @else
+                <span data-no-ca>No certificate authority exists yet, so there is no root certificate to download. Create it in the setup wizard, or on the server with <code>php artisan dms:pki init --org="Your organisation" --host=&lt;server name or IP&gt;</code>.</span>
+            @endif
         </p>
         <ul class="mt-3 list-disc pl-5 text-xs text-slate-700 space-y-1">
             <li><strong>Agents:</strong> nothing to do. Installers built from Deployment Center carry the root (<code>CaCertificatePem</code>); script installs use <code>php artisan dms:trust-root export-public --json</code>.</li>
