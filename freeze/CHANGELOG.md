@@ -5,6 +5,17 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.6.5-preview] - Unreleased
+
+Lab E-lab-5, third CIU attempt with 0.6.4-preview. The convert succeeded, the protected Windows ran on C:, and sign-in worked. But emptying `MountedDevices` left the **host partition without a drive letter** in the protected Windows. As a result:
+- the frozen entry could not be re-pointed after the child rotation (`boot_configuration_tampered`: "boots child-a.vhdx instead of child-b.vhdx"; the converge refuses to write a BCD entry without a host letter), so the next restart would reuse the same child;
+- Windows had no paging file ("No paging file", 0 MB).
+
+Fix:
+- **`IOfflineImage.SetMountedDevicesAsync`** replaces `ClearMountedDevicesAsync`. It writes exactly two values into the baseline's offline SYSTEM hive, `\DosDevices\C:` (the baseline's Windows partition) and `\DosDevices\D:` (the host partition, found by its volume GUID path), each as `DMIO:ID:` + GPT partition GUID, and verifies them by read-back.
+- MBR disks are refused before anything is written.
+- Tests: `OfflineRegistryReadBackTests` (real `WindowsOfflineImage` over a scripted `reg.exe` and PowerShell). These tests also caught a script input name (`host_root`, snake_case like every engine script input).
+
 ## [0.6.4-preview] - Unreleased
 
 Lab E-lab-5, second CIU attempt with 0.6.3-preview: the convert failed at 85 % (`bcd_ready`, "HiberbootEnabled could not be read back after it was written") and rolled back cleanly. Cause: a backspace character (0x08) had replaced the `\b` at the end of the offline read-back pattern in `WindowsOfflineImage.SetSystemDwordAsync`, so no read-back could ever match; the provisioning tests use a fake offline image and did not see it.

@@ -38,7 +38,7 @@ class NativeInstallPagesTest extends TestCase
 
     private function pc(string $name = 'LAB-PC-001', array $state = []): Device
     {
-        return $this->deviceWithState($name, array_merge(['active_provider' => null, 'effective_state' => 'unprotected', 'display_status' => 'unprotected', 'providers' => [], 'engine_version' => '0.6.4-preview'], $state));
+        return $this->deviceWithState($name, array_merge(['active_provider' => null, 'effective_state' => 'unprotected', 'display_status' => 'unprotected', 'providers' => [], 'engine_version' => '0.6.5-preview'], $state));
     }
 
     private function protectedPc(string $name = 'LAB-PC-002'): Device

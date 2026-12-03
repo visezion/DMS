@@ -127,29 +127,79 @@ public sealed class WindowsOfflineImage : IOfflineImage
         return m.Success && int.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.HexNumber, System.Globalization.CultureInfo.InvariantCulture, out int v) ? v : null;
     }
 
-    public Task<string?> ClearMountedDevicesAsync(OfflineSession session, CancellationToken cancellationToken) =>
-        WithSystemHiveAsync(session, async () =>
+    /// <summary>The drive letter the baseline's own Windows partition gets, and the one the host partition gets, in the protected Windows.</summary>
+    internal const string BaselineLetter = "C:";
+    internal const string HostLetter = "D:";
+
+    public async Task<string?> SetMountedDevicesAsync(OfflineSession session, string hostVolumeRoot, CancellationToken cancellationToken)
+    {
+        // Both partitions are found by their access paths: the baseline by the folder it is mounted at, the host by its volume GUID path.
+        const string Script = """
+            $mount = $in.mount.TrimEnd('\') + '\'
+            $hostRoot = $in.host_root.TrimEnd('\') + '\'
+            $parts = @(Get-Partition)
+            $vhd = $parts | Where-Object { $_.AccessPaths -contains $mount } | Select-Object -First 1
+            $hp = $parts | Where-Object { $_.AccessPaths -contains $hostRoot } | Select-Object -First 1
+            if (-not $vhd) { throw 'the baseline partition was not found' }
+            if (-not $hp) { throw 'the host partition was not found' }
+            [ordered]@{ ok = $true
+              vhd = [string]$vhd.Guid; vhd_style = [string](Get-Disk -Number $vhd.DiskNumber).PartitionStyle
+              host = [string]$hp.Guid; host_style = [string](Get-Disk -Number $hp.DiskNumber).PartitionStyle }
+            """;
+        PowerShellResult found = await _powerShell.RunAsync(Script, new { mount = session.WindowsRoot, host_root = hostVolumeRoot }, TimeSpan.FromMinutes(1), cancellationToken).ConfigureAwait(false);
+        if (!found.Ok)
         {
-            // MountedDevices is a top-level key of SYSTEM (not under a control set). Every value goes, the key stays; a missing key has nothing to clear.
+            return "the partitions could not be identified: " + found.Describe();
+        }
+
+        System.Text.Json.JsonElement json = found.Json!.Value;
+        string? Text(string name) => json.TryGetProperty(name, out System.Text.Json.JsonElement v) ? v.GetString() : null;
+        if (!string.Equals(Text("vhd_style"), "GPT", StringComparison.OrdinalIgnoreCase) || !string.Equals(Text("host_style"), "GPT", StringComparison.OrdinalIgnoreCase))
+        {
+            return $"only GPT disks are supported (baseline {Text("vhd_style") ?? "?"}, host {Text("host_style") ?? "?"})";
+        }
+
+        if (!Guid.TryParse(Text("vhd"), out Guid baseline) || !Guid.TryParse(Text("host"), out Guid host))
+        {
+            return "the partition ids could not be read";
+        }
+
+        (string Name, string Data)[] wanted = [($@"\DosDevices\{BaselineLetter}", MountedDeviceValue(baseline)), ($@"\DosDevices\{HostLetter}", MountedDeviceValue(host))];
+        return await WithSystemHiveAsync(session, async () =>
+        {
+            // MountedDevices is a top-level key of SYSTEM (not under a control set). Every old value goes; Windows adds the other volumes at boot.
             string key = $@"HKLM\{HiveName}\MountedDevices";
-            ProcessResult exists = await RunRegAsync(["query", key], cancellationToken).ConfigureAwait(false);
-            if (!exists.Succeeded)
+            if ((await RunRegAsync(["query", key], cancellationToken).ConfigureAwait(false)).Succeeded
+                && await RegAsync(["delete", key, "/va", "/f"], cancellationToken).ConfigureAwait(false) is { } deleteError)
             {
-                return null;
+                return deleteError;
             }
 
-            string? error = await RegAsync(["delete", key, "/va", "/f"], cancellationToken).ConfigureAwait(false);
-            if (error is null)
+            foreach ((string name, string data) in wanted)
             {
-                ProcessResult back = await RunRegAsync(["query", key], cancellationToken).ConfigureAwait(false);
-                if (!back.Succeeded || Regex.IsMatch(back.StandardOutput, @"^\s+\S.*\sREG_\w+\s", RegexOptions.Multiline))
+                if (await RegAsync(["add", key, "/v", name, "/t", "REG_BINARY", "/d", data, "/f"], cancellationToken).ConfigureAwait(false) is { } addError)
                 {
-                    error = "MountedDevices still has values after they were deleted";
+                    return addError;
                 }
             }
 
-            return error;
-        }, cancellationToken);
+            ProcessResult back = await RunRegAsync(["query", key], cancellationToken).ConfigureAwait(false);
+            foreach ((string name, string data) in wanted)
+            {
+                if (!Regex.IsMatch(back.StandardOutput, $@"^\s*{Regex.Escape(name)}\s+REG_BINARY\s+{data}\s*$", RegexOptions.IgnoreCase | RegexOptions.Multiline))
+                {
+                    string printed = $"{back.StandardOutput} {back.StandardError}".Trim();
+                    return $"{name} could not be read back after it was written (reg query exit {back.ExitCode}: {(printed.Length > 300 ? printed[..300] : printed)})";
+                }
+            }
+
+            return null;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The <c>MountedDevices</c> value of a GPT partition: the ASCII bytes <c>DMIO:ID:</c> followed by the partition GUID, as hex.</summary>
+    internal static string MountedDeviceValue(Guid partition) =>
+        Convert.ToHexString([.. System.Text.Encoding.ASCII.GetBytes("DMIO:ID:"), .. partition.ToByteArray()]);
 
     /// <summary>Loads the baseline's SYSTEM hive, runs <paramref name="body"/>, and unloads it again (retried: the handle can linger). Returns the first error.</summary>
     private async Task<string?> WithSystemHiveAsync(OfflineSession session, Func<Task<string?>> body, CancellationToken cancellationToken)

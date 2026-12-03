@@ -28,11 +28,11 @@ public sealed class ProtectedSessionTests
     {
         var rig = new ProvisionRig();
         Assert.True((await rig.ProvisionAsync()).Ok);
-        Assert.Equal(1, rig.Offline.MountedDevicesCleared);
+        Assert.Equal(1, rig.Offline.MountedDevicesSet);
 
         ProvisionResult again = await rig.ProvisionAsync();
         Assert.True(again.Ok);
-        Assert.Equal(1, rig.Offline.MountedDevicesCleared);
+        Assert.Equal(1, rig.Offline.MountedDevicesSet);
         Assert.Equal(1, rig.Offline.Opens);
     }
 
@@ -53,13 +53,13 @@ public sealed class ProtectedSessionTests
     {
         var convert = new InstallRig();
         Assert.True((await convert.RunAsync()).Ok);
-        Assert.Equal(1, convert.Rig.Offline.MountedDevicesCleared);
+        Assert.Equal(1, convert.Rig.Offline.MountedDevicesSet);
 
         var image = new InstallRig();
         image.Host.Files.Add(@"D:\images\win11.wim");
         InstallResult built = await image.RunAsync(image.Request with { Mode = InstallState.ModeImage, WimPath = @"D:\images\win11.wim", WimIndex = 1 });
         Assert.True(built.Ok, built.Error);
-        Assert.Equal(1, image.Rig.Offline.MountedDevicesCleared);
+        Assert.Equal(1, image.Rig.Offline.MountedDevicesSet);
     }
 
     // ------------------------------------------------------------------ system drive gate

@@ -26,8 +26,11 @@ public sealed class FakeOfflineImage : IOfflineImage
 
     public string? MountedDevicesError { get; set; }
 
-    /// <summary>How many times MountedDevices was emptied.</summary>
-    public int MountedDevicesCleared { get; private set; }
+    /// <summary>How many times the drive letters (MountedDevices) were set.</summary>
+    public int MountedDevicesSet { get; private set; }
+
+    /// <summary>The host volume root the drive letters were set for.</summary>
+    public string? MountedDevicesHostRoot { get; private set; }
 
     public List<string> Dwords { get; } = new();
 
@@ -57,14 +60,15 @@ public sealed class FakeOfflineImage : IOfflineImage
         return Task.FromResult<string?>(null);
     }
 
-    public Task<string?> ClearMountedDevicesAsync(OfflineSession session, CancellationToken cancellationToken)
+    public Task<string?> SetMountedDevicesAsync(OfflineSession session, string hostVolumeRoot, CancellationToken cancellationToken)
     {
         if (MountedDevicesError is not null)
         {
             return Task.FromResult<string?>(MountedDevicesError);
         }
 
-        MountedDevicesCleared++;
+        MountedDevicesSet++;
+        MountedDevicesHostRoot = hostVolumeRoot;
         _world.ModifyOffline(_world.Version(1));
         return Task.FromResult<string?>(null);
     }
@@ -196,7 +200,8 @@ public sealed class VhdxProvisioningTests
         // 3. offline preparation: the DWORD, the junctions inside the image, the baseline detached afterwards
         Assert.Equal(1, rig.Offline.Opens);
         Assert.Equal(@"Services\FsDepends\Parameters\VirtualDiskExpandOnMount=4", Assert.Single(rig.Offline.Dwords));
-        Assert.Equal(1, rig.Offline.MountedDevicesCleared); // the source PC's drive letter mapping would give the VHDX D:
+        Assert.Equal(1, rig.Offline.MountedDevicesSet); // the source PC's drive letter mapping would give the VHDX D:
+        Assert.False(string.IsNullOrEmpty(rig.Offline.MountedDevicesHostRoot), "the host partition is given its letter by volume GUID path");
         Assert.False(rig.Offline.Attached);
         string stateLink = Path.Combine(FakeOfflineImage.Root, "ProgramData", "DMS", "Freeze", "state");
         Assert.True(rig.Dirs.IsJunction(stateLink, out string? target));

@@ -55,7 +55,7 @@ final class NativeInstallFacts
     }
 
     /** The first engine whose convert empties MountedDevices and refuses to run inside a protected session (E-lab-5). */
-    public const MIN_INSTALL_ENGINE_VERSION = '0.6.4';
+    public const MIN_INSTALL_ENGINE_VERSION = '0.6.5';
 
     /** Compares the numeric part only: "0.6.3-preview" counts as 0.6.3. */
     public static function engineCanInstall(?string $version): bool

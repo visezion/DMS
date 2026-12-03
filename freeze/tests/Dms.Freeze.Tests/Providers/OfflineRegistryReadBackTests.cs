@@ -62,4 +62,72 @@ public sealed class OfflineRegistryReadBackTests
     [InlineData("", null)]
     public void ReadDword_parses_only_the_named_dword(string output, int? expected) =>
         Assert.Equal(expected, WindowsOfflineImage.ReadDword(output, "HiberbootEnabled"));
+
+    // ----- drive letters (MountedDevices): baseline C:, host D: (E-lab-5, third CIU attempt) -----
+
+    private static readonly Guid BaselinePartition = Guid.Parse("11111111-2222-3333-4444-555555555555");
+    private static readonly Guid HostPartition = Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
+    private const string HostRoot = @"\\?\Volume{0f0f0f0f-0000-0000-0000-000000000001}\";
+
+    private static (WindowsOfflineImage Image, FakeProcessRunner Runner) LettersRig(object partitions, bool readBackMatches = true)
+    {
+        var runner = new FakeProcessRunner();
+        runner.When(FakeProcessRunner.IsPowerShell, FakeProcessRunner.PowerShellOutput(partitions));
+        runner.When(r => r.FileName.EndsWith("reg.exe", StringComparison.OrdinalIgnoreCase) && r.Arguments[0] is "load" or "add" or "unload" or "delete",
+            new ProcessResult(0, "The operation completed successfully.", string.Empty));
+        string c = WindowsOfflineImage.MountedDeviceValue(BaselinePartition);
+        string d = readBackMatches ? WindowsOfflineImage.MountedDeviceValue(HostPartition) : "00";
+        runner.When(r => r.FileName.EndsWith("reg.exe", StringComparison.OrdinalIgnoreCase) && r.Arguments[0] == "query",
+            new ProcessResult(0, $"\r\nHKEY_LOCAL_MACHINE\\DMSOFFLINE\\MountedDevices\r\n    \\DosDevices\\C:    REG_BINARY    {c}\r\n    \\DosDevices\\D:    REG_BINARY    {d}\r\n", string.Empty));
+        return (new WindowsOfflineImage(new StubVirtualDisks(new FakeOfflineImage(new VhdxWorld())), runner, new FakePlatform()), runner);
+    }
+
+    [Fact]
+    public void The_mounted_device_value_is_DMIO_ID_followed_by_the_partition_guid()
+    {
+        string value = WindowsOfflineImage.MountedDeviceValue(BaselinePartition);
+
+        Assert.StartsWith("444D494F3A49443A", value); // "DMIO:ID:"
+        Assert.EndsWith(Convert.ToHexString(BaselinePartition.ToByteArray()), value);
+        Assert.Equal(48, value.Length);
+    }
+
+    [Fact]
+    public async Task The_old_mapping_is_replaced_by_baseline_C_and_host_D()
+    {
+        (WindowsOfflineImage image, FakeProcessRunner runner) = LettersRig(new { ok = true, vhd = BaselinePartition.ToString("B"), vhd_style = "GPT", host = HostPartition.ToString("B"), host_style = "GPT" });
+
+        string? error = await image.SetMountedDevicesAsync(Session, HostRoot, CancellationToken.None);
+
+        Assert.Null(error);
+        Assert.Contains(runner.Requests, r => r.Arguments[0] == "delete" && r.Arguments.Contains("/va"));
+        ProcessRequest[] adds = runner.Requests.Where(r => r.Arguments[0] == "add").ToArray();
+        Assert.Equal(2, adds.Length);
+        Assert.Equal([@"\DosDevices\C:", "REG_BINARY", WindowsOfflineImage.MountedDeviceValue(BaselinePartition)], [adds[0].Arguments[3], adds[0].Arguments[5], adds[0].Arguments[7]]);
+        Assert.Equal([@"\DosDevices\D:", "REG_BINARY", WindowsOfflineImage.MountedDeviceValue(HostPartition)], [adds[1].Arguments[3], adds[1].Arguments[5], adds[1].Arguments[7]]);
+        Assert.Contains(runner.Requests, r => r.Arguments[0] == "unload");
+        Assert.Equal(HostRoot, FakeProcessRunner.InputOf(runner.Requests.First(FakeProcessRunner.IsPowerShell))!.Value.GetProperty("host_root").GetString());
+    }
+
+    [Fact]
+    public async Task A_read_back_that_does_not_match_fails_with_what_reg_printed()
+    {
+        (WindowsOfflineImage image, _) = LettersRig(new { ok = true, vhd = BaselinePartition.ToString("B"), vhd_style = "GPT", host = HostPartition.ToString("B"), host_style = "GPT" }, readBackMatches: false);
+
+        string? error = await image.SetMountedDevicesAsync(Session, HostRoot, CancellationToken.None);
+
+        Assert.NotNull(error);
+        Assert.Contains(@"\DosDevices\D:", error);
+    }
+
+    [Fact]
+    public async Task An_MBR_disk_is_refused_before_anything_is_written()
+    {
+        (WindowsOfflineImage image, FakeProcessRunner runner) = LettersRig(new { ok = true, vhd = BaselinePartition.ToString("B"), vhd_style = "GPT", host = HostPartition.ToString("B"), host_style = "MBR" });
+
+        string? error = await image.SetMountedDevicesAsync(Session, HostRoot, CancellationToken.None);
+
+        Assert.Contains("only GPT", error);
+        Assert.DoesNotContain(runner.Requests, r => r.FileName.EndsWith("reg.exe", StringComparison.OrdinalIgnoreCase));
+    }
 }
