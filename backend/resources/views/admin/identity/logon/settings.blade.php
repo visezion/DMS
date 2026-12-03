@@ -62,6 +62,7 @@
                     <x-ui.field label="Help text under the tile (optional)"><input class="ds-input" name="tile_help" maxlength="300" value="{{ old('tile_help', $s['tile_help']) }}" @disabled(! $canManage)></x-ui.field>
                     <x-ui.field label="Keep sign-in records for (days)" help="Records contain user names, so they are deleted after this time."><input class="ds-input" type="number" name="event_retention_days" min="1" max="3650" value="{{ old('event_retention_days', $s['event_retention_days']) }}" @disabled(! $canManage)></x-ui.field>
                 </div>
+                <label class="flex items-start gap-2 text-sm mt-3"><input type="checkbox" name="university_only" value="1" @checked(old('university_only', $s['university_only'])) @disabled(! $canManage) class="mt-1"> <span><strong>University sign-in only</strong><br><span class="ds-help">Hide every other Windows sign-in option (password, PIN) on managed computers, so people can only sign in with the University sign-in tile. Local accounts can still sign in by typing .\name. Safe Mode and Remote Desktop are not affected. Send the settings to the computers again (Configure) after changing this.</span></span></label>
             </x-ui.card>
 
             @if ($canManage)

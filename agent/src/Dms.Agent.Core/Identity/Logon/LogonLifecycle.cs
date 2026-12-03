@@ -257,6 +257,7 @@ public sealed partial class LogonLifecycle
                 ["bridges"] = config.Bridges.Count,
                 ["bridge_timeout_ms"] = config.BridgeTimeoutMs,
                 ["on_bridge_unavailable"] = config.OnBridgeUnavailable,
+                ["university_only"] = config.UniversityOnly,
             });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

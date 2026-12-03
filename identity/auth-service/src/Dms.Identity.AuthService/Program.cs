@@ -77,7 +77,7 @@ builder.Services.AddHostedService<BackendWorkerHost>();
 
 var app = builder.Build();
 
-app.MapPost("/v1/logon/verify", async (HttpContext http, LogonGateway gateway, CancellationToken ct) =>
+app.MapPost("/v1/logon/verify", async (HttpContext http, LogonGateway gateway, ILogger<LogonGateway> log, CancellationToken ct) =>
 {
     VerifyRequest? body;
     try
@@ -91,6 +91,9 @@ app.MapPost("/v1/logon/verify", async (HttpContext http, LogonGateway gateway, C
 
     var certificate = await http.Connection.GetClientCertificateAsync(ct);
     var result = await gateway.HandleVerifyAsync(certificate, body, ct);
+    // One line per request, with no user name or password: rejected requests (401/400/403) leave no other trace.
+    log.LogInformation("verify from {Remote}: http {Status} {Outcome} (client certificate {Cert})",
+        http.Connection.RemoteIpAddress, result.HttpStatus, result.Response?.Status ?? result.Error, certificate is null ? "absent" : "present");
     http.Response.Headers.CacheControl = "no-store";
     if (result.Response is { RetryAfterSeconds: { } retry })
     {

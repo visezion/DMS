@@ -97,10 +97,14 @@ class LogonJobService
         $config = $this->service->configForService();
         $samba = (array) ($config['samba'] ?? []);
         $host = (string) parse_url($publicBaseUrl, PHP_URL_HOST);
-        $ca = $this->pki->issuingCa()?->certificate_pem;
-        if ($ca === null) {
+        $issuing = $this->pki->issuingCa()?->certificate_pem;
+        if ($issuing === null) {
             throw new DirectoryException('Set up the internal certificate authority first (Settings, Certificates and trust): the sign-in service uses a DMS certificate.');
         }
+        // The logon service trusts only these certificates (custom root trust), so the chain must end at a self-signed root:
+        // with the issuing CA alone every handshake fails and sign-in silently falls back to the native Windows check.
+        $root = $this->pki->rootPem();
+        $ca = trim($issuing)."\n".($root !== null && trim($root) !== trim($issuing) ? trim($root)."\n" : '');
 
         return [
             'bridges' => ['https://'.(str_contains($host, ':') ? '['.$host.']' : $host).':'.(int) $s['service_port']],
@@ -111,6 +115,7 @@ class LogonJobService
             'tile_help' => (string) $s['tile_help'],
             'netbios_domain' => (string) ($samba['netbios_domain'] ?? ''),
             'realm' => (string) ($samba['realm'] ?? ''),
+            'university_only' => (bool) ($s['university_only'] ?? false),
         ];
     }
 

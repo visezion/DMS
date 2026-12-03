@@ -210,6 +210,10 @@ public sealed class LogonConfig
     [JsonPropertyName("realm")]
     public string Realm { get; set; } = string.Empty;
 
+    /// <summary>When true the sign-in tile hides every other Windows sign-in option (Safe Mode, remote sessions and UAC are never filtered).</summary>
+    [JsonPropertyName("university_only")]
+    public bool UniversityOnly { get; set; }
+
     [JsonPropertyName("updated_at")]
     public DateTimeOffset UpdatedAt { get; set; }
 
@@ -307,6 +311,16 @@ public sealed class LogonConfig
         if (realm.Length > 0 && !Regex.IsMatch(realm, @"^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$"))
         {
             throw new LogonStepException("E_PAYLOAD", "'realm' is not a valid DNS name.");
+        }
+
+        if (payload.Raw.ValueKind == JsonValueKind.Object && payload.Raw.TryGetProperty("university_only", out JsonElement universityOnly) && universityOnly.ValueKind != JsonValueKind.Null)
+        {
+            if (universityOnly.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                throw new LogonStepException("E_PAYLOAD", "'university_only' must be true or false.");
+            }
+
+            config.UniversityOnly = universityOnly.GetBoolean();
         }
 
         config.NetbiosDomain = netbios;

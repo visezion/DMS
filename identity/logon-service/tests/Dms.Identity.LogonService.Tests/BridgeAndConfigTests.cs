@@ -188,6 +188,18 @@ public class BridgeAndConfigTests
         Assert.Empty(config.Bridges);
         Assert.Equal(4000, config.BridgeTimeoutMs);
         Assert.Equal(BridgeUnavailablePolicy.Native, config.OnBridgeUnavailable);
+        Assert.False(config.UniversityOnly);
+    }
+
+    [Theory]
+    [InlineData("{\"university_only\":true}", true)]
+    [InlineData("{\"university_only\":false}", false)]
+    [InlineData("{\"university_only\":\"yes\"}", false)]
+    public void Config_accepts_the_university_only_key(string json, bool expected)
+    {
+        var config = LogonServiceConfig.Parse(Encoding.UTF8.GetBytes(json));
+        Assert.Equal(expected, config.UniversityOnly);
+        Assert.Equal(4000, config.BridgeTimeoutMs);
     }
 
     [Fact]

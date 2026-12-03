@@ -502,14 +502,16 @@ class WindowsSignInTest extends TestCase
         [$ldap, $samba] = $this->connectors();
         app(LogonSettings::class)->set(['ldap_connector_id' => $ldap->id, 'samba_connector_id' => $samba->id, 'tile_label' => 'DMS login', 'tile_help' => 'Help me', 'on_bridge_unavailable' => 'deny', 'bridge_timeout_ms' => 2500, 'service_port' => 9443]);
         PkiCertificate::query()->create(['kind' => 'intermediate', 'serial' => 'bb', 'subject' => 'CN=CA', 'fingerprint_sha256' => 'f', 'status' => 'active', 'certificate_pem' => "-----BEGIN CERTIFICATE-----\nCA\n-----END CERTIFICATE-----"]);
+        PkiCertificate::query()->create(['kind' => 'root', 'serial' => 'aa', 'subject' => 'CN=Root', 'fingerprint_sha256' => 'r', 'status' => 'active', 'certificate_pem' => "-----BEGIN CERTIFICATE-----\nROOT\n-----END CERTIFICATE-----\n"]);
         $device = $this->device();
         $admin = $this->makeUser(['identity.logon.view', 'identity.logon.manage']);
 
         $this->actingAs($admin)->post(route('admin.identity.logon.service.deploy'), ['action' => 'configure', 'device_ids' => [$device->id], 'public_base_url' => 'https://dms.school.example'])->assertRedirect()->assertSessionHasNoErrors();
         $job = DmsJob::query()->where('job_type', 'identity_logon_configure')->where('target_id', $device->id)->firstOrFail();
         $this->assertSame([
-            'bridges' => ['https://dms.school.example:9443'], 'bridge_ca_pem' => "-----BEGIN CERTIFICATE-----\nCA\n-----END CERTIFICATE-----", 'bridge_timeout_ms' => 2500,
-            'on_bridge_unavailable' => 'deny', 'tile_label' => 'DMS login', 'tile_help' => 'Help me', 'netbios_domain' => 'DMSLAB', 'realm' => 'DMSLAB.EXAMPLE',
+            // the issuing CA and the root together: the logon service trusts only these, and a chain must end at the self-signed root
+            'bridges' => ['https://dms.school.example:9443'], 'bridge_ca_pem' => "-----BEGIN CERTIFICATE-----\nCA\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nROOT\n-----END CERTIFICATE-----\n", 'bridge_timeout_ms' => 2500,
+            'on_bridge_unavailable' => 'deny', 'tile_label' => 'DMS login', 'tile_help' => 'Help me', 'netbios_domain' => 'DMSLAB', 'realm' => 'DMSLAB.EXAMPLE', 'university_only' => false,
         ], $job->payload);
         $this->assertSame('queued', $job->status);
         $this->assertSame(1, JobRun::query()->where('job_id', $job->id)->where('device_id', $device->id)->count());
@@ -518,9 +520,23 @@ class WindowsSignInTest extends TestCase
         $this->assertStringNotContainsString(self::RESET_PASSWORD, json_encode($job->payload));
         $this->assertSame(1, AuditLog::query()->where('action', 'identity.logon.job.queued')->count());
 
+        // University sign-in only: off by default, saved from the settings form, then carried in the next configure payload as a bool
+        $this->assertFalse(app(LogonSettings::class)->get('university_only'));
+        $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['university_only' => '1']))->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertTrue(app(LogonSettings::class)->get('university_only'));
+        $this->get(route('admin.identity.logon.settings'))->assertOk()->assertSee('University sign-in only');
+        $this->post(route('admin.identity.logon.service.deploy'), ['action' => 'configure', 'device_ids' => [$device->id], 'public_base_url' => 'https://dms.school.example'])->assertRedirect()->assertSessionHasNoErrors();
+        $latest = DmsJob::query()->where('job_type', 'identity_logon_configure')->where('target_id', $device->id)->latest('created_at')->latest('id')->get()->first(fn ($j) => ($j->payload['university_only'] ?? false) === true);
+        $this->assertNotNull($latest);
+        $this->assertTrue($latest->payload['university_only']);
+        // an unchecked box (key absent) turns it off again; a non-boolean value is refused
+        $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput())->assertRedirect();
+        $this->assertFalse(app(LogonSettings::class)->get('university_only'));
+        $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['university_only' => 'banana']))->assertSessionHasErrors('university_only');
+
         // a server address the computers cannot reach is refused
         $this->post(route('admin.identity.logon.service.deploy'), ['action' => 'configure', 'device_ids' => [$device->id], 'public_base_url' => 'http://localhost'])->assertSessionHasErrors('directory');
-        $this->assertSame(1, DmsJob::query()->where('job_type', 'identity_logon_configure')->count());
+        $this->assertSame(2, DmsJob::query()->where('job_type', 'identity_logon_configure')->count());
     }
 
     public function test_install_payload_references_the_stored_package_with_a_signed_url_and_hash(): void

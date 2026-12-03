@@ -89,11 +89,12 @@ New job types (signed like every command):
 | Job type | Payload | Agent does |
 |---|---|---|
 | `identity_logon_install` | `{ version, package_url, sha256, signature? }` | Download package (existing ArtifactFetcher + hash/signature rules), stop service, install files to `%ProgramFiles%\DMS\Identity`, register service + credential provider (COM CLSID + `Credential Providers` key), start service, verify health; on failure roll back to the previous version. |
-| `identity_logon_configure` | `{ bridges:[url], bridge_ca_pem, bridge_timeout_ms, on_bridge_unavailable, tile_label, tile_help, netbios_domain, realm }` | Write `%ProgramData%\DMS\Identity\config.json` (ACL SYSTEM/Administrators), signal the service to reload. |
+| `identity_logon_configure` | `{ bridges:[url], bridge_ca_pem, bridge_timeout_ms, on_bridge_unavailable, tile_label, tile_help, netbios_domain, realm, university_only? }` | Write `%ProgramData%\DMS\Identity\config.json` (ACL SYSTEM/Administrators), signal the service to reload. `university_only` is an optional JSON bool (absent = false; any other type fails with `E_PAYLOAD`) and is written to `config.json` as the boolean key `university_only`. |
 | `identity_logon_uninstall` | `{ reason }` | Unregister provider, stop/remove service, remove files. |
 | `identity_logon_status` | `{}` | Report health now. |
 Health in inventory/heartbeat: `identity_logon: { installed, version, provider_registered, service_running, bridge_reachable, last_result, last_latency_ms, crash_unregistered }`.
-Safety: the standard Windows password provider is never filtered or hidden by default (v1 has no filter). If LogonUI crash-loops after an install (Windows Error Reporting / LogonUI crash events), the agent unregisters the provider at next start and reports `crash_unregistered=true`.
+`config.json` key `university_only` (bool, default false): when true the sign-in tile hides every other Windows sign-in option (password, PIN). Safe Mode, remote sessions and UAC prompts are never filtered, and a local account typed as `.\name` bypasses DMS on the tile. The logon service parses and ignores it (no behaviour change); the credential provider reads it. The agent reports it as `university_only` in the logon status. Dashboard: Windows sign-in settings, "University sign-in only"; computers only learn the change after Configure is sent again.
+Safety: the standard Windows password provider is never filtered or hidden by default (`university_only` is off until an administrator turns it on). If LogonUI crash-loops after an install (Windows Error Reporting / LogonUI crash events), the agent unregisters the provider at next start and reports `crash_unregistered=true`.
 
 ## 6. Dashboard (Laravel)
 

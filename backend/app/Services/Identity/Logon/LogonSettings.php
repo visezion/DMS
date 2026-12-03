@@ -30,6 +30,7 @@ class LogonSettings
         'service_port' => 9443,
         'tile_label' => 'Sign in with your school account',
         'tile_help' => '',
+        'university_only' => false,
         'event_retention_days' => 90,
     ];
 
@@ -127,7 +128,9 @@ class LogonSettings
             'tile_label' => ['required', 'string', 'max:60', 'regex:/^[^\x00-\x1f]*$/'],
             'tile_help' => ['nullable', 'string', 'max:300', 'regex:/^[^\x00-\x1f]*$/'],
             'event_retention_days' => ['required', 'integer', 'min:1', 'max:3650'],
+            'university_only' => ['nullable', 'boolean'],
         ])->validate();
+        $universityOnly = filter_var($data['university_only'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
         foreach ($map as $ad => $ldap) {
             if (preg_match($attr, (string) $ad) !== 1 || preg_match($attr, (string) $ldap) !== 1) {
@@ -156,6 +159,7 @@ class LogonSettings
             'service_port' => (int) $data['service_port'],
             'tile_label' => trim((string) $data['tile_label']),
             'tile_help' => trim((string) ($data['tile_help'] ?? '')),
+            'university_only' => $universityOnly,
             'event_retention_days' => (int) $data['event_retention_days'],
         ];
     }

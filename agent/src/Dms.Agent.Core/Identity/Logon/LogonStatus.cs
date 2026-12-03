@@ -101,8 +101,28 @@ public sealed class LogonStatusCollector(LogonPaths paths, LogonPlatform platfor
             ["last_latency_ms"] = service.LastLatencyMs,
             ["crash_unregistered"] = installState.CrashUnregistered,
             ["configured"] = File.Exists(paths.ConfigFile),
+            ["university_only"] = ReadUniversityOnly(),
             ["status_updated_at"] = service.UpdatedAt?.ToString("O"),
         };
+    }
+
+    /// <summary><c>university_only</c> of <c>config.json</c>; false when the file or the key is missing or unreadable.</summary>
+    private bool ReadUniversityOnly()
+    {
+        try
+        {
+            if (!File.Exists(paths.ConfigFile))
+            {
+                return false;
+            }
+
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(paths.ConfigFile));
+            return document.RootElement.TryGetProperty("university_only", out JsonElement value) && value.ValueKind == JsonValueKind.True;
+        }
+        catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return false;
+        }
     }
 
     /// <summary>The first bridge of <c>config.json</c> (the one the logon service tries first), or null.</summary>

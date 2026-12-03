@@ -410,6 +410,38 @@ public sealed class LogonLifecycleTests : IDisposable
     }
 
     [Theory]
+    [InlineData(null, false)]
+    [InlineData(false, false)]
+    [InlineData(true, true)]
+    public async Task Configure_writes_university_only_and_defaults_it_to_false(bool? value, bool expected)
+    {
+        var r = await Job(Runtime(), LogonJobTypes.Configure, ConfigPayload(p =>
+        {
+            if (value is not null)
+            {
+                p["university_only"] = value;
+            }
+        }));
+
+        Assert.Equal("success", r.Status);
+        Assert.Equal(expected, R(r)["university_only"]);
+        using JsonDocument config = JsonDocument.Parse(File.ReadAllText(_paths.ConfigFile));
+        Assert.Equal(expected, config.RootElement.GetProperty("university_only").GetBoolean());
+    }
+
+    [Theory]
+    [InlineData("yes")]
+    [InlineData(1)]
+    public async Task Configure_rejects_a_non_boolean_university_only(object value)
+    {
+        var r = await Job(Runtime(), LogonJobTypes.Configure, ConfigPayload(p => p["university_only"] = value));
+
+        Assert.Equal("failed", r.Status);
+        Assert.Equal("E_PAYLOAD", R(r)["error"]);
+        Assert.False(File.Exists(_paths.ConfigFile));
+    }
+
+    [Theory]
     [InlineData("http_bridge")]
     [InlineData("credentials_in_url")]
     [InlineData("no_bridges")]

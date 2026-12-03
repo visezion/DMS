@@ -34,6 +34,9 @@ public sealed record LogonServiceConfig
 
     public string Realm { get; init; } = "";
 
+    /// <summary>Read by the credential provider tile (it hides the other Windows sign-in options); the service itself behaves the same either way.</summary>
+    public bool UniversityOnly { get; init; }
+
     /// <summary>Optional override of the device id; normally read from the CN of the device certificate.</summary>
     public string DeviceId { get; init; } = "";
 
@@ -75,6 +78,7 @@ public sealed record LogonServiceConfig
             OnBridgeUnavailable = string.Equals(policy, "deny", StringComparison.OrdinalIgnoreCase) ? BridgeUnavailablePolicy.Deny : BridgeUnavailablePolicy.Native,
             NetbiosDomain = Str(root, "netbios_domain").Trim(),
             Realm = Str(root, "realm").Trim(),
+            UniversityOnly = root.TryGetProperty("university_only", out JsonElement universityOnly) && universityOnly.ValueKind == JsonValueKind.True,
             DeviceId = Str(root, "device_id").Trim(),
         };
     }
