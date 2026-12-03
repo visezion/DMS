@@ -83,6 +83,7 @@ public sealed class UpdaterEngine(IServiceControl services, Func<DateTimeOffset>
         int windowMinutes = Math.Clamp(plan.RollbackWindowMinutes, 3, 60);
         _sleep(StartDelay);
         Version? oldVersion = null;
+        bool swapStarted = false;
         try
         {
             services.Stop(svc, ServiceTimeout);
@@ -94,6 +95,7 @@ public sealed class UpdaterEngine(IServiceControl services, Func<DateTimeOffset>
 
             Directory.CreateDirectory(plan.BackupDirectory);
             CopyTree(plan.InstallDirectory, plan.BackupDirectory);
+            swapStarted = true;
             CopyTree(plan.SourceDirectory, plan.InstallDirectory);
             RefreshBaseline(plan, oldVersion);
             services.Start(svc, ServiceTimeout);
@@ -125,7 +127,9 @@ public sealed class UpdaterEngine(IServiceControl services, Func<DateTimeOffset>
             try
             {
                 services.Stop(svc, ServiceTimeout);
-                if (Directory.Exists(plan.BackupDirectory))
+                // Only a backup made by THIS run may be put back: when the run failed before the swap (the service would not stop, the old backup
+                // could not be replaced), the install folder is untouched and the folder at the backup path is the leftover of an earlier update.
+                if (swapStarted && Directory.Exists(plan.BackupDirectory))
                 {
                     CopyTree(plan.BackupDirectory, plan.InstallDirectory);
                     RestoreBaselineAfterRollback(plan, oldVersion);

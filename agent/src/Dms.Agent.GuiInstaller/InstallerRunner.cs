@@ -38,9 +38,10 @@ internal sealed class InstallerRunner
         File.WriteAllText(apiFile, _config.ApiBaseUrl, Encoding.UTF8);
         WriteTrustBundle(workDir);
 
-        string fileName = string.IsNullOrWhiteSpace(_config.FileName)
-            ? Path.GetFileName(new Uri(_config.DownloadUrl).AbsolutePath)
-            : _config.FileName;
+        // Only the last path segment: a file name with folders or ".." in the configuration must not place the package outside the work folder.
+        string fileName = Path.GetFileName(string.IsNullOrWhiteSpace(_config.FileName)
+            ? new Uri(_config.DownloadUrl).AbsolutePath
+            : _config.FileName.Replace('/', Path.DirectorySeparatorChar));
         if (string.IsNullOrWhiteSpace(fileName))
         {
             fileName = "dms-agent.zip";
@@ -208,7 +209,7 @@ internal sealed class InstallerRunner
         }
 
         await Task.Run(() => process.WaitForExit(), cancellationToken);
-        if (process.ExitCode != 0)
+        if (process.ExitCode is not (0 or 3010 or 1641)) // 3010 / 1641: installed, a restart is pending
         {
             throw new InvalidOperationException($"{fileName} failed with exit code {process.ExitCode}");
         }

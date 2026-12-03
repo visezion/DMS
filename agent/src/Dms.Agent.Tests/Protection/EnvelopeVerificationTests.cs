@@ -143,8 +143,9 @@ public sealed class EnvelopeVerificationTests : IDisposable
         Assert.Equal(1, _env.Engine.CountCalls("set_mode"));
         Assert.Equal(2, _api.Results.Count);
         Assert.Equal("success", _api.Results[0].Status);
-        Assert.Equal("failed", _api.Results[1].Status);
-        Assert.Equal(AgentErrors.Replay, PostedError(1));
+        // Not run again, but the server hears the true outcome of the first run instead of a bare E_REPLAY failure.
+        Assert.Equal("success", _api.Results[1].Status);
+        Assert.Null(PostedError(1));
     }
 
     [Fact]

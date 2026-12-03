@@ -78,6 +78,9 @@ internal sealed class JobProcessorOptions
     /// <summary>The DMS Identity Agent lifecycle (default: the real one). Tests pass one built on fakes.</summary>
     public Dms.Agent.Core.Identity.Logon.LogonRuntime? IdentityLogon { get; init; }
 
+    /// <summary>The time limit of a job by its type (default: <see cref="JobProcessor.DefaultJobTimeout"/>). Tests shorten it.</summary>
+    public Func<string, TimeSpan>? JobTimeout { get; init; }
+
     /// <summary>How old the protection state used for <c>protection_notice</c> may be before it is refreshed.</summary>
     public TimeSpan NoticeMaxAge { get; init; } = TimeSpan.FromSeconds(30);
 }
@@ -87,6 +90,8 @@ public sealed class JobProcessor
     private readonly IDeviceJobApi _api;
     private readonly CommandEnvelopeVerifier _verifier;
     private readonly CommandEnvelopeVerifier _resumeVerifier;
+    private readonly ReplayProtector _replay;
+    private readonly HashSet<string> _inFlight = new(StringComparer.Ordinal);
     private readonly Dictionary<string, IJobHandler> _handlers;
     private readonly ProtectionRuntime _runtime;
     private readonly MaintenanceOrchestrator _maintenance;
@@ -97,6 +102,7 @@ public sealed class JobProcessor
     private readonly SemaphoreSlim _softwareGate = new(1, 1);
     private readonly Func<bool> _signatureBypassActive;
     private readonly TimeSpan _noticeMaxAge;
+    private readonly Func<string, TimeSpan> _jobTimeout;
     private static readonly bool SignatureDebugEnabled =
         string.Equals(Environment.GetEnvironmentVariable("DMS_SIGNATURE_DEBUG"), "true", StringComparison.OrdinalIgnoreCase);
 
@@ -121,10 +127,12 @@ public sealed class JobProcessor
         _api = api;
         _runtime = options.Runtime;
         // The replay state of the live verifier survives a restart of the service (a captured, unexpired command cannot be replayed by restarting the agent).
-        _verifier = new CommandEnvelopeVerifier(new ReplayProtector(options.ReplayStatePath));
+        _replay = new ReplayProtector(options.ReplayStatePath);
+        _verifier = new CommandEnvelopeVerifier(_replay);
         _resumeVerifier = new CommandEnvelopeVerifier(new ReplayProtector());
         _signatureBypassActive = options.SignatureBypassActive ?? (() => CommandEnvelopeVerifier.SignatureBypassActive);
         _noticeMaxAge = options.NoticeMaxAge;
+        _jobTimeout = options.JobTimeout ?? DefaultJobTimeout;
 
         _maintenance = new MaintenanceOrchestrator(
             _runtime,
@@ -236,66 +244,155 @@ public sealed class JobProcessor
 
         foreach (var command in commands)
         {
+            bool accepted = false;
             try
             {
                 _verifier.Verify(command, verificationNowUtc, _api.CurrentDeviceId);
+                accepted = true;
+                lock (_inFlight)
+                {
+                    _inFlight.Add(command.Envelope.CommandId);
+                }
+
                 await _api.AckAsync(command.Envelope.CommandId, cancellationToken);
                 await ExecuteVerifiedAsync(command, cancellationToken);
             }
             catch (Exception ex)
             {
-                if (string.Equals(ex.Message, ErrorCodes.WrongDevice, StringComparison.Ordinal))
+                try
                 {
-                    // Signed for another device (a replayed or misrouted command): nothing is acknowledged or executed. The refusal is logged
-                    // here and reported for the run id; the server only accepts that report when the run really is this device's.
-                    string type = command.Envelope.Type.Length <= 64 ? command.Envelope.Type : command.Envelope.Type[..64];
-                    _runtime.Log.Warning($"Refused a command that was signed for another device (type {type}, run {command.Envelope.CommandId}).");
-                    await TryReportRefusalAsync(command, ex.Message, cancellationToken);
-                    continue;
+                    await ReportFailureAsync(command, ex, verificationNowUtc, cancellationToken);
                 }
-
-                if (string.Equals(ex.Message, ErrorCodes.Expired, StringComparison.Ordinal))
+                catch (Exception reportEx) when (!(reportEx is OperationCanceledException && cancellationToken.IsCancellationRequested))
                 {
-                    var result = new
+                    // The failure of one command (even the failure to report it) must not stop the commands queued behind it.
+                    _runtime.Log.Warning($"The failure of command {command.Envelope.CommandId} could not be reported ({reportEx.GetType().Name}); the remaining commands continue.");
+                }
+            }
+            finally
+            {
+                if (accepted)
+                {
+                    lock (_inFlight)
                     {
-                        error = ex.Message,
-                        now_utc = DateTimeOffset.UtcNow.ToString("O"),
-                        verification_now_utc = (verificationNowUtc?.ToUniversalTime() ?? DateTimeOffset.UtcNow).ToString("O"),
-                        issued_at_utc = command.Envelope.IssuedAt.ToUniversalTime().ToString("O"),
-                        expires_at_utc = command.Envelope.ExpiresAt.ToUniversalTime().ToString("O"),
-                    };
-                    await _api.ResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
-                    continue;
+                        _inFlight.Remove(command.Envelope.CommandId);
+                    }
                 }
-
-                if (SignatureDebugEnabled && string.Equals(ex.Message, ErrorCodes.PayloadHash, StringComparison.Ordinal))
-                {
-                    var diagnostics = _verifier.BuildPayloadHashDiagnostics(command);
-                    var result = new
-                    {
-                        error = ex.Message,
-                        payload_hash_debug = diagnostics,
-                    };
-                    await _api.ResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
-                    continue;
-                }
-
-                if (SignatureDebugEnabled && string.Equals(ex.Message, ErrorCodes.SigInvalid, StringComparison.Ordinal))
-                {
-                    var diagnostics = _verifier.BuildSignatureDiagnostics(command);
-                    var result = new
-                    {
-                        error = ex.Message,
-                        signature_debug = diagnostics,
-                    };
-                    await _api.ResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
-                    continue;
-                }
-
-                var failure = new { error = ex.Message };
-                await _api.ResultAsync(command.Envelope.CommandId, "failed", 1, failure, BuildResultMeta(command.Envelope, "failed", 1, failure, 0L), cancellationToken);
             }
         }
+    }
+
+    /// <summary>Posts a result and remembers its outcome, so a re-delivery of the command can be answered truthfully (see <see cref="AnswerRedeliveryAsync"/>).</summary>
+    private async Task PostResultAsync(
+        string jobRunId, string status, int? exitCode, object? resultPayload, Dictionary<string, object?>? resultMeta, CancellationToken cancellationToken)
+    {
+        // Recorded before the post: when the server cannot be reached, the job still ran, and its re-delivery must say so (not "interrupted").
+        _replay.Mark(jobRunId, new CommandOutcome(CommandOutcome.Completed, status, exitCode));
+        await _api.ResultAsync(jobRunId, status, exitCode, resultPayload, resultMeta, cancellationToken);
+    }
+
+    /// <summary>
+    /// A command the agent accepted before is delivered again (the server did not see the result). It is never run twice, but the answer is
+    /// truthful instead of a bare E_REPLAY: the stored result is posted again; a command whose handler posts later is left alone; a command that
+    /// was accepted but has no result (the agent restarted or lost contact mid-job) is failed with E_INTERRUPTED. Returns false when the id is unknown.
+    /// </summary>
+    private async Task<bool> AnswerRedeliveryAsync(SignedCommandDto command, CancellationToken cancellationToken)
+    {
+        string id = command.Envelope.CommandId;
+        CommandOutcome? outcome = _replay.Lookup(id);
+        if (outcome is null)
+        {
+            return false;
+        }
+
+        bool inFlight;
+        lock (_inFlight)
+        {
+            inFlight = _inFlight.Contains(id);
+        }
+
+        if (inFlight || outcome.State == CommandOutcome.Deferred)
+        {
+            return true; // still running here, or a background handler posts the result: nothing to add.
+        }
+
+        if (outcome.State == CommandOutcome.Completed)
+        {
+            var again = new Dictionary<string, object?>
+            {
+                ["redelivered"] = true,
+                ["message"] = "This command had already been run; only its outcome is sent again. It was not run a second time.",
+            };
+            await _api.ResultAsync(id, outcome.Status ?? "failed", outcome.ExitCode ?? 1, again, BuildResultMeta(command.Envelope, outcome.Status ?? "failed", outcome.ExitCode ?? 1, again, 0L), cancellationToken);
+            return true;
+        }
+
+        var interrupted = new Dictionary<string, object?>
+        {
+            ["error"] = ErrorCodes.Interrupted,
+            ["message"] = "The agent restarted or lost contact while this command was being accepted or run; it was not re-run.",
+        };
+        await PostResultAsync(id, "failed", 1, interrupted, BuildResultMeta(command.Envelope, "failed", 1, interrupted, 0L), cancellationToken);
+        return true;
+    }
+
+    private async Task ReportFailureAsync(SignedCommandDto command, Exception ex, DateTimeOffset? verificationNowUtc, CancellationToken cancellationToken)
+    {
+        if (string.Equals(ex.Message, ErrorCodes.Replay, StringComparison.Ordinal) && await AnswerRedeliveryAsync(command, cancellationToken))
+        {
+            return;
+        }
+
+        if (string.Equals(ex.Message, ErrorCodes.WrongDevice, StringComparison.Ordinal))
+        {
+            // Signed for another device (a replayed or misrouted command): nothing is acknowledged or executed. The refusal is logged
+            // here and reported for the run id; the server only accepts that report when the run really is this device's.
+            string type = command.Envelope.Type.Length <= 64 ? command.Envelope.Type : command.Envelope.Type[..64];
+            _runtime.Log.Warning($"Refused a command that was signed for another device (type {type}, run {command.Envelope.CommandId}).");
+            await TryReportRefusalAsync(command, ex.Message, cancellationToken);
+            return;
+        }
+
+        if (string.Equals(ex.Message, ErrorCodes.Expired, StringComparison.Ordinal))
+        {
+            var result = new
+            {
+                error = ex.Message,
+                now_utc = DateTimeOffset.UtcNow.ToString("O"),
+                verification_now_utc = (verificationNowUtc?.ToUniversalTime() ?? DateTimeOffset.UtcNow).ToString("O"),
+                issued_at_utc = command.Envelope.IssuedAt.ToUniversalTime().ToString("O"),
+                expires_at_utc = command.Envelope.ExpiresAt.ToUniversalTime().ToString("O"),
+            };
+            await PostResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
+            return;
+        }
+
+        if (SignatureDebugEnabled && string.Equals(ex.Message, ErrorCodes.PayloadHash, StringComparison.Ordinal))
+        {
+            var diagnostics = _verifier.BuildPayloadHashDiagnostics(command);
+            var result = new
+            {
+                error = ex.Message,
+                payload_hash_debug = diagnostics,
+            };
+            await PostResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
+            return;
+        }
+
+        if (SignatureDebugEnabled && string.Equals(ex.Message, ErrorCodes.SigInvalid, StringComparison.Ordinal))
+        {
+            var diagnostics = _verifier.BuildSignatureDiagnostics(command);
+            var result = new
+            {
+                error = ex.Message,
+                signature_debug = diagnostics,
+            };
+            await PostResultAsync(command.Envelope.CommandId, "failed", 1, result, BuildResultMeta(command.Envelope, "failed", 1, result, 0L), cancellationToken);
+            return;
+        }
+
+        var failure = new { error = ex.Message };
+        await PostResultAsync(command.Envelope.CommandId, "failed", 1, failure, BuildResultMeta(command.Envelope, "failed", 1, failure, 0L), cancellationToken);
     }
 
     private async Task TryReportRefusalAsync(SignedCommandDto command, string code, CancellationToken cancellationToken)
@@ -303,7 +400,7 @@ public sealed class JobProcessor
         try
         {
             var failure = new { error = code };
-            await _api.ResultAsync(command.Envelope.CommandId, "failed", 1, failure, BuildResultMeta(command.Envelope, "failed", 1, failure, 0L), cancellationToken);
+            await PostResultAsync(command.Envelope.CommandId, "failed", 1, failure, BuildResultMeta(command.Envelope, "failed", 1, failure, 0L), cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -322,7 +419,7 @@ public sealed class JobProcessor
         CommandEnvelopeDto envelope = command.Envelope;
         if (!_handlers.TryGetValue(envelope.Type, out var handler))
         {
-            await _api.ResultAsync(envelope.CommandId, "failed", 1, new { error = ErrorCodes.Unsupported }, BuildResultMeta(envelope, "failed", 1, new { error = ErrorCodes.Unsupported }, 0L), cancellationToken);
+            await PostResultAsync(envelope.CommandId, "failed", 1, new { error = ErrorCodes.Unsupported }, BuildResultMeta(envelope, "failed", 1, new { error = ErrorCodes.Unsupported }, 0L), cancellationToken);
             return;
         }
 
@@ -335,7 +432,7 @@ public sealed class JobProcessor
                 ["error_code"] = "unauthorized",
                 ["message"] = "Protection jobs are refused while DMS_SIGNATURE_BYPASS is enabled, because the command signature was not checked.",
             };
-            await _api.ResultAsync(envelope.CommandId, "failed", 1, refused, BuildResultMeta(envelope, "failed", 1, refused, 0L), cancellationToken);
+            await PostResultAsync(envelope.CommandId, "failed", 1, refused, BuildResultMeta(envelope, "failed", 1, refused, 0L), cancellationToken);
             return;
         }
 
@@ -351,7 +448,7 @@ public sealed class JobProcessor
                 ["error"] = ErrorCodes.Transient,
                 ["message"] = "A maintenance window is running tasks on this device; the job is retried later.",
             };
-            await _api.ResultAsync(envelope.CommandId, "failed", 1, busy, BuildResultMeta(envelope, "failed", 1, busy, 0L), cancellationToken);
+            await PostResultAsync(envelope.CommandId, "failed", 1, busy, BuildResultMeta(envelope, "failed", 1, busy, 0L), cancellationToken);
             return;
         }
 
@@ -359,9 +456,7 @@ public sealed class JobProcessor
         (string Status, int ExitCode, object? Result) result;
         try
         {
-            result = handler is ISignedCommandJobHandler signedHandler
-                ? await signedHandler.ExecuteSignedAsync(command, cancellationToken)
-                : await handler.ExecuteAsync(envelope, cancellationToken);
+            result = await RunHandlerWithTimeoutAsync(handler, command, _jobTimeout(envelope.Type), cancellationToken);
         }
         finally
         {
@@ -375,12 +470,72 @@ public sealed class JobProcessor
 
         if (string.Equals(result.Status, JobStatuses.Deferred, StringComparison.Ordinal))
         {
+            _replay.Mark(envelope.CommandId, new CommandOutcome(CommandOutcome.Deferred, null, null));
             return; // The handler posts its one result itself, later.
         }
 
         object? posted = await AddProtectionNoticeAsync(envelope, result.Result, cancellationToken);
-        await _api.ResultAsync(envelope.CommandId, result.Status, result.ExitCode, posted, BuildResultMeta(envelope, result.Status, result.ExitCode, result.Result, stopwatch.ElapsedMilliseconds), cancellationToken);
+        await PostResultAsync(envelope.CommandId, result.Status, result.ExitCode, posted, BuildResultMeta(envelope, result.Status, result.ExitCode, result.Result, stopwatch.ElapsedMilliseconds), cancellationToken);
     }
+
+    /// <summary>
+    /// Runs one handler with a time limit. Jobs run one after the other inside the check-in cycle, so a handler that never returns (a hung probe,
+    /// a child process that does not end, a blocking call that ignores the token) used to stop every later command and the check-in itself.
+    /// At the limit the token is cancelled, the handler is abandoned (it may still be winding down in the background) and the job fails with
+    /// <c>E_JOB_TIMEOUT</c>, so its result is posted and the next command runs.
+    /// </summary>
+    private async Task<(string Status, int ExitCode, object? Result)> RunHandlerWithTimeoutAsync(
+        IJobHandler handler, SignedCommandDto command, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using var jobCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        CancellationToken token = jobCancellation.Token;
+        // Task.Run: a handler that blocks its calling thread before its first await must not block the timer below.
+        // A child process that the handler started (sc.exe, an installer) is ended when the limit is hit; it is not ended when the service merely stops.
+        using var timeoutKill = new CancellationTokenSource();
+        Task<(string Status, int ExitCode, object? Result)> run = Task.Run(() =>
+        {
+            Dms.Agent.Core.Jobs.Handlers.ProcessRunner.KillOnCancel.Value = timeoutKill.Token;
+            return handler is ISignedCommandJobHandler signedHandler
+                ? signedHandler.ExecuteSignedAsync(command, token)
+                : handler.ExecuteAsync(command.Envelope, token);
+        });
+
+        using var timerCancellation = new CancellationTokenSource();
+        Task timer = Task.Delay(timeout, timerCancellation.Token);
+        Task finished = await Task.WhenAny(run, timer);
+        if (finished == run)
+        {
+            timerCancellation.Cancel();
+            return await run;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        jobCancellation.Cancel();
+        timeoutKill.Cancel();
+        _ = run.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        _runtime.Log.Warning($"Job {command.Envelope.CommandId} (type {command.Envelope.Type}) did not finish within {timeout.TotalSeconds:0} s and was abandoned.");
+        return ("failed", 1, new Dictionary<string, object?>
+        {
+            ["error"] = ErrorCodes.JobTimeout,
+            ["message"] = $"The job did not finish within {(int)timeout.TotalSeconds} seconds and was stopped so that other commands can run.",
+        });
+    }
+
+    /// <summary>How long a job of this type may run. Quick read-only jobs get a short limit, software and script jobs (installers, downloads) a long one.</summary>
+    internal static TimeSpan DefaultJobTimeout(string jobType)
+    {
+        if (ShortJobTypes.Contains(jobType))
+        {
+            return TimeSpan.FromMinutes(2);
+        }
+
+        return ProtectionJobTypes.MaintenanceTaskTypes.Contains(jobType) ? TimeSpan.FromHours(8) : TimeSpan.FromHours(2);
+    }
+
+    private static readonly HashSet<string> ShortJobTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        Dms.Agent.Core.Identity.Logon.LogonJobTypes.Status, "protection_status", "protection_diagnostics", "app_control_report", "patch_policy",
+    };
 
     /// <summary>
     /// Contract section 4, "Changes on a protected device": software jobs, <c>run_command</c> and <c>update_agent</c> keep their behaviour,
@@ -648,7 +803,7 @@ public sealed class JobProcessor
         {
             CommandEnvelopeDto envelope = job.GetSignedCommand().Envelope;
             long durationMs = (long)Math.Max(0, (job.UpdatedAt - job.StartedAt).TotalMilliseconds);
-            return owner._api.ResultAsync(job.CommandId, status, exitCode, result, BuildResultMeta(envelope, status, exitCode, result, durationMs), cancellationToken);
+            return owner.PostResultAsync(job.CommandId, status, exitCode, result, BuildResultMeta(envelope, status, exitCode, result, durationMs), cancellationToken);
         }
     }
 
@@ -660,7 +815,7 @@ public sealed class JobProcessor
             CommandEnvelopeDto envelope = state.GetSignedCommand().Envelope;
             DateTimeOffset end = state.FinishedAt ?? DateTimeOffset.UtcNow;
             long durationMs = (long)Math.Max(0, (end - (state.StartedAt ?? state.CreatedAt)).TotalMilliseconds);
-            return owner._api.ResultAsync(
+            return owner.PostResultAsync(
                 state.CommandId, status, exitCode, result, BuildResultMeta(envelope, status, exitCode, result, durationMs), cancellationToken);
         }
     }

@@ -16,6 +16,7 @@ public sealed class ReplayProtector
 
     private readonly object _gate = new();
     private readonly Dictionary<string, DateTimeOffset> _seen = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, CommandOutcome> _outcomes = new(StringComparer.Ordinal);
     private readonly string? _storePath;
     private readonly Func<DateTimeOffset> _clock;
     private readonly int _maxEntries;
@@ -63,8 +64,49 @@ public sealed class ReplayProtector
             }
 
             _seen[key] = _clock();
+            _outcomes[key] = new CommandOutcome(CommandOutcome.Accepted, null, null);
             _lastSequence = sequence;
             Prune();
+            Save();
+        }
+    }
+
+    /// <summary>What became of a command id that was accepted before (<c>null</c>: never accepted, or forgotten). Lets a re-delivered command be answered truthfully.</summary>
+    public CommandOutcome? Lookup(string commandId)
+    {
+        lock (_gate)
+        {
+            string prefix = commandId + ":";
+            foreach ((string key, CommandOutcome outcome) in _outcomes)
+            {
+                if (key.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    return outcome;
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>Records that the result of an accepted command was posted, or that a handler owns posting it later (deferred).</summary>
+    public void Mark(string commandId, CommandOutcome outcome)
+    {
+        lock (_gate)
+        {
+            string prefix = commandId + ":";
+            string? key = _outcomes.Keys.FirstOrDefault(k => k.StartsWith(prefix, StringComparison.Ordinal));
+            if (key is null)
+            {
+                return;
+            }
+
+            if (_outcomes[key].State == CommandOutcome.Completed && outcome.State == CommandOutcome.Completed)
+            {
+                return; // the first outcome stays: a later "failed" report of a failed post must not rewrite what the job really did
+            }
+
+            _outcomes[key] = outcome;
             Save();
         }
     }
@@ -75,6 +117,7 @@ public sealed class ReplayProtector
         foreach (string expired in _seen.Where(p => p.Value < cutoff).Select(p => p.Key).ToList())
         {
             _seen.Remove(expired);
+            _outcomes.Remove(expired);
         }
 
         if (_seen.Count > _maxEntries)
@@ -82,6 +125,7 @@ public sealed class ReplayProtector
             foreach (string oldest in _seen.OrderBy(p => p.Value).Take(_seen.Count - _maxEntries).Select(p => p.Key).ToList())
             {
                 _seen.Remove(oldest);
+                _outcomes.Remove(oldest);
             }
         }
     }
@@ -105,6 +149,7 @@ public sealed class ReplayProtector
             foreach (ReplayEntry entry in state.Entries)
             {
                 _seen[entry.Key] = entry.At;
+                _outcomes[entry.Key] = new CommandOutcome(entry.State ?? CommandOutcome.Accepted, entry.Status, entry.ExitCode);
             }
 
             Prune();
@@ -133,7 +178,7 @@ public sealed class ReplayProtector
             var state = new ReplayState
             {
                 LastSequence = _lastSequence,
-                Entries = _seen.OrderBy(p => p.Value).Select(p => new ReplayEntry { Key = p.Key, At = p.Value }).ToList(),
+                Entries = _seen.OrderBy(p => p.Value).Select(p => new ReplayEntry { Key = p.Key, At = p.Value, State = _outcomes.GetValueOrDefault(p.Key)?.State, Status = _outcomes.GetValueOrDefault(p.Key)?.Status, ExitCode = _outcomes.GetValueOrDefault(p.Key)?.ExitCode }).ToList(),
             };
             string temp = _storePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
             File.WriteAllText(temp, JsonSerializer.Serialize(state));
@@ -157,5 +202,19 @@ public sealed class ReplayProtector
         public string Key { get; set; } = string.Empty;
 
         public DateTimeOffset At { get; set; }
+
+        public string? State { get; set; }
+
+        public string? Status { get; set; }
+
+        public int? ExitCode { get; set; }
     }
+}
+
+/// <summary>The fate of an accepted command: <see cref="Accepted"/> (no result posted yet), <see cref="Completed"/> (result posted) or <see cref="Deferred"/> (a background handler posts it).</summary>
+public sealed record CommandOutcome(string State, string? Status, int? ExitCode)
+{
+    public const string Accepted = "accepted";
+    public const string Completed = "completed";
+    public const string Deferred = "deferred";
 }

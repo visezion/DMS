@@ -191,4 +191,10 @@ public static class ErrorCodes
     public const string Unsupported = "E_UNSUPPORTED";
     public const string ExecFailed = "E_EXEC_FAILED";
     public const string Transient = "E_TRANSIENT";
+
+    /// <summary>The handler did not finish within the time limit of its job type and was abandoned.</summary>
+    /// <summary>A command that was accepted earlier has no result and is delivered again: it is not re-run (at-most-once).</summary>
+    public const string Interrupted = "E_INTERRUPTED";
+
+    public const string JobTimeout = "E_JOB_TIMEOUT";
 }

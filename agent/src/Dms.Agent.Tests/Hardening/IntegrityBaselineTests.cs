@@ -267,7 +267,7 @@ public sealed class IntegrityBaselineTests : IDisposable
         return (plan, [Now]);
     }
 
-    private UpdaterEngine Engine(FakeServices services, DateTimeOffset[] clock) => new(services, () => clock[0], span => clock[0] += span)
+    private UpdaterEngine Engine(IServiceControl services, DateTimeOffset[] clock) => new(services, () => clock[0], span => clock[0] += span)
     {
         StartDelay = TimeSpan.Zero,
         ReadVersion = FakeVersion,
@@ -333,6 +333,36 @@ public sealed class IntegrityBaselineTests : IDisposable
         Assert.Equal("rolled_back", status);
         Assert.Contains("downgrade", File.ReadAllText(plan.ResultPath), StringComparison.OrdinalIgnoreCase);
         Assert.Equal("v1.7.1", File.ReadLines(Path.Combine(Install, "Dms.Agent.Core.dll")).First());
+    }
+
+    private sealed class StopFailsOnceServices : IServiceControl
+    {
+        private bool _failed;
+
+        public bool Exists(string name) => true;
+
+        public void Stop(string name, TimeSpan timeout)
+        {
+            if (!_failed)
+            {
+                _failed = true;
+                throw new InvalidOperationException("the service could not be stopped");
+            }
+        }
+
+        public void Start(string name, TimeSpan timeout) { }
+    }
+
+    [Fact]
+    public void AnUpdateThatFailsBeforeTheSwap_DoesNotRestoreTheBackupOfAnEarlierUpdateOverTheInstall()
+    {
+        var (plan, clock) = UpdaterSetup("1.7.1", "1.8.0");
+        WriteVersion(plan.BackupDirectory, "1.0.0"); // the leftover of an update from long ago
+
+        string status = Engine(new StopFailsOnceServices(), clock).Run(plan);
+
+        Assert.Equal("rolled_back", status);
+        Assert.Equal("v1.7.1", File.ReadLines(Path.Combine(Install, "Dms.Agent.Core.dll")).First()); // not downgraded to 1.0.0
     }
 
     // ---------------------------------------------------------------- key safety (the old agent stranded the device)
