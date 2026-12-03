@@ -66,7 +66,10 @@ final class VhdxProviderFacts
             $warnings[] = ['code' => $code, 'severity' => $severity, 'message' => $message];
         };
 
-        if (array_key_exists('native_boot', $details) && $details['native_boot'] === false || isset($reported['native_boot_not_active'])) {
+        // Only a PC with a layout can be "not running from it"; an engine on a PC without one (never converted, or after an undo) reports
+        // native_boot=false too and is simply not protected (lab, CIU after the E-lab-5 recovery).
+        $layoutKnown = $active || $hasBoot || ($entry['available'] ?? null) === true;
+        if (array_key_exists('native_boot', $details) && $details['native_boot'] === false && $layoutKnown || isset($reported['native_boot_not_active'])) {
             $add('native_boot_not_active', 'critical', 'Windows is not running from the DMS virtual disk, so nothing is protected in this session.');
         }
         if ($hasBoot && ($boot['next_child_ready'] ?? null) === false) {

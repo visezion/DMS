@@ -377,6 +377,10 @@ class VhdxProviderTest extends TestCase
         $notActive = VhdxProviderFacts::summarize('vhdx', [['id' => 'vhdx', 'details' => ['native_boot' => false]]], null, [['code' => 'native_boot_not_active', 'severity' => 'critical']], null);
         $this->assertSame(['native_boot_not_active'], array_column($notActive['warnings'], 'code'));
         $this->assertFalse(VhdxProviderFacts::summarize('uwf', [['id' => 'uwf', 'details' => []]], null)['present']);
+
+        // A PC without a layout (never converted, or after an undo) is not "configured but not running from it" (E-lab-5, CIU).
+        $noLayout = VhdxProviderFacts::summarize(null, [['id' => 'vhdx', 'available' => false, 'reason' => 'boot_environment_not_ready', 'details' => ['native_boot' => false, 'host_volume' => 'C:']]], null);
+        $this->assertNotContains('native_boot_not_active', array_column($noLayout['warnings'], 'code'));
     }
 
     // ---- pages -----------------------------------------------------------------------------------

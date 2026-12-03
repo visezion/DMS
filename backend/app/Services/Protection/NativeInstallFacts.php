@@ -54,6 +54,19 @@ final class NativeInstallFacts
         return $facts['active'] || $facts['has_boot'] || $facts['native_boot'] === true;
     }
 
+    /** The first engine whose convert empties MountedDevices and refuses to run inside a protected session (E-lab-5). */
+    public const MIN_INSTALL_ENGINE_VERSION = '0.6.3';
+
+    /** Compares the numeric part only: "0.6.3-preview" counts as 0.6.3. */
+    public static function engineCanInstall(?string $version): bool
+    {
+        if ($version === null || ! preg_match('/^\d+(\.\d+)*/', $version, $m)) {
+            return false;
+        }
+
+        return version_compare($m[0], self::MIN_INSTALL_ENGINE_VERSION, '>=');
+    }
+
     /**
      * Why `native_install` must not be created for the device right now, or null when it may be.
      *
@@ -64,6 +77,11 @@ final class NativeInstallFacts
     {
         if (self::layoutPresent($state)) {
             return ['native_layout_present', 'This PC already reports a DMS Native Protection layout. Uninstall it first if you want to install again.'];
+        }
+
+        if ($state?->engine_installed !== false && ! self::engineCanInstall($state?->engine_version)) {
+            return ['native_engine_outdated', 'This PC has engine '.($state?->engine_version ?? 'of an unknown version').'. Engines before '.self::MIN_INSTALL_ENGINE_VERSION
+                .' start the protected Windows with the wrong drive letter, so sign-in loops (lab finding E-lab-5). Update the engine first.'];
         }
 
         $preflight = self::preflight($device->id);

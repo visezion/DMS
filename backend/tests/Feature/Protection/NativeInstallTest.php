@@ -46,7 +46,7 @@ class NativeInstallTest extends TestCase
             'device_id' => $device->id,
             'tenant_id' => $device->tenant_id,
             'engine_installed' => true,
-            'engine_version' => '0.4.4',
+            'engine_version' => '0.6.3-preview',
             'effective_state' => 'unprotected',
             'display_status' => 'unprotected',
             'reported_at' => now(),
@@ -263,6 +263,24 @@ class NativeInstallTest extends TestCase
         $this->preflight($device, $this->passingChecks());
 
         $this->assertSame(1, $this->install($device)->createdCount());
+    }
+
+    public function test_install_is_refused_on_an_engine_older_than_the_drive_letter_fix(): void
+    {
+        // E-lab-5: engines before 0.6.3 booted the protected Windows as D: and the PC looped at sign-in.
+        foreach (['0.5.3', '0.6.2-preview', null] as $version) {
+            $device = $this->deviceWithEngine(['engine_version' => $version]);
+            $this->preflight($device, $this->passingChecks());
+
+            $result = $this->install($device, ['mode' => 'convert']);
+
+            $this->assertSame(0, $result->createdCount(), 'engine '.($version ?? 'unknown'));
+            $this->assertSame('native_engine_outdated', $result->skipped[0]['code']);
+        }
+
+        $this->assertTrue(NativeInstallFacts::engineCanInstall('0.6.3-preview'));
+        $this->assertTrue(NativeInstallFacts::engineCanInstall('0.7.0'));
+        $this->assertFalse(NativeInstallFacts::engineCanInstall('0.6.2'));
     }
 
     public function test_a_second_install_with_other_params_is_refused_while_one_is_open(): void

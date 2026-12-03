@@ -131,10 +131,10 @@
                 @if (! $native['can_install'] && $native['install_block'] && ! $native['active'])
                     <p class="mt-2 text-sm text-slate-600" data-native-install-block data-block-code="{{ $native['install_block']['code'] }}">{{ $native['install_block']['message'] }}</p>
                 @elseif ($native['can_install'])
-                    <p class="mt-2 text-xs text-slate-500">You review exactly what happens on the next page. An install always needs a second person to approve it.</p>
+                    <p class="mt-2 text-xs text-slate-500">You review exactly what happens on the next page. An install always needs an approval (by a second person when the protection settings require one).</p>
                 @endif
             @else
-                <p class="mt-2 text-sm text-slate-600">Installing needs the protection.manage permission, and a second person with it to approve.</p>
+                <p class="mt-2 text-sm text-slate-600">Installing needs the protection.manage permission and an approval.</p>
             @endif
         </div>
     @else
@@ -154,7 +154,7 @@
                     </form>
                 @endif
             </div>
-            <p class="mt-2 text-xs text-slate-500">Recovery boot starts the original Windows on the next boot only. Uninstall needs a reason and a second person's approval; the PC then restarts into the recovery system, which removes the protected disk and returns the PC to its original Windows.</p>
+            <p class="mt-2 text-xs text-slate-500">Recovery boot starts the original Windows on the next boot only. Uninstall needs a reason and an approval; the PC then restarts into the recovery system, which removes the protected disk and returns the PC to its original Windows.</p>
             @foreach (['boot_once' => 'Recovery boot', 'uninstall' => 'Uninstall'] as $key => $label)
                 @if ($native[$key])
                     <p class="mt-2 text-sm text-slate-700" data-native-last="{{ $key }}">{{ $label }}: <x-protection.badge :tone="$stateTone[$native[$key]['state']] ?? 'slate'">{{ $stateText[$native[$key]['state']] ?? $native[$key]['state'] }}</x-protection.badge>
