@@ -1,0 +1,10 @@
+Windows Registry Editor Version 5.00
+
+; ======================================================================================================
+; DMS Credential Provider - REMOVAL template (LAB PCs). Removes the registration only; files stay on disk.
+; Safe to import from Safe Mode, from an offline registry editor, or from a recovery command prompt (reg import).
+; ======================================================================================================
+
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{7D0A5F3E-3C1B-4B5F-9E2A-6D1C8B4A2F10}]
+
+[-HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{7D0A5F3E-3C1B-4B5F-9E2A-6D1C8B4A2F10}]

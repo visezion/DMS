@@ -1,0 +1,37 @@
+#pragma once
+#include <windows.h>
+#include <credentialprovider.h>
+
+#include "Credential.h"
+
+namespace dms {
+
+// ICredentialProvider: one tile, for CPUS_LOGON, CPUS_UNLOCK_WORKSTATION and CPUS_CHANGE_PASSWORD. It does not enumerate, wrap or filter
+// other providers and does not implement ICredentialProviderFilter.
+class DmsProvider final : public ICredentialProvider {
+public:
+    DmsProvider();
+
+    IFACEMETHODIMP_(ULONG) AddRef() override;
+    IFACEMETHODIMP_(ULONG) Release() override;
+    IFACEMETHODIMP QueryInterface(REFIID riid, void** ppv) override;
+
+    IFACEMETHODIMP SetUsageScenario(CREDENTIAL_PROVIDER_USAGE_SCENARIO cpus, DWORD dwFlags) override;
+    IFACEMETHODIMP SetSerialization(const CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* pcpcs) override;
+    IFACEMETHODIMP Advise(ICredentialProviderEvents* pcpe, UINT_PTR upAdviseContext) override;
+    IFACEMETHODIMP UnAdvise() override;
+    IFACEMETHODIMP GetFieldDescriptorCount(DWORD* pdwCount) override;
+    IFACEMETHODIMP GetFieldDescriptorAt(DWORD dwIndex, CREDENTIAL_PROVIDER_FIELD_DESCRIPTOR** ppcpfd) override;
+    IFACEMETHODIMP GetCredentialCount(DWORD* pdwCount, DWORD* pdwDefault, BOOL* pbAutoLogonWithDefault) override;
+    IFACEMETHODIMP GetCredentialAt(DWORD dwIndex, ICredentialProviderCredential** ppcpc) override;
+
+private:
+    ~DmsProvider();
+
+    LONG refs_ = 1;
+    Scenario scenario_ = Scenario::Logon;
+    DmsCredential* credential_ = nullptr;
+    ICredentialProviderEvents* events_ = nullptr;
+};
+
+}  // namespace dms
