@@ -50,6 +50,8 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 });
 
 builder.Services.AddSingleton(options);
+// The backend workers (ConfigPoller, EventShipper, HealthReporter) take the Backend section directly; without this the host failed to start.
+builder.Services.AddSingleton(options.Backend);
 builder.Services.AddSingleton<SettingsProvider>();
 builder.Services.AddSingleton<ISettingsProvider>(sp => sp.GetRequiredService<SettingsProvider>());
 builder.Services.AddSingleton<IDirectoryConnectionFactory, LdapDirectoryConnectionFactory>();
