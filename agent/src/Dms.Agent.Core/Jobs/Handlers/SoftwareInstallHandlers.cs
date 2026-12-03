@@ -43,13 +43,13 @@ public sealed class WingetInstallHandler : IJobHandler
         var result = await ProcessRunner.RunAsync("winget", args, cancellationToken);
 
         bool detected = !hasDetection || PolicyApplyHandler.EvaluateDetection(envelope.Payload);
-        string status = (result.ExitCode is 0 or 3010) && detected ? "success" : "failed";
+        string status = InstallerExitCodes.IsWingetSuccess(result.ExitCode) && detected ? "success" : "failed";
         if (status == "failed")
         {
             var rollback = await JobHandlerSupport.TryRunRollbackAsync(envelope.Payload, cancellationToken);
             return ("failed", result.ExitCode, new { result.StdOut, result.StdErr, skipped = false, detection_ok = detected, rollback_attempted = rollback.Attempted, rollback_exit_code = rollback.ExitCode, rollback_stdout = rollback.StdOut, rollback_stderr = rollback.StdErr });
         }
-        return (status, result.ExitCode, new { result.StdOut, result.StdErr, skipped = false, detection_ok = detected });
+        return (status, result.ExitCode, new { result.StdOut, result.StdErr, skipped = false, detection_ok = detected, reboot_required = InstallerExitCodes.RequiresRestart(result.ExitCode) });
     }
 }
 
@@ -67,8 +67,8 @@ public sealed class WingetUninstallHandler : IJobHandler
         string args = $"uninstall --id {packageId} --exact --silent --accept-source-agreements --disable-interactivity";
         var result = await ProcessRunner.RunAsync("winget", args, cancellationToken);
 
-        string status = result.ExitCode == 0 ? "success" : "failed";
-        return (status, result.ExitCode, new { result.StdOut, result.StdErr });
+        string status = InstallerExitCodes.IsWingetSuccess(result.ExitCode) ? "success" : "failed";
+        return (status, result.ExitCode, new { result.StdOut, result.StdErr, reboot_required = InstallerExitCodes.RequiresRestart(result.ExitCode) });
     }
 }
 
@@ -111,7 +111,7 @@ public sealed class MsiInstallHandler : IJobHandler
         string args = $"/i \"{path}\" {msiArgs} /L*v \"{logPath}\"";
         var result = await ProcessRunner.RunAsync("msiexec", args, cancellationToken);
         bool detected = !hasDetection || PolicyApplyHandler.EvaluateDetection(envelope.Payload);
-        string status = (result.ExitCode is 0 or 3010) && detected ? "success" : "failed";
+        string status = InstallerExitCodes.IsSuccess(result.ExitCode) && detected ? "success" : "failed";
         if (status == "failed")
         {
             var rollback = await JobHandlerSupport.TryRunRollbackAsync(envelope.Payload, cancellationToken);
@@ -124,7 +124,7 @@ public sealed class MsiInstallHandler : IJobHandler
             artifactRemoved = JobHandlerSupport.TryRemoveDownloadedArtifact(path);
         }
 
-        return (status, result.ExitCode, new { result.StdOut, result.StdErr, logPath, path, sha256, skipped = false, detection_ok = detected, downloaded_artifact_removed = artifactRemoved });
+        return (status, result.ExitCode, new { result.StdOut, result.StdErr, logPath, path, sha256, skipped = false, detection_ok = detected, downloaded_artifact_removed = artifactRemoved, reboot_required = InstallerExitCodes.RequiresRestart(result.ExitCode) });
     }
 }
 
@@ -148,7 +148,7 @@ public sealed class MsiUninstallHandler : IJobHandler
         string msiArgs = envelope.Payload.TryGetValue("msi_args", out var argsObj) ? argsObj?.ToString() ?? "/qn /norestart" : "/qn /norestart";
         string args = $"/x \"{productCode}\" {msiArgs}";
         var result = await ProcessRunner.RunAsync("msiexec", args, cancellationToken);
-        string status = result.ExitCode is 0 or 3010 ? "success" : "failed";
+        string status = InstallerExitCodes.IsSuccess(result.ExitCode) ? "success" : "failed";
         return (status, result.ExitCode, new { result.StdOut, result.StdErr, product_code = productCode });
     }
 }
@@ -211,7 +211,7 @@ public sealed class ExeInstallHandler : IJobHandler
 
         var result = await ProcessRunner.RunAsync(path, args, cancellationToken);
         bool detected = !hasDetection || PolicyApplyHandler.EvaluateDetection(envelope.Payload);
-        string status = (result.ExitCode is 0 or 3010) && detected ? "success" : "failed";
+        string status = InstallerExitCodes.IsSuccess(result.ExitCode) && detected ? "success" : "failed";
         if (status == "failed")
         {
             var rollback = await JobHandlerSupport.TryRunRollbackAsync(envelope.Payload, cancellationToken);
@@ -224,7 +224,7 @@ public sealed class ExeInstallHandler : IJobHandler
             artifactRemoved = JobHandlerSupport.TryRemoveDownloadedArtifact(path);
         }
 
-        return (status, result.ExitCode, new { result.StdOut, result.StdErr, path, sha256, skipped = false, detection_ok = detected, downloaded_artifact_removed = artifactRemoved });
+        return (status, result.ExitCode, new { result.StdOut, result.StdErr, path, sha256, skipped = false, detection_ok = detected, downloaded_artifact_removed = artifactRemoved, reboot_required = InstallerExitCodes.RequiresRestart(result.ExitCode) });
     }
 }
 
@@ -259,7 +259,7 @@ public sealed class ExeUninstallHandler : IJobHandler
         }
 
         var result = await ProcessRunner.RunAsync("cmd.exe", $"/c {command}", cancellationToken);
-        string status = result.ExitCode is 0 or 3010 ? "success" : "failed";
+        string status = InstallerExitCodes.IsSuccess(result.ExitCode) ? "success" : "failed";
         return (status, result.ExitCode, new { result.StdOut, result.StdErr, command });
     }
 }
@@ -360,7 +360,7 @@ public sealed class ArchiveInstallHandler : IJobHandler
                 postExitCode = post.ExitCode;
                 postStdOut = post.StdOut;
                 postStdErr = post.StdErr;
-                if (postExitCode != 0 && postExitCode != 3010)
+                if (!InstallerExitCodes.IsSuccess(postExitCode))
                 {
                     return ("failed", postExitCode, new
                     {
@@ -503,7 +503,7 @@ public sealed class ArchiveUninstallHandler : IJobHandler
             commandExitCode = commandResult.ExitCode;
             commandStdOut = commandResult.StdOut;
             commandStdErr = commandResult.StdErr;
-            if (commandExitCode != 0 && commandExitCode != 3010)
+            if (!InstallerExitCodes.IsSuccess(commandExitCode))
             {
                 return ("failed", commandExitCode, new
                 {
