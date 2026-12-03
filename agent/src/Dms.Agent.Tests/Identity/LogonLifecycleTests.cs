@@ -347,6 +347,28 @@ public sealed class LogonLifecycleTests : IDisposable
         Assert.Empty(_providers.Registered);
     }
 
+    [Fact]
+    public async Task Reinstalling_the_current_version_registers_a_missing_filter_from_the_files_on_disk()
+    {
+        const string filter = "{e2be36b5-6890-4c18-942e-6a6e58ba606f}";
+        Assert.Equal("success", (await Install("2.0.0", filterClsid: filter)).Status);
+        // As left by an agent without filter support: files and tile in place, no filter.
+        _providers.UnregisterFilter(filter);
+        LogonInstallState state = _lifecycle.State.Load();
+        state.FilterClsid = null;
+        _lifecycle.State.Save(state);
+        _calls.Log.Clear();
+
+        var r = await Install("2.0.0", filterClsid: filter);
+
+        Assert.Equal("success", r.Status);
+        Assert.Equal(true, R(r)["filter_registered"]);
+        Assert.Equal(["filter.register"], _calls.Log); // no download, no service restart, no file replaced
+        Assert.Equal(Path.Combine(_paths.VersionDirectory("2.0.0"), LogonPaths.ProviderDllName), _providers.Filters[filter]);
+        Assert.Equal(filter, _lifecycle.State.Load().FilterClsid);
+        Assert.False(R(await Install("2.0.0", filterClsid: filter)).ContainsKey("filter_registered"));
+    }
+
     [Theory]
     [InlineData("\"not-a-guid\"")]
     [InlineData("12")]

@@ -55,6 +55,11 @@ public sealed partial class LogonLifecycle
             if (previous.Version == version && !previous.CrashUnregistered && previous.Clsid is { } installedClsid
                 && _platform.Providers.IsRegistered(installedClsid) && _platform.Services.IsRunning())
             {
+                if (EnsureInstalledFilter(previous))
+                {
+                    return ("success", 0, new Dictionary<string, object?> { ["message"] = "This version was already installed; its sign-in filter is now registered.", ["version"] = version, ["already_current"] = true, ["filter_registered"] = true });
+                }
+
                 return ("success", 0, new Dictionary<string, object?> { ["message"] = "This version is already installed and healthy.", ["version"] = version, ["already_current"] = true });
             }
 
@@ -196,6 +201,34 @@ public sealed partial class LogonLifecycle
             ["filter_registered"] = manifest.FilterClsid is not null,
             ["service_running"] = true,
         });
+    }
+
+    /// <summary>
+    /// An agent without filter support could install a 0.2.0 package without registering its filter. For the version that is already installed,
+    /// registers the filter its manifest names (from the files on disk, no reinstall: LogonUI may hold the DLL). Returns true when it registered one.
+    /// </summary>
+    private bool EnsureInstalledFilter(LogonInstallState state)
+    {
+        string dir = _paths.VersionDirectory(state.Version!);
+        string? filterClsid;
+        try
+        {
+            filterClsid = IdentityManifest.Parse(File.ReadAllText(Path.Combine(dir, LogonPaths.ManifestName))).FilterClsid;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or LogonStepException)
+        {
+            return false;
+        }
+
+        if (filterClsid is null || (string.Equals(state.FilterClsid, filterClsid, StringComparison.OrdinalIgnoreCase) && _platform.Providers.IsFilterRegistered(filterClsid)))
+        {
+            return false;
+        }
+
+        _platform.Providers.RegisterFilter(filterClsid, Path.Combine(dir, LogonPaths.ProviderDllName));
+        state.FilterClsid = filterClsid;
+        _state.Save(state);
+        return true;
     }
 
     private async Task WaitHealthyAsync(CancellationToken cancellationToken)
