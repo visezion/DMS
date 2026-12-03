@@ -194,6 +194,16 @@ Details: [`docs/strategy/SECURITY_REMEDIATION.md`](docs/strategy/SECURITY_REMEDI
 
 ## Getting started
 
+### Install
+
+On a fresh Ubuntu 22.04/24.04 or Debian 12 server, one command installs Docker and everything else, then prints a one-time setup token:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash -s -- --url https://dms.example.org
+```
+
+Options (`--ref`, `--dir`, `--port`, `--with-identity`), ports to open and the Windows Server route: [`deploy/README.md`](deploy/README.md#install-on-a-new-server).
+
 ### Production-style install (Linux host with Docker)
 
 ```bash

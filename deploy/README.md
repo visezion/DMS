@@ -1,5 +1,36 @@
 # DMS Production Deployment Kit
 
+## Install on a new server
+
+### Ubuntu 22.04/24.04 and Debian 12 (one command)
+
+On a fresh server, as a sudo user (replace the URL with the address your users will type; add `--ref <branch|tag>` for anything other than `main`):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh \
+  | sudo bash -s -- --url https://dms.example.org
+```
+
+Options: `--ref <branch|tag>` (default `main`; use the same ref in the URL, e.g. `.../DMS/feature/dms-freeze-native-protection/deploy/scripts/install.sh` with `--ref feature/dms-freeze-native-protection`), `--dir /opt/dms`, `--port 80`, `--with-identity` (also start the Windows sign-in Authentication Service), `--auth-port 9443`, `--repo URL`.
+
+What it does (safe to run again; a re-run upgrades the existing install, with a database dump first and automatic rollback):
+
+1. checks the OS (Ubuntu/Debian, amd64 or arm64) and root;
+2. installs `ca-certificates curl git openssl tar gnupg`, and Docker Engine + the compose plugin from Docker's official apt repository if they are missing, and enables the docker service;
+3. clones or updates the repository at the ref into `<dir>/repo` (default `/opt/dms/repo`);
+4. runs `dmsctl install` (random database password and `APP_KEY`, build, start, migrate) or, on a re-run, `dmsctl upgrade`;
+5. prints the URL, the one-time setup token and the next steps. No account and no default password exist: the browser wizard at `/setup` creates the first administrator.
+
+Ports to open in the server firewall: **80** (HTTP, and the redirect to HTTPS), **443** (after `dmsctl enable-tls`), and **9443** only with `--with-identity` (the PCs reach the sign-in service there). Database and cache are never published.
+
+After install: open `http://<server>/setup`, enter the setup token, finish the wizard, then `sudo APP_BASE=/opt/dms /opt/dms/repo/deploy/scripts/dmsctl enable-tls`. Add Windows sign-in later with `dmsctl enable-identity` (details below).
+
+### Windows Server
+
+See [`deploy/windows/README.md`](windows/README.md).
+
+---
+
 This folder provides a practical production deployment flow for the Laravel backend in `backend/`.
 
 ## What You Get
@@ -8,7 +39,9 @@ This folder provides a practical production deployment flow for the Laravel back
 - `scripts/rollback.sh`: quick rollback to previous release.
 - `scripts/smoke-check.sh`: post-deploy checks.
 - `scripts/docker-deploy.sh`: Docker production deploy/update from GitHub.
-- `scripts/bootstrap-docker-from-github.sh`: first-time one-command bootstrap from GitHub.
+- `scripts/install.sh`: one-command installer for a new Ubuntu/Debian server (installs Docker, clones, runs `dmsctl`).
+- `scripts/dmsctl`: install, status, TLS, Windows sign-in, backup/restore, upgrade for the Docker stack.
+- `scripts/bootstrap-docker-from-github.sh`: DEPRECATED wrapper around `install.sh`.
 - `nginx/dms.conf`: Nginx site template.
 - `supervisor/dms-queue.conf`: queue worker process template.
 - `supervisor/dms-scheduler.conf`: scheduler worker process template.
@@ -121,7 +154,20 @@ Upgrading an existing MySQL-based Docker install: the production compose now use
 add `POSTGRES_*` values to `docker.env`, and re-import. Data is not migrated automatically. See
 `docs/strategy/STABILISATION.md`.
 
-## Docker Deploy (One Command, GitHub-Connected)
+### Windows sign-in service in Docker (`dmsctl enable-identity`)
+
+The DMS Authentication Service (`identity/auth-service`) is an optional compose service behind the profile `identity`:
+
+```bash
+dmsctl enable-identity [--port 9443]   # or: install.sh ... --with-identity
+```
+
+It builds `identity/auth-service/deploy/Dockerfile` (.NET 8, non-root), sets `COMPOSE_PROFILES=identity` and `AUTH_PORT` in `docker.env`, and publishes TCP 9443 (open it for your PC network). It reads the server certificate (`storage/app/pki/deploy/fullchain.pem`, `privkey.pem`) and the local token (`storage/app/identity/service.token`, created when you turn the service on under Windows sign-in in the dashboard) from read-only mounts.
+The backend only answers the service on a loopback connection that presents that token. The container therefore shares nginx's network namespace and reaches the backend at `127.0.0.1:8000`, a loopback-only listener inside nginx that serves nothing but `/api/v1/identity/`; nothing about the backend rules is relaxed, and that listener is not published.
+
+## Docker Deploy (One Command, GitHub-Connected) - DEPRECATED
+
+> **Deprecated.** Use `scripts/install.sh` (see "Install on a new server" above). `bootstrap-docker-from-github.sh` now only forwards to `install.sh`; the options below (Apache, .NET, SQLite, seeders) no longer apply. `docker-deploy.sh` now defaults to `RUN_SEEDERS=0` and refuses to seed the default administrator password `admin123`; the setup wizard creates the first administrator.
 
 Prerequisites on server:
 
@@ -175,7 +221,7 @@ Optional flags:
 - `AGENT_BACKEND_PORT` (optional health check port, default `8000`)
 - `AGENT_DIR` (optional host path for DMS agent source repository; default `${APP_BASE}/repo/agent`)
 - `FREEZE_DIR` (optional host path for the DMS Freeze engine sources, which the agent project references; default `${APP_BASE}/repo/freeze`, mounted read-only at `/var/www/freeze`)
-- `RUN_SEEDERS=1|0` (default `1`, runs `php artisan db:seed --force`)
+- `RUN_SEEDERS=1|0` (default `0`, runs `php artisan db:seed --force`; refused while the seeder password is a known default)
 
 Seeder admin defaults:
 
@@ -183,7 +229,7 @@ Seeder admin defaults:
   - `DMS_SEED_TENANT_NAME="Default Tenant"`
   - `DMS_SEED_TENANT_SLUG=default`
   - `DMS_SEED_ADMIN_EMAIL=admin@example.com`
-  - `DMS_SEED_ADMIN_PASSWORD=admin123`
+  - `DMS_SEED_ADMIN_PASSWORD=<your own strong one-off value>` (`admin123` is refused)
 - Set these in `${APP_BASE}/shared/.env` before first deploy.
 - Seeder creates the tenant plus a platform-scoped `super-admin` role and admin user if they do not exist.
 - Reruns do not force-reset existing admin passwords.

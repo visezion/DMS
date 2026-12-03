@@ -2,11 +2,12 @@
 # dmsctl: install, operate, back up and upgrade a DMS Docker deployment on a Linux host.
 #   dmsctl install [--url https://dms.example.org] [--port 80] [--dir /opt/dms]
 #   dmsctl status | setup-token | enable-tls | reload-proxy
+#   dmsctl enable-identity [--port 9443]   start the Windows sign-in Authentication Service (compose profile "identity")
 #   dmsctl backup [--out DIR]        encrypted archive: database + storage/app/{keys,pki} + .env
 #   dmsctl restore FILE --verify     decrypt and check an archive WITHOUT touching the running system
 #                                    (FILE may also be an in-app backup, dms-backup-*.dmsb; needs DMS_BACKUP_KEY_FILE, see docs/strategy/BACKUP_AND_DR.md)
 #   dmsctl restore FILE --yes        restore into this deployment (stops the app, replaces DB and keys)
-#   dmsctl upgrade [--branch main]   pre-upgrade dump, pull, build, migrate, health check, rollback on failure
+#   dmsctl upgrade [--branch main] [--no-pull]   pre-upgrade dump, pull, build, migrate, health check, rollback on failure
 # Documentation: docs/strategy/SETUP_AND_PKI.md and deploy/README.md. Needs: docker (with compose plugin), openssl, tar, curl.
 set -Eeuo pipefail
 
@@ -31,6 +32,7 @@ fi
 DOCKER_DIR="$REPO_DIR/deploy/docker"
 COMPOSE_BASE="$DOCKER_DIR/docker-compose.prod.yml"
 COMPOSE_TLS="$DOCKER_DIR/docker-compose.tls.yml"
+COMPOSE_IDENTITY="$DOCKER_DIR/docker-compose.identity.yml"
 DOCKER_ENV="${DOCKER_ENV_FILE:-$SHARED_DIR/docker.env}"
 LARAVEL_ENV="$SHARED_DIR/.env"
 
@@ -46,12 +48,18 @@ need() { command -v "$1" >/dev/null 2>&1 || fail "'$1' is required but not insta
 
 tls_files_present() { [[ -f "$SHARED_DIR/storage/app/pki/deploy/fullchain.pem" && -f "$SHARED_DIR/storage/app/pki/deploy/privkey.pem" ]]; }
 
+identity_enabled() { [[ ",$(env_get "$DOCKER_ENV" COMPOSE_PROFILES)," == *",identity,"* ]]; }
+
 compose() {
-  local files=(-f "$COMPOSE_BASE")
+  local files=(-f "$COMPOSE_BASE") profile=()
   if tls_files_present; then
     files+=(-f "$COMPOSE_TLS")
   fi
-  "$DOCKER_BIN" compose --env-file "$DOCKER_ENV" "${files[@]}" "$@"
+  if identity_enabled; then
+    files+=(-f "$COMPOSE_IDENTITY")
+    profile=(--profile identity)
+  fi
+  "$DOCKER_BIN" compose --env-file "$DOCKER_ENV" "${files[@]}" ${profile[@]+"${profile[@]}"} "$@"
 }
 
 artisan() { compose exec -T app php artisan "$@"; }
@@ -80,9 +88,9 @@ env_set() { # env_set FILE KEY VALUE   (value written verbatim, no sed metachara
 random_secret() { openssl rand -hex 24; }
 
 prepare_dirs() {
-  mkdir -p "$SHARED_DIR/storage/app/keys" "$SHARED_DIR/storage/app/pki/deploy" "$SHARED_DIR/storage/framework/cache" \
+  mkdir -p "$SHARED_DIR/storage/app/keys" "$SHARED_DIR/storage/app/pki/deploy" "$SHARED_DIR/storage/app/identity" "$SHARED_DIR/storage/framework/cache" \
            "$SHARED_DIR/storage/framework/sessions" "$SHARED_DIR/storage/framework/views" "$SHARED_DIR/storage/logs" "$BACKUP_DIR"
-  chmod 700 "$SHARED_DIR/storage/app/keys" "$SHARED_DIR/storage/app/pki" "$BACKUP_DIR"
+  chmod 700 "$SHARED_DIR/storage/app/keys" "$SHARED_DIR/storage/app/pki" "$SHARED_DIR/storage/app/identity" "$BACKUP_DIR"
   if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
     chown -R 82:82 "$SHARED_DIR/storage" || true
   fi
@@ -200,6 +208,36 @@ cmd_enable_tls() {
   tls_files_present || fail "No server certificate yet. Create one in the wizard, Settings > Certificates & trust, or: dmsctl exec php artisan dms:pki init --host=dms.example.org"
   log "Restarting nginx with TLS (ports 80 -> 443)"
   compose up -d nginx
+}
+
+cmd_enable_identity() {
+  local port="" auth_port=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --port) port="${2:?--port needs a value}"; shift 2 ;;
+      *) fail "Unknown option for enable-identity: $1" ;;
+    esac
+  done
+  need "$DOCKER_BIN"
+  [[ -f "$DOCKER_ENV" ]] || fail "No $DOCKER_ENV: run dmsctl install first."
+  [[ -z "$port" || "$port" =~ ^[0-9]+$ ]] || fail "--port must be a number."
+  [[ -z "$port" ]] || env_set "$DOCKER_ENV" AUTH_PORT "$port"
+  [[ -n "$(env_get "$DOCKER_ENV" AUTH_PORT)" ]] || env_set "$DOCKER_ENV" AUTH_PORT 9443
+  local current
+  current="$(env_get "$DOCKER_ENV" COMPOSE_PROFILES)"
+  if [[ ",$current," != *",identity,"* ]]; then
+    env_set "$DOCKER_ENV" COMPOSE_PROFILES "${current:+$current,}identity"
+  fi
+  prepare_dirs
+  auth_port="$(env_get "$DOCKER_ENV" AUTH_PORT)"
+
+  log "Building and starting the Authentication Service (first build downloads the .NET images)"
+  compose up -d --build nginx auth-service
+  log "Authentication Service started on TCP port $auth_port."
+  if ! tls_files_present; then
+    warn "No server certificate yet: the service waits (and restarts) until $SHARED_DIR/storage/app/pki/deploy/fullchain.pem and privkey.pem exist. Create one in the wizard or: dmsctl exec php artisan dms:pki init --host=dms.example.org, then: dmsctl enable-tls"
+  fi
+  printf '\nNext steps:\n  1. Open TCP %s in the server firewall for your PC network (for example: sudo ufw allow %s/tcp).\n  2. In the dashboard: Identity > Windows sign-in, turn the service on. That creates the local token the service reads from storage/app/identity/service.token, and the service starts answering within a minute.\n  3. Check: dmsctl status\n' "$auth_port" "$auth_port"
 }
 
 cmd_reload_proxy() {
@@ -366,9 +404,11 @@ cmd_restore() {
 # ----------------------------------------------------------------------------------------------- upgrade
 
 cmd_upgrade() {
+  local no_pull=0
   while [[ $# -gt 0 ]]; do
     case "$1" in
       --branch) BRANCH="${2:?--branch needs a value}"; shift 2 ;;
+      --no-pull) no_pull=1; shift ;;
       *) fail "Unknown option for upgrade: $1" ;;
     esac
   done
@@ -390,7 +430,9 @@ cmd_upgrade() {
     "$DOCKER_BIN" image inspect "${project}-${img}:latest" >/dev/null 2>&1 && "$DOCKER_BIN" tag "${project}-${img}:latest" "${project}-${img}:rollback" || true
   done
 
-  if [[ -d "$REPO_DIR/.git" ]]; then
+  if [[ "$no_pull" -eq 1 ]]; then
+    log "Code: building the checkout as it is (--no-pull; the caller, install.sh, already updated it)."
+  elif [[ -d "$REPO_DIR/.git" ]]; then
     local before after
     before="$(git -C "$REPO_DIR" rev-parse HEAD)"
     local ref="@{upstream}"
@@ -433,7 +475,7 @@ cmd_upgrade() {
 
 cmd_exec() { need "$DOCKER_BIN"; compose exec app "$@"; }
 
-usage() { sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 main() {
   local cmd="${1:-help}"
@@ -443,6 +485,7 @@ main() {
     status) cmd_status ;;
     setup-token) cmd_setup_token ;;
     enable-tls) cmd_enable_tls ;;
+    enable-identity) cmd_enable_identity "$@" ;;
     reload-proxy) cmd_reload_proxy ;;
     backup) cmd_backup "$@" ;;
     restore) cmd_restore "$@" ;;

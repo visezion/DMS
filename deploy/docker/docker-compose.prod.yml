@@ -100,6 +100,49 @@ services:
     networks:
       - dms
 
+  # DMS Authentication Service (Windows sign-in bridge), optional: only started with the compose profile "identity"
+  # (dmsctl enable-identity). It joins nginx's network namespace, so the backend is reached at 127.0.0.1:8000 (a loopback-only
+  # listener in nginx/default.conf and nginx/tls.conf that serves nothing but /api/v1/identity/). That keeps the backend's
+  # rules intact: loopback peer AND the local service token (storage/app/identity/service.token). The PC-facing port is
+  # published on nginx by docker-compose.identity.yml (a container sharing a namespace cannot publish its own ports).
+  auth-service:
+    profiles: ["identity"]
+    build:
+      context: ../../identity/auth-service
+      dockerfile: deploy/Dockerfile
+    image: ${COMPOSE_PROJECT_NAME:-dms}-auth-service:latest
+    restart: unless-stopped
+    network_mode: "service:nginx"
+    user: "82:82"
+    read_only: true
+    # .NET writes its diagnostics pipes and temp files under /tmp; the root file system stays read-only.
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      nginx:
+        condition: service_started
+    environment:
+      DOTNET_EnableDiagnostics: "0"
+      AuthService__Server__Listen: https://0.0.0.0:9443
+      AuthService__Server__TlsCertificatePath: /etc/dms/tls/fullchain.pem
+      AuthService__Server__TlsKeyPath: /etc/dms/tls/privkey.pem
+      AuthService__Backend__BaseUrl: http://127.0.0.1:8000
+      AuthService__Backend__TokenFile: /etc/dms/identity/service.token
+    volumes:
+      - ${APP_SHARED_DIR}/storage/app/pki/deploy:/etc/dms/tls:ro
+      - ${APP_SHARED_DIR}/storage/app/identity:/etc/dms/identity:ro
+    healthcheck:
+      # /dev/tcp needs bash (sh is dash in this image); proves the HTTPS listener is up (it only starts once the certificate exists).
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9443"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
   # PostgreSQL: matches backend/.env.example and backend/docker-compose.yml (see STABILISATION.md).
   postgres:
     image: postgres:16-alpine

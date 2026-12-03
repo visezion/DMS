@@ -21,9 +21,11 @@ dms.example.org {
 		# Without mutual TLS: overwrite the headers so a client cannot forge them.
 		header_up X-SSL-Client-Verify "NONE"
 		header_up X-SSL-Client-Serial ""
+		header_up X-SSL-Client-Fingerprint ""
 		# With client_auth mode require_and_verify (every request has a verified certificate) use instead:
 		#header_up X-SSL-Client-Verify "SUCCESS"
 		#header_up X-SSL-Client-Serial "{http.request.tls.client.serial}"
+		# (keep header_up X-SSL-Client-Fingerprint "" in both modes; the serial is the key the application uses)
 		# For "optional" mutual TLS prefer the nginx setup in nginx/tls.conf: it reports NONE/SUCCESS per request.
 		# This example is untested here; check placeholder names against your Caddy version.
 	}

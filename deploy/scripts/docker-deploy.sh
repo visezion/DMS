@@ -16,7 +16,7 @@ AGENT_BACKEND_WORKDIR="${AGENT_BACKEND_WORKDIR:-}"
 AGENT_BACKEND_START_COMMAND="${AGENT_BACKEND_START_COMMAND:-}"
 AGENT_BACKEND_HOST="${AGENT_BACKEND_HOST:-}"
 AGENT_BACKEND_PORT="${AGENT_BACKEND_PORT:-}"
-RUN_SEEDERS="${RUN_SEEDERS:-1}"
+RUN_SEEDERS="${RUN_SEEDERS:-0}"
 DOTNET_CHANNEL="${DOTNET_CHANNEL:-}"
 DOCKER_CMD=()
 
@@ -367,6 +367,12 @@ fi
 log "Running migrations, seeders and cache warmup"
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan migrate --force
 if [[ "$RUN_SEEDERS" == "1" ]]; then
+  # Seeders are OFF by default (the setup wizard creates the first administrator: dmsctl install). Never seed a known password.
+  seed_password="${DMS_SEED_ADMIN_PASSWORD:-$(read_env_kv "$SHARED_LARAVEL_ENV" "DMS_SEED_ADMIN_PASSWORD")}"
+  case "$(printf '%s' "$seed_password" | tr '[:upper:]' '[:lower:]')" in
+    admin123|admin|password|changeme|change_me|12345678)
+      fail "Refusing to seed an administrator with the default password. Unset DMS_SEED_ADMIN_PASSWORD or set a strong one-off value in $SHARED_LARAVEL_ENV (or leave RUN_SEEDERS=0 and use the setup wizard)." ;;
+  esac
   compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan db:seed --force
 fi
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan storage:link || true
