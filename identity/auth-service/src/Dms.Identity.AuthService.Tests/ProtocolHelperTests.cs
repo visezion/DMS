@@ -135,7 +135,7 @@ public sealed class ProtocolHelperTests
         var world = new FakeLdapWorld();
         world.OpenLdap.Passwords["cn=svc"] = "pw";
         world.OpenLdap.Add("cn=a,dc=x", ("cn", "a"));
-        var endpoint = new DirectoryEndpoint(new[] { FakeLdapWorld.LdapHost }, 636, true, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
+        var endpoint = new DirectoryEndpoint(new[] { FakeLdapWorld.LdapHost }, 636, DirectoryEncryption.Ldaps, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
         using var pool = new ServiceConnectionPool(world, endpoint, "cn=svc", "pw", 2, new ListLogger<ProtocolHelperTests>(new()));
 
         for (int i = 0; i < 3; i++)

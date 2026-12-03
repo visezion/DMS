@@ -96,6 +96,12 @@ public sealed class SambaDirectory : ISambaDirectory, IDisposable
     public async Task SetPasswordAsync(SambaUser user, string password, string marker, bool enableAccount, CancellationToken ct)
     {
         var s = _settings.Current;
+        if (!DirectoryEncryptionMode.IsEncrypted(s.Samba.EncryptionMode))
+        {
+            // unicodePwd must never travel in clear text; refuse before the password is even encoded.
+            throw new DirectoryException(DirectoryErrorKind.Other, "Refusing to write a password over an unencrypted connection (Samba:Encryption must be ldaps or starttls).");
+        }
+
         byte[] unicodePwd = LdapEncoding.EncodeUnicodePwd(password);
         try
         {
@@ -168,7 +174,7 @@ public sealed class SambaDirectory : ISambaDirectory, IDisposable
     }
 
     internal static DirectoryEndpoint WriteEndpoint(SambaOptions o) => new(
-        new[] { o.WriteDc }, o.Port, true, o.CaPem,
+        new[] { o.WriteDc }, o.EffectivePort, o.EncryptionMode, o.CaPem,
         TimeSpan.FromMilliseconds(o.ConnectTimeoutMs), TimeSpan.FromMilliseconds(o.OperationTimeoutMs));
 
     public void Dispose() => _pools.Dispose();

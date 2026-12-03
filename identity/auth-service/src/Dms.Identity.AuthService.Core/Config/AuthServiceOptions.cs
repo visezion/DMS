@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using Dms.Identity.AuthService.Directory;
+
 namespace Dms.Identity.AuthService.Config;
 
 /// <summary>
@@ -75,10 +78,23 @@ public sealed class AttributeMapOptions
 public sealed class OpenLdapOptions
 {
     public List<string> Hosts { get; set; } = new();
-    public int Port { get; set; } = 636;
 
-    /// <summary>Always true in production. Plain LDAP is refused unless <see cref="AllowInsecure"/> is set (lab only).</summary>
-    public bool UseLdaps { get; set; } = true;
+    /// <summary>Explicit port. Empty means the default of the encryption mode (636 for ldaps, 389 for starttls and none).</summary>
+    public int? Port { get; set; }
+
+    /// <summary><c>ldaps</c> (default), <c>starttls</c> or <c>none</c>. Plain LDAP (<c>none</c>) is refused unless <see cref="AllowInsecure"/> is set (lab only).</summary>
+    public string Encryption { get; set; } = DirectoryEncryptionMode.Default;
+
+    /// <summary>Old switch, kept readable for existing configuration: true maps to <c>ldaps</c>, false to <c>none</c>. Prefer <see cref="Encryption"/>.</summary>
+    [JsonIgnore]
+    public bool UseLdaps
+    {
+        get => EncryptionMode == DirectoryEncryption.Ldaps;
+        set => Encryption = value ? "ldaps" : "none";
+    }
+
+    [JsonIgnore] public DirectoryEncryption EncryptionMode => DirectoryEncryptionMode.Parse(Encryption);
+    [JsonIgnore] public int EffectivePort => DirectoryEncryptionMode.PortFor(EncryptionMode, Port);
     public bool AllowInsecure { get; set; }
 
     public string BaseDn { get; set; } = "";
@@ -113,7 +129,15 @@ public sealed class SambaOptions
 
     /// <summary>The single DC that receives every AD lookup, write and bind test, so a read right after a write never hits replication lag.</summary>
     public string WriteDc { get; set; } = "";
-    public int Port { get; set; } = 636;
+
+    /// <summary>Explicit port. Empty means the default of the encryption mode (636 for ldaps, 389 for starttls).</summary>
+    public int? Port { get; set; }
+
+    /// <summary><c>ldaps</c> (default) or <c>starttls</c>. Passwords are written with <c>unicodePwd</c>, so <c>none</c> is never accepted.</summary>
+    public string Encryption { get; set; } = DirectoryEncryptionMode.Default;
+
+    [JsonIgnore] public DirectoryEncryption EncryptionMode => DirectoryEncryptionMode.Parse(Encryption);
+    [JsonIgnore] public int EffectivePort => DirectoryEncryptionMode.PortFor(EncryptionMode, Port);
 
     /// <summary>Kerberos realm, for example <c>DMSLAB.EXAMPLE</c>, and NetBIOS domain, for example <c>DMSLAB</c>.</summary>
     public string Realm { get; set; } = "";

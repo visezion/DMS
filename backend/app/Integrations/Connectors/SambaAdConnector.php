@@ -38,7 +38,8 @@ final class SambaAdConnector implements Connector
                 'additionalProperties' => false,
                 'properties' => [
                     'hosts' => $s('Domain controllers', 1, ['x-placeholder' => 'dc1.example.org, dc2.example.org', 'x-help' => 'One or more domain controller names, separated by commas. The first one is probed by the health check.']),
-                    'port' => ['type' => 'integer', 'title' => 'LDAPS port', 'default' => 636, 'minimum' => 1, 'maximum' => 65535, 'x-order' => 2, 'x-help' => 'Passwords are only ever set over LDAPS.'],
+                    'port' => ['type' => 'integer', 'title' => 'Port', 'minimum' => 1, 'maximum' => 65535, 'x-order' => 2, 'x-help' => 'Leave empty for the default: 636 for LDAPS, 389 for StartTLS.'],
+                    'encryption' => $s('Connection security', 1.5, ['enum' => ['ldaps', 'starttls'], 'default' => 'ldaps', 'x-help' => 'LDAPS (port 636) or StartTLS (port 389). Choose StartTLS if something on the network, such as antivirus software, interferes with port 636. Passwords are only ever set over an encrypted connection, so there is no unencrypted option.']),
                     'ca_file' => $s('CA certificate file on the DMS server (optional)', 3, ['x-help' => 'PEM file of the CA that signed the domain controller certificates, if the server does not already trust it.']),
                     'tls_skip_verify' => ['type' => 'boolean', 'title' => 'Lab override: do not verify the server certificate', 'default' => false, 'x-order' => 4, 'x-help' => 'Leave this off. The server certificate is always checked unless you tick this.'],
                     'bind_dn' => $s('Reset account', 5, ['x-placeholder' => 'CN=dms-logon,OU=Service,DC=example,DC=org', 'x-help' => 'Delegated account: only "Reset password" and write of the marker attribute on the managed OU (plus create users there if provisioning is on).']),
@@ -62,9 +63,13 @@ final class SambaAdConnector implements Connector
         if ($host === '') {
             return Health::failed('No domain controller is configured.');
         }
+        $encryption = self::encryption($context->config('encryption'));
+        if ($encryption === null) {
+            return Health::failed('Connection security must be LDAPS or StartTLS; passwords are never sent unencrypted.');
+        }
         try {
             $this->ldap->open([
-                'host' => $host, 'port' => $context->config('port') !== null ? (int) $context->config('port') : 636, 'encryption' => 'ldaps',
+                'host' => $host, 'port' => $context->config('port') !== null ? (int) $context->config('port') : ($encryption === 'ldaps' ? 636 : 389), 'encryption' => $encryption,
                 'tls_verify' => ! (bool) $context->config('tls_skip_verify', false), 'ca_file' => $context->config('ca_file'),
                 'bind_dn' => (string) $context->config('bind_dn'), 'bind_password' => (string) $context->secret('bind_password', ''), 'timeout' => 10,
             ]);
@@ -92,6 +97,14 @@ final class SambaAdConnector implements Connector
         $health = $this->health($context);
 
         return $health->ok ? Outcome::delivered($health->message) : Outcome::failed((string) $health->message, false);
+    }
+
+    /** The connection security in force ("ldaps" when unset), or null when the value is not allowed (there is no "none" for Samba AD). */
+    public static function encryption(mixed $value): ?string
+    {
+        $value = trim((string) $value) !== '' ? strtolower(trim((string) $value)) : 'ldaps';
+
+        return in_array($value, ['ldaps', 'starttls'], true) ? $value : null;
     }
 
     /** @return list<string> */

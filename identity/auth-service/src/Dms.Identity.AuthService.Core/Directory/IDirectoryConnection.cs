@@ -94,7 +94,8 @@ public interface IDirectoryConnection : IDisposable
 }
 
 /// <summary>Where to connect and how long to wait. No credentials: binding is a separate call so the same factory serves service accounts and users.</summary>
-public sealed record DirectoryEndpoint(IReadOnlyList<string> Hosts, int Port, bool UseTls, string? CaPem, TimeSpan ConnectTimeout, TimeSpan OperationTimeout);
+/// <param name="Encryption">LDAPS, STARTTLS or none. <c>None</c> is only honoured when <paramref name="AllowInsecure"/> is set.</param>
+public sealed record DirectoryEndpoint(IReadOnlyList<string> Hosts, int Port, DirectoryEncryption Encryption, string? CaPem, TimeSpan ConnectTimeout, TimeSpan OperationTimeout, bool AllowInsecure = false);
 
 public interface IDirectoryConnectionFactory
 {

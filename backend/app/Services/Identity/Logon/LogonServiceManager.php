@@ -152,7 +152,10 @@ class LogonServiceManager
         $writeDc = $sc ? (trim((string) $sc->config('write_dc')) ?: ($sambaHosts[0] ?? '')) : '';
 
         // Field names are exactly what the DMS Authentication Service parses (identity/auth-service RemoteConfig, snake_case).
-        $ldapPort = $lc ? ($lc->config('port') !== null ? (int) $lc->config('port') : ((string) ($lc->config('encryption') ?: 'ldaps') === 'ldaps' ? 636 : 389)) : null;
+        $ldapEncryption = $lc ? ((string) ($lc->config('encryption') ?: 'ldaps')) : null;
+        $ldapPort = $lc ? ($lc->config('port') !== null ? (int) $lc->config('port') : ($ldapEncryption === 'ldaps' ? 636 : 389)) : null;
+        // Samba AD is never plain: an unknown or missing value falls back to LDAPS (the service refuses anything else anyway).
+        $sambaEncryption = $sc ? (SambaAdConnector::encryption($sc->config('encryption')) ?? 'ldaps') : null;
         $disabledAttr = $lc ? trim((string) $lc->config('attr_disabled')) : '';
         $mapped = [];
         foreach ((array) $s['attribute_map'] as $ad => $ldapAttr) {
@@ -166,6 +169,7 @@ class LogonServiceManager
             'bridge_id' => $this->current()?->id,
             'openldap' => $lc ? array_filter([
                 'hosts' => array_values(array_filter([trim((string) $lc->config('host'))])), 'port' => $ldapPort,
+                'encryption' => $ldapEncryption,
                 'base_dn' => (string) $lc->config('base_dn'), 'username_attribute' => $s['username_attribute'],
                 'user_filter' => (string) ($lc->config('user_filter') ?: '(objectClass=inetOrgPerson)'),
                 'disabled_attribute' => strtolower($disabledAttr) === 'nsaccountlock' ? 'nsAccountLock' : null,
@@ -175,7 +179,8 @@ class LogonServiceManager
                 'ca_pem' => $this->pemFromFile($lc->config('ca_file')),
             ], fn ($v) => $v !== null) : null,
             'samba' => $sc ? array_filter([
-                'hosts' => $sambaHosts, 'write_dc' => $writeDc, 'port' => $sc->config('port') !== null ? (int) $sc->config('port') : 636,
+                'hosts' => $sambaHosts, 'write_dc' => $writeDc, 'port' => $sc->config('port') !== null ? (int) $sc->config('port') : ($sambaEncryption === 'ldaps' ? 636 : 389),
+                'encryption' => $sambaEncryption,
                 'realm' => strtoupper((string) $sc->config('realm')), 'netbios_domain' => strtoupper((string) $sc->config('netbios_domain')),
                 'base_dn' => (string) $sc->config('base_dn'), 'managed_ou' => (string) $sc->config('managed_ou'),
                 'marker_attribute' => (string) ($sc->config('marker_attribute') ?: 'adminDescription'),

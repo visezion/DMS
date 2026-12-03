@@ -1,3 +1,4 @@
+using Dms.Identity.AuthService.Directory;
 using Dms.Identity.AuthService.Security;
 
 namespace Dms.Identity.AuthService.Config;
@@ -125,8 +126,9 @@ public static class OptionsValidator
     private static void ValidateDirectory(OpenLdapOptions ldap, SambaOptions samba, List<string> problems)
     {
         if (ldap.Hosts.Count == 0 || ldap.Hosts.Any(string.IsNullOrWhiteSpace)) problems.Add("OpenLdap:Hosts needs at least one host name.");
-        if (ldap.Port is < 1 or > 65535) problems.Add("OpenLdap:Port must be between 1 and 65535.");
-        if (!ldap.UseLdaps && !ldap.AllowInsecure) problems.Add("OpenLdap:UseLdaps is false; plain LDAP is refused unless OpenLdap:AllowInsecure is true (lab only).");
+        if (ldap.Port is < 1 or > 65535) problems.Add("OpenLdap:Port must be between 1 and 65535 (leave it empty for the default of the encryption mode).");
+        if (!DirectoryEncryptionMode.TryParse(ldap.Encryption, out _)) problems.Add("OpenLdap:Encryption must be ldaps, starttls or none.");
+        else if (ldap.EncryptionMode == DirectoryEncryption.None && !ldap.AllowInsecure) problems.Add("OpenLdap:Encryption is none; plain LDAP is refused unless OpenLdap:AllowInsecure is true (lab only).");
         if (string.IsNullOrWhiteSpace(ldap.BaseDn)) problems.Add("OpenLdap:BaseDn is required.");
         if (!IsAttributeName(ldap.UsernameAttribute)) problems.Add("OpenLdap:UsernameAttribute is not a valid attribute name.");
         if (!IsFilter(ldap.UserFilter)) problems.Add("OpenLdap:UserFilter must be a parenthesised LDAP filter such as (objectClass=inetOrgPerson).");
@@ -144,7 +146,9 @@ public static class OptionsValidator
 
         if (samba.Hosts.Count == 0 || samba.Hosts.Any(string.IsNullOrWhiteSpace)) problems.Add("Samba:Hosts needs at least one domain controller.");
         if (string.IsNullOrWhiteSpace(samba.WriteDc)) problems.Add("Samba:WriteDc is required (the one DC that receives password writes).");
-        if (samba.Port is < 1 or > 65535) problems.Add("Samba:Port must be between 1 and 65535.");
+        if (samba.Port is < 1 or > 65535) problems.Add("Samba:Port must be between 1 and 65535 (leave it empty for the default of the encryption mode).");
+        if (!DirectoryEncryptionMode.TryParse(samba.Encryption, out var sambaMode)) problems.Add("Samba:Encryption must be ldaps or starttls.");
+        else if (sambaMode == DirectoryEncryption.None) problems.Add("Samba:Encryption is none; passwords are written to Samba AD, so the connection must be encrypted (ldaps or starttls).");
         if (string.IsNullOrWhiteSpace(samba.Realm)) problems.Add("Samba:Realm is required (for example DMSLAB.EXAMPLE).");
         if (string.IsNullOrWhiteSpace(samba.NetbiosDomain) || samba.NetbiosDomain.Length > 15) problems.Add("Samba:NetbiosDomain is required and at most 15 characters.");
         if (string.IsNullOrWhiteSpace(samba.BaseDn)) problems.Add("Samba:BaseDn is required.");

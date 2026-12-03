@@ -74,17 +74,17 @@ class WindowsSignInTest extends TestCase
         return ['Authorization' => 'Bearer '.$token];
     }
 
-    private function connectors(): array
+    private function connectors(array $sambaExtra = [], array $ldapExtra = []): array
     {
         $m = app(ConnectorManager::class);
-        $ldap = $m->create('ldap', 'OpenLDAP', [
+        $ldap = $m->create('ldap', 'OpenLDAP', array_merge([
             'host' => 'ldap.example.org', 'encryption' => 'ldaps', 'base_dn' => 'dc=example,dc=org', 'bind_dn' => 'cn=search,dc=example,dc=org',
             'bind_password' => self::SEARCH_PASSWORD, 'attr_username' => 'uid',
-        ]);
-        $samba = $m->create('samba_ad', 'Samba AD', [
+        ], $ldapExtra));
+        $samba = $m->create('samba_ad', 'Samba AD', array_merge([
             'hosts' => 'dc1.dmslab.example, dc2.dmslab.example', 'bind_dn' => 'cn=dms-logon,ou=Service,dc=dmslab,dc=example', 'bind_password' => self::RESET_PASSWORD,
             'base_dn' => 'dc=dmslab,dc=example', 'managed_ou' => 'ou=DMS Users,dc=dmslab,dc=example', 'realm' => 'dmslab.example', 'netbios_domain' => 'dmslab',
-        ]);
+        ], $sambaExtra));
 
         return [$ldap, $samba];
     }
@@ -225,6 +225,69 @@ class WindowsSignInTest extends TestCase
         $view = $manager->viewModel($samba);
         $this->assertArrayNotHasKey('bind_password', $view['config']);
         $this->assertTrue($view['secrets_set']['bind_password']);
+    }
+
+    public function test_samba_manifest_has_the_connection_security_field_without_a_plain_option(): void
+    {
+        $props = \App\Integrations\Connectors\SambaAdConnector::manifest()->schema['properties'];
+        $this->assertSame(['ldaps', 'starttls'], $props['encryption']['enum']);
+        $this->assertSame('ldaps', $props['encryption']['default']);
+        $this->assertSame('Port', $props['port']['title']);
+        $this->assertArrayNotHasKey('default', $props['port']);
+    }
+
+    public function test_samba_health_uses_starttls_on_port_389_when_selected(): void
+    {
+        [, $samba] = $this->connectors(['encryption' => 'starttls']);
+        $manager = app(ConnectorManager::class);
+        $this->assertTrue(app(\App\Integrations\Connectors\SambaAdConnector::class)->health($manager->context($samba))->ok);
+        $this->assertSame('starttls', F::$opened[0]['encryption']);
+        $this->assertSame(389, F::$opened[0]['port']);
+        $this->assertTrue(F::$opened[0]['tls_verify']);
+    }
+
+    public function test_samba_explicit_port_wins_and_default_mode_is_ldaps(): void
+    {
+        [, $samba] = $this->connectors(['encryption' => 'starttls', 'port' => 3269]);
+        $manager = app(ConnectorManager::class);
+        app(\App\Integrations\Connectors\SambaAdConnector::class)->health($manager->context($samba));
+        $this->assertSame(3269, F::$opened[0]['port']);
+    }
+
+    public function test_samba_refuses_an_unencrypted_connection(): void
+    {
+        $this->expectException(ValidationException::class);
+        $this->connectors(['encryption' => 'none']);
+    }
+
+    public function test_samba_health_fails_for_a_plain_value_that_slipped_into_stored_config(): void
+    {
+        [, $samba] = $this->connectors();
+        $samba->forceFill(['config' => ['encryption' => 'none'] + (array) $samba->config])->save();
+        $manager = app(ConnectorManager::class);
+        $this->assertFalse(app(\App\Integrations\Connectors\SambaAdConnector::class)->health($manager->context($samba->fresh()))->ok);
+        $this->assertSame([], F::$opened);
+    }
+
+    public function test_service_config_carries_encryption_for_openldap_and_samba(): void
+    {
+        [$ldap, $samba] = $this->connectors(['encryption' => 'starttls'], ['encryption' => 'starttls']);
+        app(LogonSettings::class)->set(['ldap_connector_id' => $ldap->id, 'samba_connector_id' => $samba->id]);
+        $token = $this->token();
+
+        $this->getJson('/api/v1/identity/service/config', $this->auth($token))->assertOk()
+            ->assertJsonPath('openldap.encryption', 'starttls')->assertJsonPath('openldap.port', 389)
+            ->assertJsonPath('samba.encryption', 'starttls')->assertJsonPath('samba.port', 389);
+    }
+
+    public function test_service_config_defaults_to_ldaps_for_both(): void
+    {
+        [$ldap, $samba] = $this->connectors();
+        app(LogonSettings::class)->set(['ldap_connector_id' => $ldap->id, 'samba_connector_id' => $samba->id]);
+        $token = $this->token();
+
+        $this->getJson('/api/v1/identity/service/config', $this->auth($token))->assertOk()
+            ->assertJsonPath('openldap.encryption', 'ldaps')->assertJsonPath('samba.encryption', 'ldaps')->assertJsonPath('samba.port', 636);
     }
 
     // ---- events ---------------------------------------------------------------------------------------

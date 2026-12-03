@@ -178,6 +178,7 @@ It prints requests per second and p50 / p95 / p99 latency and a count per outcom
 ## Needs lab verification
 
 - LDAPS server-certificate verification through the library on Linux (libldap): the code verifies against the configured CA PEM and the host name in the verify callback; confirm it is honoured on Ubuntu 24.04, and if not, set `LDAPTLS_CACERT` for the process as a fallback.
+- StartTLS (`"encryption": "starttls"`, port 389, STARTTLS extended operation before the first bind, same CA and host-name checks as LDAPS): confirm on Windows (wldap32) and Linux (libldap) against the real DCs. The lab antivirus re-signs port 636 but not 389, which is why StartTLS exists. Setting `encryption` to `ldaps`, `starttls` or `none` (OpenLDAP lab only, with `allow_insecure`) replaces the old `UseLdaps` switch (true = ldaps, false = none); the port defaults to 636 for ldaps and 389 otherwise. Samba AD never accepts `none`.
 - That Samba accepts `unicodePwd` plus marker plus `userAccountControl` in one modify with the delegated account and the SDDL above, and that user creation with `userAccountControl=514` followed by enable works.
 - That OpenLDAP ppolicy attributes (`pwdAccountLockedTime`, `pwdEndTime`, `pwdReset`) are readable with the search account and map to the right statuses on your server configuration.
 - The Password Modify extended operation against your OpenLDAP (including ppolicy rejection codes mapping to `new_password_rejected`).

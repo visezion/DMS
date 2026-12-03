@@ -21,6 +21,7 @@ public sealed class RemoteConfig
     {
         [JsonPropertyName("hosts")] public List<string>? Hosts { get; set; }
         [JsonPropertyName("port")] public int? Port { get; set; }
+        [JsonPropertyName("encryption")] public string? Encryption { get; set; }
         [JsonPropertyName("base_dn")] public string? BaseDn { get; set; }
         [JsonPropertyName("username_attribute")] public string? UsernameAttribute { get; set; }
         [JsonPropertyName("user_filter")] public string? UserFilter { get; set; }
@@ -46,6 +47,7 @@ public sealed class RemoteConfig
         [JsonPropertyName("hosts")] public List<string>? Hosts { get; set; }
         [JsonPropertyName("write_dc")] public string? WriteDc { get; set; }
         [JsonPropertyName("port")] public int? Port { get; set; }
+        [JsonPropertyName("encryption")] public string? Encryption { get; set; }
         [JsonPropertyName("realm")] public string? Realm { get; set; }
         [JsonPropertyName("netbios_domain")] public string? NetbiosDomain { get; set; }
         [JsonPropertyName("base_dn")] public string? BaseDn { get; set; }
@@ -155,6 +157,7 @@ public sealed class SettingsProvider : ISettingsProvider
             {
                 if (l.Hosts is { Count: > 0 }) ldap.Hosts = l.Hosts;
                 ldap.Port = l.Port ?? ldap.Port;
+                ldap.Encryption = string.IsNullOrWhiteSpace(l.Encryption) ? ldap.Encryption : l.Encryption;
                 ldap.BaseDn = l.BaseDn ?? ldap.BaseDn;
                 ldap.UsernameAttribute = l.UsernameAttribute ?? ldap.UsernameAttribute;
                 ldap.UserFilter = l.UserFilter ?? ldap.UserFilter;
@@ -178,6 +181,7 @@ public sealed class SettingsProvider : ISettingsProvider
                 if (s.Hosts is { Count: > 0 }) samba.Hosts = s.Hosts;
                 samba.WriteDc = s.WriteDc ?? samba.WriteDc;
                 samba.Port = s.Port ?? samba.Port;
+                samba.Encryption = string.IsNullOrWhiteSpace(s.Encryption) ? samba.Encryption : s.Encryption;
                 samba.Realm = s.Realm ?? samba.Realm;
                 samba.NetbiosDomain = s.NetbiosDomain ?? samba.NetbiosDomain;
                 samba.BaseDn = s.BaseDn ?? samba.BaseDn;

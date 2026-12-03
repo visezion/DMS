@@ -194,8 +194,8 @@ public sealed class OpenLdapDirectory : IOpenLdapDirectory, IDisposable
     }
 
     internal static DirectoryEndpoint EndpointFor(OpenLdapOptions o) => new(
-        o.Hosts.ToArray(), o.Port, o.UseLdaps, o.CaPem,
-        TimeSpan.FromMilliseconds(o.ConnectTimeoutMs), TimeSpan.FromMilliseconds(o.OperationTimeoutMs));
+        o.Hosts.ToArray(), o.EffectivePort, o.EncryptionMode, o.CaPem,
+        TimeSpan.FromMilliseconds(o.ConnectTimeoutMs), TimeSpan.FromMilliseconds(o.OperationTimeoutMs), o.AllowInsecure);
 
 
     /// <summary>LDAP generalized time (for example <c>20260101120000Z</c>) that is already over.</summary>

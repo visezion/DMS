@@ -53,6 +53,7 @@ public sealed class Harness
     public SettingsProvider Settings { get; }
     public FakeTime Time { get; } = new();
     public LogonVerifier Verifier { get; }
+    public SambaDirectory Samba { get; }
     public RateLimiter Limiter { get; }
 
     public Harness(Action<AuthServiceOptions>? configure = null, bool seedUser = true)
@@ -74,9 +75,9 @@ public sealed class Harness
 
         Settings = new SettingsProvider(Options, new ListLogger<SettingsProvider>(Logs));
         var openLdap = new OpenLdapDirectory(Settings, World, new ListLogger<OpenLdapDirectory>(Logs), Time);
-        var samba = new SambaDirectory(Settings, World, new ListLogger<SambaDirectory>(Logs));
+        Samba = new SambaDirectory(Settings, World, new ListLogger<SambaDirectory>(Logs));
         Limiter = new RateLimiter(Time);
-        Verifier = new LogonVerifier(Settings, openLdap, samba, Limiter, Events, new ListLogger<LogonVerifier>(Logs), Time);
+        Verifier = new LogonVerifier(Settings, openLdap, Samba, Limiter, Events, new ListLogger<LogonVerifier>(Logs), Time);
     }
 
     public void AddLdapUser(string uid, string password, string? pwdChangedTime, params (string, string)[] extra)
