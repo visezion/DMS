@@ -5,6 +5,11 @@ All notable changes to DMS Freeze are recorded in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The project intends to follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 The version number comes from `Directory.Build.props`.
 
+## [0.6.6-preview] - Unreleased
+
+- **An uninstall no longer blocks the next install.** `vhdx provision --undo`, which the service-OS uninstall also runs, now also removes `\DMSNative\install-state.json`. Left behind with phase `done`, it made every later preflight answer "already installed" (CIU, after the automatic uninstall of the 0.6.4 layout).
+- **Clearer preflight message for leftover baselines.** When only the baseline files of an uninstalled layout remain (an uninstall keeps them on purpose), the preflight says so and names the folder to delete, instead of asking for an undo that already happened. Removing those files automatically during the install is left as an open decision.
+
 ## [0.6.5-preview] - Unreleased
 
 Lab E-lab-5, third CIU attempt with 0.6.4-preview. The convert succeeded, the protected Windows ran on C:, and sign-in worked. But emptying `MountedDevices` left the **host partition without a drive letter** in the protected Windows. As a result:

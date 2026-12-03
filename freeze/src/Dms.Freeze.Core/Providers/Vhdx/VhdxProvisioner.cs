@@ -889,7 +889,9 @@ public sealed class VhdxProvisioner
             }
         }
 
-        string[] files = [.. disposable, paths.ControlSlot("a"), paths.ControlSlot("b"), Path.Combine(paths.Root, "control.prev.json"), RecordPath(paths)];
+        // The installer's record goes too: left behind with phase "done" it blocked every reinstall after an uninstall (E-lab-5, CIU).
+        string[] files = [.. disposable, paths.ControlSlot("a"), paths.ControlSlot("b"), Path.Combine(paths.Root, "control.prev.json"), RecordPath(paths),
+            Path.Combine(paths.Root, Install.InstallStateStore.FileName)];
         foreach (string file in files.Where(f => _host.FileExists(f)))
         {
             if (dryRun)

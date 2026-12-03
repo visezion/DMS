@@ -211,10 +211,15 @@ public sealed class NativePreflight
             report.ResumablePhase = state.Phase;
             checks.Add(InstallCheck.Warn("existing_layout", $"an earlier {state.Mode} installation was interrupted in phase '{state.Phase}': run it again to continue, or 'convert --abort' to remove its temporary files"));
         }
-        else if (layout)
+        else if (_vhdxHost.FileExists(Path.Combine(paths.Root, "provision.json")))
         {
             report.AlreadyInstalled = true;
             checks.Add(InstallCheck.Fail("existing_layout", $"{paths.Root} already holds a DMS layout (undo it with 'dmsfreeze vhdx provision --undo --host-volume {hostLetter}' first)"));
+        }
+        else if (layout)
+        {
+            // Only baseline files are left: an uninstall keeps them on purpose, and convert would collide with them.
+            checks.Add(InstallCheck.Fail("existing_layout", $"{paths.Root} still holds the baseline files of an uninstalled layout; delete that folder (rmdir /s /q {paths.Root}) to install again"));
         }
         else
         {

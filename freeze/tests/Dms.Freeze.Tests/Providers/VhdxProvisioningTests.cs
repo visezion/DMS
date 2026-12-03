@@ -498,10 +498,13 @@ public sealed class VhdxProvisioningTests
         var rig = new ProvisionRig();
         await rig.ProvisionAsync();
         VhdxControl control = rig.Control()!;
+        string installState = rig.World.P(Dms.Freeze.Core.Providers.Vhdx.Install.InstallStateStore.FileName);
+        rig.World.WriteAllBytes(installState, System.Text.Encoding.UTF8.GetBytes("{\"phase\":\"done\"}"));
 
         ProvisionResult undo = await rig.Provisioner.UndoAsync("E:", dryRun: false, CancellationToken.None);
 
         Assert.True(undo.Ok, undo.Error);
+        Assert.False(rig.World.Exists(installState), "a left-behind install record with phase done would block the next install (E-lab-5)");
         BootStoreSnapshot bcd = await rig.World.Bcd.ReadAsync(CancellationToken.None);
         Assert.Equal(rig.ServiceOs, bcd.Manager.DefaultId);
         Assert.Equal(30, bcd.Manager.TimeoutSeconds);
