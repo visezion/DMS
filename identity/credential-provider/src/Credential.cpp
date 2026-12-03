@@ -7,6 +7,7 @@
 
 #include "Clsid.h"
 #include "KerbPack.h"
+#include "LocalAccount.h"
 #include "Messages.h"
 #include "PipeClient.h"
 #include "Protocol.h"
@@ -345,6 +346,18 @@ HRESULT DmsCredential::GetSerializationImpl(CREDENTIAL_PROVIDER_GET_SERIALIZATIO
     InputCheck check = CheckInputs(scenario_, inputs);
     if (check != InputCheck::Ok) return Fail(ppszOptionalStatusText, pcpsiOptionalStatusIcon, InputCheckMessage(check), CPSI_WARNING);
 
+    // 1b. Break-glass local account (".\name" or "<this computer>\name"): the DMS service is not involved, Windows authenticates the local account.
+    wchar_t computerName[MAX_COMPUTERNAME_LENGTH + 1] = {};
+    DWORD computerNameChars = MAX_COMPUTERNAME_LENGTH + 1;
+    if (!GetComputerNameW(computerName, &computerNameChars)) computerName[0] = L'\0';
+    std::wstring localUser;
+    if (ClassifyLocalAccount(username_, computerName, localUser)) {
+        if (scenario_ == Scenario::ChangePassword) {
+            return Fail(ppszOptionalStatusText, pcpsiOptionalStatusIcon, L"Local accounts: change the password in Windows settings.", CPSI_WARNING);
+        }
+        return SerializeLocalLogon(computerName, localUser, pcpgsr, pcpcs, ppszOptionalStatusText, pcpsiOptionalStatusIcon);
+    }
+
     // 2. Build the request straight into a wiped-on-exit buffer and talk to the local service.
     char requestId[40];
     if (!NewRequestId(requestId)) return Fail(ppszOptionalStatusText, pcpsiOptionalStatusIcon, TransportMessage(Transport::IoError), CPSI_ERROR);
@@ -402,18 +415,34 @@ HRESULT DmsCredential::GetSerializationImpl(CREDENTIAL_PROVIDER_GET_SERIALIZATIO
     if (!IsPlausibleIdentity(response.domain, response.username)) {
         return Fail(ppszOptionalStatusText, pcpsiOptionalStatusIcon, TransportMessage(Transport::BadResponse), CPSI_ERROR);
     }
+    return PackLogon(response.domain, response.username, pcpgsr, pcpcs, ppszOptionalStatusText, pcpsiOptionalStatusIcon, TransportMessage(Transport::BadResponse));
+}
+
+HRESULT DmsCredential::SerializeLocalLogon(const std::wstring& computerName, const std::wstring& localUser, CREDENTIAL_PROVIDER_GET_SERIALIZATION_RESPONSE* pcpgsr,
+                                           CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* pcpcs, PWSTR* ppszOptionalStatusText,
+                                           CREDENTIAL_PROVIDER_STATUS_ICON* pcpsiOptionalStatusIcon) {
+    if (!IsPlausibleIdentity(computerName, localUser)) {
+        return Fail(ppszOptionalStatusText, pcpsiOptionalStatusIcon, L"This local account name cannot be used.", CPSI_ERROR);
+    }
+    return PackLogon(computerName, localUser, pcpgsr, pcpcs, ppszOptionalStatusText, pcpsiOptionalStatusIcon, L"This local account name cannot be used.");
+}
+
+// Packs domain\user and the typed password for Negotiate and hands it to Winlogon; wipes the typed secrets on success.
+HRESULT DmsCredential::PackLogon(const std::wstring& domain, const std::wstring& user, CREDENTIAL_PROVIDER_GET_SERIALIZATION_RESPONSE* pcpgsr,
+                                 CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* pcpcs, PWSTR* ppszOptionalStatusText,
+                                 CREDENTIAL_PROVIDER_STATUS_ICON* pcpsiOptionalStatusIcon, const std::wstring& packFailureMessage) {
     ULONG package = 0;
     if (!LookupNegotiatePackage(&package)) {
         return Fail(ppszOptionalStatusText, pcpsiOptionalStatusIcon, L"Windows sign-in is not available right now. Try again.", CPSI_ERROR);
     }
-    size_t size = KerbPackedSize(response.domain.c_str(), response.username.c_str(), password_.c_str());
+    size_t size = KerbPackedSize(domain.c_str(), user.c_str(), password_.c_str());
     if (size == 0) return Fail(ppszOptionalStatusText, pcpsiOptionalStatusIcon, InputCheckMessage(InputCheck::TooLong), CPSI_ERROR);
     uint8_t* buffer = static_cast<uint8_t*>(CoTaskMemAlloc(size));
     if (!buffer) return E_OUTOFMEMORY;
-    if (!KerbPack(scenario_ == Scenario::Unlock ? LogonKind::Unlock : LogonKind::Logon, response.domain.c_str(), response.username.c_str(), password_.c_str(), buffer, size)) {
+    if (!KerbPack(scenario_ == Scenario::Unlock ? LogonKind::Unlock : LogonKind::Logon, domain.c_str(), user.c_str(), password_.c_str(), buffer, size)) {
         SecureZeroMemory(buffer, size);
         CoTaskMemFree(buffer);
-        return Fail(ppszOptionalStatusText, pcpsiOptionalStatusIcon, TransportMessage(Transport::BadResponse), CPSI_ERROR);
+        return Fail(ppszOptionalStatusText, pcpsiOptionalStatusIcon, packFailureMessage, CPSI_ERROR);
     }
 
     pcpcs->clsidCredentialProvider = CLSID_DmsCredentialProvider;

@@ -28,7 +28,7 @@ ULONG DmsProvider::Release() {
 HRESULT DmsProvider::QueryInterface(REFIID riid, void** ppv) {
     if (!ppv) return E_POINTER;
     *ppv = nullptr;
-    // Only ICredentialProvider: no ICredentialProviderFilter, no ICredentialProviderSetUserArray in v1.
+    // Only ICredentialProvider (the filter is a separate class, see ProviderFilter.h): no ICredentialProviderSetUserArray in v1.
     if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, __uuidof(ICredentialProvider))) {
         *ppv = static_cast<ICredentialProvider*>(this);
         AddRef();

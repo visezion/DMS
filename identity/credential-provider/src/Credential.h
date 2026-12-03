@@ -55,6 +55,12 @@ private:
     void WipeSecrets(bool clearUiFields);
     HRESULT GetSerializationImpl(CREDENTIAL_PROVIDER_GET_SERIALIZATION_RESPONSE* pcpgsr, CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* pcpcs,
                                  PWSTR* ppszOptionalStatusText, CREDENTIAL_PROVIDER_STATUS_ICON* pcpsiOptionalStatusIcon);
+    HRESULT SerializeLocalLogon(const std::wstring& computerName, const std::wstring& localUser, CREDENTIAL_PROVIDER_GET_SERIALIZATION_RESPONSE* pcpgsr,
+                                CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* pcpcs, PWSTR* ppszOptionalStatusText,
+                                CREDENTIAL_PROVIDER_STATUS_ICON* pcpsiOptionalStatusIcon);
+    HRESULT PackLogon(const std::wstring& domain, const std::wstring& user, CREDENTIAL_PROVIDER_GET_SERIALIZATION_RESPONSE* pcpgsr,
+                      CREDENTIAL_PROVIDER_CREDENTIAL_SERIALIZATION* pcpcs, PWSTR* ppszOptionalStatusText, CREDENTIAL_PROVIDER_STATUS_ICON* pcpsiOptionalStatusIcon,
+                      const std::wstring& packFailureMessage);
     static HRESULT Fail(PWSTR* text, CREDENTIAL_PROVIDER_STATUS_ICON* icon, const std::wstring& message, CREDENTIAL_PROVIDER_STATUS_ICON kind);
 
     LONG refs_ = 1;

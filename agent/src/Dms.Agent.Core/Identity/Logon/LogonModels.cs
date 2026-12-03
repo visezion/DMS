@@ -18,6 +18,9 @@ public sealed class IdentityManifest
     /// <summary>The COM class id of the provider, braces and lower case, e.g. <c>{0a1b...}</c>.</summary>
     public string Clsid { get; private init; } = string.Empty;
 
+    /// <summary>The COM class id of the optional "University sign-in only" filter (0.2.0 and later), or <c>null</c>.</summary>
+    public string? FilterClsid { get; private init; }
+
     public IReadOnlyList<ManifestFile> Files { get; private init; } = [];
 
     public static IdentityManifest Parse(string json)
@@ -79,7 +82,18 @@ public sealed class IdentityManifest
             }
         }
 
-        return new IdentityManifest { Version = version, Clsid = clsid.ToString("B").ToLowerInvariant(), Files = files };
+        string? filterClsid = null;
+        if (root.TryGetProperty("filter_clsid", out JsonElement filterElement) && filterElement.ValueKind != JsonValueKind.Null)
+        {
+            if (filterElement.ValueKind != JsonValueKind.String || !Guid.TryParse(filterElement.GetString(), out Guid filter) || filter == clsid)
+            {
+                throw new LogonStepException("E_MANIFEST", "The manifest 'filter_clsid' is not a GUID different from 'clsid'.");
+            }
+
+            filterClsid = filter.ToString("B").ToLowerInvariant();
+        }
+
+        return new IdentityManifest { Version = version, Clsid = clsid.ToString("B").ToLowerInvariant(), FilterClsid = filterClsid, Files = files };
     }
 
     /// <summary>Relative, no drive, no <c>..</c>, no empty or reserved segments.</summary>
@@ -111,6 +125,9 @@ public sealed class LogonInstallState
 
     [JsonPropertyName("previous_clsid")]
     public string? PreviousClsid { get; set; }
+
+    [JsonPropertyName("filter_clsid")]
+    public string? FilterClsid { get; set; }
 
     [JsonPropertyName("installed_at")]
     public DateTimeOffset? InstalledAt { get; set; }

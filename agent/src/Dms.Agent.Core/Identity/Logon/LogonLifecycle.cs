@@ -143,6 +143,22 @@ public sealed partial class LogonLifecycle
             {
                 _platform.Providers.Unregister(previous.Clsid);
             }
+
+            // The filter is registered after the tile it keeps visible; it hides nothing until config.json turns university_only on.
+            step = "register_filter";
+            if (manifest.FilterClsid is not null)
+            {
+                _platform.Providers.RegisterFilter(manifest.FilterClsid, dll);
+                if (!_platform.Providers.IsFilterRegistered(manifest.FilterClsid))
+                {
+                    throw new LogonStepException("E_PROVIDER_REGISTER", "The credential provider filter is not registered after the registration.");
+                }
+            }
+
+            if (previous.FilterClsid is not null && !string.Equals(previous.FilterClsid, manifest.FilterClsid, StringComparison.OrdinalIgnoreCase))
+            {
+                _platform.Providers.UnregisterFilter(previous.FilterClsid);
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException || cancellationToken.IsCancellationRequested)
         {
@@ -165,6 +181,7 @@ public sealed partial class LogonLifecycle
             Clsid = manifest.Clsid,
             PreviousVersion = canRestore ? previous.Version : null,
             PreviousClsid = canRestore ? previous.Clsid : null,
+            FilterClsid = manifest.FilterClsid,
             InstalledAt = _platform.Clock(),
             CrashUnregistered = false,
         });
@@ -176,6 +193,7 @@ public sealed partial class LogonLifecycle
             ["previous_version"] = canRestore ? previous.Version : null,
             ["signature"] = signatureState,
             ["provider_registered"] = true,
+            ["filter_registered"] = manifest.FilterClsid is not null,
             ["service_running"] = true,
         });
     }
@@ -214,6 +232,12 @@ public sealed partial class LogonLifecycle
             }
         }
 
+        bool sameFilter = string.Equals(previous.FilterClsid, manifest.FilterClsid, StringComparison.OrdinalIgnoreCase);
+        if (manifest.FilterClsid is not null && (!sameFilter || !canRestore))
+        {
+            await Attempt("unregister_new_filter", () => { _platform.Providers.UnregisterFilter(manifest.FilterClsid); return Task.CompletedTask; }).ConfigureAwait(false);
+        }
+
         bool sameClsid = string.Equals(previous.Clsid, manifest.Clsid, StringComparison.OrdinalIgnoreCase);
         if (!sameClsid || !canRestore)
         {
@@ -229,6 +253,10 @@ public sealed partial class LogonLifecycle
             if (previous.Clsid is not null && previousProviderWasRegistered)
             {
                 await Attempt("restore_provider", () => { _platform.Providers.Register(previous.Clsid, Path.Combine(previousDir!, LogonPaths.ProviderDllName)); return Task.CompletedTask; }).ConfigureAwait(false);
+                if (previous.FilterClsid is not null)
+                {
+                    await Attempt("restore_filter", () => { _platform.Providers.RegisterFilter(previous.FilterClsid, Path.Combine(previousDir!, LogonPaths.ProviderDllName)); return Task.CompletedTask; }).ConfigureAwait(false);
+                }
             }
         }
         else
@@ -278,6 +306,18 @@ public sealed partial class LogonLifecycle
         {
             LogonInstallState state = _state.Load();
             var errors = new List<string>();
+            if (state.FilterClsid is not null)
+            {
+                try
+                {
+                    _platform.Providers.UnregisterFilter(state.FilterClsid);
+                }
+                catch (Exception ex)
+                {
+                    errors.Add($"unregister_filter: {ex.Message}");
+                }
+            }
+
             foreach (string? clsid in new[] { state.Clsid, state.PreviousClsid }.Where(c => !string.IsNullOrEmpty(c)).Distinct(StringComparer.OrdinalIgnoreCase))
             {
                 try
@@ -359,6 +399,12 @@ public sealed partial class LogonLifecycle
             if (faults.Count < CrashThreshold)
             {
                 return false;
+            }
+
+            // The filter lives in the same DLL: it goes first, and with it the "tile only" screen, so the standard Windows sign-in comes back.
+            if (state.FilterClsid is not null)
+            {
+                _platform.Providers.UnregisterFilter(state.FilterClsid);
             }
 
             foreach (string? clsid in new[] { state.Clsid, state.PreviousClsid }.Where(c => !string.IsNullOrEmpty(c)).Distinct(StringComparer.OrdinalIgnoreCase))

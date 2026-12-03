@@ -93,6 +93,22 @@ internal sealed class FakeProviders(LogonCalls calls) : ICredentialProviderRegis
         calls.Log.Add("provider.unregister");
         Registered.Remove(clsid);
     }
+
+    public Dictionary<string, string> Filters { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public bool IsFilterRegistered(string clsid) => Filters.ContainsKey(clsid);
+
+    public void RegisterFilter(string clsid, string dllPath)
+    {
+        calls.Log.Add("filter.register");
+        Filters[clsid] = dllPath;
+    }
+
+    public void UnregisterFilter(string clsid)
+    {
+        calls.Log.Add("filter.unregister");
+        Filters.Remove(clsid);
+    }
 }
 
 internal sealed class FakeAcl(LogonCalls calls) : ILogonAcl
@@ -196,7 +212,7 @@ public sealed class LogonLifecycleTests : IDisposable
 
     // ---- helpers --------------------------------------------------------------------------------
 
-    private static byte[] BuildPackage(string version, string clsid = Clsid, bool tamper = false)
+    private static byte[] BuildPackage(string version, string clsid = Clsid, bool tamper = false, string? filterClsid = null)
     {
         var files = new Dictionary<string, byte[]>
         {
@@ -207,6 +223,7 @@ public sealed class LogonLifecycleTests : IDisposable
         {
             version,
             clsid,
+            filter_clsid = filterClsid,
             files = files.Select(f => new { path = f.Key, sha256 = Convert.ToHexString(SHA256.HashData(f.Value)).ToLowerInvariant() }),
         });
         using var stream = new MemoryStream();
@@ -228,9 +245,9 @@ public sealed class LogonLifecycleTests : IDisposable
         return stream.ToArray();
     }
 
-    private Task<(string Status, int ExitCode, object? Result)> Install(string version, string clsid = Clsid, bool tamper = false)
+    private Task<(string Status, int ExitCode, object? Result)> Install(string version, string clsid = Clsid, bool tamper = false, string? filterClsid = null)
     {
-        _fetcher.Package = BuildPackage(version, clsid, tamper);
+        _fetcher.Package = BuildPackage(version, clsid, tamper, filterClsid);
         return _lifecycle.InstallAsync(version, "https://dms.example/pkg.zip", Convert.ToHexString(SHA256.HashData(_fetcher.Package)), null, null, CancellationToken.None);
     }
 
@@ -303,6 +320,41 @@ public sealed class LogonLifecycleTests : IDisposable
         Assert.False(state.CrashUnregistered);
         Assert.False(Directory.Exists(_paths.StagingRoot) && Directory.EnumerateFileSystemEntries(_paths.StagingRoot).Any());
         Assert.Equal("verified", R(r)["signature"]);
+    }
+
+    [Fact]
+    public async Task The_filter_is_registered_after_the_tile_dropped_by_a_package_without_it_and_removed_first_on_uninstall()
+    {
+        const string filter = "{e2be36b5-6890-4c18-942e-6a6e58ba606f}";
+        var r = await Install("2.0.0", filterClsid: filter);
+
+        Assert.Equal("success", r.Status);
+        Assert.Equal(["fetch", "service.stop", "service.create", "service.start", "provider.register", "filter.register"], _calls.Log);
+        Assert.Equal(Path.Combine(_paths.VersionDirectory("2.0.0"), LogonPaths.ProviderDllName), _providers.Filters[filter]);
+        Assert.Equal(filter, _lifecycle.State.Load().FilterClsid);
+        Assert.Equal(true, R(r)["filter_registered"]);
+
+        // A package without the filter takes it out.
+        Assert.Equal("success", (await Install("2.0.1")).Status);
+        Assert.Empty(_providers.Filters);
+        Assert.Null(_lifecycle.State.Load().FilterClsid);
+
+        Assert.Equal("success", (await Install("2.0.2", filterClsid: filter)).Status);
+        _calls.Log.Clear();
+        Assert.Equal("success", (await _lifecycle.UninstallAsync(false, CancellationToken.None)).Status);
+        Assert.Equal("filter.unregister", _calls.Log[0]);
+        Assert.Empty(_providers.Filters);
+        Assert.Empty(_providers.Registered);
+    }
+
+    [Theory]
+    [InlineData("\"not-a-guid\"")]
+    [InlineData("12")]
+    [InlineData("\"" + Clsid + "\"")]
+    public void A_manifest_with_an_invalid_filter_clsid_is_refused(string filterJson)
+    {
+        string json = $"{{\"version\":\"1.0.0\",\"clsid\":\"{Clsid}\",\"filter_clsid\":{filterJson},\"files\":[{{\"path\":\"{LogonPaths.ProviderDllName}\",\"sha256\":\"{new string('a', 64)}\"}},{{\"path\":\"{LogonPaths.ServiceExeName}\",\"sha256\":\"{new string('b', 64)}\"}}]}}";
+        Assert.Equal("E_MANIFEST", Assert.Throws<LogonStepException>(() => IdentityManifest.Parse(json)).Code);
     }
 
     [Fact]

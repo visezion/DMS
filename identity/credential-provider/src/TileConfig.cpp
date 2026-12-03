@@ -18,6 +18,8 @@ TileTexts ParseTileTexts(const std::string& jsonUtf8) {
     std::wstring help = SanitizeForDisplay(root.GetString("tile_help"), 300);
     if (!label.empty()) texts.label = label;
     if (!help.empty()) texts.help = help;
+    const JsonValue* only = root.Find("university_only");
+    texts.universityOnly = only != nullptr && only->type == JsonValue::Type::Bool && only->boolean;
     return texts;
 }
 

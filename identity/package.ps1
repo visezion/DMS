@@ -8,19 +8,19 @@
     dms-identity-logon-<version>.zip   containing exactly
         DmsCredentialProvider.dll      (x64 Release, static CRT)
         DmsLogonService.exe            (self-contained single-file win-x64)
-        identity-manifest.json         { "version", "clsid", "files": [ { "path", "sha256" } ] }
+        identity-manifest.json         { "version", "clsid", "filter_clsid", "files": [ { "path", "sha256" } ] }
     identity-manifest.json             a copy next to the zip, for inspection
     dms-identity-logon-<version>.zip.sha256
 
-  The CLSID is read from credential-provider\src\Clsid.h.
+  The CLSIDs (provider and filter) are read from credential-provider\src\Clsid.h.
 
 .PARAMETER Version
-  Package version x.y.z (default 0.1.0).
+  Package version x.y.z (default 0.2.0).
 #>
 [CmdletBinding()]
 param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = '0.1.0',
+    [string]$Version = '0.2.0',
     [string]$MSBuild = ''
 )
 
@@ -41,6 +41,9 @@ if (-not $MSBuild) {
 $clsidMatch = Select-String -Path (Join-Path $cp 'src\Clsid.h') -Pattern 'DMS_CLSID_STRING\s+L"(\{[0-9A-Fa-f\-]{36}\})"'
 if (-not $clsidMatch) { throw 'Could not read the CLSID from src\Clsid.h' }
 $clsid = $clsidMatch.Matches[0].Groups[1].Value
+$filterMatch = Select-String -Path (Join-Path $cp 'src\Clsid.h') -Pattern 'DMS_FILTER_CLSID_STRING\s+L"(\{[0-9A-Fa-f\-]{36}\})"'
+if (-not $filterMatch) { throw 'Could not read the filter CLSID from src\Clsid.h' }
+$filterClsid = $filterMatch.Matches[0].Groups[1].Value
 
 Write-Host '== Credential provider (x64 Release)'
 & $MSBuild (Join-Path $cp 'DmsCredentialProvider.sln') -p:Configuration=Release -p:Platform=x64 -m -nologo -v:m
@@ -62,7 +65,7 @@ foreach ($name in @('DmsCredentialProvider.dll', 'DmsLogonService.exe')) {
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $stage $name)).Hash.ToLowerInvariant()
     $files += [ordered]@{ path = $name; sha256 = $hash }
 }
-$manifest = [ordered]@{ version = $Version; clsid = $clsid; files = $files }
+$manifest = [ordered]@{ version = $Version; clsid = $clsid; filter_clsid = $filterClsid; files = $files }
 $json = $manifest | ConvertTo-Json -Depth 5
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [IO.File]::WriteAllText((Join-Path $stage 'identity-manifest.json'), $json, $utf8NoBom)

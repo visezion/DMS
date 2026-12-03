@@ -6,8 +6,8 @@
 
 namespace dms {
 
-// ICredentialProvider: one tile, for CPUS_LOGON, CPUS_UNLOCK_WORKSTATION and CPUS_CHANGE_PASSWORD. It does not enumerate, wrap or filter
-// other providers and does not implement ICredentialProviderFilter.
+// ICredentialProvider: one tile, for CPUS_LOGON, CPUS_UNLOCK_WORKSTATION and CPUS_CHANGE_PASSWORD. It does not enumerate or wrap other
+// providers; hiding them (university_only) is the job of the separate DmsProviderFilter class.
 class DmsProvider final : public ICredentialProvider {
 public:
     DmsProvider();

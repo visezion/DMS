@@ -75,6 +75,13 @@ public interface ICredentialProviderRegistry
 
     /// <summary>The DLL path the COM class currently points at, or <c>null</c>.</summary>
     string? RegisteredPath(string clsid);
+
+    /// <summary>The "University sign-in only" filter (same DLL, its own COM class, the <c>Credential Provider Filters</c> key). It acts only when config.json says so.</summary>
+    bool IsFilterRegistered(string clsid);
+
+    void RegisterFilter(string clsid, string dllPath);
+
+    void UnregisterFilter(string clsid);
 }
 
 /// <summary>Applies the "SYSTEM and Administrators only" ACL.</summary>
@@ -214,6 +221,8 @@ public sealed class RegistryCredentialProviderRegistry : ICredentialProviderRegi
 {
     private const string ProviderKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers";
     private const string DisplayName = "DMS Credential Provider";
+    private const string FilterKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Provider Filters";
+    private const string FilterDisplayName = "DMS Credential Provider Filter";
 
     private static RegistryKey Hklm() => RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
 
@@ -251,6 +260,35 @@ public sealed class RegistryCredentialProviderRegistry : ICredentialProviderRegi
         using RegistryKey hklm = Hklm();
         // The provider key goes first: that is what stops LogonUI from loading the DLL.
         hklm.DeleteSubKeyTree($@"{ProviderKey}\{clsid}", throwOnMissingSubKey: false);
+        hklm.DeleteSubKeyTree($@"SOFTWARE\Classes\CLSID\{clsid}", throwOnMissingSubKey: false);
+    }
+
+    public bool IsFilterRegistered(string clsid)
+    {
+        using RegistryKey hklm = Hklm();
+        using RegistryKey? key = hklm.OpenSubKey($@"{FilterKey}\{clsid}");
+        return key is not null;
+    }
+
+    public void RegisterFilter(string clsid, string dllPath)
+    {
+        using RegistryKey hklm = Hklm();
+        using (RegistryKey clsidKey = hklm.CreateSubKey($@"SOFTWARE\Classes\CLSID\{clsid}"))
+        {
+            clsidKey.SetValue(null, FilterDisplayName);
+            using RegistryKey inproc = clsidKey.CreateSubKey("InprocServer32");
+            inproc.SetValue(null, dllPath);
+            inproc.SetValue("ThreadingModel", "Apartment");
+        }
+
+        using RegistryKey filter = hklm.CreateSubKey($@"{FilterKey}\{clsid}");
+        filter.SetValue(null, FilterDisplayName);
+    }
+
+    public void UnregisterFilter(string clsid)
+    {
+        using RegistryKey hklm = Hklm();
+        hklm.DeleteSubKeyTree($@"{FilterKey}\{clsid}", throwOnMissingSubKey: false);
         hklm.DeleteSubKeyTree($@"SOFTWARE\Classes\CLSID\{clsid}", throwOnMissingSubKey: false);
     }
 }

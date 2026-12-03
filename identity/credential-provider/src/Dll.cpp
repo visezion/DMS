@@ -8,14 +8,28 @@
 #include "Clsid.h"
 #include "Dll.h"
 #include "Provider.h"
+#include "ProviderFilter.h"
 
 namespace {
 
 volatile LONG g_objects = 0;
 volatile LONG g_locks = 0;
 
+template <typename T>
+HRESULT CreateObject(REFIID riid, void** ppv) {
+    T* object = new (std::nothrow) T();
+    if (!object) return E_OUTOFMEMORY;
+    HRESULT hr = object->QueryInterface(riid, ppv);
+    object->Release();
+    return hr;
+}
+
+// One factory class for both COM classes of this DLL: the provider and the filter.
 class DmsClassFactory final : public IClassFactory {
 public:
+    using CreateFn = HRESULT (*)(REFIID, void**);
+    explicit DmsClassFactory(CreateFn create) : create_(create) {}
+
     IFACEMETHODIMP_(ULONG) AddRef() override { return static_cast<ULONG>(InterlockedIncrement(&refs_)); }
     IFACEMETHODIMP_(ULONG) Release() override {
         LONG n = InterlockedDecrement(&refs_);
@@ -37,11 +51,7 @@ public:
             if (!ppv) return E_POINTER;
             *ppv = nullptr;
             if (outer) return CLASS_E_NOAGGREGATION;
-            dms::DmsProvider* provider = new (std::nothrow) dms::DmsProvider();
-            if (!provider) return E_OUTOFMEMORY;
-            HRESULT hr = provider->QueryInterface(riid, ppv);
-            provider->Release();
-            return hr;
+            return create_(riid, ppv);
         } catch (...) {
             return E_FAIL;
         }
@@ -53,6 +63,9 @@ public:
     }
 
 private:
+    ~DmsClassFactory() = default;
+
+    CreateFn create_;
     LONG refs_ = 1;
 };
 
@@ -72,8 +85,11 @@ STDAPI DllGetClassObject(REFCLSID rclsid, REFIID riid, void** ppv) {
     try {
         if (!ppv) return E_POINTER;
         *ppv = nullptr;
-        if (!IsEqualCLSID(rclsid, CLSID_DmsCredentialProvider)) return CLASS_E_CLASSNOTAVAILABLE;
-        DmsClassFactory* factory = new (std::nothrow) DmsClassFactory();
+        DmsClassFactory::CreateFn create = nullptr;
+        if (IsEqualCLSID(rclsid, CLSID_DmsCredentialProvider)) create = &CreateObject<dms::DmsProvider>;
+        else if (IsEqualCLSID(rclsid, CLSID_DmsCredentialFilter)) create = &CreateObject<dms::DmsProviderFilter>;
+        else return CLASS_E_CLASSNOTAVAILABLE;
+        DmsClassFactory* factory = new (std::nothrow) DmsClassFactory(create);
         if (!factory) return E_OUTOFMEMORY;
         HRESULT hr = factory->QueryInterface(riid, ppv);
         factory->Release();
