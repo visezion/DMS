@@ -89,6 +89,9 @@ public sealed class VhdxOptions
     public const string NoDrivesKey = @"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer";
     public const string NoDrivesValue = "NoDrives";
 
+    /// <summary>Same key: drives Explorer and file dialogs refuse to open (typing <c>D:\</c> in the address bar), one bit per letter.</summary>
+    public const string NoViewOnDriveValue = "NoViewOnDrive";
+
     public const string RegistryKey = @"HKLM\SYSTEM\CurrentControlSet\Services\FsDepends\Parameters";
     public const string ExpandOnMountValue = "VirtualDiskExpandOnMount";
     public const int ExpandOnMountRequired = 4;

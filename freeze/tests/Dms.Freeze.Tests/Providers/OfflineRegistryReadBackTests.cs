@@ -130,4 +130,34 @@ public sealed class OfflineRegistryReadBackTests
         Assert.Contains("only GPT", error);
         Assert.DoesNotContain(runner.Requests, r => r.FileName.EndsWith("reg.exe", StringComparison.OrdinalIgnoreCase));
     }
+
+    // ----- host drive hidden from users (NoDrives + NoViewOnDrive for D:), owner request after CIU (E29) -----
+
+    [Fact]
+    public async Task The_host_drive_bit_is_added_to_both_explorer_policies_in_the_SOFTWARE_hive_keeping_other_bits()
+    {
+        var values = new Dictionary<string, int> { ["NoDrives"] = 1 << 25 }; // an administrator already hides Z:
+        var runner = new FakeProcessRunner();
+        bool IsReg(ProcessRequest r) => r.FileName.EndsWith("reg.exe", StringComparison.OrdinalIgnoreCase);
+        runner.When(r => IsReg(r) && r.Arguments[0] is "load" or "unload", new ProcessResult(0, "The operation completed successfully.", string.Empty));
+        runner.When(r => IsReg(r) && r.Arguments[0] == "add", r =>
+        {
+            values[r.Arguments[3]] = int.Parse(r.Arguments[7], System.Globalization.CultureInfo.InvariantCulture);
+            return new ProcessResult(0, "The operation completed successfully.", string.Empty);
+        });
+        runner.When(r => IsReg(r) && r.Arguments[0] == "query", r => values.TryGetValue(r.Arguments[3], out int v)
+            ? new ProcessResult(0, $"\r\n{r.Arguments[1]}\r\n    {r.Arguments[3]}    REG_DWORD    0x{v:x}\r\n", string.Empty)
+            : new ProcessResult(1, string.Empty, "ERROR: The system was unable to find the specified registry key or value."));
+        var image = new WindowsOfflineImage(new StubVirtualDisks(new FakeOfflineImage(new VhdxWorld())), runner, new FakePlatform());
+
+        string? error = await image.HideHostDriveAsync(Session, CancellationToken.None);
+
+        Assert.Null(error);
+        Assert.Equal((1 << 25) | (1 << 3), values["NoDrives"]);
+        Assert.Equal(1 << 3, values["NoViewOnDrive"]);
+        ProcessRequest load = runner.Requests.First(r => IsReg(r) && r.Arguments[0] == "load");
+        Assert.EndsWith(@"config\SOFTWARE", load.Arguments[2]);
+        Assert.All(runner.Requests.Where(r => IsReg(r) && r.Arguments[0] == "add"), r => Assert.EndsWith(@"\Microsoft\Windows\CurrentVersion\Policies\Explorer", r.Arguments[1]));
+        Assert.Contains(runner.Requests, r => IsReg(r) && r.Arguments[0] == "unload");
+    }
 }

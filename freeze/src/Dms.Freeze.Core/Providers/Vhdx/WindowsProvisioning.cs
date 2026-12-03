@@ -197,18 +197,51 @@ public sealed class WindowsOfflineImage : IOfflineImage
         }, cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Explorer policy values that hide a drive (<c>NoDrives</c>) and refuse to open it from Explorer and file dialogs (<c>NoViewOnDrive</c>).</summary>
+    internal static readonly string[] HideDriveValues = ["NoDrives", "NoViewOnDrive"];
+
+    public Task<string?> HideHostDriveAsync(OfflineSession session, CancellationToken cancellationToken) =>
+        WithHiveAsync(session, "SOFTWARE", HiveName + "SW", async () =>
+        {
+            // The host partition is D: in the protected Windows (SetMountedDevicesAsync). The system keeps the letter (engine, paging file); users stop
+            // seeing it from the first frozen session on, instead of only after a thaw/refreeze cycle. Bits already set for other drives are kept.
+            string key = $@"HKLM\{HiveName}SW\Microsoft\Windows\CurrentVersion\Policies\Explorer";
+            int bit = 1 << (HostLetter[0] - 'A');
+            foreach (string name in HideDriveValues)
+            {
+                int current = ReadDword((await RunRegAsync(["query", key, "/v", name], cancellationToken).ConfigureAwait(false)).StandardOutput, name) ?? 0;
+                int wanted = current | bit;
+                if (await RegAsync(["add", key, "/v", name, "/t", "REG_DWORD", "/d", wanted.ToString(System.Globalization.CultureInfo.InvariantCulture), "/f"], cancellationToken).ConfigureAwait(false) is { } addError)
+                {
+                    return addError;
+                }
+
+                ProcessResult back = await RunRegAsync(["query", key, "/v", name], cancellationToken).ConfigureAwait(false);
+                if (ReadDword(back.StandardOutput, name) != wanted)
+                {
+                    return $"{name} could not be read back after it was written";
+                }
+            }
+
+            return null;
+        }, cancellationToken);
+
     /// <summary>The <c>MountedDevices</c> value of a GPT partition: the ASCII bytes <c>DMIO:ID:</c> followed by the partition GUID, as hex.</summary>
     internal static string MountedDeviceValue(Guid partition) =>
         Convert.ToHexString([.. System.Text.Encoding.ASCII.GetBytes("DMIO:ID:"), .. partition.ToByteArray()]);
 
     /// <summary>Loads the baseline's SYSTEM hive, runs <paramref name="body"/>, and unloads it again (retried: the handle can linger). Returns the first error.</summary>
-    private async Task<string?> WithSystemHiveAsync(OfflineSession session, Func<Task<string?>> body, CancellationToken cancellationToken)
+    private Task<string?> WithSystemHiveAsync(OfflineSession session, Func<Task<string?>> body, CancellationToken cancellationToken) =>
+        WithHiveAsync(session, "SYSTEM", HiveName, body, cancellationToken);
+
+    /// <summary>Loads the baseline's <paramref name="hive"/> hive file as <c>HKLM\<paramref name="mountName"/></c>, runs <paramref name="body"/>, unloads it (retried).</summary>
+    private async Task<string?> WithHiveAsync(OfflineSession session, string hive, string mountName, Func<Task<string?>> body, CancellationToken cancellationToken)
     {
-        string hiveFile = Path.Combine(session.WindowsRoot!, "Windows", "System32", "config", "SYSTEM");
-        string? load = await RegAsync(["load", @"HKLM\" + HiveName, hiveFile], cancellationToken).ConfigureAwait(false);
+        string hiveFile = Path.Combine(session.WindowsRoot!, "Windows", "System32", "config", hive);
+        string? load = await RegAsync(["load", @"HKLM\" + mountName, hiveFile], cancellationToken).ConfigureAwait(false);
         if (load is not null)
         {
-            return "the SYSTEM hive could not be loaded: " + load;
+            return $"the {hive} hive could not be loaded: " + load;
         }
 
         string? error = null;
@@ -223,7 +256,7 @@ public sealed class WindowsOfflineImage : IOfflineImage
             {
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
-                unload = await RegAsync(["unload", @"HKLM\" + HiveName], cancellationToken).ConfigureAwait(false);
+                unload = await RegAsync(["unload", @"HKLM\" + mountName], cancellationToken).ConfigureAwait(false);
                 if (unload is null)
                 {
                     break;
@@ -234,7 +267,7 @@ public sealed class WindowsOfflineImage : IOfflineImage
 
             if (unload is not null && error is null)
             {
-                error = "the SYSTEM hive could not be unloaded: " + unload;
+                error = $"the {hive} hive could not be unloaded: " + unload;
             }
         }
 

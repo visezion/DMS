@@ -44,6 +44,12 @@ public interface IOfflineImage
     /// </summary>
     Task<string?> SetMountedDevicesAsync(OfflineSession session, string hostVolumeRoot, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Hides the host drive (D:, see <see cref="SetMountedDevicesAsync"/>) from users in the baseline's offline SOFTWARE hive: the drive's bit in the Explorer
+    /// policies <c>NoDrives</c> (not shown) and <c>NoViewOnDrive</c> (not opened from Explorer or file dialogs). The system keeps the letter.
+    /// </summary>
+    Task<string?> HideHostDriveAsync(OfflineSession session, CancellationToken cancellationToken);
+
     /// <summary>Unmounts, detaches and verifies it is detached. Always called after <see cref="OpenAsync"/>.</summary>
     Task<string?> CloseAsync(OfflineSession session, string vhdPath, CancellationToken cancellationToken);
 }
@@ -717,6 +723,13 @@ public sealed class VhdxProvisioner
             if (error is not null)
             {
                 error = "the drive letters (MountedDevices) could not be set in the baseline: " + error;
+                return error;
+            }
+
+            error = await _offline.HideHostDriveAsync(session, cancellationToken).ConfigureAwait(false);
+            if (error is not null)
+            {
+                error = "the host drive could not be hidden from users in the baseline: " + error;
                 return error;
             }
 

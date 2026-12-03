@@ -1376,14 +1376,23 @@ public sealed class VhdxSessionManager
         }
 
         int bit = 1 << (char.ToUpperInvariant(letter[0]) - 'A');
-        int mask = _registry.GetDword(VhdxOptions.NoDrivesKey, VhdxOptions.NoDrivesValue) ?? 0;
-        if ((mask & bit) != 0)
+        // NoDrives hides the drive, NoViewOnDrive stops Explorer and file dialogs opening it when the path is typed (owner request after CIU, E29).
+        foreach (string value in new[] { VhdxOptions.NoDrivesValue, VhdxOptions.NoViewOnDriveValue })
         {
-            return null;
+            int mask = _registry.GetDword(VhdxOptions.NoDrivesKey, value) ?? 0;
+            if ((mask & bit) != 0)
+            {
+                continue;
+            }
+
+            _registry.SetValue(VhdxOptions.NoDrivesKey, value, mask | bit, RegistryValueType.DWord);
+            if (((_registry.GetDword(VhdxOptions.NoDrivesKey, value) ?? 0) & bit) == 0)
+            {
+                return $"the {value} policy could not be read back";
+            }
         }
 
-        _registry.SetValue(VhdxOptions.NoDrivesKey, VhdxOptions.NoDrivesValue, mask | bit, RegistryValueType.DWord);
-        return ((_registry.GetDword(VhdxOptions.NoDrivesKey, VhdxOptions.NoDrivesValue) ?? 0) & bit) != 0 ? null : "the NoDrives policy could not be read back";
+        return null;
     }
 
     /// <summary>

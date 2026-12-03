@@ -332,6 +332,7 @@ public sealed class VhdxHardeningTests
 
         int mask = rig.Registry.GetDword(VhdxOptions.NoDrivesKey, VhdxOptions.NoDrivesValue)!.Value;
         Assert.Equal(Bit('Z') | Bit('E'), mask); // E: is the host volume in this session, the old bit is kept
+        Assert.Equal(Bit('E'), rig.Registry.GetDword(VhdxOptions.NoDrivesKey, VhdxOptions.NoViewOnDriveValue)); // and Explorer refuses to open it
         Assert.True((await rig.ReadAsync()).Boot!.Readiness.Single(c => c.Id == "host_volume_hidden").Ok);
     }
 

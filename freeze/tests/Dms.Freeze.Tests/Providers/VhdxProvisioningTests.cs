@@ -73,6 +73,16 @@ public sealed class FakeOfflineImage : IOfflineImage
         return Task.FromResult<string?>(null);
     }
 
+    /// <summary>How many times the host drive was hidden from users in the baseline.</summary>
+    public int HostDriveHidden { get; private set; }
+
+    public Task<string?> HideHostDriveAsync(OfflineSession session, CancellationToken cancellationToken)
+    {
+        HostDriveHidden++;
+        _world.ModifyOffline(_world.Version(1));
+        return Task.FromResult<string?>(null);
+    }
+
     public Task<string?> CloseAsync(OfflineSession session, string vhdPath, CancellationToken cancellationToken)
     {
         if (CloseError is null)
@@ -202,6 +212,7 @@ public sealed class VhdxProvisioningTests
         Assert.Equal(@"Services\FsDepends\Parameters\VirtualDiskExpandOnMount=4", Assert.Single(rig.Offline.Dwords));
         Assert.Equal(1, rig.Offline.MountedDevicesSet); // the source PC's drive letter mapping would give the VHDX D:
         Assert.False(string.IsNullOrEmpty(rig.Offline.MountedDevicesHostRoot), "the host partition is given its letter by volume GUID path");
+        Assert.Equal(1, rig.Offline.HostDriveHidden); // users do not see D: from the first frozen session on
         Assert.False(rig.Offline.Attached);
         string stateLink = Path.Combine(FakeOfflineImage.Root, "ProgramData", "DMS", "Freeze", "state");
         Assert.True(rig.Dirs.IsJunction(stateLink, out string? target));

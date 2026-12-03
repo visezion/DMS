@@ -8,6 +8,7 @@ The version number comes from `Directory.Build.props`.
 ## [0.6.6-preview] - Unreleased
 
 - **An uninstall no longer blocks the next install.** `vhdx provision --undo`, which the service-OS uninstall also runs, now also removes `\DMSNative\install-state.json`. Left behind with phase `done`, it made every later preflight answer "already installed" (CIU, after the automatic uninstall of the 0.6.4 layout).
+- **The host drive is hidden from users from the first frozen session on.** The convert's offline preparation sets the host drive's bit (D:) in the Explorer policies `NoDrives` (not shown) and `NoViewOnDrive` (not opened from Explorer or file dialogs) in the baseline's SOFTWARE hive. It keeps other bits, and the system keeps the letter for the engine and the paging file. Before, only a thaw session set `NoDrives`, so on CIU D: was visible and writable in the first frozen sessions. Files saved there persisted, because D: is the physical disk outside the protection. The thaw-session hardening now also sets `NoViewOnDrive`. Advisory: command-line tools can still reach D:\ unless application control blocks them for students.
 - **Clearer preflight message for leftover baselines.** When only the baseline files of an uninstalled layout remain (an uninstall keeps them on purpose), the preflight says so and names the folder to delete, instead of asking for an undo that already happened. Removing those files automatically during the install is left as an open decision.
 
 ## [0.6.5-preview] - Unreleased
