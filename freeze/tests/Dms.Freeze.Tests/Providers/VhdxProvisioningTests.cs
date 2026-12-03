@@ -56,6 +56,32 @@ public sealed class FakeOfflineImage : IOfflineImage
         }
 
         Dwords.Add($@"{keyBelowControlSet}\{name}={value}");
+        Registry[$@"{keyBelowControlSet}\{name}"] = value;
+        _world.ModifyOffline(_world.Version(1));
+        return Task.FromResult<string?>(null);
+    }
+
+    /// <summary>The offline SYSTEM hive's DWORDs (current control set), by <c>key\name</c>.</summary>
+    public Dictionary<string, int> Registry { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public string? ReadError { get; set; }
+
+    public string? DeleteError { get; set; }
+
+    public List<string> Deleted { get; } = new();
+
+    public Task<(int? Value, string? Error)> ReadSystemDwordAsync(OfflineSession session, string keyBelowControlSet, string name, CancellationToken cancellationToken) =>
+        Task.FromResult<(int? Value, string? Error)>(ReadError is not null ? (null, ReadError) : (Registry.TryGetValue($@"{keyBelowControlSet}\{name}", out int v) ? v : null, null));
+
+    public Task<string?> DeleteSystemValueAsync(OfflineSession session, string keyBelowControlSet, string name, CancellationToken cancellationToken)
+    {
+        if (DeleteError is not null)
+        {
+            return Task.FromResult<string?>(DeleteError);
+        }
+
+        Deleted.Add($@"{keyBelowControlSet}\{name}");
+        Registry.Remove($@"{keyBelowControlSet}\{name}");
         _world.ModifyOffline(_world.Version(1));
         return Task.FromResult<string?>(null);
     }

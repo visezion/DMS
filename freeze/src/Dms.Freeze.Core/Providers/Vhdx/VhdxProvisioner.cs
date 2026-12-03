@@ -36,6 +36,12 @@ public interface IOfflineImage
     /// <summary>Sets a DWORD under <c>HKLM\SYSTEM\ControlSet00N\<paramref name="keyBelowControlSet"/></c> of the offline SYSTEM hive (the current control set), verified by readback.</summary>
     Task<string?> SetSystemDwordAsync(OfflineSession session, string keyBelowControlSet, string name, int value, CancellationToken cancellationToken);
 
+    /// <summary>Reads a DWORD under <c>HKLM\SYSTEM\ControlSet00N\<paramref name="keyBelowControlSet"/></c> of the offline SYSTEM hive (the current control set): <c>null</c> when the value does not exist.</summary>
+    Task<(int? Value, string? Error)> ReadSystemDwordAsync(OfflineSession session, string keyBelowControlSet, string name, CancellationToken cancellationToken);
+
+    /// <summary>Deletes a value under the current control set of the offline SYSTEM hive (no error when it does not exist), verified by readback.</summary>
+    Task<string?> DeleteSystemValueAsync(OfflineSession session, string keyBelowControlSet, string name, CancellationToken cancellationToken);
+
     /// <summary>
     /// Replaces every value of <c>HKLM\SYSTEM\MountedDevices</c> in the offline SYSTEM hive with exactly two drive letters: the baseline's Windows
     /// partition <c>C:</c> and the host partition (<paramref name="hostVolumeRoot"/>, a volume GUID path) <c>D:</c>, both by GPT partition id.
@@ -71,6 +77,33 @@ public sealed record ProvisionRequest
 
     /// <summary>A folder with the engine and agent install files, copied into the baseline (<c>ProgramData\DMS\Setup</c>). Optional.</summary>
     public string? StageDirectory { get; init; }
+
+    /// <summary>
+    /// Whether the baseline belongs to a domain-joined PC (its machine account password must then not change, see <see cref="DomainTrust"/>). <c>null</c>: ask this PC
+    /// (the provisioning runs in the physical Windows the baseline was copied from). The image path passes <c>false</c>: the image is not joined yet.
+    /// </summary>
+    public bool? DomainJoined { get; init; }
+}
+
+/// <summary>
+/// A frozen PC returns to its baseline at every restart, so the machine account password Windows changes every 30 days would be forgotten and the domain trust would
+/// break ("trust relationship failed"). On a domain-joined PC the baseline therefore gets <c>Netlogon\Parameters\DisablePasswordChange = 1</c>.
+/// </summary>
+public static class DomainTrust
+{
+    public const string KeyBelowControlSet = @"Services\Netlogon\Parameters";
+
+    public const string ValueName = "DisablePasswordChange";
+}
+
+/// <summary>What the offline preparation did about <see cref="DomainTrust"/>, so that <c>--undo</c> puts back only what DMS changed.</summary>
+public sealed class DomainPasswordChangeRecord
+{
+    /// <summary>The value before DMS touched it; <c>null</c> when it did not exist.</summary>
+    [JsonPropertyName("previous")] public int? Previous { get; set; }
+
+    /// <summary>True when DMS wrote the 1; false when the baseline already had it (nothing to undo).</summary>
+    [JsonPropertyName("dms_set")] public bool DmsSet { get; set; }
 }
 
 /// <summary>One step of a provisioning: <c>done</c> (already so), <c>planned</c> (dry run), <c>performed</c>, <c>skipped</c>, <c>failed</c>.</summary>
@@ -85,6 +118,9 @@ public sealed class ProvisionResult
     public string? Error { get; init; }
 
     public List<ProvisionStep> Steps { get; } = new();
+
+    /// <summary>True when the baseline has <c>DisablePasswordChange = 1</c> (set by DMS or already there), so that the domain trust survives the restores.</summary>
+    public bool DomainPasswordChangeDisabled { get; set; }
 }
 
 /// <summary>What provisioning changed, so that <c>--undo</c> can put the boot configuration back. Kept at <c>\DMSNative\provision.json</c>.</summary>
@@ -112,6 +148,9 @@ public sealed class ProvisionRecord
     [JsonPropertyName("entry_transition")] public string? EntryTransition { get; set; }
 
     [JsonPropertyName("offline_prepared")] public bool OfflinePrepared { get; set; }
+
+    /// <summary>Set when the baseline was prepared for a domain-joined PC (written BEFORE the value, so an interrupted run never loses the previous value).</summary>
+    [JsonPropertyName("domain_password_change")] public DomainPasswordChangeRecord? DomainPasswordChange { get; set; }
 
     /// <summary>The identifier of the baseline when it was sealed (after the offline preparation).</summary>
     [JsonPropertyName("sealed_identifier")] public string? SealedIdentifier { get; set; }
@@ -348,20 +387,26 @@ public sealed class VhdxProvisioner
         // ---- 3. offline preparation (the LAST change to the baseline) ----
         if (record.OfflinePrepared || (_host.FileExists(childA) && ParentIs(childA, layoutBase)))
         {
+            result.DomainPasswordChangeDisabled = record.DomainPasswordChange is not null;
             result.Steps.Add(new ProvisionStep("offline_prepare", "done", "the baseline was prepared before (ExpandOnMount, MountedDevices, state junctions) or has children; it is never opened again once children exist"));
         }
         else if (dry)
         {
+            bool domainPlanned = request.DomainJoined ?? (await _systemInfo.GetFactsAsync(cancellationToken).ConfigureAwait(false)).DomainJoined == true;
+            result.DomainPasswordChangeDisabled = domainPlanned;
             result.Steps.Add(new ProvisionStep("offline_prepare", "planned",
-                $"attach {layoutBase} offline; set FsDepends\\Parameters\\{VhdxOptions.ExpandOnMountValue} = 4 and set MountedDevices to C: (baseline) and D: (host volume) in its SYSTEM hive; junction the engine and agent state into {guidRoot}DMSNative\\persist; detach"
+                $"attach {layoutBase} offline; set FsDepends\\Parameters\\{VhdxOptions.ExpandOnMountValue} = 4 and set MountedDevices to C: (baseline) and D: (host volume) in its SYSTEM hive; "
+                + (domainPlanned ? $"{DomainTrust.KeyBelowControlSet}\\{DomainTrust.ValueName} = 1 (domain joined: the machine account password must not change); " : string.Empty)
+                + $"junction the engine and agent state into {guidRoot}DMSNative\\persist; detach"
                 + (request.StageDirectory is null ? string.Empty : $"; stage {request.StageDirectory}")));
         }
         else
         {
+            bool domainJoined = request.DomainJoined ?? (await _systemInfo.GetFactsAsync(cancellationToken).ConfigureAwait(false)).DomainJoined == true;
             string? offlineError;
             try
             {
-                offlineError = await PrepareOfflineAsync(layoutBase, paths, guidRoot, request.StageDirectory, cancellationToken).ConfigureAwait(false);
+                offlineError = await PrepareOfflineAsync(layoutBase, paths, guidRoot, request.StageDirectory, record, domainJoined, cancellationToken).ConfigureAwait(false);
             }
             catch (InvalidOperationException ex)
             {
@@ -375,7 +420,10 @@ public sealed class VhdxProvisioner
 
             record.OfflinePrepared = true;
             WriteRecord(paths, record);
-            result.Steps.Add(new ProvisionStep("offline_prepare", "performed", "ExpandOnMount = 4, drive letters set (baseline C:, host volume D:), engine and agent state junctions, persist directories; detached"));
+            result.DomainPasswordChangeDisabled = record.DomainPasswordChange is not null;
+            result.Steps.Add(new ProvisionStep("offline_prepare", "performed", "ExpandOnMount = 4, drive letters set (baseline C:, host volume D:), "
+                + (record.DomainPasswordChange is null ? string.Empty : record.DomainPasswordChange.DmsSet ? "DisablePasswordChange = 1 (domain joined: the machine account password stays as it is), " : "DisablePasswordChange was already 1 (domain joined), ")
+                + "engine and agent state junctions, persist directories; detached"));
         }
 
         // ---- seal the identifiers (after the last modification) ----
@@ -658,7 +706,8 @@ public sealed class VhdxProvisioner
         return result;
     }
 
-    private static ProvisionResult Failed(ProvisionResult result, string error) => new ProvisionResult { DryRun = result.DryRun, Error = error }.WithSteps(result.Steps);
+    private static ProvisionResult Failed(ProvisionResult result, string error) =>
+        new ProvisionResult { DryRun = result.DryRun, Error = error, DomainPasswordChangeDisabled = result.DomainPasswordChangeDisabled }.WithSteps(result.Steps);
 
     private bool ParentIs(string child, string parent)
     {
@@ -700,7 +749,7 @@ public sealed class VhdxProvisioner
     }
 
     /// <summary>Attach offline, set ExpandOnMount and the drive letters (MountedDevices) in the SYSTEM hive, make the state junctions, stage files, detach. Always detaches.</summary>
-    private async Task<string?> PrepareOfflineAsync(string layoutBase, VhdxPaths paths, string guidRoot, string? stage, CancellationToken cancellationToken)
+    private async Task<string?> PrepareOfflineAsync(string layoutBase, VhdxPaths paths, string guidRoot, string? stage, ProvisionRecord record, bool domainJoined, CancellationToken cancellationToken)
     {
         OfflineSession session = await _offline.OpenAsync(layoutBase, cancellationToken).ConfigureAwait(false);
         string? error = null;
@@ -733,6 +782,17 @@ public sealed class VhdxProvisioner
                 return error;
             }
 
+            // A domain-joined PC that returns to its baseline at every restart forgets the machine account password Windows changes every 30 days.
+            if (domainJoined || record.DomainPasswordChange is not null)
+            {
+                error = await DisableDomainPasswordChangeAsync(session, paths, record, cancellationToken).ConfigureAwait(false);
+                if (error is not null)
+                {
+                    error = "the machine account password change could not be disabled in the baseline: " + error;
+                    return error;
+                }
+            }
+
             string persistRoot = Path.Combine(guidRoot, VhdxPaths.RootName, "persist");
             var links = new VhdxStateLinks(_directories,
                 Path.Combine(session.WindowsRoot!, _engineRootInImage), Path.Combine(session.WindowsRoot!, _agentStateInImage));
@@ -758,6 +818,100 @@ public sealed class VhdxProvisioner
                 // The preparation worked but the baseline is still attached: the caller must see that, nothing can continue with an open baseline.
                 throw new InvalidOperationException("the baseline could not be detached after the preparation: " + closed);
             }
+        }
+    }
+
+    /// <summary>
+    /// Sets <c>DisablePasswordChange = 1</c> in the open baseline. The previous value goes into the record BEFORE it is written (a re-run after an interruption must
+    /// not take DMS's own 1 for the original), and nothing is recorded as DMS's when the baseline already had the 1.
+    /// </summary>
+    private async Task<string?> DisableDomainPasswordChangeAsync(OfflineSession session, VhdxPaths paths, ProvisionRecord record, CancellationToken cancellationToken)
+    {
+        if (record.DomainPasswordChange is null)
+        {
+            (int? current, string? readError) = await _offline.ReadSystemDwordAsync(session, DomainTrust.KeyBelowControlSet, DomainTrust.ValueName, cancellationToken).ConfigureAwait(false);
+            if (readError is not null)
+            {
+                return readError;
+            }
+
+            record.DomainPasswordChange = new DomainPasswordChangeRecord { Previous = current, DmsSet = current != 1 };
+            WriteRecord(paths, record);
+        }
+
+        return record.DomainPasswordChange.DmsSet
+            ? await _offline.SetSystemDwordAsync(session, DomainTrust.KeyBelowControlSet, DomainTrust.ValueName, 1, cancellationToken).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>
+    /// Undo of <see cref="DisableDomainPasswordChangeAsync"/>: only when DMS set it and the value is still 1, back to what it was (or removed). The disposable children are
+    /// about to be deleted, so changing the baseline now breaks nothing. A failure is a warning: it must never stop the uninstall.
+    /// </summary>
+    private async Task RestoreDomainPasswordChangeAsync(VhdxPaths paths, DomainPasswordChangeRecord change, ProvisionResult result, CancellationToken cancellationToken)
+    {
+        string baseFile = Path.Combine(paths.BaseDirectory, VhdxPaths.VersionFileName(1));
+        void Note(string status, string detail) => result.Steps.Add(new ProvisionStep("domain_password_change", status, detail));
+        if (!_host.FileExists(baseFile))
+        {
+            Note("skipped", "the baseline is gone; nothing to restore");
+            return;
+        }
+
+        if (_provisionHost.IsFileInUse(baseFile) || _virtualDisks.Query(baseFile).IsAttached)
+        {
+            Note("warning", $"the baseline is in use, so DisablePasswordChange was left at 1 in {baseFile}");
+            return;
+        }
+
+        OfflineSession session = await _offline.OpenAsync(baseFile, cancellationToken).ConfigureAwait(false);
+        string? error = null;
+        string detail = string.Empty;
+        try
+        {
+            if (!session.Ok)
+            {
+                error = session.Error ?? "the baseline could not be attached offline";
+            }
+            else
+            {
+                (int? current, string? readError) = await _offline.ReadSystemDwordAsync(session, DomainTrust.KeyBelowControlSet, DomainTrust.ValueName, cancellationToken).ConfigureAwait(false);
+                if (readError is not null)
+                {
+                    error = readError;
+                }
+                else if (current != 1)
+                {
+                    detail = "the value is no longer the one DMS set; left as it is";
+                }
+                else if (change.Previous is { } previous)
+                {
+                    error = await _offline.SetSystemDwordAsync(session, DomainTrust.KeyBelowControlSet, DomainTrust.ValueName, previous, cancellationToken).ConfigureAwait(false);
+                    detail = $"DisablePasswordChange back to {previous}";
+                }
+                else
+                {
+                    error = await _offline.DeleteSystemValueAsync(session, DomainTrust.KeyBelowControlSet, DomainTrust.ValueName, cancellationToken).ConfigureAwait(false);
+                    detail = "DisablePasswordChange removed again";
+                }
+            }
+        }
+        finally
+        {
+            string? closed = await _offline.CloseAsync(session, baseFile, CancellationToken.None).ConfigureAwait(false);
+            if (closed is not null && error is null)
+            {
+                error = "the baseline could not be detached afterwards: " + closed;
+            }
+        }
+
+        if (error is null)
+        {
+            Note("performed", detail);
+        }
+        else
+        {
+            Note("warning", $"DisablePasswordChange could not be restored in {baseFile} (left as it is): {error}");
         }
     }
 
@@ -899,6 +1053,18 @@ public sealed class VhdxProvisioner
             else
             {
                 result.Steps.Add(new ProvisionStep("remove_entry", "performed", id!));
+            }
+        }
+
+        if (record.DomainPasswordChange is { DmsSet: true } domainChange)
+        {
+            if (dryRun)
+            {
+                result.Steps.Add(new ProvisionStep("domain_password_change", "planned", $"DisablePasswordChange {(domainChange.Previous is { } was ? "back to " + was : "removed")} in the baseline (DMS set it)"));
+            }
+            else
+            {
+                await RestoreDomainPasswordChangeAsync(paths, domainChange, result, cancellationToken).ConfigureAwait(false);
             }
         }
 

@@ -2164,14 +2164,34 @@ public sealed class VhdxSessionManager
                 FilesNext = Array.Empty<string>(),
                 RegistryCurrent = Array.Empty<string>(),
                 RegistryNext = Array.Empty<string>(),
-                PersistDomainSecretCurrent = false,
-                PersistDomainSecretNext = false,
+                // True when the baseline cannot lose the machine account password (DisablePasswordChange = 1, set by DMS or already there): the engine's
+                // domain_trust warning is then not raised for this device.
+                PersistDomainSecretCurrent = DomainPasswordHandled(obs.Paths),
+                PersistDomainSecretNext = DomainPasswordHandled(obs.Paths),
             },
             DurablePathsCurrent = _durablePaths,
             Problems = problems,
             Issues = issues,
             Boot = boot,
         };
+    }
+
+    /// <summary>True when the provisioning record says the baseline has <c>DisablePasswordChange = 1</c> (<see cref="ProvisionRecord.DomainPasswordChange"/> exists: DMS set it or it was already 1).</summary>
+    private bool DomainPasswordHandled(VhdxPaths? paths)
+    {
+        if (paths is null || _host.ReadAllBytes(Path.Combine(paths.Root, "provision.json")) is not { } bytes)
+        {
+            return false;
+        }
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<ProvisionRecord>(System.Text.Encoding.UTF8.GetString(bytes))?.DomainPasswordChange is not null;
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return false;
+        }
     }
 
     private BootReport BuildBoot(

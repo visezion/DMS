@@ -414,6 +414,27 @@ public class NativeInstallTests
         Assert.Single(h.Env.Downloader.Requests);
     }
 
+    [Theory]
+    [InlineData(false, false)] // not rolled back: the console's install-state still points at the WIM, "run it again to continue" needs it
+    [InlineData(true, true)] // rolled back: nothing refers to it any more
+    public async Task A_failed_image_install_keeps_the_downloaded_image_only_when_the_console_can_still_continue(bool rolledBack, bool deleted)
+    {
+        using var h = new NativeHarness();
+        byte[] wim = [1, 2, 3, 4, 5, 6, 7, 8];
+        h.Env.Downloader.Content = wim;
+        h.ConvertExit = 1;
+        h.ConvertLines = ["phase=provision percent=50"];
+        h.ConvertError = "Failed in phase provision: the provisioning failed" + (rolledBack ? Environment.NewLine + "The PC is as it was (the temporary files were removed)." : string.Empty);
+        var image = new { url = "https://dms.example/images/win11.wim", sha256 = EngineRelease.Sha256(wim), index = 1, size_bytes = wim.Length };
+
+        await h.StartAsync(NativeHarness.Payload("image", image: image));
+        await h.SettleAsync();
+
+        Assert.Equal("failed", h.Sink.Posted.Single().Status);
+        string path = h.ConsoleCalls.Last()[3];
+        Assert.Equal(!deleted, File.Exists(path));
+    }
+
     [Fact]
     public async Task A_wrong_image_hash_or_size_is_refused_before_the_console_runs()
     {

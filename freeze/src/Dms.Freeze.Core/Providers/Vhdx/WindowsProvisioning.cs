@@ -98,10 +98,7 @@ public sealed class WindowsOfflineImage : IOfflineImage
     public Task<string?> SetSystemDwordAsync(OfflineSession session, string keyBelowControlSet, string name, int value, CancellationToken cancellationToken) =>
         WithSystemHiveAsync(session, async () =>
         {
-            ProcessResult select = await RunRegAsync(["query", $@"HKLM\{HiveName}\Select", "/v", "Current"], cancellationToken).ConfigureAwait(false);
-            Match match = Regex.Match(select.StandardOutput, @"Current\s+REG_DWORD\s+0x([0-9a-fA-F]+)");
-            int controlSet = match.Success ? Convert.ToInt32(match.Groups[1].Value, 16) : 1;
-            string key = $@"HKLM\{HiveName}\ControlSet{controlSet:D3}\{keyBelowControlSet}";
+            string key = await ControlSetKeyAsync(keyBelowControlSet, cancellationToken).ConfigureAwait(false);
             string? error = await RegAsync(["add", key, "/v", name, "/t", "REG_DWORD", "/d", value.ToString(System.Globalization.CultureInfo.InvariantCulture), "/f"], cancellationToken).ConfigureAwait(false);
             if (error is not null)
             {
@@ -118,6 +115,50 @@ public sealed class WindowsOfflineImage : IOfflineImage
 
             string printed = $"{back.StandardOutput} {back.StandardError}".Trim();
             return $"{name} could not be read back after it was written (reg query exit {back.ExitCode}: {(printed.Length > 300 ? printed[..300] : printed)})";
+        }, cancellationToken);
+
+    /// <summary>The loaded SYSTEM hive's current control set, below <paramref name="keyBelowControlSet"/> (call inside <see cref="WithSystemHiveAsync"/>).</summary>
+    private async Task<string> ControlSetKeyAsync(string keyBelowControlSet, CancellationToken cancellationToken)
+    {
+        ProcessResult select = await RunRegAsync(["query", $@"HKLM\{HiveName}\Select", "/v", "Current"], cancellationToken).ConfigureAwait(false);
+        Match match = Regex.Match(select.StandardOutput, @"Current\s+REG_DWORD\s+0x([0-9a-fA-F]+)");
+        int controlSet = match.Success ? Convert.ToInt32(match.Groups[1].Value, 16) : 1;
+        return $@"HKLM\{HiveName}\ControlSet{controlSet:D3}\{keyBelowControlSet}";
+    }
+
+    public async Task<(int? Value, string? Error)> ReadSystemDwordAsync(OfflineSession session, string keyBelowControlSet, string name, CancellationToken cancellationToken)
+    {
+        int? value = null;
+        string? error = await WithSystemHiveAsync(session, async () =>
+        {
+            string key = await ControlSetKeyAsync(keyBelowControlSet, cancellationToken).ConfigureAwait(false);
+            ProcessResult query = await RunRegAsync(["query", key, "/v", name], cancellationToken).ConfigureAwait(false);
+            if (!query.Succeeded)
+            {
+                return null; // reg query exits 1 for a key or value that does not exist
+            }
+
+            value = ReadDword(query.StandardOutput, name);
+            return value is null ? $"{name} exists but is not a DWORD ({query.StandardOutput.Trim()})" : null;
+        }, cancellationToken).ConfigureAwait(false);
+        return (error is null ? value : null, error);
+    }
+
+    public Task<string?> DeleteSystemValueAsync(OfflineSession session, string keyBelowControlSet, string name, CancellationToken cancellationToken) =>
+        WithSystemHiveAsync(session, async () =>
+        {
+            string key = await ControlSetKeyAsync(keyBelowControlSet, cancellationToken).ConfigureAwait(false);
+            if (!(await RunRegAsync(["query", key, "/v", name], cancellationToken).ConfigureAwait(false)).Succeeded)
+            {
+                return null; // already absent
+            }
+
+            if (await RegAsync(["delete", key, "/v", name, "/f"], cancellationToken).ConfigureAwait(false) is { } deleteError)
+            {
+                return deleteError;
+            }
+
+            return (await RunRegAsync(["query", key, "/v", name], cancellationToken).ConfigureAwait(false)).Succeeded ? $"{name} could not be removed (it is still there after reg delete)" : null;
         }, cancellationToken);
 
     /// <summary>The value of a REG_DWORD line of <c>reg query</c> output (<c>    name    REG_DWORD    0x1f</c>), or null.</summary>

@@ -211,6 +211,9 @@ public sealed class InstallState
     /// <summary>From here on a failure is not rolled back by the installer: the layout exists and <c>vhdx provision --undo</c> (or the service-OS undo) removes it.</summary>
     [JsonPropertyName("provisioned")] public bool Provisioned { get; set; }
 
+    /// <summary>The baseline has <c>Netlogon\Parameters\DisablePasswordChange = 1</c> (domain-joined PC: the machine account password must not change, see <see cref="DomainTrust"/>).</summary>
+    [JsonPropertyName("domain_password_change_disabled")] public bool DomainPasswordChangeDisabled { get; set; }
+
     [JsonPropertyName("helper_installed")] public bool HelperInstalled { get; set; }
 
     [JsonPropertyName("services_disabled")] public bool ServicesDisabled { get; set; }
@@ -242,6 +245,9 @@ public sealed class InstallResult
     public bool RolledBack { get; init; }
 
     public PreflightReport? Preflight { get; init; }
+
+    /// <summary>True when the baseline has <c>DisablePasswordChange = 1</c> (a domain-joined PC keeps its domain trust across restores).</summary>
+    public bool DomainPasswordChangeDisabled { get; init; }
 
     public List<ProvisionStep> Steps { get; } = new();
 }

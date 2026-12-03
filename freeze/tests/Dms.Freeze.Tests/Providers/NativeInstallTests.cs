@@ -637,6 +637,40 @@ public sealed class NativeInstallTests
     }
 
     [Fact]
+    public async Task Abort_with_a_torn_install_state_never_deletes_the_baseline_of_a_provisioned_layout()
+    {
+        var rig = new InstallRig();
+        Assert.True((await rig.RunAsync()).Ok);
+        rig.Rig.World.WriteAllBytes(rig.Rig.World.P(InstallStateStore.FileName), System.Text.Encoding.UTF8.GetBytes("{\"phase\": \"do")); // torn
+        Assert.True(rig.Exists(rig.Base));
+
+        InstallResult abort = await rig.Installer.AbortAsync("E:", CancellationToken.None);
+
+        Assert.False(abort.Ok);
+        Assert.Contains(abort.Steps, s => s.Name == "rollback" && s.Status == "refused");
+        Assert.True(rig.Exists(rig.Base), "the baseline of a live layout is the undo's to keep, never the abort's to delete");
+        Assert.True(rig.Exists(rig.Rig.World.P("child-a.vhdx")));
+    }
+
+    [Fact]
+    public async Task Too_many_attempts_after_a_provisioning_whose_state_was_not_saved_do_not_delete_the_layout()
+    {
+        var rig = new InstallRig();
+        Assert.True((await rig.RunAsync()).Ok);
+        InstallState state = rig.State()!;
+        state.Phase = InstallPhases.Provision; // the save after the provisioning was lost
+        state.Provisioned = false;
+        state.Attempts = NativeInstaller.MaxAttempts;
+        new InstallStateStore(rig.Rig.World, rig.Rig.Paths).Save(state, rig.Rig.Clock.UtcNow);
+
+        InstallResult result = await rig.RunAsync();
+
+        Assert.False(result.RolledBack);
+        Assert.True(rig.Exists(rig.Base));
+        Assert.True(rig.Exists(rig.Rig.World.P("child-a.vhdx")));
+    }
+
+    [Fact]
     public async Task Too_many_interrupted_attempts_clean_up_instead_of_trying_again()
     {
         var rig = new InstallRig();

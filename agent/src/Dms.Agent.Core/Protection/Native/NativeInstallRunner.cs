@@ -575,9 +575,12 @@ public sealed partial class NativeInstallRunner
             Finish(job, NativeInstallJob.Succeeded, 0, result);
         }
 
-        if (job.ImagePath is { } image)
+        // The downloaded WIM is not needed any more once the baseline exists (success) or the console cleaned everything up (rolled back). After any other failure
+        // (a timeout, a failure after the provisioning) the console's install-state.json still points at this file and "run it again to continue" needs it.
+        bool resumable = job.State == NativeInstallJob.Failed && !(job.FinalResult is { } final && final.TryGetProperty("rolled_back", out JsonElement rolled) && rolled.ValueKind == JsonValueKind.True);
+        if (job.ImagePath is { } image && !resumable)
         {
-            TryDelete(image); // the downloaded WIM is never needed again (the baseline is in \DMSNative now)
+            TryDelete(image);
         }
 
         await PostPendingAsync(job).ConfigureAwait(false);

@@ -242,7 +242,7 @@ public sealed class NativePreflight
         });
 
         checks.Add(facts.DomainJoined == true
-            ? InstallCheck.Warn("domain_join", "the PC is domain joined: the protected copy keeps the machine account; a restore to the baseline can leave a stale machine password (see DEPLOYMENT_AND_MIGRATION.md)")
+            ? InstallCheck.Warn("domain_join", "the PC is domain joined: DMS handles the machine account password. The protected baseline gets Netlogon DisablePasswordChange = 1 (undone by an uninstall only if DMS set it), so a restore to the baseline cannot leave a stale password (see DEPLOYMENT_AND_MIGRATION.md)")
             : InstallCheck.Pass("domain_join", facts.DomainJoined == false ? "not domain joined" : "the domain membership could not be read"));
 
         checks.Add(facts.FastStartupEnabled == true || facts.HibernationEnabled == true

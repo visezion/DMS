@@ -183,8 +183,10 @@ public sealed class NativeInstaller
             state.Attempts++;
             if (state.Attempts > MaxAttempts && !state.Provisioned)
             {
-                await RollbackAsync(state, paths, steps, cancellationToken).ConfigureAwait(false);
-                return Fail(state.Phase, $"the installation was interrupted {state.Attempts - 1} times; it was cleaned up and the PC is unchanged. Run it again to start over", rolledBack: true, report: report);
+                bool cleaned = await RollbackAsync(state, paths, steps, cancellationToken).ConfigureAwait(false);
+                return Fail(state.Phase, cleaned
+                    ? $"the installation was interrupted {state.Attempts - 1} times; it was cleaned up and the PC is unchanged. Run it again to start over"
+                    : $"the installation was interrupted {state.Attempts - 1} times and could not be cleaned up completely; see the steps", rolledBack: cleaned, report: report);
             }
         }
         else
@@ -313,7 +315,7 @@ public sealed class NativeInstaller
             return await FailAndMaybeRollbackAsync(state, paths, steps, request, report, phaseNow, $"{ex.GetType().Name}: {ex.Message}", cancellationToken).ConfigureAwait(false);
         }
 
-        var ok = new InstallResult { Phase = InstallPhases.Done, RestartNeeded = true, Preflight = report };
+        var ok = new InstallResult { Phase = InstallPhases.Done, RestartNeeded = true, Preflight = report, DomainPasswordChangeDisabled = state.DomainPasswordChangeDisabled };
         ok.Steps.AddRange(steps);
         return ok;
     }
@@ -617,6 +619,7 @@ public sealed class NativeInstaller
             HostVolume = state.HostVolume,
             KeepVersions = state.KeepVersions,
             StageDirectory = state.Stage,
+            DomainJoined = state.Mode == InstallState.ModeImage ? false : null, // an image baseline is not joined yet; a converted one is this PC
         }, cancellationToken).ConfigureAwait(false);
         foreach (ProvisionStep step in result.Steps)
         {
@@ -632,6 +635,7 @@ public sealed class NativeInstaller
         }
 
         state.Provisioned = true;
+        state.DomainPasswordChangeDisabled = result.DomainPasswordChangeDisabled;
         if (store.Save(state, _clock.UtcNow) is { } saveError)
         {
             return saveError;
@@ -735,6 +739,14 @@ public sealed class NativeInstaller
         if (await InProtectedSessionAsync(CancellationToken.None).ConfigureAwait(false))
         {
             steps.Add(new ProvisionStep("rollback", "refused", ProtectedSessionDetail));
+            return false;
+        }
+
+        // A provisioning record means boot entries, children and a control record may exist and depend on the baseline: deleting it would break the layout
+        // (a torn install-state.json, an interrupted save right after the provisioning, an undo that failed). That is the undo's job, never the rollback's.
+        if (_vhdxHost.FileExists(Path.Combine(paths.Root, "provision.json")))
+        {
+            steps.Add(new ProvisionStep("rollback", "refused", $"{paths.Root} holds a provisioned layout (provision.json); the baseline is not deleted. Remove the layout with 'dmsfreeze vhdx provision --undo --host-volume {paths.HostRoot.TrimEnd('\\')}'"));
             return false;
         }
 
