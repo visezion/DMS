@@ -783,6 +783,12 @@ class ProtectionCommandService
             return ['engine_not_installed', 'The protection engine is not installed on this device.'];
         }
 
+        // The engine is there but no protection method is set up (no UWF feature, no DMS Native Protection layout): the device can only answer
+        // provider_unavailable, so say what to do first instead of queueing a job that cannot succeed.
+        if ($action === ProtectionActionCatalog::SET_MODE && $state !== null && $state->engine_installed === true && self::noProviderReady($state)) {
+            return ['no_provider_ready', 'Protection is not set up on this computer yet: no protection method is ready. Run "Install DMS Native Protection" first (or turn on the Windows UWF feature), then freeze.'];
+        }
+
         if ($action === ProtectionActionCatalog::ENGINE_INSTALL && $release !== null && $state !== null
             && $state->engine_installed === true && $state->engine_version === $release->version && ! ($params['force'] ?? false)) {
             return ['already_current', sprintf('The device already runs engine %s.', $release->version)];
@@ -815,6 +821,25 @@ class ProtectionCommandService
         }
 
         return null;
+    }
+
+    /**
+     * True when the last report lists providers, has no active one, and none of the mode providers is available. The recovery provider
+     * only runs operations, never a mode, so it does not count. No report or no provider list means "unknown": the device decides.
+     */
+    private static function noProviderReady(DeviceProtectionState $state): bool
+    {
+        $providers = is_array($state->providers) ? $state->providers : [];
+        if ($state->active_provider !== null || $providers === []) {
+            return false;
+        }
+        foreach ($providers as $provider) {
+            if (is_array($provider) && ($provider['id'] ?? null) !== 'recovery' && ($provider['available'] ?? false) === true) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

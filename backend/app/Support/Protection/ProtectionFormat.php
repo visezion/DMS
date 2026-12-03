@@ -377,6 +377,7 @@ final class ProtectionFormat
         return [
             'no_protection_report' => 'The device never sent a protection report.',
             'engine_not_installed' => 'The protection engine is not installed on the device.',
+            'no_provider_ready' => 'Protection is not set up on the device yet (no protection method is ready).',
             'unsupported' => 'The device cannot be protected, so there is nothing to maintain.',
             'blackout' => 'Blocked by a blackout period.',
             'window_missed' => 'The window had already ended when the scheduler opened it (the scheduler was not running).',

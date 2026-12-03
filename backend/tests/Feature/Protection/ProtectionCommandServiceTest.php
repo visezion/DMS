@@ -354,6 +354,33 @@ class ProtectionCommandServiceTest extends TestCase
         $this->assertSame(3, $result->requestedDevices);
     }
 
+    public function test_freezing_a_device_with_the_engine_but_no_ready_provider_is_skipped_with_the_next_step(): void
+    {
+        $notSetUp = $this->makeDevice();
+        $nativeReady = $this->makeDevice();
+        $noList = $this->makeDevice();
+        // As reported by a fresh Windows Education VM: engine installed, nothing to protect with yet.
+        $this->installEngine($notSetUp)->update(['active_provider' => null, 'providers' => [
+            ['id' => 'uwf', 'available' => false, 'reason' => 'feature_not_installed'],
+            ['id' => 'native', 'available' => false, 'reason' => 'driver_not_installed'],
+            ['id' => 'vhdx', 'available' => false, 'reason' => 'boot_environment_not_ready'],
+            ['id' => 'recovery', 'available' => true, 'reason' => 'operation_only'],
+        ]]);
+        $this->installEngine($nativeReady)->update(['active_provider' => null, 'providers' => [
+            ['id' => 'uwf', 'available' => false, 'reason' => 'feature_not_installed'],
+            ['id' => 'vhdx', 'available' => true],
+        ]]);
+        $this->installEngine($noList);
+
+        $result = $this->setMode([$notSetUp->id, $nativeReady->id, $noList->id]);
+
+        $this->assertSame(2, $result->createdCount(), 'a ready provider, or no provider list at all, still lets the device decide');
+        $this->assertCount(1, $result->skipped);
+        $this->assertSame($notSetUp->id, $result->skipped[0]['device_id']);
+        $this->assertSame('no_provider_ready', $result->skipped[0]['code']);
+        $this->assertStringContainsString('Install DMS Native Protection', $result->skipped[0]['reason']);
+    }
+
     // ------------------------------------------------------------------------------------------------
     // Idempotency and duplicates
     // ------------------------------------------------------------------------------------------------
