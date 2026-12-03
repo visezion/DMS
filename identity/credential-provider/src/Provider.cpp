@@ -14,6 +14,7 @@ DmsProvider::DmsProvider() { DllAddObject(); }
 DmsProvider::~DmsProvider() {
     if (credential_) credential_->Release();
     if (events_) events_->Release();
+    if (users_) users_->Release();
     DllReleaseObject();
 }
 
@@ -28,9 +29,14 @@ ULONG DmsProvider::Release() {
 HRESULT DmsProvider::QueryInterface(REFIID riid, void** ppv) {
     if (!ppv) return E_POINTER;
     *ppv = nullptr;
-    // Only ICredentialProvider (the filter is a separate class, see ProviderFilter.h): no ICredentialProviderSetUserArray in v1.
+    // ICredentialProvider plus ICredentialProviderSetUserArray (V2 provider; the filter is a separate class, see ProviderFilter.h).
     if (IsEqualIID(riid, IID_IUnknown) || IsEqualIID(riid, __uuidof(ICredentialProvider))) {
         *ppv = static_cast<ICredentialProvider*>(this);
+        AddRef();
+        return S_OK;
+    }
+    if (IsEqualIID(riid, __uuidof(ICredentialProviderSetUserArray))) {
+        *ppv = static_cast<ICredentialProviderSetUserArray*>(this);
         AddRef();
         return S_OK;
     }
@@ -48,6 +54,15 @@ HRESULT DmsProvider::SetUsageScenario(CREDENTIAL_PROVIDER_USAGE_SCENARIO cpus, D
     if (credential_) { credential_->Release(); credential_ = nullptr; }
     credential_ = new (std::nothrow) DmsCredential(scenario_, LoadTileTexts());
     return credential_ ? S_OK : E_OUTOFMEMORY;
+    DMS_GUARD_END(E_FAIL)
+}
+
+HRESULT DmsProvider::SetUserArray(ICredentialProviderUserArray* users) {
+    DMS_GUARD_BEGIN
+    if (users_) { users_->Release(); users_ = nullptr; }
+    users_ = users;
+    if (users_) users_->AddRef();
+    return S_OK;
     DMS_GUARD_END(E_FAIL)
 }
 

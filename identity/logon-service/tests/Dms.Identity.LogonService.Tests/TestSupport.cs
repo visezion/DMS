@@ -11,6 +11,9 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider
 {
     public List<string> Lines { get; } = [];
 
+    /// <summary>The lines logged at Warning level or above.</summary>
+    public List<string> Warnings { get; } = [];
+
     public ILogger CreateLogger(string categoryName) => new CapturingLogger(this);
 
     public void Dispose()
@@ -53,6 +56,10 @@ internal sealed class CapturingLoggerProvider : ILoggerProvider
             lock (owner.Lines)
             {
                 owner.Lines.Add(text.ToString());
+                if (logLevel >= LogLevel.Warning)
+                {
+                    owner.Warnings.Add(text.ToString());
+                }
             }
         }
     }

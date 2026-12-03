@@ -69,9 +69,11 @@ public sealed class LogonRequest : IDisposable
                         result.RequestId = ReadString(ref reader);
                         break;
                     case "password":
+                        Wipe(result.Password);
                         result.Password = ReadSecret(ref reader);
                         break;
                     case "new_password":
+                        Wipe(result.NewPassword);
                         result.NewPassword = ReadSecret(ref reader);
                         break;
                     case "client":
@@ -114,6 +116,9 @@ public sealed class LogonRequest : IDisposable
         CryptographicOperations.ZeroMemory(System.Runtime.InteropServices.MemoryMarshal.AsBytes(Password.AsSpan()));
         CryptographicOperations.ZeroMemory(System.Runtime.InteropServices.MemoryMarshal.AsBytes(NewPassword.AsSpan()));
     }
+
+    // A repeated key must not leave the first value behind unwiped.
+    private static void Wipe(char[] secret) => CryptographicOperations.ZeroMemory(System.Runtime.InteropServices.MemoryMarshal.AsBytes(secret.AsSpan()));
 
     public override string ToString() => $"LogonRequest(op={Op}, request_id={RequestId})";
 

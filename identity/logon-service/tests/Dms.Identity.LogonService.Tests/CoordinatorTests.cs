@@ -183,6 +183,45 @@ public class CoordinatorTests
         Assert.Contains("connect_failure", failLog.All);
     }
 
+    [Theory]
+    [InlineData("tls_failure", "native", "ok")]
+    [InlineData("connect_failure", "deny", "unavailable")]
+    [InlineData("timeout", "native", "ok")]
+    public async Task Each_fallback_logs_one_warning_with_the_failure_kind_and_no_credentials(string kind, string policy, string expectedResult)
+    {
+        var (coordinator, _, log, _, _) = Build(new() { ["bridge1.example"] = FakeBridge.Fail(kind) }, T.Config(policy: policy));
+        using LogonRequest request = T.Request(user: "jdoe");
+
+        LogonResponse response = await coordinator.HandleAsync(request, default);
+
+        Assert.Equal(expectedResult, response.Result);
+        string warning = Assert.Single(log.Warnings);
+        Assert.Contains("failure_kind=" + kind, warning);
+        Assert.Contains("policy=" + policy, warning);
+        Assert.DoesNotContain("jdoe", warning);
+        Assert.DoesNotContain(T.Secret, log.All);
+    }
+
+    [Fact]
+    public async Task A_bridge_answer_logs_no_fallback_warning()
+    {
+        var (coordinator, _, log, _, _) = Build(new() { ["bridge1.example"] = FakeBridge.Reply("denied", "jdoe") });
+        using LogonRequest request = T.Request();
+        await coordinator.HandleAsync(request, default);
+        Assert.Empty(log.Warnings);
+    }
+
+    [Fact]
+    public async Task An_unexpected_bridge_fault_follows_the_degraded_policy_instead_of_dropping_the_request()
+    {
+        var (coordinator, _, log, _, _) = Build(new() { ["bridge1.example"] = (_, _) => throw new System.Security.Cryptography.CryptographicException("bad pem") }, T.Config(policy: "deny"));
+        using LogonRequest request = T.Request();
+        LogonResponse response = await coordinator.HandleAsync(request, default);
+        Assert.Equal("unavailable", response.Result);
+        Assert.Contains("failure_kind=bridge_internal_error", Assert.Single(log.Warnings));
+        Assert.DoesNotContain("bad pem", log.All);
+    }
+
     [Fact]
     public async Task Response_json_never_contains_the_password()
     {

@@ -133,6 +133,25 @@ public sealed class DeviceCertificateTests : IDisposable
     }
 
     [Fact]
+    public async Task Events_stay_inside_the_backend_limits_so_one_odd_request_cannot_block_the_whole_event_queue()
+    {
+        var validator = ValidatorWith(_pki.IssuingPem);
+        var gateway = new LogonGateway(validator, _h.Verifier, _h.Options);
+        using var cert = _pki.IssueDevice("dev-real");
+        string longUser = new('u', 250);
+
+        var request = Harness.Request(user: longUser, device: "dev-real") with { RequestId = "not a valid id!", Computer = new string('c', 300) };
+        var result = await gateway.HandleVerifyAsync(cert, request, CancellationToken.None);
+
+        Assert.Equal(200, result.HttpStatus);
+        var e = Assert.Single(_h.Events.Events);
+        Assert.Matches("^[A-Za-z0-9._:-]{1,64}$", e.RequestId);
+        Assert.Equal(e.RequestId, result.Response!.RequestId);
+        Assert.Equal(190, e.Username.Length);
+        Assert.Equal(190, e.Computer!.Length);
+    }
+
+    [Fact]
     public async Task Gateway_runs_the_verification_for_a_good_certificate_using_the_certificate_device_id()
     {
         var validator = ValidatorWith(_pki.IssuingPem);

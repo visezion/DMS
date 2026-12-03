@@ -1,4 +1,5 @@
 using System.Net.Security;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 namespace Dms.Identity.LogonService.Bridge;
@@ -15,7 +16,8 @@ public static class PinnedCaValidator
         var pins = new X509Certificate2Collection();
         if (!string.IsNullOrWhiteSpace(pem))
         {
-            pins.ImportFromPem(pem);
+            // A bundle joined without a newline ("...END CERTIFICATE----------BEGIN CERTIFICATE...") would import as zero certificates.
+            pins.ImportFromPem(pem.Replace("-----END CERTIFICATE----------BEGIN CERTIFICATE-----", "-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----", StringComparison.Ordinal));
         }
 
         return pins;
@@ -36,6 +38,9 @@ public static class PinnedCaValidator
         using var chain = new X509Chain();
         chain.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
         chain.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck; // an internal CA publishes no CRL/OCSP in v1
+        // The leaf must be allowed to act as a TLS server (a certificate without any EKU stays acceptable): a client-auth-only certificate
+        // from the same CA, for example a device certificate, must not pass as the bridge.
+        chain.ChainPolicy.ApplicationPolicy.Add(new Oid("1.3.6.1.5.5.7.3.1"));
         foreach (X509Certificate2 ca in pinnedCas)
         {
             chain.ChainPolicy.CustomTrustStore.Add(ca);

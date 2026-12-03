@@ -42,7 +42,17 @@ public sealed class HttpBridgeClient : IBridgeClient, IDisposable
             throw new BridgeTransportException("bridge_url_not_https");
         }
 
-        HttpClient client = GetClient();
+        HttpClient client;
+        try
+        {
+            client = GetClient();
+        }
+        catch (Exception ex) when (ex is CryptographicException or ArgumentException)
+        {
+            // The pinned CA text is not usable: no connection is made (the OS trust store is never a fallback).
+            throw new BridgeTransportException("tls_failure");
+        }
+
         byte[] buffer = new byte[BodyBufferBytes];
         try
         {

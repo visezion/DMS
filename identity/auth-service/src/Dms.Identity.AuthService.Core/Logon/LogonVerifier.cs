@@ -20,6 +20,7 @@ public sealed class LogonVerifier(
 {
     private const int MaxUsernameLength = 256;
     private const int MaxPasswordLength = 512;
+    private const int MaxEventTextLength = 190;
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 
     /// <param name="request">The parsed request. The caller has already authenticated the device.</param>
@@ -56,15 +57,16 @@ public sealed class LogonVerifier(
         response.TimingsMs["total"] = total;
         log.LogInformation(
             "logon request_id={RequestId} username={Username} device={Device} op={Op} status={Status} reason={Reason} total_ms={TotalMs} ldap_bind_ms={LdapBindMs} ad_check_ms={AdCheckMs} ad_write_ms={AdWriteMs}",
-            request.RequestId, request.Username, deviceId, request.Op, response.Status, response.Reason, total,
+            request.RequestId, Printable(request.Username, 64), deviceId, request.Op, response.Status, response.Reason, total,
             response.TimingsMs.GetValueOrDefault("ldap_bind"), response.TimingsMs.GetValueOrDefault("ad_check"), response.TimingsMs.GetValueOrDefault("ad_write"));
 
         events.Enqueue(new LogonEvent
         {
             At = _time.GetUtcNow(),
             RequestId = request.RequestId,
-            Username = request.Username,
-            Computer = request.Computer,
+            // The backend refuses a whole batch for one field over its limit (190), and the shipper would then retry that batch forever.
+            Username = Printable(request.Username, MaxEventTextLength),
+            Computer = request.Computer is null ? null : Printable(request.Computer, MaxEventTextLength),
             DeviceId = deviceId,
             Op = request.Op,
             Result = response.Status,
@@ -81,7 +83,7 @@ public sealed class LogonVerifier(
         string op = req.Op;
         bool isChange = op == "change_password";
         if (op is not ("logon" or "unlock" or "change_password")
-            || string.IsNullOrWhiteSpace(req.Username) || req.Username.Length > MaxUsernameLength
+            || string.IsNullOrWhiteSpace(req.Username) || req.Username.Length > MaxUsernameLength || req.Username.Any(char.IsControl)
             || string.IsNullOrEmpty(req.Password) || req.Password.Length > MaxPasswordLength
             || (isChange && (string.IsNullOrEmpty(req.NewPassword) || req.NewPassword.Length > MaxPasswordLength)))
         {
@@ -170,8 +172,16 @@ public sealed class LogonVerifier(
             }
 
             passwordForAd = req.NewPassword!;
-            // Re-read so the marker carries the pwdChangedTime that OpenLDAP just set.
-            user = await openLdap.FindUserAsync(user.Username, ct).ConfigureAwait(false) ?? user;
+            // Re-read so the marker carries the pwdChangedTime that OpenLDAP just set. OpenLDAP already has the new password, so a failing
+            // re-read must not turn the change into an error: the stale marker makes the next sign-in realign AD.
+            try
+            {
+                user = await openLdap.FindUserAsync(user.Username, ct).ConfigureAwait(false) ?? user;
+            }
+            catch (DirectoryException ex)
+            {
+                log.LogWarning("Could not re-read the OpenLDAP entry after a password change ({Kind}); AD alignment uses the previous marker.", ex.Kind);
+            }
         }
 
         await AlignAsync(s, user, sam, passwordForAd, isChange, res, ct).ConfigureAwait(false);
@@ -257,6 +267,18 @@ public sealed class LogonVerifier(
             Set(res, LogonStatus.Unavailable, "ad_align_failed_after_change");
             log.LogWarning("AD alignment failed after a password change ({Kind}); it will be repaired at the next sign-in.", ex.Kind);
         }
+    }
+
+    /// <summary>The text without control characters (no forged log lines), cut to <paramref name="max"/> characters.</summary>
+    internal static string Printable(string? value, int max)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return string.Empty;
+        }
+
+        string text = value.Length > max ? value[..max] : value;
+        return text.Any(char.IsControl) ? new string(text.Select(c => char.IsControl(c) ? '?' : c).ToArray()) : text;
     }
 
     private static void Set(VerifyResponse res, string status, string? reason)

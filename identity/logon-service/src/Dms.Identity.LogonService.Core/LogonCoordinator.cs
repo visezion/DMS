@@ -95,6 +95,12 @@ public sealed class LogonCoordinator
                 {
                     failure = ex.Message;
                 }
+                catch (Exception ex) when (ex is not OperationCanceledException && ex is not OutOfMemoryException)
+                {
+                    // An unexpected fault inside one bridge call (for example an unusable pinned CA) is a bridge failure like any other: the
+                    // degraded-mode policy decides, the request is never dropped. Only the type is kept (messages may name internal hosts).
+                    failure = "bridge_internal_error";
+                }
             }
         }
 
@@ -104,6 +110,14 @@ public sealed class LogonCoordinator
         response = response with { ServiceMs = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, BridgeMs = bridgeMs };
 
         _status.Record(response.Result, response.ServiceMs, reply is not null);
+        if (reply is null)
+        {
+            // One warning per fallback, so a broken bridge setup is not mistaken for a wrong password. No user name, no password.
+            _logger.LogWarning(
+                "bridge unavailable, falling back request_id={RequestId} op={Op} failure_kind={FailureKind} policy={Policy} result={Result}",
+                request.RequestId, request.Op, failure, config.OnBridgeUnavailable.ToString().ToLowerInvariant(), response.Result);
+        }
+
         _logger.LogInformation(
             "logon request_id={RequestId} user={User} op={Op} result={Result} bridge_status={BridgeStatus} degraded_reason={Reason} service_ms={ServiceMs} bridge_ms={BridgeMs}",
             request.RequestId, Sanitize(request.Username), request.Op, response.Result, reply?.Status ?? "none", reply is null ? failure : "none", response.ServiceMs, bridgeMs);

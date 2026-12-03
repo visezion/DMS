@@ -15,12 +15,12 @@
   The CLSIDs (provider and filter) are read from credential-provider\src\Clsid.h.
 
 .PARAMETER Version
-  Package version x.y.z (default 0.2.0).
+  Package version x.y.z (default 0.2.1).
 #>
 [CmdletBinding()]
 param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
-    [string]$Version = '0.2.0',
+    [string]$Version = '0.2.1',
     [string]$MSBuild = ''
 )
 

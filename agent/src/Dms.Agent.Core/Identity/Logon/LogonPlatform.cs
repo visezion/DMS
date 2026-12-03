@@ -84,6 +84,16 @@ public interface ICredentialProviderRegistry
     void UnregisterFilter(string clsid);
 }
 
+/// <summary>The Windows policy <c>HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\DontDisplayLastUserName</c> (DWORD). Production writes HKLM; tests keep a value.</summary>
+public interface ILogonSignInPolicy
+{
+    /// <summary>The current value, or <c>null</c> when it does not exist.</summary>
+    int? GetDontDisplayLastUserName();
+
+    /// <summary>Writes the DWORD, or deletes the value when <paramref name="value"/> is <c>null</c>.</summary>
+    void SetDontDisplayLastUserName(int? value);
+}
+
 /// <summary>Applies the "SYSTEM and Administrators only" ACL.</summary>
 public interface ILogonAcl
 {
@@ -120,6 +130,8 @@ public sealed class LogonPlatform
 
     public required ILogonAcl Acl { get; init; }
 
+    public required ILogonSignInPolicy SignInPolicy { get; init; }
+
     public required IBridgeProbe Bridge { get; init; }
 
     public required ILogonCrashSource Crashes { get; init; }
@@ -138,6 +150,7 @@ public sealed class LogonPlatform
         Services = new ScLogonServiceControl(),
         Providers = new RegistryCredentialProviderRegistry(),
         Acl = new Win32LogonAcl(),
+        SignInPolicy = new RegistryLogonSignInPolicy(),
         Bridge = new TlsBridgeProbe(),
         Crashes = new EventLogLogonCrashSource(),
         Fetcher = new ArtifactLogonPackageFetcher(),
@@ -155,6 +168,21 @@ public sealed class ArtifactLogonPackageFetcher : ILogonPackageFetcher
 public sealed class ScLogonServiceControl : ILogonServiceControl
 {
     private static readonly TimeSpan StopTimeout = TimeSpan.FromSeconds(30);
+
+    private readonly Func<string, string, CancellationToken, Task<(int ExitCode, string StdOut, string StdErr)>> _run;
+    private readonly TimeSpan _queryTimeout;
+
+    public ScLogonServiceControl() : this(null, null)
+    {
+    }
+
+    /// <param name="run">Test seam: replaces the sc.exe process call.</param>
+    /// <param name="queryTimeout">How long <c>sc query</c> may take (default 10 s) before it is killed and the service counts as "unknown / not running".</param>
+    public ScLogonServiceControl(Func<string, string, CancellationToken, Task<(int ExitCode, string StdOut, string StdErr)>>? run, TimeSpan? queryTimeout)
+    {
+        _run = run ?? ProcessRunner.RunAsync;
+        _queryTimeout = queryTimeout ?? TimeSpan.FromSeconds(10);
+    }
 
     public bool Exists() => Query().ExitCode == 0;
 
@@ -197,10 +225,28 @@ public sealed class ScLogonServiceControl : ILogonServiceControl
 
     public Task DeleteAsync(CancellationToken cancellationToken) => Exists() ? RunAsync($"delete {LogonPaths.ServiceName}", cancellationToken, okCodes: [0, 1060, 1072]) : Task.CompletedTask;
 
-    private static (int ExitCode, string Output) Query()
+    /// <summary>
+    /// <c>sc query</c> with a hard timeout: a hung sc.exe is killed and reported as exit code -1 (neither present nor running), so the status job
+    /// always answers. The kill goes through <c>ProcessRunner.KillOnCancel</c>, which the runner honours for the current flow.
+    /// </summary>
+    private (int ExitCode, string Output) Query()
     {
-        var result = ProcessRunner.RunAsync("sc.exe", $"query {LogonPaths.ServiceName}", CancellationToken.None).GetAwaiter().GetResult();
-        return (result.ExitCode, result.StdOut);
+        using var cts = new CancellationTokenSource(_queryTimeout);
+        CancellationToken previousKill = ProcessRunner.KillOnCancel.Value;
+        ProcessRunner.KillOnCancel.Value = cts.Token;
+        try
+        {
+            var result = _run("sc.exe", $"query {LogonPaths.ServiceName}", cts.Token).GetAwaiter().GetResult();
+            return (result.ExitCode, result.StdOut);
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return (-1, string.Empty);
+        }
+        finally
+        {
+            ProcessRunner.KillOnCancel.Value = previousKill;
+        }
     }
 
     private static async Task RunAsync(string arguments, CancellationToken cancellationToken, int[]? okCodes = null)
@@ -290,6 +336,34 @@ public sealed class RegistryCredentialProviderRegistry : ICredentialProviderRegi
         using RegistryKey hklm = Hklm();
         hklm.DeleteSubKeyTree($@"{FilterKey}\{clsid}", throwOnMissingSubKey: false);
         hklm.DeleteSubKeyTree($@"SOFTWARE\Classes\CLSID\{clsid}", throwOnMissingSubKey: false);
+    }
+}
+
+/// <summary>The real policy value in the 64-bit HKLM view.</summary>
+public sealed class RegistryLogonSignInPolicy : ILogonSignInPolicy
+{
+    private const string PolicyKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System";
+    private const string ValueName = "DontDisplayLastUserName";
+
+    public int? GetDontDisplayLastUserName()
+    {
+        using RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        using RegistryKey? key = hklm.OpenSubKey(PolicyKey);
+        return key?.GetValue(ValueName) is int value ? value : null;
+    }
+
+    public void SetDontDisplayLastUserName(int? value)
+    {
+        using RegistryKey hklm = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+        if (value is null)
+        {
+            using RegistryKey? existing = hklm.OpenSubKey(PolicyKey, writable: true);
+            existing?.DeleteValue(ValueName, throwOnMissingValue: false);
+            return;
+        }
+
+        using RegistryKey key = hklm.CreateSubKey(PolicyKey);
+        key.SetValue(ValueName, value.Value, RegistryValueKind.DWord);
     }
 }
 

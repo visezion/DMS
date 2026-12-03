@@ -189,6 +189,9 @@ public sealed partial class LogonLifecycle
             FilterClsid = manifest.FilterClsid,
             InstalledAt = _platform.Clock(),
             CrashUnregistered = false,
+            // An install must not forget that the agent owns the sign-in policy value.
+            LastUserPolicyManaged = previous.LastUserPolicyManaged,
+            PriorDontDisplayLastUserName = previous.PriorDontDisplayLastUserName,
         });
         PruneOldVersions(manifest.Version, canRestore ? previous.Version : null);
         return ("success", 0, new Dictionary<string, object?>
@@ -311,6 +314,7 @@ public sealed partial class LogonLifecycle
             Directory.CreateDirectory(_paths.DataRoot);
             _platform.Acl.RestrictDirectory(_paths.DataRoot);
             AtomicFile.Write(_paths.ConfigFile, JsonSerializer.Serialize(config, Pretty), _platform.Acl.RestrictFile);
+            ApplyLastUserPolicy(config.UniversityOnly);
             return ("success", 0, new Dictionary<string, object?>
             {
                 ["message"] = "The configuration was written. The logon service reloads it by itself.",
@@ -325,10 +329,46 @@ public sealed partial class LogonLifecycle
         {
             return Fail("E_CONFIG_WRITE", ex.Message);
         }
+        catch (Exception ex) when (ex is System.Security.SecurityException or InvalidOperationException)
+        {
+            return Fail("E_POLICY_WRITE", ex.Message);
+        }
         finally
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>
+    /// university_only on: sets <c>DontDisplayLastUserName=1</c> so LogonUI opens on the empty tile, remembering the prior value once. Off: puts the prior value back.
+    /// The state is saved before the value is written, so a crash in between never loses the prior value. Caller holds the gate.
+    /// </summary>
+    private void ApplyLastUserPolicy(bool universityOnly)
+    {
+        LogonInstallState state = _state.Load();
+        if (universityOnly)
+        {
+            if (!state.LastUserPolicyManaged)
+            {
+                state.PriorDontDisplayLastUserName = _platform.SignInPolicy.GetDontDisplayLastUserName();
+                state.LastUserPolicyManaged = true;
+                _state.Save(state);
+            }
+
+            _platform.SignInPolicy.SetDontDisplayLastUserName(1);
+        }
+        else if (state.LastUserPolicyManaged)
+        {
+            RestoreLastUserPolicy(state);
+        }
+    }
+
+    private void RestoreLastUserPolicy(LogonInstallState state)
+    {
+        _platform.SignInPolicy.SetDontDisplayLastUserName(state.PriorDontDisplayLastUserName);
+        state.LastUserPolicyManaged = false;
+        state.PriorDontDisplayLastUserName = null;
+        _state.Save(state);
     }
 
     /// <summary>Provider first (so LogonUI stops loading the DLL), then the service, then the files. The configuration stays unless <paramref name="removeConfig"/> is set.</summary>
@@ -360,6 +400,18 @@ public sealed partial class LogonLifecycle
                 catch (Exception ex)
                 {
                     errors.Add($"unregister_provider: {ex.Message}");
+                }
+            }
+
+            if (state.LastUserPolicyManaged)
+            {
+                try
+                {
+                    RestoreLastUserPolicy(state);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException)
+                {
+                    errors.Add($"restore_sign_in_policy: {ex.Message}");
                 }
             }
 

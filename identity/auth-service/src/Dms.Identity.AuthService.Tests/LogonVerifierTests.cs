@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json;
+using Dms.Identity.AuthService.Directory;
 using Dms.Identity.AuthService.Logon;
 using Dms.Identity.AuthService.Tests.Support;
 
@@ -252,6 +253,57 @@ public sealed class LogonVerifierTests
         Assert.Equal("dms-pwd:" + h.World.OpenLdap.Entries[Harness.UserDn]["pwdChangedTime"][0], marker);
         // OpenLDAP changed before AD was written.
         Assert.True(h.World.Operations.IndexOf(ext) < h.World.Operations.FindIndex(o => o.Server == FakeLdapWorld.AdHost && o.Kind == "modify"));
+    }
+
+    /// <summary>OpenLDAP wrapper whose entry lookup starts failing after the Password Modify went through.</summary>
+    private sealed class FailingRereadDirectory(IOpenLdapDirectory inner) : IOpenLdapDirectory
+    {
+        private bool _changed;
+
+        public Task<OpenLdapUser?> FindUserAsync(string username, CancellationToken ct) =>
+            _changed ? throw new DirectoryException(DirectoryErrorKind.Unavailable, "down after the change") : inner.FindUserAsync(username, ct);
+
+        public Task<BindResult> BindUserAsync(OpenLdapUser user, string password, CancellationToken ct) => inner.BindUserAsync(user, password, ct);
+
+        public async Task ChangePasswordAsync(OpenLdapUser user, string oldPassword, string newPassword, CancellationToken ct)
+        {
+            await inner.ChangePasswordAsync(user, oldPassword, newPassword, ct);
+            _changed = true;
+        }
+
+        public Task<IReadOnlyList<HostHealth>> ProbeAsync(CancellationToken ct) => inner.ProbeAsync(ct);
+    }
+
+    [Fact]
+    public async Task Change_password_still_aligns_AD_when_the_entry_cannot_be_re_read_afterwards()
+    {
+        var h = new Harness();
+        h.AddAdUser("jdoe", "dms-pwd:20261101090000Z", Secrets.UserPassword);
+        var openLdap = new OpenLdapDirectory(h.Settings, h.World, new ListLogger<OpenLdapDirectory>(h.Logs), h.Time);
+        var verifier = new LogonVerifier(h.Settings, new FailingRereadDirectory(openLdap), h.Samba, h.Limiter, h.Events, new ListLogger<LogonVerifier>(h.Logs), h.Time);
+
+        var res = await verifier.VerifyAsync(Harness.Request(op: "change_password", newPassword: Secrets.NewPassword), "dev-1", TimeSpan.FromSeconds(10), CancellationToken.None);
+
+        Assert.Equal(LogonStatus.Changed, res.Status);
+        Assert.Equal(Secrets.NewPassword, h.World.OpenLdap.Passwords[Harness.UserDn]);
+        Assert.Equal(Secrets.NewPassword, h.World.Ad.Passwords[h.AdDn("jdoe")]);
+        // The marker is the old pwdChangedTime, so the next sign-in sees a mismatch and realigns.
+        Assert.NotEqual("dms-pwd:" + h.World.OpenLdap.Entries[Harness.UserDn]["pwdChangedTime"][0], h.World.Ad.Entries[h.AdDn("jdoe")]["adminDescription"][0]);
+    }
+
+    [Theory]
+    [InlineData("jdoe\nforged log line")]
+    [InlineData("jd\u0000oe")]
+    public async Task A_username_with_control_characters_is_refused_before_any_directory_access(string user)
+    {
+        var h = new Harness();
+
+        var res = await h.VerifyAsync(Harness.Request(user: user));
+
+        Assert.Equal(LogonStatus.Denied, res.Status);
+        Assert.Equal("invalid_request", res.Reason);
+        Assert.Empty(h.World.Connections);
+        Assert.DoesNotContain("\nforged", h.AllLogs);
     }
 
     [Fact]

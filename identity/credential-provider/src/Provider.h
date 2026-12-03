@@ -8,7 +8,7 @@ namespace dms {
 
 // ICredentialProvider: one tile, for CPUS_LOGON, CPUS_UNLOCK_WORKSTATION and CPUS_CHANGE_PASSWORD. It does not enumerate or wrap other
 // providers; hiding them (university_only) is the job of the separate DmsProviderFilter class.
-class DmsProvider final : public ICredentialProvider {
+class DmsProvider final : public ICredentialProvider, public ICredentialProviderSetUserArray {
 public:
     DmsProvider();
 
@@ -25,6 +25,10 @@ public:
     IFACEMETHODIMP GetCredentialCount(DWORD* pdwCount, DWORD* pdwDefault, BOOL* pbAutoLogonWithDefault) override;
     IFACEMETHODIMP GetCredentialAt(DWORD dwIndex, ICredentialProviderCredential** ppcpc) override;
 
+    // ICredentialProviderSetUserArray: LogonUI calls it before GetCredentialCount on a V2 provider. The array is only kept; our single credential
+    // is NOT tied to a user (GetUserSid S_FALSE), so LogonUI shows it as its own "Other user"-style tile.
+    IFACEMETHODIMP SetUserArray(ICredentialProviderUserArray* users) override;
+
 private:
     ~DmsProvider();
 
@@ -32,6 +36,7 @@ private:
     Scenario scenario_ = Scenario::Logon;
     DmsCredential* credential_ = nullptr;
     ICredentialProviderEvents* events_ = nullptr;
+    ICredentialProviderUserArray* users_ = nullptr;
 };
 
 }  // namespace dms

@@ -169,6 +169,98 @@ public class BridgeAndConfigTests
         Assert.False(PinnedCaValidator.Validate(leaf, null, SslPolicyErrors.None, PinnedCaValidator.ParsePins("")));
     }
 
+    /// <summary>Real root -> issuing -> server chain, like the one the backend ships as bridge_ca_pem (issuing CA + root).</summary>
+    private static (X509Certificate2 Root, X509Certificate2 Issuing, X509Certificate2 Server) Chain3(string host, string? ekuOid = "1.3.6.1.5.5.7.3.1")
+    {
+        using var rootKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var rootReq = new CertificateRequest("CN=DMS Root", rootKey, HashAlgorithmName.SHA256);
+        rootReq.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, true, 1, true));
+        rootReq.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign | X509KeyUsageFlags.CrlSign, true));
+        using X509Certificate2 root = rootReq.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-5), DateTimeOffset.UtcNow.AddDays(60));
+
+        using var issKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var issReq = new CertificateRequest("CN=DMS Issuing CA", issKey, HashAlgorithmName.SHA256);
+        issReq.CertificateExtensions.Add(new X509BasicConstraintsExtension(true, true, 0, true));
+        issReq.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.KeyCertSign, true));
+        using X509Certificate2 issuingPublic = issReq.Create(root, DateTimeOffset.UtcNow.AddDays(-4), DateTimeOffset.UtcNow.AddDays(40), RandomNumberGenerator.GetBytes(8));
+        using X509Certificate2 issuing = issuingPublic.CopyWithPrivateKey(issKey);
+
+        using var leafKey = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+        var leafReq = new CertificateRequest("CN=" + host, leafKey, HashAlgorithmName.SHA256);
+        var san = new SubjectAlternativeNameBuilder();
+        san.AddDnsName(host);
+        leafReq.CertificateExtensions.Add(san.Build());
+        if (ekuOid is not null)
+        {
+            leafReq.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid(ekuOid)], false));
+        }
+
+        using X509Certificate2 leaf = leafReq.Create(issuing, DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(10), RandomNumberGenerator.GetBytes(8));
+        return (new X509Certificate2(root.Export(X509ContentType.Cert)), new X509Certificate2(issuingPublic.Export(X509ContentType.Cert)), new X509Certificate2(leaf.Export(X509ContentType.Cert)));
+    }
+
+    private static X509Chain Presented(X509Certificate2 root, X509Certificate2 issuing, X509Certificate2 server)
+    {
+        // What TLS hands the callback: the chain the platform built for the server's leaf + intermediate (the root is not sent).
+        var presented = new X509Chain();
+        presented.ChainPolicy.TrustMode = X509ChainTrustMode.CustomRootTrust;
+        presented.ChainPolicy.CustomTrustStore.Add(root);
+        presented.ChainPolicy.ExtraStore.Add(issuing);
+        presented.ChainPolicy.RevocationMode = X509RevocationMode.NoCheck;
+        Assert.True(presented.Build(server));
+        return presented;
+    }
+
+    [Fact]
+    public void Pinned_validator_accepts_a_real_chain_with_the_issuing_ca_and_root_pinned()
+    {
+        var (root, issuing, server) = Chain3("bridge1.example");
+        // The same PEM bundle the backend sends: issuing CA first, then root.
+        var pins = PinnedCaValidator.ParsePins(issuing.ExportCertificatePem() + root.ExportCertificatePem());
+        Assert.Equal(2, pins.Count);
+
+        Assert.True(PinnedCaValidator.Validate(server, null, SslPolicyErrors.RemoteCertificateChainErrors, pins));
+        using X509Chain presented = Presented(root, issuing, server);
+        Assert.True(PinnedCaValidator.Validate(server, presented, SslPolicyErrors.None, pins));
+    }
+
+    [Fact]
+    public void Pinned_validator_accepts_a_server_when_only_the_root_is_pinned()
+    {
+        var (root, issuing, server) = Chain3("bridge1.example");
+        using X509Chain presented = Presented(root, issuing, server);
+        Assert.True(PinnedCaValidator.Validate(server, presented, SslPolicyErrors.None, PinnedCaValidator.ParsePins(root.ExportCertificatePem())));
+    }
+
+    [Fact]
+    public void Pinned_validator_rejects_a_server_certificate_from_a_different_pki_with_the_same_names()
+    {
+        var (root, issuing, _) = Chain3("bridge1.example");
+        var (_, _, rogue) = Chain3("bridge1.example");
+        var pins = PinnedCaValidator.ParsePins(issuing.ExportCertificatePem() + root.ExportCertificatePem());
+        Assert.False(PinnedCaValidator.Validate(rogue, null, SslPolicyErrors.RemoteCertificateChainErrors, pins));
+    }
+
+    [Fact]
+    public void Pinned_validator_rejects_a_client_auth_only_certificate_of_the_pinned_ca_as_the_bridge()
+    {
+        var (root, issuing, clientOnly) = Chain3("bridge1.example", ekuOid: "1.3.6.1.5.5.7.3.2");
+        var pins = PinnedCaValidator.ParsePins(issuing.ExportCertificatePem() + root.ExportCertificatePem());
+        Assert.False(PinnedCaValidator.Validate(clientOnly, null, SslPolicyErrors.None, pins));
+    }
+
+    [Fact]
+    public async Task A_garbage_pinned_ca_is_a_tls_failure_not_an_unhandled_exception()
+    {
+        string garbage = "-----BEGIN CERTIFICATE-----\nAAAAAAAA\n-----END CERTIFICATE-----";
+        var config = new StaticConfig(T.Config() with { BridgeCaPem = garbage });
+        using var client = new HttpBridgeClient(config, new FakeDevice());
+        using LogonRequest request = T.Request();
+        var ex = await Assert.ThrowsAsync<BridgeTransportException>(() =>
+            client.VerifyAsync(new Uri("https://bridge1.example/"), new BridgeRequest(request, "d", "p"), TimeSpan.FromSeconds(1), default));
+        Assert.Equal("tls_failure", ex.Message);
+    }
+
     // ---- config ----
 
     [Fact]

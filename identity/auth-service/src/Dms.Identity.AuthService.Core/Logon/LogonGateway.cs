@@ -32,7 +32,8 @@ public sealed class LogonGateway(DeviceCertificateValidator certificates, LogonV
             return new GatewayResult(403, Error: "device_mismatch");
         }
 
-        if (string.IsNullOrWhiteSpace(request.RequestId))
+        // The id ends up in the event batch sent to the backend, which refuses the whole batch for an id outside this shape.
+        if (string.IsNullOrWhiteSpace(request.RequestId) || !System.Text.RegularExpressions.Regex.IsMatch(request.RequestId, "^[A-Za-z0-9._:-]{1,64}$"))
         {
             request = request with { RequestId = Guid.NewGuid().ToString() };
         }

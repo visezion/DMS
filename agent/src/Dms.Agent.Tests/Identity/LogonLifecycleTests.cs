@@ -118,6 +118,26 @@ internal sealed class FakeAcl(LogonCalls calls) : ILogonAcl
     public void RestrictFile(string path) => calls.Log.Add("acl.file");
 }
 
+internal sealed class FakeSignInPolicy(LogonCalls calls) : ILogonSignInPolicy
+{
+    public int? Value { get; set; }
+
+    public bool FailSet { get; set; }
+
+    public int? GetDontDisplayLastUserName() => Value;
+
+    public void SetDontDisplayLastUserName(int? value)
+    {
+        calls.Log.Add("policy.set:" + (value?.ToString() ?? "delete"));
+        if (FailSet)
+        {
+            throw new InvalidOperationException("registry write refused");
+        }
+
+        Value = value;
+    }
+}
+
 internal sealed class FakeBridge : IBridgeProbe
 {
     public bool Reachable { get; set; } = true;
@@ -170,6 +190,7 @@ public sealed class LogonLifecycleTests : IDisposable
     private readonly LogonCalls _calls = new();
     private readonly FakeLogonServices _services;
     private readonly FakeProviders _providers;
+    private readonly FakeSignInPolicy _policy;
     private readonly FakeBridge _bridge = new();
     private readonly FakeCrashes _crashes = new();
     private readonly FakeFetcher _fetcher;
@@ -184,12 +205,14 @@ public sealed class LogonLifecycleTests : IDisposable
         _services = new FakeLogonServices(_calls);
         _providers = new FakeProviders(_calls);
         _fetcher = new FakeFetcher(_calls);
+        _policy = new FakeSignInPolicy(_calls);
         _paths = new LogonPaths(Path.Combine(_root, "pf"), Path.Combine(_root, "pd"), Path.Combine(_root, "pd", "staging"));
         _lifecycle = new LogonLifecycle(_paths, new LogonPlatform
         {
             Services = _services,
             Providers = _providers,
             Acl = new FakeAcl(_calls),
+            SignInPolicy = _policy,
             Bridge = _bridge,
             Crashes = _crashes,
             Fetcher = _fetcher,
@@ -572,6 +595,108 @@ public sealed class LogonLifecycleTests : IDisposable
         await Install("1.0.0");
         await Job(Runtime(), LogonJobTypes.Uninstall, new() { ["reason"] = "test", ["remove_config"] = true });
         Assert.False(File.Exists(_paths.ConfigFile));
+    }
+
+    // ---- DontDisplayLastUserName policy (university_only) ---------------------------------------
+
+    private Task<(string Status, int ExitCode, object? Result)> ConfigureUniversityOnly(bool value) =>
+        Job(Runtime(), LogonJobTypes.Configure, ConfigPayload(p => p["university_only"] = value));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task University_only_sets_the_policy_and_turning_it_off_restores_the_prior_value(int? prior)
+    {
+        _policy.Value = prior;
+
+        Assert.Equal("success", (await ConfigureUniversityOnly(true)).Status);
+        Assert.Equal(1, _policy.Value);
+        Assert.True(_lifecycle.State.Load().LastUserPolicyManaged);
+
+        // A second configure with the filter still on must not record "1" as the prior value.
+        Assert.Equal("success", (await ConfigureUniversityOnly(true)).Status);
+        Assert.Equal(prior, _lifecycle.State.Load().PriorDontDisplayLastUserName);
+
+        Assert.Equal("success", (await ConfigureUniversityOnly(false)).Status);
+        Assert.Equal(prior, _policy.Value);
+        Assert.False(_lifecycle.State.Load().LastUserPolicyManaged);
+    }
+
+    [Fact]
+    public async Task Configure_without_university_only_never_touches_a_policy_it_does_not_own()
+    {
+        _policy.Value = 1;
+
+        await ConfigureUniversityOnly(false);
+
+        Assert.Equal(1, _policy.Value);
+        Assert.DoesNotContain(_calls.Log, c => c.StartsWith("policy.", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Uninstall_restores_the_policy_the_agent_changed()
+    {
+        _policy.Value = 0;
+        await Install("1.0.0");
+        await ConfigureUniversityOnly(true);
+
+        var r = await Job(Runtime(), LogonJobTypes.Uninstall, new() { ["reason"] = "test" });
+
+        Assert.Equal("success", r.Status);
+        Assert.Equal(0, _policy.Value);
+    }
+
+    [Fact]
+    public async Task Install_keeps_the_remembered_policy_value()
+    {
+        _policy.Value = 0;
+        await Install("1.0.0");
+        await ConfigureUniversityOnly(true);
+
+        await Install("2.0.0");
+
+        LogonInstallState state = _lifecycle.State.Load();
+        Assert.True(state.LastUserPolicyManaged);
+        Assert.Equal(0, state.PriorDontDisplayLastUserName);
+    }
+
+    [Fact]
+    public async Task A_refused_policy_write_is_reported_and_the_prior_value_is_not_lost()
+    {
+        _policy.Value = 0;
+        _policy.FailSet = true;
+
+        var r = await ConfigureUniversityOnly(true);
+
+        Assert.Equal("failed", r.Status);
+        Assert.Equal("E_POLICY_WRITE", R(r)["error"]);
+        Assert.Equal(0, _lifecycle.State.Load().PriorDontDisplayLastUserName);
+    }
+
+    [Fact]
+    public void A_hung_sc_query_times_out_and_counts_as_not_present_and_not_running()
+    {
+        var control = new ScLogonServiceControl(async (_, _, token) =>
+        {
+            await Task.Delay(Timeout.InfiniteTimeSpan, token);
+            return (0, "RUNNING", string.Empty);
+        }, TimeSpan.FromMilliseconds(200));
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+
+        Assert.False(control.Exists());
+        Assert.False(control.IsRunning());
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(5), $"took {watch.Elapsed}");
+    }
+
+    [Fact]
+    public void A_normal_sc_query_still_reports_running()
+    {
+        var control = new ScLogonServiceControl((_, _, _) => Task.FromResult((0, "STATE : 4  RUNNING", string.Empty)), TimeSpan.FromSeconds(5));
+
+        Assert.True(control.Exists());
+        Assert.True(control.IsRunning());
     }
 
     // ---- status ---------------------------------------------------------------------------------

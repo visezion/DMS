@@ -138,6 +138,14 @@ public sealed class LogonInstallState
 
     [JsonPropertyName("crash_unregistered_at")]
     public DateTimeOffset? CrashUnregisteredAt { get; set; }
+
+    /// <summary>True while the agent has set the Windows policy <c>DontDisplayLastUserName=1</c> for university_only; <see cref="PriorDontDisplayLastUserName"/> is what to put back.</summary>
+    [JsonPropertyName("last_user_policy_managed")]
+    public bool LastUserPolicyManaged { get; set; }
+
+    /// <summary>The value the policy had before the agent changed it; <c>null</c> means the value did not exist.</summary>
+    [JsonPropertyName("prior_dont_display_last_user_name")]
+    public int? PriorDontDisplayLastUserName { get; set; }
 }
 
 /// <summary>Loads and saves <see cref="LogonInstallState"/> atomically.</summary>
