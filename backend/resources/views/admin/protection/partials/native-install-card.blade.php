@@ -23,7 +23,7 @@
     $checkWord = ['pass' => 'Pass', 'warn' => 'Warning', 'fail' => 'Fail'];
     $stateTone = ['awaiting_approval' => 'amber', 'queued' => 'sky', 'running' => 'sky', 'succeeded' => 'emerald', 'failed' => 'rose', 'expired' => 'amber', 'cancelled' => 'slate', 'rejected' => 'rose'];
     $stateText = [
-        'awaiting_approval' => 'Waiting for a second person to approve',
+        'awaiting_approval' => 'Waiting for approval',
         'queued' => 'Approved, waiting for the PC to pick it up',
         'running' => 'Running on the PC',
         'succeeded' => 'Finished',

@@ -1008,7 +1008,7 @@ class ProtectionCommandService
             'tenant_id' => $tenantId,
             'request_type' => 'protection_batch',
             'request_ref_id' => $batchId,
-            'risk_level' => in_array($action, [ProtectionActionCatalog::ENGINE_UNINSTALL, ...ProtectionActionCatalog::SECOND_PERSON_ACTIONS], true) ? 'critical' : 'high',
+            'risk_level' => in_array($action, [ProtectionActionCatalog::ENGINE_UNINSTALL, ...ProtectionActionCatalog::CRITICAL_ACTIONS], true) ? 'critical' : 'high',
             'reason' => mb_substr(sprintf(
                 'Protection action "%s" on %d device(s) requested by %s%s',
                 $action,
@@ -1041,19 +1041,9 @@ class ProtectionCommandService
             throw ProtectionException::forbidden('You need the '.$required.' permission to decide this approval.');
         }
 
-        if (($this->settings->requireDistinctApprover() || $this->batchNeedsSecondPerson($approval)) && $approval->requested_by !== null && (int) $approval->requested_by === (int) $approver->id) {
+        if ($this->settings->requireDistinctApprover() && $approval->requested_by !== null && (int) $approval->requested_by === (int) $approver->id) {
             throw new ProtectionException('The requester cannot approve their own request.', 'self_approval_not_allowed', 403);
         }
-    }
-
-    /**
-     * Installing or removing DMS Native Protection is approved by a second person whatever the protection settings say.
-     */
-    private function batchNeedsSecondPerson(ApprovalRequest $approval): bool
-    {
-        $action = ProtectionCommand::query()->where('batch_id', $approval->request_ref_id)->value('action');
-
-        return is_string($action) && in_array($action, ProtectionActionCatalog::SECOND_PERSON_ACTIONS, true);
     }
 
     private function expirePendingApproval(ApprovalRequest $approval): void

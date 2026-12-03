@@ -32,9 +32,10 @@ final class ProtectionActionCatalog
     public const NATIVE_ACTIONS = [self::NATIVE_PREFLIGHT, self::NATIVE_INSTALL, self::NATIVE_UNINSTALL, self::NATIVE_BOOT_ONCE];
 
     /**
-     * Actions whose approval must come from a second person, whatever the "distinct approver" setting says.
+     * Actions approved as critical risk. Like every approval, a second person is required only when the "distinct approver" setting
+     * is on; a single-administrator install approves its own request (still an explicit, audited step).
      */
-    public const SECOND_PERSON_ACTIONS = [self::NATIVE_INSTALL, self::NATIVE_UNINSTALL];
+    public const CRITICAL_ACTIONS = [self::NATIVE_INSTALL, self::NATIVE_UNINSTALL];
 
     public const PERM_VIEW = 'protection.view';
     public const PERM_OPERATE = 'protection.operate';

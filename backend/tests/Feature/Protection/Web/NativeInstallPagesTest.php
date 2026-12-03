@@ -213,7 +213,7 @@ class NativeInstallPagesTest extends TestCase
             ->assertSee('temporary, plus the new disk')
             ->assertSee('The PC restarts and from then on boots from the protected disk.')
             ->assertSee('1 of 1')
-            ->assertSee('A second person must approve it. You cannot approve your own request.')
+            ->assertSee('The protection settings let you approve your own request.')
             ->assertSee('name="ack_backup"', false)
             ->assertDontSee('data-native-waves', false);
     }
@@ -233,6 +233,7 @@ class NativeInstallPagesTest extends TestCase
 
     public function test_confirming_creates_a_pending_approval_and_the_page_shows_it_then_progress_and_the_outcome(): void
     {
+        app(\App\Services\Protection\ProtectionSettings::class)->update(['require_distinct_approver' => true], null);
         $device = $this->pc();
         $this->passing($device);
         $token = $this->token($this->start('native_install', [$device->id], ['mode' => 'convert']));
@@ -248,7 +249,7 @@ class NativeInstallPagesTest extends TestCase
 
         $this->get(route('admin.protection.devices.show', $device->id))->assertOk()
             ->assertSee('data-native-progress', false)
-            ->assertSee('Waiting for a second person to approve')
+            ->assertSee('Waiting for approval')
             ->assertSee('Nothing has been sent to the PC.');
 
         // The requester cannot approve; a second manager can.
@@ -335,18 +336,34 @@ class NativeInstallPagesTest extends TestCase
         $this->assertSame(['target' => 'service-os', 'command_id' => $command->id], $job->payload);
     }
 
-    public function test_uninstall_needs_a_reason_and_a_second_persons_approval(): void
+    public function test_a_single_administrator_approves_their_own_install_when_the_setting_is_off(): void
+    {
+        $device = $this->pc();
+        $this->passing($device);
+        $token = $this->token($this->start('native_install', [$device->id], ['mode' => 'convert']));
+        $this->confirm($token, ['mode' => 'convert', 'restart_when' => 'none', 'reason' => 'Spare lab PC'] + $this->acks())->assertSessionHasNoErrors();
+
+        $command = ProtectionCommand::query()->where('action', 'native_install')->firstOrFail();
+        $this->assertSame('pending_approval', $command->status);
+        $approval = ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail();
+        $this->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'backup taken'])->assertSessionHasNoErrors()->assertSessionMissing('protection_error');
+
+        $this->assertSame('queued', $command->fresh()->status);
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_native_install')->count());
+    }
+
+    public function test_uninstall_needs_a_reason_and_an_approval(): void
     {
         $device = $this->protectedPc();
         $token = $this->token($this->start('native_uninstall', [$device->id]));
 
-        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('A second person must approve it. You cannot approve your own request.');
+        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('The protection settings let you approve your own request.');
         $this->confirm($token, ['reason' => ''])->assertSessionHasErrors('reason');
         $this->confirm($token, ['reason' => 'Returning the PC to class use'])->assertSessionHasNoErrors();
 
         $this->assertSame('pending_approval', session('protection_batch')['status']);
         $this->assertSame(0, DmsJob::query()->where('job_type', 'protection_native_uninstall')->count());
-        $this->get(route('admin.protection.devices.show', $device->id))->assertOk()->assertSee('Waiting for a second person to approve');
+        $this->get(route('admin.protection.devices.show', $device->id))->assertOk()->assertSee('Waiting for approval');
     }
 
     public function test_uninstall_and_recovery_boot_are_skipped_on_a_pc_without_the_layout(): void

@@ -8,14 +8,14 @@ return [
             'The "What do you want to do?" buttons (Restart PCs, Start maintenance, Refreeze, Install protection on a PC, Recovery code) only appear if your role allows them. The first three open the Computers list with that action preselected; you still tick PCs and review before anything is sent.',
             'In "Needs attention", each PC row has a one-click button that depends on its state: Restart now or Restart (restart pending), Refreeze (unprotected), Refresh status (error). It goes to a review page first.',
             '"Open" or "Open and fix" on a row opens that PC\'s detail page. "See all" shows the full attention list on the Computers page.',
-            'The "Review approvals" link appears when requests are waiting for a second person.',
+            'The "Review approvals" link appears when requests are waiting for approval.',
             '"More details" expands technical sections: fleet counts, status ring, engine versions, protection types, upcoming maintenance windows, active releases, recent commands and recent events.',
         ],
         'sees' => [
             'Protected: the engine confirmed protection is active now, so changes are erased at restart. In maintenance: changes are kept until refreeze.',
             'Needs attention covers PCs that are unprotected, pending restart, in error or unsupported. Offline PCs are counted separately because their protection cannot be confirmed.',
             'A PC that has not checked in recently is always shown as Offline, never as Protected. A PC that never reported is Unknown.',
-            'An amber box shows how many requests are waiting for approval. Nothing happens on the PC until a second person approves.',
+            'An amber box shows how many requests are waiting for approval. Nothing happens on the PC until someone approves (a second person when the protection setting requires one).',
             'In the details: the status ring and legend per status, installed engine versions with counts, "Differ from active" (PCs not on the active release), overlay warnings, and events per day for 14 days split into info, warning and critical.',
             'Recent commands show the action, the PC, its status badge and a link to the batch it belongs to.',
         ],
@@ -224,7 +224,7 @@ return [
     ],
 
     'admin.protection.recovery' => [
-        'purpose' => 'Gives a recovery code to someone locked out at a PC, handles approvals that need a second person, and lists issued codes.',
+        'purpose' => 'Gives a recovery code to someone locked out at a PC, handles requests waiting for approval, and lists issued codes.',
         'actions' => [
             'The recovery code form: enter the PC (hostname or id), the 9-digit challenge shown on its screen, the purpose and a reason. You get a 10-digit response.',
             'Approve or Reject (with an optional note) requests waiting in "Approvals waiting for a decision", if you have the required permission.',

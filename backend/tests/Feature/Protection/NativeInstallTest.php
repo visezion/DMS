@@ -16,6 +16,7 @@ use App\Services\Protection\CommandSubmission;
 use App\Services\Protection\NativeInstallFacts;
 use App\Services\Protection\ProtectionActionCatalog;
 use App\Services\Protection\ProtectionCommandService;
+use App\Services\Protection\ProtectionSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Support\CreatesProtectionFixtures;
@@ -300,8 +301,9 @@ class NativeInstallTest extends TestCase
     // Approval by a second person, payloads, idempotency, audit
     // ------------------------------------------------------------------------------------------------
 
-    public function test_install_always_waits_for_a_second_person_and_then_sends_the_design_payload(): void
+    public function test_install_always_waits_for_approval_and_a_second_person_when_the_setting_says_so_then_sends_the_design_payload(): void
     {
+        app(ProtectionSettings::class)->update(['require_distinct_approver' => true], null);
         $device = $this->deviceWithEngine();
         $this->preflight($device, $this->passingChecks());
         $requester = $this->makeUser(['protection.view', 'protection.manage']);
@@ -318,7 +320,7 @@ class NativeInstallTest extends TestCase
         $this->assertSame('protection.manage', $approval->required_role);
         $this->assertSame('critical', $approval->risk_level);
 
-        // Even with the "distinct approver" setting off, the requester cannot approve a native install.
+        // With the "distinct approver" setting on, the requester cannot approve a native install.
         try {
             $this->service()->approve($approval, $requester);
             $this->fail('self approval must be refused');
@@ -385,8 +387,9 @@ class NativeInstallTest extends TestCase
         $this->assertSame(0, DmsJob::query()->where('job_type', 'protection_native_install')->count());
     }
 
-    public function test_uninstall_waits_for_approval_and_sends_the_reason(): void
+    public function test_uninstall_waits_for_approval_and_refuses_self_approval_when_a_second_person_is_required(): void
     {
+        app(ProtectionSettings::class)->update(['require_distinct_approver' => true], null);
         $device = $this->vhdxDevice();
         $requester = $this->makeUser(['protection.manage']);
 
@@ -400,6 +403,25 @@ class NativeInstallTest extends TestCase
         } finally {
             $this->assertSame(0, DmsJob::query()->count());
         }
+    }
+
+    public function test_a_single_administrator_approves_their_own_install_when_the_distinct_approver_setting_is_off(): void
+    {
+        $device = $this->deviceWithEngine();
+        $this->preflight($device, $this->passingChecks());
+        $admin = $this->makeUser(['protection.view', 'protection.manage']);
+
+        $result = $this->install($device, ['mode' => 'convert'], $admin->id);
+        $this->assertTrue($result->pendingApproval(), 'the install still waits for an explicit approval');
+        $this->assertSame(0, DmsJob::query()->where('job_type', 'protection_native_install')->count());
+
+        $approval = ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail();
+        $this->assertSame('critical', $approval->risk_level);
+        $command = $this->service()->approve($approval, $admin, 'Spare lab PC, backup taken')[0];
+
+        $this->assertSame('queued', $command->status);
+        $this->assertSame('protection_native_install', DmsJob::query()->findOrFail($command->job_id)->job_type);
+        $this->assertSame('approved', $approval->fresh()->status);
     }
 
     public function test_uninstall_job_payload_is_the_reason_after_a_second_person_approves(): void
