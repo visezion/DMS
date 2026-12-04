@@ -5,6 +5,10 @@
         ? \App\Models\Identity\IdentityLogonEvent::query()->where(fn ($q) => $q->where('device_id', $device->id)->orWhere('computer', $device->hostname))->orderByDesc('at')->limit(5)->get()
         : collect();
     $logonOk = \App\Services\Identity\Logon\LogonEventService::SUCCESS_RESULTS;
+    // A computer the agent reports as not domain-joined gets the join command right here (the tile cannot be installed before).
+    $logonJoin = $canLogon && \App\Services\Identity\Logon\LogonJobService::domainJoinedOf($device) === false
+        ? app(\App\Services\Identity\Logon\LogonServiceManager::class)->domainJoin()
+        : null;
 @endphp
 @if ($canLogon && ($logonHealth || $logonEvents->isNotEmpty() || \Illuminate\Support\Facades\Route::has('admin.identity.logon.activity')))
     <x-ui.card title="Windows sign-in" icon="key-round" description="Sign-in tile health and the last attempts on this computer." data-logon-device-card>
@@ -17,6 +21,12 @@
             </ul>
         @else
             <p class="text-sm">This computer has not reported Windows sign-in health.</p>
+        @endif
+        @if ($logonJoin)
+            <div class="mt-3" data-logon-device-join>
+                <p class="text-sm"><x-ui.badge tone="warning" label="Not joined to the domain" /> University sign-in needs this computer in the domain first.</p>
+                <div class="mt-2">@include('admin.identity.logon.partials.domain-join', ['domainJoin' => $logonJoin, 'joinId' => 'domain-join-'.$device->id])</div>
+            </div>
         @endif
         @if ($logonEvents->isNotEmpty())
             <ul class="ds-list mt-3" data-logon-events>

@@ -35,6 +35,7 @@ class LogonServiceController extends DirectoryController
             'packages' => IdentityLogonPackage::query()->orderByDesc('created_at')->limit(10)->get(),
             'devices' => Device::query()->orderBy('hostname')->limit(500)->get(['id', 'hostname']),
             'publicBase' => rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/'),
+            'domainJoin' => $this->service->domainJoin(),
             'canManage' => $request->user()->hasPermission('identity.logon.manage'),
         ]);
     }

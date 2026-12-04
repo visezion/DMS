@@ -12,6 +12,7 @@ use App\Services\Integrations\ConnectorManager;
 use App\Services\Pki\PkiService;
 use App\Support\Tenancy;
 use App\Support\TenantContext;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 /**
@@ -216,6 +217,24 @@ class LogonServiceManager
         $pem = (string) file_get_contents($path);
 
         return str_contains($pem, 'BEGIN CERTIFICATE') ? $pem : null;
+    }
+
+    /**
+     * The "join this computer to the domain" command for the Samba AD connector chosen in the Windows sign-in settings, or null when none is set.
+     * Resolving a domain controller given by name is cached for 10 minutes so the page never waits on DNS each time.
+     *
+     * @return array{domain:string,netbios:string,account:string,dns:list<string>,command:string,check:string}|null
+     */
+    public function domainJoin(): ?array
+    {
+        $samba = $this->instance((string) ($this->settings->all()['samba_connector_id'] ?? ''), 'samba_ad');
+        if (! $samba) {
+            return null;
+        }
+        $sc = $this->connectors->context($samba);
+        $resolve = static fn (string $name): array => Cache::remember('identity.domain-join.dns.'.strtolower($name), 600, static fn () => gethostbynamel($name) ?: []);
+
+        return DomainJoinCommand::build((string) $sc->config('realm'), (string) $sc->config('netbios_domain'), SambaAdConnector::hostList((string) $sc->config('hosts')), $resolve);
     }
 
     private function instance(string $id, string $connector): ?ConnectorInstance

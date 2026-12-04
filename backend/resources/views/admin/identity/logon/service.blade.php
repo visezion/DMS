@@ -27,6 +27,14 @@
             @endif
         </x-ui.card>
 
+        <x-ui.card title="Join a computer to the domain" icon="monitor" description="The University sign-in tile only works on computers joined to the domain. This command is built from the Samba AD settings." data-domain-join-card>
+            @if ($domainJoin)
+                @include('admin.identity.logon.partials.domain-join', ['domainJoin' => $domainJoin])
+            @else
+                <p class="text-sm">Choose the Samba AD connection (with its realm) in the Windows sign-in settings, and the command appears here.</p>
+            @endif
+        </x-ui.card>
+
         @if ($canManage)
             <x-ui.card title="Service token" description="The service on this server reads its local token from a file. The token is never shown.">
                 <p class="text-sm">Token file: <code>{{ $tokenFile }}</code></p>

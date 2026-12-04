@@ -567,6 +567,26 @@ class WindowsSignInTest extends TestCase
         $this->get('/api/v1/identity/logon-packages/'.Str::uuid().'/download')->assertStatus(403);
     }
 
+    public function test_the_join_command_is_shown_on_the_service_page_and_on_a_workgroup_computer(): void
+    {
+        $viewer = $this->makeUser(['identity.logon.view']);
+        $this->actingAs($viewer)->get(route('admin.identity.logon.service'))->assertOk()->assertSee('data-domain-join-card', false)
+            ->assertDontSee('data-domain-join-command', false)->assertSee('Choose the Samba AD connection');
+
+        [$ldap, $samba] = $this->connectors(['hosts' => '192.0.2.10, 192.0.2.11']);
+        app(LogonSettings::class)->set(['ldap_connector_id' => $ldap->id, 'samba_connector_id' => $samba->id]);
+        $command = "Get-NetAdapter | Where-Object Status -eq 'Up' | Set-DnsClientServerAddress -ServerAddresses 192.0.2.10,192.0.2.11; Add-Computer -DomainName dmslab.example -Credential DMSLAB\\Administrator -Restart";
+        $this->get(route('admin.identity.logon.service'))->assertOk()->assertSee($command)->assertDontSee(self::RESET_PASSWORD);
+
+        $workgroup = $this->device('CIU');
+        $workgroup->forceFill(['tags' => ['inventory' => ['device_identity' => ['domain_joined' => false]]]])->save();
+        $joined = $this->device('LAB01-PC02');
+        $joined->forceFill(['tags' => ['inventory' => ['device_identity' => ['domain_joined' => true]]]])->save();
+        $admin = $this->makeSuperAdmin();
+        $this->actingAs($admin)->get(route('admin.devices.show', $workgroup->id))->assertOk()->assertSee('data-logon-device-join', false)->assertSee($command);
+        $this->get(route('admin.devices.show', $joined->id))->assertOk()->assertDontSee('data-logon-device-join', false);
+    }
+
     public function test_install_is_refused_for_a_computer_the_agent_reports_as_not_domain_joined(): void
     {
         Storage::fake('local');
