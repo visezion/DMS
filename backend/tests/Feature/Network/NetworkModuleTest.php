@@ -275,6 +275,19 @@ class NetworkModuleTest extends TestCase
         }
     }
 
+    public function test_the_subnets_page_says_when_a_sweep_is_running(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->get(route('admin.network.subnets'))->assertOk()->assertDontSee('data-sweep-running', false);
+        $device = $this->makeDevice(['hostname' => 'SWEEPER-01']);
+        \App\Models\DmsJob::query()->create([
+            'id' => (string) \Illuminate\Support\Str::uuid(), 'job_type' => 'network_discover', 'status' => 'queued', 'priority' => 30,
+            'payload' => ['source' => 'operator', 'sweep' => ['enabled' => true, 'cidr' => '10.20.30.0/24']], 'target_type' => 'device', 'target_id' => $device->id,
+            'expires_at' => now()->addMinutes(20),
+        ]);
+        $this->get(route('admin.network.subnets'))->assertOk()->assertSee('data-sweep-running', false)->assertSee('10.20.30.0/24')->assertSee('SWEEPER-01');
+    }
+
     public function test_the_pages_need_the_network_permissions(): void
     {
         $this->actingAs($this->makeUser(['devices.read']))->get('/admin/network')->assertForbidden();

@@ -1,4 +1,13 @@
 <x-network.page title="Subnets" description="Known networks and how full they are" help="The networks DMS knows about, how many of their addresses were seen, and how full they are. Subnets are found automatically from the agents; you can add or correct them.">
+    @if (($runningSweeps ?? collect())->isNotEmpty())
+        <meta http-equiv="refresh" content="30">
+        <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" role="status" data-sweep-running>
+            @foreach ($runningSweeps as $sweep)
+                <p><strong>Sweep running</strong> of {{ $sweep['cidr'] ?: 'a subnet' }}@if ($sweep['host']) from {{ $sweep['host'] }}@endif, started {{ $sweep['since']?->diffForHumans() }}.</p>
+            @endforeach
+            <p class="mt-1 text-xs">New addresses appear when the sweep finishes, usually within one or two minutes. This page refreshes by itself until then.</p>
+        </div>
+    @endif
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         @if ($stats->isEmpty())
             <p class="text-sm text-slate-600">No subnets yet.</p>

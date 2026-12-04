@@ -48,10 +48,17 @@ class NetworkController extends Controller
 
     public function subnets(NetworkInventory $inventory, Request $request): View
     {
+        // Sweeps still waiting for or running on their computer (results arrive only when the sweep is done).
+        $running = \App\Models\DmsJob::query()->where('job_type', 'network_discover')->whereIn('status', ['queued', 'running'])
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->latest()->limit(20)->get()
+            ->filter(fn ($job) => (bool) data_get($job->payload, 'sweep.enabled'));
+        $hosts = \App\Models\Device::query()->whereIn('id', $running->pluck('target_id')->all())->pluck('hostname', 'id');
+
         return view('admin.network.subnets', [
             'stats' => $inventory->subnetStats(),
             'sensors' => $this->onlineDevices(),
             'can' => $this->can($request),
+            'runningSweeps' => $running->map(fn ($job) => ['cidr' => (string) data_get($job->payload, 'sweep.cidr'), 'host' => $hosts[$job->target_id] ?? null, 'since' => $job->created_at])->values(),
         ]);
     }
 
