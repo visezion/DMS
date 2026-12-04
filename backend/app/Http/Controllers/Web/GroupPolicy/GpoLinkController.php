@@ -24,17 +24,20 @@ class GpoLinkController extends Controller
     {
         $containers = [];
         $gpos = [];
+        $computers = [];
         $readError = null;
         try {
             $containers = $this->reader->containers();
             foreach ($this->reader->gpos() as $gpo) {
                 $gpos[$gpo->guid] = $gpo;
             }
+            $computers = $this->reader->computerContainers();
+            ksort($computers);
         } catch (Throwable $e) {
             $readError = 'Could not read Group Policy from the domain controller: '.$e->getMessage();
         }
 
-        return view('admin.group-policy.containers', ['containers' => $containers, 'gpos' => $gpos, 'readError' => $readError] + $this->common($request));
+        return view('admin.group-policy.containers', ['containers' => $containers, 'gpos' => $gpos, 'computers' => $computers, 'readError' => $readError] + $this->common($request));
     }
 
     public function link(Request $request): RedirectResponse
@@ -89,6 +92,39 @@ class GpoLinkController extends Controller
             $this->service->setInheritance($data['dn'], $data['block'] === '1', $request->user()?->id);
 
             return back()->with('status', $data['block'] === '1' ? 'Inheritance blocked: GPOs linked above no longer apply here, except enforced ones.' : 'Inheritance restored.');
+        });
+    }
+
+    public function createOu(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['parent_dn' => ['required', 'string', 'max:1000'], 'name' => ['required', 'string', 'max:64']]);
+
+        return $this->attempt(function () use ($data, $request) {
+            $this->service->createOu($data['parent_dn'], $data['name'], $request->user()?->id);
+
+            return back()->with('status', 'OU "'.$data['name'].'" created. Link GPOs to it and move computers into it.');
+        });
+    }
+
+    public function deleteOu(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['dn' => ['required', 'string', 'max:1000']]);
+
+        return $this->attempt(function () use ($data, $request) {
+            $this->service->deleteOu($data['dn'], $request->user()?->id);
+
+            return back()->with('status', 'OU deleted.');
+        });
+    }
+
+    public function moveComputer(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['computer' => ['required', 'string', 'max:15'], 'target_dn' => ['required', 'string', 'max:1000']]);
+
+        return $this->attempt(function () use ($data, $request) {
+            $this->service->moveComputer($data['computer'], $data['target_dn'], $request->user()?->id);
+
+            return back()->with('status', $data['computer'].' moved. It applies the GPOs of its new place at its next Group Policy refresh (or Refresh now on its page).');
         });
     }
 

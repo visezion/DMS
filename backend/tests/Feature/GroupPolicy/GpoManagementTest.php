@@ -247,6 +247,29 @@ class GpoManagementTest extends TestCase
         $this->assertSame([], FakeSambaToolRunner::$calls);
     }
 
+    public function test_ous_are_created_deleted_and_computers_moved_with_safety_rules(): void
+    {
+        $this->post(route('admin.gpo.containers.ou.store'), ['parent_dn' => self::BASE, 'name' => 'Lab 2'])->assertSessionHasNoErrors();
+        $this->assertSame(['add', ['OU=Lab 2,'.self::BASE], ['ou']], [FakeSambaToolRunner::$calls[0]['sub'], FakeSambaToolRunner::$calls[0]['positionals'], ['ou']]);
+        $this->post(route('admin.gpo.containers.ou.store'), ['parent_dn' => self::BASE, 'name' => 'Bad,Name'])->assertSessionHasErrors('gpo');
+        $this->post(route('admin.gpo.containers.ou.store'), ['parent_dn' => 'OU=Ghost,'.self::BASE, 'name' => 'X'])->assertSessionHasErrors('gpo');
+
+        // LAB-PC01 sits in OU=Lab: the OU cannot be deleted until it is empty; Domain Controllers never.
+        $this->post(route('admin.gpo.containers.ou.destroy'), ['dn' => 'OU=Lab,'.self::BASE])->assertSessionHasErrors('gpo');
+        $this->post(route('admin.gpo.containers.ou.destroy'), ['dn' => 'OU=Domain Controllers,'.self::BASE])->assertSessionHasErrors('gpo');
+
+        FakeSambaToolRunner::$calls = [];
+        $this->post(route('admin.gpo.containers.computers.move'), ['computer' => 'LAB-PC01', 'target_dn' => 'CN=Computers,'.self::BASE])->assertSessionHasNoErrors();
+        $this->assertSame(['move', ['LAB-PC01', 'CN=Computers,'.self::BASE]], [FakeSambaToolRunner::$calls[0]['sub'], FakeSambaToolRunner::$calls[0]['positionals']]);
+        $this->assertSame(['ou_create', 'computer_move'], GpoChange::query()->where('status', 'succeeded')->orderBy('created_at')->pluck('action')->all());
+
+        // A domain controller is never moved; unknown computers and the domain root are refused.
+        FakeLdapAdapter::$entries['computers'][] = FakeLdapAdapter::entry('CN=DC1,OU=Domain Controllers,'.self::BASE, ['cn' => 'DC1']);
+        $this->post(route('admin.gpo.containers.computers.move'), ['computer' => 'DC1', 'target_dn' => 'OU=Lab,'.self::BASE])->assertSessionHasErrors('gpo');
+        $this->post(route('admin.gpo.containers.computers.move'), ['computer' => 'NOPE', 'target_dn' => 'OU=Lab,'.self::BASE])->assertSessionHasErrors('gpo');
+        $this->post(route('admin.gpo.containers.computers.move'), ['computer' => 'LAB-PC01', 'target_dn' => self::BASE])->assertSessionHasErrors('gpo');
+    }
+
     public function test_viewers_cannot_change_anything(): void
     {
         $this->actingAs($this->makeUser(['gpo.view']));

@@ -40,6 +40,9 @@ Route::middleware(['auth', 'module.gpo'])->prefix('admin/group-policy')->name('a
         Route::post('/links/delete', [GpoLinkController::class, 'unlink'])->name('links.destroy');
         Route::post('/links/move', [GpoLinkController::class, 'move'])->name('links.move');
         Route::post('/containers/inheritance', [GpoLinkController::class, 'inheritance'])->name('containers.inheritance');
+        Route::post('/containers/ou', [GpoLinkController::class, 'createOu'])->name('containers.ou.store');
+        Route::post('/containers/ou/delete', [GpoLinkController::class, 'deleteOu'])->name('containers.ou.destroy');
+        Route::post('/containers/computers/move', [GpoLinkController::class, 'moveComputer'])->name('containers.computers.move');
         Route::post('/devices/{deviceId}/refresh', [GpoActivityController::class, 'refresh'])->whereUuid('deviceId')->name('devices.refresh');
         Route::post('/devices/{deviceId}/report', [GpoActivityController::class, 'report'])->whereUuid('deviceId')->name('devices.report');
     });

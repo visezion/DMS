@@ -76,6 +76,30 @@ final class SambaToolCommands
         return new SambaToolInvocation('backup', [], [self::guid($guid)], null, $tmpDir);
     }
 
+    /** Creates an OU (its parent must exist). */
+    public static function ouAdd(string $dn, string $baseDn, string $description): SambaToolInvocation
+    {
+        $options = trim($description) !== '' ? ['--description='.self::name($description)] : [];
+
+        return new SambaToolInvocation('add', $options, [self::dn($dn, $baseDn)], null, null, ['ou']);
+    }
+
+    /** Deletes an OU. Never with --force-subtree-delete: Samba refuses an OU that still holds objects. */
+    public static function ouDelete(string $dn, string $baseDn): SambaToolInvocation
+    {
+        return new SambaToolInvocation('delete', [], [self::dn($dn, $baseDn)], null, null, ['ou']);
+    }
+
+    /** Moves a computer account into a container. */
+    public static function computerMove(string $computer, string $targetDn, string $baseDn): SambaToolInvocation
+    {
+        if (preg_match('/^[A-Za-z0-9-]{1,15}$/', $computer) !== 1) {
+            throw new SambaToolException('That is not a computer name.');
+        }
+
+        return new SambaToolInvocation('move', [], [$computer, self::dn($targetDn, $baseDn)], null, null, ['computer']);
+    }
+
     /** Adds access rules to a directory object (delegation). The SDDL is built by DMS from fixed rights and a checked SID. */
     public static function dsaclSet(string $dn, string $baseDn, string $sddl): SambaToolInvocation
     {

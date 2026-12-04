@@ -40,6 +40,7 @@ return [
     'admin.gpo.containers' => [
         'purpose' => 'The domain and its OUs, with the GPOs linked to each one in order, and the OUs that block inheritance.',
         'actions' => [
+            'Create an OU (for example one per lab), delete an empty one, or move a computer into an OU so it gets that OU\'s GPOs.',
             'Block or restore inheritance on an OU.',
             'Ask every enrolled PC in an OU to refresh Group Policy or to send a report.',
             'Open a GPO from its link to change the link.',

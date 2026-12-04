@@ -1,5 +1,5 @@
 @php
-    $actionLabels = ['create' => 'Created', 'delete' => 'Deleted', 'rename' => 'Renamed', 'status' => 'Status changed', 'link' => 'Linked', 'link_options' => 'Link changed', 'link_order' => 'Link order changed', 'unlink' => 'Unlinked', 'inheritance' => 'Inheritance changed', 'settings' => 'Settings changed'];
+    $actionLabels = ['create' => 'Created', 'delete' => 'Deleted', 'rename' => 'Renamed', 'status' => 'Status changed', 'link' => 'Linked', 'link_options' => 'Link changed', 'link_order' => 'Link order changed', 'unlink' => 'Unlinked', 'inheritance' => 'Inheritance changed', 'settings' => 'Settings changed', 'ou_create' => 'OU created', 'ou_delete' => 'OU deleted', 'computer_move' => 'Computer moved'];
 @endphp
 <x-ui.card title="Changes made from DMS" description="Every change, with who made it and the result. Changes made in GPMC are not listed here." flush>
     @if ($changes->isEmpty())
@@ -24,6 +24,8 @@
                             {{ $c->after['loaded'] ?? 0 }} set, {{ $c->after['removed'] ?? 0 }} removed
                         @elseif (isset($c->before['name'], $c->after['name']))
                             {{ $c->before['name'] }} → {{ $c->after['name'] }}
+                        @elseif ($c->action === 'computer_move' && isset($c->before['from']))
+                            from <code>{{ $c->before['from'] }}</code>
                         @endif
                         @if ($c->backup_path)<div>Backup kept on the DMS server.</div>@endif
                         @if ($c->duration_ms)<div class="text-slate-500">{{ $c->duration_ms }} ms</div>@endif

@@ -196,6 +196,94 @@ class GpoService
         });
     }
 
+    /** Creates an OU under an existing container (the domain or another OU). */
+    public function createOu(string $parentDn, string $name, ?int $actor): GpoChange
+    {
+        $this->requireManagement();
+        $parent = $this->reader->container($parentDn, true) ?? throw new RuntimeException('That parent container was not found in the directory.');
+        $name = SambaToolCommands::name($name);
+        if (preg_match('/[,+"\\\\<>;=#]/', $name) === 1) {
+            throw new RuntimeException('OU names cannot contain , + " \\ < > ; = #');
+        }
+        $dn = 'OU='.$name.','.$parent->dn;
+        if ($this->reader->container($dn, true) !== null) {
+            throw new RuntimeException('That OU already exists.');
+        }
+
+        return $this->record('ou_create', 'container', null, $dn, $name, $actor, fn () => null, function (GpoChange $change) use ($dn) {
+            $this->runner->run($this->availability->target(), $command = SambaToolCommands::ouAdd($dn, $this->availability->baseDn(), 'Created from DMS'));
+            $change->command = $command->summary();
+
+            return ['dn' => $this->reader->container($dn, true)?->dn];
+        });
+    }
+
+    /** Deletes an empty OU. The Domain Controllers OU and the OUs DMS works in are never deleted. */
+    public function deleteOu(string $dn, ?int $actor): GpoChange
+    {
+        $this->requireManagement();
+        $container = $this->reader->container($dn, true) ?? throw new RuntimeException('That OU was not found in the directory.');
+        if ($container->type !== 'ou' || in_array(strtolower(GpoRules::squash($container->dn)), $this->protectedOus(), true)) {
+            throw new RuntimeException('"'.$container->name.'" is needed by the domain or by DMS and is not deleted from DMS.');
+        }
+        foreach ($this->reader->containers(true) as $other) {
+            if ($other->dn !== $container->dn && str_ends_with(strtolower(GpoRules::squash($other->dn)), ','.strtolower(GpoRules::squash($container->dn)))) {
+                throw new RuntimeException('"'.$container->name.'" still holds other OUs. Delete or move them first.');
+            }
+        }
+        foreach ($this->reader->computerContainers(true) as $host => $where) {
+            if (strcasecmp(GpoRules::squash($where), GpoRules::squash($container->dn)) === 0) {
+                throw new RuntimeException('"'.$container->name.'" still holds computers ('.$host.'). Move them first.');
+            }
+        }
+
+        return $this->record('ou_delete', 'container', null, $container->dn, $container->name, $actor, fn () => ['dn' => $container->dn, 'gplink' => $container->gpLink], function (GpoChange $change) use ($container) {
+            // Samba refuses an OU that still holds users or other objects (no subtree delete is ever asked for).
+            $this->runner->run($this->availability->target(), $command = SambaToolCommands::ouDelete($container->dn, $this->availability->baseDn()));
+            $change->command = $command->summary();
+
+            return null;
+        });
+    }
+
+    /** Moves a computer account to an OU (or back to the default Computers container). Domain controllers are never moved. */
+    public function moveComputer(string $computer, string $targetDn, ?int $actor): GpoChange
+    {
+        $this->requireManagement();
+        $base = $this->availability->baseDn();
+        $computer = strtoupper(trim($computer));
+        $current = $this->reader->computerContainers(true)[$computer] ?? throw new RuntimeException('That computer account was not found in the directory.');
+        if (GpoRules::isDomainControllersOu($current, $base)) {
+            throw new RuntimeException($computer.' is a domain controller. DMS never moves domain controllers.');
+        }
+        $default = 'CN=Computers,'.$base;
+        $target = strcasecmp(GpoRules::squash($targetDn), GpoRules::squash($default)) === 0 ? $default : ($this->reader->container($targetDn, true)?->dn ?? throw new RuntimeException('That target OU was not found in the directory.'));
+        if (GpoRules::isDomainControllersOu($target, $base) || GpoRules::isDomainRoot($target, $base)) {
+            throw new RuntimeException('Computers are moved into an OU or the Computers container, not into '.$target.'.');
+        }
+        if (strcasecmp(GpoRules::squash($current), GpoRules::squash($target)) === 0) {
+            throw new RuntimeException($computer.' is already there.');
+        }
+
+        return $this->record('computer_move', 'container', null, $target, $computer, $actor, fn () => ['computer' => $computer, 'from' => $current], function (GpoChange $change) use ($computer, $target, $base) {
+            $this->runner->run($this->availability->target(), $command = SambaToolCommands::computerMove($computer, $target, $base));
+            $change->command = $command->summary();
+
+            return ['computer' => $computer, 'to' => $this->reader->computerContainers(true)[$computer] ?? $target];
+        });
+    }
+
+    /** @return list<string> lower-case squashed DNs of OUs that are never deleted */
+    private function protectedOus(): array
+    {
+        $base = $this->availability->baseDn();
+        $managed = trim((string) $this->availability->context()?->config('managed_ou'));
+
+        return array_values(array_filter(array_map(fn ($dn) => strtolower(GpoRules::squash($dn)), [
+            'OU=Domain Controllers,'.$base, 'OU=DMS Service Accounts,'.$base, $managed,
+        ])));
+    }
+
     /** Reads the registry settings of a GPO from the domain controller and refreshes DMS's copy. @return list<GpoRegistryEntry> */
     public function readSettings(string $guid): array
     {
