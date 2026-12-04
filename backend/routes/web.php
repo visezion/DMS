@@ -300,6 +300,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
         Route::post('/devices/{deviceId}/recovery-key/forget', [ProtectionRecoveryController::class, 'forgetKey'])->middleware('permission:protection.recovery')->name('devices.recovery-key.forget');
 
         Route::get('/releases', [ProtectionReleaseController::class, 'index'])->middleware('permission:protection.view')->name('releases');
+        Route::get('/readiness', [\App\Http\Controllers\Web\Protection\ProtectionReadinessController::class, 'index'])->middleware('permission:protection.view')->name('readiness');
         Route::post('/releases', [ProtectionReleaseController::class, 'store'])->middleware('permission:protection.releases')->name('releases.store');
         Route::patch('/releases/{releaseId}', [ProtectionReleaseController::class, 'update'])->middleware('permission:protection.releases')->name('releases.update');
         Route::post('/releases/{releaseId}/activate', [ProtectionReleaseController::class, 'activate'])->middleware('permission:protection.releases')->name('releases.activate');

@@ -53,7 +53,7 @@ final class Navigation
                 'key' => 'settings',
                 'label' => 'Settings',
                 'route' => 'admin.protection.policies',
-                'patterns' => ['admin.protection.policies*', 'admin.protection.volumes*', 'admin.protection.storage*', 'admin.protection.releases*', 'admin.protection.settings*'],
+                'patterns' => ['admin.protection.policies*', 'admin.protection.volumes*', 'admin.protection.storage*', 'admin.protection.releases*', 'admin.protection.settings*', 'admin.protection.readiness*'],
                 'icon' => '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>',
                 'children' => [
                     ['label' => 'Policies', 'route' => 'admin.protection.policies', 'fragment' => null, 'patterns' => ['admin.protection.policies*']],
@@ -61,6 +61,7 @@ final class Navigation
                     ['label' => 'Protected drives', 'route' => 'admin.protection.volumes', 'fragment' => null, 'patterns' => ['admin.protection.volumes*']],
                     ['label' => 'Saved-data space', 'route' => 'admin.protection.storage', 'fragment' => null, 'patterns' => ['admin.protection.storage*']],
                     ['label' => 'Protection settings', 'route' => 'admin.protection.settings', 'fragment' => null, 'patterns' => ['admin.protection.settings*']],
+                    ['label' => 'Native readiness', 'route' => 'admin.protection.readiness', 'fragment' => null, 'patterns' => ['admin.protection.readiness*']],
                 ],
             ],
             [

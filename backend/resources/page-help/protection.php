@@ -277,6 +277,14 @@ return [
         ],
     ],
 
+    'admin.protection.readiness' => [
+        'purpose' => 'What still keeps DMS Native Protection experimental, measured from this installation\'s own records instead of a promise.',
+        'actions' => ['Read each line: "Not yet" shows what is missing, with the numbers behind it.', 'Close the gaps on spare lab PCs with a full disk backup: convert more PCs, run freeze/thaw cycles, test uninstall and the recovery boot, move PCs to HTTPS.'],
+        'sees' => ['Ten criteria with Met or Not yet and the evidence for each, and how many are met.'],
+        'know' => ['DMS never removes the "experimental" label by itself; a person decides once every criterion holds.', 'Counts come from protection commands and the reported state of each PC, so they only include what DMS did.'],
+        'related' => [['Engine updates', 'admin.protection.releases'], ['Protection settings', 'admin.protection.settings']],
+    ],
+
     'admin.protection.releases' => [
         'purpose' => 'Manages the protection engine software versions that PCs install and update from.',
         'actions' => [
