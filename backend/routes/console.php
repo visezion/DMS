@@ -96,6 +96,9 @@ Schedule::command('dms:classroom:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:network:tick')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('dms:gpo:tick')->hourly()->withoutOverlapping(10);
 
+// Jobs: close runs of deleted devices, expired jobs and devices that never answered, so nothing stays queued forever.
+Schedule::command('dms:jobs:housekeeping')->everyFifteenMinutes()->withoutOverlapping(10);
+
 // Agent hardening: tamper-detection counterpart of the service ACL (missed check-ins) and event retention.
 Schedule::command('dms:agent-security:maintain --skip-prune')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('dms:agent-security:maintain --skip-missed')->dailyAt('03:40');

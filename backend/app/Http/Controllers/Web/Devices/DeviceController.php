@@ -810,7 +810,8 @@ class DeviceController extends Controller
                 $deletedEvents = (int) JobEvent::query()->whereIn('job_run_id', $runIds)->delete();
             }
 
-            return [
+            $jobIds = JobRun::query()->where('device_id', $device->id)->pluck('job_id')->all();
+            $counts = [
                 'memberships' => (int) \DB::table('device_group_memberships')->where('device_id', $device->id)->delete(),
                 'identities' => (int) \DB::table('device_identities')->where('device_id', $device->id)->delete(),
                 'policy_assignments' => (int) \DB::table('policy_assignments')->where('target_type', 'device')->where('target_id', $device->id)->delete(),
@@ -820,6 +821,10 @@ class DeviceController extends Controller
                 'enrollment_tokens' => (int) EnrollmentToken::query()->where('used_by_device_id', $device->id)->update(['used_by_device_id' => null]),
                 'devices' => (int) Device::query()->where('id', $device->id)->delete(),
             ];
+            // Jobs that only waited for this device would otherwise stay "queued" forever.
+            app(\App\Services\Jobs\JobHousekeeping::class)->afterDeviceRemoved($jobIds);
+
+            return $counts;
         });
     }
 }

@@ -78,18 +78,27 @@ public sealed class LdapDirectoryConnection : IDirectoryConnection
 {
     private readonly DirectoryEndpoint _endpoint;
     private readonly ILdapTransport _transport;
+    private readonly StuckCallTracker _stuck;
     private readonly object _tlsGate = new();
     private bool _tlsReady;
     private DirectoryException? _tlsFailure;
+
+    // Lifetime: the transport is never disposed while a library call is still running on it (closing a wldap32 session under a
+    // blocked call can hang the process), and a connection whose call missed its deadline is never used again.
+    private readonly object _lifeGate = new();
+    private int _inFlight;
+    private bool _disposed;
+    private bool _abandoned;
 
     public LdapDirectoryConnection(DirectoryEndpoint endpoint) : this(endpoint, new SystemLdapTransport(endpoint))
     {
     }
 
-    public LdapDirectoryConnection(DirectoryEndpoint endpoint, ILdapTransport transport)
+    public LdapDirectoryConnection(DirectoryEndpoint endpoint, ILdapTransport transport, StuckCallTracker? stuck = null)
     {
         _endpoint = endpoint;
         _transport = transport;
+        _stuck = stuck ?? StuckCallTracker.Shared;
     }
 
     /// <summary>Makes sure the channel is protected before anything is sent. Runs on the worker thread, once; a failure is remembered (fail closed).</summary>
@@ -259,7 +268,42 @@ public sealed class LdapDirectoryConnection : IDirectoryConnection
             return response.ResponseValue;
         }, ct);
 
-    public void Dispose() => _transport.Dispose();
+    /// <summary>Closes the connection now, or as soon as a call still running on it returns.</summary>
+    public void Dispose()
+    {
+        lock (_lifeGate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            if (_inFlight > 0) return;
+        }
+
+        _transport.Dispose();
+    }
+
+    private void Enter()
+    {
+        lock (_lifeGate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_abandoned)
+            {
+                throw new DirectoryException(DirectoryErrorKind.Unavailable, "An earlier call on this connection did not finish; it is not used again.");
+            }
+
+            _inFlight++;
+        }
+    }
+
+    private void Leave()
+    {
+        lock (_lifeGate)
+        {
+            if (--_inFlight > 0 || !_disposed) return;
+        }
+
+        _transport.Dispose();
+    }
 
     private DirectoryResponse Send(DirectoryRequest request)
     {
@@ -274,12 +318,22 @@ public sealed class LdapDirectoryConnection : IDirectoryConnection
         }
     }
 
-    /// <summary>Runs a blocking library call on the thread pool, bounded by the connect+operation deadline and the caller's token, and normalises exceptions.</summary>
+    /// <summary>
+    /// Runs a blocking library call on its own thread, bounded by the connect+operation deadline and the caller's token, and
+    /// normalises exceptions. A dedicated thread (not the thread pool) means a call the library never returns from cannot starve
+    /// the rest of the service; such calls are counted in <see cref="StuckCallTracker"/>.
+    /// </summary>
     private async Task<T> RunAsync<T>(Func<T> work, CancellationToken ct)
     {
+        if (_stuck.Saturated)
+        {
+            throw new DirectoryException(DirectoryErrorKind.Unavailable, "Too many directory calls are stuck; new calls are refused until they return.");
+        }
+
+        Enter();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(_endpoint.ConnectTimeout + _endpoint.OperationTimeout);
-        var task = Task.Run(() =>
+        var task = Task.Factory.StartNew(() =>
         {
             try
             {
@@ -298,13 +352,23 @@ public sealed class LdapDirectoryConnection : IDirectoryConnection
             {
                 throw new DirectoryException(DirectoryErrorKind.Unavailable, "The directory did not answer in time.", ex);
             }
-        }, CancellationToken.None);
+            finally
+            {
+                Leave();
+            }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
         var finished = await Task.WhenAny(task, Task.Delay(Timeout.Infinite, deadline.Token)).ConfigureAwait(false);
         if (finished != task)
         {
-            // The blocking call keeps running until the library times it out; its result is ignored.
-            _ = task.ContinueWith(t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
+            // The blocking call keeps running until the library returns; its result is ignored and the connection is retired.
+            lock (_lifeGate) _abandoned = true;
+            long ticket = _stuck.Add();
+            _ = task.ContinueWith(t =>
+            {
+                _ = t.Exception;
+                _stuck.Release(ticket);
+            }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
             ct.ThrowIfCancellationRequested();
             throw new DirectoryException(DirectoryErrorKind.Unavailable, "The directory did not answer in time.");
         }

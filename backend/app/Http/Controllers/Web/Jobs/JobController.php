@@ -474,6 +474,8 @@ class JobController extends Controller
             ->selectRaw("sum(case when status = 'running' then 1 else 0 end) as running_runs")
             ->selectRaw("sum(case when status = 'success' then 1 else 0 end) as success_runs")
             ->selectRaw("sum(case when status in ('failed','non_compliant') then 1 else 0 end) as failed_runs")
+            ->selectRaw("sum(case when status = 'expired' then 1 else 0 end) as expired_runs")
+            ->selectRaw("sum(case when status in ('cancelled','canceled') then 1 else 0 end) as cancelled_runs")
             ->whereIn('job_id', $jobIds)
             ->groupBy('job_id')
             ->get()
@@ -482,7 +484,8 @@ class JobController extends Controller
         $dirtyUpdates = [];
         foreach ($items as $job) {
             $agg = $aggregates->get($job->id);
-            $computed = 'queued';
+            // A job without runs keeps its own status (waiting for approval, or closed by housekeeping after its device was deleted).
+            $computed = (string) $job->status;
             if ($agg) {
                 $pending = (int) ($agg->pending_runs ?? 0);
                 $acked = (int) ($agg->acked_runs ?? 0);
@@ -501,6 +504,10 @@ class JobController extends Controller
                     $computed = 'failed';
                 } elseif ($total > 0 && $success === $total) {
                     $computed = 'completed';
+                } elseif ((int) ($agg->expired_runs ?? 0) > 0) {
+                    $computed = 'expired';
+                } elseif ((int) ($agg->cancelled_runs ?? 0) > 0) {
+                    $computed = 'cancelled';
                 } else {
                     $computed = 'running';
                 }

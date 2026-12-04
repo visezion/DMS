@@ -170,8 +170,32 @@ public sealed class HealthReporter(
         }
 
         var report = new HealthReport(DateTimeOffset.UtcNow, version, s.Configured, ldap, dcs);
+        LogChanges(Latest, report);
         Volatile.Write(ref _latest, report);
         await backend.PostHealthAsync(report, ct).ConfigureAwait(false);
         return report;
+    }
+
+    /// <summary>One log line when a host stops answering and one when it is back, so an outage is visible in the service log.</summary>
+    private void LogChanges(HealthReport before, HealthReport after)
+    {
+        var wasOk = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (kind, host, ok) in before.Ldap.Select(h => ("LDAP", h.Host, h.Ok)).Concat(before.Dcs.Select(d => ("DC", d.Host, d.Ok))))
+        {
+            wasOk[kind + " " + host] = ok;
+        }
+
+        foreach (var (kind, host, ok, ms) in after.Ldap.Select(h => ("LDAP", h.Host, h.Ok, h.Ms)).Concat(after.Dcs.Select(d => ("DC", d.Host, d.Ok, d.Ms))))
+        {
+            bool known = wasOk.TryGetValue(kind + " " + host, out bool previous);
+            if (!ok && (!known || previous))
+            {
+                log.LogWarning("Health probe: {Kind} {Host} is not answering ({Ms} ms).", kind, host, ms);
+            }
+            else if (ok && known && !previous)
+            {
+                log.LogInformation("Health probe: {Kind} {Host} is answering again.", kind, host);
+            }
+        }
     }
 }

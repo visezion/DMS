@@ -99,7 +99,7 @@ The service is shipped and supervised by DMS itself; there is no separate server
    - Windows host: `deploy/install-windows-service.ps1 -InstallDir <publish folder> -DmsStorageDir <storage folder>` (registers the `DmsAuthService` Windows service under a virtual service account, automatic restart on crash, read-only access to the two storage folders, firewall rule for port 9443).
 4. Open the chosen PC-facing port (default TCP 9443) in the firewall for the lab network. The backend channel needs no firewall rule.
 
-Supervision: the process exits with a clear message and code 78 on a configuration error; otherwise the supervisor restarts it after a crash. It reports its health to the backend every minute (shown on the Bridges & directory health page), and `GET /v1/health` can be used by a monitor.
+Supervision: the process exits with a clear message and code 78 on a configuration error; otherwise the supervisor restarts it after a crash. It reports its health to the backend every minute (shown on the Bridges & directory health page), and `GET /v1/health` can be used by a monitor. A directory call the LDAP library never returns from (for example a TLS handshake a server never finishes) cannot freeze the service: calls run on their own threads, the connection is never closed under a blocked call, new calls are refused while 8 or more are stuck, and if one stays stuck for 5 minutes the process exits with code 75 so the supervisor restarts it (the Windows installer sets `sc failureflag` for this).
 
 ### Foreground run for the lab
 

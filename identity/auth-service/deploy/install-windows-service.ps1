@@ -32,6 +32,8 @@ Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Services\$ServiceName" -N
 
 # Restart automatically after a crash: 5 s, 5 s, 30 s; reset the failure counter after a day.
 sc.exe failure $ServiceName reset= 86400 actions= restart/5000/restart/5000/restart/30000 | Out-Null
+# Also when it stops itself with an error code (the directory watchdog exits with 75 when LDAP calls are stuck).
+sc.exe failureflag $ServiceName 1 | Out-Null
 sc.exe config $ServiceName obj= $ServiceAccount | Out-Null
 
 # Read-only access to exactly the two folders it needs.

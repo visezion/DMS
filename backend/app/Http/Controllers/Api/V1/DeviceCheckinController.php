@@ -20,6 +20,7 @@ use App\Models\PolicyVersion;
 use App\Models\RemediationActionResult;
 use App\Services\AuditLogger;
 use App\Services\CommandEnvelopeSigner;
+use App\Services\Jobs\JobHousekeeping;
 use App\Services\Protection\ProtectionActionCatalog;
 use App\Services\Protection\ProtectionIngestionService;
 use App\Services\Protection\ProtectionJobLifecycle;
@@ -196,6 +197,8 @@ class DeviceCheckinController extends Controller
             ->join('jobs', 'jobs.id', '=', 'job_runs.job_id')
             ->where('job_runs.device_id', $device->id)
             ->where('job_runs.status', 'pending')
+            // A cancelled or expired job is never handed out, even if one of its runs was left waiting.
+            ->whereNotIn('jobs.status', ['cancelled', 'canceled', 'expired'])
             ->where(function ($query) {
                 $query->whereNull('job_runs.next_retry_at')->orWhere('job_runs.next_retry_at', '<=', now());
             })
@@ -1330,27 +1333,7 @@ class DeviceCheckinController extends Controller
 
     private function syncJobStatus(string $jobId): void
     {
-        $runs = JobRun::query()->where('job_id', $jobId)->pluck('status');
-        if ($runs->isEmpty()) {
-            return;
-        }
-
-        if ($runs->contains(fn ($s) => in_array($s, ['pending', 'acked', 'running'], true))) {
-            DmsJob::query()->where('id', $jobId)->update(['status' => 'queued']);
-            return;
-        }
-
-        if ($runs->contains('failed') || $runs->contains('non_compliant')) {
-            DmsJob::query()->where('id', $jobId)->update(['status' => 'failed']);
-            return;
-        }
-
-        if ($runs->every(fn ($s) => $s === 'success')) {
-            DmsJob::query()->where('id', $jobId)->update(['status' => 'success']);
-            return;
-        }
-
-        DmsJob::query()->where('id', $jobId)->update(['status' => 'running']);
+        app(JobHousekeeping::class)->syncStatus($jobId);
     }
 
     private function queueLegacyAgentUninstallFallback(string $deviceId, DmsJob $sourceJob): ?string
@@ -1433,8 +1416,11 @@ class DeviceCheckinController extends Controller
             DB::table('device_identities')->where('device_id', $device->id)->delete();
             DB::table('policy_assignments')->where('target_type', 'device')->where('target_id', $device->id)->delete();
             ComplianceResult::query()->where('device_id', $device->id)->delete();
+            $jobIds = JobRun::query()->where('device_id', $device->id)->pluck('job_id')->all();
             JobRun::query()->where('device_id', $device->id)->delete();
             $device->delete();
+            // Jobs that only waited for this device would otherwise stay "queued" forever.
+            app(JobHousekeeping::class)->afterDeviceRemoved($jobIds);
         });
     }
 

@@ -197,7 +197,7 @@
                                         'running' => 'bg-sky-100 text-sky-700',
                                         'acked' => 'bg-indigo-100 text-indigo-700',
                                         'queued', 'pending' => 'bg-amber-100 text-amber-700',
-                                        'cancelled', 'canceled' => 'bg-slate-200 text-slate-700',
+                                        'cancelled', 'canceled', 'expired' => 'bg-slate-200 text-slate-700',
                                         default => 'bg-slate-100 text-slate-700',
                                     };
                                     $targetId = (string) ($job->target_id ?? '');

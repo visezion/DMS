@@ -7,6 +7,7 @@ use App\Models\DmsJob;
 use App\Models\GroupPolicy\GpoDeviceReport;
 use App\Services\GroupPolicy\GpoJobs;
 use App\Services\GroupPolicy\GroupPolicyAvailability;
+use App\Services\Jobs\JobHousekeeping;
 use Illuminate\Console\Command;
 use RuntimeException;
 
@@ -22,11 +23,12 @@ class GpoTick extends Command
 
     private const PER_RUN = 50;
 
-    public function handle(GroupPolicyAvailability $availability, GpoJobs $jobs): int
+    public function handle(GroupPolicyAvailability $availability, GpoJobs $jobs, JobHousekeeping $housekeeping): int
     {
         if (! $availability->enabled()) {
-            $cancelled = DmsJob::query()->whereIn('job_type', [GpoJobs::JOB_REFRESH, GpoJobs::JOB_REPORT])->where('status', 'queued')
-                ->update(['status' => 'cancelled', 'updated_at' => now()]);
+            // Runs too: a waiting run of a cancelled job must not reach the PC.
+            $cancelled = $housekeeping->cancelJobs(DmsJob::query()->whereIn('job_type', [GpoJobs::JOB_REFRESH, GpoJobs::JOB_REPORT])
+                ->where('status', 'queued')->pluck('id')->all(), 'cancelled: Group Policy management is off');
             $this->info("Group Policy is off; cancelled {$cancelled} waiting job(s).");
 
             return self::SUCCESS;

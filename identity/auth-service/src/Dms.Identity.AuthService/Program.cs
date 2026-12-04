@@ -74,6 +74,8 @@ builder.Services.AddSingleton(sp => new HealthReporter(
     sp.GetRequiredService<IOpenLdapDirectory>(), sp.GetRequiredService<ISambaDirectory>(), sp.GetRequiredService<ISettingsProvider>(),
     sp.GetRequiredService<IBackendApi>(), options.Backend, version, sp.GetRequiredService<ILogger<HealthReporter>>()));
 builder.Services.AddHostedService<BackendWorkerHost>();
+builder.Services.AddSingleton(StuckCallTracker.Shared);
+builder.Services.AddHostedService<DirectoryWatchdog>();
 
 var app = builder.Build();
 
