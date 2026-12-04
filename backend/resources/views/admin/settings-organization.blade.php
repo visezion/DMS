@@ -23,6 +23,7 @@
                     <option value="{{ $zone }}" @selected(old('org_timezone', $values['org_timezone']) === $zone)>{{ $zone }}</option>
                 @endforeach
             </select>
+            <p class="mt-1 text-xs text-slate-500" data-org-timezone-hint>Every time on the dashboard is shown in this zone, and class and maintenance times are read in it. Times already recorded are not converted when you change it, so set it once, at setup.</p>
             @error('org_timezone')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
         </div>
         <div>
