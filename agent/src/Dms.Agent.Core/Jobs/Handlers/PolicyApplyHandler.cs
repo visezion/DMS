@@ -1481,9 +1481,6 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
         bool blockInternetUpdates = config.TryGetProperty("block_internet_updates", out var blockNode)
             && blockNode.ValueKind is JsonValueKind.True or JsonValueKind.False
             && blockNode.GetBoolean();
-        const string wuPath = @"HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings";
-        const string wuPolicyRoot = @"HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate";
-        const string wuPolicyAu = @"HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU";
 
         updateSource = updateSource.Trim().ToLowerInvariant();
         if (updateSource != "" && updateSource != "microsoft" && updateSource != "wsus")
@@ -1491,59 +1488,77 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
             updateSource = string.Empty;
         }
 
-        if (enforce)
+        // Every value is written (when enforcing) and then read back, so the rule is compliant only when Windows holds them all.
+        var mismatches = new List<string>();
+        foreach (JsonElement value in WindowsUpdateValues(config, start, end, updateSource, wsusServer, wsusStatusServer, targetGroup, enableTargetGroup, blockInternetUpdates))
         {
-            ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPath}}","name":"ActiveHoursStart","type":"DWORD","value":{{start}}}"""), true);
-            ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPath}}","name":"ActiveHoursEnd","type":"DWORD","value":{{end}}}"""), true);
-            if (config.TryGetProperty("au_options", out var auNode) && auNode.ValueKind == JsonValueKind.Number && auNode.TryGetInt32(out var auOptions))
+            (bool ok, _) = ApplyRegistry(value, enforce);
+            if (!ok)
             {
-                ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyAu}}","name":"AUOptions","type":"DWORD","value":{{auOptions}}}"""), true);
-            }
-            if (config.TryGetProperty("no_auto_reboot_with_logged_on_users", out var noRebootNode) && (noRebootNode.ValueKind is JsonValueKind.True or JsonValueKind.False))
-            {
-                int noReboot = noRebootNode.GetBoolean() ? 1 : 0;
-                ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyAu}}","name":"NoAutoRebootWithLoggedOnUsers","type":"DWORD","value":{{noReboot}}}"""), true);
-            }
-            if (config.TryGetProperty("pause_updates_days", out var pauseNode) && pauseNode.ValueKind == JsonValueKind.Number && pauseNode.TryGetInt32(out var pauseDays))
-            {
-                if (pauseDays > 0)
-                {
-                    ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"DeferQualityUpdatesPeriodInDays","type":"DWORD","value":{{pauseDays}}}"""), true);
-                    ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"DeferFeatureUpdatesPeriodInDays","type":"DWORD","value":{{pauseDays}}}"""), true);
-                }
-            }
-            if (updateSource == "wsus")
-            {
-                if (!string.IsNullOrWhiteSpace(wsusServer))
-                {
-                    ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"WUServer","type":"STRING","value":"{{wsusServer}}"}"""), true);
-                    string statusServerValue = string.IsNullOrWhiteSpace(wsusStatusServer) ? wsusServer : wsusStatusServer;
-                    ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"WUStatusServer","type":"STRING","value":"{{statusServerValue}}"}"""), true);
-                }
-                ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyAu}}","name":"UseWUServer","type":"DWORD","value":1}"""), true);
-                int targetEnabled = enableTargetGroup && !string.IsNullOrWhiteSpace(targetGroup) ? 1 : 0;
-                ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"TargetGroupEnabled","type":"DWORD","value":{{targetEnabled}}}"""), true);
-                if (targetEnabled == 1)
-                {
-                    ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"TargetGroup","type":"STRING","value":"{{targetGroup}}"}"""), true);
-                }
-                if (blockInternetUpdates)
-                {
-                    ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"DoNotConnectToWindowsUpdateInternetLocations","type":"DWORD","value":1}"""), true);
-                }
-            }
-            else if (updateSource == "microsoft")
-            {
-                ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyAu}}","name":"UseWUServer","type":"DWORD","value":0}"""), true);
-                ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"WUServer","type":"STRING","ensure":"absent"}"""), true);
-                ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"WUStatusServer","type":"STRING","ensure":"absent"}"""), true);
-                ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"TargetGroup","type":"STRING","ensure":"absent"}"""), true);
-                ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"TargetGroupEnabled","type":"DWORD","value":0}"""), true);
-                ApplyRegistry(JsonSerializer.Deserialize<JsonElement>($$"""{"path":"{{wuPolicyRoot}}","name":"DoNotConnectToWindowsUpdateInternetLocations","type":"DWORD","value":0}"""), true);
+                mismatches.Add(value.GetProperty("name").GetString() ?? "?");
             }
         }
 
-        return (true, $"windows update active hours {start}-{end}");
+        return mismatches.Count == 0
+            ? (true, $"windows update active hours {start}-{end}")
+            : (false, $"windows update settings not in place: {string.Join(", ", mismatches)}");
+    }
+
+    /// <summary>The registry values a windows_update rule sets (registry rule shape), built without string interpolation.</summary>
+    internal static List<JsonElement> WindowsUpdateValues(JsonElement config, int start, int end, string updateSource, string wsusServer, string wsusStatusServer, string targetGroup, bool enableTargetGroup, bool blockInternetUpdates)
+    {
+        const string wuPath = @"HKLM\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings";
+        const string wuPolicyRoot = @"HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate";
+        const string wuPolicyAu = @"HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU";
+        var values = new List<JsonElement>();
+        void Set(string path, string name, string type, object value) => values.Add(JsonSerializer.SerializeToElement(new Dictionary<string, object> { ["path"] = path, ["name"] = name, ["type"] = type, ["value"] = value }));
+        void Absent(string path, string name) => values.Add(JsonSerializer.SerializeToElement(new Dictionary<string, object> { ["path"] = path, ["name"] = name, ["type"] = "STRING", ["ensure"] = "absent" }));
+
+        Set(wuPath, "ActiveHoursStart", "DWORD", start);
+        Set(wuPath, "ActiveHoursEnd", "DWORD", end);
+        if (config.TryGetProperty("au_options", out var auNode) && auNode.ValueKind == JsonValueKind.Number && auNode.TryGetInt32(out var auOptions))
+        {
+            Set(wuPolicyAu, "AUOptions", "DWORD", auOptions);
+        }
+        if (config.TryGetProperty("no_auto_reboot_with_logged_on_users", out var noRebootNode) && (noRebootNode.ValueKind is JsonValueKind.True or JsonValueKind.False))
+        {
+            Set(wuPolicyAu, "NoAutoRebootWithLoggedOnUsers", "DWORD", noRebootNode.GetBoolean() ? 1 : 0);
+        }
+        if (config.TryGetProperty("pause_updates_days", out var pauseNode) && pauseNode.ValueKind == JsonValueKind.Number && pauseNode.TryGetInt32(out var pauseDays) && pauseDays > 0)
+        {
+            Set(wuPolicyRoot, "DeferQualityUpdatesPeriodInDays", "DWORD", pauseDays);
+            Set(wuPolicyRoot, "DeferFeatureUpdatesPeriodInDays", "DWORD", pauseDays);
+        }
+        if (updateSource == "wsus")
+        {
+            if (!string.IsNullOrWhiteSpace(wsusServer))
+            {
+                Set(wuPolicyRoot, "WUServer", "STRING", wsusServer);
+                Set(wuPolicyRoot, "WUStatusServer", "STRING", string.IsNullOrWhiteSpace(wsusStatusServer) ? wsusServer : wsusStatusServer);
+            }
+            Set(wuPolicyAu, "UseWUServer", "DWORD", 1);
+            int targetEnabled = enableTargetGroup && !string.IsNullOrWhiteSpace(targetGroup) ? 1 : 0;
+            Set(wuPolicyRoot, "TargetGroupEnabled", "DWORD", targetEnabled);
+            if (targetEnabled == 1)
+            {
+                Set(wuPolicyRoot, "TargetGroup", "STRING", targetGroup);
+            }
+            if (blockInternetUpdates)
+            {
+                Set(wuPolicyRoot, "DoNotConnectToWindowsUpdateInternetLocations", "DWORD", 1);
+            }
+        }
+        else if (updateSource == "microsoft")
+        {
+            Set(wuPolicyAu, "UseWUServer", "DWORD", 0);
+            Absent(wuPolicyRoot, "WUServer");
+            Absent(wuPolicyRoot, "WUStatusServer");
+            Absent(wuPolicyRoot, "TargetGroup");
+            Set(wuPolicyRoot, "TargetGroupEnabled", "DWORD", 0);
+            Set(wuPolicyRoot, "DoNotConnectToWindowsUpdateInternetLocations", "DWORD", 0);
+        }
+
+        return values;
     }
 
     private static async Task<(bool Compliant, string Message)> CheckBitLockerAsync(JsonElement config, bool enforce, CancellationToken cancellationToken)
