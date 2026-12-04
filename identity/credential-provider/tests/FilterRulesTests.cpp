@@ -78,6 +78,14 @@ TEST(Filter_handles_empty_and_null_input) {
     CHECK(allow[0]);
 }
 
+// Lab regression (CIU): tile 0.1.0 always asked to be the default, so LogonUI opened on it and the local user's own sign-in was out of sight.
+TEST(Tile_is_preselected_only_in_university_only_mode) {
+    CHECK_EQ(DefaultCredentialIndex(true, true), static_cast<DWORD>(0));
+    CHECK_EQ(DefaultCredentialIndex(true, false), static_cast<DWORD>(CREDENTIAL_PROVIDER_NO_DEFAULT));
+    CHECK_EQ(DefaultCredentialIndex(false, true), static_cast<DWORD>(CREDENTIAL_PROVIDER_NO_DEFAULT));
+    CHECK_EQ(DefaultCredentialIndex(false, false), static_cast<DWORD>(CREDENTIAL_PROVIDER_NO_DEFAULT));
+}
+
 TEST(Config_university_only_parsing) {
     CHECK(!ParseTileTexts("").universityOnly);
     CHECK(!ParseTileTexts("{}").universityOnly);

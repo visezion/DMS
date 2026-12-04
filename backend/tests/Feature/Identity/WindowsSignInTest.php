@@ -567,6 +567,27 @@ class WindowsSignInTest extends TestCase
         $this->get('/api/v1/identity/logon-packages/'.Str::uuid().'/download')->assertStatus(403);
     }
 
+    public function test_install_is_refused_for_a_computer_the_agent_reports_as_not_domain_joined(): void
+    {
+        Storage::fake('local');
+        $this->actingAs($this->makeUser(['identity.logon.view', 'identity.logon.manage']));
+        $this->post(route('admin.identity.logon.service.packages.store'), ['package' => UploadedFile::fake()->createWithContent('dms-logon.zip', 'PK'), 'version' => '1.0.4'])->assertSessionHasNoErrors();
+
+        // Lab regression (CIU): the tile on a workgroup computer took over the sign-in screen and could not sign anyone in.
+        $workgroup = $this->device('CIU');
+        $workgroup->forceFill(['tags' => ['inventory' => ['device_identity' => ['domain_joined' => false]]]])->save();
+        $this->post(route('admin.identity.logon.service.deploy'), ['action' => 'install', 'device_ids' => [$workgroup->id], 'public_base_url' => 'https://dms.school.example'])->assertSessionHasErrors('directory');
+        $this->assertFalse(DmsJob::query()->where('job_type', 'identity_logon_install')->exists());
+        $this->assertFalse(LogonJobService::domainJoinedOf($workgroup));
+
+        // uninstall still works there, and a joined computer (or one with no inventory yet) installs
+        $this->post(route('admin.identity.logon.service.deploy'), ['action' => 'uninstall', 'device_ids' => [$workgroup->id]])->assertSessionHasNoErrors();
+        $joined = $this->device('LAB01-PC02');
+        $joined->forceFill(['tags' => ['device_identity' => ['domain_joined' => true]]])->save();
+        $this->post(route('admin.identity.logon.service.deploy'), ['action' => 'install', 'device_ids' => [$joined->id, $this->device()->id], 'public_base_url' => 'https://dms.school.example'])->assertSessionHasNoErrors();
+        $this->assertSame(2, DmsJob::query()->where('job_type', 'identity_logon_install')->count());
+    }
+
     public function test_uninstall_and_status_payloads_and_agent_health_is_stored(): void
     {
         $device = $this->device();

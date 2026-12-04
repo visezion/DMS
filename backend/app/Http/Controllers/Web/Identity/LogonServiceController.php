@@ -72,6 +72,11 @@ class LogonServiceController extends DirectoryController
         if ($devices->isEmpty()) {
             return back()->withErrors(['directory' => 'Choose at least one computer.']);
         }
+        // Checked for the whole selection first, so a refusal never leaves it half queued.
+        $workgroup = $type === IdentityJobs::LOGON_INSTALL ? $devices->filter(fn (Device $d) => LogonJobService::domainJoinedOf($d) === false) : collect();
+        if ($workgroup->isNotEmpty()) {
+            return back()->withErrors(['directory' => 'Not joined to the domain: '.$workgroup->pluck('hostname')->implode(', ').'. The University sign-in tile signs users in to the domain, so join these computers to the domain first, then install it.']);
+        }
 
         return $this->attempt(function () use ($devices, $type, $data, $base, $request): void {
             foreach ($devices as $device) {

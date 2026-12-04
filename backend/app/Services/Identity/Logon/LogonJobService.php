@@ -133,6 +133,9 @@ class LogonJobService
      */
     public function queue(Device $device, string $type, array $params, string $publicBaseUrl, ?int $actorId): DmsJob
     {
+        if ($type === IdentityJobs::LOGON_INSTALL && self::domainJoinedOf($device) === false) {
+            throw new DirectoryException($device->hostname.' is not joined to the domain. The University sign-in tile signs users in to the domain, so join this computer to the domain first, then install it.');
+        }
         $payload = match ($type) {
             IdentityJobs::LOGON_INSTALL => $this->installPayload(
                 IdentityLogonPackage::query()->find((string) ($params['package_id'] ?? '')) ?? $this->activePackage()
@@ -166,6 +169,15 @@ class LogonJobService
         $tags = is_array($device->tags) ? $device->tags : [];
         $tags['identity_logon'] = $health + ['reported_at' => now()->toIso8601String()];
         $device->forceFill(['tags' => $tags])->save();
+    }
+
+    /** Whether the agent reported the computer as domain-joined; null when it has not said (no inventory yet), which does not block. */
+    public static function domainJoinedOf(Device $device): ?bool
+    {
+        $tags = is_array($device->tags) ? $device->tags : [];
+        $joined = $tags['inventory']['device_identity']['domain_joined'] ?? $tags['device_identity']['domain_joined'] ?? null;
+
+        return is_bool($joined) ? $joined : null;
     }
 
     /**

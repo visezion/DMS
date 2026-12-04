@@ -2,6 +2,7 @@
 
 #include "Clsid.h"
 #include "Dll.h"
+#include "DomainJoin.h"
 #include "FilterRules.h"
 #include "TileConfig.h"
 
@@ -39,7 +40,8 @@ HRESULT DmsProviderFilter::Filter(CREDENTIAL_PROVIDER_USAGE_SCENARIO cpus, DWORD
     // Cheap checks first: no config read for CredUI, remote sessions or Safe Mode. A missing or unreadable config means universityOnly == false.
     const bool remote = GetSystemMetrics(SM_REMOTESESSION) != 0;
     const bool safeMode = GetSystemMetrics(SM_CLEANBOOT) != 0;
-    const bool universityOnly = (IsFilteredUsage(cpus) && !remote && !safeMode) ? LoadTileTexts().universityOnly : false;
+    // On a workgroup computer our tile is not shown (see DmsProvider::SetUsageScenario), so hiding the others would leave the screen empty.
+    const bool universityOnly = (IsFilteredUsage(cpus) && !remote && !safeMode) ? LoadTileTexts().universityOnly && IsDomainJoined() : false;
     ComputeFilterAllow(cpus, remote, safeMode, universityOnly, rgclsidProviders, cProviders, CLSID_DmsCredentialProvider, rgbAllow);
     return S_OK;
     DMS_GUARD_END(E_FAIL)

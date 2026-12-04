@@ -16,4 +16,8 @@ bool IsFilteredUsage(CREDENTIAL_PROVIDER_USAGE_SCENARIO usage);
 bool ComputeFilterAllow(CREDENTIAL_PROVIDER_USAGE_SCENARIO usage, bool remoteSession, bool safeMode, bool universityOnly, const GUID* clsids, size_t count,
                         const GUID& ours, BOOL* allow);
 
+// The pdwDefault of GetCredentialCount. Our tile asks to be pre-selected only in university_only mode (then it is the only tile anyway). Otherwise
+// CREDENTIAL_PROVIDER_NO_DEFAULT, so Windows keeps its own choice (the last user, a local account's PIN...) and the normal sign-in stays in front.
+DWORD DefaultCredentialIndex(bool haveCredential, bool universityOnly);
+
 }  // namespace dms

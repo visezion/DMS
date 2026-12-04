@@ -23,4 +23,8 @@ bool ComputeFilterAllow(CREDENTIAL_PROVIDER_USAGE_SCENARIO usage, bool remoteSes
     return true;
 }
 
+DWORD DefaultCredentialIndex(bool haveCredential, bool universityOnly) {
+    return haveCredential && universityOnly ? 0 : CREDENTIAL_PROVIDER_NO_DEFAULT;
+}
+
 }  // namespace dms

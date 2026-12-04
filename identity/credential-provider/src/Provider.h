@@ -34,6 +34,7 @@ private:
 
     LONG refs_ = 1;
     Scenario scenario_ = Scenario::Logon;
+    bool universityOnly_ = false;
     DmsCredential* credential_ = nullptr;
     ICredentialProviderEvents* events_ = nullptr;
     ICredentialProviderUserArray* users_ = nullptr;

@@ -3,6 +3,8 @@
 #include <new>
 
 #include "Dll.h"
+#include "DomainJoin.h"
+#include "FilterRules.h"
 
 #define DMS_GUARD_BEGIN try {
 #define DMS_GUARD_END(failure) } catch (...) { return (failure); }
@@ -52,7 +54,11 @@ HRESULT DmsProvider::SetUsageScenario(CREDENTIAL_PROVIDER_USAGE_SCENARIO cpus, D
         default: return E_NOTIMPL;  // CredUI and anything else: not in v1
     }
     if (credential_) { credential_->Release(); credential_ = nullptr; }
-    credential_ = new (std::nothrow) DmsCredential(scenario_, LoadTileTexts());
+    // A workgroup computer has no domain to sign in to: offer no tile, so Windows shows its normal sign-in screen.
+    if (!IsDomainJoined()) return E_NOTIMPL;
+    TileTexts texts = LoadTileTexts();
+    universityOnly_ = texts.universityOnly;
+    credential_ = new (std::nothrow) DmsCredential(scenario_, texts);
     return credential_ ? S_OK : E_OUTOFMEMORY;
     DMS_GUARD_END(E_FAIL)
 }
@@ -101,7 +107,7 @@ HRESULT DmsProvider::GetFieldDescriptorAt(DWORD dwIndex, CREDENTIAL_PROVIDER_FIE
 HRESULT DmsProvider::GetCredentialCount(DWORD* pdwCount, DWORD* pdwDefault, BOOL* pbAutoLogonWithDefault) {
     if (!pdwCount || !pdwDefault || !pbAutoLogonWithDefault) return E_POINTER;
     *pdwCount = credential_ ? 1 : 0;
-    *pdwDefault = credential_ ? 0 : CREDENTIAL_PROVIDER_NO_DEFAULT;
+    *pdwDefault = DefaultCredentialIndex(credential_ != nullptr, universityOnly_);
     *pbAutoLogonWithDefault = FALSE;
     return S_OK;
 }
