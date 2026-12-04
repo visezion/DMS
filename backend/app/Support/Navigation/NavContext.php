@@ -97,7 +97,7 @@ final class NavContext
         return fn (array|string $slugs): bool => $this->can($slugs);
     }
 
-    /** @return array{super:bool,saas:bool,intel:bool} */
+    /** @return array{super:bool,saas:bool,intel:bool,gpo:bool} */
     public function flags(): array
     {
         if ($this->flags !== null) {
@@ -125,8 +125,14 @@ final class NavContext
             'autonomy.manage', 'autonomous.read', 'autonomous.manage', 'autonomous.approve', 'autonomous.execute',
         ]);
 
-        return $this->flags = ['super' => $this->super, 'saas' => $saas, 'intel' => $intel];
+        // Group Policy exists only while an enabled Samba AD connection exists.
+        $gpo = $this->can(['gpo.view', 'gpo.manage']) && app(\App\Services\GroupPolicy\GroupPolicyAvailability::class)->enabled();
+
+        return $this->flags = ['super' => $this->super, 'saas' => $saas, 'intel' => $intel, 'gpo' => $gpo];
     }
+
+    /** Route middleware that switches a whole module off, and the flag that must be on for links into it. */
+    private const MODULE_MIDDLEWARE = ['module.gpo' => 'gpo'];
 
     /**
      * Whether a gate definition ({only, perm, route}) lets the user in. `perm` is a list of any-of lists (all must hold);
@@ -153,6 +159,12 @@ final class NavContext
         if (is_string($route)) {
             if (! Route::has($route)) {
                 return false;
+            }
+            foreach ((array) Route::getRoutes()->getByName($route)?->gatherMiddleware() as $middleware) {
+                $flag = is_string($middleware) ? (self::MODULE_MIDDLEWARE[$middleware] ?? null) : null;
+                if ($flag !== null && empty($this->flags()[$flag])) {
+                    return false;
+                }
             }
             foreach (self::routePermissions($route) as $slug) {
                 if (! $this->can($slug)) {

@@ -94,6 +94,7 @@ Schedule::command('dms:patch:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:automation:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:classroom:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:network:tick')->everyFiveMinutes()->withoutOverlapping(10);
+Schedule::command('dms:gpo:tick')->hourly()->withoutOverlapping(10);
 
 // Agent hardening: tamper-detection counterpart of the service ACL (missed check-ins) and event retention.
 Schedule::command('dms:agent-security:maintain --skip-prune')->everyFiveMinutes()->withoutOverlapping(10);

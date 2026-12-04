@@ -125,6 +125,15 @@ final class ProtectionJobGuard
             ];
         }
 
+        // Group Policy refresh and reports run Windows tools on domain PCs: a person on the Group Policy pages only.
+        if (\App\Services\GroupPolicy\GpoJobs::isGpoJobType($type)) {
+            return [
+                'code' => 'gpo_person_only',
+                'message' => 'Group Policy refresh and reports are started only from the Group Policy pages by a person, never by remediation, AI or autonomous response.',
+                'details' => ['job_type' => $type],
+            ];
+        }
+
         // Remote support is started only by a person; AI and autonomous response never ask for, or open, a remote session.
         if (\App\Services\Remote\RemoteRules::isRemoteJobType($type)) {
             return [

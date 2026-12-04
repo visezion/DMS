@@ -1,0 +1,58 @@
+<x-admin-layout title="Domain connection" heading="Group Policy">
+    <div class="space-y-5" data-gpo-setup>
+        @include('admin.group-policy.partials.subnav', ['title' => 'Domain connection', 'description' => 'How DMS works in the Samba AD domain', 'icon' => 'network'])
+
+        <div class="grid gap-3 md:grid-cols-4">
+            <x-ui.stat label="samba-tool runs" :value="$channel === 'ssh' ? 'Over SSH' : 'On this server'" />
+            <x-ui.stat label="Changes" :value="$capability->available ? 'Possible' : 'Not yet'" :tone="$capability->available ? null : 'warning'" />
+            <x-ui.stat label="Windows sign-in account" :value="$signinAccount !== '' ? 'Set' : 'Not set'" :tone="$signinAccount !== '' ? null : 'warning'" />
+            <x-ui.stat label="Group Policy account" :value="$gpoAccount !== '' ? $gpoAccount : 'Not set'" :tone="$gpoAccount !== '' ? null : 'warning'" />
+        </div>
+        @if ($version)<p class="text-xs text-slate-500">samba-tool: {{ $version }}</p>@endif
+
+        @if ($channel === 'ssh')
+            <x-ui.card title="SSH host" icon="shield" description="DMS runs samba-tool on this Linux host with an SSH login you already have. Its host key is pinned, so DMS refuses any other machine at that address.">
+                <p class="text-sm">Host: <code>{{ $sshHost }}</code>. Pinned key: @if ($pinned !== '')<code data-gpo-pinned>{{ $pinned }}</code>@else<strong>none yet</strong>@endif</p>
+                @if ($canSetup)
+                    @if ($presented)
+                        <div class="mt-3 rounded border border-slate-200 p-3" data-gpo-presented>
+                            <p class="text-sm">The host presents <code>{{ $presented }}</code>.</p>
+                            <p class="text-xs text-slate-500">If you are on the network you trust, or can compare it with what the host's administrator gives you, trust it.</p>
+                            <form method="POST" action="{{ route('admin.gpo.setup.trust') }}" class="mt-2">@csrf<input type="hidden" name="fingerprint" value="{{ $presented }}"><x-ui.button type="submit" variant="primary" icon="circle-check">Trust this host key</x-ui.button></form>
+                        </div>
+                    @else
+                        <form method="POST" action="{{ route('admin.gpo.setup.host-key') }}" class="mt-3">@csrf<x-ui.button type="submit" icon="download">{{ $pinned === '' ? 'Read the host key' : 'Read the host key again' }}</x-ui.button></form>
+                    @endif
+                @endif
+            </x-ui.card>
+        @endif
+
+        <x-ui.card title="Set up automatically" icon="settings" description="DMS creates its own accounts in the domain and gives them only the rights they need. Nobody has to log in to a domain controller.">
+            @if ($log)
+                <ol class="mb-4 space-y-1 text-sm" data-gpo-setup-log>
+                    @foreach ($log as $s)
+                        <li data-setup-step="{{ $s['ok'] ? 'ok' : 'failed' }}">@if ($s['ok'])<x-ui.badge tone="success" label="Done" />@else<x-ui.badge tone="danger" label="Failed" />@endif <strong>{{ $s['step'] }}</strong>@if ($s['detail'] !== '') <span class="text-slate-600">{{ $s['detail'] }}</span>@endif</li>
+                    @endforeach
+                </ol>
+            @endif
+            @if ($canSetup)
+                <form method="POST" action="{{ route('admin.gpo.setup.run') }}" class="grid gap-3 md:grid-cols-2" autocomplete="off" data-gpo-setup-form>@csrf
+                    <x-ui.field label="Built-in domain Administrator" for="s-user" help="The domain's Administrator account."><input id="s-user" class="ds-input" name="admin_user" required maxlength="104" value="{{ old('admin_user', 'Administrator') }}"></x-ui.field>
+                    <x-ui.field label="Password" for="s-pass" help="Kept (encrypted) only when Group Policy is ticked; never logged."><input id="s-pass" type="password" class="ds-input" name="admin_password" required autocomplete="new-password"></x-ui.field>
+                    <div class="md:col-span-2 space-y-2 text-sm">
+                        <label class="block"><input type="checkbox" name="gpo" value="1" checked> <strong>Group Policy</strong>: DMS keeps this Administrator login (encrypted, never shown, every use audited) to create, link, change and delete Group Policy objects. Samba writes GPO files correctly only for the built-in Administrator, so no smaller account can do this.</label>
+                        <label class="block"><input type="checkbox" name="signin" value="1" @checked($signinAccount === '')> <strong>Windows sign-in account</strong> ({{ \App\Services\GroupPolicy\Setup\SambaSetupService::SIGNIN_ACCOUNT }}): creates users and resets passwords inside {{ $managedOu ?: 'the managed OU' }} only. @if ($signinAccount !== '')<span class="text-amber-700">One is already set; running this replaces it.</span>@endif</label>
+                        <label class="block"><input type="checkbox" name="password_policy" value="1"> <strong>Let OpenLDAP own the password rules</strong>: turns domain password complexity, history and age off, so every password OpenLDAP accepts also works in Windows (needed for University sign-in).</label>
+                    </div>
+                    <div class="md:col-span-2"><x-ui.button type="submit" variant="primary" icon="settings">Set up</x-ui.button> <span class="text-xs text-slate-500">Running it again repairs the rights and replaces the account passwords.</span></div>
+                </form>
+            @else
+                <p class="text-sm text-slate-500">Needs the Group Policy manage and settings manage permissions.</p>
+            @endif
+        </x-ui.card>
+
+        @if ($integrationUrl)
+            <p class="text-sm">Domain controllers, realm, the SSH login and the other connection settings are in the <a class="underline" href="{{ $integrationUrl }}">Samba AD connection</a>.</p>
+        @endif
+    </div>
+</x-admin-layout>

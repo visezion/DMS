@@ -12,6 +12,12 @@ FROM php:8.2-fpm-alpine AS app
 
 ARG DOTNET_CHANNEL=8.0
 
+# Group Policy (Samba AD): DMS runs samba-tool against the domain controller (LDAP 389 and SMB 445 to the DC). apk picks
+# the package that provides the program; the build fails here if it does not work.
+RUN apk add --no-cache 'cmd:samba-tool' \
+    && samba-tool --version \
+    && samba-tool gpo --help > /dev/null
+
 RUN apk add --no-cache \
     bash \
     ca-certificates \

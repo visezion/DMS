@@ -337,6 +337,7 @@ require __DIR__.'/integrations.php';
 require __DIR__.'/directory.php';
 // Windows sign-in: settings, built-in service, authentication activity (docs/strategy/IDENTITY_LOGON_CONTRACT.md).
 require __DIR__.'/identity-logon.php';
+require __DIR__.'/group-policy.php';
 
 // Lockdown: application control and device control (docs/strategy/APP_CONTROL_LOCKDOWN.md).
 require __DIR__.'/lockdown.php';

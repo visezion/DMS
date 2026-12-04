@@ -31,6 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'permission' => RequirePermission::class,
             'device.auth' => VerifyDeviceRequest::class,
             'identity.service' => \App\Http\Middleware\VerifyIdentityService::class,
+            'module.gpo' => \App\Http\Middleware\EnsureGroupPolicyAvailable::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

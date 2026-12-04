@@ -42,6 +42,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(TenantContext::class);
         $this->app->singleton(SettingsService::class);
+        $this->app->bind(\App\Services\GroupPolicy\SambaTool\SambaToolRunner::class, \App\Services\GroupPolicy\SambaTool\ChannelSambaToolRunner::class);
+        $this->app->bind(\App\Services\GroupPolicy\GpoLdapWriter::class, \App\Services\GroupPolicy\PhpLdapGpoWriter::class);
+        $this->app->bind(\App\Services\GroupPolicy\Setup\SambaDirectoryAdmin::class, \App\Services\GroupPolicy\Setup\PhpLdapSambaDirectoryAdmin::class);
     }
 
     /**
@@ -159,6 +162,13 @@ class AppServiceProvider extends ServiceProvider
             // The UI can only harden: debug can be forced off, never on.
             if ($settings->get('app.force_debug_off')) {
                 config(['app.debug' => false]);
+            }
+            // The organization's time zone (setup wizard, Settings > Organization) is the application time zone:
+            // times are shown in it and typed-in times (classes, maintenance windows) are read in it.
+            $timezone = $settings->get('org.timezone');
+            if (is_string($timezone) && in_array($timezone, \DateTimeZone::listIdentifiers(), true)) {
+                config(['app.timezone' => $timezone]);
+                date_default_timezone_set($timezone);
             }
         } catch (\Throwable) {
             // Database not available yet (fresh install, migrations): settings default to config values.

@@ -10,8 +10,10 @@ use App\Integrations\Connectors\Ldap\LdapException;
  */
 final class FakeLdapAdapter implements LdapAdapter
 {
-    /** @var array{users:array<int,array<string,mixed>>,groups:array<int,array<string,mixed>>,computers:array<int,array<string,mixed>>} */
-    public static array $entries = ['users' => [], 'groups' => [], 'computers' => []];
+    /** @var array{users:array<int,array<string,mixed>>,groups:array<int,array<string,mixed>>,computers:array<int,array<string,mixed>>,gpos:array<int,array<string,mixed>>,ous:array<int,array<string,mixed>>} */
+    public static array $entries = ['users' => [], 'groups' => [], 'computers' => [], 'gpos' => [], 'ous' => []];
+    /** Entries returned for a base-scope read of exactly that DN (lower-case key); other base reads return just the DN. */
+    public static array $baseEntries = [];
     /** @var array<int,array<string,mixed>> */
     public static array $opened = [];
     /** @var array<int,array{base:string,filter:string,scope:string}> */
@@ -20,7 +22,8 @@ final class FakeLdapAdapter implements LdapAdapter
 
     public static function reset(): void
     {
-        self::$entries = ['users' => [], 'groups' => [], 'computers' => []];
+        self::$entries = ['users' => [], 'groups' => [], 'computers' => [], 'gpos' => [], 'ous' => []];
+        self::$baseEntries = [];
         self::$opened = [];
         self::$searches = [];
         self::$failOpen = null;
@@ -52,11 +55,18 @@ final class FakeLdapAdapter implements LdapAdapter
     {
         self::$searches[] = ['base' => $baseDn, 'filter' => $filter, 'scope' => $scope];
         if ($scope === 'base') {
-            yield ['dn' => $baseDn];
+            yield self::$baseEntries[strtolower($baseDn)] ?? ['dn' => $baseDn];
 
             return;
         }
-        $key = str_contains($filter, 'computer') ? 'computers' : (str_contains($filter, 'group') ? 'groups' : 'users');
+        // Group Policy filters first: "groupPolicyContainer" also contains "group".
+        $key = match (true) {
+            str_contains($filter, 'groupPolicyContainer') => 'gpos',
+            str_contains($filter, 'organizationalUnit') => 'ous',
+            str_contains($filter, 'computer') => 'computers',
+            str_contains($filter, 'group') => 'groups',
+            default => 'users',
+        };
         foreach (self::$entries[$key] as $e) {
             yield $e;
         }

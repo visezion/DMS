@@ -1,0 +1,127 @@
+<?php
+
+namespace App\Services\GroupPolicy\SambaTool;
+
+use App\Services\GroupPolicy\GpoRules;
+
+/**
+ * The only way to build a samba-tool call. Every value is checked here: GPO GUIDs must be canonical, DNs must sit under the
+ * domain's search base and contain no control characters, display names come from a fixed character set. Whether a DN is a
+ * real container is checked by GpoService against the live directory before it calls these builders.
+ */
+final class SambaToolCommands
+{
+    private const NAME = '/^[\p{L}\p{N} ._()&,\'+-]{1,200}$/u';
+
+    public static function create(string $name): SambaToolInvocation
+    {
+        return new SambaToolInvocation('create', [], [self::name($name)]);
+    }
+
+    public static function delete(string $guid): SambaToolInvocation
+    {
+        return new SambaToolInvocation('del', [], [self::guid($guid)]);
+    }
+
+    public static function show(string $guid): SambaToolInvocation
+    {
+        return new SambaToolInvocation('show', [], [self::guid($guid)]);
+    }
+
+    public static function setlink(string $dn, string $guid, string $baseDn, bool $disabled, bool $enforced): SambaToolInvocation
+    {
+        $options = [];
+        if ($disabled) {
+            $options[] = '--disable';
+        }
+        if ($enforced) {
+            $options[] = '--enforce';
+        }
+
+        return new SambaToolInvocation('setlink', $options, [self::dn($dn, $baseDn), self::guid($guid)]);
+    }
+
+    public static function dellink(string $dn, string $guid, string $baseDn): SambaToolInvocation
+    {
+        return new SambaToolInvocation('dellink', [], [self::dn($dn, $baseDn), self::guid($guid)]);
+    }
+
+    public static function getinheritance(string $dn, string $baseDn): SambaToolInvocation
+    {
+        return new SambaToolInvocation('getinheritance', [], [self::dn($dn, $baseDn)]);
+    }
+
+    public static function setinheritance(string $dn, string $baseDn, bool $block): SambaToolInvocation
+    {
+        return new SambaToolInvocation('setinheritance', [], [self::dn($dn, $baseDn), $block ? 'block' : 'inherit']);
+    }
+
+    /** @param list<array<string,mixed>> $entries validated registry entries (class, keyname, valuename, type, data) */
+    public static function load(string $guid, array $entries): SambaToolInvocation
+    {
+        return new SambaToolInvocation('load', [], [self::guid($guid)], array_values($entries));
+    }
+
+    /** @param list<array<string,mixed>> $entries registry entries to take out (class, keyname, valuename) */
+    public static function remove(string $guid, array $entries): SambaToolInvocation
+    {
+        $keys = array_map(fn (array $e) => ['keyname' => $e['keyname'], 'valuename' => $e['valuename'], 'class' => $e['class']], array_values($entries));
+
+        return new SambaToolInvocation('remove', [], [self::guid($guid)], $keys);
+    }
+
+    /** Copies the GPO (settings and permissions) into a folder on this server before it is deleted. */
+    public static function backup(string $guid, string $tmpDir): SambaToolInvocation
+    {
+        return new SambaToolInvocation('backup', [], [self::guid($guid)], null, $tmpDir);
+    }
+
+    /** Adds access rules to a directory object (delegation). The SDDL is built by DMS from fixed rights and a checked SID. */
+    public static function dsaclSet(string $dn, string $baseDn, string $sddl): SambaToolInvocation
+    {
+        if (preg_match('/^(\((OA|A);[A-Z]*;[A-Z]+;[0-9a-f-]*;[0-9a-f-]*;S-1-5-21(-\d+){4}\))+$/', $sddl) !== 1) {
+            throw new SambaToolException('DMS refused an access rule it did not build.');
+        }
+
+        return new SambaToolInvocation('set', ['--objectdn='.self::dn($dn, $baseDn), '--sddl='.$sddl], [], null, null, ['dsacl']);
+    }
+
+    /** Domain password rules that leave every password decision to OpenLDAP (Windows sign-in aligns AD passwords to it). */
+    public static function passwordSettingsDeferToOpenLdap(): SambaToolInvocation
+    {
+        return new SambaToolInvocation('set', ['--complexity=off', '--history-length=0', '--min-pwd-age=0', '--max-pwd-age=0', '--min-pwd-length=1'], [], null, null, ['domain', 'passwordsettings']);
+    }
+
+    /** The GUID printed by "samba-tool gpo create" ("GPO 'x' created as {GUID}"), or null. */
+    public static function createdGuid(string $stdout): ?string
+    {
+        return preg_match('/\{[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}\}/i', $stdout, $m) === 1 ? GpoRules::normalizeGuid($m[0]) : null;
+    }
+
+    public static function guid(string $guid): string
+    {
+        return GpoRules::normalizeGuid($guid) ?? throw new SambaToolException('That is not a Group Policy object identifier.');
+    }
+
+    public static function name(string $name): string
+    {
+        $name = trim($name);
+        if ($name === '' || $name[0] === '-' || preg_match(self::NAME, $name) !== 1) {
+            throw new SambaToolException('Use up to 200 letters, digits, spaces and . _ ( ) & , \' + - for the name, not starting with -.');
+        }
+
+        return $name;
+    }
+
+    public static function dn(string $dn, string $baseDn): string
+    {
+        $dn = trim($dn);
+        $base = GpoRules::squash($baseDn);
+        if ($dn === '' || strlen($dn) > 1000 || preg_match('/[\x00-\x1F\x7F]/', $dn) === 1 || $base === ''
+            || ! str_ends_with(strtolower(GpoRules::squash($dn)), strtolower($base))) {
+            throw new SambaToolException('That container is not inside this domain.');
+        }
+
+        return $dn;
+    }
+}

@@ -10,7 +10,8 @@
         "laravel/framework": "^11.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.9",
-        "paragonie/sodium_compat": "^2.5"
+        "paragonie/sodium_compat": "^2.5",
+        "phpseclib/phpseclib": "^3.0.43"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

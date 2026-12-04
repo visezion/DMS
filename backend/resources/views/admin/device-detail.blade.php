@@ -556,6 +556,7 @@
         </div>
 
         @include('admin.partials.identity-logon-card', ['device' => $device])
+        @include('admin.group-policy.partials.device-card', ['device' => $device])
 
         @include('admin.partials.agent-security-panel', ['device' => $device])
     </div>

@@ -1,0 +1,45 @@
+<?php
+
+namespace Tests\Support;
+
+use App\Services\GroupPolicy\GpoLdapWriter;
+use RuntimeException;
+
+/** Records LDAP compare-and-swap writes and applies them to FakeLdapAdapter's scripted entries. */
+final class FakeGpoLdapWriter implements GpoLdapWriter
+{
+    /** @var list<array{dn:string,attribute:string,old:?string,new:?string}> */
+    public static array $writes = [];
+    public static ?string $fail = null;
+
+    public static function reset(): void
+    {
+        self::$writes = [];
+        self::$fail = null;
+    }
+
+    public function deleteIncompleteGpo(string $dn): void
+    {
+        self::$writes[] = ['dn' => $dn, 'attribute' => '(delete)', 'old' => null, 'new' => null];
+        FakeLdapAdapter::$entries['gpos'] = array_values(array_filter(FakeLdapAdapter::$entries['gpos'], fn ($e) => strcasecmp($e['dn'], $dn) !== 0));
+    }
+
+    public function replace(string $dn, string $attribute, ?string $oldValue, ?string $newValue): void
+    {
+        self::$writes[] = ['dn' => $dn, 'attribute' => $attribute, 'old' => $oldValue, 'new' => $newValue];
+        if (self::$fail !== null) {
+            throw new RuntimeException(self::$fail);
+        }
+        $attr = strtolower($attribute);
+        foreach (['gpos', 'ous'] as $bucket) {
+            foreach (FakeLdapAdapter::$entries[$bucket] as $i => $entry) {
+                if (strcasecmp($entry['dn'], $dn) === 0) {
+                    FakeLdapAdapter::$entries[$bucket][$i][$attr] = $newValue === null ? [] : [$newValue];
+                }
+            }
+        }
+        if (isset(FakeLdapAdapter::$baseEntries[strtolower($dn)])) {
+            FakeLdapAdapter::$baseEntries[strtolower($dn)][$attr] = $newValue === null ? [] : [$newValue];
+        }
+    }
+}

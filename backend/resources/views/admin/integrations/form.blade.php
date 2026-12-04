@@ -43,9 +43,14 @@
                             @endforeach
                         </select>
                     @elseif($isSecret)
-                        {{-- Write-only: the stored value is never sent to the browser. A blank field keeps it. --}}
-                        <input id="{{ $inputId }}" type="password" name="config[{{ $field }}]" value="" autocomplete="new-password"
-                               placeholder="{{ ($secretsSet[$field] ?? false) ? 'Saved - leave blank to keep' : ($def['x-placeholder'] ?? '') }}" class="{{ $inputClass }}" />
+                        {{-- Write-only: the stored value is never sent to the browser. A blank field keeps it. Multi-line secrets (keys) get a text area. --}}
+                        @if(isset($def['x-rows']))
+                            <textarea id="{{ $inputId }}" name="config[{{ $field }}]" rows="{{ (int) $def['x-rows'] }}" autocomplete="off" spellcheck="false" data-secret-textarea
+                                      placeholder="{{ ($secretsSet[$field] ?? false) ? 'Saved - leave blank to keep' : ($def['x-placeholder'] ?? '') }}" class="{{ $inputClass }} font-mono text-xs"></textarea>
+                        @else
+                            <input id="{{ $inputId }}" type="password" name="config[{{ $field }}]" value="" autocomplete="new-password"
+                                   placeholder="{{ ($secretsSet[$field] ?? false) ? 'Saved - leave blank to keep' : ($def['x-placeholder'] ?? '') }}" class="{{ $inputClass }}" />
+                        @endif
                         @if($secretsSet[$field] ?? false)
                             <label class="mt-1 flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" name="clear_secret[{{ $field }}]" value="1" /> Remove the saved value</label>
                         @endif

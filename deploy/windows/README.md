@@ -171,3 +171,4 @@ After the first form you can run the installer again and DMS comes back with the
 - Services run without a Windows profile, so temporary files go to `shared\tmp` and tool caches to `shared\runtime`.
 - The small Python "agent backend" stub that the Docker stack starts is not installed on Windows (it only answers a health check and nothing in DMS depends on it).
 - This installer has to be run on the machine itself. There is no remote or unattended-from-GPO mode.
+- Group Policy (Samba AD) on a Windows server: Windows has no `samba-tool`, so set "Where samba-tool runs" to `ssh` in the Samba AD connection and give an existing SSH login of a Linux host with the Samba tools (a domain controller works; no root or sudo needed). Then trust its host key and run "Set up automatically" on Group Policy > Domain connection. Nothing is configured on the domain controller by hand.

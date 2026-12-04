@@ -93,12 +93,12 @@ class AdminNavigationTest extends TestCase
     {
         $this->actingAs($this->makeSuperAdmin());
 
-        $extra = ['admin.getting-started', 'admin.profile', 'admin.catalog', 'admin.policy-categories', 'admin.audit', 'admin.notes',
+        $extra = ['admin.profile', 'admin.catalog', 'admin.policy-categories', 'admin.audit', 'admin.notes',
             'admin.access.users', 'admin.access.roles'];
         $missing = [];
         foreach (array_unique(array_merge(AdminNavigation::routeNames(), $extra)) as $name) {
-            if (str_starts_with($name, 'admin.saas.') || $name === 'admin.settings.certificates.index') {
-                continue; // saas: standalone mode off only; certificates: needs platform.admin (own test below)
+            if (str_starts_with($name, 'admin.saas.') || $name === 'admin.settings.certificates.index' || str_starts_with($name, 'admin.gpo.')) {
+                continue; // saas: standalone mode off only; certificates: needs platform.admin; Group Policy: needs a Samba AD connection (own tests)
             }
             $response = $this->get(route($name));
             $this->assertSame(200, $response->getStatusCode(), $name);

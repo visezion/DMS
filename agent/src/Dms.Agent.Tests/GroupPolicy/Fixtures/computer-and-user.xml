@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Rsop xmlns="http://www.microsoft.com/GroupPolicy/Rsop">
+  <ReadTime>2026-12-03T09:16:00</ReadTime>
+  <UserResults>
+    <Version>65537</Version>
+    <Name>CORP\alice</Name>
+    <Domain>corp.example.lan</Domain>
+    <Site>Default-First-Site-Name</Site>
+    <SOM>OU=Staff,DC=corp,DC=example,DC=lan</SOM>
+    <SlowLink>true</SlowLink>
+    <GPO>
+      <Name>Staff Desktop</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{cccccccc-1111-2222-3333-444444444444}</Identifier>
+      </Path>
+      <VersionDirectory>3</VersionDirectory>
+      <VersionSysvol>3</VersionSysvol>
+      <Enabled>true</Enabled>
+      <IsValid>true</IsValid>
+      <FilterAllowed>true</FilterAllowed>
+      <AccessDenied>false</AccessDenied>
+      <Link>
+        <SOMPath>corp.example.lan/Staff</SOMPath>
+        <SOMOrder>1</SOMOrder>
+        <AppliedOrder>1</AppliedOrder>
+        <Enabled>true</Enabled>
+        <NoOverride>false</NoOverride>
+      </Link>
+    </GPO>
+    <ExtensionStatus>
+      <Name>Registry</Name>
+      <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{35378eac-683f-11d2-a89a-00c04fbbcfa2}</Identifier>
+      <BeginTime>2026-12-03T09:10:00</BeginTime>
+      <EndTime>2026-12-03T09:10:03</EndTime>
+      <Error>0</Error>
+    </ExtensionStatus>
+  </UserResults>
+  <ComputerResults>
+    <Name>CORP\PC-LAB-01$</Name>
+    <Site>Default-First-Site-Name</Site>
+    <SlowLink>false</SlowLink>
+    <GPO>
+      <Name>Default Domain Policy</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{31B2F340-016D-11D2-945F-00C04FB984F9}</Identifier>
+      </Path>
+      <Enabled>true</Enabled>
+      <Link>
+        <SOMPath>corp.example.lan</SOMPath>
+        <AppliedOrder>1</AppliedOrder>
+        <Enabled>true</Enabled>
+      </Link>
+    </GPO>
+  </ComputerResults>
+</Rsop>

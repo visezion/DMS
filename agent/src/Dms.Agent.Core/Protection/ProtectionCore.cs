@@ -225,7 +225,7 @@ public static class ProtectionJobTypes
     public static readonly IReadOnlySet<string> NoticeJobTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
         "install_package", "uninstall_package", "install_msi", "uninstall_msi", "install_exe", "uninstall_exe",
-        "install_archive", "uninstall_archive", "install_custom", "run_command", "update_agent",
+        "install_archive", "uninstall_archive", "install_custom", "run_command", "update_agent", "gpo_refresh",
     };
 
     public static bool IsProtectionJob(string? jobType) => jobType is not null && All.Contains(jobType);

@@ -374,6 +374,7 @@ bash deploy/scripts/smoke-check.sh /var/www/dms/current/backend
 - Keep queue/scheduler always running via Supervisor.
 - Ensure `/var/www/dms/shared/storage` is writable by your web user.
 - Run backups for DB and shared storage on schedule.
+- Group Policy (Samba AD): nothing is set up on the domain controller by hand. Add the Samba AD connection (domain controllers, base DN, realm, NetBIOS name) and enable it; then open Group Policy > Domain connection and run "Set up automatically" with the domain's built-in Administrator login. DMS creates its Windows sign-in account with only the rights it needs and keeps the Administrator login (encrypted) for Group Policy, because Samba writes GPO files correctly only for that account. The Docker image includes `samba-tool` (channel "local"; the containers need TCP 389 and 445 to the DC, and the DC name must resolve inside them). A Windows DMS server uses channel "ssh": give an existing SSH login of a Linux host with the Samba tools (a DC works) and trust its host key on the Domain connection page.
 
 ## GitHub Actions Integration
 

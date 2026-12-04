@@ -96,6 +96,7 @@ final class AdminNavigation
                 'key' => 'people', 'label' => 'People and support', 'icon' => 'users', 'items' => [
                     self::item('directory', 'Directory', 'admin.directory.index', ['admin.directory*', 'admin.account.keys*'], 'contact', ['perm' => [['directory.view']], 'data' => 'data-directory-nav']),
                     self::item('identity-logon', 'Windows sign-in', 'admin.identity.logon.activity', ['admin.identity.logon*'], 'activity', ['perm' => [['identity.logon.view']], 'data' => 'data-identity-logon-nav']),
+                    self::item('group-policy', 'Group Policy', 'admin.gpo.index', ['admin.gpo*'], 'scroll-text', ['only' => 'gpo', 'perm' => [['gpo.view']], 'data' => 'data-gpo-nav']),
                     self::item('remote', 'Remote support', 'admin.remote.sessions', ['admin.remote*'], 'monitor-up', ['perm' => [['remote.view']], 'data' => 'data-remote-nav']),
                     self::item('helpdesk', 'Helpdesk', 'admin.helpdesk.index', ['admin.helpdesk*'], 'life-buoy', ['perm' => [['helpdesk.view']], 'data' => 'data-helpdesk-nav']),
                 ],
@@ -110,7 +111,6 @@ final class AdminNavigation
                 'key' => 'records', 'label' => 'Records and help', 'icon' => 'file-text', 'items' => [
                     self::item('audit', 'Audit logs', 'admin.audit', ['admin.audit*'], 'history', ['perm' => [['audit.read']]]),
                     self::item('docs', 'Documentation', 'admin.docs', ['admin.docs*'], 'book-open'),
-                    self::item('getting-started', 'Getting started', 'admin.getting-started', ['admin.getting-started*'], 'circle-help'),
                     self::item('notes', 'Admin notes', 'admin.notes', ['admin.notes*'], 'notebook-pen'),
                 ],
             ],

@@ -8,6 +8,8 @@
         </form>
     </x-ui.page-header>
 
+    @include('admin.group-policy.partials.policy-conflicts', ['policy' => $policy])
+
     <section class="ds-stats" aria-label="Policy summary">
         <x-ui.stat label="Category" :value="$policy->category" icon="layers" />
         <x-ui.stat label="Status" :value="$policy->status" icon="circle-check" />
@@ -291,7 +293,7 @@
                             <input name="apply_update_active_end" type="number" min="0" max="23" value="17" class="w-full rounded border border-slate-300 px-2 py-1" />
                         </div>
                         <div class="grid gap-2 md:grid-cols-[minmax(0,180px)_1fr]">
-                            <label class="text-xs text-slate-500">Force Install Window (optional)</label>
+                            <label class="text-xs text-slate-500">Force Install Window (saved, not yet applied by the agent)</label>
                             <input name="apply_update_force_window" class="w-full rounded border border-slate-300 px-2 py-1" placeholder="22:00-02:00" />
                         </div>
                     </div>
@@ -852,7 +854,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                                     <input name="apply_update_active_end" type="number" min="0" max="23" value="17" class="w-full rounded border border-slate-300 px-2 py-1" />
                                 </div>
                                 <div class="grid gap-2 md:grid-cols-[minmax(0,180px)_1fr]">
-                                    <label class="text-xs text-slate-500">Force Install Window (optional)</label>
+                                    <label class="text-xs text-slate-500">Force Install Window (saved, not yet applied by the agent)</label>
                                     <input name="apply_update_force_window" class="w-full rounded border border-slate-300 px-2 py-1" placeholder="22:00-02:00" />
                                 </div>
                             </div>
