@@ -698,6 +698,10 @@ class PolicyRuleValidator
             if (trim((string) $member) === '') {
                 return 'Local group rule "allowed_members" cannot contain empty values.';
             }
+            // Members not in the list are removed, so an unedited example would take admin rights away from everyone.
+            if (str_starts_with(strtoupper(trim((string) $member)), 'CHANGE-ME\\')) {
+                return 'Local group rule "allowed_members" still contains the example "'.trim((string) $member).'": replace it with a real account or group before using this rule.';
+            }
         }
         return null;
     }
@@ -818,6 +822,10 @@ class PolicyRuleValidator
         $command = trim((string) ($config['command'] ?? ''));
         if ($command === '') {
             return 'Scheduled task rule requires non-empty "command" when ensure=present.';
+        }
+        // The agent creates the task with schtasks, whose /TR value is limited to 261 characters.
+        if (strlen($command) > 261) {
+            return 'Scheduled task rule "command" is '.strlen($command).' characters; Windows accepts at most 261. Shorten it or put it in a script file.';
         }
 
         $time = trim((string) ($config['time'] ?? ''));

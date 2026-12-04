@@ -305,7 +305,7 @@ class PolicyRemovalRuleBuilder
                 }
                 $cleanupRules[] = [
                     'type' => 'registry',
-                    'config' => $config + ['ensure' => 'absent'],
+                    'config' => $this->registryRemovalConfig($config),
                     'enforce' => true,
                 ];
                 $queuedRegistrySignatures[$signature] = true;
@@ -365,6 +365,32 @@ class PolicyRemovalRuleBuilder
         }
 
         return array_values(array_filter($removeRules, fn ($rule) => is_array($rule)));
+    }
+
+    /**
+     * Windows values that must not be deleted when a policy is removed: deleting them breaks Windows
+     * (USB storage driver without a start type, no sign-in shell) or leaves a security setting undefined.
+     * Removing a policy that set one of them writes the Windows default back instead.
+     */
+    private const REGISTRY_WINDOWS_DEFAULTS = [
+        'HKLM\\SYSTEM\\CURRENTCONTROLSET\\SERVICES\\USBSTOR|START' => ['type' => 'DWORD', 'value' => 3],
+        'HKLM\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\WINLOGON|SHELL' => ['type' => 'STRING', 'value' => 'explorer.exe'],
+        'HKLM\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\WINLOGON|CACHEDLOGONSCOUNT' => ['type' => 'STRING', 'value' => '10'],
+        'HKLM\\SOFTWARE\\MICROSOFT\\WINDOWS\\CURRENTVERSION\\POLICIES\\SYSTEM|ENABLELUA' => ['type' => 'DWORD', 'value' => 1],
+        'HKLM\\SYSTEM\\CURRENTCONTROLSET\\CONTROL\\TERMINAL SERVER|FDENYTSCONNECTIONS' => ['type' => 'DWORD', 'value' => 1],
+        'HKLM\\SYSTEM\\CURRENTCONTROLSET\\CONTROL\\SESSION MANAGER\\MEMORY MANAGEMENT|CLEARPAGEFILEATSHUTDOWN' => ['type' => 'DWORD', 'value' => 0],
+    ];
+
+    /** The registry rule that undoes $config: the Windows default for the values above, otherwise delete the value. */
+    private function registryRemovalConfig(array $config): array
+    {
+        $default = self::REGISTRY_WINDOWS_DEFAULTS[$this->registryRuleSignature($config) ?? ''] ?? null;
+        $config = array_diff_key($config, array_flip(['value', 'ensure']));
+        if ($default !== null) {
+            return array_merge($config, $default, ['ensure' => 'present']);
+        }
+
+        return $config + ['ensure' => 'absent'];
     }
 
     private function registryRuleSignature(array $config): ?string
@@ -652,12 +678,11 @@ class PolicyRemovalRuleBuilder
 
             return [[
                 'type' => 'registry',
-                'config' => [
+                'config' => $this->registryRemovalConfig([
                     'path' => $path,
                     'name' => $name,
                     'type' => (string) ($ruleConfig['type'] ?? 'STRING'),
-                    'ensure' => 'absent',
-                ],
+                ]),
                 'enforce' => true,
             ]];
         }

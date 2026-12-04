@@ -612,7 +612,8 @@ class GroupController extends Controller
             $ensured = $this->ensureCatalogPresetPolicyVersion($catalogItem, $request->user()?->id);
             $version = $ensured['version'] ?? null;
             if (! $version instanceof PolicyVersion) {
-                $errors[] = 'Failed to prepare policy preset: '.(string) $presetKey;
+                $errors[] = 'Failed to prepare policy preset: '.(string) $presetKey
+                    .(isset($ensured['error']) ? ' ('.$ensured['error'].')' : '');
                 continue;
             }
 
@@ -1043,7 +1044,7 @@ class GroupController extends Controller
 
         $validationError = app(PolicyRuleValidator::class)->validateRuleConfig($ruleType, $ruleConfig);
         if ($validationError !== null) {
-            return ['version' => null, 'policy_created' => false, 'version_created' => false];
+            return ['version' => null, 'policy_created' => false, 'version_created' => false, 'error' => $validationError];
         }
 
         $policyCreated = false;

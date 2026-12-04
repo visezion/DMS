@@ -339,10 +339,27 @@ public sealed class PolicyApplyHandler : IJobHandler
         }
 
         var check = await ProcessRunner.RunAsync("netsh", "advfirewall show allprofiles", cancellationToken);
-        bool stateMatched = state == "off"
-            ? check.StdOut.Contains("State OFF", StringComparison.OrdinalIgnoreCase)
-            : check.StdOut.Contains("State ON", StringComparison.OrdinalIgnoreCase);
-        return (stateMatched, stateMatched ? $"firewall state {state}" : $"firewall state not {state}");
+        return CheckFirewallState(check.StdOut, state);
+    }
+
+    /// <summary>
+    /// Reads every profile's "State" line from <c>netsh advfirewall show allprofiles</c>. netsh pads the value with spaces
+    /// ("State                                 ON"), so the line is matched loosely; all profiles must have the wanted state.
+    /// </summary>
+    internal static (bool Compliant, string Message) CheckFirewallState(string netshOutput, string state)
+    {
+        var states = Regex.Matches(netshOutput ?? string.Empty, @"^\s*State\s+(ON|OFF)\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase)
+            .Select(m => m.Groups[1].Value.ToLowerInvariant())
+            .ToList();
+        if (states.Count == 0)
+        {
+            return (false, "firewall state could not be read from netsh output");
+        }
+
+        int matching = states.Count(s => s == state);
+        return matching == states.Count
+            ? (true, $"firewall state {state}")
+            : (false, $"firewall state not {state} on {states.Count - matching} of {states.Count} profiles");
     }
 
     private sealed record NetworkSelectorSpec(string? InterfaceAlias, int? InterfaceIndex, string? InterfaceDescription)
