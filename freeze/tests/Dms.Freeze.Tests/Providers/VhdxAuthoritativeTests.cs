@@ -151,7 +151,10 @@ public sealed class VhdxAuthoritativeTests
         using (host)
         {
             host.Uwf.Calls.Clear();
-            var request = new Core.Engine.ConfigureRequest { Provider = configured, Volumes = [new VolumeConfig { Volume = "C:", Protect = true }] };
+            // The engine's own folders are excluded from protection, and vhdx refuses exclusions on a volume it protects. In this
+            // test they live under TEMP, so asking to protect the TEMP drive would be refused before the conflicting provider is
+            // stored. Not protecting it keeps the request acceptable on every machine; the conflict is about the provider.
+            var request = new Core.Engine.ConfigureRequest { Provider = configured, Volumes = [new VolumeConfig { Volume = "C:", Protect = host.LayoutDrive != "C:" }] };
             try
             {
                 await host.Engine.ConfigureAsync(request, CancellationToken.None);
