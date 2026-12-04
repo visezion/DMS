@@ -79,7 +79,6 @@ final class ModuleMenus
                 'label' => 'Records and help', 'icon' => 'file-text', 'tabs' => [
                     self::tab('Audit logs', 'admin.audit', ['admin.audit*'], 'history'),
                     self::tab('Documentation', 'admin.docs', ['admin.docs*'], 'book-open'),
-                    self::tab('Getting started', 'admin.getting-started', ['admin.getting-started*'], 'circle-help'),
                     self::tab('Admin notes', 'admin.notes', ['admin.notes*'], 'notebook-pen'),
                 ],
             ],

@@ -72,8 +72,15 @@ class DeviceController extends Controller
     {
         $defaultPublicBase = rtrim(request()->getSchemeAndHttpHost().request()->getBaseUrl(), '/');
         $defaultApiBase = $defaultPublicBase.'/api/v1';
+        // Arriving from Network > Unknown devices ("How to enroll"): show which device the operator picked. Display only, validated.
+        $ip = (string) request()->query('ip', '');
+        $mac = strtoupper((string) request()->query('mac', ''));
+        $fromNetwork = filter_var($ip, FILTER_VALIDATE_IP) !== false
+            ? ['ip' => $ip, 'mac' => preg_match('/^([0-9A-F]{2}[-:]){5}[0-9A-F]{2}$/', $mac) === 1 ? $mac : null]
+            : null;
 
         return view('admin.enroll-devices', [
+            'fromNetwork' => $fromNetwork,
             'recent_tokens' => EnrollmentToken::query()
                 ->latest('created_at')
                 ->limit(5)

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Web\Docs;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class DocsController extends Controller
@@ -17,9 +18,10 @@ class DocsController extends Controller
         ]);
     }
 
-    public function gettingStarted(): View
+    /** The old Getting started page is now the "Getting started" section of the docs page; the address stays for bookmarks and links. */
+    public function gettingStarted(): RedirectResponse
     {
-        return view('admin.getting-started');
+        return redirect()->to(route('admin.docs').'#quick-start');
     }
 
     private function readDocFile(string $path): string

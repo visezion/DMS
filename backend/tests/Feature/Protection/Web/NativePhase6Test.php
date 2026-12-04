@@ -233,11 +233,15 @@ class NativePhase6Test extends TestCase
             ->assertDontSee('not available with the native driver');
     }
 
-    public function test_provider_guide_presents_the_native_driver_as_the_product(): void
+    public function test_provider_guide_offers_only_native_protection_and_uwf(): void
     {
         $this->get(route('admin.protection.policies'))->assertOk()
             ->assertSee('data-provider-product', false)
-            ->assertSee('attestation-signed')
+            ->assertSee('data-provider-vhdx', false)
+            ->assertSee('data-provider-uwf', false)
+            ->assertDontSee('attestation-signed')
+            ->assertDontSee('"provider": "native"')
+            ->assertDontSee('"provider": "auto"')
             ->assertDontSee('data-uwf-recommendation', false);
     }
 

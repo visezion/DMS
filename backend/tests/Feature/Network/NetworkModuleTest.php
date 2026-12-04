@@ -342,6 +342,22 @@ class NetworkModuleTest extends TestCase
         $this->assertSame('ignored', $row->fresh()->status);
     }
 
+    public function test_how_to_enroll_opens_the_enroll_page_with_the_picked_address(): void
+    {
+        app(DiscoveryIngestor::class)->ingest($this->sensor(), $this->discoveryResult([['ip' => '192.168.10.71', 'mac' => 'AA-BB-CC-00-00-71', 'state' => 'reachable']]));
+
+        // only people who may enroll see the link; it only links, nothing is queued
+        $this->actingAs($this->makeUser(['network.view']))->get('/admin/network/unknown')->assertOk()->assertDontSee('data-enroll-help', false);
+        $this->actingAs($this->makeUser(['network.view', 'devices.write']))->get('/admin/network/unknown')->assertOk()
+            ->assertSee('How to enroll')->assertDontSee('>Enroll<', false)
+            ->assertSee(e(route('admin.enroll-devices', ['ip' => '192.168.10.71', 'mac' => 'AA-BB-CC-00-00-71'])), false);
+
+        $this->get(route('admin.enroll-devices', ['ip' => '192.168.10.71', 'mac' => 'aa-bb-cc-00-00-71']))->assertOk()
+            ->assertSee('data-enroll-from-network', false)->assertSee('192.168.10.71')->assertSee('AA-BB-CC-00-00-71')->assertSee('Nothing has been sent to that device');
+        $this->get(route('admin.enroll-devices', ['ip' => '<script>x</script>', 'mac' => 'zz']))->assertOk()->assertDontSee('data-enroll-from-network', false);
+        $this->get(route('admin.enroll-devices'))->assertOk()->assertDontSee('data-enroll-from-network', false);
+    }
+
     public function test_create_asset_links_the_address_when_the_asset_register_exists(): void
     {
         if (! NetworkActions::assetsAvailable()) {

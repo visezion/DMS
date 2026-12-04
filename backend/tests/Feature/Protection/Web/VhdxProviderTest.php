@@ -505,7 +505,7 @@ class VhdxProviderTest extends TestCase
 
         $this->get(route('admin.protection.policies'))->assertOk()
             ->assertSee('data-provider-vhdx', false)
-            ->assertSee('data-provider-recovery', false)
+            ->assertDontSee('data-provider-recovery', false)
             ->assertSee('DMS Native Protection: freeze C:')
             ->assertSee('data-vhdx-policy-notice', false)
             ->assertSee('persistent_folders')

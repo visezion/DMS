@@ -287,7 +287,7 @@
             ['title' => 'Protected Devices', 'path' => '/admin/protection/devices', 'permission' => 'protection.view (actions need the permission of the action)', 'meaning' => 'Filter and sort devices, select some (or everything matching a filter) and act: freeze or thaw, thaw for N restarts, maintenance, status refresh, diagnostics, restart, shutdown, log off, lock, notify, Wake-on-LAN, deploy or uninstall the engine, push the console password. Device Detail shows the full report, history and command log.'],
             ['title' => 'Groups', 'path' => '/admin/protection/groups', 'permission' => 'protection.view (actions need the permission of the action)', 'meaning' => 'Protection status per device group, and the same actions for every member of a group.'],
             ['title' => 'Policies', 'path' => '/admin/protection/policies', 'permission' => 'protection.view; pushing and validating need protection.manage', 'meaning' => 'Lists the policies whose versions carry a workstation_protection rule. Create, version and assign them on the existing Policies pages; push a version straight to devices from here, or check a configuration without saving it.'],
-            ['title' => 'Volume Management', 'path' => '/admin/protection/volumes', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Restore-on-restart per volume as last reported (now and at the next restart), with free space and overlay state. Turn it on or off for selected devices and adjust the overlay. Pick the provider (Auto, UWF or Native driver); the native driver takes secondary volumes and, when the device reports the system_volume capability, C:, with a RAM or disk overlay; the review step counts the targeted devices without that capability or not ready.'],
+            ['title' => 'Volume Management', 'path' => '/admin/protection/volumes', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Restore-on-restart per volume as last reported (now and at the next restart), with free space and overlay state. Turn it on or off for selected devices and adjust the overlay. New policies offer only DMS Native Protection (experimental) and Microsoft UWF; this page still shows and manages volumes set up earlier with Auto or the native kernel driver. That driver takes secondary volumes and, when the device reports the system_volume capability, C:, with a RAM or disk overlay; the review step counts the targeted devices without that capability or not ready.'],
             ['title' => 'Persistent Storage', 'path' => '/admin/protection/persistent-storage', 'permission' => 'protection.view; requests need protection.manage', 'meaning' => 'Persistent spaces devices report (label, drive letter, host volume, size, status). The native driver supports them (up to 8 per volume, 64 MiB to 1 TiB) but creating or deleting one needs the host volume thawed; UWF refuses non-empty lists.'],
             ['title' => 'Maintenance Schedules', 'path' => '/admin/protection/schedules', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Recurring maintenance windows (once, daily, weekly, monthly in a time zone), their run history, blackout periods such as exam weeks, and maintenance started by hand.'],
             ['title' => 'Protection Events', 'path' => '/admin/protection/events', 'permission' => 'protection.view', 'meaning' => 'Events from device engines and from the server (status changes, restarts needed, overlay warnings), with filters and a daily trend.'],
@@ -323,485 +323,527 @@
         ];
     @endphp
 <x-ui.page-header title="Docs" description="Operator handbook" help="The operator handbook for daily administration, incident response and rollout tasks." icon="book-open" />
+    @php
+        // Table of contents. Section ids are stable anchors: keep them when you rename a title.
+        $toc = [
+            'Getting started' => [
+                ['quick-start', 'Install, enroll, first policy'],
+                ['project-capabilities', 'What DMS can do'],
+            ],
+            'Guides' => [
+                ['guide-devices', 'Devices and the agent'],
+                ['workstation-protection', 'Protection (DMS Freeze)'],
+                ['guide-windows-signin', 'Windows sign-in and domain join'],
+                ['guide-network', 'Network'],
+                ['guide-policies', 'Policies'],
+                ['guide-patching', 'Patching'],
+                ['guide-remote', 'Remote support'],
+                ['guide-classroom', 'Classrooms'],
+                ['guide-assets-helpdesk', 'Assets and helpdesk'],
+                ['guide-lockdown', 'Application control'],
+                ['guide-integrations', 'Integrations and identity'],
+                ['guide-backup', 'Backup and recovery'],
+                ['endpoint-intelligence', 'Endpoint intelligence'],
+                ['feature-playbooks', 'Module playbooks'],
+            ],
+            'Reference' => [
+                ['admin-functions', 'Admin function map'],
+                ['agent-lifecycle', 'Agent lifecycle'],
+                ['api-reference', 'API reference'],
+                ['security-ops', 'Security and operations'],
+                ['troubleshooting', 'Troubleshooting'],
+                ['runbooks', 'Embedded runbooks'],
+                ['sources', 'Documentation sources'],
+            ],
+            'Changelog' => [
+                ['ui-updates', 'UI update log'],
+            ],
+        ];
+    @endphp
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 doc-shell">
-        <div class="space-y-4">
-            <p class="text-sm text-slate-600">Operations, Security, Deployment, and API Guide. Jump to a section:</p>
-            <div class="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-                <a href="#quick-start" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Quick Start</a>
-                <a href="#project-capabilities" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Capabilities</a>
-                <a href="#endpoint-intelligence" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Intelligence Guide</a>
-                <a href="#workstation-protection" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Workstation Protection</a>
-                <a href="#ui-updates" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">UI Updates</a>
-                <a href="#feature-playbooks" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Feature Guide</a>
-                <a href="#admin-functions" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Admin Functions</a>
-                <a href="#agent-lifecycle" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Agent Lifecycle</a>
-                <a href="#api-reference" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">API Reference</a>
-                <a href="#security-ops" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Security & Ops</a>
-                <a href="#troubleshooting" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Troubleshooting</a>
-                <a href="#runbooks" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Runbooks</a>
-                <a href="#sources" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-center hover:bg-slate-50">Source Files</a>
-            </div>
-        </div>
-    </section>
+    <style>
+        .dk { display: grid; gap: 1.25rem; grid-template-columns: minmax(0, 1fr); align-items: start; }
+        @media (min-width: 1024px) { .dk { grid-template-columns: 16rem minmax(0, 1fr); gap: 2rem; } }
+        .dk-nav { min-width: 0; }
+        @media (min-width: 1024px) { .dk-nav { position: sticky; top: 4.5rem; max-height: calc(100vh - 6rem); overflow-y: auto; padding-right: .25rem; } }
+        .dk-nav summary { cursor: pointer; font-weight: 600; font-size: .875rem; padding: .6rem .85rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-surface); color: var(--ds-text); list-style: none; }
+        @media (min-width: 1024px) { .dk-nav summary { display: none; } }
+        .dk-search { position: relative; margin-bottom: .75rem; }
+        .dk-search input { width: 100%; padding: .5rem .75rem .5rem 2.1rem; border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm); background: var(--ds-surface); color: var(--ds-text); font-size: .875rem; }
+        .dk-search svg { position: absolute; left: .65rem; top: 50%; transform: translateY(-50%); color: var(--ds-muted); pointer-events: none; }
+        .dk-nav-group { margin: .9rem 0 .25rem; font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ds-muted); font-weight: 600; }
+        .dk-nav a { display: block; padding: .3rem .65rem; border-left: 2px solid var(--ds-border); font-size: .85rem; color: var(--ds-muted); text-decoration: none; overflow-wrap: anywhere; }
+        .dk-nav a:hover { color: var(--ds-text); background: var(--ds-hover); }
+        .dk-nav a[aria-current="true"] { color: var(--ds-accent-text); border-left-color: var(--ds-accent-text); background: var(--ds-accent-soft); font-weight: 600; }
+        .dk-nav a[hidden], .dk-nav .dk-nav-group[hidden] { display: none; }
+        .dk-content { min-width: 0; max-width: 60rem; color: var(--ds-text); font-size: .95rem; line-height: 1.65; }
+        .dk-section { scroll-margin-top: 5rem; padding-bottom: 2rem; margin-bottom: 2rem; border-bottom: 1px solid var(--ds-border); min-width: 0; }
+        .dk-section[hidden] { display: none; }
+        .dk-section h2 { font-size: 1.45rem; font-weight: 700; line-height: 1.25; margin: 0 0 .5rem; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+        .dk-section h3 { font-size: 1.05rem; font-weight: 650; margin: 1.5rem 0 .5rem; scroll-margin-top: 5rem; display: flex; align-items: center; gap: .4rem; }
+        .dk-eyebrow { font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: var(--ds-muted); font-weight: 600; margin: 0 0 .25rem; }
+        .dk-lead { color: var(--ds-muted); margin: 0 0 1rem; }
+        .dk-content p { margin: .5rem 0; overflow-wrap: anywhere; }
+        .dk-content ul.dk-list { list-style: disc; padding-left: 1.25rem; margin: .5rem 0; }
+        .dk-content li { margin: .25rem 0; overflow-wrap: anywhere; }
+        .dk-content code { font-family: var(--ds-mono); font-size: .84em; padding: .08rem .3rem; border: 1px solid var(--ds-border); border-radius: .3rem; background: var(--ds-hover); overflow-wrap: anywhere; }
+        .dk-content a:not(.dk-anchor) { color: var(--ds-accent-text); text-decoration: underline; text-underline-offset: 2px; }
+        .dk-anchor { opacity: 0; border: 0; background: none; color: var(--ds-muted); cursor: pointer; padding: .15rem; border-radius: .3rem; line-height: 0; }
+        h2:hover .dk-anchor, h3:hover .dk-anchor, .dk-anchor:focus-visible { opacity: 1; }
+        @media (hover: none) { .dk-anchor { opacity: .6; } }
+        .dk-steps { counter-reset: dk; list-style: none; padding: 0; margin: .75rem 0; display: grid; gap: .6rem; }
+        .dk-steps > li { counter-increment: dk; position: relative; padding: .7rem .9rem .7rem 3rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-surface); margin: 0; }
+        .dk-steps > li::before { content: counter(dk); position: absolute; left: .8rem; top: .7rem; width: 1.7rem; height: 1.7rem; border-radius: 999px; background: var(--ds-accent-soft); color: var(--ds-accent-text); font-weight: 700; font-size: .85rem; display: grid; place-items: center; }
+        .dk-code { position: relative; margin: .6rem 0; border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm); background: var(--ds-hover); }
+        .dk-code pre { margin: 0; padding: .8rem 4.5rem .8rem .9rem; overflow-x: auto; font-family: var(--ds-mono); font-size: .8rem; line-height: 1.55; white-space: pre; max-width: 100%; }
+        .dk-code button { position: absolute; top: .4rem; right: .4rem; display: inline-flex; align-items: center; gap: .3rem; font-size: .75rem; padding: .25rem .5rem; border: 1px solid var(--ds-border-strong); border-radius: .4rem; background: var(--ds-surface); color: var(--ds-text); cursor: pointer; }
+        .dk-code button:hover { background: var(--ds-accent-soft); }
+        .dk-label { font-size: .75rem; color: var(--ds-muted); margin: .75rem 0 0; font-weight: 600; }
+        .dk-callout { margin: .9rem 0; }
+        .dk-callout .ds-alert { align-items: flex-start; }
+        .dk-callout strong.dk-callout-title { display: block; margin-bottom: .1rem; }
+        .dk-grid { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
+        @media (min-width: 720px) { .dk-grid.dk-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (min-width: 1100px) { .dk-grid.dk-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        .dk-tile { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-surface); padding: .8rem .95rem; font-size: .88rem; min-width: 0; }
+        .dk-tile .dk-tile-title { font-weight: 650; color: var(--ds-text); }
+        .dk-tile .dk-muted, .dk-muted { color: var(--ds-muted); font-size: .8rem; }
+        .dk-path { display: inline-block; max-width: 100%; font-family: var(--ds-mono); font-size: .72rem; border: 1px solid var(--ds-border); background: var(--ds-hover); color: var(--ds-muted); border-radius: 999px; padding: .05rem .5rem; overflow-wrap: anywhere; }
+        .dk-content details.dk-details { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: var(--ds-surface); padding: .7rem .9rem; margin: .6rem 0; }
+        .dk-content details.dk-details > summary { cursor: pointer; font-weight: 600; }
+        .dk-content pre.dk-raw { margin: .7rem 0 0; padding: .8rem; max-height: 28rem; overflow: auto; background: var(--ds-hover); border-radius: var(--ds-radius-sm); font-family: var(--ds-mono); font-size: .75rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .dk-table-wrap { overflow-x: auto; max-width: 100%; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); }
+        .dk-table-wrap table { width: 100%; font-size: .85rem; border-collapse: collapse; }
+        .dk-table-wrap th, .dk-table-wrap td { text-align: left; vertical-align: top; padding: .5rem .7rem; border-bottom: 1px solid var(--ds-border); }
+        .dk-table-wrap th { color: var(--ds-muted); font-weight: 600; background: var(--ds-hover); }
+        .dk-log { display: grid; gap: .75rem; margin-top: .75rem; }
+        .dk-log .doc-card { background: var(--ds-surface); border: 1px solid var(--ds-border); color: var(--ds-text); }
+        .dk-log .doc-card p { margin: .35rem 0; line-height: 1.55; }
+        .dk-log .doc-card .text-slate-900 { color: var(--ds-text); }
+        .dk-log .doc-card .text-slate-500 { color: var(--ds-muted); }
+        .dk-empty { padding: 1.5rem; text-align: center; color: var(--ds-muted); border: 1px dashed var(--ds-border-strong); border-radius: var(--ds-radius-sm); }
+        .dk-top { font-size: .8rem; }
+        @media print { .dk-nav { display: none; } .dk { display: block; } }
+    </style>
 
-    <section id="ui-updates" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 doc-shell">
-        <div class="flex items-center justify-between gap-3">
-            <h3 class="font-semibold text-lg text-slate-900">UI Update Log</h3>
-            <span class="doc-kbd">Last update: 2026-12-01</span>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-branding-everywhere">
-            <p class="font-medium text-slate-900">Branding now applies to every page: one name, logo, favicon and colour everywhere.</p>
-            <p>- Settings, Branding is now the single source for the console, sign-in, MFA, sign-up, the welcome page, the first-run setup wizard, the public help request form, all error pages (403, 404, 409, 419, 429, 500, 503), notification e-mails and printed asset labels. Page titles read "Page - Your name". Until a project name is set in Branding, your organisation name is used, then "DMS". Nothing is loaded from outside: the default mark and favicon are built in.</p>
-            <p>- If a chosen colour is hard to read (for example light yellow), text and buttons automatically use a darker or lighter variant of it, in light and dark theme, so contrast stays at least 4.5:1. The colour you picked is still used for borders and tints. E-mails now have a branded header and a plain-text version. The agent's on-PC messages do not show the brand name yet. See docs/strategy/DESIGN_SYSTEM.md, Branding.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-controller-split">
-            <p class="font-medium text-slate-900">Behind the scenes: the admin console code is split by area. Nothing changes for you.</p>
-            <p>- The single very large admin controller was split into focused controllers (devices, groups, packages, policies, jobs, agent delivery, access, settings, security, profile, tenants, docs, notes) with the shared logic moved into services. Every page, address, permission check, message and redirect behaves exactly as before. A new test checks that every route points at a real controller action, and module boundary rules (Deptrac) now run in CI so new cross-area dependencies are caught. See docs/strategy/MODULES.md.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-backup-dr">
-            <p class="font-medium text-slate-900">Backups and recovery: encrypted server backups, restore drills, configuration history, optional endpoint file backup.</p>
-            <p>- New Settings, Backups and recovery page (permissions backup.view and backup.manage). DMS backs up its own database, signing keys, certificate authority, APP_KEY and settings on a schedule, encrypted to a public key. The matching secret key or passphrase is never stored on the server: keep it elsewhere, because without it a backup cannot be read. Each backup has a SHA-256 for every file, a daily integrity check, and a restore drill that loads the database into a temporary copy and checks it (the live database is never touched). Backups can be copied to a folder or share, an SFTP server or an S3-compatible store through Integrations. Download of an archive needs platform admin and your password and is audited. There is no restore button: restoring is done on the server with dmsctl restore. Events backup.failed and backup.verify_failed can be routed like any other.</p>
-            <p>- New Settings, Configuration history page (config.history.view, config.history.rollback): every change to policies, protection policies, application control, agent policies and integration settings is kept as a version without secrets. See the difference between two versions, and roll back by creating a new version (a policy gets a new draft; enforcing application control and widened agent policies still need a second person).</p>
-            <p>- Optional endpoint file backup (Backups, Endpoint file backup, permission endpoint_backup.manage): restic backs up user folders of Windows PCs to your own repository. DMS does not install restic: you give its path and SHA-256 and the agent refuses any other file. Credentials are delivered sealed to each PC. On DMS Freeze PCs keep data in persistent folders or on a data drive. The runbook for a lost server, a failed upgrade and branch relay continuity is docs/strategy/BACKUP_AND_DR.md.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-branch-relays">
-            <p class="font-medium text-slate-900">Branch relays: registry, enrolment, status, and delayed deliveries.</p>
-            <p>- New Devices, Branch relays page (permissions relays.view and relays.manage). Register a relay (its id, name, site, the address devices use), get a one-time enrolment token (shown once, stored hashed, expires in 24 hours, replaced when you create a new one), and watch each relay: last heartbeat, version, uptime, queue waiting, items the server refused, download cache size and whether the server link is up. You can disable (temporary) or revoke (permanent) a relay; everything is in the audit log. The relay enrols itself with the token (POST /api/v1/relay/enroll) and then sends signed heartbeats.</p>
-            <p>- Results, acknowledgements and reports that a relay held during a long outage are now accepted when it delivers them, up to 7 days after the device signed them (DMS_RELAY_MAX_AGE_SECONDS). The device's own signature is checked exactly as before and the relay only vouches for when it received the request. A delayed check-in or heartbeat gets no commands and does not mark the PC online now; the console shows when the relay delivered it. Each request can be used once, even after a server restart (nonces are kept in the database). A result or acknowledgement that arrives twice is applied once.</p>
-            <p>- With mutual TLS set to required, a request through a registered relay is accepted on the relay's own client certificate (enter its serial or fingerprint on the relay). The address a relay forwards is trusted only from a registered relay. Check-in answers now include a list of the relays of the PC's organisation (the current agent ignores it). See docs/strategy/AGENT_GATEWAY.md section 7.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-design-system">
-            <p class="font-medium text-slate-900">Dashboard redesign: one navigation, icons, shared page header and components.</p>
-            <p>- The sidebar is now grouped by use (Devices, Workstation Protection, Software and updates, Security, Endpoint intelligence, People and support, Classrooms and network, Records and help, Settings) and each group collapses. The desktop sidebar and the phone menu are the same list, and every link is still permission-filtered exactly as before. Agent delivery moved to Software and updates, Security hardening to Security, and Users and Roles to Settings. Experimental items are labelled.</p>
-            <p>- Icons (Lucide, ISC licence) and a system font are bundled with the app: nothing is loaded from Google Fonts or any icon CDN any more. Package icons that are not stored locally show a neutral icon instead of calling an outside service.</p>
-            <p>- The Overview page now shows only real numbers: key counts, a Needs attention list, quick actions for your role, job activity and recent devices and jobs. The old combined risk score and the empty behaviour feed were removed. Every top-level page starts with the same header (title, one sentence, main action). See docs/strategy/DESIGN_SYSTEM.md.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-automation">
-            <p class="font-medium text-slate-900">Automation: workflows with approvals, and an optional local AI model.</p>
-            <p>- New Automation area (it replaces the "Endpoint intelligence" group; those pages are all still there under it, and the older remediation and autonomy pages are labelled Legacy with their data and links unchanged). A workflow is a trigger (schedule, a DMS event such as a protection alert, or by hand), optional conditions and steps. Three templates ship: Protected maintenance (approval, then the Updates module thaws, installs, verifies and re-freezes; a failed check discards the changes), Self-heal an unhealthy protected PC (diagnostics, ticket, approval, restart into the clean baseline, verify, resolve or escalate) and Device offline for N hours (notify and one summary ticket).</p>
-            <p>- Safety: steps can only use a fixed list of actions that call the existing protection, patch, ticket and notification services. Anything that changes protection, power, software or updates needs an approval step before it, decided by a different person than the one who started the run; only a platform administrator can mark a workflow pre-approved (audited, cleared by any edit). Every workflow can be tried with a dry run that changes and sends nothing. Limits per workflow: devices per run, stop when too many devices fail, runs per hour, step and run time-outs, retries with back-off. Every step is audited and visible on the run page. Permissions: automation.view, automation.edit, automation.run, automation.publish, ai.use.</p>
-            <p>- AI is optional and proposes only. Add an "AI model" under Settings, Integrations (Ollama, llama.cpp, vLLM or any OpenAI-compatible server; OpenAI is just one setting). The page shows green, amber or red licence guidance for the model name. Without one DMS says "Rule-based mode" and everything still works. The AI helpers summarise a device, explain a failed patch or workflow run, draft an internal ticket reply and draft a workflow; secrets are removed from prompts, prompts are size-limited and per organisation, every call is audited, and AI can never run, approve or publish. See docs/strategy/AUTOMATION_AND_AI.md.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-network">
-            <p class="font-medium text-slate-900">Network: what is on your network, switches and ports, and discarding maintenance changes.</p>
-            <p>- New Network link: subnets (found automatically from the agents, or added by you) with how many addresses were seen and how full they are, devices that were seen but do not run the agent ("unknown devices": Enroll, Ignore, Create asset), address conflicts, a search by IP, MAC, name or vendor, and switches with their ports and the devices plugged into each port. Computers report their own interfaces and neighbour table; nothing is scanned unless an administrator opts a subnet in to a slow ping sweep (never larger than a /24, only private ranges).</p>
-            <p>- Switches are read over SNMP (v2c, or v3 with authentication and encryption) by a computer that can reach them, so other sites work too. Credentials are stored encrypted and removed from the stored job when the result is in. Vendor names need the free IEEE list, imported under Network settings (it is not bundled). Optional integrations: NetBox (two-way subnets and addresses), LibreNMS and Zabbix (read only). Wake-on-LAN now uses real subnet sizes when known. Permissions: network.view, network.manage, network.probe. AI cannot scan, sweep, poll or wake. See docs/strategy/NETWORK.md.</p>
-            <p>- New action "Discard maintenance changes" (device page in maintenance or unprotected state, and on a patch run that needs attention): throws away everything changed while the PC was thawed and returns it to its protected state. Always needs a reason and an approval; only DMS Native Protection (reboot to restore) devices support it. Engine 0.6.2-preview.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-setup-pki">
-            <p class="font-medium text-slate-900">First-run setup wizard, internal certificate authority and dmsctl.</p>
-            <p>- New installs are set up in the browser at /setup: organization and time zone, first administrator (strong password and mandatory authenticator-app MFA), server address(es), and certificates. The wizard exists only until it is finished and only with the one-time token printed by <code>php artisan dms:setup --web</code> (Docker: <code>dmsctl setup-token</code>). Existing installations never get a wizard.</p>
-            <p>- DMS can generate its own certificate authority (ECDSA P-256 root and issuing CA, keys encrypted with APP_KEY), issue the server certificate for your host names/IPs, renew it automatically 30 days before expiry, and pin the root in agent installers. Or import your own CA, or use a public/ACME certificate from your proxy. Nothing is purchased or sent to a third party.</p>
-            <p>- Settings, Certificates & trust shows status and expiry warnings, lets a platform administrator download the root, re-issue the server certificate or rotate the issuing CA (password re-entry, audited), and has the switch for mutual TLS with device certificates (off by default; the agent does not request a client certificate yet). Browsers on PCs without the root installed will warn: the page explains how to install it without Group Policy.</p>
-            <p>- <code>deploy/scripts/dmsctl</code>: install, status, backup (encrypted with age or openssl), restore with --verify, upgrade with automatic rollback. See docs/strategy/SETUP_AND_PKI.md.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-remote-support">
-            <p class="font-medium text-slate-900">Remote support (MeshCentral, Guacamole, RustDesk bring-your-own).</p>
-            <p>- New Remote support page and a "Remote support" card on each computer's page: pick how (remote desktop, terminal or files through MeshCentral; RDP, SSH or VNC in the browser through Guacamole; or RustDesk on your own server), write a reason, and open a time-limited session. DMS does not include MeshCentral, Guacamole or RustDesk: you install them yourself, then add them under Settings, Integrations.</p>
-            <p>- Rules per group decide whether the person at the PC is asked (a Yes/No box shown by the DMS agent, no answer counts as no), only told, or not asked at all (lab PCs; needs the new remote.unattended permission). A second person can be required to approve. Links are created when you click, expire, and are never stored. Every request, answer, approval, start and end is in the audit log, and "remote.session_started" can be routed to email, webhook or syslog.</p>
-            <p>- AI, automation and API tokens can never start, approve or open a remote session. New permissions: remote.view, remote.start, remote.unattended. See docs/strategy/REMOTE_SUPPORT.md.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-integrations">
-            <p class="font-medium text-slate-900">Settings &gt; Integrations and Settings &gt; Organization.</p>
-            <p>- New Integrations page: add email (SMTP), signed HTTPS webhook or syslog (SIEM) connectors from forms generated from each connector's schema. Secrets are stored encrypted and are never shown again. Test, enable/disable, health badge with last error, delivery log with retry, and Notification routing (which events go where).</p>
-            <p>- Alerts are queued in an outbox and delivered in the background with retry and back-off, so an offline mail server or SIEM never slows or breaks DMS. Routable events: protection alerts, agent security events (for example missed check-ins) and approval requests. Needs the settings.manage permission.</p>
-            <p>- New Organization page (name, support contact, time zone, default language, network form presets). The built-in example 10.0.0.x addresses in the DNS/IP policy forms are gone; set your own presets here.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-identity">
-            <p class="font-medium text-slate-900">Directory, single sign-on, security keys, local admin passwords and temporary admin rights.</p>
-            <p>- New "Directory" page: people, groups (nested; static or filled by a rule such as department equals Science), units and computers linked to enrolled devices, with search, CSV import (preview first) and export. People can be suspended, disabled or marked deleted, and the dates are recorded. Connecting a directory server is optional.</p>
-            <p>- Settings &gt; Integrations has two new connectors. "Directory server (LDAP / Active Directory)" reads people, groups, membership and computers on a schedule (encrypted connection required; a lab override exists), shows a preview of what a sync would change, and disables people who have been missing for a number of syncs. What comes from the directory is read-only in DMS. "Single sign-on (OpenID Connect)" lets administrators sign in with Keycloak, Entra ID, Okta or similar; only people whose groups map to a DMS role get in, and local sign-in with MFA stays available as break-glass.</p>
-            <p>- My security keys (Directory &gt; My sign-in security): add several hardware keys or passkeys as the console second step; recovery codes still work (the recovery-code box on the sign-in page now accepts letters, as the codes contain them).</p>
-            <p>- Local admin passwords: DMS sets a different random password for a local administrator account on each computer, keeps it encrypted, shows it only after you re-enter your password (audited, optionally approved by a second person) and changes it again after use. Temporary admin rights: request, second-person approval, the computer removes the rights on time by itself (also after a restart), revoke early at any time. See docs/strategy/IDENTITY.md.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-lockdown">
-            <p class="font-medium text-slate-900">Application control (lockdown): audit first, approve apps, then enforce.</p>
-            <p>- New "Application control" page: each PC's mode (not set up, learning, enforcing) with audit progress in hours, the programs the PCs would have blocked with an "Allow this app" button (by fingerprint or whole folder), a "Ready to enforce" list and approvals waiting for a second person. Policies and a Lockdown card on the device page are included.</p>
-            <p>- Enforce is refused by the server unless every PC audited long enough, DMS itself would not be blocked, and a second person approved it. "Revert to audit" is one click with no approval. USB rules: Block USB storage and Read-only USB storage presets.</p>
-            <p>- AI assistants and automation cannot enforce, approve, remove or (by default) use the kill switch. Unsigned policies can be removed by a local administrator; DMS re-applies them. Students should not be local administrators.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-patch">
-            <p class="font-medium text-slate-900">Updates: Windows patch management that works with DMS Freeze.</p>
-            <p>- New "Updates" section: counts of missing critical, important and other updates, the PCs missing critical updates, an update list with Approve and Decline (for every ring or one ring), rings (pilot, broad, late) with Windows Update for Business settings, and patch runs with live progress per PC.</p>
-            <p>- PCs are scanned about once a day with the Windows Update Agent (read only, safe on protected PCs). A PC that was never scanned is shown as not scanned, never as up to date.</p>
-            <p>- Protected PCs are never patched while frozen (the update would be discarded). A patch run thaws them (restart), installs the approved updates, restarts if Windows needs it (bounded), checks again, and freezes them again only when the check passes. If the check fails the PC stays unfrozen, a patch.failed alert is raised, and you choose: check again, or freeze it as it is. A run that restarts protected PCs needs a second person's approval.</p>
-            <p>- AI assistants and automation may recommend updates; they cannot approve them or run a patch window. See docs/strategy/PATCH_MANAGEMENT.md.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-assets-helpdesk">
-            <p class="font-medium text-slate-900">Asset register, software licences, replacement planning and a helpdesk.</p>
-            <p>- Assets &gt; Asset Register: one record per computer and per piece of equipment (monitors, printers, projectors). Enrolled computers appear by themselves from the agent inventory (manufacturer, model, serial, CPU, RAM, disk, OS, BIOS, MAC addresses) and stay up to date; other equipment is added by hand or by CSV (preview first). Each asset has a tag, status, condition, assigned person, site/building/room, purchase and warranty details, and an append-only history (assigned, moved, repaired, maintained, retired). Print barcode labels (Code 39) and export to CSV. Warranty dates are entered by you; DMS does not scrape manufacturer websites.</p>
-            <p>- Software licences: installed software counted from inventory, licence records with seats, expiry and an encrypted key, and a compliance view (installs against seats). Replacement planning lists computers by age, warranty and RAM/disk thresholds that you set; no thresholds are built in. Reports show counts by status, age and warranty.</p>
-            <p>- New Helpdesk link: tickets (incident, request, change, maintenance) with priority, SLA targets you configure, technician or team, comments (public or internal), attachments, history, and links to devices, assets and knowledge base articles. The ticket shows the device health and links to the existing device, protection, updates and diagnostics pages. Critical protection, security and patch events open an incident by themselves (one open ticket per device and event, repeats are counted). Changes need an approval from someone other than the requester. A secret-link request form lets people without a DMS account send requests (rate limited, honeypot, never confirms whether an address or ticket exists). An AI assistant may draft replies but a person must publish them; it cannot close or approve. Permissions: assets.view/manage, helpdesk.view/work/manage, kb.manage. See docs/strategy/ASSETS_AND_HELPDESK.md.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-classroom">
-            <p class="font-medium text-slate-900">Classrooms: rooms, timetable, lab profiles, exam mode and a teacher console.</p>
-            <p>- New "Classrooms" section: rooms with their PCs (fill a room from a device group), a timetable of classes with a lecturer (a directory person) and a student group, and lab profiles (website allow or deny list, programs to close, USB block, exam mode, what happens when the class ends). When a class starts the profile is applied to the room's PCs; when it ends it is taken off, screens are unlocked and users are signed out or the PCs restart (a protected PC returns to its clean state). The PC also takes the profile off by itself at the end time if the server cannot be reached.</p>
-            <p>- Teacher console (works on a tablet): live view of the room (online, who is signed in, locked), lock screens with a message, unlock, send a message, sign users out, restart, shut down, end class. A lecturer controls a room only while one of their own classes is running in it; Classrooms &gt; Usage shows busy hours and sign-ins per class (records are deleted after 180 days). Students see nothing.</p>
-            <p>- Honest limits: website limits cover Edge and Chrome (plus a hosts-file block); program limits are a deterrent; a local administrator can bypass all of it, so students must use standard accounts. The lock screen needs the Dms.Agent.SessionHelper program next to the agent (otherwise the PC is sent to the sign-in screen). No screen thumbnails or keystroke capture exist. AI assistants may suggest, never lock, sign out or start exam mode. See docs/strategy/CLASSROOM.md.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-feature-reality">
-            <p class="font-medium text-slate-900">Feature reality cleanup: removed or relabelled anything that did not work.</p>
-            <p>- Removed the Engine Tuning page (its proposals were hardcoded); the old link redirects to Autonomy. Removed the unused "mesh id" field from device Quick Edit.</p>
-            <p>- Legacy UWF policy rules now report their true result. A UWF rule on a Windows edition without UWF stays non-compliant with the reason "not supported on this Windows edition" instead of being shown as compliant.</p>
-            <p>- Assistant and autonomous response show "Rule-based mode (no AI model configured)" unless an OpenAI key or HTTP advisor is configured. Scores are fixed-weight rules, not trained models.</p>
-            <p>- The welcome page "Request a demo" button was removed (it only opened the login page).</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-simpler-dashboard">
-            <p class="font-medium text-slate-900">Workstation Protection: simpler dashboard organised by task.</p>
-            <p>- Overview shows four big counts first (Protected, In maintenance, Needs attention, Offline), then the few PCs that need attention, each with one clear action, and big task buttons: Restart PCs, Start maintenance, Refreeze, Install protection on a PC, Get a recovery code. Buttons you may not use are hidden. Engine versions, protection types, commands and events moved into a collapsed "More details" section.</p>
-            <p>- Navigation has five items: Overview, Computers (all computers, rooms and groups, recovery codes), Maintenance, Settings (policies, engine updates, protected drives, saved-data space, protection settings) and Reports and history (reports, history, approvals). The pages under the open item show as a second row. Every page keeps its address; nothing was removed.</p>
-            <p>- Device Detail starts with a status card in plain words ("Protected: changes are erased at restart", "In maintenance: changes are kept until refreeze", "Needs attention", "Offline") and the few actions people use most: one main button for the state, a couple of others, a recovery code, install protection. All other actions are under "More actions". Provider lists, volumes, overlay, boot entries, integrity, history and the raw reports are in collapsed "Technical details" sections, and Microsoft UWF is only shown for a PC that actually uses it.</p>
-            <p>- The Computers list shows name, status and last seen; the technical columns are one tick away. Task buttons on Overview open the list with that action already chosen. Every action still goes through the same review page, reason, approval rules and audit trail as before.</p>
-            <p>- The experimental notice is one line: DMS Native Protection is experimental; test it on a spare lab PC with a full disk backup first. It is not production-ready.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-native-install">
-            <p class="font-medium text-slate-900">Workstation Protection: install DMS Native Protection from the dashboard (experimental).</p>
-            <p>- Device Detail has a "DMS Native Protection" section. On a PC without it: "Check this PC" runs a read-only pre-flight check (edition, UEFI and Secure Boot, BitLocker, free space, disk health and more) and shows each check as pass, warning or fail in plain language, with an estimate of time and temporary disk space. "Install (convert this PC)" and "Install from image" are enabled only after a passing check that is less than 24 hours old.</p>
-            <p>- A confirmation screen says exactly what happens: Windows is moved into a protected virtual disk, the original Windows stays on the PC as the recovery system, BitLocker must be off (DMS never turns it off), the PC restarts. You confirm in writing that you have a disk backup, that BitLocker is off and that this is experimental. Installing needs protection.manage and an approval by someone with protection.manage. With the protection setting "a second person must approve" on, you cannot approve your own request; with it off (one administrator), you approve your own request as an explicit, audited step.</p>
-            <p>- After the approval the page shows a live progress bar (phase and percent) and the outcome. A failure before the protected layout was set up leaves the PC exactly as it was. For several PCs (a group, or selected rows) use "Check PC for DMS Native Protection" and "Install DMS Native Protection" in the action picker; the install can be staged in waves (N PCs every M minutes).</p>
-            <p>- A PC that has DMS Native Protection offers "Recovery boot (once)" (starts the original Windows on the next boot only; protection.operate) and "Uninstall DMS Native Protection" (a reason and a second person's approval). None of these actions is available to the AI assistant.</p>
-            <p>- Experimental and not production-ready: test on a spare lab PC with a full disk backup first. The engine and the agent must implement the matching jobs; until then no real PC answers them.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-multi-provider">
-            <p class="font-medium text-slate-900">Workstation Protection: multi-provider model and DMS Native Protection (experimental).</p>
-            <p>- Protection now has four providers: Microsoft UWF (optional), DMS Kernel Protection (research; wire id native), DMS Native Protection (experimental; wire id vhdx) and DMS Recovery (experimental; later, not selectable yet). Policy JSON, Volume Management, the policy templates, Protected Devices, Overview and Reports show them by these names with a stability badge. Stored policies and reports keep their ids.</p>
-            <p>- DMS Native Protection is the certificate-free provider: Windows boots from a protected VHDX baseline and a disposable differencing child. It is experimental and pending validation on lab devices, so it is not production-ready. BitLocker is not available with it (Microsoft does not support BitLocker on the host volume or inside a VHDX that Windows boots from).</p>
-            <p>- Policy rules for vhdx: volumes (C: only), baseline.keep_versions (1 to 5), host_space (warning_free_mb, critical_free_mb and reserve_mb: space the engine holds back and releases when the host volume is critically low; 0 = off) and persistent_folders (safe user-data paths only). Overlay, file and registry exclusions, exclusion presets and persistent spaces are refused with a clear message. Starter template: "DMS Native Protection: freeze C:".</p>
-            <p>- Device Detail shows a DMS Native Protection card: booted from, session, next boot, whether the next clean child is ready, baseline version and kept versions, host free space meter with warning and critical marks, child usage, boot entry consistency, last rotation and integrity. Protected Devices shows a per-provider summary. Overview and Reports count devices per provider, native-boot devices, low host space and tamper alerts.</p>
-            <p>- New report-only error codes with plain-language hints and risk findings: host_volume_low_space, boot_configuration_tampered, baseline_integrity_failed, child_rotation_failed, native_boot_not_active. They are diagnostic-first: the assistant proposes collecting diagnostics and refreshing status, never a new mutating action. A device shows Protected only when the engine reports its effective state as protected.</p>
-            <p>- Run php artisan migrate after updating (device_protection_states gets a nullable boot column).</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-native-phase6">
-            <p class="font-medium text-slate-900">Workstation Protection: native driver protocol 3, system volume C: (Phase 6).</p>
-            <p>- The native provider can now protect C: (when the device's driver reports the system_volume capability), use a disk overlay (disk_overlay capability, default 4096 MiB for C:) and persistent spaces (up to 8 per volume, 64 MiB to 1 TiB, created or deleted only while the host volume is thawed). File and registry exclusions stay refused for native. Auto and UWF validation is unchanged.</p>
-            <p>- Volume Management and the review steps count the targeted devices that report no system_volume or disk_overlay capability, that have readiness problems, or that have a frozen volume (for persistent spaces). The server still sends the request; the engine decides and the refusal reason (system_volume_not_ready, layout_moved, persistent_space_requires_thawed, driver_lacks_capability) appears in plain language on the batch and device pages.</p>
-            <p>- Device Detail shows, per native volume, the mode this session versus the next boot, thaw restarts remaining, overlay type and encryption, control block status (a warning on fail-safe default or read error), pass-through size and a system-volume badge, plus the system volume readiness checklist (what the engine will change; restart required), the state space and the persistent spaces. Overview and Reports count devices protected natively on C:, devices not ready, and devices with layout_moved or state_space_unavailable (both critical, shown as Error). Risk and AI treat them as risk signals; there is no new mutating AI action.</p>
-            <p>- Engine &amp; Driver Releases shows the capabilities listed in driver/driver.json. Policies has a starter template "freeze C: + D: with disk overlay and a persistent space". Run php artisan migrate after updating (releases get a driver_capabilities column).</p>
-            <p>- Signing reality: the native driver is the product's protection provider. Production needs an attestation-signed driver (EV certificate and Microsoft Partner Center); today's driver is test-signed and for lab VMs only.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-native-driver">
-            <p class="font-medium text-slate-900">Workstation Protection: native kernel driver provider (Phase 5).</p>
-            <p>- Operators can now protect secondary volumes (D:, E:, ...) of client PCs through the DMS Freeze native kernel driver. Choose the provider (Auto, Windows UWF or Native driver) on Volume Management, in the "Change volume protection" review step and in policy JSON ("provider": "native"). Auto still prefers UWF where the edition supports it; on Windows Pro the native driver is the only option.</p>
-            <p>- Native limits, enforced before anything is sent: secondary volumes only (C: is refused), RAM overlay only (disk is disabled), one overlay budget split evenly across the protected volumes (16 MiB to 16 GiB each, and the driver caps it at a quarter of the RAM), at most 16 volumes, no file or registry exclusions, no persistent spaces, no commit and no servicing mode. Changes take effect at the next restart.</p>
-            <p>- The driver is test-signed and lab only: it loads only on devices where Windows test signing is on. Device Detail and Protected Devices show the driver version, protocol, test signing, control device state and attach failures, and a table per volume (driver state, overlay used and maximum with a meter, writes redirected and failed, reads served, last error). A volume in protection_failed, a critical or exhausted overlay, or test signing off while the driver is required shows a warning and counts as a risk signal; none of them can make a device look Protected.</p>
-            <p>- Overview and Reports show how many devices are protected through the native driver and through UWF, the driver versions in the fleet and the devices with a failed volume. Engine &amp; Driver Releases reads driver/driver.json from an uploaded engine release zip and shows the bundled driver version, protocol and signing, with a "test-signed: lab only" badge.</p>
-            <p>- The catalog has a new preset, "Workstation Protection: Native driver, freeze D:". Run php artisan migrate after updating (a release gets driver columns).</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-workstation-protection">
-            <p class="font-medium text-slate-900">Workstation Protection (DMS Freeze) pages added.</p>
-            <p>- New "Workstation Protection" sidebar section (desktop and mobile) with twelve pages: Overview, Protected Devices, Groups, Policies, Volume Management, Persistent Storage, Maintenance Schedules, Protection Events, Recovery Management, Engine &amp; Driver Releases, Reports &amp; Analytics and Protection Settings. It appears for users with the protection.view permission.</p>
-            <p>- Device actions that change protection, restart or remove software ask for confirmation first: the review page shows the exact number of devices and takes a reason. Results show what was created, duplicated, skipped and which approvals are pending.</p>
-            <p>- Device Detail has a compact Workstation Protection card. Job Detail warns when a result says the change will be discarded at restart.</p>
-            <p>- The reboot_restore_mode profile list now shows full_restore_fast. The older name is still accepted so existing policies keep working.</p>
-            <p>- The engine-install form (Protected Devices, Deploy engine, and the review step of a release deployment) has a new checkbox, "Allow a rollback to an older release". Without it, devices that already run a newer engine are skipped; with it, the older release is installed on them. A retired release must be activated again before it can be deployed.</p>
-            <p>- Maintenance schedules and "Start maintenance now" no longer request a user lock. The current engine build refuses it, so the pages always send "no lock", and a schedule that asks for it fails when its window starts.</p>
-            <p>- The Jobs page and Job Detail no longer offer "Re-run" for Workstation Protection jobs, and the server refuses such a re-run. Send the action again from Workstation Protection so its permission and approval apply.</p>
-            <p>- Job Detail and the jobs API show the console password hash of a "Push console password" job as [redacted].</p>
-            <p>- Engine uninstall and emergency recovery pages now say whether you may approve your own request. That depends on the Protection Settings option that stops a requester approving their own request (off by default).</p>
-            <p>- The Recovery code panel on a protected device's page has "Forget stored key". Use it only when the server refused a device's new recovery key (event recovery_key_refused) because the device does not sign its requests. The next key the engine delivers is then stored. If the device does sign but its signing key expired (it was offline for a year), renew the key with php artisan dms:device-keys:renew instead: its next report then replaces the recovery key by itself.</p>
-            <p>- Layout fixes: the Workstation Protection pages stay as wide as the window (the tab strip and wide tables scroll inside their own boxes), "Select all" in the device tables works, long lists have their own Previous and Next buttons, long names wrap on phones, and the pages are readable in the dark theme. Device Detail names the schedule of each maintenance run.</p>
-            <p class="text-xs text-slate-500">Run php artisan migrate and npm run build after updating, and keep the Laravel scheduler running (php artisan schedule:run every minute) for maintenance schedules.</p>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2">
-            <p class="font-medium text-slate-900">Enrollment reverted to browser-based PowerShell install flow.</p>
-            <p>- One-Click Install Agent now opens the signed PowerShell script again.</p>
-            <p>- GUI installer downloads are disabled until a stable GUI installer is reintroduced.</p>
-            <p class="text-xs text-slate-500">Rule: when UI behavior or layout changes, update this section in the same change.</p>
-        </div>
-    </section>
+    <div class="dk" data-docs-root>
+        <nav class="dk-nav" aria-label="Documentation contents" data-docs-nav>
+            <details open data-docs-nav-details>
+                <summary>On this page</summary>
+                <div style="margin-top:.75rem">
+                    <label class="dk-search">
+                        <x-icon name="search" :size="16" />
+                        <input type="search" placeholder="Search the docs" aria-label="Search the documentation" data-docs-search autocomplete="off">
+                    </label>
+                    <p class="dk-muted" data-docs-count aria-live="polite"></p>
+                    @foreach ($toc as $group => $items)
+                        <p class="dk-nav-group" data-docs-group="{{ $group }}">{{ $group }}</p>
+                        @foreach ($items as $item)
+                            <a href="#{{ $item[0] }}" data-docs-link="{{ $item[0] }}">{{ $item[1] }}</a>
+                        @endforeach
+                    @endforeach
+                </div>
+            </details>
+        </nav>
 
-    <section id="quick-start" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 doc-shell">
-        <div class="flex items-center justify-between gap-3">
-            <h3 class="font-semibold text-lg text-slate-900">Quick Start</h3>
-            <span class="doc-kbd">/admin</span>
-        </div>
-        <div class="grid gap-4 lg:grid-cols-2">
-            <div class="doc-card rounded-xl p-4">
-                <p class="font-medium text-sm mb-2">Backend (Laravel)</p>
-<pre class="text-xs font-mono whitespace-pre-wrap">cd backend
+        <div class="dk-content" data-docs-content>
+            <x-ui.alert tone="info" class="mb-4">
+                <strong>Operator handbook.</strong> New here? Start with <a href="#quick-start">Install, enroll, first policy</a>. Use the search box to find a topic. The <a href="#ui-updates">UI update log</a> is at the end of the page.
+            </x-ui.alert>
+
+            {{-- ===================== GETTING STARTED ===================== --}}
+            <section id="quick-start" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Getting started</p>
+                <h2>Install, enroll, first policy</h2>
+                <p class="dk-lead">Three tasks take you from an empty server to a managed PC. Do them in this order.</p>
+
+                <h3 id="install-server">1. Install the server</h3>
+                <p>Pick the installer for your server. Each one installs everything it needs, starts DMS and prints a one-time setup token. No default account exists: you create the first administrator in the browser.</p>
+
+                <p class="dk-label">Ubuntu or Debian (Docker). Run as a user with sudo. Replace the address with your own.</p>
+                <div class="dk-code"><pre><code>curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash -s -- --url https://dms.example.org</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                <p>Options: <code>--ref</code> (branch or tag), <code>--dir</code>, <code>--port</code>, <code>--with-identity</code> (also start the Windows sign-in service). Open ports 80 and 443 in the firewall, and 9443 only with <code>--with-identity</code>. Running it again upgrades the install, with a database dump first and an automatic rollback. Details: <code>deploy/README.md</code>.</p>
+
+                <p class="dk-label">Windows Server 2019, 2022 or 2025 (native, no Docker). Run in Windows PowerShell as Administrator.</p>
+                <div class="dk-code"><pre><code>&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/visezion/DMS/main/deploy/windows/install.ps1))) -Url https://dms.example.org -Ref main</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                <p>Options: <code>-Dir</code> (default <code>C:\DMS</code>), <code>-Port</code>, <code>-Database sqlite|pgsql</code> (use <code>pgsql</code> for production), <code>-WithIdentity</code>, <code>-EnableTls</code> (run it after the setup wizard). Use the same ref in the address and in <code>-Ref</code>. Details: <code>deploy/windows/README.md</code>.</p>
+
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Note</strong>When the installer ends, open <code>/setup</code> on the server, enter the one-time setup token and finish the wizard: organization, first administrator with authenticator-app MFA, server address, and certificates. Then sign in at <code>/admin</code>.</div></x-ui.alert>
+
+                <details class="dk-details">
+                    <summary>For developers: run from source</summary>
+                    <div class="dk-grid dk-grid-2" style="margin-top:.6rem">
+                        <div>
+                            <p class="dk-label">Backend (Laravel)</p>
+                            <div class="dk-code"><pre><code>cd backend
 copy .env.example .env
 php artisan key:generate
 php artisan migrate
-php artisan serve</pre>
-            </div>
-            <div class="doc-card rounded-xl p-4">
-                <p class="font-medium text-sm mb-2">Agent (.NET 8)</p>
-<pre class="text-xs font-mono whitespace-pre-wrap">cd agent
-dotnet restore .\src\Dms.Agent.Service\Dms.Agent.Service.csproj
-dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r win-x64 -p:PublishSingleFile=true -o .\dist\manual-test</pre>
-            </div>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-            Log in at <code>/admin</code>, open <strong>Enroll Devices</strong> for the PowerShell onboarding script, then use <strong>Agent Delivery</strong> for release lifecycle.
-        </div>
-    </section>
-
-    <section id="project-capabilities" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 doc-shell">
-        <div class="flex items-center justify-between gap-3">
-            <h3 class="font-semibold text-lg text-slate-900">Project Capabilities</h3>
-            <span class="doc-kbd">What DMS Can Do</span>
-        </div>
-        <div class="grid gap-3 lg:grid-cols-2">
-            @foreach($capabilities as $capability)
-                <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-                    <p class="font-semibold text-slate-900">{{ $capability['title'] }}</p>
-                    <p class="mt-1">{{ $capability['meaning'] }}</p>
-                    <p class="mt-2 text-xs text-slate-500">Example: {{ $capability['example'] }}</p>
-                </div>
-            @endforeach
-        </div>
-    </section>
-
-    <section id="endpoint-intelligence" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-5 doc-shell">
-        <div class="flex items-center justify-between gap-3">
-            <div>
-                <h3 class="font-semibold text-lg text-slate-900">Endpoint Intelligence Guide</h3>
-                <p class="mt-1 text-sm text-slate-600">
-                    Endpoint Intelligence turns device health, risk signals, findings, incidents, and remediation into one operational workflow.
-                </p>
-            </div>
-            <span class="doc-kbd">/admin/intelligence/*</span>
-        </div>
-
-        <div class="grid gap-4 lg:grid-cols-[1.2fr,0.8fr]">
-            <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-                <p class="font-semibold text-slate-900">What it is</p>
-                <p class="mt-2">
-                    This module is the security and self-healing layer of DMS. It watches endpoint telemetry, scores health and risk,
-                    groups related events into incidents, and routes response actions through recommendation, approval, execution, and rollback.
-                </p>
-                <p class="mt-3 font-semibold text-slate-900">Why it matters</p>
-                <div class="mt-2 space-y-2">
-                    @foreach($intelligenceImportance as $item)
-                        <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">{{ $item }}</div>
-                    @endforeach
-                </div>
-            </div>
-
-            <div class="doc-example-box rounded-xl p-4">
-                <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Simple Daily Use</p>
-                <div class="mt-2 space-y-2">
-                    @foreach($intelligenceWorkflow as $step)
-                        <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">{{ $step }}</div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-
-        <div>
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Main Intelligence Pages</p>
-            <div class="mt-3 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-                @foreach($intelligenceModules as $module)
-                    <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-                        <div class="flex items-start justify-between gap-3">
-                            <p class="font-semibold text-slate-900">{{ $module['title'] }}</p>
-                            <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-mono text-slate-500">{{ $module['path'] }}</span>
+php artisan serve</code></pre><button type="button" data-docs-copy>Copy</button></div>
                         </div>
-                        <p class="mt-2">{{ $module['meaning'] }}</p>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-
-        <div class="grid gap-4 lg:grid-cols-2">
-            <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-                <p class="font-semibold text-slate-900">Typical operator flow</p>
-                <div class="mt-3 space-y-2">
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">1. Start in <strong>Health</strong> to see overall device condition and what needs review first.</div>
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">2. Move to <strong>Risk</strong> or <strong>Incidents</strong> to understand why a device is unsafe or unstable.</div>
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">3. Review the proposed action in <strong>Approvals</strong> or <strong>Remediation</strong>.</div>
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">4. Approve, reject, execute, or roll back based on policy, confidence, and business impact.</div>
-                </div>
-            </div>
-
-            <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-                <p class="font-semibold text-slate-900">Example</p>
-                <div class="mt-3 space-y-2">
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">A device shows malware-related findings and its risk score spikes.</div>
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">Health and Risk pages surface the device as urgent.</div>
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">The platform recommends actions such as isolate device or collect forensic data.</div>
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">If policy requires approval, the action waits in Approvals. If allowed, it moves into Remediation execution with audit logging and rollback tracking.</div>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <section id="workstation-protection" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-5 doc-shell">
-        <div class="flex items-center justify-between gap-3">
-            <div>
-                <h3 class="font-semibold text-lg text-slate-900">Workstation Protection (DMS Freeze)</h3>
-                <p class="mt-1 text-sm text-slate-600">
-                    Reboot-to-restore protection for lab and school PCs: protected volumes return to their baseline at every restart. This module shows the state devices report, sends commands to them and schedules the maintenance windows in which changes may last.
-                </p>
-            </div>
-            <span class="doc-kbd">/admin/protection/*</span>
-        </div>
-
-        <div class="grid gap-4 lg:grid-cols-2">
-            <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-                <p class="font-semibold text-slate-900">Before you use it</p>
-                <div class="mt-2 space-y-2">
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><strong>Run <code>php artisan migrate</code>.</strong> The module adds its own tables and the five protection permissions; roles with super-admin receive them.</div>
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><strong>Keep the scheduler running.</strong> Add a cron job (Linux) or Task Scheduler entry (Windows) that runs <code>php artisan schedule:run</code> every minute. Without it maintenance schedules never open a window, and a window that was missed is recorded as missed, never run late.</div>
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><strong>Set the artifact base URL</strong> (Protection Settings) to an address client PCs can reach. Engine and package downloads use it, and a link to localhost is refused.</div>
-                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><strong>Grant the permissions</strong> to the roles that need them (below). Pages and buttons hide what a user may not do.</div>
-                </div>
-            </div>
-            <div class="doc-example-box rounded-xl p-4">
-                <p class="text-xs uppercase tracking-[0.18em] text-slate-500">What is not available</p>
-                <div class="mt-2 space-y-2">
-                    <div class="rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm text-slate-700"><strong>The native kernel driver is test-signed and lab only.</strong> It loads only where Windows test signing is on and arrives inside an engine release (driver/driver.json). It has no file or registry exclusions, commit or servicing mode: the server refuses a configuration that asks for them. Production needs an attestation-signed driver (EV certificate and Microsoft Partner Center).</div>
-                    <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">The native driver can protect C: on Windows 10 and 11 Pro and every other edition when the device reports the system_volume capability. Today it is test-signed (lab VMs only); production needs an attestation-signed driver.</div>
-                    <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">Nothing has been validated on a physical Windows machine yet. Treat first deployments as pilots on a few devices.</div>
-                </div>
-            </div>
-        </div>
-
-        <div>
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">The twelve pages</p>
-            <div class="mt-3 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">
-                @foreach($protectionPages as $page)
-                    <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-                        <div class="flex items-start justify-between gap-3">
-                            <p class="font-semibold text-slate-900">{{ $page['title'] }}</p>
-                            <span class="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-mono text-slate-500">{{ $page['path'] }}</span>
-                        </div>
-                        <p class="mt-2">{{ $page['meaning'] }}</p>
-                        <p class="mt-2 text-xs text-slate-500">Needs: {{ $page['permission'] }}</p>
-                    </div>
-                @endforeach
-            </div>
-        </div>
-
-        <div class="grid gap-4 lg:grid-cols-2">
-            <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-                <p class="font-semibold text-slate-900">Permissions</p>
-                <div class="mt-2 space-y-2">
-                    @foreach($protectionPermissions as $permission)
-                        <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><code>{{ $permission['slug'] }}</code>: {{ $permission['grants'] }}</div>
-                    @endforeach
-                </div>
-            </div>
-            <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-                <p class="font-semibold text-slate-900">Safe operation</p>
-                <div class="mt-2 space-y-2">
-                    @foreach($protectionSafety as $note)
-                        <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">{{ $note }}</div>
-                    @endforeach
-                </div>
-            </div>
-        </div>
-
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-            <p class="font-semibold text-slate-900">Example: update software on a protected lab</p>
-            <div class="mt-2 space-y-2">
-                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">1. Add the package version on Software Packages, then create a schedule on Maintenance Schedules (target: the lab group, task: install that version, a window outside lesson time).</div>
-                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">2. Optionally add a blackout period for exam weeks. At the window each device thaws, installs, and is frozen again; the engine re-freezes it at the deadline even if this server is unreachable.</div>
-                <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">3. Follow the run on the schedule's history, and on Protection Events. A device that was offline simply starts when it checks in inside the window.</div>
-            </div>
-        </div>
-    </section>
-
-    <section id="feature-playbooks" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 doc-shell">
-        <div class="flex items-center justify-between gap-3">
-            <div>
-                <h3 class="font-semibold text-lg text-slate-900">How Each Feature Works</h3>
-                <p class="text-sm text-slate-600 mt-1">Use this section when you need to understand the job of a module, how the flow behaves, and what a real admin example looks like.</p>
-            </div>
-            <span class="doc-kbd">Examples Included</span>
-        </div>
-
-        <div class="space-y-3">
-            @foreach($featureGuides as $guide)
-                <details class="doc-feature-card rounded-xl p-4" @if($loop->first) open @endif>
-                    <summary class="cursor-pointer list-none">
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="font-semibold text-slate-900">{{ $guide['title'] }}</p>
-                                <p class="mt-1 text-sm text-slate-600">{{ $guide['summary'] }}</p>
-                            </div>
-                            <div class="flex flex-wrap gap-2 text-[11px]">
-                                @foreach($guide['paths'] as $path)
-                                    <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-slate-600">{{ $path }}</span>
-                                @endforeach
-                            </div>
-                        </div>
-                    </summary>
-
-                    <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.6fr),minmax(260px,1fr)]">
                         <div>
-                            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">How It Works</p>
-                            <div class="mt-2 space-y-2">
-                                @foreach($guide['works'] as $item)
-                                    <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-700">{{ $item }}</div>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        <div class="doc-example-box rounded-xl p-4">
-                            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Example</p>
-                            <p class="mt-2 text-sm font-semibold text-slate-900">{{ $guide['example_title'] }}</p>
-                            <div class="mt-2 space-y-2">
-                                @foreach($guide['example_steps'] as $step)
-                                    <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700">{{ $step }}</div>
-                                @endforeach
-                            </div>
+                            <p class="dk-label">Agent (.NET 8)</p>
+                            <div class="dk-code"><pre><code>cd agent
+dotnet restore .\src\Dms.Agent.Service\Dms.Agent.Service.csproj
+dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r win-x64 -p:PublishSingleFile=true -o .\dist\manual-test</code></pre><button type="button" data-docs-copy>Copy</button></div>
                         </div>
                     </div>
                 </details>
-            @endforeach
-        </div>
-    </section>
 
+                <h3 id="enroll-pc">2. Enroll a PC</h3>
+                <ol class="dk-steps">
+                    <li>Open <strong>Enroll Devices</strong> in the console (<code>/admin/enroll-devices</code>).</li>
+                    <li>Click <strong>One-Click Install Agent</strong>. DMS makes a fresh enrollment token and opens a signed PowerShell script.</li>
+                    <li>On the PC, open PowerShell <strong>as Administrator</strong> and run the script. The agent enrolls, starts its Windows service and begins to check in.</li>
+                    <li>Open <strong>Devices</strong>. The PC appears within minutes. Add it to a group so it receives policies and packages.</li>
+                </ol>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Nothing is pushed to a PC for you</strong>On Network, Unknown devices, "How to enroll" only opens Enroll Devices. You must run the generated command on the PC yourself, as administrator. If the PC cannot reach the install address, use a LAN IP or a DNS name that the PC can resolve.</div></x-ui.alert>
 
-    <section id="admin-functions" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 doc-shell">
-        <h3 class="font-semibold text-lg text-slate-900">Admin Function Map</h3>
-        <div class="overflow-x-auto">
-            <table class="w-full text-sm">
-                <thead>
-                    <tr class="text-left border-b text-slate-500">
-                        <th class="py-2">Page</th>
-                        <th class="py-2">Purpose</th>
-                        <th class="py-2">Key Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Enroll Devices</td><td class="py-2">Primary enrollment workflow page</td><td class="py-2">Generate token, view steps, onboard Windows devices</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Overview</td><td class="py-2">Fleet health dashboard</td><td class="py-2">KPI monitoring, security status, key rotation, recent activity</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Devices</td><td class="py-2">Device management and live diagnostics</td><td class="py-2">Search, status tracking, re-enroll, detailed runtime data</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Groups</td><td class="py-2">Targeting and segmentation</td><td class="py-2">Create groups, assign members for rollout scope</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Application Management</td><td class="py-2">Software package lifecycle</td><td class="py-2">Create versions, assign/uninstall by target scope</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Policy Center</td><td class="py-2">Policy authoring and governance</td><td class="py-2">Policies, catalog presets, categories, apply/remove mode versioning</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Jobs</td><td class="py-2">Remote execution workflow</td><td class="py-2">Queue install/uninstall/policy jobs and track outcomes</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Deployment Center</td><td class="py-2">Delivery tooling</td><td class="py-2">Agent Delivery workflows</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Settings</td><td class="py-2">System-wide operational controls</td><td class="py-2">Kill switch, retries, backoff, allowlist, signature bypass, enrollment token</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Access Control</td><td class="py-2">Role and permission management</td><td class="py-2">Create users, assign roles, restrict module access</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Notes</td><td class="py-2">Internal operator knowledge base</td><td class="py-2">Store pinned runbooks, change notes, and support reminders</td></tr>
-                    <tr class="border-b align-top"><td class="py-2 font-medium">Docs</td><td class="py-2">Operational documentation hub</td><td class="py-2">Feature guide, API reference, runbooks, and update log</td></tr>
-                    <tr class="align-top"><td class="py-2 font-medium">Audit Logs</td><td class="py-2">Forensic trail</td><td class="py-2">Review immutable admin and device action history</td></tr>
-                </tbody>
-            </table>
-        </div>
-    </section>
+                <h3 id="first-policy">3. Make your first policy</h3>
+                <ol class="dk-steps">
+                    <li>Open <strong>Groups</strong>, create a group (for example "Student Lab - Floor 2") and add the enrolled PCs.</li>
+                    <li>Open <strong>Policies</strong> or the <strong>Catalog</strong> and pick a ready-made rule, for example "Disable Control Panel".</li>
+                    <li>Assign the policy version to the group.</li>
+                    <li>Open <strong>Jobs</strong> to confirm it ran on each PC. Remove the assignment later and cleanup logic restores the previous setting where supported.</li>
+                </ol>
+                <p>Next: read the guide for the module you need, such as <a href="#workstation-protection">Protection (DMS Freeze)</a> or <a href="#guide-windows-signin">Windows sign-in</a>.</p>
+            </section>
 
-    <section id="agent-lifecycle" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 doc-shell">
-        <h3 class="font-semibold text-lg text-slate-900">Agent Lifecycle</h3>
-        <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-4 text-sm">
-            <div class="doc-card rounded-xl p-4"><p class="font-medium">1) Enroll</p><p class="text-slate-600 mt-1">Generate token and run installer from Windows PowerShell as Administrator.</p></div>
-            <div class="doc-card rounded-xl p-4"><p class="font-medium">2) Check-in</p><p class="text-slate-600 mt-1">Agent polls and receives signed commands with replay protection.</p></div>
-            <div class="doc-card rounded-xl p-4"><p class="font-medium">3) Execute</p><p class="text-slate-600 mt-1">Handlers run package/policy actions under safety controls.</p></div>
-            <div class="doc-card rounded-xl p-4"><p class="font-medium">4) Report</p><p class="text-slate-600 mt-1">Job results and compliance states are reported to backend.</p></div>
-        </div>
-        <p class="text-xs text-slate-600">Service path: <code>C:\Program Files\DMS Agent\Dms.Agent.Service.exe</code></p>
-    </section>
+            <section id="project-capabilities" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Getting started</p>
+                <h2>What DMS can do</h2>
+                <p class="dk-lead">The core capabilities, each with a simple example.</p>
+                <div class="dk-grid dk-grid-2">
+                    @foreach($capabilities as $capability)
+                        <div class="dk-tile">
+                            <p class="dk-tile-title">{{ $capability['title'] }}</p>
+                            <p>{{ $capability['meaning'] }}</p>
+                            <p class="dk-muted">Example: {{ $capability['example'] }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
 
-    <section id="api-reference" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 doc-shell">
-        <h3 class="font-semibold text-lg text-slate-900">API Reference (Core)</h3>
-        <div class="grid gap-4 lg:grid-cols-2">
-            <div class="doc-card rounded-xl p-4">
-                <p class="text-xs uppercase text-slate-500">Device APIs</p>
-<pre class="text-xs font-mono whitespace-pre-wrap mt-2">POST /api/v1/device/enroll
+            {{-- ===================== GUIDES ===================== --}}
+            <section id="guide-devices" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Devices and the agent</h2>
+                <p class="dk-lead">The DMS agent is a Windows service on each PC. It enrolls once, then checks in for work and reports results.</p>
+                <ul class="dk-list">
+                    <li><strong>Devices</strong> (<code>/admin/devices</code>) lists hostname, status, agent version and last check-in. Open a device for inventory, network data, assignments and queued actions.</li>
+                    <li>From a device you can re-enroll, reboot, uninstall the agent, remove assignments or queue a one-off action.</li>
+                    <li><strong>Groups</strong> collect devices so you assign policies and packages once. The kiosk lockdown bundle combines several policies for labs and kiosks.</li>
+                    <li><strong>Software Packages</strong> hold versions with hashes, detection rules and install arguments. Deploy a version to a device, a group or all devices, and follow it in Jobs.</li>
+                    <li><strong>Agent Delivery</strong> uploads or auto-builds agent releases, activates them, creates installers, pushes updates and tests connectivity. Autobuild needs the .NET SDK 10.x (x64) on the build host.</li>
+                    <li><strong>Branch relays</strong> (Devices, Branch relays) let remote sites check in through a local relay and deliver results later, up to 7 days after the device signed them. See the log entry "Branch relays" below.</li>
+                </ul>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Tip</strong>Test an agent release on one pilot device first. Verify clean check-ins, then push the update to the rest.</div></x-ui.alert>
+            </section>
+
+            <section id="workstation-protection" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Protection (DMS Freeze)</h2>
+                <p class="dk-lead">Workstation Protection (DMS Freeze) is reboot-to-restore protection for lab and school PCs: protected volumes return to their baseline at every restart. This module shows the state devices report, sends commands to them and schedules the maintenance windows in which changes may last. Pages live under <span class="dk-path">/admin/protection/*</span>.</p>
+
+                <h3>Choose a protection provider</h3>
+                <p>When you create or edit a protection policy, you can choose only these two providers.</p>
+                <div class="dk-grid dk-grid-2">
+                    <div class="dk-tile">
+                        <p class="dk-tile-title">DMS Native Protection <x-ui.badge tone="warning" label="Experimental" /></p>
+                        <p>Wire id <code>vhdx</code>. Windows boots from a protected virtual disk and a disposable child disk. For Windows Pro PCs.</p>
+                        <p class="dk-muted">Not production-ready. BitLocker is not available with it. Test on a spare lab PC with a full disk backup first.</p>
+                    </div>
+                    <div class="dk-tile">
+                        <p class="dk-tile-title">Microsoft UWF <x-ui.badge tone="neutral" label="Optional" /></p>
+                        <p>Wire id <code>uwf</code>. Windows' own Unified Write Filter. Works only on Enterprise, Education and IoT editions.</p>
+                        <p class="dk-muted">A UWF rule on an edition without UWF stays non-compliant with the reason "not supported on this Windows edition".</p>
+                    </div>
+                </div>
+                <p>Auto, DMS Kernel Protection (<code>native</code>) and DMS Recovery are hidden from policy choices. Existing policies that use them keep working, and the Volume Management page still shows and manages them.</p>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Experimental: DMS Native Protection</strong>It is pending validation on lab devices and is not production-ready. Do not describe it as tamper-proof. Nothing has been validated on a physical Windows machine yet: treat first deployments as pilots on a few devices.</div></x-ui.alert>
+
+                <h3>Before you use it</h3>
+                <ol class="dk-steps">
+                    <li><strong>Run <code>php artisan migrate</code>.</strong> The module adds its own tables and the five protection permissions. Roles with super-admin receive them.</li>
+                    <li><strong>Keep the scheduler running.</strong> Add a cron job (Linux) or Task Scheduler entry (Windows) that runs <code>php artisan schedule:run</code> every minute. Without it, maintenance schedules never open a window, and a missed window is recorded as missed, never run late.</li>
+                    <li><strong>Set the artifact base URL</strong> in Protection Settings to an address client PCs can reach. Engine and package downloads use it, and a link to localhost is refused.</li>
+                    <li><strong>Grant the permissions</strong> to the roles that need them (below). Pages and buttons hide what a user may not do.</li>
+                </ol>
+
+                <h3>What is not available</h3>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">The native kernel driver is test-signed and lab only.</strong>It loads only where Windows test signing is on and arrives inside an engine release (driver/driver.json). It has no file or registry exclusions, commit or servicing mode: the server refuses a configuration that asks for them. Production needs an attestation-signed driver (EV certificate and Microsoft Partner Center).</div></x-ui.alert>
+                <p>The native driver can protect C: on Windows 10 and 11 Pro and every other edition when the device reports the system_volume capability. Today it is test-signed (lab VMs only); production needs an attestation-signed driver. This applies to devices configured before the driver was hidden from policy choices.</p>
+                <p>Nothing has been validated on a physical Windows machine yet. Treat first deployments as pilots on a few devices.</p>
+
+                <h3>The twelve pages</h3>
+                <div class="dk-grid dk-grid-2">
+                    @foreach($protectionPages as $page)
+                        <div class="dk-tile">
+                            <p class="dk-tile-title">{{ $page['title'] }}</p>
+                            <p><span class="dk-path">{{ $page['path'] }}</span></p>
+                            <p>{{ $page['meaning'] }}</p>
+                            <p class="dk-muted">Needs: {{ $page['permission'] }}</p>
+                        </div>
+                    @endforeach
+                </div>
+
+                <h3>Permissions</h3>
+                <ul class="dk-list">
+                    @foreach($protectionPermissions as $permission)
+                        <li><code>{{ $permission['slug'] }}</code>: {{ $permission['grants'] }}</li>
+                    @endforeach
+                </ul>
+
+                <h3>Safe operation</h3>
+                <ul class="dk-list">
+                    @foreach($protectionSafety as $note)
+                        <li>{{ $note }}</li>
+                    @endforeach
+                </ul>
+
+                <h3>Example: update software on a protected lab</h3>
+                <ol class="dk-steps">
+                    <li>Add the package version on Software Packages, then create a schedule on Maintenance Schedules (target: the lab group, task: install that version, a window outside lesson time).</li>
+                    <li>Optionally add a blackout period for exam weeks. At the window each device thaws, installs, and is frozen again; the engine re-freezes it at the deadline even if this server is unreachable.</li>
+                    <li>Follow the run on the schedule's history, and on Protection Events. A device that was offline simply starts when it checks in inside the window.</li>
+                </ol>
+            </section>
+
+            <section id="guide-windows-signin" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Windows sign-in and domain join</h2>
+                <p class="dk-lead">Let people sign in to Windows PCs with their directory account (OpenLDAP behind Samba AD). Open <strong>Windows sign-in</strong> in the Directory area to manage the service.</p>
+                <ul class="dk-list">
+                    <li>The <strong>University sign-in tile</strong> (package 0.2.2) appears only on domain-joined PCs. Installing it on a PC that is not joined is refused.</li>
+                    <li>Local accounts still work. On the sign-in screen choose <strong>Other user</strong> and type <code>.\name</code>.</li>
+                </ul>
+                <h3>Join a computer to the domain</h3>
+                <ol class="dk-steps">
+                    <li>Open the Windows sign-in service page and find the card <strong>Join a computer to the domain</strong>.</li>
+                    <li>If DMS Freeze protects the PC, <strong>thaw it first</strong>. Otherwise it forgets the join at the next restart.</li>
+                    <li>Copy the command. On the PC, run it in PowerShell as administrator. It sets the PC's DNS to the domain controller, runs <code>Add-Computer</code> and restarts the PC.</li>
+                    <li>When Windows asks, type the password of the join account. The password is prompted and is never part of the command.</li>
+                    <li>After the restart the agent reports the PC as domain-joined at its next check-in. Now you can install the sign-in tile.</li>
+                </ol>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Note</strong>If Windows says the domain does not exist, the PC cannot find the domain controller. Check that its DNS points to a domain controller.</div></x-ui.alert>
+            </section>
+
+            <section id="guide-network" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Network</h2>
+                <p class="dk-lead">See what is on your network without installing anything else. Open <strong>Network</strong> in the console.</p>
+                <ul class="dk-list">
+                    <li><strong>Discovery</strong> uses the agents. Each PC reports its own interfaces and its ARP table (the neighbours it already knows). Nothing is scanned.</li>
+                    <li>A <strong>sweep</strong> (a ping of each address in a subnet) is off by default. It runs only when a person clicks <strong>Discover with sweep</strong> on a subnet that allows it. Results appear after 1 to 2 minutes. Sweeps never cover more than a /24 and only private ranges.</li>
+                    <li><strong>Unknown devices</strong> are things seen on the network that do not run the agent. "How to enroll" only opens Enroll Devices. Run the generated command on that PC as administrator.</li>
+                    <li><strong>Switches</strong> are read over SNMP (v2c, or v3 with authentication and encryption) by a computer that can reach them. Credentials are stored encrypted.</li>
+                    <li>Also on Network: address conflicts, search by IP, MAC, name or vendor, and optional NetBox, LibreNMS and Zabbix integrations.</li>
+                </ul>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions</strong><code>network.view</code>, <code>network.manage</code> and <code>network.probe</code>. AI cannot scan, sweep, poll or wake a device.</div></x-ui.alert>
+            </section>
+
+            <section id="guide-policies" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Policies</h2>
+                <p class="dk-lead">A policy holds typed rules, such as registry, firewall, local group, command, DNS or network adapter. You assign a specific version to a device or group, so every change is explicit.</p>
+                <ul class="dk-list">
+                    <li>Removing a policy queues cleanup logic where supported, so Windows returns to its default or previous state.</li>
+                    <li><strong>Network rules:</strong> DNS rules use automatic or manual servers and can target an adapter by alias, index or description. Adapter rules use DHCP or static IPv4. On removal DNS returns to automatic and IPv4 to DHCP.</li>
+                    <li><strong>Protection rules:</strong> policies with a <code>workstation_protection</code> rule appear on the Protection, Policies page. See <a href="#workstation-protection">Protection (DMS Freeze)</a>.</li>
+                    <li>Settings, Configuration history keeps every policy version, shows differences and can roll back by creating a new version.</li>
+                </ul>
+            </section>
+
+            <section id="guide-patching" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Patching</h2>
+                <p class="dk-lead">Windows patch management that works with DMS Freeze. Open <strong>Updates</strong>.</p>
+                <ul class="dk-list">
+                    <li>PCs are scanned about once a day (read only). A PC that was never scanned shows as not scanned, never as up to date.</li>
+                    <li>Approve or decline each update, for every ring or one ring (pilot, broad, late).</li>
+                    <li>Protected PCs are never patched while frozen, because the update would be discarded. A patch run thaws them, installs the approved updates, restarts if needed, checks again and freezes them only when the check passes.</li>
+                    <li>If the check fails, the PC stays unfrozen and a <code>patch.failed</code> alert is raised. Choose to check again or freeze it as it is.</li>
+                    <li>A run that restarts protected PCs needs a second person's approval. AI and automation may recommend updates but cannot approve them.</li>
+                </ul>
+            </section>
+
+            <section id="guide-remote" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Remote support</h2>
+                <p class="dk-lead">Open a time-limited remote session from the Remote support page or a computer's page: write a reason, then pick a method.</p>
+                <ul class="dk-list">
+                    <li>MeshCentral (desktop, terminal, files), Guacamole (RDP, SSH or VNC in the browser) or RustDesk on your own server. DMS does not include them: install them yourself, then add them under Settings, Integrations.</li>
+                    <li>Rules per group decide whether the person at the PC is asked, only told, or not asked (lab PCs; needs <code>remote.unattended</code>). A second person can be required to approve.</li>
+                    <li>Links are created when you click, expire, and are never stored. Every step is in the audit log.</li>
+                    <li>AI, automation and API tokens can never start, approve or open a remote session.</li>
+                </ul>
+            </section>
+
+            <section id="guide-classroom" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Classrooms</h2>
+                <p class="dk-lead">Rooms, a timetable, lab profiles, exam mode and a teacher console that works on a tablet.</p>
+                <ul class="dk-list">
+                    <li>A room holds PCs (fill it from a device group). A class links a room, a lecturer and a student group to a lab profile.</li>
+                    <li>A profile can allow or deny websites, close programs, block USB and turn on exam mode. It applies when the class starts and comes off when it ends. The PC also removes it by itself if the server cannot be reached.</li>
+                    <li>The teacher console shows who is signed in and lets the lecturer lock screens, send a message, sign users out, restart, shut down or end the class, but only while their own class is running.</li>
+                </ul>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Honest limits</strong>Website limits cover Edge and Chrome (plus a hosts-file block). Program limits are a deterrent. A local administrator can bypass all of it, so students must use standard accounts. The lock screen needs the Dms.Agent.SessionHelper program next to the agent. There are no screen thumbnails or keystroke capture.</div></x-ui.alert>
+            </section>
+
+            <section id="guide-assets-helpdesk" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Assets and helpdesk</h2>
+                <ul class="dk-list">
+                    <li><strong>Asset Register:</strong> enrolled computers appear by themselves from the agent inventory. Add other equipment by hand or by CSV (preview first). Each asset has a history, and you can print barcode labels. Warranty dates are entered by you.</li>
+                    <li><strong>Licences and replacement planning:</strong> compare installs with seats, and list old computers by thresholds that you set.</li>
+                    <li><strong>Helpdesk:</strong> tickets (incident, request, change, maintenance) with SLA targets you configure, comments, attachments and links to devices and assets. Critical protection, security and patch events open an incident by themselves. A secret-link form lets people without an account send requests.</li>
+                    <li>An AI assistant may draft replies. A person must publish them.</li>
+                </ul>
+            </section>
+
+            <section id="guide-lockdown" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Application control</h2>
+                <p class="dk-lead">Audit first, approve apps, then enforce.</p>
+                <ol class="dk-steps">
+                    <li>Put PCs in <strong>learning</strong> mode. The page shows audit progress in hours.</li>
+                    <li>Review the programs that would have been blocked and click <strong>Allow this app</strong> (by fingerprint or whole folder).</li>
+                    <li>When the "Ready to enforce" list shows the PCs, ask a second person to approve. The server refuses to enforce unless every PC audited long enough and DMS itself would not be blocked.</li>
+                </ol>
+                <p>"Revert to audit" is one click with no approval. USB presets: Block USB storage and Read-only USB storage. AI and automation cannot enforce, approve or remove rules. Students should not be local administrators.</p>
+            </section>
+
+            <section id="guide-integrations" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Integrations and identity</h2>
+                <ul class="dk-list">
+                    <li><strong>Settings, Integrations:</strong> email (SMTP), signed webhook, syslog, LDAP or Active Directory sync, single sign-on (OpenID Connect), backup targets, NetBox and an optional AI model. Secrets are stored encrypted and never shown again.</li>
+                    <li>Alerts are queued and delivered in the background with retries, so an offline mail server never slows DMS.</li>
+                    <li><strong>Directory:</strong> people, groups, units and computers, with CSV import and export. Local admin passwords are random per PC and shown only after you re-enter your password. Temporary admin rights need approval and expire by themselves.</li>
+                    <li><strong>Automation:</strong> workflows with approvals and templates. AI is optional and only proposes: it can never run, approve or publish.</li>
+                    <li><strong>Settings, Certificates and trust</strong> manages the internal certificate authority and the optional mutual TLS switch.</li>
+                </ul>
+            </section>
+
+            <section id="guide-backup" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Backup and recovery</h2>
+                <ul class="dk-list">
+                    <li><strong>Settings, Backups and recovery</strong> backs up the database, signing keys, certificate authority, APP_KEY and settings on a schedule, encrypted to a public key.</li>
+                    <li>Keep the matching secret key or passphrase somewhere else. Without it a backup cannot be read.</li>
+                    <li>Each backup has a SHA-256 per file, a daily integrity check and a restore drill into a temporary copy. There is no restore button: restore on the server with <code>dmsctl restore</code>.</li>
+                </ul>
+                <div class="dk-label">Common server commands</div>
+                <div class="dk-code"><pre><code>deploy/scripts/dmsctl backup     # encrypted backup, store it off the server
+deploy/scripts/dmsctl status
+deploy/scripts/dmsctl upgrade    # with automatic rollback</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                <p>Optional endpoint file backup uses restic to back up user folders of Windows PCs to your own repository. On DMS Freeze PCs, keep data in persistent folders or on a data drive.</p>
+            </section>
+
+            <section id="endpoint-intelligence" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Endpoint intelligence</h2>
+                <p class="dk-lead">Endpoint Intelligence turns device health, risk signals, findings, incidents and remediation into one workflow. Pages live under <span class="dk-path">/admin/intelligence/*</span>.</p>
+                <p>This module is the security and self-healing layer of DMS. It watches endpoint telemetry, scores health and risk, groups related events into incidents, and routes response actions through recommendation, approval, execution and rollback.</p>
+                <h3>Why it matters</h3>
+                <ul class="dk-list">
+                    @foreach($intelligenceImportance as $item)
+                        <li>{{ $item }}</li>
+                    @endforeach
+                </ul>
+                <h3>Simple daily use</h3>
+                <ol class="dk-steps">
+                    @foreach($intelligenceWorkflow as $step)
+                        <li>{{ $step }}</li>
+                    @endforeach
+                </ol>
+                <h3>Main pages</h3>
+                <div class="dk-grid dk-grid-2">
+                    @foreach($intelligenceModules as $module)
+                        <div class="dk-tile">
+                            <p class="dk-tile-title">{{ $module['title'] }} <span class="dk-path">{{ $module['path'] }}</span></p>
+                            <p>{{ $module['meaning'] }}</p>
+                        </div>
+                    @endforeach
+                </div>
+                <h3>Typical operator flow</h3>
+                <ol class="dk-steps">
+                    <li>Start in <strong>Health</strong> to see overall device condition and what needs review first.</li>
+                    <li>Move to <strong>Risk</strong> or <strong>Incidents</strong> to understand why a device is unsafe or unstable.</li>
+                    <li>Review the proposed action in <strong>Approvals</strong> or <strong>Remediation</strong>.</li>
+                    <li>Approve, reject, execute, or roll back based on policy, confidence, and business impact.</li>
+                </ol>
+                <p><strong>Example.</strong> A device shows malware-related findings and its risk score spikes. Health and Risk surface it as urgent. The platform recommends actions such as isolate device or collect forensic data. If policy requires approval, the action waits in Approvals. If allowed, it moves into Remediation execution with audit logging and rollback tracking.</p>
+            </section>
+
+            <section id="feature-playbooks" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Module playbooks</h2>
+                <p class="dk-lead">How each module works, with a real admin example. Open a card to read it.</p>
+                @foreach($featureGuides as $guide)
+                    <details class="dk-details" @if($loop->first) open @endif>
+                        <summary>{{ $guide['title'] }} <span class="dk-muted">{{ $guide['summary'] }}</span></summary>
+                        <p>@foreach($guide['paths'] as $path)<span class="dk-path">{{ $path }}</span> @endforeach</p>
+                        <p class="dk-label">How it works</p>
+                        <ul class="dk-list">
+                            @foreach($guide['works'] as $item)
+                                <li>{{ $item }}</li>
+                            @endforeach
+                        </ul>
+                        <p class="dk-label">{{ $guide['example_title'] }}</p>
+                        <ol class="dk-steps">
+                            @foreach($guide['example_steps'] as $step)
+                                <li>{{ $step }}</li>
+                            @endforeach
+                        </ol>
+                    </details>
+                @endforeach
+            </section>
+
+            {{-- ===================== REFERENCE ===================== --}}
+            <section id="admin-functions" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>Admin function map</h2>
+                <div class="dk-table-wrap">
+                    <table>
+                        <thead><tr><th>Page</th><th>Purpose</th><th>Key actions</th></tr></thead>
+                        <tbody>
+                            <tr><td><strong>Enroll Devices</strong></td><td>Primary enrollment workflow page</td><td>Generate token, view steps, onboard Windows devices</td></tr>
+                            <tr><td><strong>Overview</strong></td><td>Fleet health dashboard</td><td>KPI monitoring, security status, key rotation, recent activity</td></tr>
+                            <tr><td><strong>Devices</strong></td><td>Device management and live diagnostics</td><td>Search, status tracking, re-enroll, detailed runtime data</td></tr>
+                            <tr><td><strong>Groups</strong></td><td>Targeting and segmentation</td><td>Create groups, assign members for rollout scope</td></tr>
+                            <tr><td><strong>Application Management</strong></td><td>Software package lifecycle</td><td>Create versions, assign/uninstall by target scope</td></tr>
+                            <tr><td><strong>Policy Center</strong></td><td>Policy authoring and governance</td><td>Policies, catalog presets, categories, apply/remove mode versioning</td></tr>
+                            <tr><td><strong>Jobs</strong></td><td>Remote execution workflow</td><td>Queue install/uninstall/policy jobs and track outcomes</td></tr>
+                            <tr><td><strong>Deployment Center</strong></td><td>Delivery tooling</td><td>Agent Delivery workflows</td></tr>
+                            <tr><td><strong>Settings</strong></td><td>System-wide operational controls</td><td>Kill switch, retries, backoff, allowlist, signature bypass, enrollment token</td></tr>
+                            <tr><td><strong>Access Control</strong></td><td>Role and permission management</td><td>Create users, assign roles, restrict module access</td></tr>
+                            <tr><td><strong>Notes</strong></td><td>Internal operator knowledge base</td><td>Store pinned runbooks, change notes, and support reminders</td></tr>
+                            <tr><td><strong>Docs</strong></td><td>Operational documentation hub</td><td>Feature guide, API reference, runbooks, and update log</td></tr>
+                            <tr><td><strong>Audit Logs</strong></td><td>Forensic trail</td><td>Review immutable admin and device action history</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section id="agent-lifecycle" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>Agent lifecycle</h2>
+                <ol class="dk-steps">
+                    <li><strong>Enroll.</strong> Generate a token and run the installer from Windows PowerShell as Administrator.</li>
+                    <li><strong>Check-in.</strong> The agent polls and receives signed commands with replay protection.</li>
+                    <li><strong>Execute.</strong> Handlers run package and policy actions under safety controls.</li>
+                    <li><strong>Report.</strong> Job results and compliance states are reported to the backend.</li>
+                </ol>
+                <p>Service path: <code>C:\Program Files\DMS Agent\Dms.Agent.Service.exe</code></p>
+            </section>
+
+            <section id="api-reference" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>API reference (core)</h2>
+                <p class="dk-label">Device APIs</p>
+                <div class="dk-code"><pre><code>POST /api/v1/device/enroll
 POST /api/v1/device/heartbeat
 POST /api/v1/device/checkin
 POST /api/v1/device/behavior-log
@@ -810,20 +852,16 @@ GET  /api/v1/device/policies
 POST /api/v1/device/job-ack
 POST /api/v1/device/job-result
 POST /api/v1/device/compliance-report
-GET  /api/v1/device/packages/{id}/download-meta</pre>
-            </div>
-            <div class="doc-card rounded-xl p-4">
-                <p class="text-xs uppercase text-slate-500">Branch relay APIs (relay-signed)</p>
-<pre class="text-xs font-mono whitespace-pre-wrap mt-2">POST /api/v1/relay/enroll      one-time token, binds the relay's Ed25519 key
+GET  /api/v1/device/packages/{id}/download-meta</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                <p class="dk-label">Branch relay APIs (relay-signed)</p>
+                <div class="dk-code"><pre><code>POST /api/v1/relay/enroll      one-time token, binds the relay's Ed25519 key
 POST /api/v1/relay/heartbeat   X-DMS-Relay-{Id,Timestamp,Nonce,Signature}
 
 Delayed device requests (job-ack, job-result, compliance-report,
 behavior-log, heartbeat, checkin) carry X-DMS-Relayed: 1 plus
-X-DMS-Relay-{Id,Received-At,Signature}. See docs/strategy/AGENT_GATEWAY.md 7.</pre>
-            </div>
-            <div class="doc-card rounded-xl p-4">
-                <p class="text-xs uppercase text-slate-500">Admin APIs (Sanctum)</p>
-<pre class="text-xs font-mono whitespace-pre-wrap mt-2">POST /api/v1/auth/login
+X-DMS-Relay-{Id,Received-At,Signature}. See docs/strategy/AGENT_GATEWAY.md 7.</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                <p class="dk-label">Admin APIs (Sanctum)</p>
+                <div class="dk-code"><pre><code>POST /api/v1/auth/login
 GET  /api/v1/auth/me
 POST /api/v1/auth/logout
 GET/PATCH /api/v1/admin/devices
@@ -831,71 +869,185 @@ GET/POST  /api/v1/admin/groups
 GET/POST  /api/v1/admin/packages
 GET/POST  /api/v1/admin/policies
 GET/POST  /api/v1/admin/jobs
-GET       /api/v1/admin/audit-logs</pre>
-            </div>
-        </div>
-        <div class="doc-card rounded-xl p-4 text-sm text-slate-700">
-            <p class="font-medium text-slate-900">Example API flow</p>
-            <p class="mt-2">A new endpoint enrolls through <code>POST /api/v1/device/enroll</code>, checks in through <code>POST /api/v1/device/checkin</code>, uploads behavior telemetry through <code>POST /api/v1/device/behavior-log</code>, acknowledges work through <code>POST /api/v1/device/job-ack</code>, then reports the final result through <code>POST /api/v1/device/job-result</code>.</p>
-        </div>
-    </section>
+GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                <h3>Example API flow</h3>
+                <p>A new endpoint enrolls through <code>POST /api/v1/device/enroll</code>, checks in through <code>POST /api/v1/device/checkin</code>, uploads behavior telemetry through <code>POST /api/v1/device/behavior-log</code>, acknowledges work through <code>POST /api/v1/device/job-ack</code>, then reports the final result through <code>POST /api/v1/device/job-result</code>.</p>
+            </section>
 
-    <section id="security-ops" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-4 doc-shell">
-        <h3 class="font-semibold text-lg text-slate-900">Security and Operations</h3>
-        <div class="grid gap-4 lg:grid-cols-3 text-sm">
-            <div class="doc-card rounded-xl p-4">
-                <p class="font-medium">Command Integrity</p>
-                <p class="text-slate-600 mt-1">Ed25519-signed envelopes plus nonce and sequence replay protection.</p>
-            </div>
-            <div class="doc-card rounded-xl p-4">
-                <p class="font-medium">Safe Execution</p>
-                <p class="text-slate-600 mt-1"><code>run_command</code> is restricted and script hash allowlist is enforced.</p>
-            </div>
-            <div class="doc-card rounded-xl p-4">
-                <p class="font-medium">Kill Switch</p>
-                <p class="text-slate-600 mt-1">Pause dispatch globally from <code>Settings</code> -> <code>Operations Controls</code>.</p>
-            </div>
-        </div>
-    </section>
+            <section id="security-ops" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>Security and operations</h2>
+                <div class="dk-grid dk-grid-3">
+                    <div class="dk-tile"><p class="dk-tile-title">Command integrity</p><p>Ed25519-signed envelopes plus nonce and sequence replay protection.</p></div>
+                    <div class="dk-tile"><p class="dk-tile-title">Safe execution</p><p><code>run_command</code> is restricted and script hash allowlist is enforced.</p></div>
+                    <div class="dk-tile"><p class="dk-tile-title">Kill switch</p><p>Pause dispatch globally from <code>Settings</code> -&gt; <code>Operations Controls</code>.</p></div>
+                </div>
+            </section>
 
-    <section id="troubleshooting" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-3 doc-shell">
-        <h3 class="font-semibold text-lg text-slate-900">Troubleshooting</h3>
-        <div class="grid gap-3">
-            <div class="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm">If agent install says file not found, rebuild release so updated installer scripts are included.</div>
-            <div class="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm">If enrollment token is missing/invalid, regenerate token and rerun script as Administrator.</div>
-            <div class="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm">If installer URL fails from client, use LAN IP or DNS host reachable from target machine.</div>
-            <div class="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm">If agent autobuild fails, verify .NET SDK 10.x (x64) is installed on the build host.</div>
-            <div class="rounded border border-amber-200 bg-amber-50 px-3 py-2 text-sm">If auto-build fails with disk errors, free space or reduce publish footprint.</div>
-        </div>
-    </section>
+            <section id="troubleshooting" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>Troubleshooting</h2>
+                <ul class="dk-list">
+                    <li>If agent install says file not found, rebuild release so updated installer scripts are included.</li>
+                    <li>If enrollment token is missing or invalid, regenerate token and rerun script as Administrator.</li>
+                    <li>If installer URL fails from client, use LAN IP or DNS host reachable from target machine.</li>
+                    <li>If agent autobuild fails, verify .NET SDK 10.x (x64) is installed on the build host.</li>
+                    <li>If auto-build fails with disk errors, free space or reduce publish footprint.</li>
+                    <li>If the sign-in tile install is refused, the PC is not domain-joined yet. Join it first (see <a href="#guide-windows-signin">Windows sign-in</a>).</li>
+                    <li>If a sweep shows no results, wait 1 to 2 minutes and reload. A sweep only runs after someone clicks Discover with sweep.</li>
+                </ul>
+            </section>
 
-    <section id="runbooks" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-3 doc-shell">
-        <h3 class="font-semibold text-lg text-slate-900">Embedded Runbooks</h3>
-        <details class="rounded-lg border border-slate-200 p-3 bg-slate-50" open>
-            <summary class="font-medium cursor-pointer">Operations Runbook</summary>
-            <pre class="mt-3 text-xs whitespace-pre-wrap font-mono">{{ $operationsRunbook }}</pre>
-        </details>
-        <details class="rounded-lg border border-slate-200 p-3 bg-slate-50">
-            <summary class="font-medium cursor-pointer">Architecture</summary>
-            <pre class="mt-3 text-xs whitespace-pre-wrap font-mono">{{ $architectureDoc }}</pre>
-        </details>
-        <details class="rounded-lg border border-slate-200 p-3 bg-slate-50">
-            <summary class="font-medium cursor-pointer">Functions Guide (Raw)</summary>
-            <pre class="mt-3 text-xs whitespace-pre-wrap font-mono">{{ $functionsGuide }}</pre>
-        </details>
-        <details class="rounded-lg border border-slate-200 p-3 bg-slate-50">
-            <summary class="font-medium cursor-pointer">Docs Maintenance Policy</summary>
-            <pre class="mt-3 text-xs whitespace-pre-wrap font-mono">{{ $docsPolicy }}</pre>
-        </details>
-    </section>
+            <section id="runbooks" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>Embedded runbooks</h2>
+                <details class="dk-details" open>
+                    <summary>Operations Runbook</summary>
+                    <pre class="dk-raw">{{ $operationsRunbook }}</pre>
+                </details>
+                <details class="dk-details">
+                    <summary>Architecture</summary>
+                    <pre class="dk-raw">{{ $architectureDoc }}</pre>
+                </details>
+                <details class="dk-details">
+                    <summary>Functions Guide (Raw)</summary>
+                    <pre class="dk-raw">{{ $functionsGuide }}</pre>
+                </details>
+                <details class="dk-details">
+                    <summary>Docs Maintenance Policy</summary>
+                    <pre class="dk-raw">{{ $docsPolicy }}</pre>
+                </details>
+            </section>
 
-    <section id="sources" class="rounded-2xl bg-white border border-slate-200 p-5 space-y-2 doc-shell">
-        <h3 class="font-semibold text-lg text-slate-900">Documentation Source Files</h3>
-        <p class="text-sm text-slate-600">Update these files whenever features or workflows change:</p>
-<pre class="text-xs font-mono whitespace-pre-wrap bg-slate-50 border border-slate-200 rounded-lg p-3">docs/FUNCTIONS_GUIDE.md
+            <section id="sources" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>Documentation source files</h2>
+                <p>Update these files whenever features or workflows change:</p>
+                <div class="dk-code"><pre><code>docs/FUNCTIONS_GUIDE.md
 docs/runbooks/operations.md
 docs/architecture/architecture.md
 docs/DOCS_MAINTENANCE_POLICY.md
-backend/resources/views/admin/docs.blade.php</pre>
-    </section>
+backend/resources/views/admin/docs.blade.php</code></pre><button type="button" data-docs-copy>Copy</button></div>
+            </section>
+
+            {{-- ===================== CHANGELOG (last) ===================== --}}
+            <section id="ui-updates" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Changelog</p>
+                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-01</span></h2>
+                <p class="dk-lead">Newest first. Rule: when UI behavior or layout changes, update this section in the same change.</p>
+                <details class="dk-details" data-docs-changelog>
+                    <summary>Show all updates</summary>
+                    <div class="dk-log">
+                        @include('admin.docs.changelog-entries')
+                    </div>
+                </details>
+            </section>
+
+            <div class="dk-empty" data-docs-empty hidden>No section matches your search. Try a shorter word.</div>
+            <p class="dk-top"><a href="#top" data-docs-top>Back to top</a></p>
+        </div>
+    </div>
+
+    <script>
+    (function () {
+        var root = document.querySelector('[data-docs-root]');
+        if (!root) return;
+        var sections = Array.prototype.slice.call(root.querySelectorAll('[data-docs-section]'));
+        var links = Array.prototype.slice.call(root.querySelectorAll('[data-docs-link]'));
+        var groups = Array.prototype.slice.call(root.querySelectorAll('[data-docs-group]'));
+        var navDetails = root.querySelector('[data-docs-nav-details]');
+        var wide = window.matchMedia('(min-width: 1024px)');
+        var icon = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
+
+        function syncNav() { if (navDetails) { navDetails.open = wide.matches; } }
+        syncNav();
+        if (wide.addEventListener) wide.addEventListener('change', syncNav);
+
+        function copyText(text, btn, done) {
+            function ok() { var old = btn.textContent; btn.textContent = done; setTimeout(function () { btn.textContent = old; }, 1500); }
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(ok, function () { fallback(); });
+            } else { fallback(); }
+            function fallback() {
+                var t = document.createElement('textarea'); t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+                document.body.appendChild(t); t.select();
+                try { document.execCommand('copy'); ok(); } catch (e) {}
+                document.body.removeChild(t);
+            }
+        }
+
+        // Copy buttons on code blocks.
+        root.querySelectorAll('[data-docs-copy]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                var code = btn.parentNode.querySelector('pre');
+                if (code) copyText(code.innerText.replace(/\s+$/, ''), btn, 'Copied');
+            });
+        });
+
+        // Anchor (copy link) buttons on headings that have an id (section heading uses its section's id).
+        root.querySelectorAll('.dk-section h2, .dk-section h3[id]').forEach(function (h) {
+            var id = h.id || (h.parentNode && h.parentNode.id);
+            if (!id) return;
+            var b = document.createElement('button');
+            b.type = 'button'; b.className = 'dk-anchor'; b.innerHTML = icon;
+            b.setAttribute('aria-label', 'Copy link to this section'); b.title = 'Copy link';
+            b.addEventListener('click', function () {
+                var url = location.href.split('#')[0] + '#' + id;
+                history.replaceState(null, '', '#' + id);
+                var span = document.createElement('span'); span.className = 'dk-muted'; span.textContent = 'Link copied'; span.setAttribute('role', 'status');
+                copyText(url, b, '');
+                h.appendChild(span); setTimeout(function () { if (span.parentNode) span.parentNode.removeChild(span); }, 1500);
+            });
+            h.appendChild(b);
+        });
+
+        // Scroll-spy.
+        function setCurrent(id) {
+            links.forEach(function (a) {
+                if (a.getAttribute('data-docs-link') === id) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+            });
+        }
+        if ('IntersectionObserver' in window) {
+            var seen = {};
+            var io = new IntersectionObserver(function (entries) {
+                entries.forEach(function (e) { seen[e.target.id] = e.isIntersecting; });
+                for (var i = 0; i < sections.length; i++) { if (seen[sections[i].id] && !sections[i].hidden) { setCurrent(sections[i].id); return; } }
+            }, { rootMargin: '-80px 0px -60% 0px', threshold: 0 });
+            sections.forEach(function (s) { io.observe(s); });
+        }
+        links.forEach(function (a) {
+            a.addEventListener('click', function () { setCurrent(a.getAttribute('data-docs-link')); if (!wide.matches && navDetails) navDetails.open = false; });
+        });
+
+        // Search: filters the table of contents and hides sections without a match.
+        var input = root.querySelector('[data-docs-search]');
+        var count = root.querySelector('[data-docs-count]');
+        var empty = root.querySelector('[data-docs-empty]');
+        var changelog = root.querySelector('[data-docs-changelog]');
+        var texts = sections.map(function (s) { return (s.textContent || '').toLowerCase(); });
+        function filter() {
+            var q = (input.value || '').trim().toLowerCase();
+            var words = q.split(/\s+/).filter(Boolean);
+            var shown = 0;
+            sections.forEach(function (s, i) {
+                var hit = words.every(function (w) { return texts[i].indexOf(w) !== -1; });
+                s.hidden = !hit; if (hit) shown++;
+                var a = root.querySelector('[data-docs-link="' + s.id + '"]');
+                if (a) a.hidden = !hit;
+            });
+            groups.forEach(function (g) {
+                var el = g.nextElementSibling, any = false;
+                while (el && el.tagName === 'A') { if (!el.hidden) any = true; el = el.nextElementSibling; }
+                g.hidden = !any;
+            });
+            if (changelog) changelog.open = words.length > 0 && !sections.filter(function (s) { return s.id === 'ui-updates'; })[0].hidden;
+            if (empty) empty.hidden = shown !== 0;
+            if (count) count.textContent = words.length ? (shown + (shown === 1 ? ' section matches' : ' sections match')) : '';
+        }
+        if (input) { input.addEventListener('input', filter); input.addEventListener('keydown', function (e) { if (e.key === 'Escape') { input.value = ''; filter(); } }); }
+
+        var top = root.querySelector('[data-docs-top]');
+        if (top) top.addEventListener('click', function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    })();
+    </script>
 </x-admin-layout>

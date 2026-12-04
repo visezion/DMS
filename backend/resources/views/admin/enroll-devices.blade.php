@@ -8,6 +8,19 @@
 <div class="enroll-shell space-y-5">
     <x-ui.page-header title="Enroll Devices" description="Add new PCs" help="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
 
+    @if (! empty($fromNetwork))
+        <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-enroll-from-network role="note">
+            <p class="font-semibold">Enrolling <span class="font-mono">{{ $fromNetwork['ip'] }}</span>@if ($fromNetwork['mac']) (MAC <span class="font-mono">{{ $fromNetwork['mac'] }}</span>)@endif, found by network discovery.</p>
+            <ol class="mt-2 list-decimal space-y-1 pl-5">
+                <li>Nothing has been sent to that device. DMS cannot push the agent onto a computer that does not run it yet.</li>
+                <li>Create the install command below.</li>
+                <li>On that computer (in person or over remote desktop), open PowerShell <strong>as administrator</strong> and paste the command. It must be Windows 10/11 or Windows Server.</li>
+                <li>Within a few minutes it appears under Devices, and at the next network discovery it moves from Unknown to Enrolled.</li>
+            </ol>
+            <p class="mt-2 text-xs">Not a Windows PC (a printer, camera, NAS...)? Go back to <a class="underline" href="{{ route('admin.network.unknown') }}">Unknown devices</a> and choose Ignore or Create asset instead.</p>
+        </div>
+    @endif
+
     <section class="enroll-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
         <div class="px-5 pt-3">

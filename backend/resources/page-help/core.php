@@ -29,7 +29,7 @@ return [
             ['Jobs', 'admin.jobs'],
             ['Policies', 'admin.policies'],
             ['Enroll devices', 'admin.enroll-devices'],
-            ['Getting started', 'admin.getting-started'],
+            ['Getting started', 'admin.docs'],
         ],
     ],
 
@@ -122,7 +122,7 @@ return [
             ['Agent delivery', 'admin.agent'],
             ['Devices', 'admin.devices'],
             ['Groups', 'admin.groups'],
-            ['Getting started', 'admin.getting-started'],
+            ['Getting started', 'admin.docs'],
         ],
     ],
 
@@ -490,38 +490,12 @@ return [
         ],
         'know' => [
             'The page is read only.',
-            'The Workstation Protection guide says nothing has been validated on a physical Windows machine yet. Treat first deployments as pilots.',
-            'The handbook is technical. Getting Started is the shorter guide.',
+            'DMS Native Protection is experimental: it has been tried on one lab VM and one physical PC so far. Treat first deployments as pilots.',
+            'Start with Getting started at the top of this page: install the server, enroll a PC, first policy.',
         ],
         'related' => [
-            ['Getting started', 'admin.getting-started'],
             ['Overview', 'admin.dashboard'],
             ['Audit logs', 'admin.audit'],
-        ],
-    ],
-
-    'admin.getting-started' => [
-        'purpose' => 'A short guide to what each module does, where to find it in the menu and a recommended first-day workflow.',
-        'actions' => [
-            'Read the three parts: what the system does, where to go in the menu, and how to start.',
-            'Follow the numbered flow from agent release to monitoring.',
-        ],
-        'sees' => [
-            'Six capability blocks: Device Management, Policy Enforcement, Software Delivery, Job Execution, Agent Deployment, Audit and Access.',
-            'A menu table with each menu entry and what to use it for.',
-            'A recommended flow: prepare an agent release, enroll devices, create groups, prepare and assign policies, deploy software, monitor Jobs and Audit Logs.',
-            'Short notes on safe policy use.',
-        ],
-        'know' => [
-            'The page is read only.',
-            'Policies should include both apply and remove steps so they can be rolled back.',
-            'Test new policies on a pilot group before the whole fleet.',
-        ],
-        'related' => [
-            ['Docs', 'admin.docs'],
-            ['Agent delivery', 'admin.agent'],
-            ['Enroll devices', 'admin.enroll-devices'],
-            ['Policies', 'admin.policies'],
         ],
     ],
 
@@ -544,7 +518,6 @@ return [
             'Use pinned notes for priority instructions.',
         ],
         'related' => [
-            ['Getting started', 'admin.getting-started'],
             ['Docs', 'admin.docs'],
             ['Audit logs', 'admin.audit'],
         ],

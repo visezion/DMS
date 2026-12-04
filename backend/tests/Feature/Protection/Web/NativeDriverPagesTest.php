@@ -212,10 +212,11 @@ class NativeDriverPagesTest extends TestCase
         $this->get(route('admin.protection.policies'))->assertOk()
             ->assertSee('data-provider-guide', false)
             ->assertSee('Which provider should a policy use?')
-            ->assertSee('system_volume')
-            ->assertSee('DMS Kernel Protection (research): freeze D: (RAM overlay)')
-            ->assertSee('freeze C: + D: with disk overlay and a persistent space')
             ->assertSee('data-provider-product', false)
+            // Only vhdx and UWF are offered; existing native configurations still validate (below).
+            ->assertDontSee('DMS Kernel Protection (research): freeze D: (RAM overlay)')
+            ->assertDontSee('freeze C: + D: with disk overlay and a persistent space')
+            ->assertDontSee('<option value="auto">', false)
             ->assertDontSee('data-uwf-recommendation', false);
 
         $this->followingRedirects()->post(route('admin.protection.policies.validate'), ['config' => json_encode(['provider' => 'native', 'volumes' => [['volume' => 'C:', 'protect' => true]], 'overlay' => ['type' => 'disk', 'max_size_mb' => 4096], 'file_exclusions' => ['D:/Cache']])])

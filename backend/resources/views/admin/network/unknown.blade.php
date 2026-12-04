@@ -10,7 +10,10 @@
                     <tr class="border-t border-slate-100" data-unknown="{{ $a->ip }}">
                         <td class="py-1.5 pr-3 font-mono">{{ $a->ip }}</td><td class="pr-3 font-mono">{{ $a->mac }}</td><td class="pr-3">{{ $a->vendor ?? 'unknown vendor' }}</td><td class="pr-3">{{ $a->hostname }}</td><td class="pr-3">{{ $a->last_seen_at?->diffForHumans() }}</td>
                         <td class="flex flex-wrap gap-1 py-1">
-                            <a class="pr-btn pr-btn-secondary pr-btn-sm" href="{{ route('admin.enroll-devices') }}" title="Install the DMS agent on it to manage it">Enroll</a>
+                            @if ($canEnroll)
+                                {{-- Only opens the Enroll Devices page: nothing is sent to the device from here. --}}
+                                <a class="pr-btn pr-btn-secondary pr-btn-sm" href="{{ route('admin.enroll-devices', array_filter(['ip' => $a->ip, 'mac' => $a->mac])) }}" title="Opens Enroll Devices: create the install command there and run it on this computer. Nothing is sent to it from here." data-enroll-help>How to enroll</a>
+                            @endif
                             @if ($can['manage'])
                                 <form method="post" action="{{ route('admin.network.addresses.ignore', ['addressId' => $a->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Ignore</button></form>
                                 @if ($assetsAvailable)

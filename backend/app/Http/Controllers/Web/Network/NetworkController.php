@@ -62,6 +62,7 @@ class NetworkController extends Controller
             'ignored' => NetworkAddress::query()->where('status', NetworkRules::STATUS_IGNORED)->orderByDesc('last_seen_at')->limit(50)->get(),
             'assetsAvailable' => NetworkActions::assetsAvailable(),
             'can' => $this->can($request),
+            'canEnroll' => (bool) $request->user()?->hasPermission('devices.write'),
         ]);
     }
 
