@@ -60,6 +60,8 @@ COPY backend/ /var/www/html/
 COPY --from=assets /app/public/build /var/www/html/public/build
 COPY agent/ /var/www/agent/
 COPY freeze/ /var/www/freeze/
+# Operator docs embedded on /admin/docs (read from ../docs next to the backend).
+COPY docs/ /var/www/docs/
 RUN composer dump-autoload --no-dev --optimize --no-scripts --no-interaction     && mkdir -p /var/www/agent/dist /var/www/html/storage /var/www/html/bootstrap/cache     && chown -R 82:82 /var/www/html/bootstrap/cache /var/www/agent
 
 # Stage 3: web server (target web) serving only the static public/ directory.

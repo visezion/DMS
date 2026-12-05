@@ -1,6 +1,11 @@
 .git
 .github
 docs
+# /admin/docs embeds these four (see deploy/docker/php/Dockerfile)
+!docs/FUNCTIONS_GUIDE.md
+!docs/DOCS_MAINTENANCE_POLICY.md
+!docs/runbooks/operations.md
+!docs/architecture/architecture.md
 **/.env
 **/.env.*
 !**/.env.example

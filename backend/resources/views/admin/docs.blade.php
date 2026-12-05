@@ -295,6 +295,7 @@
             ['title' => 'Engine & Driver Releases', 'path' => '/admin/protection/releases', 'permission' => 'protection.view; registering, activating, retiring, deleting and deploying need protection.releases', 'meaning' => 'Engine packages devices install from. A package can bundle the test-signed native kernel driver (driver/driver.json): its version, protocol and signing are shown per release, marked lab only.'],
             ['title' => 'Reports & Analytics', 'path' => '/admin/protection/reports', 'permission' => 'protection.view', 'meaning' => 'Maintenance and command outcomes in a date range, fullest overlays, and the devices that need attention now.'],
             ['title' => 'Protection Settings', 'path' => '/admin/protection/settings', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Offline threshold, command expiry, maintenance concurrency, approval rules, retention, the artifact base URL, and the local console password.'],
+            ['title' => 'Native readiness', 'path' => '/admin/protection/readiness', 'permission' => 'protection.view', 'meaning' => 'Ten criteria measured from the records of this installation (PCs converted, freeze and thaw cycles, uninstall and recovery tests, HTTPS, errors) with Met or Not yet and the evidence. DMS never removes the experimental label by itself: a person decides once every criterion holds.'],
         ];
 
         $protectionPermissions = [
@@ -334,6 +335,7 @@
                 ['guide-devices', 'Devices and the agent'],
                 ['workstation-protection', 'Protection (DMS Freeze)'],
                 ['guide-windows-signin', 'Windows sign-in and domain join'],
+                ['guide-group-policy', 'Group Policy (Samba AD)'],
                 ['guide-network', 'Network'],
                 ['guide-policies', 'Policies'],
                 ['guide-patching', 'Patching'],
@@ -575,7 +577,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <p>The native driver can protect C: on Windows 10 and 11 Pro and every other edition when the device reports the system_volume capability. Today it is test-signed (lab VMs only); production needs an attestation-signed driver. This applies to devices configured before the driver was hidden from policy choices.</p>
                 <p>Nothing has been validated on a physical Windows machine yet. Treat first deployments as pilots on a few devices.</p>
 
-                <h3>The twelve pages</h3>
+                <h3>The thirteen pages</h3>
                 <div class="dk-grid dk-grid-2">
                     @foreach($protectionPages as $page)
                         <div class="dk-tile">
@@ -626,6 +628,47 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li>After the restart the agent reports the PC as domain-joined at its next check-in. Now you can install the sign-in tile.</li>
                 </ol>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Note</strong>If Windows says the domain does not exist, the PC cannot find the domain controller. Check that its DNS points to a domain controller.</div></x-ui.alert>
+            </section>
+
+            <section id="guide-group-policy" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Group Policy (Samba AD)</h2>
+                <p class="dk-lead">Manage the domain's native Group Policy from DMS: GPOs, their settings, links, OUs and which PCs applied them. Nothing is done on the domain controller by hand. The <strong>Group Policy</strong> menu exists only while a Samba AD connection is enabled; without one its pages answer "not found".</p>
+
+                <h3 id="gpo-connect">1. Connect once</h3>
+                <ol class="dk-steps">
+                    <li>In <strong>Settings, Integrations</strong> add a <strong>Samba AD</strong> connection (domain controllers, base DN, realm, NetBIOS name) and enable it.</li>
+                    <li>In the same connection, <strong>Where samba-tool runs</strong>: keep "local" on a Linux or Docker DMS server (the image includes the Samba tools; the server needs TCP 389 and 445 to the DC). On a Windows DMS server choose "ssh" and give an existing SSH login (a normal user, no sudo) of a Linux host with the Samba tools; a domain controller works.</li>
+                    <li>Open <strong>Group Policy, Domain connection</strong>.</li>
+                    <li>For SSH, press <strong>Read the host key</strong>, compare the fingerprint with the server's own key, then press <strong>Trust this host key</strong>. DMS refuses to connect if the key ever changes.</li>
+                    <li>Press <strong>Set up</strong> and type the domain's built-in <strong>Administrator</strong> login. DMS creates the OU "DMS Service Accounts" and its Windows sign-in account with only the rights it needs, and keeps the Administrator login encrypted for Group Policy.</li>
+                </ol>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Why the Administrator login</strong>Samba 4.19 writes GPO files correctly only for the built-in Administrator (RID 500). A separate account, even in Domain Admins, is refused or leaves a broken GPO. Setup checks that the login really is that account.</div></x-ui.alert>
+
+                <h3 id="gpo-pages">2. Pages</h3>
+                <ul class="dk-list">
+                    <li><strong>Group Policy objects:</strong> every GPO with status, version, links, how many PCs applied it and conflict warnings. Create, rename, turn the computer or user part on or off, and delete (DMS takes a backup first; type the name to confirm). Default Domain Policy and Default Domain Controllers Policy are read-only.</li>
+                    <li><strong>GPO detail, Settings tab:</strong> add, change or remove settings from the ready-made list (for example Disable CMD, Task Manager, Registry Editor, Control Panel, Run; block USB storage and AutoPlay; Windows Update, Defender, telemetry, Remote Desktop, OneDrive) or as an advanced registry entry. If someone changed the GPO elsewhere since you opened it, saving is refused so nothing is overwritten.</li>
+                    <li><strong>Where they apply:</strong> the domain and its OUs with their links. Link a GPO, enforce or disable a link, change link order, block inheritance, create or delete an OU and move computers between OUs. Links on the domain root or the Domain Controllers OU ask for confirmation.</li>
+                    <li><strong>Settings list:</strong> add, edit and delete your own ready-made settings next to the built-in ones.</li>
+                    <li><strong>History:</strong> every change with who, when, before and after, and whether it worked. Passwords never appear.</li>
+                    <li><strong>PCs:</strong> on Device Detail and on the GPO's PCs tab. <strong>Refresh Group Policy now</strong> runs <code>gpupdate</code> on the PC and <strong>Collect report</strong> runs <code>gpresult</code>: applied and denied GPOs, with the reason. Needs agent 1.7.9 or later on a domain-joined PC. Reports are refreshed daily by themselves.</li>
+                </ul>
+
+                <h3 id="gpo-permissions">Permissions</h3>
+                <ul class="dk-list">
+                    <li><code>gpo.view</code>: see GPOs, where they apply, history and reports.</li>
+                    <li><code>gpo.manage</code>: every change, the domain connection and PC refresh or report.</li>
+                </ul>
+
+                <h3 id="gpo-example">Example: block the command prompt for students</h3>
+                <ol class="dk-steps">
+                    <li>Create the GPO "Students - restrictions".</li>
+                    <li>On its Settings tab add <strong>Prevent access to the command prompt</strong> (a user setting) and press Save settings.</li>
+                    <li>On <strong>Where they apply</strong> link it to the students' OU.</li>
+                    <li>On the student PC's Device Detail press <strong>Refresh Group Policy now</strong>, then check the report: the GPO is listed as applied. A student who signs in can no longer open cmd.</li>
+                </ol>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">DMS policies and GPOs</strong>If a DMS policy and a GPO set the same registry value they overwrite each other. Both pages show a conflict warning; keep each setting in one place. On a frozen PC a refresh lasts only until the next restart unless it runs in a maintenance window.</div></x-ui.alert>
             </section>
 
             <section id="guide-network" class="dk-section" data-docs-section>
@@ -895,6 +938,10 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <li>If auto-build fails with disk errors, free space or reduce publish footprint.</li>
                     <li>If the sign-in tile install is refused, the PC is not domain-joined yet. Join it first (see <a href="#guide-windows-signin">Windows sign-in</a>).</li>
                     <li>If a sweep shows no results, wait 1 to 2 minutes and reload. A sweep only runs after someone clicks Discover with sweep.</li>
+                    <li>A job shows <strong>cancelled</strong> or <strong>expired</strong> although nobody cancelled it: housekeeping closes jobs that can never finish every 15 minutes. Cancelled means the device was deleted or the job was cancelled; expired means the device did not pick it up before the job expired, or picked it up and sent no answer within 24 hours (setting <code>jobs.stale_running_hours</code>). The reason is in the run's last error. Re-run it if it is still needed.</li>
+                    <li>If the Group Policy menu is missing, no Samba AD connection is enabled. If its pages show "changes are unavailable", open Group Policy, Domain connection: the banner says what is missing (Administrator login, trusted host key, or the Samba tools).</li>
+                    <li>If a PC's Group Policy report fails, the PC is not domain-joined or its agent is older than 1.7.9.</li>
+                    <li>If Windows sign-in or its health page shows a directory server as not answering while the server itself is fine, check the Authentication Service log. Calls stuck inside the LDAP library are refused after 8 and the service restarts itself after 5 minutes; a manual restart is never required.</li>
                 </ul>
             </section>
 
@@ -933,7 +980,7 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
             {{-- ===================== CHANGELOG (last) ===================== --}}
             <section id="ui-updates" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Changelog</p>
-                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-01</span></h2>
+                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-04</span></h2>
                 <p class="dk-lead">Newest first. Rule: when UI behavior or layout changes, update this section in the same change.</p>
                 <details class="dk-details" data-docs-changelog>
                     <summary>Show all updates</summary>

@@ -214,7 +214,7 @@ return [
         'sees' => [
             'Header chips: kill switch enabled or disabled, retry attempts and backoff seconds.',
             'Jobs Timeline columns: Job, Type, Target, Status, Priority, Created, Actions.',
-            'Statuses: pending, acked, running, completed, failed, non_compliant, cancelled.',
+            'Statuses: pending, acked, running, completed, failed, non_compliant, cancelled, expired.',
             'Runtime Policy Snapshot: kill switch, retry policy, backoff and allowed hashes. Change them in the settings page, not here.',
             'Jobs that were skipped because the software was already installed show a "Skipped installed" count.',
         ],
@@ -223,6 +223,7 @@ return [
             'run_command is off by default on agents. A device runs it only after a signed agent policy enables it, and only for allowlisted script hashes.',
             'Store + Clear All cannot be undone in the interface.',
             'Workstation Protection jobs cannot be re-run from here.',
+            'Jobs that can never finish are closed every 15 minutes: cancelled when the device was deleted, expired when it did not pick the job up before it expired or sent no answer within 24 hours. The reason is in the last error of the run.',
         ],
         'related' => [
             ['Overview', 'admin.dashboard'],

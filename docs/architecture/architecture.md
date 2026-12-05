@@ -15,6 +15,23 @@
 3. Execution: agent acks command -> executes installer/policy -> posts results.
 4. Audit: admin and device actions written append-only in `audit_logs`.
 5. Workstation Protection: the admin pages and the REST API call the same services (`App\Services\Protection`). An operator action becomes `protection_commands` and, through the existing `jobs` / `job_runs` path, a signed job per device; the agent's optional `protection` report in check-ins feeds `device_protection_states`, from which the status shown in the pages is derived. The scheduler (`php artisan schedule:run`) opens maintenance windows every minute.
+6. Job housekeeping: `dms:jobs:housekeeping` (every 15 minutes) and the device purge paths close runs that can never finish (device deleted, job expired, no answer within `jobs.stale_running_hours`) and roll the job status up from its runs (`App\Services\Jobs\JobHousekeeping`). Protection commands keep their own expiry.
+7. Group Policy (Samba AD), see below.
+
+## Group Policy (Samba AD)
+Optional module, present only while an enabled `samba_ad` integration exists (`GroupPolicyAvailability`, middleware `module.gpo`).
+
+- Admin Browser -> Laravel (`App\Services\GroupPolicy\GpoService`) -> one of two writers:
+  - `samba-tool gpo|ou|computer ...` (create, delete, settings load/remove, links, inheritance, backup) through `SambaToolRunner`: channel `local` runs it on the DMS host (Docker image); channel `ssh` uploads the per-call files (auth file, minimal smb.conf, JSON) by SFTP into a private temp folder on a Linux host with the Samba tools and runs it there as a normal user with a clean environment (host key pinned as SHA-256). Remote mode: `-H ldap://<dc> -A <authfile> --use-kerberos=off`.
+  - LDAP over TLS (`GpoLdapWriter`, compare-and-swap) for what samba-tool 4.19 cannot do: rename (displayName), status (`flags`) and link order (`gPLink`).
+- Reads: `GpoDirectoryReader` over LDAP (GPO containers, domain root and OU tree with `gPLink`/`gPOptions`, computers), cached 60 s and re-read before every write; GPO settings from `samba-tool gpo show`, cached in `gpo_settings` with the `versionNumber` they were read at (a save is refused if it changed).
+- Credentials: the domain's built-in Administrator (RID 500, checked by SID), stored encrypted in the integration; it is the only account Samba 4.19 lets write GPO files. Automatic setup (`SambaSetupService`) creates OU "DMS Service Accounts" and the Windows sign-in account with delegated rights, so nothing is done on the DC by hand.
+- Every change: per-integration lock -> fresh read -> `gpo_changes` row (pending) -> write -> fresh read -> row succeeded/failed -> audit `gpo.<action>`. Deletes take a `gpo backup` first.
+- PCs: jobs `gpo_refresh` (`gpupdate`) and `gpo_report` (`gpresult /x`) through the normal job path; `GpoResultIngestor` stores `gpo_device_reports` and `gpo_device_report_gpos`. `dms:gpo:tick` (hourly) refreshes stale reports.
+- Conflicts: `GpoConflictDetector` compares registry values of active DMS policy versions with `gpo_settings` (`RegistrySignature` normalises hive and path).
+
+## Windows sign-in (Authentication Service)
+`identity/auth-service` (.NET 8, port 9443) verifies sign-ins against OpenLDAP and aligns Samba AD; it is configured by the backend over loopback. LDAP calls run on dedicated threads with a connect+operation deadline; a connection is never disposed under a running call; calls the library never returns from are counted (`StuckCallTracker`), new calls fail fast at 8, and `DirectoryWatchdog` exits with code 75 after 5 minutes so the supervisor restarts the process.
 
 ## DMS Freeze (Workstation Protection)
 Reboot-to-restore protection for Windows PCs: changes made to a protected volume are discarded at restart. More detail: `freeze/docs/ARCHITECTURE.md` (engine), `freeze/docs/INTEGRATION_CONTRACT.md` (contract), `freeze/docs/api/DMS_PROTECTION_API.md` (server API), `freeze/docs/api/LOCAL_ENGINE_API.md` (local API).

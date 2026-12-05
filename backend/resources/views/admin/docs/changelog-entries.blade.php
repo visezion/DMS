@@ -1,3 +1,11 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-group-policy">
+            <p class="font-medium text-slate-900">Group Policy (Samba AD), job housekeeping, Native readiness, organisation time zone.</p>
+            <p>- New Group Policy menu, shown only while a Samba AD connection is enabled (permissions gpo.view and gpo.manage). Create, rename, delete (with backup) and turn GPOs on or off; edit their settings from a ready-made list or as registry entries; link, enforce, order and unlink them; block inheritance; create and delete OUs and move computers; see which PCs applied each GPO (agent 1.7.9 or later) and conflicts with DMS policies. Domain connection sets everything up from the Administrator login: nothing is done on the domain controller by hand. See the Group Policy guide.</p>
+            <p>- Jobs no longer stay queued forever. Deleting a device cancels the jobs that only waited for it, and every 15 minutes housekeeping closes runs of deleted devices, runs not picked up before their job expired and runs without an answer after 24 hours. The Jobs page shows such jobs as cancelled or expired (grey) and no longer turns a job without runs back into queued.</p>
+            <p>- Protection, Settings has a Native readiness page: ten criteria with the evidence for each. The experimental label stays until a person decides.</p>
+            <p>- Dates and times across DMS use the organisation's time zone from Settings, Organization. Group Policy report times are shown in it.</p>
+            <p>- The Windows sign-in service recovers by itself when directory calls get stuck (it restarts after 5 minutes) and logs when a directory server stops or starts answering again.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-docs-redesign">
             <p class="font-medium text-slate-900">Docs redesigned: task-first guides, contents menu, search and changelog at the end.</p>
             <p>- The page now has a contents menu with highlighting of the current section, a search box, copy-link buttons on headings and copy buttons on commands. Getting started (install, enroll, first policy) comes first, then one guide per module, then reference. This log moved to the end. No content was removed.</p>

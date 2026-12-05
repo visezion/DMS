@@ -9,8 +9,8 @@
   - `Risk -> Risk Freshness`: verify latest risk update is within SLO.
   - If findings show "Updated 2 weeks ago", confirm this matches last telemetry/check-in time for that endpoint.
 - Time sanity:
-  - `APP_TIMEZONE` is set in `backend/.env` (recommended: `UTC`).
-  - `php artisan tinker --execute="echo now()->toIso8601String();"`
+  - The time zone DMS shows and schedules in is **Settings, Organization, Time zone** (`org.timezone`); it replaces `APP_TIMEZONE` from `backend/.env` at start-up. Restart the queue workers and scheduler after changing it.
+  - `php artisan tinker --execute="echo now()->toIso8601String();"` shows the offset in use.
   - Verify server clock/NTP is in sync.
 
 ## Endpoint Intelligence freshness SLO breach
@@ -216,6 +216,41 @@ Meaning: the device is protected in the current session, and one of the engine's
 - Nothing has been validated on a physical Windows machine yet: start with a pilot group. The pages were looked at in one browser engine only, headless Edge (`freeze/docs/TEST_RESULTS.md` section 5.5); run `npm run build` after updating so that their styles are in the asset build.
 - There is no tray application and no status display for standard users. A standalone engine cannot export its recovery secret.
 - Full list: `freeze/docs/KNOWN_LIMITATIONS.md`.
+
+## Jobs that stay queued or show cancelled/expired
+- `php artisan dms:jobs:housekeeping` runs every 15 minutes (needs the scheduler). Run it by hand to see what it closes.
+- **Cancelled** with `last_error` "cancelled: the device was deleted" or "the job was cancelled": nothing to do; re-run on another device if still needed.
+- **Expired**, "not picked up by the device before the job expired": the PC was offline for the whole window. Re-run when it is online.
+- **Expired**, "no result from the device within N hours": the agent took the job and never answered (agent reinstalled, PC rebuilt, crash). Check the agent on the PC (service `DMSAgent` running, its data under `C:\ProgramData\DMS`), then re-run. Raise `jobs.stale_running_hours` (1 to 720) only if a real job type runs longer than 24 hours.
+- A job still queued for a long time with a pending run: the PC is offline or the jobs kill switch is on.
+
+## Group Policy (Samba AD)
+### Set-up checks
+- The Samba AD integration is enabled and its health is green; Group Policy, Domain connection shows the channel, a trusted host key (ssh) and "Set up" done.
+- Docker: `docker compose exec app samba-tool --version` works and the DC name resolves inside the container; TCP 389 and 445 to the DC are open.
+- Windows DMS server: channel `ssh` to a Linux host with the Samba tools (a DC works), as a normal user without sudo.
+
+### Incident: "changes are unavailable" on Group Policy pages
+- Read the banner: missing Administrator login (run Set up again), host key not trusted or changed (read it again and compare with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the host before trusting), or samba-tool missing.
+- A host key that changed without a server rebuild is a security incident: do not trust it until explained.
+
+### Incident: create or settings save fails with "access denied"
+- The stored login is not the built-in Administrator (RID 500). Samba 4.19 writes GPO files only for that account. Run Set up again with it.
+- A failed create is cleaned up by DMS (also a half-created GPO without a name); check History for the result.
+
+### Incident: a GPO does not apply on a PC
+- On Device Detail press Refresh Group Policy now, then open the report: a denied GPO shows the reason (security filter, WMI filter, disabled GPO or link, inaccessible, empty).
+- Check that the computer is in the OU the GPO is linked to (Where they apply), and that the GPO's computer or user part is on.
+- A frozen PC forgets a refresh at the next restart unless it ran in a maintenance window.
+- Report fails: PC not domain-joined or agent older than 1.7.9.
+
+### Recovering a deleted GPO
+- Every delete is preceded by `samba-tool gpo backup`; the path is in History (on the samba-tool host, for ssh in the SSH user's `~/dms-gpo-backups/`). Restore on that host with `samba-tool gpo restore`.
+
+## Windows sign-in: Authentication Service not answering
+- `GET https://<dms>:9443/v1/health` shows each OpenLDAP host and DC with `ok` and `ms`. The service log has one line when a host stops answering and one when it is back.
+- If a host shows `ok: false` while it answers other clients quickly, the LDAP library in the service is stuck. The service refuses new directory calls once 8 are stuck and exits with code 75 after one stays stuck for 5 minutes; systemd (`Restart=always`), Supervisor (`autorestart=unexpected`) and the Windows service (recovery actions plus `sc failureflag 1`, set by `install-windows-service.ps1`) restart it. A Windows service installed before this change needs `sc.exe failureflag DmsAuthService 1` once.
+- If it keeps restarting, check the directory server's TLS (StartTLS or LDAPS certificate, CA) and the network path; the restarts only limit the damage.
 
 ## Remote install note
 Standalone IP deployment scripts were removed from this project.

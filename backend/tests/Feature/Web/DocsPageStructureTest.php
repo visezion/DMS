@@ -57,4 +57,27 @@ class DocsPageStructureTest extends TestCase
             ->assertSee('deploy/scripts/install.sh', false)
             ->assertSee('deploy/windows/install.ps1', false);
     }
+
+    public function test_docs_page_documents_group_policy_job_housekeeping_and_readiness(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->get(route('admin.docs'))->assertOk()
+            ->assertSee('id="guide-group-policy"', false)
+            ->assertSee('data-docs-link="guide-group-policy"', false)
+            ->assertSee('Trust this host key')
+            ->assertSee('gpo.manage')
+            ->assertSee('jobs.stale_running_hours')
+            ->assertSee('/admin/protection/readiness')
+            ->assertSee('id="ui-update-group-policy"', false);
+    }
+
+    public function test_embedded_runbooks_are_read_from_the_repository_docs_folder(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->get(route('admin.docs'))->assertOk()
+            ->assertSee('# Operations Runbook')
+            ->assertSee('# DMS Function Guide')
+            ->assertSee('dms:jobs:housekeeping')
+            ->assertDontSee('Document file not found');
+    }
 }

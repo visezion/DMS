@@ -11,10 +11,10 @@ class DocsController extends Controller
     public function docs(): View
     {
         return view('admin.docs', [
-            'functionsGuide' => $this->readDocFile(base_path('docs/FUNCTIONS_GUIDE.md')),
-            'operationsRunbook' => $this->readDocFile(base_path('docs/runbooks/operations.md')),
-            'architectureDoc' => $this->readDocFile(base_path('docs/architecture/architecture.md')),
-            'docsPolicy' => $this->readDocFile(base_path('docs/DOCS_MAINTENANCE_POLICY.md')),
+            'functionsGuide' => $this->readDocFile('FUNCTIONS_GUIDE.md'),
+            'operationsRunbook' => $this->readDocFile('runbooks/operations.md'),
+            'architectureDoc' => $this->readDocFile('architecture/architecture.md'),
+            'docsPolicy' => $this->readDocFile('DOCS_MAINTENANCE_POLICY.md'),
         ]);
     }
 
@@ -24,10 +24,12 @@ class DocsController extends Controller
         return redirect()->to(route('admin.docs').'#quick-start');
     }
 
-    private function readDocFile(string $path): string
+    /** The docs live in the repository's docs folder, next to the backend (the Docker image copies it to the same place). */
+    private function readDocFile(string $relative): string
     {
+        $path = dirname(base_path()).DIRECTORY_SEPARATOR.'docs'.DIRECTORY_SEPARATOR.$relative;
         if (! is_file($path)) {
-            return 'Document file not found: '.$path;
+            return 'Document file not found: docs/'.$relative;
         }
 
         $contents = file_get_contents($path);

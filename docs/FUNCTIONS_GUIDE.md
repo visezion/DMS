@@ -50,6 +50,9 @@ Use this section as a quick map of what the platform does and why it exists.
   - Status: **experimental, not production-ready.** The kernel driver is research only (branch `feature/dms-freeze-kernel-driver`). The production candidate is DMS Native Protection (`vhdx`, certificate-free), verified in a lab VM with Secure Boot ON and Memory Integrity (`freeze/docs/native-protection/PRODUCTION_READINESS_REPORT.md`); physical hardware is not yet tested. UWF is optional and only on Enterprise/Education.
   - Meaning: Reboot-to-restore protection for Windows PCs. Protected volumes return to their baseline at every restart. DMS shows the state each device confirmed, sends freeze, thaw and maintenance commands, and schedules the maintenance windows in which changes may last.
   - Example (works only where the engine is validated; lab use only today): Protect `Student Lab - Floor 2`, then install new software in a Friday-evening maintenance window.
+- **Group Policy for Samba AD (optional)**
+  - Meaning: Manage the domain's native Group Policy (GPOs, settings, links, OUs) from DMS and see which PCs applied each GPO. Shown only while a Samba AD connection is enabled; nothing is set up on the domain controller by hand.
+  - Example: Create "Students - restrictions" with "Prevent access to the command prompt", link it to the students' OU and confirm on a PC's report that it applied.
 
 ## 1. Web/Admin Functions
 Source: `backend/routes/web.php`
@@ -176,6 +179,15 @@ Supported UI job types in current validation:
 Protection job types (`protection_*`, `power_action`, `notify_users`, `wake_on_lan`) are not in this list. They cannot be created here or through `POST /api/v1/admin/jobs` (`403 protection_job_type_reserved`):
 use Workstation Protection (1.12), so that permissions, approvals and audit apply. The Jobs page and Job Detail show no Re-run button for a protection job, and the two re-run routes above refuse it with the error "Workstation Protection jobs cannot be re-run here. Send the action again from Workstation Protection, where its permissions and approvals apply." (`freeze/docs/IMPLEMENTATION_STATUS.md`, finding S-1). Job Detail and `GET /api/v1/admin/jobs` show the console password hash in the payload of a `protection_set_local_password` job as `[redacted]` (finding S-2).
 
+Job housekeeping (`App\Services\Jobs\JobHousekeeping`, command `dms:jobs:housekeeping` every 15 minutes) makes sure no job stays open forever. Each closed run gets `finished_at` and the reason in `last_error`:
+- Deleting a device (both the admin force delete and the purge after a successful agent uninstall) cancels the jobs that only waited for that device; jobs with other devices are rolled up from their remaining runs.
+- Open runs of devices that no longer exist, and waiting runs of a job already cancelled or expired -> `cancelled`.
+- Runs still `pending` after their job's `expires_at` (check-in never hands them out) -> `expired`.
+- Runs `acked` or `running` with no result after `jobs.stale_running_hours` (control-plane setting, default 24, 1 to 720) -> `expired`. A real result the device sends later directly still replaces it (a late result delivered through a branch relay is ignored).
+- Jobs `queued` or `running` with no runs at all, older than one hour -> `cancelled`. Jobs waiting for approval are left alone.
+- Workstation Protection commands are excluded: `ProtectionCommandService::expireStale()` owns them.
+Check-in never hands out a run whose job is `cancelled` or `expired`. Job status roll-up: any open run -> `queued`; any failed -> `failed`; all success -> `success`; otherwise `expired` or `cancelled`. The Jobs page keeps the stored status of a job without runs.
+
 ### 1.9 Agent Delivery
 - `GET /admin/agent` -> agent delivery page
 - `POST /admin/agent/releases` -> upload release artifact
@@ -201,6 +213,7 @@ use Workstation Protection (1.12), so that permissions, approvals and audit appl
 - `POST /admin/profile/mfa/enable` -> enable MFA
 - `POST /admin/profile/mfa/disable` -> disable MFA
 - `GET /admin/settings` -> settings page
+- `GET /admin/settings/organization` -> organisation basics. The **Time zone** (`org.timezone`) is the application time zone: it is applied at start-up, so every date and time DMS shows, schedules and stores in local terms uses it.
 - `GET /admin/security-hardening` -> security command center
 - `GET /admin/security-command-center` -> alias of security command center
 - `GET /admin/settings/branding` -> branding settings page
@@ -253,7 +266,20 @@ Every route carries a `permission:protection.*` slug. Pages need `protection.vie
 - `GET /admin/protection/settings` -> limits, thresholds and the console password; `POST .../settings`, `POST|DELETE .../settings/local-password` (`protection.manage`)
 - `POST /admin/protection/actions` -> start an action on selected devices (runs at once, or opens a review); `GET|POST /admin/protection/actions/review/{token}` -> review (device count, impact, reason) and confirm
 - `GET /admin/protection/batches/{batchId}` -> everything one request created; `POST .../commands/{id}/cancel`; `POST .../approvals/{id}/approve|reject`
+- `GET /admin/protection/readiness` -> Native readiness: ten criteria measured from this installation's records (PCs converted, freeze and thaw cycles, uninstall and recovery-boot tests, HTTPS, errors) with Met or Not yet and the evidence (`protection.view`). DMS never removes the "experimental" label by itself.
 - Hooks into existing pages: a Workstation Protection card on Device Detail, and a "discarded at restart" warning on Job Detail.
+
+### 1.13 Group Policy (Samba AD)
+Source: `backend/routes/group-policy.php` (`admin.gpo.*`), `backend/app/Http/Controllers/Web/GroupPolicy/*`, `backend/app/Services/GroupPolicy/*`, `backend/config/gpo.php`.
+The module exists only while an enabled `samba_ad` integration exists (middleware `module.gpo`): otherwise the menu, help and settings links are hidden, every route answers 404 and `dms:gpo:tick` only cancels waiting Group Policy jobs. Pages need `gpo.view`; every change needs `gpo.manage` (throttled 20/min; setup and bulk PC jobs 5/min). Every change is written to `gpo_changes` (pending before it runs, then succeeded or failed, before/after, no secrets) and to the audit log as `gpo.<action>`.
+- `GET /admin/group-policy` -> GPOs with status, version, links, applied PCs and conflict warnings; `POST .../gpos` create; `POST .../gpos/{guid}/rename|status|delete` (delete takes a `samba-tool gpo backup` first and needs the typed name). Default Domain Policy and Default Domain Controllers Policy are read-only.
+- `GET /admin/group-policy/gpos/{guid}` -> GPO detail (tabs Settings, Links, Status, History, PCs); `POST .../gpos/{guid}/settings` saves added, changed and removed entries (refused when the GPO `versionNumber` changed since the page was read; never uses `--replace`); `POST .../gpos/{guid}/settings/read` re-reads them from the domain.
+- `GET /admin/group-policy/containers` ("Where they apply") -> domain root and OU tree with links; `POST .../links` link, `.../links/update` enforce or disable, `.../links/move` link order, `.../links/delete` unlink, `.../containers/inheritance` block inheritance (refused on the Domain Controllers OU), `.../containers/ou` and `.../containers/ou/delete` create or delete an OU (only empty, never a protected one), `.../containers/computers/move`, `.../containers/jobs` refresh or report every PC in a container (at most 200).
+- `GET /admin/group-policy/settings-list` -> built-in ready-made settings plus your own; `POST .../settings-list`, `.../settings-list/{id}`, `.../settings-list/{id}/delete`.
+- `GET /admin/group-policy/history` -> all changes; `GET /admin/group-policy/devices/{deviceId}` -> a PC's last report; `POST .../devices/{deviceId}/refresh` (`gpo_refresh`) and `.../report` (`gpo_report`).
+- `GET /admin/group-policy/connection` (`gpo.manage`) -> Domain connection: `POST .../connection/host-key` reads the SSH host key, `.../connection/host-key/trust` pins it, `.../connection/setup` runs the automatic setup with the domain's built-in Administrator login (creates OU "DMS Service Accounts" and the Windows sign-in account with delegated rights over TLS, verifies the Administrator SID ends in -500, stores it encrypted). `POST .../capability` checks that samba-tool works.
+- Channel (Samba AD integration, "Where samba-tool runs"): `local` runs `samba-tool` on the DMS host (Docker image includes it; needs TCP 389 and 445 to the DC); `ssh` runs it on a Linux host with the Samba tools as a normal user (SFTP upload into a private temp folder, clean environment, removed afterwards; host key pinned as SHA-256). Rename, status and link order are written over LDAP with compare-and-swap, because samba-tool 4.19 cannot do them.
+- Hooks into existing pages: a Group Policy card on Device Detail (applied and denied counts, last refresh, Refresh and Collect report) and DMS-policy/GPO conflicts on Policy Detail.
 
 ## 2. API Functions (`/api/v1`)
 Source: `backend/routes/api.php`
@@ -347,6 +373,10 @@ Source: `backend/routes/console.php`
   - `--now` evaluates as of another instant (diagnostics: it dispatches real jobs). `--skip-housekeeping` skips the expiry of undelivered commands. Prints counters (windows opened, missed and ended, skipped, dispatched, failed, timed out, commands expired). While the jobs kill switch is on nothing is dispatched.
 - `php artisan dms:protection:prune-events [--days=N]`
   - Deletes protection events and finished maintenance runs older than the retention (`--days`, default the setting `protection.events.retention_days`, 365). Commands and audit logs are kept. Scheduled daily at 03:15.
+- `php artisan dms:jobs:housekeeping`
+  - Closes runs of deleted devices and of cancelled jobs, runs not picked up before their job expired, runs without an answer after `jobs.stale_running_hours` (default 24) and jobs left without runs (see 1.8). Prints what it closed. Scheduled every 15 minutes, without overlapping.
+- `php artisan dms:gpo:tick`
+  - Group Policy (1.13). While the module is off it cancels waiting `gpo_refresh` and `gpo_report` jobs and their runs. Otherwise it asks online, domain-joined PCs with agent 1.7.9 or later for a fresh report when theirs is older than `gpo.report_interval_hours` (default 24; 0 turns it off), at most 50 per run. Scheduled hourly.
 
 ## 4. Backend Script Functions
 Source folder: `backend/scripts`
@@ -404,6 +434,8 @@ Primary sources:
 - `restore_snapshot`
 - `update_agent`
 - `uninstall_agent`
+- `gpo_refresh` (agent 1.7.9+): `gpupdate.exe /target:computer /force /wait:600` with stdin closed (never restarts the PC), then a report. Not retried automatically. On a frozen PC the result carries the "discarded at restart" notice.
+- `gpo_report` (agent 1.7.9+): `gpresult.exe /scope computer /x` (and `/scope user` for the signed-in domain user), parsed with DTD processing off; the server stores applied and denied GPOs with the reason (`gpo_device_reports`, `gpo_device_report_gpos`). Only for domain-joined PCs.
 - Protection job types (5.3): `protection_set_mode`, `protection_configure`, `protection_status`, `protection_diagnostics`, `protection_maintenance`, `protection_maintenance_cancel`, `protection_discard_maintenance`, `protection_engine_install`, `protection_engine_uninstall`, `protection_set_local_password`, `power_action`, `notify_users`, `wake_on_lan`
 
 ### 5.3 Workstation Protection (agent)
