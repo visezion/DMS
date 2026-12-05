@@ -20,10 +20,10 @@ class WimInspector
         return $this->binary() !== null;
     }
 
-    /** @return array{generalized:?bool,contains_agent:?bool,boot_signer:?string} */
+    /** @return array{generalized:?bool,contains_agent:?bool,agent_sealed:?bool,boot_signer:?string} */
     public function inspect(string $wimPath, int $index): array
     {
-        $result = ['generalized' => null, 'contains_agent' => null, 'boot_signer' => null];
+        $result = ['generalized' => null, 'contains_agent' => null, 'agent_sealed' => null, 'boot_signer' => null];
         if ($this->binary() === null) {
             return $result;
         }
@@ -38,6 +38,13 @@ class WimInspector
 
         $result['contains_agent'] = $this->exists($wimPath, $index, '/Program Files/DMS Agent')
             || $this->exists($wimPath, $index, '/ProgramData/DMS/device-id.txt');
+        if ($result['contains_agent']) {
+            // A sealed agent (seal file, no identity) enrols each PC made from the image on its own; an enrolled agent would give them one identity.
+            $result['agent_sealed'] = $this->exists($wimPath, $index, '/ProgramData/DMS/seal.json')
+                && ! $this->exists($wimPath, $index, '/ProgramData/DMS/device-id.txt')
+                && ! $this->exists($wimPath, $index, '/ProgramData/DMS/device-request-signing.sk.b64')
+                && ! $this->exists($wimPath, $index, '/ProgramData/DMS/Security/device-request-signing.sk.dpapi');
+        }
 
         $bootManager = $this->extract($wimPath, $index, '/Windows/Boot/EFI/bootmgfw.efi', 8 * 1024 * 1024);
         if ($bootManager !== null) {

@@ -57,6 +57,7 @@ Route::prefix('v1')->group(function () {
         Route::post('/report', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'report']);
         Route::post('/deployments/{deployment}/capture', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'captureStart'])->whereUuid('deployment');
         Route::post('/domain-join', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'domainJoin']);
+        Route::post('/seal', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'seal']);
     });
     // Capture chunks: up to 64 MB each, many per file, so their own limit.
     Route::put('/device/imaging/deployments/{deployment}/capture', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'captureChunk'])

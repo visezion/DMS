@@ -26,7 +26,7 @@
                             <td>
                                 @if ($v->generalized === 'yes')<x-ui.badge tone="success">yes</x-ui.badge>@elseif ($v->generalized === 'no')<x-ui.badge tone="danger">no</x-ui.badge>@else<x-ui.badge tone="warning">unknown</x-ui.badge>@endif
                                 <div class="text-xs text-slate-500">{{ ['inspected' => 'read from the image', 'capture' => 'captured by DMS', 'attested' => 'confirmed by an admin'][$v->generalized_source] ?? '' }}</div>
-                                @if ($v->contains_agent)<div class="text-xs text-rose-700">DMS agent inside</div>@endif
+                                @if ($v->contains_agent && $v->agent_sealed)<div class="text-xs text-emerald-700">sealed DMS agent inside (each PC enrols on its own)</div>@elseif ($v->contains_agent)<div class="text-xs text-rose-700">enrolled DMS agent inside</div>@endif
                             </td>
                             <td class="text-xs">{{ $signer[$v->boot_signer] ?? $v->boot_signer }}</td>
                             <td class="whitespace-nowrap">{{ $v->pilot_succeeded }} / {{ $v->pilot_required }}</td>
@@ -62,7 +62,7 @@
                                             <form method="POST" action="{{ route('admin.imaging.versions.attest', $v) }}" class="mt-2 space-y-2">@csrf
                                                 <p class="text-xs text-slate-600">{{ $wimlib ? 'DMS could not read this from the image.' : 'This server has no wimlib, so DMS cannot look inside images.' }} Microsoft installation media (install.wim) are generalized and contain no DMS agent. A copy of a running PC is not generalized.</p>
                                                 <x-ui.field label="Generalized with sysprep?" :for="'g-'.$v->id"><select id="g-{{ $v->id }}" class="ds-select" name="generalized"><option value="yes">Yes</option><option value="no">No</option></select></x-ui.field>
-                                                <x-ui.field label="DMS agent installed inside?" :for="'a-'.$v->id"><select id="a-{{ $v->id }}" class="ds-select" name="contains_agent"><option value="no">No</option><option value="yes">Yes</option></select></x-ui.field>
+                                                <x-ui.field label="DMS agent installed inside?" :for="'a-'.$v->id"><select id="a-{{ $v->id }}" class="ds-select" name="contains_agent"><option value="no">No</option><option value="sealed">Yes, sealed (installed with -Sealed or sealed by DMS)</option><option value="yes">Yes, enrolled</option></select></x-ui.field>
                                                 <label class="flex items-start gap-2 text-xs"><input type="checkbox" name="confirm" value="1" required> I checked this. Deploying an image that is not generalized breaks the domain trust of every computer that gets it.</label>
                                                 <x-ui.button type="submit" size="sm">Confirm</x-ui.button>
                                             </form>
@@ -100,11 +100,12 @@
             </x-ui.card>
 
             @if ($canCapture)
-                <x-ui.card title="Capture a reference PC" icon="monitor-up" description="Set one PC up exactly as the lab needs it, then capture it as a new version. DMS removes its agent and engine, runs sysprep, captures the disk in WinPE and gives the PC its name, domain membership and agent back. Use a PC without BitLocker and without DMS Native Protection; a virtual machine is the best reference PC.">
+                <x-ui.card title="Capture a reference PC" icon="monitor-up" description="Set one PC up exactly as the lab needs it, then capture it as a new version. DMS removes its engine and its agent (or keeps the agent sealed, see Sealed agent), runs sysprep, captures the disk in WinPE and gives the PC its name, domain membership and agent back. Use a PC without BitLocker and without DMS Native Protection; a virtual machine is the best reference PC.">
                     <form method="POST" action="{{ route('admin.imaging.capture', $image) }}" class="grid gap-3 md:grid-cols-3" data-imaging-capture>@csrf
                         <x-ui.field label="Reference PC" for="cap-device"><select id="cap-device" class="ds-select" name="device_id" required>@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select></x-ui.field>
                         <x-ui.field label="Reason" for="cap-reason"><input id="cap-reason" class="ds-input" name="reason" required minlength="5" maxlength="500" placeholder="Spring term software"></x-ui.field>
                         <x-ui.field label="Type CAPTURE to confirm" for="cap-confirm"><input id="cap-confirm" class="ds-input" name="confirm" required autocomplete="off" placeholder="CAPTURE"></x-ui.field>
+                        <x-ui.field label="DMS agent in the image" for="cap-seal" help="Sealed: the image carries the agent without identity; every PC made from it enrols into the profile's group on its own, also when another tool deploys it."><select id="cap-seal" class="ds-select" name="seal_profile_id"><option value="">Remove it (DMS installs it after each re-image)</option>@foreach ($sealProfiles as $sp)<option value="{{ $sp->id }}">Keep a sealed agent: {{ $sp->name }}</option>@endforeach</select></x-ui.field>
                         <div class="md:col-span-3"><x-ui.button type="submit" variant="danger" icon="monitor-up">Capture this PC</x-ui.button></div>
                     </form>
                 </x-ui.card>

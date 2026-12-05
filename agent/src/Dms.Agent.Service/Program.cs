@@ -9,6 +9,14 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
+// Golden images with a sealed agent: "seal", "unseal", "seal-status" (run as administrator on the reference PC).
+int sealExitCode = AgentSealCli.TryRun(args, Console.Out);
+if (sealExitCode != int.MinValue)
+{
+    Environment.ExitCode = sealExitCode;
+    return;
+}
+
 int diagnosticsExitCode = AgentSelfDiagnostics.TryRunCli(args);
 if (diagnosticsExitCode != int.MinValue)
 {

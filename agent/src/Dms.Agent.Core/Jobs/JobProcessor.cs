@@ -98,6 +98,7 @@ public sealed class JobProcessor
     private readonly NativeInstallRunner _nativeInstall;
     private readonly Dms.Agent.Core.Imaging.ImagingRunner? _imaging;
     private readonly Dms.Agent.Core.Imaging.ImagingReporter? _imagingReporter;
+    private readonly Dms.Agent.Core.Imaging.AgentSealHandler? _sealHandler;
     private CancellationToken _lifetime = CancellationToken.None;
     private readonly Dms.Agent.Core.Identity.IdentityRuntime _identity;
     private readonly Dms.Agent.Core.Identity.Logon.LogonRuntime _logon;
@@ -161,6 +162,7 @@ public sealed class JobProcessor
         {
             _imaging = new Dms.Agent.Core.Imaging.ImagingRunner(_runtime, imagingApi, new ImagingResultSink(this));
             _imagingReporter = new Dms.Agent.Core.Imaging.ImagingReporter(imagingApi, _imaging.RecoveryRoot, _runtime.Log);
+            _sealHandler = new Dms.Agent.Core.Imaging.AgentSealHandler(imagingApi, () => Dms.Agent.Core.Runtime.AgentSeal.ForMachine(Dms.Agent.Core.Runtime.AgentBootstrapConfiguration.Load()));
         }
 
         var handlers = new List<IJobHandler>
@@ -218,7 +220,7 @@ public sealed class JobProcessor
 
         _handlers = new Dictionary<string, IJobHandler>(StringComparer.OrdinalIgnoreCase);
         // Patch management (patch_scan / patch_install / patch_policy): WUA COM + WUfB policy registry values, protection aware.
-        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(Dms.Agent.Core.Remote.RemoteHandlers.Create()).Concat(Dms.Agent.Core.Network.NetworkHandlers.Create()).Concat(Dms.Agent.Core.GroupPolicy.GroupPolicyHandlers.Create(new Dms.Agent.Core.Protection.Platform.WtsApi())).Concat(Dms.Agent.Core.Backup.BackupHandlers.Create(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory)).Concat(_imaging is null ? [] : Dms.Agent.Core.Imaging.ImagingHandlers.Create(_imaging, () => _lifetime)).Concat(options.Handlers ?? []))
+        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(Dms.Agent.Core.Remote.RemoteHandlers.Create()).Concat(Dms.Agent.Core.Network.NetworkHandlers.Create()).Concat(Dms.Agent.Core.GroupPolicy.GroupPolicyHandlers.Create(new Dms.Agent.Core.Protection.Platform.WtsApi())).Concat(Dms.Agent.Core.Backup.BackupHandlers.Create(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory)).Concat(_imaging is null ? [] : Dms.Agent.Core.Imaging.ImagingHandlers.Create(_imaging, () => _lifetime)).Concat(_sealHandler is null ? [] : [_sealHandler]).Concat(options.Handlers ?? []))
         {
             _handlers[handler.JobType] = handler;
         }

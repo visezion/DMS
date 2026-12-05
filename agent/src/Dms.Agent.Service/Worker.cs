@@ -26,6 +26,8 @@ public sealed class Worker(
     private static readonly string LastHeartbeatPath = Path.Combine(DiagnosticsDir, "last-heartbeat.txt");
     private static readonly string CommunicationStatePath = Path.Combine(DiagnosticsDir, "communication-state.json");
     private readonly BehaviorEventSpool _behaviorEventSpool = new();
+    private readonly AgentSeal _seal = AgentSeal.ForMachine(AgentBootstrapConfiguration.Load());
+    private bool _sealLogged;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -60,7 +62,7 @@ public sealed class Worker(
         {
             using var startupBudget = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             startupBudget.CancelAfter(TimeSpan.FromSeconds(90));
-            if (await apiClient.SendStartupProtectionReportAsync(startupBudget.Token))
+            if (!IsSealedAndWaiting(out _) && await apiClient.SendStartupProtectionReportAsync(startupBudget.Token))
             {
                 logger.LogInformation("Startup protection report sent.");
             }
@@ -73,6 +75,22 @@ public sealed class Worker(
         int consecutiveFailureCount = 0;
         while (!stoppingToken.IsCancellationRequested)
         {
+            // A sealed agent in a golden image does nothing until sysprep has given the PC a new identity: no check-in, no remediation, no telemetry.
+            if (IsSealedAndWaiting(out string sealDetail))
+            {
+                if (!_sealLogged)
+                {
+                    logger.LogInformation("The agent is sealed for a golden image: {Detail}", sealDetail);
+                    _sealLogged = true;
+                }
+
+                Directory.CreateDirectory(DiagnosticsDir);
+                WriteCommunicationState("sealed", 0, 0, sealDetail);
+                WriteDiagnosticsFile(LastHeartbeatPath, $"utc={DateTimeOffset.UtcNow:O}");
+                await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken);
+                continue;
+            }
+
             bool cycleSucceeded = false;
             try
             {
@@ -105,6 +123,14 @@ public sealed class Worker(
                             ? null
                             : checkin.ServerTime.ToUniversalTime();
                         await jobProcessor.ProcessAsync(checkin.Commands, stoppingToken, verificationNowUtc);
+                        if (_seal.PendingExists)
+                        {
+                            // agent_seal: its result was sent with the identity it removes now.
+                            SealOutcome sealed = _seal.ApplyPending();
+                            logger.Log(sealed.Ok ? LogLevel.Information : LogLevel.Error, "Seal for a golden image: {Detail}", sealed.Detail);
+                            break;
+                        }
+
                         try
                         {
                             var behaviorEvents = await behaviorTelemetryCollector.CollectAsync(stoppingToken);
@@ -251,6 +277,21 @@ public sealed class Worker(
     {
         int normalized = Math.Max(1, consecutiveFailureCount);
         return Math.Min(60, 5 * normalized);
+    }
+
+    private bool IsSealedAndWaiting(out string detail)
+    {
+        try
+        {
+            SealStatus status = _seal.Status();
+            detail = status.Detail;
+            return status.Sealed && !status.GateOpen;
+        }
+        catch (Exception ex)
+        {
+            detail = ex.Message;
+            return false;
+        }
     }
 
     private static void WriteCommunicationState(string state, int attempt, int consecutiveFailures, string? lastError)

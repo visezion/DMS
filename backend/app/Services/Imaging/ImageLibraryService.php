@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 
 /**
  * The image library: named images with numbered versions, the WinPE boot environments the organisation built, and driver packs.
- * Every change is audited. Rules: a version is approved only when it is generalized and has no DMS agent inside; only one boot
+ * Every change is audited. Rules: a version is approved only when it is generalized and has no enrolled DMS agent inside (a sealed one is allowed); only one boot
  * environment is active per architecture; files in use are never deleted.
  */
 class ImageLibraryService
@@ -116,6 +116,7 @@ class ImageLibraryService
                 'generalized' => $generalized,
                 'generalized_source' => $generalized === 'unknown' ? null : ($file->origin === 'capture' && ($inspection['generalized'] ?? null) === null ? 'capture' : 'inspected'),
                 'contains_agent' => $inspection['contains_agent'] ?? null,
+                'agent_sealed' => $inspection['agent_sealed'] ?? null,
                 'boot_signer' => $inspection['boot_signer'] ?? 'unknown',
                 'status' => GoldenImageVersion::STATUS_DRAFT,
                 'notes' => $this->text($notes, 2000),
@@ -131,7 +132,7 @@ class ImageLibraryService
      * The admin confirms (or denies) that an image of unknown state is generalized, for example a Microsoft install.wim or an image
      * built with their own tools. A state the server read from the image itself is never overridden.
      */
-    public function attestGeneralized(GoldenImageVersion $version, bool $generalized, bool $containsAgent, ?int $userId): GoldenImageVersion
+    public function attestGeneralized(GoldenImageVersion $version, bool $generalized, bool $containsAgent, ?int $userId, bool $agentSealed = false): GoldenImageVersion
     {
         if ($version->generalized_source === 'inspected' || $version->generalized_source === 'capture') {
             throw new ImagingException('The generalized state was read from the image itself and cannot be changed by hand.');
@@ -144,6 +145,7 @@ class ImageLibraryService
             'generalized' => $generalized ? 'yes' : 'no',
             'generalized_source' => 'attested',
             'contains_agent' => $version->contains_agent ?? $containsAgent,
+            'agent_sealed' => $version->contains_agent === null ? ($containsAgent && $agentSealed ? true : null) : $version->agent_sealed,
         ])->save();
         $this->audit->log('imaging.version.attested', 'golden_image_version', $version->id, $before, $this->snapshot($version), $userId);
 
@@ -339,7 +341,7 @@ class ImageLibraryService
     /** @return array<string,mixed> */
     private function snapshot(GoldenImageVersion $version): array
     {
-        return $version->only(['version', 'status', 'wim_index', 'edition_id', 'os_build', 'generalized', 'generalized_source', 'contains_agent', 'boot_signer', 'pilot_required']);
+        return $version->only(['version', 'status', 'wim_index', 'edition_id', 'os_build', 'generalized', 'generalized_source', 'contains_agent', 'agent_sealed', 'boot_signer', 'pilot_required']);
     }
 
     private function text(?string $value, int $max): ?string

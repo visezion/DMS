@@ -687,7 +687,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li>If DMS could not look inside the image, use <strong>Confirm what this image is</strong>: Microsoft installation media are generalized and contain no DMS agent.</li>
                     <li><strong>Approve</strong> the version. Set how many pilot computers must succeed before every computer may get it.</li>
                 </ol>
-                <x-ui.alert tone="danger" class="dk-callout"><div><strong class="dk-callout-title">Generalized images only</strong>A copy of a running PC that was not prepared with sysprep keeps that PC's identity. Put on other computers it breaks their domain trust. DMS refuses to approve an image it knows is not generalized or that already contains the DMS agent.</div></x-ui.alert>
+                <x-ui.alert tone="danger" class="dk-callout"><div><strong class="dk-callout-title">Generalized images only</strong>A copy of a running PC that was not prepared with sysprep keeps that PC's identity. Put on other computers it breaks their domain trust. DMS refuses to approve an image it knows is not generalized or that contains an enrolled DMS agent (a sealed agent is fine, see below).</div></x-ui.alert>
 
                 <h3 id="imaging-boot">Boot environments</h3>
                 <p>A computer re-images itself by starting WinPE from its own disk. DMS does not ship WinPE: install the free Microsoft ADK and its WinPE add-on on any Windows PC, run <code>dmsfreeze recovery build-winpe</code>, then upload the resulting <code>boot.wim</code> and <code>boot.sdi</code> on <strong>Boot environments</strong> and activate it. PCs that use the Windows UEFI CA 2023 boot files need a WinPE built with ADK 10.1.26100.2454 or later. Add storage drivers (for example Intel VMD/RST) to WinPE if your PCs need them.</p>
@@ -721,6 +721,16 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 </ol>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">The configuration is a key</strong>Anyone with <code>dms-kit.json</code> can enroll PCs into the group until the kit expires or is used up. Revoke the kit when a stick is lost.</div></x-ui.alert>
 
+                <h3 id="imaging-sealed">Sealed agent inside an image</h3>
+                <p>The DMS agent can live inside a golden image without giving every PC the same identity. A <strong>sealed</strong> agent has no keys, no certificate and no device record; it only knows the server and an image token. It stays silent on the reference PC. After sysprep, every PC made from the image creates its own keys at first start and enrols into a group by itself, also when another tool or a PC vendor deploys the image.</p>
+                <ol class="dk-steps">
+                    <li>On <strong>Sealed agent</strong> create a profile: the group the PCs join, how many PCs and for how long. Copy the token it shows.</li>
+                    <li>On a fresh reference PC, install the agent with the commands shown (<code>-Sealed</code>). For a reference PC that is already enrolled, use <strong>Seal a reference PC</strong> instead; its record stops reporting. Or capture it through DMS and choose <strong>Keep a sealed agent</strong>.</li>
+                    <li>Run <code>sysprep /generalize /oobe /shutdown</code> and capture the image. DMS approves images with a sealed agent and refuses images with an enrolled one.</li>
+                </ol>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">The image carries a key</strong>Anyone with a copy of the image can enrol PCs into the profile's group until the profile expires or is revoked. Revoke the profile if an image leaks; PCs already enrolled keep working.</div></x-ui.alert>
+                <p>A PC that was in the group before (same hardware ID and serial number, silent for 15 minutes) gets its old record back. When DMS itself re-images a PC, the seal is removed and DMS enrols the PC with its own token (needs protection engine 0.7.1).</p>
+
                 <h3 id="imaging-readiness">Readiness</h3>
                 <p><strong>Readiness</strong> lists what has been proven in your organisation: a virtual and a physical PC re-imaged, a domain rejoin, a capture, a kit enrollment, few failures, nothing stalled and HTTPS downloads. Imaging stays a pilot until every line is green.</p>
 
@@ -728,7 +738,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <ul class="dk-list">
                     <li><code>imaging.view</code>: see images, boot environments and driver packs.</li>
                     <li><code>imaging.manage</code>: upload, register, approve, retire and delete; download library files.</li>
-                    <li><code>imaging.deploy</code>: re-image PCs, cancel, group images and USB kits.</li>
+                    <li><code>imaging.deploy</code>: re-image PCs, cancel, group images, USB kits and sealed-agent profiles (create, show the token, revoke, seal a reference PC).</li>
                     <li><code>imaging.capture</code>: capture a reference PC.</li>
                 </ul>
             </section>

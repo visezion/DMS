@@ -56,6 +56,7 @@ class ImageLibraryController extends Controller
             'canDeploy' => (bool) $request->user()?->hasPermission('imaging.deploy'),
             'canCapture' => (bool) $request->user()?->hasPermission('imaging.capture'),
             'devices' => $request->user()?->hasPermission('imaging.capture') ? \App\Models\Device::query()->orderBy('hostname')->limit(1000)->get(['id', 'hostname']) : collect(),
+            'sealProfiles' => \App\Models\Imaging\AgentSealProfile::query()->with('token')->whereNull('revoked_at')->where('expires_at', '>', now())->orderBy('name')->get()->filter(fn ($p) => $p->state() === 'active')->values(),
             'wimlib' => $inspector->available(),
         ]);
     }
@@ -110,11 +111,11 @@ class ImageLibraryController extends Controller
     {
         $data = $request->validate([
             'generalized' => ['required', 'in:yes,no'],
-            'contains_agent' => ['required', 'in:yes,no'],
+            'contains_agent' => ['required', 'in:yes,no,sealed'],
             'confirm' => ['accepted'],
         ]);
 
-        return $this->attempt(fn () => $library->attestGeneralized($version, $data['generalized'] === 'yes', $data['contains_agent'] === 'yes', $request->user()?->id), 'Version '.$version->version.' updated.');
+        return $this->attempt(fn () => $library->attestGeneralized($version, $data['generalized'] === 'yes', $data['contains_agent'] !== 'no', $request->user()?->id, $data['contains_agent'] === 'sealed'), 'Version '.$version->version.' updated.');
     }
 
     public function approve(Request $request, GoldenImageVersion $version, ImageLibraryService $library): RedirectResponse

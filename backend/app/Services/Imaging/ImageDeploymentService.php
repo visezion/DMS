@@ -45,10 +45,13 @@ class ImageDeploymentService
     public const JOB_CAPTURE = 'image_capture';
     public const JOB_CANCEL = 'image_cancel';
     public const JOB_DOMAIN_JOIN = 'domain_join_odj';
-    public const JOB_TYPES = [self::JOB_STAGE, self::JOB_DEPLOY, self::JOB_CAPTURE, self::JOB_CANCEL, self::JOB_DOMAIN_JOIN];
+    public const JOB_SEAL = AgentSealService::JOB_TYPE;
+    public const JOB_TYPES = [self::JOB_STAGE, self::JOB_DEPLOY, self::JOB_CAPTURE, self::JOB_CANCEL, self::JOB_DOMAIN_JOIN, self::JOB_SEAL];
 
     public const MIN_AGENT_VERSION = '1.8.0';
     public const MIN_ENGINE_VERSION = '0.7.0';
+    /** An image with a sealed agent: the WinPE runner of this engine removes the seal so DMS enrols the PC with its own token. */
+    public const MIN_ENGINE_VERSION_SEALED_IMAGE = '0.7.1';
     public const BULK_LIMIT = 200;
 
     public function __construct(
@@ -113,7 +116,7 @@ class ImageDeploymentService
     }
 
     /** Why this PC cannot be re-imaged now, or null when it can. */
-    public function deviceBlocker(Device $device): ?string
+    public function deviceBlocker(Device $device, ?GoldenImageVersion $image = null): ?string
     {
         $version = (string) $device->agent_version;
         if ($version === '' || version_compare(self::numeric($version), self::MIN_AGENT_VERSION, '<')) {
@@ -122,6 +125,9 @@ class ImageDeploymentService
         $state = DeviceProtectionState::query()->where('device_id', $device->id)->first();
         if ($state === null || ! $state->engine_installed || version_compare(self::numeric((string) $state->engine_version), self::MIN_ENGINE_VERSION, '<')) {
             return 'Re-imaging needs the DMS protection engine '.self::MIN_ENGINE_VERSION.' or newer on the PC (it boots the recovery WinPE). Deploy the engine first.';
+        }
+        if ($image?->agent_sealed === true && version_compare(self::numeric((string) $state->engine_version), self::MIN_ENGINE_VERSION_SEALED_IMAGE, '<')) {
+            return 'The image carries a sealed DMS agent: re-imaging needs the protection engine '.self::MIN_ENGINE_VERSION_SEALED_IMAGE.' or newer on the PC (its WinPE runner removes the seal).';
         }
         if (ImageDeployment::query()->where('device_id', $device->id)->whereIn('status', ImageDeployment::ACTIVE)->exists()) {
             return 'A re-image or capture of this PC is already in progress.';
@@ -163,7 +169,7 @@ class ImageDeploymentService
         $skipped = [];
         $eligible = [];
         foreach ($devices as $device) {
-            if (($why = $this->deviceBlocker($device)) !== null) {
+            if (($why = $this->deviceBlocker($device, $version)) !== null) {
                 $skipped[$device->hostname] = $why;
             } else {
                 $eligible[] = $device;
@@ -284,6 +290,16 @@ class ImageDeploymentService
             throw new ImagingException('The personalization was already handed out. Cancel and deploy again.', 409);
         }
 
+        // Capture with a sealed agent: the image enrolment token the reference PC seals its agent with (only here, never in a job payload).
+        $sealToken = null;
+        if ($deployment->kind === 'capture' && ($profileId = (string) ($deployment->options['seal_profile_id'] ?? '')) !== '') {
+            $profile = \App\Models\Imaging\AgentSealProfile::query()->find($profileId);
+            if ($profile === null || $profile->state() !== 'active') {
+                throw new ImagingException('The sealed-agent profile of this capture is no longer active.', 409);
+            }
+            $sealToken = (string) $profile->token_encrypted;
+        }
+
         $blob = $deployment->domain_join ? $this->rejoin->provision((string) $deployment->computer_name) : null;
         $xml = $this->unattend->build([
             'computer_name' => (string) $deployment->computer_name,
@@ -303,7 +319,9 @@ class ImageDeploymentService
             'computer_name' => $deployment->computer_name, 'domain_join' => $deployment->domain_join,
         ], null, $device->id);
 
-        return [
+        return array_filter([
+            'seal_token' => $sealToken,
+        ]) + [
             'unattend_xml' => $xml,
             'bootstrap_script' => self::bootstrapScript(),
             'bootstrap_config' => [
@@ -397,6 +415,11 @@ class ImageDeploymentService
     /** Result of an imaging job (stage, deploy, cancel) from the job pipeline. */
     public function onJobResult(DmsJob $job, JobRun $run, string $status, ?array $result): void
     {
+        if ($job->job_type === self::JOB_SEAL) {
+            app(AgentSealService::class)->onSealJobResult($job, $run, $status === 'success', is_array($result) ? (string) ($result['message'] ?? $result['error'] ?? $status) : $status);
+
+            return;
+        }
         $deployment = ImageDeployment::query()->find((string) ($job->payload['deployment_id'] ?? ''));
         if ($deployment === null || $deployment->device_id !== $run->device_id) {
             return;

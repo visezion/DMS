@@ -1,8 +1,8 @@
 @php
     $tone = match ($status) {
-        'done' => 'success',
+        'done', 'active' => 'success',
         'failed', 'stalled' => 'danger',
-        'cancelled' => 'neutral',
+        'cancelled', 'revoked', 'expired', 'used up' => 'neutral',
         'armed', 'enrolled', 'uploading' => 'info',
         default => 'warning',
     };

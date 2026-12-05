@@ -97,7 +97,7 @@ class ImageAssignmentService
                 'current' => $current,
                 'compliant' => $target !== null && $current?->id === $target->id,
                 'in_progress' => $busy->has($device->id),
-                'blocker' => $target === null ? null : $this->deployments->deviceBlocker($device),
+                'blocker' => $target === null ? null : $this->deployments->deviceBlocker($device, $target),
             ];
         }
 

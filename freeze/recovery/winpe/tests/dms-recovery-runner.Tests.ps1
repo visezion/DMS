@@ -140,6 +140,18 @@ description             DMS Recovery (WinPE)
             $cmd | Should Match '-Source SetupComplete'
         }
 
+        It 'removes the seal and the image token of a sealed agent so the DMS bootstrap enrols the PC' {
+            $HostRoot = New-Volume
+            $dms = Join-Path $HostRoot 'ProgramData\DMS'
+            New-Item -ItemType Directory -Force -Path $dms | Out-Null
+            foreach ($n in 'seal.json', 'enrollment-token.txt', 'api-base-url.txt') { Set-Content -LiteralPath (Join-Path $dms $n) -Value 'x' }
+            $script:Pending = [pscustomobject]@{ personalize = [pscustomobject]@{ bootstrap = 'stage\bootstrap' } }
+            Set-SetupComplete $HostRoot
+            Test-Path -LiteralPath (Join-Path $dms 'seal.json') | Should Be $false
+            Test-Path -LiteralPath (Join-Path $dms 'enrollment-token.txt') | Should Be $false
+            Test-Path -LiteralPath (Join-Path $dms 'api-base-url.txt') | Should Be $true
+        }
+
         It 'rebuilds the boot files with the 2023 CA files when asked and removes the old VHD entries' {
             $HostRoot = New-Volume
             $script:Pending = [pscustomobject]@{ personalize = [pscustomobject]@{ boot_ex = $true; bcdboot = $true } }

@@ -143,6 +143,39 @@ public sealed class ImagingRuntimeTests : IDisposable
         Assert.Contains(@"tools\engine\dmsfreeze.exe') recovery arm-capture --id 'cap-1' --name 'Lab 2 ''24'", script, StringComparison.Ordinal);
         Assert.Contains("'DMSAgent', 'DmsFreeze'", script, StringComparison.Ordinal);
         Assert.Contains("imaging-bootstrap.ps1') -Source CaptureFailed", script, StringComparison.Ordinal);
+        Assert.Contains("$keepSealed = $false", script, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_capture_script_with_a_sealed_agent_seals_it_as_system_and_unseals_it_when_it_fails()
+    {
+        string script = ImagingRunner.CapturePrepScript("dep-1", "cap-1", "Lab 2", @"C:\DMSRecovery", keepSealedAgent: true);
+        Assert.Contains("$keepSealed = $true", script, StringComparison.Ordinal);
+        Assert.Contains("& $agentExe seal --token-file $sealTokenFile", script, StringComparison.Ordinal);
+        Assert.Contains("& $agentExe unseal", script, StringComparison.Ordinal);
+        Assert.Contains("Remove-Item -LiteralPath $sealTokenFile", script, StringComparison.Ordinal);
+        Assert.Contains(@"(Join-Path $env:ProgramData 'DMS\Freeze')", script, StringComparison.Ordinal);
+        // The seal comes before sysprep, so the image never holds an enrolled agent.
+        Assert.True(script.IndexOf("seal --token-file", StringComparison.Ordinal) < script.IndexOf("sysprep.exe", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void The_generated_capture_script_is_valid_PowerShell(bool keepSealedAgent)
+    {
+        string path = Path.Combine(_env.Root, $"capture-prep-{keepSealedAgent}.ps1");
+        System.IO.File.WriteAllText(path, ImagingRunner.CapturePrepScript("dep-1", "cap-1", "Lab 2 '24", @"C:\DMSRecovery", keepSealedAgent));
+        var start = new System.Diagnostics.ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
+        {
+            ArgumentList = { "-NoProfile", "-NonInteractive", "-Command", $"$e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('{path.Replace("'", "''")}', [ref]$null, [ref]$e); $e.Count" },
+            RedirectStandardOutput = true,
+            UseShellExecute = false,
+        };
+        using var process = System.Diagnostics.Process.Start(start)!;
+        string output = process.StandardOutput.ReadToEnd().Trim();
+        process.WaitForExit();
+        Assert.Equal("0", output);
     }
 
     [Fact]
@@ -207,6 +240,10 @@ public sealed class ImagingRuntimeTests : IDisposable
         }
 
         public Task<string> GetImagingDomainJoinBlobAsync(CancellationToken cancellationToken) => Task.FromResult("BLOB");
+
+        public string SealToken { get; set; } = "seal-token-0123456789abcdef";
+
+        public Task<string> GetAgentSealTokenAsync(CancellationToken cancellationToken) => Task.FromResult(SealToken);
     }
 
     private sealed class FakeSink : IImagingResultSink

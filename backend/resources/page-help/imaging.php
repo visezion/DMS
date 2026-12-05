@@ -14,7 +14,7 @@ return [
             'Image files that are still uploading (with progress), being checked, checked and waiting, or failed (with the reason).',
         ],
         'know' => [
-            'Only an approved version that is generalized (sysprep) and has no DMS agent inside can be deployed to computers.',
+            'Only an approved version that is generalized (sysprep) and has no enrolled DMS agent inside can be deployed to computers (a sealed agent is fine).',
             'Unfinished uploads are deleted after 48 hours without progress.',
             'Re-imaging needs an active boot environment (WinPE) and replaces everything on the computer\'s Windows drive.',
         ],
@@ -27,7 +27,7 @@ return [
             'Upload a WIM file (sent in pieces; it continues after an interruption, also after closing the page: choose the same file again).',
             'Register a WIM copied to storage/app/imaging/incoming on the server (faster for very large files).',
             'Add a version: pick the checked file and the Windows edition inside it (an install.wim holds several editions).',
-            'Confirm what an image is when DMS could not read it: generalized or not, DMS agent inside or not.',
+            'Confirm what an image is when DMS could not read it: generalized or not, and whether a DMS agent is inside (none, sealed or enrolled).',
             'Approve a version to make it deployable; set how many pilot computers must succeed first; retire or delete versions.',
         ],
         'sees' => [
@@ -136,6 +136,23 @@ return [
             'Without unattended wiping, someone at the PC types the number of the disk to erase.',
         ],
         'related' => [['Images', 'admin.imaging.index'], ['Boot environments', 'admin.imaging.boot']],
+    ],
+
+    'admin.imaging.sealed' => [
+        'purpose' => 'Put the DMS agent inside a golden image without identity, so every PC made from the image enrols on its own with its own keys.',
+        'actions' => [
+            'Create a profile: the group the PCs join, how many PCs, how long it is valid, domain join, and whether a known PC keeps its record. You get the image token.',
+            'Install a sealed agent on a fresh reference PC with the shown commands (installer with -Sealed), or seal an enrolled reference PC from here.',
+            'Show the token again for another reference PC, or revoke the profile to stop every image that carries it.',
+        ],
+        'sees' => ['Each profile with its group, how many PCs enrolled with it, until when it is valid and its state.'],
+        'know' => [
+            'The sealed agent stays silent on the reference PC; it enrols only after sysprep /generalize gave Windows a new identity and setup finished.',
+            'The token is inside every image sealed with it: anyone with the image can enrol PCs into the group until the profile expires or is revoked.',
+            'Keeping the record: a PC with the SMBIOS UUID and serial number of a device in the group that has been silent for 15 minutes takes that record back.',
+            'When DMS itself re-images a PC (or a USB kit does), the seal is removed and DMS enrols the PC with its own token instead.',
+        ],
+        'related' => [['Images', 'admin.imaging.index'], ['USB kits', 'admin.imaging.kits']],
     ],
 
     'admin.imaging.readiness' => [

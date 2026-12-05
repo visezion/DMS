@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One version of a Windows image: a WIM file and the image index inside it. Only an approved, generalized version without the DMS
- * agent inside may be deployed to other computers; anything else can at most restore the computer it came from.
+ * One version of a Windows image: a WIM file and the image index inside it. Only an approved, generalized version without an enrolled
+ * DMS agent inside (a sealed agent is allowed) may be deployed to other computers; anything else can at most restore the computer it came from.
  */
 class GoldenImageVersion extends Model
 {
@@ -32,6 +32,7 @@ class GoldenImageVersion extends Model
             'wim_index' => 'integer',
             'expanded_bytes' => 'integer',
             'contains_agent' => 'boolean',
+            'agent_sealed' => 'boolean',
             'pilot_required' => 'integer',
             'pilot_succeeded' => 'integer',
             'approved_at' => 'datetime',
@@ -53,7 +54,7 @@ class GoldenImageVersion extends Model
     {
         return match (true) {
             $this->generalized !== 'yes' => 'It is not known to be generalized (sysprep). Only generalized images can be put on other computers.',
-            $this->contains_agent === true => 'The DMS agent is installed inside the image. Capture the reference computer through DMS, which removes it first.',
+            $this->contains_agent === true && $this->agent_sealed !== true => 'An enrolled DMS agent is inside the image: every computer would share its identity. Seal the agent first (Windows images > Sealed agent) or capture through DMS.',
             default => null,
         };
     }

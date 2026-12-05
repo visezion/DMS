@@ -89,6 +89,18 @@ class ImagingDeviceController extends Controller
         return response()->json(['blob' => $blob])->header('Cache-Control', 'no-store');
     }
 
+    /** A reference PC being sealed (job agent_seal): the image enrolment token of the profile (once per job). */
+    public function seal(Request $request, \App\Services\Imaging\AgentSealService $seals): JsonResponse
+    {
+        try {
+            $token = $seals->sealToken($this->device($request));
+        } catch (ImagingException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->status);
+        }
+
+        return response()->json(['token' => $token])->header('Cache-Control', 'no-store');
+    }
+
     /** A library file for an agent: the signed link is bound to one deployment (or kit) and the file must belong to it. */
     public function download(Request $request, string $file, ImagingFileResponder $responder): Response
     {

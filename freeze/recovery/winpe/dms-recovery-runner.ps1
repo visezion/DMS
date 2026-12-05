@@ -173,9 +173,23 @@ function Set-AnswerFile([string] $windowsRoot) {
     Add-Step 'answer_file' $true 'Windows\Panther\unattend.xml'
 }
 
+# A golden image may carry a sealed DMS agent (no identity, an image enrolment token). Where DMS itself brings the PC back (re-image,
+# the captured reference PC, a USB kit) the bootstrap enrols it with its own token: the seal and the image token are removed from the
+# applied Windows so the sealed agent cannot enrol first as a new device.
+function Clear-SealedAgent([string] $windowsRoot) {
+    $dms = Join-Path $windowsRoot "ProgramData\DMS"
+    $removed = @()
+    foreach ($name in @("seal.json", "seal-pending.json", "enrollment-token.txt")) {
+        $p = Join-Path $dms $name
+        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Force; $removed += $name }
+    }
+    if ($removed.Count -gt 0) { Add-Step "sealed_agent" $true ("removed " + ($removed -join ", ")) }
+}
+
 # SetupComplete.cmd is the fast path to the bootstrap (Windows skips it when an OEM product key is used, so the answer file also
 # registers a scheduled task that does the same).
 function Set-SetupComplete([string] $windowsRoot) {
+    Clear-SealedAgent $windowsRoot
     $scripts = Join-Path $windowsRoot 'Windows\Setup\Scripts'
     New-Item -ItemType Directory -Force -Path $scripts | Out-Null
     $bootstrap = '%SystemDrive%\DMSRecovery\' + ([string] $script:Pending.personalize.bootstrap).TrimStart('\') + '\imaging-bootstrap.ps1'

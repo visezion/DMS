@@ -6,6 +6,7 @@ use App\Http\Controllers\Web\Imaging\ImageLibraryController;
 use App\Http\Controllers\Web\Imaging\ImagingDeploymentController;
 use App\Http\Controllers\Web\Imaging\ImagingFleetController;
 use App\Http\Controllers\Web\Imaging\ImagingUploadController;
+use App\Http\Controllers\Web\Imaging\SealedAgentController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -59,6 +60,7 @@ Route::middleware(['auth'])->prefix('admin/imaging')->name('admin.imaging.')->gr
         Route::get('/group-images', [ImagingFleetController::class, 'assignments'])->name('assignments');
         Route::get('/kits', [ImagingFleetController::class, 'kits'])->name('kits');
         Route::get('/readiness', [ImagingFleetController::class, 'readiness'])->name('readiness');
+        Route::get('/sealed-agent', [SealedAgentController::class, 'index'])->name('sealed');
     });
     Route::middleware(['permission:imaging.deploy', 'throttle:30,1'])->group(function () {
         Route::get('/versions/{version}/deploy', [ImagingDeploymentController::class, 'create'])->whereUuid('version')->name('deploy');
@@ -71,6 +73,11 @@ Route::middleware(['auth'])->prefix('admin/imaging')->name('admin.imaging.')->gr
         Route::post('/kits/{kit}/configuration', [ImagingFleetController::class, 'configuration'])->whereUuid('kit')->name('kits.configuration');
         Route::post('/kits/{kit}/revoke', [ImagingFleetController::class, 'revokeKit'])->whereUuid('kit')->name('kits.revoke');
         Route::get('/kit-tool', [ImagingFleetController::class, 'kitTool'])->name('kits.tool');
+        // Sealed agent: profiles with the image enrolment token, and sealing an enrolled reference PC.
+        Route::post('/sealed-agent', [SealedAgentController::class, 'store'])->name('sealed.store');
+        Route::post('/sealed-agent/{profile}/token', [SealedAgentController::class, 'token'])->whereUuid('profile')->name('sealed.token');
+        Route::post('/sealed-agent/{profile}/revoke', [SealedAgentController::class, 'revoke'])->whereUuid('profile')->name('sealed.revoke');
+        Route::post('/sealed-agent/{profile}/seal', [SealedAgentController::class, 'seal'])->whereUuid('profile')->name('sealed.seal');
     });
     Route::post('/images/{image}/capture', [ImagingDeploymentController::class, 'capture'])->middleware(['permission:imaging.capture', 'throttle:10,1'])->whereUuid('image')->name('capture');
 

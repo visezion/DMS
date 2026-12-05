@@ -78,8 +78,14 @@ class EnrollmentController extends Controller
             }
         }
 
+        // Sealed image (golden image with a sealed agent): a PC that was in the profile's group before (same SMBIOS UUID and serial,
+        // silent for a while) takes its record back; any other PC becomes a new device.
+        $sealReuse = $token->purpose === 'seal'
+            ? app(\App\Services\Imaging\AgentSealService::class)->reusableDevice($token, $payload['device_facts'])
+            : null;
+
         $device = null;
-        $consumed = DB::transaction(function () use ($token, $payload, $requestSigningPublicKey, $rebindDevice, &$device): bool {
+        $consumed = DB::transaction(function () use ($token, $payload, $requestSigningPublicKey, $rebindDevice, $sealReuse, &$device): bool {
             // Single-use tokens: only one concurrent enrolment can claim them. Kit tokens: up to max_uses enrolments.
             $claimed = EnrollmentToken::query()
                 ->where('id', $token->id)
@@ -93,8 +99,8 @@ class EnrollmentController extends Controller
 
             $effectiveTenantId = $token->tenant_id; // NULL (pre-tenancy token): the context's default organisation
 
-            if ($rebindDevice instanceof Device) {
-                $device = $this->rebind($rebindDevice, $payload, $requestSigningPublicKey);
+            if ($rebindDevice instanceof Device || $sealReuse instanceof Device) {
+                $device = $this->rebind($rebindDevice ?? $sealReuse, $payload, $requestSigningPublicKey);
                 $token->forceFill(['used_by_device_id' => $device->id])->save();
 
                 return true;
@@ -141,7 +147,7 @@ class EnrollmentController extends Controller
             ]);
 
             $token->forceFill(['used_by_device_id' => $device->id])->save();
-            if ($token->purpose === 'kit' && $token->group_id) {
+            if (in_array($token->purpose, ['kit', 'seal'], true) && $token->group_id) {
                 DB::table('device_group_memberships')->insertOrIgnore(['device_group_id' => $token->group_id, 'device_id' => $device->id, 'created_at' => now()]);
             }
 
@@ -162,6 +168,13 @@ class EnrollmentController extends Controller
         } elseif ($token->purpose === 'kit') {
             try {
                 app(\App\Services\Imaging\ImagingKitService::class)->onKitEnrolled($token, $device);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        if ($token->purpose === 'seal') {
+            try {
+                app(\App\Services\Imaging\AgentSealService::class)->onSealEnrolled($token, $device, $sealReuse instanceof Device);
             } catch (\Throwable $e) {
                 report($e);
             }

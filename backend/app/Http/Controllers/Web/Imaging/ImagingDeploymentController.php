@@ -65,7 +65,7 @@ class ImagingDeploymentController extends Controller
         if ($devices->isEmpty()) {
             return back()->withErrors(['imaging' => 'Choose a group or at least one computer.']);
         }
-        $rows = $devices->map(fn (Device $d) => ['device' => $d, 'blocker' => $service->deviceBlocker($d), 'pack' => $service->driverPackFor($d, $version->image->architecture)])->values();
+        $rows = $devices->map(fn (Device $d) => ['device' => $d, 'blocker' => $service->deviceBlocker($d, $version), 'pack' => $service->driverPackFor($d, $version->image->architecture)])->values();
 
         return view('admin.imaging.deploy', [
             'version' => $version->load('image'),
@@ -128,12 +128,14 @@ class ImagingDeploymentController extends Controller
             'device_id' => ['required', 'uuid'],
             'reason' => ['required', 'string', 'min:5', 'max:500'],
             'confirm' => ['required', 'string'],
+            'seal_profile_id' => ['nullable', 'uuid'],
         ]);
         if (trim($data['confirm']) !== 'CAPTURE') {
             return back()->withInput()->withErrors(['imaging' => 'Type CAPTURE to confirm that DMS runs sysprep on this reference PC and restarts it.']);
         }
         try {
-            $deployment = $captures->create($image, Device::query()->findOrFail($data['device_id']), $request->user()?->id, $data['reason']);
+            $sealProfile = ! empty($data['seal_profile_id']) ? \App\Models\Imaging\AgentSealProfile::query()->findOrFail($data['seal_profile_id']) : null;
+            $deployment = $captures->create($image, Device::query()->findOrFail($data['device_id']), $request->user()?->id, $data['reason'], $sealProfile);
         } catch (ImagingException $e) {
             return back()->withInput()->withErrors(['imaging' => $e->getMessage()]);
         }

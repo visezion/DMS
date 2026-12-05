@@ -115,3 +115,5 @@ orchestrates them (`docs/FUNCTIONS_GUIDE.md` 1.14). Pilot until the VM and physi
   `invalid_capture_id`, `capture_exists`, the blocking preflight checks (`windows`, `elevated`, `uefi`, `host_volume`, `winpe_present`,
   `winpe_hash`, `capture_space`), `bitlocker_on`, `operation_pending`, `stage_personalize`. Runs from the standalone copy in
   `\DMSRecovery\tools\engine` after the engine service is removed.
+- 0.7.1: every personalization (re-image, capture return, USB kit) removes a sealed DMS agent's `seal.json`, `seal-pending.json` and
+  `enrollment-token.txt` from the applied Windows (step `sealed_agent` in `result.json` when something was removed).

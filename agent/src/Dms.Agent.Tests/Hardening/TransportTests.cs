@@ -193,8 +193,9 @@ public sealed class ApiClientHardeningTests : IDisposable
 
     private static Dictionary<string, object?> BigInventory() => SyntheticInventory.Create();
 
-    private ApiClient Client(AgentSecurityContext? security = null, Func<CancellationToken, Task<Dictionary<string, object?>>>? inventory = null, FakeEnvironment? environment = null) => new(new ApiClientOptions
+    private ApiClient Client(AgentSecurityContext? security = null, Func<CancellationToken, Task<Dictionary<string, object?>>>? inventory = null, FakeEnvironment? environment = null, AgentSeal? seal = null) => new(new ApiClientOptions
     {
+        Seal = seal,
         Bootstrap = Bootstrap(),
         Http = new HttpClient(_server) { BaseAddress = new Uri("https://dms.example/api/v1/") },
         Security = security ?? Security(),
@@ -341,6 +342,49 @@ public sealed class ApiClientHardeningTests : IDisposable
         Assert.Null(environment.Get("DMS_ENROLLMENT_TOKEN", EnvironmentVariableTarget.Machine));
         Assert.Null(environment.Get("DMS_ENROLLMENT_TOKEN", EnvironmentVariableTarget.Process));
         Assert.Equal(enrolledId, File.ReadAllText(_folder.Combine("ProgramData", "DMS", "device-id.txt")));
+    }
+
+    [Fact]
+    public async Task ASealedAgent_OnTheReferencePc_SendsNothingAtAll()
+    {
+        Environment.SetEnvironmentVariable("DMS_DEVICE_ID", null);
+        var facts = new Dms.Agent.Tests.Imaging.FakeSealFacts();
+        var seal = new AgentSeal(Bootstrap().DmsDirectory, facts);
+        Assert.True(seal.Seal("image-token-0123456789abcdef", null, "test").Ok);
+
+        await Assert.ThrowsAsync<AgentSealedException>(() => Client(seal: seal).CheckinAsync(CancellationToken.None));
+
+        Assert.Empty(_server.Requests);
+    }
+
+    [Fact]
+    public async Task ASealedImage_OnANewPc_EnrolsWithTheImageToken_DropsLeftoverIdentity_AndOpensTheSeal()
+    {
+        Environment.SetEnvironmentVariable("DMS_DEVICE_ID", null);
+        var facts = new Dms.Agent.Tests.Imaging.FakeSealFacts();
+        string dms = Bootstrap().DmsDirectory;
+        var seal = new AgentSeal(dms, facts);
+        Assert.True(seal.Seal("image-token-0123456789abcdef", null, "test").Ok);
+        // An image copy that (wrongly) still carries an identity file: it must not be used.
+        File.WriteAllText(Path.Combine(dms, "device-id.txt"), "11111111-2222-3333-4444-555555555555");
+        facts.Sid = "S-1-5-21-4444444444-5555555555-6666666666"; // sysprep ran: this is a new PC
+        string enrolledId = Guid.NewGuid().ToString();
+        _server.Custom = path => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(
+                path.EndsWith("device/enroll", StringComparison.Ordinal)
+                    ? "{\"device_id\":\"" + enrolledId + "\",\"bootstrap\":{\"checkin_interval_seconds\":60}}"
+                    : """{"server_time":"2026-12-01T10:00:00Z","commands":[]}""",
+                Encoding.UTF8,
+                "application/json"),
+        };
+
+        await Client(seal: seal).CheckinAsync(CancellationToken.None);
+
+        Assert.Contains("image-token-0123456789abcdef", _server.Requests.First(r => r.Path.EndsWith("device/enroll", StringComparison.Ordinal)).Body);
+        Assert.Equal(enrolledId, File.ReadAllText(Path.Combine(dms, "device-id.txt")));
+        Assert.False(seal.Status().Sealed);
+        Assert.False(File.Exists(Path.Combine(dms, "enrollment-token.txt")));
     }
 
     [Fact]

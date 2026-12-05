@@ -277,6 +277,14 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - The capture never uploads: after the WinPE capture the PC restarts into its generalized Windows, re-enrolls and uploads the WIM from `\DMSRecovery\images`. The deployment page shows the upload progress; uploads resume after a restart.
 - A PC with App Control lockdown: turn lockdown off for that PC before capturing (the capture script runs PowerShell after the agent is gone).
 
+### Sealed agent in a golden image
+- Use it when images are deployed by other tools too (or by a PC vendor): every PC made from the image enrols by itself. Windows images > Sealed agent: create a profile (group, how many PCs, how long), keep the token like a password.
+- Fresh reference PC: extract the agent package and run the shown commands (`windows-service-install.ps1 -Sealed -SealTokenFile ... -ApiBaseUrl ...`). Enrolled reference PC: "Seal a reference PC" (agent 1.8.1+); its record stops reporting. Or capture through DMS with "Keep a sealed agent".
+- Check on the reference PC: `& 'C:\Program Files\DMS Agent\Dms.Agent.Service.exe' seal-status` shows `sealed_agent: true, will_enrol: false`. Then `sysprep /generalize /oobe /shutdown` and capture.
+- A PC made from the image does not appear: on it, `seal-status` says why (`will_enrol` false while setup runs or when sysprep did not run: a clone without sysprep never enrols, on purpose). `C:\ProgramData\DMS\Diagnostics\last-enrollment-error.txt` shows a refused token (expired, used up, revoked).
+- Revoke the profile when an image leaks; PCs already enrolled keep working. Undo a seal on the reference PC: `Dms.Agent.Service.exe unseal` (it then enrols as a new device).
+- Re-imaging with a sealed image through DMS needs engine 0.7.1+ on the PCs. USB kits: rebuild the boot environment with engine 0.7.1+ (`dmsfreeze recovery build-winpe`), otherwise the sealed agent may enrol the PC through its profile instead of the kit.
+
 ### USB kits
 - Build on an admin PC with the Windows ADK and WinPE add-on: download `dms-kit.json` (Windows images > USB kits > Download configuration) and `New-DmsImagingKit.ps1`, then run it as administrator with `-Config dms-kit.json -DiskNumber <USB disk>` (it asks to type the disk number again before erasing the stick). The script checks every download against its SHA-256.
 - `dms-kit.json` contains a kit token: keep it like a password, revoke the kit when a stick is lost. Each download of the configuration makes a new token (the old one stops working).

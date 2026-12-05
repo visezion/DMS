@@ -218,6 +218,11 @@ then a physical pilot PC).
   restore points), records `capture_sha256` in `result.json`, and only then writes the reference PC's own answer file.
 - **Console verbs** (the agent runs them as SYSTEM, `--json` for a machine-readable answer): `recovery import-image`, `recovery
   import-winpe`, `recovery reimage --unattend --bootstrap [--drivers] [--bootex] [--marker k=v;...] [--require-bitlocker-off]`.
+- **Sealed agent in the image (0.7.1).** An image may carry a sealed DMS agent (no identity, the image enrolment token of a profile).
+  Wherever DMS brings a PC back itself (re-image, the reference PC after a capture, a USB kit), `Set-SetupComplete` first runs
+  `Clear-SealedAgent`, which removes `ProgramData\DMS\seal.json`, `seal-pending.json` and `enrollment-token.txt` from the applied Windows:
+  the DMS bootstrap enrols the PC with its own token and the sealed agent cannot enrol first as a new device. The backend requires engine
+  0.7.1 to re-image with a sealed image; a USB kit gets the step from a WinPE built with engine 0.7.1 or later.
 - **Arm a capture from the standalone console (0.7.0).** For the Imaging capture the agent and the engine service are uninstalled before
   sysprep, so `ArmCaptureAsync` (console `recovery arm-capture`) runs from a copy of the engine in `\DMSRecovery\tools\engine`. It needs
   the WinPE already imported, BitLocker off and no pending operation, stages the reference PC's own answer file and bootstrap (so it

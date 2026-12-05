@@ -33,7 +33,7 @@ class ImageCaptureService
     ) {
     }
 
-    public function create(GoldenImage $image, Device $device, ?int $actor, string $reason): ImageDeployment
+    public function create(GoldenImage $image, Device $device, ?int $actor, string $reason, ?\App\Models\Imaging\AgentSealProfile $sealProfile = null): ImageDeployment
     {
         $reason = trim($reason);
         if (mb_strlen($reason) < 5) {
@@ -41,6 +41,14 @@ class ImageCaptureService
         }
         if (($why = $this->deployments->deviceBlocker($device)) !== null) {
             throw new ImagingException($device->hostname.': '.$why);
+        }
+        if ($sealProfile !== null) {
+            if ($sealProfile->state() !== 'active') {
+                throw new ImagingException('The sealed-agent profile is '.$sealProfile->state().'.');
+            }
+            if (version_compare(preg_replace('/[^0-9.].*$/', '', (string) $device->agent_version) ?: '0', AgentSealService::MIN_AGENT_VERSION, '<')) {
+                throw new ImagingException($device->hostname.': keeping a sealed agent in the image needs agent '.AgentSealService::MIN_AGENT_VERSION.' or newer.');
+            }
         }
         $boot = $this->deployments->activeBootEnvironment($image->architecture);
         if ($boot === null) {
@@ -56,7 +64,7 @@ class ImageCaptureService
             'reason' => mb_substr($reason, 0, 500),
             'computer_name' => strtoupper((string) $device->hostname),
             'domain_join' => LogonJobService::domainJoinedOf($device) === true,
-            'options' => ['reinstall_engine' => true],
+            'options' => array_filter(['reinstall_engine' => true, 'seal_profile_id' => $sealProfile?->id]),
             'requested_by' => $actor,
         ]);
         $ttl = now()->addDays(2);
@@ -70,6 +78,7 @@ class ImageCaptureService
                 'architecture' => $boot->architecture,
             ],
             'restart_delay_seconds' => 60,
+            'keep_sealed_agent' => $sealProfile !== null,
         ];
         $job = \App\Models\DmsJob::query()->create([
             'id' => (string) Str::uuid(), 'job_type' => ImageDeploymentService::JOB_CAPTURE, 'status' => 'queued', 'priority' => 75,
@@ -149,6 +158,10 @@ class ImageCaptureService
             $this->deployments->fail($deployment, 'The capture could not become a version: '.$e->getMessage());
 
             return;
+        }
+        if (! empty($deployment->options['seal_profile_id']) && $version->contains_agent === null) {
+            // The server could not look inside (no wimlib): DMS sealed the agent itself before sysprep.
+            $version->forceFill(['contains_agent' => true, 'agent_sealed' => true])->save();
         }
         $deployment->forceFill(['status' => ImageDeployment::DONE, 'captured_version_id' => $version->id, 'finished_at' => now()])->save();
         $this->audit->log('imaging.capture.done', 'image_deployment', $deployment->id, null, ['version' => $version->version], null, $deployment->device_id);

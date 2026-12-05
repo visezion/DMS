@@ -1,11 +1,24 @@
 param(
   [string]$ServiceName = "DMSAgent",
   [string]$InstallDir = "C:\Program Files\DMS Agent",
-  [string]$SourceDir = ""
+  [string]$SourceDir = "",
+  # Golden image reference PC: install the agent sealed (no identity; it enrols only on PCs made from the image after sysprep).
+  [switch]$Sealed,
+  [string]$SealTokenFile = "",
+  [string]$ApiBaseUrl = ""
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+if ($Sealed) {
+  if ([string]::IsNullOrWhiteSpace($SealTokenFile) -or -not (Test-Path -LiteralPath $SealTokenFile -PathType Leaf)) {
+    throw "-Sealed needs -SealTokenFile with the image enrolment token (Windows images > Sealed agent in DMS)."
+  }
+  if (Test-Path -LiteralPath (Join-Path $env:ProgramData "DMS\device-id.txt")) {
+    throw "This PC has an enrolled DMS agent. Seal it from the DMS dashboard (Windows images > Sealed agent > Seal a reference PC) instead; nothing was changed."
+  }
+}
 
 function Assert-AgentPackageLayout {
   param(
@@ -235,6 +248,15 @@ Invoke-ScOrThrow -Arguments @("config", $ServiceName, "obj=", "LocalSystem") -Er
 Invoke-ScOrThrow -Arguments @("config", $ServiceName, "start=", "delayed-auto") -ErrorMessage "Failed to configure delayed auto-start for $ServiceName"
 Invoke-ScOrThrow -Arguments @("failure", $ServiceName, "reset=", "86400", "actions=", "restart/60000/restart/120000/restart/300000") -ErrorMessage "Failed to set service recovery actions for $ServiceName"
 Invoke-ScOrThrow -Arguments @("failureflag", $ServiceName, "1") -ErrorMessage "Failed to set service failure flag for $ServiceName"
+
+if ($Sealed) {
+  # Before the first start, so the service never enrols on this reference PC.
+  $sealArgs = @("seal", "--token-file", $SealTokenFile)
+  if (-not [string]::IsNullOrWhiteSpace($ApiBaseUrl)) { $sealArgs += @("--api-base-url", $ApiBaseUrl) }
+  $sealOutput = & $ExePath @sealArgs | Out-String
+  if ($LASTEXITCODE -ne 0) { throw "Sealing the agent failed: $sealOutput" }
+  Write-Host $sealOutput
+}
 
 Invoke-ScOrThrow -Arguments @("start", $ServiceName) -ErrorMessage "Failed to start service $ServiceName"
 Wait-ForServiceRunning -Name $ServiceName -TimeoutSeconds 20

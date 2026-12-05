@@ -8,7 +8,7 @@
         <x-ui.alert tone="info">
             <div>
                 An image is a Windows installation captured once and put on many computers. Each image has numbered versions; only an
-                <strong>approved</strong> version that is <strong>generalized</strong> (sysprep) and has no DMS agent inside can be deployed.
+                <strong>approved</strong> version that is <strong>generalized</strong> (sysprep) and has no enrolled DMS agent inside can be deployed (a <a class="underline" href="{{ route('admin.imaging.sealed') }}">sealed agent</a> is fine).
                 Computers need an active <a class="underline" href="{{ route('admin.imaging.boot') }}">boot environment</a> to re-image themselves.
             </div>
         </x-ui.alert>

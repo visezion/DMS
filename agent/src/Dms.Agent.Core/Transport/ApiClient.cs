@@ -65,6 +65,9 @@ internal sealed class ApiClientOptions
 
     /// <summary>Ordered endpoints (primary server, then relays). Production builds it from the fallback list in the configuration; tests inject one together with a fake <see cref="Http"/>.</summary>
     public FailoverEndpoints? Failover { get; init; }
+
+    /// <summary>The image seal (golden images with a sealed agent). Defaults to this machine's seal.</summary>
+    public AgentSeal? Seal { get; init; }
 }
 
 public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi
@@ -84,6 +87,7 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
     private string _keysetTrustStatus = "unknown";
     private readonly DeviceCertificateManager? _deviceCertificates;
     private readonly FailoverEndpoints? _failover;
+    private readonly AgentSeal _seal;
 
     /// <summary>The HTTP client; throws when the transport policy refuses the configured server address (plain HTTP without the lab override, or no address).</summary>
     private HttpClient _httpClient => _http ?? throw new InvalidOperationException(_transportRefusal ?? "The HTTP client is not available.");
@@ -160,6 +164,7 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             : null);
 
         _failover = options.Failover ?? (options.Http is null ? BuildFailoverEndpoints() : null);
+        _seal = options.Seal ?? AgentSeal.ForMachine(_bootstrapConfiguration);
         if (options.Http is not null)
         {
             _http = options.Http;
@@ -538,6 +543,21 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
 
     private async Task<string> EnsureEnrolledAsync(CancellationToken cancellationToken)
     {
+        // A sealed agent (golden image) stays silent on the reference PC and until Windows setup finished on a new PC; there it enrols with its
+        // own new keys. Identity files that should not be in an image copy are removed first, so no two PCs can share them.
+        SealStatus seal = _seal.Status();
+        if (seal.Sealed && !seal.GateOpen)
+        {
+            throw new AgentSealedException(seal.Detail);
+        }
+
+        if (seal.Sealed)
+        {
+            _seal.RemoveLeftoverIdentity();
+            ClearPersistedDeviceId();
+            _requestSigningPublicKeyBase64 = null;
+        }
+
         string current = ResolveDeviceId();
         if (current != EmptyDeviceId)
         {
@@ -602,6 +622,11 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
 
         PersistDeviceId(enrolled.DeviceId);
         ConsumeEnrollmentToken();
+        if (seal.Sealed)
+        {
+            _seal.CompleteAfterEnrollment();
+        }
+
         _bootstrapConfiguration.PersistCheckinInterval(enrolled.Bootstrap?.CheckinIntervalSeconds);
         PersistBehaviorIngestToken(enrolled.Bootstrap?.BehaviorIngestToken);
         return enrolled.DeviceId;
@@ -1024,6 +1049,20 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
 
         using JsonDocument doc = JsonDocument.Parse(body);
         return doc.RootElement.GetProperty("blob").GetString() ?? string.Empty;
+    }
+
+    public async Task<string> GetAgentSealTokenAsync(CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/imaging/seal", deviceId, new { device_id = deviceId }, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"seal refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
+        }
+
+        using JsonDocument doc = JsonDocument.Parse(body);
+        return doc.RootElement.GetProperty("token").GetString() ?? string.Empty;
     }
 
     private async Task<HttpResponseMessage> SendDeviceJsonAsync(

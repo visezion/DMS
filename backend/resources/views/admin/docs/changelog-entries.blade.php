@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-imaging-sealed-agent">
+            <p class="font-medium text-slate-900">Windows images: sealed DMS agent inside golden images.</p>
+            <p>- New Sealed agent page under Windows images. A profile gives an image token for a group (how many PCs, how long). Install the agent sealed on a reference PC (installer with -Sealed), seal an enrolled reference PC from the page, or keep a sealed agent when DMS captures a PC. The sealed agent stays silent until sysprep; each PC made from the image then enrols on its own with its own keys, whatever tool deploys it. A known PC gets its old record back.</p>
+            <p>- Images with a sealed agent can be approved; images with an enrolled agent are still refused. Needs agent 1.8.1; re-imaging with a sealed image needs protection engine 0.7.1, whose WinPE step removes the seal so DMS enrols the PC with its own token.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-imaging-deploy">
             <p class="font-medium text-slate-900">Windows images (Imaging), part 2: re-imaging, capture, USB kits, group images, readiness.</p>
             <p>- Re-image enrolled PCs from an approved version (Deploy on the image page): per-PC checks, a reason and the word REIMAGE, now or at a set time. The PC downloads the image, restarts into WinPE from its own disk, and comes back with the same name, DMS record and groups, joined to the domain again (offline domain join; the computer account is reused). New versions go to pilot PCs first. Deployments shows progress, cancel until the restart, and stalled PCs. Needs agent 1.8.0 and protection engine 0.7.0.</p>
