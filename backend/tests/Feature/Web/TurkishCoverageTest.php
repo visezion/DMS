@@ -28,7 +28,7 @@ class TurkishCoverageTest extends TestCase
     private const SKIP = ['admin.settings.certificates.root', 'admin.directory.users.export', 'admin.imaging.kits.tool', 'admin.imaging.files.download'];
 
     /** Fixture data shown on pages (names typed by admins): written the same in every language. */
-    private const DATA_WORDS = ['Lab', 'LAB', 'Turkce', 'Super', 'Admin', 'admin', 'example', 'dms', 'local', 'Test', 'test'];
+    private const DATA_WORDS = ['Lab', 'LAB', 'Super', 'Admin', 'admin', 'example', 'dms', 'local', 'Test', 'test'];
 
     /** @return array<string,string> route name => URL */
     private function pages(): array
@@ -75,6 +75,19 @@ class TurkishCoverageTest extends TestCase
             }
         }
         $this->assertGreaterThan(100, $checked);
+
+        // Error pages (an unknown address goes through the web middleware, so it is translated too).
+        foreach (['403', '404', '409', '419', '429', '500', '503'] as $code) {
+            foreach ($localizer->untranslated(view('errors.'.$code)->render(), 'tr', self::DATA_WORDS) as $phrase) {
+                $missing[$phrase][] = 'errors.'.$code;
+            }
+        }
+        // An unknown address has no route and no session: the language cookie the dashboard sets decides.
+        $this->withSession(['locale' => 'tr'])->get(route('admin.imaging.index'))->assertCookie(\App\Http\Middleware\SetPreferredLocale::COOKIE, 'tr', false);
+        $notFound = $this->withUnencryptedCookie(\App\Http\Middleware\SetPreferredLocale::COOKIE, 'tr')->get('/this-page-does-not-exist');
+        $notFound->assertNotFound();
+        $this->assertStringContainsString('Sayfa bulunamadı', (string) $notFound->getContent());
+        $this->assertStringNotContainsString('Page not found', (string) $notFound->getContent(), 'the 404 page of an unknown address must be translated');
 
         if (($report = getenv('DMS_I18N_REPORT')) !== false && $report !== '') {
             uksort($missing, fn ($a, $b) => count($missing[$b]) <=> count($missing[$a]) ?: strcmp($a, $b));

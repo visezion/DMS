@@ -8,13 +8,13 @@ class LocaleManager
     {
         $configured = config('dms.supported_locales', [
             'en' => 'English',
-            'tr' => 'Turkce',
+            'tr' => 'Türkçe',
         ]);
 
         if (! is_array($configured) || $configured === []) {
             return [
                 'en' => 'English',
-                'tr' => 'Turkce',
+                'tr' => 'Türkçe',
             ];
         }
 

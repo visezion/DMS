@@ -54,7 +54,8 @@ class UiTextLocalizer
 
         $protected = [];
         $html = preg_replace_callback('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', function (array $m) use (&$protected): string {
-            $token = '__DMS_LOCALIZER_BLOCK_'.count($protected).'__';
+            // A tag-like token: the text on each side of a code element is translated as its own text, like around any other tag.
+            $token = '<dms-keep-'.count($protected).'>';
             $protected[$token] = $m[0];
 
             return $token;
@@ -99,7 +100,8 @@ class UiTextLocalizer
     public function untranslated(string $html, string $locale, array $ignoreWords = []): array
     {
         $dict = $this->dictionary($locale) ?? ['exact' => [], 'numbered' => [], 'index' => [], 'stamp' => ''];
-        $html = (string) preg_replace('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', ' ', $html);
+        // Code splits the text exactly as in translateHtml(): each side is its own text.
+        $html = (string) preg_replace('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', '<dms-keep>', $html);
         $texts = [];
         foreach (preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $segment) {
             if (str_starts_with($segment, '<')) {
@@ -125,8 +127,11 @@ class UiTextLocalizer
             $left = $this->translateCore($plain, $dict)['untranslated'];
             // E-mail addresses, IDs and host names are data, not words.
             $left = (string) preg_replace('/\S+@\S+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i', ' ', $left);
-            preg_match_all('/[A-Za-z][A-Za-z\'-]*[A-Za-z]|[A-Za-z]/', $left, $w);
+            preg_match_all('/\p{L}[\p{L}\'-]*\p{L}|\p{L}/u', $left, $w);
             foreach ($w[0] as $word) {
+                if (preg_match('/[^\x00-\x7F]/', $word)) {
+                    continue; // a word with Turkish letters is Turkish already
+                }
                 // Acronyms (DMS, PC, WIM) and single letters stay as they are in every language.
                 if (strlen($word) > 1 && strtoupper($word) !== $word && ! isset($ignore[strtolower($word)])) {
                     $missing[$plain] = true;

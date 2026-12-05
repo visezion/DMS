@@ -23,6 +23,8 @@ return Application::configure(basePath: dirname(__DIR__))
             ApplyLocalizedUiStrings::class,
             ResolveTenantContext::class,
         ]);
+        // The chosen language, readable without the session: error pages of unknown addresses (no route, no session) use it.
+        $middleware->encryptCookies(except: [SetPreferredLocale::COOKIE]);
         $middleware->api(append: [
             ResolveTenantContext::class,
             \App\Http\Middleware\RestrictRelayedRequests::class,
@@ -35,6 +37,16 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // An address no route matches never reaches the web middleware: its error page is translated here, from the language cookie.
+        $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $e, \Illuminate\Http\Request $request) {
+            $locale = (string) $request->cookies->get(SetPreferredLocale::COOKIE, '');
+            if ($request->route() === null && $locale !== '' && $locale !== 'en' && \App\Support\LocaleManager::isSupported($locale)
+                && str_contains((string) $response->headers->get('Content-Type', 'text/html'), 'html') && is_string($response->getContent())) {
+                $response->setContent(app(\App\Support\UiTextLocalizer::class)->translateHtml($response->getContent(), $locale));
+            }
+
+            return $response;
+        });
         // Multi-tenancy fails closed: an unresolved context or a cross-tenant write is a refusal, never data.
         $exceptions->render(function (\App\Exceptions\Tenancy\MissingTenantContextException $e, \Illuminate\Http\Request $request) {
             $message = 'Select an organisation first: no tenant context is active for this request.';

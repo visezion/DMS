@@ -68,7 +68,7 @@ return [
 
     'supported_locales' => [
         'en' => 'English',
-        'tr' => 'Turkce',
+        'tr' => 'Türkçe',
     ],
 
     // Workstation Protection signals of the risk engine (App\Domain\Risk\RiskScoringService). Durations are minutes.
