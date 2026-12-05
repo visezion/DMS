@@ -126,8 +126,8 @@ public sealed class Worker(
                         if (_seal.PendingExists)
                         {
                             // agent_seal: its result was sent with the identity it removes now.
-                            SealOutcome sealed = _seal.ApplyPending();
-                            logger.Log(sealed.Ok ? LogLevel.Information : LogLevel.Error, "Seal for a golden image: {Detail}", sealed.Detail);
+                            SealOutcome sealOutcome = _seal.ApplyPending();
+                            logger.Log(sealOutcome.Ok ? LogLevel.Information : LogLevel.Error, "Seal for a golden image: {Detail}", sealOutcome.Detail);
                             break;
                         }
 
