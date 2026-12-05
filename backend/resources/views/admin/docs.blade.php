@@ -230,6 +230,11 @@
                 'example' => 'Grant helpdesk read-only access and audit who changed a policy.',
             ],
             [
+                'title' => 'Golden Windows Images (Pilot)',
+                'meaning' => 'Keep versioned Windows images, re-image enrolled PCs without network boot (they keep their record and rejoin the domain), capture a reference PC, image new PCs from a USB kit, and put a sealed agent inside images so every PC enrols on its own.',
+                'example' => 'Capture the Lab 2 reference PC, pilot the new version on two PCs, then let Group images replace the rest of Lab 2 on Saturday night.',
+            ],
+            [
                 'title' => 'Endpoint Intelligence (Optional)',
                 'meaning' => 'Collect health and behavior telemetry and surface incidents, risk, and remediation queues.',
                 'example' => 'Review a new incident and approve remediation.',
@@ -676,7 +681,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <p class="dk-eyebrow">Guide</p>
                 <h2>Windows images (Imaging)</h2>
                 <p class="dk-lead">Keep standard Windows images with numbered versions, for example one per lab. Open <strong>Windows images</strong> under Software and updates.</p>
-                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Pilot</strong>Re-imaging, capture, USB kits and group images are built. Until <strong>Readiness</strong> shows every check passed on a test machine and a physical pilot PC, treat Imaging as a pilot and keep a way back (a snapshot or nothing needed on drive C:).</div></x-ui.alert>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Pilot</strong>Re-imaging, capture, USB kits, group images and the sealed agent are built. Until <strong>Readiness</strong> shows every check passed on a test machine and a physical pilot PC, treat Imaging as a pilot and keep a way back (a snapshot or nothing needed on drive C:).</div></x-ui.alert>
 
                 <h3 id="imaging-add">Add your first image</h3>
                 <ol class="dk-steps">
@@ -708,7 +713,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <p>If a PC does not come back within 6 hours it is marked <strong>stalled</strong>: go to the PC; the logs are in <code>\DMSRecovery\logs</code>.</p>
 
                 <h3 id="imaging-capture">Capture a reference PC</h3>
-                <p>Set up one PC the way the lab needs it (a virtual machine is best; not a PC with Native Protection; turn App Control lockdown off for it). On the image page choose it under <strong>Capture</strong> and type <code>CAPTURE</code>. DMS removes its agent, runs sysprep, captures drive C: in WinPE, brings the PC back and uploads the image. It appears as a new draft version: test it as a pilot before approving it for everyone.</p>
+                <p>Set up one PC the way the lab needs it (a virtual machine is best; not a PC with Native Protection; turn App Control lockdown off for it). On the image page choose it under <strong>Capture</strong> and type <code>CAPTURE</code>. DMS removes its agent (or, if you choose <strong>Keep a sealed agent</strong>, seals it, see below), runs sysprep, captures drive C: in WinPE, brings the PC back and uploads the image. It appears as a new draft version: test it as a pilot before approving it for everyone.</p>
 
                 <h3 id="imaging-group">Group images</h3>
                 <p>On <strong>Group images</strong> give a group its image: the latest approved version, or one fixed version. The page shows which PCs already run it. With <strong>replace automatically</strong> DMS re-images the PCs that do not, a few at a time, at the day and time you choose.</p>
@@ -736,7 +741,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
 
                 <h3 id="imaging-permissions">Permissions</h3>
                 <ul class="dk-list">
-                    <li><code>imaging.view</code>: see images, boot environments and driver packs.</li>
+                    <li><code>imaging.view</code>: see images, boot environments, driver packs, deployments, group images, USB kits, sealed-agent profiles and readiness (not the tokens).</li>
                     <li><code>imaging.manage</code>: upload, register, approve, retire and delete; download library files.</li>
                     <li><code>imaging.deploy</code>: re-image PCs, cancel, group images, USB kits and sealed-agent profiles (create, show the token, revoke, seal a reference PC).</li>
                     <li><code>imaging.capture</code>: capture a reference PC.</li>
@@ -1013,6 +1018,10 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <li>A job shows <strong>cancelled</strong> or <strong>expired</strong> although nobody cancelled it: housekeeping closes jobs that can never finish every 15 minutes. Cancelled means the device was deleted or the job was cancelled; expired means the device did not pick it up before the job expired, or picked it up and sent no answer within 24 hours (setting <code>jobs.stale_running_hours</code>). The reason is in the run's last error. Re-run it if it is still needed.</li>
                     <li>If the Group Policy menu is missing, no Samba AD connection is enabled. If its pages show "changes are unavailable", open Group Policy, Domain connection: the banner says what is missing (Administrator login, trusted host key, or the Samba tools).</li>
                     <li>If a PC's Group Policy report fails, the PC is not domain-joined or its agent is older than 1.7.9.</li>
+                    <li>If a PC is skipped when you re-image it, the review page says why: usually an agent older than 1.8.0, a protection engine older than 0.7.0 (0.7.1 for an image with a sealed agent), no active boot environment, or a computer name Windows does not accept.</li>
+                    <li>If a re-image shows <strong>stalled</strong>, the PC did not come back within 6 hours. Go to the PC: the WinPE logs are in <code>\DMSRecovery\logs</code>, the first-start log in <code>C:\DMSRecovery\logs\bootstrap.log</code>. See the Imaging part of the Operations Runbook below.</li>
+                    <li>If a PC made from an image with a sealed agent does not appear, run <code>&amp; 'C:\Program Files\DMS Agent\Dms.Agent.Service.exe' seal-status</code> on it: it says whether it still waits (Windows setup not finished, or the image was not made with sysprep). A refused token (expired, used up, revoked) is in <code>C:\ProgramData\DMS\Diagnostics\last-enrollment-error.txt</code>.</li>
+                    <li>If an image upload stops, choose the same file again and press Upload: it continues where the server stopped. A file stuck in "being checked" is finished by <code>php artisan dms:imaging:process</code>.</li>
                     <li>If Windows sign-in or its health page shows a directory server as not answering while the server itself is fine, check the Authentication Service log. Calls stuck inside the LDAP library are refused after 8 and the service restarts itself after 5 minutes; a manual restart is never required.</li>
                 </ul>
             </section>
