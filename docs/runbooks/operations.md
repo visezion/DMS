@@ -247,6 +247,27 @@ Meaning: the device is protected in the current session, and one of the engine's
 ### Recovering a deleted GPO
 - Every delete is preceded by `samba-tool gpo backup`; the path is in History (on the samba-tool host, for ssh in the SSH user's `~/dms-gpo-backups/`). Restore on that host with `samba-tool gpo restore`.
 
+## Imaging (golden images)
+Status: library only (pilot). Re-imaging computers is not available yet.
+
+### Set-up checks
+- Disk space: each image version is one WIM of 4 to 15 GB in `storage/app/imaging/`, plus the same again while an upload is in progress. Keep at least twice the largest image free.
+- The scheduler runs `dms:imaging:process` every minute; without it (or a queue worker) uploads stay "being checked".
+- Docker: nginx mounts `storage/app/imaging` read-only and `.env` has `DMS_IMAGING_X_ACCEL_PREFIX=/protected-imaging/`, so image downloads never hold a PHP worker. Bare-metal nginx: the `/protected-imaging/` location in `deploy/nginx/dms.conf` plus the same `.env` line. `wimlib-imagex --version` works in the app container (it lets DMS read the generalized state of images).
+- PHP request bodies of at least 65 MB (`post_max_size`), or uploads use smaller chunks automatically.
+
+### Incident: an upload stopped
+- The uploader retries by itself (8 times with back-off), then shows Continue. After closing the browser, open the image page, choose the same file and press Upload: it continues where the server stopped.
+- Uploads without progress for 48 hours are deleted (`imaging.abandon_after_hours`).
+- For very large files or slow links, copy the file to `storage/app/imaging/incoming/` on the server and use "Register a file already on the server".
+
+### Incident: a file failed its checks
+- The reason is shown in the list of files not used yet. Common ones: not a WIM (an ESD must be exported with `dism /Export-Image /SourceImageFile:install.esd /SourceIndex:N /DestinationImageFile:install.wim /Compress:max`), a split WIM (.swm), a boot.wim that is not WinPE, a driver zip without .inf files.
+- A file stuck in "being checked" for more than 10 minutes: run `php artisan dms:imaging:process` and read its output.
+
+### Incident: a version cannot be approved
+- "Not known to be generalized": the server has no wimlib, or the image has no `State.ini`. Confirm what it is on the version (Microsoft installation media are generalized; a copy of a running PC is not). Never approve a copy of a running PC for other computers: they would share its domain identity.
+
 ## Windows sign-in: Authentication Service not answering
 - `GET https://<dms>:9443/v1/health` shows each OpenLDAP host and DC with `ok` and `ms`. The service log has one line when a host stops answering and one when it is back.
 - If a host shows `ok: false` while it answers other clients quickly, the LDAP library in the service is stuck. The service refuses new directory calls once 8 are stuck and exits with code 75 after one stays stuck for 5 minutes; systemd (`Restart=always`), Supervisor (`autorestart=unexpected`) and the Windows service (recovery actions plus `sc failureflag 1`, set by `install-windows-service.ps1`) restart it. A Windows service installed before this change needs `sc.exe failureflag DmsAuthService 1` once.

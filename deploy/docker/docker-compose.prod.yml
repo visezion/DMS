@@ -88,6 +88,8 @@ services:
       - "${APP_PORT:-80}:80"
     volumes:
       - ${APP_SHARED_DIR}/storage/app/public:/var/www/html/storage/app/public:ro
+      # Imaging downloads are sent by nginx (internal location /protected-imaging/) after the app authorized them.
+      - ${APP_SHARED_DIR}/storage/app/imaging:/var/www/html/storage/app/imaging:ro
     depends_on:
       app:
         condition: service_started

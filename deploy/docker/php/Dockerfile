@@ -18,6 +18,11 @@ RUN apk add --no-cache 'cmd:samba-tool' \
     && samba-tool --version \
     && samba-tool gpo --help > /dev/null
 
+# Imaging: wimlib-imagex looks inside uploaded Windows images (generalized state, DMS agent present, boot signer).
+RUN apk add --no-cache wimlib \
+    && wimlib-imagex --version > /dev/null
+COPY deploy/docker/php/conf.d/dms.ini /usr/local/etc/php/conf.d/zz-dms.ini
+
 RUN apk add --no-cache \
     bash \
     ca-certificates \

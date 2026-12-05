@@ -53,6 +53,10 @@ Use this section as a quick map of what the platform does and why it exists.
 - **Group Policy for Samba AD (optional)**
   - Meaning: Manage the domain's native Group Policy (GPOs, settings, links, OUs) from DMS and see which PCs applied each GPO. Shown only while a Samba AD connection is enabled; nothing is set up on the domain controller by hand.
   - Example: Create "Students - restrictions" with "Prevent access to the command prompt", link it to the students' OU and confirm on a PC's report that it applied.
+- **Golden images (Imaging)**
+  - Status: **being built, pilot only.** Available now: the image library (versions, approval rules), WinPE boot environments and driver packs. Re-imaging computers, capturing a reference PC and the USB kit follow in the next phases; until they have passed on test machines and a physical pilot PC, nothing here is production-ready.
+  - Meaning: Keep standard Windows images (WIM) with numbered versions and deploy them to lab PCs, which re-image themselves from their own disk, keep their name, DMS record and groups, and rejoin the domain.
+  - Example: Upload install.wim, add "Windows 11 Education" as version 1 of "Lab 2", confirm it is generalized and approve it.
 
 ## 1. Web/Admin Functions
 Source: `backend/routes/web.php`
@@ -281,6 +285,17 @@ The module exists only while an enabled `samba_ad` integration exists (middlewar
 - Channel (Samba AD integration, "Where samba-tool runs"): `local` runs `samba-tool` on the DMS host (Docker image includes it; needs TCP 389 and 445 to the DC); `ssh` runs it on a Linux host with the Samba tools as a normal user (SFTP upload into a private temp folder, clean environment, removed afterwards; host key pinned as SHA-256). Rename, status and link order are written over LDAP with compare-and-swap, because samba-tool 4.19 cannot do them.
 - Hooks into existing pages: a Group Policy card on Device Detail (applied and denied counts, last refresh, Refresh and Collect report) and DMS-policy/GPO conflicts on Policy Detail.
 
+### 1.14 Imaging (golden Windows images)
+Source: `backend/routes/imaging.php` (`admin.imaging.*`), `backend/app/Http/Controllers/Web/Imaging/*`, `backend/app/Services/Imaging/*`, `backend/config/imaging.php`.
+Permissions: `imaging.view` (pages), `imaging.manage` (library changes, uploads, downloads), `imaging.deploy` and `imaging.capture` (reserved for re-imaging and capture). Every change is audited as `imaging.*`.
+- `GET /admin/imaging` -> images with latest and approved version; `POST .../images` create; `POST .../images/{id}` rename; `POST .../images/{id}/delete` (only without versions).
+- `GET /admin/imaging/images/{id}` -> versions; `POST .../images/{id}/versions` adds a version from a checked WIM (`source` = `<file id>:<image index>`; the edition must match the image's architecture); `POST .../versions/{id}` notes, pilot computers required (0 to 50), boot signer when unknown; `.../versions/{id}/attest` the admin confirms generalized / agent inside when the server could not read it (never overrides what it read); `.../versions/{id}/approve` (refused unless generalized and without the DMS agent); `.../retire`; `.../delete` (draft or retired only; deletes the file when nothing else uses it).
+- `GET /admin/imaging/boot` -> WinPE boot environments built by the customer with the ADK (`dmsfreeze recovery build-winpe`): `POST .../boot` from a checked boot.wim (installation type WindowsPE) and boot.sdi (`$SDI` header), with ADK version, boot signer and the storage/network drivers added; `.../boot/{id}/activate` (one active per architecture, the previous one is retired), `.../retire`, `.../delete` (not the active one).
+- `GET /admin/imaging/drivers` -> driver packs (zip of INF folders; refused without an .inf or with unsafe paths) matched by manufacturer + model + optional SKU, with the models the agents report; `POST .../drivers`, `.../drivers/{id}/toggle`, `.../drivers/{id}/delete`.
+- Uploads (JSON, resumable): `POST /admin/imaging/uploads` {kind: image|boot_wim|boot_sdi|driver_pack, file_name, size_bytes, fingerprint} starts or resumes (same person, name, size and fingerprint of the first MiB) and returns `chunk_bytes` (64 MiB, kept 1 MiB under PHP `post_max_size`); `PUT /admin/imaging/uploads/{id}` raw chunk with `Content-Range: bytes <start>-<end>/<total>` (strictly in order; a wrong offset answers 409 with `offset`); `GET .../uploads/{id}` state; `DELETE .../uploads/{id}` cancels. `POST /admin/imaging/files/register` moves a file copied to `storage/app/imaging/incoming/` into the library.
+- After the last chunk the file is `hashing`: the server computes the SHA-256 of the file and of every 64 MiB chunk, reads the WIM header and XML (editions, build, architecture, size once applied; split WIMs refused) and, with `wimlib-imagex` (Docker image), the generalized state (`State.ini`), whether the DMS agent is inside and the boot signer (2011 or 2023 CA). Then `ready` or `failed` with the reason.
+- `GET /admin/imaging/files/{id}/download` (`imaging.manage`) with HTTP Range; behind nginx with `DMS_IMAGING_X_ACCEL_PREFIX=/protected-imaging/` PHP only authorizes and nginx sends the file.
+
 ## 2. API Functions (`/api/v1`)
 Source: `backend/routes/api.php`
 
@@ -375,6 +390,8 @@ Source: `backend/routes/console.php`
   - Deletes protection events and finished maintenance runs older than the retention (`--days`, default the setting `protection.events.retention_days`, 365). Commands and audit logs are kept. Scheduled daily at 03:15.
 - `php artisan dms:jobs:housekeeping`
   - Closes runs of deleted devices and of cancelled jobs, runs not picked up before their job expired, runs without an answer after `jobs.stale_running_hours` (default 24) and jobs left without runs (see 1.8). Prints what it closed. Scheduled every 15 minutes, without overlapping.
+- `php artisan dms:imaging:process [--limit=3]`
+  - Imaging (1.14): hashes and inspects complete uploads that no queue worker took (the `sync` queue, a stopped worker) and deletes uploads without progress for `imaging.abandon_after_hours` (48). Scheduled every minute, without overlapping.
 - `php artisan dms:gpo:tick`
   - Group Policy (1.13). While the module is off it cancels waiting `gpo_refresh` and `gpo_report` jobs and their runs. Otherwise it asks online, domain-joined PCs with agent 1.7.9 or later for a fresh report when theirs is older than `gpo.report_interval_hours` (default 24; 0 turns it off), at most 50 per run. Scheduled hourly.
 

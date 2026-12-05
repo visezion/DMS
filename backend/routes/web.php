@@ -339,6 +339,8 @@ require __DIR__.'/directory.php';
 // Windows sign-in: settings, built-in service, authentication activity (docs/strategy/IDENTITY_LOGON_CONTRACT.md).
 require __DIR__.'/identity-logon.php';
 require __DIR__.'/group-policy.php';
+// Imaging: golden Windows images, boot environments and driver packs.
+require __DIR__.'/imaging.php';
 
 // Lockdown: application control and device control (docs/strategy/APP_CONTROL_LOCKDOWN.md).
 require __DIR__.'/lockdown.php';

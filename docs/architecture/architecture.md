@@ -30,6 +30,12 @@ Optional module, present only while an enabled `samba_ad` integration exists (`G
 - PCs: jobs `gpo_refresh` (`gpupdate`) and `gpo_report` (`gpresult /x`) through the normal job path; `GpoResultIngestor` stores `gpo_device_reports` and `gpo_device_report_gpos`. `dms:gpo:tick` (hourly) refreshes stale reports.
 - Conflicts: `GpoConflictDetector` compares registry values of active DMS policy versions with `gpo_settings` (`RegistrySignature` normalises hive and path).
 
+## Imaging (golden images)
+Status: library and transfers built; re-imaging, capture and the USB kit follow (plan: in-place WinPE re-image from the PC's own disk, offline domain join with `net offlinejoin`, rebind enrollment that keeps the device record).
+- Files (`imaging_files`): received by `ChunkedUploadService` in ordered chunks (`PUT` + `Content-Range`, at most 64 MiB, appended under a file lock; a wrong offset answers 409 with the offset) or registered from `storage/app/imaging/incoming`. `ImagingFileProcessor` (queued `ProcessImagingFile`, or the every-minute `dms:imaging:process`) computes the SHA-256 of the file and of every chunk, and reads the contents: `WimReader` parses the WIM header and its uncompressed UTF-16 XML (editions, build, architecture, applied size) in pure PHP; `WimInspector` uses `wimlib-imagex` when present for `State.ini` (generalized), the DMS agent folders and the boot manager's signing CA.
+- Library: `golden_images` -> `golden_image_versions` (file + WIM index; draft / approved / retired; approval requires generalized = yes and no agent inside; pilot counter), `boot_environments` (customer-built WinPE boot.wim + boot.sdi; one active per architecture), `driver_packs` (manufacturer + model + SKU). `ImageLibraryService` owns every change and writes the audit log.
+- Downloads: `ImagingFileResponder` answers with HTTP Range (Symfony `BinaryFileResponse`) or, with `imaging.x_accel_prefix`, an `X-Accel-Redirect` to nginx's internal `/protected-imaging/` location so multi-gigabyte transfers never hold PHP.
+
 ## Windows sign-in (Authentication Service)
 `identity/auth-service` (.NET 8, port 9443) verifies sign-ins against OpenLDAP and aligns Samba AD; it is configured by the backend over loopback. LDAP calls run on dedicated threads with a connect+operation deadline; a connection is never disposed under a running call; calls the library never returns from are counted (`StuckCallTracker`), new calls fail fast at 8, and `DirectoryWatchdog` exits with code 75 after 5 minutes so the supervisor restarts the process.
 

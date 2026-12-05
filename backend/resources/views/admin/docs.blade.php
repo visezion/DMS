@@ -336,6 +336,7 @@
                 ['workstation-protection', 'Protection (DMS Freeze)'],
                 ['guide-windows-signin', 'Windows sign-in and domain join'],
                 ['guide-group-policy', 'Group Policy (Samba AD)'],
+                ['guide-imaging', 'Windows images (Imaging)'],
                 ['guide-network', 'Network'],
                 ['guide-policies', 'Policies'],
                 ['guide-patching', 'Patching'],
@@ -671,6 +672,37 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">DMS policies and GPOs</strong>If a DMS policy and a GPO set the same registry value they overwrite each other. Both pages show a conflict warning; keep each setting in one place. On a frozen PC a refresh lasts only until the next restart unless it runs in a maintenance window.</div></x-ui.alert>
             </section>
 
+            <section id="guide-imaging" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Windows images (Imaging)</h2>
+                <p class="dk-lead">Keep standard Windows images with numbered versions, for example one per lab. Open <strong>Windows images</strong> under Software and updates.</p>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Being built</strong>Available now: the image library, boot environments and driver packs. Re-imaging computers from the dashboard, capturing a reference PC and the USB kit for new PCs come next. Until they have passed on test machines and a physical pilot PC, treat Imaging as a pilot.</div></x-ui.alert>
+
+                <h3 id="imaging-add">Add your first image</h3>
+                <ol class="dk-steps">
+                    <li>Create an image, for example "Lab 2 - Windows 11 Education", with its architecture.</li>
+                    <li>On its page, upload a WIM file. A Windows ISO contains <code>sources\install.wim</code> (an <code>install.esd</code> must first be exported to WIM with DISM). Big files are sent in pieces: if the upload stops, choose the same file again and it continues. For very large files copy the WIM to <code>storage/app/imaging/incoming/</code> on the server and use <strong>Register a file already on the server</strong>.</li>
+                    <li>Wait until the file shows <strong>checked</strong>. DMS computes its SHA-256 and reads the Windows editions inside.</li>
+                    <li><strong>Add a version</strong>: pick the edition (an install.wim holds several). It starts as a draft.</li>
+                    <li>If DMS could not look inside the image, use <strong>Confirm what this image is</strong>: Microsoft installation media are generalized and contain no DMS agent.</li>
+                    <li><strong>Approve</strong> the version. Set how many pilot computers must succeed before every computer may get it.</li>
+                </ol>
+                <x-ui.alert tone="danger" class="dk-callout"><div><strong class="dk-callout-title">Generalized images only</strong>A copy of a running PC that was not prepared with sysprep keeps that PC's identity. Put on other computers it breaks their domain trust. DMS refuses to approve an image it knows is not generalized or that already contains the DMS agent.</div></x-ui.alert>
+
+                <h3 id="imaging-boot">Boot environments</h3>
+                <p>A computer re-images itself by starting WinPE from its own disk. DMS does not ship WinPE: install the free Microsoft ADK and its WinPE add-on on any Windows PC, run <code>dmsfreeze recovery build-winpe</code>, then upload the resulting <code>boot.wim</code> and <code>boot.sdi</code> on <strong>Boot environments</strong> and activate it. PCs that use the Windows UEFI CA 2023 boot files need a WinPE built with ADK 10.1.26100.2454 or later. Add storage drivers (for example Intel VMD/RST) to WinPE if your PCs need them.</p>
+
+                <h3 id="imaging-drivers">Driver packs</h3>
+                <p>Zip the extracted driver folders (with .inf files) of a model and add the zip as a driver pack for its manufacturer and model, spelled exactly as the <strong>Models in your fleet</strong> list shows. DMS adds those drivers after applying an image on that model. Computers Windows already supports need no pack.</p>
+
+                <h3 id="imaging-permissions">Permissions</h3>
+                <ul class="dk-list">
+                    <li><code>imaging.view</code>: see images, boot environments and driver packs.</li>
+                    <li><code>imaging.manage</code>: upload, register, approve, retire and delete; download library files.</li>
+                    <li><code>imaging.deploy</code> and <code>imaging.capture</code>: re-imaging and capture (coming).</li>
+                </ul>
+            </section>
+
             <section id="guide-network" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Guide</p>
                 <h2>Network</h2>
@@ -980,7 +1012,7 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
             {{-- ===================== CHANGELOG (last) ===================== --}}
             <section id="ui-updates" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Changelog</p>
-                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-04</span></h2>
+                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-05</span></h2>
                 <p class="dk-lead">Newest first. Rule: when UI behavior or layout changes, update this section in the same change.</p>
                 <details class="dk-details" data-docs-changelog>
                     <summary>Show all updates</summary>

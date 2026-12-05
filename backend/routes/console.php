@@ -99,6 +99,9 @@ Schedule::command('dms:gpo:tick')->hourly()->withoutOverlapping(10);
 // Jobs: close runs of deleted devices, expired jobs and devices that never answered, so nothing stays queued forever.
 Schedule::command('dms:jobs:housekeeping')->everyFifteenMinutes()->withoutOverlapping(10);
 
+// Imaging: hash and inspect complete uploads no queue worker took, delete abandoned uploads.
+Schedule::command('dms:imaging:process')->everyMinute()->withoutOverlapping(60);
+
 // Agent hardening: tamper-detection counterpart of the service ACL (missed check-ins) and event retention.
 Schedule::command('dms:agent-security:maintain --skip-prune')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('dms:agent-security:maintain --skip-missed')->dailyAt('03:40');

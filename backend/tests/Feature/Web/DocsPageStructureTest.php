@@ -71,6 +71,17 @@ class DocsPageStructureTest extends TestCase
             ->assertSee('id="ui-update-group-policy"', false);
     }
 
+    public function test_docs_page_documents_imaging(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->get(route('admin.docs'))->assertOk()
+            ->assertSee('id="guide-imaging"', false)
+            ->assertSee('data-docs-link="guide-imaging"', false)
+            ->assertSee('dmsfreeze recovery build-winpe')
+            ->assertSee('imaging.manage')
+            ->assertSee('id="ui-update-imaging-library"', false);
+    }
+
     public function test_embedded_runbooks_are_read_from_the_repository_docs_folder(): void
     {
         $this->actingAs($this->makeSuperAdmin());
