@@ -30,6 +30,7 @@ public sealed class EnforceCompatibilityScanTests
         ["Dms.Agent.Core/Runtime/AgentTamperProtection.cs"] = "fallback watchdog script in a development layout only (production uses Dms.Agent.Updater.exe --watchdog)",
         ["Dms.Agent.Core/Transport/WindowsExtendedTelemetryCollector.cs"] = "FullLanguage-dependent telemetry script, run from the shipped scripts folder (hash-verified; ProgramData copy only as dev fallback)",
         ["Dms.Agent.Core/Jobs/Handlers/ProcessRunner.cs"] = "classification of admin-supplied run_command text (no PowerShell started by agent logic)",
+        ["Dms.Agent.Core/Imaging/ImagingRuntime.cs"] = "image capture prep task (generated .ps1 in \\DMSRecovery\\prep, FullLanguage): reference PC only (Native Protection refused); a PC with App Control lockdown must leave lockdown before capture (runbook), since the script uninstalls the agent and then runs sysprep",
         ["Dms.Agent.GuiInstaller/InstallerRunner.cs"] = "install-time only: runs installer\\windows-service-install.ps1 from the release zip before the agent (and any policy path rule) exists",
     };
 

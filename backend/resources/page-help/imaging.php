@@ -76,4 +76,73 @@ return [
         ],
         'related' => [['Images', 'admin.imaging.index'], ['Hardware', 'admin.assets.hardware']],
     ],
+
+    'admin.imaging.deploy' => [
+        'purpose' => 'Re-image computers with an approved image version. Each PC keeps its name, DMS record and groups and rejoins the domain by itself.',
+        'actions' => [
+            'Choose a group and/or single computers, then press "Check these computers": every PC is checked (agent and engine version, computer name, domain join, nothing else in progress).',
+            'Confirm with a reason and the word REIMAGE. Optionally choose a start time (the image is downloaded now, the PC is re-imaged then), count the PCs as pilot computers, and install the protection engine again afterwards.',
+        ],
+        'sees' => ['The PCs that can be re-imaged, the ones skipped with the reason, and the driver pack each PC gets.'],
+        'know' => [
+            'Everything on drive C: is replaced; other drives are not touched. BitLocker must be off.',
+            'A version must pass its pilot computers before it may go to every PC.',
+            'Re-imaging needs agent 1.8.0 and the protection engine 0.7.0 or newer on the PC, and an active boot environment.',
+        ],
+        'related' => [['Deployments', 'admin.imaging.deployments'], ['Images', 'admin.imaging.index']],
+    ],
+
+    'admin.imaging.deployments' => [
+        'purpose' => 'Every re-image and capture with its state, newest first.',
+        'actions' => ['Filter by state.', 'Open a deployment for its timeline, the WinPE report and Cancel.'],
+        'sees' => ['Per deployment: computer, image version or capture, state (downloading, downloaded, arming, restarting into WinPE, back, done, failed, stalled, cancelled), when it was requested and when it starts.'],
+        'know' => [
+            '"Stalled" means the PC did not come back within 6 hours after it restarted into WinPE: someone has to look at it (logs in \\DMSRecovery\\logs on the PC).',
+            'A PC that failed before its disk was cleared keeps its old Windows.',
+        ],
+        'related' => [['Images', 'admin.imaging.index'], ['Group images', 'admin.imaging.assignments']],
+    ],
+
+    'admin.imaging.deployments.show' => [
+        'purpose' => 'One re-image or capture: where it is, and what the WinPE runner did.',
+        'actions' => ['Cancel it while the PC has not restarted into WinPE yet (an armed PC is told to withdraw the request).'],
+        'sees' => ['The timeline (requested, downloaded, armed, back, finished), the name given back, the domain join, the error if any, and every step of the WinPE report.'],
+        'know' => ['After the PC restarted into WinPE it can no longer be cancelled.'],
+        'related' => [['Deployments', 'admin.imaging.deployments']],
+    ],
+
+    'admin.imaging.assignments' => [
+        'purpose' => 'The image each group (lab) should run, which PCs run it, and automatic replacement of the others.',
+        'actions' => [
+            'Give a group its image: the newest version that passed its pilot, or a pinned version.',
+            'Turn on automatic replacement: a weekday (or every day), a start time and how many PCs per window.',
+            'Re-image now opens the deploy page for the target version; Remove changes no computer.',
+        ],
+        'sees' => ['Per group: the target version and every PC with the version it runs, up to date, being re-imaged, different image, or why it cannot be re-imaged.'],
+        'know' => ['Which version a PC runs comes from the marker DMS writes when it re-images it; PCs installed another way show "not imaged by DMS".'],
+        'related' => [['Deployments', 'admin.imaging.deployments'], ['Groups', 'admin.groups']],
+    ],
+
+    'admin.imaging.kits' => [
+        'purpose' => 'USB sticks that put an approved image on new, empty or broken PCs and enrol them into a group.',
+        'actions' => [
+            'Create a kit: image version, group, name pattern, how many PCs and for how long, domain join, unattended wiping.',
+            'Download the configuration (a new enrolment token each time) and the kit tool, then build the stick on a Windows PC with the ADK.',
+            'Revoke a kit to stop its sticks from enrolling PCs.',
+        ],
+        'sees' => ['Each kit with its image, group, name pattern, how many PCs it enrolled and until when it is valid.'],
+        'know' => [
+            'The configuration file contains an enrolment token: keep it like a password, and revoke the kit when a stick is lost.',
+            'Without unattended wiping, someone at the PC types the number of the disk to erase.',
+        ],
+        'related' => [['Images', 'admin.imaging.index'], ['Boot environments', 'admin.imaging.boot']],
+    ],
+
+    'admin.imaging.readiness' => [
+        'purpose' => 'What still keeps Imaging a pilot, measured from this installation\'s own records.',
+        'actions' => ['Read each line: "Not yet" shows what is missing, with the numbers behind it.'],
+        'sees' => ['Ten criteria with Met or Not yet and the evidence: boot environment, approved version, re-images on a virtual and a physical PC, domain rejoin, capture, USB kit, failure rate, nothing stalled, HTTPS.'],
+        'know' => ['DMS never decides by itself that Imaging is ready: a person does, once every criterion holds.'],
+        'related' => [['Deployments', 'admin.imaging.deployments']],
+    ],
 ];

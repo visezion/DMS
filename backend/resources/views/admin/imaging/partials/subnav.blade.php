@@ -1,6 +1,6 @@
 @php
     $imagingTabs = [];
-    foreach ([['Images', 'admin.imaging.index', ['admin.imaging.index', 'admin.imaging.show']], ['Boot environments', 'admin.imaging.boot', ['admin.imaging.boot']], ['Driver packs', 'admin.imaging.drivers', ['admin.imaging.drivers']]] as [$label, $route, $active]) {
+    foreach ([['Images', 'admin.imaging.index', ['admin.imaging.index', 'admin.imaging.show', 'admin.imaging.deploy*']], ['Deployments', 'admin.imaging.deployments', ['admin.imaging.deployments*']], ['Group images', 'admin.imaging.assignments', ['admin.imaging.assignments']], ['USB kits', 'admin.imaging.kits', ['admin.imaging.kits']], ['Boot environments', 'admin.imaging.boot', ['admin.imaging.boot']], ['Driver packs', 'admin.imaging.drivers', ['admin.imaging.drivers']], ['Readiness', 'admin.imaging.readiness', ['admin.imaging.readiness']]] as [$label, $route, $active]) {
         $imagingTabs[] = ['label' => $label, 'url' => route($route), 'active' => request()->routeIs(...$active)];
     }
 @endphp

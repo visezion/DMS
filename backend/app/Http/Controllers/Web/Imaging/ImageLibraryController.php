@@ -53,6 +53,9 @@ class ImageLibraryController extends Controller
             'readyFiles' => $this->unattachedFiles(ImagingFile::KIND_IMAGE)->where('status', ImagingFile::STATUS_READY)->values(),
             'pendingFiles' => $this->unattachedFiles(ImagingFile::KIND_IMAGE),
             'canManage' => (bool) $request->user()?->hasPermission('imaging.manage'),
+            'canDeploy' => (bool) $request->user()?->hasPermission('imaging.deploy'),
+            'canCapture' => (bool) $request->user()?->hasPermission('imaging.capture'),
+            'devices' => $request->user()?->hasPermission('imaging.capture') ? \App\Models\Device::query()->orderBy('hostname')->limit(1000)->get(['id', 'hostname']) : collect(),
             'wimlib' => $inspector->available(),
         ]);
     }

@@ -19,8 +19,10 @@ RUN apk add --no-cache 'cmd:samba-tool' \
     && samba-tool gpo --help > /dev/null
 
 # Imaging: wimlib-imagex looks inside uploaded Windows images (generalized state, DMS agent present, boot signer).
-RUN apk add --no-cache wimlib \
-    && wimlib-imagex --version > /dev/null
+# Samba's net prepares the offline domain join of re-imaged PCs ("net offlinejoin provision") on the local samba-tool channel.
+RUN apk add --no-cache wimlib 'cmd:net' \
+    && wimlib-imagex --version > /dev/null \
+    && command -v net > /dev/null
 COPY deploy/docker/php/conf.d/dms.ini /usr/local/etc/php/conf.d/zz-dms.ini
 
 RUN apk add --no-cache \

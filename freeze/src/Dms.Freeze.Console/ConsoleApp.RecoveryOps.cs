@@ -113,6 +113,17 @@ internal sealed partial class ConsoleApp
                 }, cancellationToken).ConfigureAwait(false), "Image import", "The image is in \\DMSRecovery\\images, verified against the given hash and pinned.", args.Flag("json"));
             }
 
+            case "arm-capture":
+            {
+                ParsedArgs args = ParsedArgs.Parse(tail, Names("json"), Names("id", "name", "unattend", "bootstrap"), "recovery");
+                NoPositionals(args, "recovery arm-capture");
+                PersonalizeRequest? personalize = args.Option("unattend") is { } unattendFile
+                    ? new PersonalizeRequest { UnattendPath = unattendFile, BootstrapDirectory = Required(args, "bootstrap", "recovery arm-capture") }
+                    : null;
+                return Print(await _recoveryFactory().ArmCaptureAsync(Required(args, "id", "recovery arm-capture"), args.Option("name"), personalize, identity, cancellationToken).ConfigureAwait(false),
+                    "Capture request", "ARMED. The next restart boots the recovery WinPE once, which captures this volume. Restart now.", args.Flag("json"));
+            }
+
             case "import-winpe":
             {
                 ParsedArgs args = ParsedArgs.Parse(tail, Names("json"), Names("wim", "wim-sha256", "sdi", "sdi-sha256", "arch", "signer"), "recovery");

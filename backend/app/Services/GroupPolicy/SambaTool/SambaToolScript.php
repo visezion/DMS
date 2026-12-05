@@ -9,7 +9,7 @@ namespace App\Services\GroupPolicy\SambaTool;
  */
 final class SambaToolScript
 {
-    public const OUTPUT_LIMIT = 8192;
+    public const OUTPUT_LIMIT = 16384; // an offline domain join blob is a few KB of base64
 
     public static function check(SambaToolTarget $target): void
     {
@@ -53,6 +53,15 @@ final class SambaToolScript
     /** @return list<string> samba-tool and its arguments; positional values always after "--" */
     public static function argv(SambaToolTarget $target, SambaToolInvocation $invocation, string $dir, string $sep, ?string $tmpDir = null): array
     {
+        if ($invocation->program === 'net') {
+            // "net offlinejoin provision key=value ...": its arguments are key=value words (validated by SambaToolCommands), and it
+            // takes the same authentication file and minimal smb.conf as samba-tool. net lives next to samba-tool.
+            $net = str_contains($target->toolPath, '/') ? dirname($target->toolPath).'/net' : 'net';
+
+            return [$net, ...$invocation->prefix, $invocation->sub, ...$invocation->positionals, ...$invocation->options,
+                '-S', $target->host, '-A', $dir.$sep.'auth', '-s', $dir.$sep.'smb.conf', '-W', $target->netbios, '--use-kerberos=off'];
+        }
+
         $argv = [$target->toolPath, ...$invocation->prefix, $invocation->sub, '-H', 'ldap://'.$target->host, '-A', $dir.$sep.'auth', '-s', $dir.$sep.'smb.conf', '-W', $target->netbios, '--use-kerberos=off'];
         array_push($argv, ...$invocation->options);
         if ($invocation->content !== null) {

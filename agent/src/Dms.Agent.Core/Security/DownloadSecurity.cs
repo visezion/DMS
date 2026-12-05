@@ -460,6 +460,175 @@ public sealed class ArtifactFetcher
         throw new DownloadRefusedException("E_TOO_MANY_REDIRECTS", "The download was redirected too often.");
     }
 
+    /// <summary>
+    /// A multi-gigabyte download (Imaging) that survives interruptions: written to <c>&lt;destination&gt;.part</c>, continued with HTTP Range
+    /// requests after a network error or an agent restart, verified chunk by chunk against the server's per-chunk SHA-256 list (a damaged chunk
+    /// is downloaded again) and finally against the whole-file SHA-256. Only the DMS server origin (or a signed-policy origin) is accepted.
+    /// </summary>
+    public async Task<string> DownloadResumableAsync(string? url, string destinationPath, string? expectedSha256, long sizeBytes, int chunkSize,
+        IReadOnlyList<string> chunkHashes, Action<long>? progress, CancellationToken cancellationToken, int maxConsecutiveErrors = 12)
+    {
+        AgentPolicy policy = _context.Policy.Current;
+        string sha256 = DownloadGuard.RequireSha256(expectedSha256);
+        Uri uri = DownloadGuard.ValidateUrl(url, _context.ServerBase, policy.DownloadOrigins, _context.Bootstrap.AllowInsecureHttp);
+        if (sizeBytes <= 0 || chunkSize <= 0 || chunkHashes.Count != (int)((sizeBytes + chunkSize - 1) / chunkSize))
+        {
+            throw new DownloadRefusedException("E_DOWNLOAD_SPEC", "The download needs its size, chunk size and one hash per chunk.");
+        }
+
+        string part = destinationPath + ".part";
+        Directory.CreateDirectory(Path.GetDirectoryName(destinationPath)!);
+        if (File.Exists(destinationPath) && new FileInfo(destinationPath).Length == sizeBytes && await HashFileAsync(destinationPath, cancellationToken) == sha256)
+        {
+            return sha256; // already complete (a resumed job)
+        }
+
+        long offset = VerifiedPrefix(part, chunkSize, chunkHashes);
+        int errors = 0;
+        while (offset < sizeBytes)
+        {
+            try
+            {
+                using var client = new HttpClient(_handlerFactory(uri, IsServerOrigin(uri)), disposeHandler: true) { Timeout = TimeSpan.FromMinutes(30) };
+                using var request = new HttpRequestMessage(HttpMethod.Get, uri);
+                if (offset > 0)
+                {
+                    request.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(offset, null);
+                }
+
+                using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+                response.EnsureSuccessStatusCode();
+                if (offset > 0 && response.StatusCode != System.Net.HttpStatusCode.PartialContent)
+                {
+                    offset = 0; // the server ignored the range: start again from the beginning
+                }
+
+                await using Stream source = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using var file = new FileStream(part, FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+                file.SetLength(offset);
+                file.Seek(offset, SeekOrigin.Begin);
+                // offset is always on a chunk boundary here, so every chunk is hashed while it is written.
+                using IncrementalHash chunk = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+                long chunkStart = offset;
+                byte[] buffer = new byte[1024 * 1024];
+                int read;
+                while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+                {
+                    int pos = 0;
+                    while (pos < read)
+                    {
+                        long chunkEnd = Math.Min(chunkStart + chunkSize, sizeBytes);
+                        int take = (int)Math.Min(read - pos, chunkEnd - offset);
+                        if (take <= 0)
+                        {
+                            throw new DownloadRefusedException("E_DOWNLOAD_TOO_LONG", "The server sent more than the announced size.");
+                        }
+
+                        await file.WriteAsync(buffer.AsMemory(pos, take), cancellationToken);
+                        chunk.AppendData(buffer, pos, take);
+                        pos += take;
+                        offset += take;
+                        if (offset == chunkEnd)
+                        {
+                            int index = (int)(chunkStart / chunkSize);
+                            string got = Convert.ToHexString(chunk.GetHashAndReset());
+                            if (!string.Equals(got, chunkHashes[index], StringComparison.OrdinalIgnoreCase))
+                            {
+                                file.SetLength(chunkStart);
+                                offset = chunkStart;
+                                throw new IOException($"chunk {index} did not match its SHA-256; downloading it again");
+                            }
+
+                            chunkStart = offset;
+                        }
+                    }
+
+                    progress?.Invoke(offset);
+                }
+
+                // A stream that ended inside a chunk: drop the unverified tail, continue from the last verified chunk.
+                if (offset < sizeBytes && offset != chunkStart)
+                {
+                    file.SetLength(chunkStart);
+                    offset = chunkStart;
+                }
+
+                errors = 0;
+            }
+            catch (Exception ex) when ((ex is HttpRequestException or IOException || ex is TaskCanceledException && !cancellationToken.IsCancellationRequested) && ex is not DownloadRefusedException)
+            {
+                if (++errors > maxConsecutiveErrors)
+                {
+                    throw new DownloadRefusedException("E_DOWNLOAD_FAILED", "The download kept failing: " + Truncate(ex.Message));
+                }
+
+                offset = VerifiedPrefix(part, chunkSize, chunkHashes);
+                await Task.Delay(TimeSpan.FromSeconds(Math.Min(120, Math.Pow(2, errors))), cancellationToken);
+            }
+        }
+
+        string actual = await HashFileAsync(part, cancellationToken);
+        if (!string.Equals(actual, sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            File.Delete(part);
+            throw new DownloadRefusedException("E_HASH_MISMATCH", $"The downloaded file hashes to {actual}, expected {sha256}.");
+        }
+
+        File.Move(part, destinationPath, overwrite: true);
+        return actual;
+    }
+
+    /// <summary>Cuts <paramref name="part"/> back to its leading whole chunks that match their hashes and returns that length (a chunk boundary, or the full size).</summary>
+    internal static long VerifiedPrefix(string part, int chunkSize, IReadOnlyList<string> chunkHashes)
+    {
+        if (!File.Exists(part))
+        {
+            return 0;
+        }
+
+        using var file = new FileStream(part, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        long length = file.Length;
+        long good = 0;
+        byte[] buffer = new byte[chunkSize];
+        for (int index = 0; index < chunkHashes.Count && good < length; index++)
+        {
+            int want = (int)Math.Min(chunkSize, length - good);
+            file.Seek(good, SeekOrigin.Begin);
+            int got = 0;
+            while (got < want)
+            {
+                int n = file.Read(buffer, got, want - got);
+                if (n <= 0)
+                {
+                    break;
+                }
+
+                got += n;
+            }
+
+            bool lastChunk = index == chunkHashes.Count - 1;
+            if ((got < chunkSize && !lastChunk) || !string.Equals(Convert.ToHexString(SHA256.HashData(buffer.AsSpan(0, got))), chunkHashes[index], StringComparison.OrdinalIgnoreCase))
+            {
+                break;
+            }
+
+            good += got;
+        }
+
+        if (good < length)
+        {
+            file.SetLength(good);
+        }
+
+        return good;
+    }
+
+    private static async Task<string> HashFileAsync(string path, CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, useAsync: true);
+        return Convert.ToHexString(await SHA256.HashDataAsync(stream, cancellationToken)).ToLowerInvariant();
+    }
+
     private HttpMessageHandler DefaultHandler(Uri uri, bool isServer)
     {
         List<X509Certificate2> pins = isServer ? _context.PinnedCas() : [];

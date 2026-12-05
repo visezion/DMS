@@ -46,6 +46,22 @@ Route::prefix('v1')->group(function () {
     Route::post('/device/compliance-report', [DeviceCheckinController::class, 'complianceReport'])->middleware(['throttle:device-api', 'device.auth']);
     Route::get('/device/packages/{packageVersionId}/download-meta', [PackageController::class, 'downloadMeta'])->middleware(['throttle:device-api', 'device.auth']);
 
+    // Imaging: library files for an agent (image, WinPE, drivers), authorised by a relative signed URL bound to one deployment or kit.
+    Route::get('/imaging/files/{file}/download', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'download'])
+        ->middleware(['signed:relative', 'throttle:120,1'])
+        ->whereUuid('file')
+        ->name('imaging.file.download');
+    // Imaging device endpoints (device-authenticated): personalization, runner result, capture upload, kit domain join.
+    Route::middleware(['throttle:device-api', 'device.auth'])->prefix('device/imaging')->group(function () {
+        Route::get('/deployments/{deployment}/personalize', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'personalize'])->whereUuid('deployment');
+        Route::post('/report', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'report']);
+        Route::post('/deployments/{deployment}/capture', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'captureStart'])->whereUuid('deployment');
+        Route::post('/domain-join', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'domainJoin']);
+    });
+    // Capture chunks: up to 64 MB each, many per file, so their own limit.
+    Route::put('/device/imaging/deployments/{deployment}/capture', [\App\Http\Controllers\Api\V1\Imaging\ImagingDeviceController::class, 'captureChunk'])
+        ->middleware(['throttle:600,1', 'device.auth'])->whereUuid('deployment');
+
     // Workstation Protection engine artifact: authorised by a relative signed URL carried in the install job.
     Route::get('/protection/engine-releases/{releaseId}/download', [ProtectionReleaseController::class, 'download'])
         ->middleware('signed:relative')

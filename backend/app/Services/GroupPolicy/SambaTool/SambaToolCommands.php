@@ -100,6 +100,28 @@ final class SambaToolCommands
         return new SambaToolInvocation('move', [], [$computer, self::dn($targetDn, $baseDn)], null, null, ['computer']);
     }
 
+    /**
+     * Offline domain join: "net offlinejoin provision" creates (or with reuse, takes over) the computer account and prints the
+     * provisioning blob a PC applies with its answer file (UnattendedJoin/Provisioning/AccountData), so no domain password ever reaches
+     * the PC. The existing account is reused, never deleted: its SID, group memberships and GPO filtering stay.
+     */
+    public static function offlineJoinProvision(string $realm, string $computer, ?string $ouDn, string $baseDn): SambaToolInvocation
+    {
+        if (preg_match('/^[A-Za-z0-9-]{1,15}$/', $computer) !== 1 || preg_match('/^[0-9]+$/', $computer) === 1) {
+            throw new SambaToolException('That is not a computer name (1 to 15 letters, digits or dashes, not only digits).');
+        }
+        if (preg_match('/^[A-Za-z0-9.-]{1,253}$/', $realm) !== 1) {
+            throw new SambaToolException('The Samba AD connection has an invalid realm.');
+        }
+        $words = ['domain='.$realm, 'machine_name='.$computer];
+        if ($ouDn !== null && $ouDn !== '') {
+            $words[] = 'machine_account_ou='.self::dn($ouDn, $baseDn);
+        }
+        array_push($words, 'reuse', 'printblob');
+
+        return new SambaToolInvocation('provision', [], $words, null, null, ['offlinejoin'], 'net');
+    }
+
     /** Adds access rules to a directory object (delegation). The SDDL is built by DMS from fixed rights and a checked SID. */
     public static function dsaclSet(string $dn, string $baseDn, string $sddl): SambaToolInvocation
     {

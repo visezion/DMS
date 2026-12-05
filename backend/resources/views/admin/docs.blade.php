@@ -676,7 +676,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <p class="dk-eyebrow">Guide</p>
                 <h2>Windows images (Imaging)</h2>
                 <p class="dk-lead">Keep standard Windows images with numbered versions, for example one per lab. Open <strong>Windows images</strong> under Software and updates.</p>
-                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Being built</strong>Available now: the image library, boot environments and driver packs. Re-imaging computers from the dashboard, capturing a reference PC and the USB kit for new PCs come next. Until they have passed on test machines and a physical pilot PC, treat Imaging as a pilot.</div></x-ui.alert>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Pilot</strong>Re-imaging, capture, USB kits and group images are built. Until <strong>Readiness</strong> shows every check passed on a test machine and a physical pilot PC, treat Imaging as a pilot and keep a way back (a snapshot or nothing needed on drive C:).</div></x-ui.alert>
 
                 <h3 id="imaging-add">Add your first image</h3>
                 <ol class="dk-steps">
@@ -695,11 +695,41 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <h3 id="imaging-drivers">Driver packs</h3>
                 <p>Zip the extracted driver folders (with .inf files) of a model and add the zip as a driver pack for its manufacturer and model, spelled exactly as the <strong>Models in your fleet</strong> list shows. DMS adds those drivers after applying an image on that model. Computers Windows already supports need no pack.</p>
 
+                <h3 id="imaging-deploy">Re-image computers</h3>
+                <p>Re-imaging replaces everything on drive C: of an enrolled PC with an approved version. The PC keeps its name, its DMS record, groups and history, and joins the domain again by itself. No network boot is needed: the PC downloads the image first and then starts WinPE from its own disk.</p>
+                <ol class="dk-steps">
+                    <li>Before the first re-image: activate agent 1.8.0 or later and protection engine 0.7.0 or later on the PCs, and activate a boot environment. BitLocker must be off on drive C:.</li>
+                    <li>On the image page press <strong>Deploy</strong> next to an approved version and choose the PCs.</li>
+                    <li><strong>Review</strong> shows every PC's checks. PCs that fail a check are skipped and the reason is shown.</li>
+                    <li>Give a reason, choose now or a later time, and type <code>REIMAGE</code>. A version that has not passed its pilot can only be deployed as a pilot, to as many PCs as its pilot needs.</li>
+                    <li>Follow it on <strong>Deployments</strong>: downloading, ready, restarting into WinPE, done. You can cancel until the PC restarts.</li>
+                </ol>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Everything on drive C: is replaced</strong>Files, programs and local accounts on C: are gone afterwards. Other drives are not touched. To go back, deploy the previous version.</div></x-ui.alert>
+                <p>If a PC does not come back within 6 hours it is marked <strong>stalled</strong>: go to the PC; the logs are in <code>\DMSRecovery\logs</code>.</p>
+
+                <h3 id="imaging-capture">Capture a reference PC</h3>
+                <p>Set up one PC the way the lab needs it (a virtual machine is best; not a PC with Native Protection; turn App Control lockdown off for it). On the image page choose it under <strong>Capture</strong> and type <code>CAPTURE</code>. DMS removes its agent, runs sysprep, captures drive C: in WinPE, brings the PC back and uploads the image. It appears as a new draft version: test it as a pilot before approving it for everyone.</p>
+
+                <h3 id="imaging-group">Group images</h3>
+                <p>On <strong>Group images</strong> give a group its image: the latest approved version, or one fixed version. The page shows which PCs already run it. With <strong>replace automatically</strong> DMS re-images the PCs that do not, a few at a time, at the day and time you choose.</p>
+
+                <h3 id="imaging-kit">USB kit for new or broken PCs</h3>
+                <ol class="dk-steps">
+                    <li>On <strong>USB kits</strong> create a kit: version, group, a name pattern such as <code>LAB1-{n:3}</code>, how many PCs and for how many days.</li>
+                    <li>Download the configuration and the kit tool. On a Windows PC with the Microsoft ADK and WinPE add-on run, as administrator, <code>New-DmsImagingKit.ps1 -Config dms-kit.json -DiskNumber N</code> for the USB stick.</li>
+                    <li>Start the new PC from the stick. It asks which internal disk to erase (unless the kit allows unattended wipe on a PC with one disk), installs Windows, names itself, enrolls into the group and joins the domain.</li>
+                </ol>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">The configuration is a key</strong>Anyone with <code>dms-kit.json</code> can enroll PCs into the group until the kit expires or is used up. Revoke the kit when a stick is lost.</div></x-ui.alert>
+
+                <h3 id="imaging-readiness">Readiness</h3>
+                <p><strong>Readiness</strong> lists what has been proven in your organisation: a virtual and a physical PC re-imaged, a domain rejoin, a capture, a kit enrollment, few failures, nothing stalled and HTTPS downloads. Imaging stays a pilot until every line is green.</p>
+
                 <h3 id="imaging-permissions">Permissions</h3>
                 <ul class="dk-list">
                     <li><code>imaging.view</code>: see images, boot environments and driver packs.</li>
                     <li><code>imaging.manage</code>: upload, register, approve, retire and delete; download library files.</li>
-                    <li><code>imaging.deploy</code> and <code>imaging.capture</code>: re-imaging and capture (coming).</li>
+                    <li><code>imaging.deploy</code>: re-image PCs, cancel, group images and USB kits.</li>
+                    <li><code>imaging.capture</code>: capture a reference PC.</li>
                 </ul>
             </section>
 

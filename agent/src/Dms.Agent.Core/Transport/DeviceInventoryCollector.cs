@@ -47,6 +47,8 @@ internal static class DeviceInventoryCollector
             ["running_processes"] = GetProcesses(),
             ["services"] = GetServices(),
             ["windows_telemetry"] = await WindowsExtendedTelemetryCollector.CollectAsync(cancellationToken),
+            // The image DMS put on this PC (HKLM\SOFTWARE\DMS\Image, written by the re-image), for group image compliance.
+            ["imaging"] = Dms.Agent.Core.Imaging.ImageMarker.Read(),
         };
 
         // DMS Identity Agent health (only when it was ever installed here; contract section 5).
@@ -320,6 +322,8 @@ internal static class DeviceInventoryCollector
         string windowsEdition = string.Empty;
         string windowsBuildNumber = string.Empty;
         string biosVersion = string.Empty;
+        string smbiosUuid = string.Empty;
+        string systemSku = string.Empty;
         bool domainJoined = false;
 
         try
@@ -338,6 +342,8 @@ internal static class DeviceInventoryCollector
             serialNumber = hardware.SerialNumber;
             biosVersion = hardware.BiosVersion;
             domainJoined = hardware.DomainJoined;
+            smbiosUuid = hardware.SmbiosUuid;
+            systemSku = hardware.SystemSku;
         }
         catch { }
 
@@ -350,6 +356,8 @@ internal static class DeviceInventoryCollector
             ["windows_edition"] = windowsEdition,
             ["windows_build_number"] = windowsBuildNumber,
             ["bios_uefi_version"] = biosVersion,
+            ["smbios_uuid"] = smbiosUuid,
+            ["system_sku"] = systemSku,
             ["domain_joined"] = domainJoined,
             ["azure_ad_joined"] = false,
             ["physical_location"] = Environment.GetEnvironmentVariable("DMS_DEVICE_LOCATION") ?? string.Empty,

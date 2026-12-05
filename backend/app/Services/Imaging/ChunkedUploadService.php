@@ -157,6 +157,31 @@ class ChunkedUploadService
         return $file->refresh();
     }
 
+    /**
+     * Starts the upload of a reference PC's capture (device-authenticated). The SHA-256 the runner computed is kept, and the file fails
+     * its checks when the server's hash differs (a capture damaged on the way is never added to the library).
+     */
+    public function startCapture(string $fileName, int $size, string $expectedSha256, string $deviceId): ImagingFile
+    {
+        $name = $this->validateName(ImagingFile::KIND_IMAGE, $fileName);
+        $this->validateSize(ImagingFile::KIND_IMAGE, $size);
+        if (preg_match('/^[0-9a-f]{64}$/', $expectedSha256) !== 1) {
+            throw new ImagingException('A SHA-256 of the capture is required.');
+        }
+        $id = (string) Str::orderedUuid();
+        $relative = $this->storage->newPath(ImagingFile::KIND_IMAGE, $id, $name);
+        $this->storage->ensureDirectory($relative);
+        if (file_put_contents($this->storage->absolute($relative), '') === false) {
+            throw new ImagingException('The server could not create the file.', 500);
+        }
+
+        return ImagingFile::query()->create([
+            'id' => $id, 'kind' => ImagingFile::KIND_IMAGE, 'origin' => 'capture', 'file_name' => $name, 'storage_path' => $relative,
+            'expected_bytes' => $size, 'received_bytes' => 0, 'client_fingerprint' => $expectedSha256,
+            'status' => ImagingFile::STATUS_UPLOADING, 'chunk_size' => $this->chunkBytes(), 'captured_from_device_id' => $deviceId,
+        ]);
+    }
+
     /** Registers a file an operator already copied into storage/app/imaging/incoming. It is moved into the library and hashed. */
     public function registerExisting(string $kind, string $relativePath, ?int $userId): ImagingFile
     {

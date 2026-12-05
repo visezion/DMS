@@ -528,7 +528,7 @@ class DeviceCheckinController extends Controller
         $maxRetries = max(0, (int) ($this->settingInt('jobs.max_retries', 3)));
         $baseBackoffSeconds = max(5, (int) ($this->settingInt('jobs.base_backoff_seconds', 30)));
         $retryable = $status === 'failed' && ($attempt <= $maxRetries || $isTransient);
-        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type) || \App\Services\Classroom\ClassroomRules::disablesAutoRetry($job->job_type) || \App\Services\Network\NetworkRules::disablesAutoRetry($job->job_type) || \App\Services\GroupPolicy\GpoJobs::disablesAutoRetry($job->job_type))))) {
+        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type) || \App\Services\Classroom\ClassroomRules::disablesAutoRetry($job->job_type) || \App\Services\Network\NetworkRules::disablesAutoRetry($job->job_type) || \App\Services\GroupPolicy\GpoJobs::disablesAutoRetry($job->job_type) || \App\Services\Imaging\ImageDeploymentService::disablesAutoRetry($job->job_type))))) {
             // Re-running a freeze/thaw, restart or maintenance window automatically would repeat disruptive actions, and a
             // state conflict does not resolve by waiting: an operator has to thaw the device first.
             $retryable = false;
@@ -650,6 +650,14 @@ class DeviceCheckinController extends Controller
         if ($device && $job && is_array($resultPayload) && \App\Services\GroupPolicy\GpoJobs::isGpoJobType($job->job_type)) {
             try {
                 app(\App\Services\GroupPolicy\GpoResultIngestor::class)->ingestJobResult($device, $job, $resultPayload);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Imaging: download/import, arming, capture preparation and cancel results move the deployment on.
+        if ($job && \App\Services\Imaging\ImageDeploymentService::isImagingJobType($job->job_type) && $status !== 'running') {
+            try {
+                app(\App\Services\Imaging\ImageDeploymentService::class)->onJobResult($job, $run, (string) $status, is_array($resultPayload) ? $resultPayload : null);
             } catch (\Throwable $e) {
                 report($e);
             }

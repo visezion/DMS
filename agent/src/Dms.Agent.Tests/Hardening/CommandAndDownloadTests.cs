@@ -343,6 +343,79 @@ public sealed class DownloadSecurityTests : IDisposable
         Assert.Equal(new string('a', 64), DownloadGuard.RequireSha256("  " + new string('A', 64) + " "));
     }
 
+    // ---- resumable (Imaging) downloads ----------------------------------------------------------------------------------
+
+    private const int Chunk = 1024;
+
+    private IReadOnlyList<string> ChunkHashes(byte[] data) =>
+        Enumerable.Range(0, (data.Length + Chunk - 1) / Chunk).Select(i => Convert.ToHexString(SHA256.HashData(data.AsSpan(i * Chunk, Math.Min(Chunk, data.Length - (i * Chunk)))))).ToArray();
+
+    /// <summary>Serves _content with Range support; while <paramref name="corruptOnce"/> is true the next answer is damaged (once).</summary>
+    private FakeServer RangeServer(List<long> starts, System.Runtime.CompilerServices.StrongBox<bool>? corruptOnce = null)
+    {
+        return new FakeServer(request =>
+        {
+            long start = request.Headers.Range?.Ranges.First().From ?? 0;
+            starts.Add(start);
+            byte[] body = _content[(int)start..];
+            if (corruptOnce is { Value: true } && body.Length > Chunk + 10)
+            {
+                body = (byte[])body.Clone();
+                body[Chunk + 10] ^= 0xFF;
+                corruptOnce.Value = false;
+            }
+
+            var response = new HttpResponseMessage(start > 0 ? System.Net.HttpStatusCode.PartialContent : System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
+            return response;
+        });
+    }
+
+    [Fact]
+    public async Task A_resumable_download_continues_from_the_verified_part_with_a_range_request()
+    {
+        string target = _folder.Combine("img", "image.wim");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        // An earlier attempt left two good chunks and half of the third.
+        File.WriteAllBytes(target + ".part", _content[..(2 * Chunk + 300)]);
+        var starts = new List<long>();
+        var fetcher = new ArtifactFetcher(Context(), (_, _) => RangeServer(starts));
+
+        string sha = await fetcher.DownloadResumableAsync(Server + "imaging/files/x/download", target, Sha, _content.Length, Chunk, ChunkHashes(_content), null, CancellationToken.None);
+
+        Assert.Equal(Sha, sha);
+        Assert.Equal(_content, File.ReadAllBytes(target));
+        Assert.False(File.Exists(target + ".part"));
+        Assert.Equal(new long[] { 2 * Chunk }, starts); // the unverified half chunk was dropped, the rest resumed
+    }
+
+    [Fact]
+    public async Task A_damaged_chunk_is_downloaded_again_and_a_damaged_part_file_is_cut_back()
+    {
+        string target = _folder.Combine("img2", "image.wim");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        byte[] damaged = _content[..(3 * Chunk)];
+        damaged[Chunk + 5] ^= 0x01;
+        File.WriteAllBytes(target + ".part", damaged);
+        Assert.Equal(Chunk, ArtifactFetcher.VerifiedPrefix(target + ".part", Chunk, ChunkHashes(_content)));
+
+        var starts = new List<long>();
+        var corrupt = new System.Runtime.CompilerServices.StrongBox<bool>(true);
+        var fetcher = new ArtifactFetcher(Context(), (_, _) => RangeServer(starts, corrupt));
+        string sha = await fetcher.DownloadResumableAsync(Server + "imaging/files/x/download", target, Sha, _content.Length, Chunk, ChunkHashes(_content), null, CancellationToken.None);
+
+        Assert.Equal(Sha, sha);
+        Assert.Equal(_content, File.ReadAllBytes(target));
+        Assert.Equal(2, starts.Count); // the corrupted first answer was detected at its chunk and fetched again from there
+    }
+
+    [Fact]
+    public async Task A_resumable_download_refuses_another_origin_and_a_wrong_chunk_list()
+    {
+        var fetcher = new ArtifactFetcher(Context(), (_, _) => RangeServer([]));
+        await Assert.ThrowsAsync<DownloadRefusedException>(() => fetcher.DownloadResumableAsync("https://evil.example/x.wim", _folder.Combine("x.wim"), Sha, _content.Length, Chunk, ChunkHashes(_content), null, CancellationToken.None));
+        await Assert.ThrowsAsync<DownloadRefusedException>(() => fetcher.DownloadResumableAsync(Server + "x", _folder.Combine("y.wim"), Sha, _content.Length, Chunk, ["only-one"], null, CancellationToken.None));
+    }
+
     private AgentSecurityContext Context(Action<AgentPolicy>? configure = null, bool pinRoot = true)
     {
         string baseDir = _folder.Combine("BaseDir");

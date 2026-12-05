@@ -761,6 +761,83 @@ public sealed class RecoveryManager
         };
     }
 
+    /// <summary>
+    /// Arms an offline capture of the host volume (golden image of a sysprep-generalized reference PC): the WinPE runner captures the volume
+    /// to <c>images\capture-&lt;id&gt;.wim</c>, records its hash, then writes the reference PC's own answer file and bootstrap (the
+    /// personalization) so it comes back named, joined and enrolled. Called after sysprep, by the standalone console in <c>\DMSRecovery\tools</c>.
+    /// </summary>
+    public async Task<RecoveryOperationResult> ArmCaptureAsync(string captureId, string? captureName, PersonalizeRequest? personalize, string? requestedBy, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            RecoveryPaths paths = Paths;
+            if (!RecoveryPaths.IsValidId(captureId))
+            {
+                return Refuse(ErrorCodes.InvalidRequest, "invalid_capture_id", "A capture id is 1-40 letters, digits, '-' or '_'.");
+            }
+
+            if (_host.FileExists(paths.ImagesDirectory + @"\capture-" + captureId + ".wim"))
+            {
+                return Refuse(ErrorCodes.StateConflict, "capture_exists", $"A capture named {captureId} already exists.");
+            }
+
+            RecoveryPreflight pre = await PreflightAsync(cancellationToken).ConfigureAwait(false);
+            RecoveryCheck? blocked = pre.Checks.FirstOrDefault(c => c.Blocking && c.Id is "windows" or "elevated" or "uefi" or "host_volume" or "winpe_present" or "winpe_hash" or "capture_space");
+            if (blocked is not null)
+            {
+                return Refuse(ErrorCodes.StateConflict, blocked.Id, blocked.Detail);
+            }
+
+            if (pre.BitLocker == "on")
+            {
+                return Refuse(ErrorCodes.StateConflict, "bitlocker_on", "BitLocker is on: decrypt the drive before capturing it.");
+            }
+
+            if (ReadPending() is not null)
+            {
+                return Refuse(ErrorCodes.StateConflict, "operation_pending", "A recovery operation is already pending; cancel it first (recovery cancel).");
+            }
+
+            PendingPersonalize? staged = null;
+            if (personalize is not null)
+            {
+                (staged, string? stageError) = StagePersonalize(personalize with { DriversDirectory = null, Bcdboot = false });
+                if (staged is null)
+                {
+                    return Refuse(ErrorCodes.InstallFailed, "stage_personalize", stageError!);
+                }
+            }
+
+            RecoveryOperationResult armed = await ArmAsync(
+                new PendingOp
+                {
+                    Op = "capture",
+                    RequestedAt = _clock.UtcNow,
+                    RequestedBy = requestedBy,
+                    Nonce = NewNonce(),
+                    Volume = paths.HostVolume,
+                    WinPeSha256 = ReadWinPeManifest()?.Sha256,
+                    KeepPaths = [RecoveryPaths.RootName],
+                    BitLocker = new PendingBitLocker { State = pre.BitLocker, Unlock = "recovery_key", Suspended = false },
+                    Personalize = staged,
+                    CaptureId = captureId,
+                    CaptureName = string.IsNullOrWhiteSpace(captureName) ? null : captureName.Trim()[..Math.Min(120, captureName.Trim().Length)],
+                },
+                suspendBitLocker: false, cancellationToken).ConfigureAwait(false);
+            if (!armed.Ok && staged is not null)
+            {
+                _host.DeleteDirectory(paths.StageDirectory);
+            }
+
+            return armed;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <summary>Undo an armed request: clear the one-time boot (only when it names the recovery entry), delete the pending file, resume BitLocker if this request suspended it.</summary>
     public async Task<RecoveryOperationResult> CancelAsync(CancellationToken cancellationToken)
     {

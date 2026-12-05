@@ -32,10 +32,24 @@ function Restart-AfterCountdown([string] $why, [int] $seconds = 120) {
     exit 0
 }
 
+function Find-KitRoot {
+    foreach ($drive in [System.IO.DriveInfo]::GetDrives()) {
+        if (-not $drive.IsReady) { continue }
+        if (Test-Path -LiteralPath (Join-Path $drive.Name 'DMSKit\kit.json')) { return $drive.Name }
+    }
+    return $null
+}
+
 # Storage drivers can appear a few seconds after wpeinit: look a few times before giving up.
 $hostRoot = Find-HostRoot
 for ($i = 0; $i -lt 6 -and $null -eq $hostRoot; $i++) { Start-Sleep -Seconds 5; $hostRoot = Find-HostRoot }
 if ($null -eq $hostRoot) {
+    # Booted from a DMS USB imaging kit (bare metal): the runner built into this WinPE images the PC from the stick.
+    $kitRoot = Find-KitRoot
+    if ($null -ne $kitRoot -and (Test-Path -LiteralPath $builtIn)) {
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $builtIn -KitRoot $kitRoot
+        exit $LASTEXITCODE
+    }
     Restart-AfterCountdown 'no recovery request found on any fixed disk (no request, BitLocker locked, or the disk controller needs a driver this WinPE does not have).'
 }
 

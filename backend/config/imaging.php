@@ -23,4 +23,13 @@ return [
     // Optional wimlib-imagex (Linux: package "wimlib"; included in the Docker image) to look inside images:
     // generalized state and whether the DMS agent is already installed. Without it those facts come from the capture or the admin.
     'wimlib_path' => env('DMS_IMAGING_WIMLIB', 'wimlib-imagex'),
+
+    // An armed re-image whose PC has not enrolled again after this many hours is marked "stalled" (someone has to look at the PC).
+    'stall_hours' => (int) env('DMS_IMAGING_STALL_HOURS', 6),
+
+    // How long a re-imaged PC may take to enrol again with its one-time rebind token.
+    'rebind_token_hours' => (int) env('DMS_IMAGING_REBIND_TOKEN_HOURS', 72),
+
+    // Windows language and keyboard of re-imaged PCs (answer file), for example en-US, fr-FR, en-GB.
+    'locale' => env('DMS_IMAGING_LOCALE', 'en-US'),
 ];

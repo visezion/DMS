@@ -33,6 +33,9 @@
                             @if ($canManage)
                                 <td class="space-y-1">
                                     <div class="flex flex-wrap gap-1">
+                                        @if ($v->status === 'approved' && $canDeploy)
+                                            <x-ui.button size="sm" variant="primary" icon="hard-drive" :href="route('admin.imaging.deploy', $v)">Deploy…</x-ui.button>
+                                        @endif
                                         @if ($v->status !== 'approved')
                                             <form method="POST" action="{{ route('admin.imaging.versions.approve', $v) }}">@csrf<x-ui.button type="submit" size="sm" variant="primary" icon="circle-check" :disabled="$blocker !== null" :title="$blocker">Approve</x-ui.button></form>
                                         @endif
@@ -95,6 +98,17 @@
                     </form>
                 @endif
             </x-ui.card>
+
+            @if ($canCapture)
+                <x-ui.card title="Capture a reference PC" icon="monitor-up" description="Set one PC up exactly as the lab needs it, then capture it as a new version. DMS removes its agent and engine, runs sysprep, captures the disk in WinPE and gives the PC its name, domain membership and agent back. Use a PC without BitLocker and without DMS Native Protection; a virtual machine is the best reference PC.">
+                    <form method="POST" action="{{ route('admin.imaging.capture', $image) }}" class="grid gap-3 md:grid-cols-3" data-imaging-capture>@csrf
+                        <x-ui.field label="Reference PC" for="cap-device"><select id="cap-device" class="ds-select" name="device_id" required>@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select></x-ui.field>
+                        <x-ui.field label="Reason" for="cap-reason"><input id="cap-reason" class="ds-input" name="reason" required minlength="5" maxlength="500" placeholder="Spring term software"></x-ui.field>
+                        <x-ui.field label="Type CAPTURE to confirm" for="cap-confirm"><input id="cap-confirm" class="ds-input" name="confirm" required autocomplete="off" placeholder="CAPTURE"></x-ui.field>
+                        <div class="md:col-span-3"><x-ui.button type="submit" variant="danger" icon="monitor-up">Capture this PC</x-ui.button></div>
+                    </form>
+                </x-ui.card>
+            @endif
 
             <x-ui.card title="Upload a WIM file" icon="upload" description="Large files are sent in pieces and can continue after an interruption. After the upload DMS checks the file (hash, editions inside), which takes a minute or two for a big image.">
                 @include('admin.imaging.partials.uploader', ['kind' => 'image', 'accept' => '.wim', 'label' => 'WIM file (an ESD must first be exported to WIM with DISM)'])

@@ -134,6 +134,15 @@ final class ProtectionJobGuard
             ];
         }
 
+        // Re-imaging replaces a PC's Windows: only a person on the Imaging pages, never remediation, AI or autonomous response.
+        if (\App\Services\Imaging\ImageDeploymentService::isImagingJobType($type)) {
+            return [
+                'code' => 'imaging_person_only',
+                'message' => 'Re-imaging and capture are started only from the Windows images pages by a person, never by remediation, AI or autonomous response.',
+                'details' => ['job_type' => $type],
+            ];
+        }
+
         // Remote support is started only by a person; AI and autonomous response never ask for, or open, a remote session.
         if (\App\Services\Remote\RemoteRules::isRemoteJobType($type)) {
             return [

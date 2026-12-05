@@ -218,3 +218,14 @@ then a physical pilot PC).
   restore points), records `capture_sha256` in `result.json`, and only then writes the reference PC's own answer file.
 - **Console verbs** (the agent runs them as SYSTEM, `--json` for a machine-readable answer): `recovery import-image`, `recovery
   import-winpe`, `recovery reimage --unattend --bootstrap [--drivers] [--bootex] [--marker k=v;...] [--require-bitlocker-off]`.
+- **Arm a capture from the standalone console (0.7.0).** For the Imaging capture the agent and the engine service are uninstalled before
+  sysprep, so `ArmCaptureAsync` (console `recovery arm-capture`) runs from a copy of the engine in `\DMSRecovery\tools\engine`. It needs
+  the WinPE already imported, BitLocker off and no pending operation, stages the reference PC's own answer file and bootstrap (so it
+  rebinds after the capture and uploads `\DMSRecovery\images\<capture>.wim`), stages the runner and arms the one-time boot.
+- **Bare metal from a USB kit (0.7.0).** The loader looks for `\DMSKit\kit.json` on every volume; when found it runs the runner built into
+  WinPE with `-KitRoot` (no `pending-op.json`, no staged runner: the stick was built by `New-DmsImagingKit.ps1` from verified downloads).
+  The runner offers internal disks only (never USB), asks for the disk number and the word ERASE unless the kit allows an unattended
+  wipe and exactly one disk is eligible, creates GPT (ESP 260 MB as S:, MSR 16 MB, Windows as W:), applies `\DMSKit\image\install.wim`,
+  adds the model's driver pack from `drivers.json` (manufacturer + model, SKU when set), names the PC from the kit pattern (`{serial}`,
+  `{mac}` or a counter from `counter.txt`), fills the answer file template, copies the bootstrap, writes the marker, runs `bcdboot` and
+  writes `kit-done.json`. Windows then enrolls with the kit token into the kit's group.

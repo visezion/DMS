@@ -39,6 +39,9 @@ class ImagingFileProcessor
                     throw new ImagingException('The stored file is missing or does not have the expected size.');
                 }
                 [$sha256, $chunks] = $this->hash($path, (int) ($file->chunk_size ?: config('imaging.chunk_bytes')));
+                if ($file->origin === 'capture' && $file->client_fingerprint !== null && ! hash_equals($file->client_fingerprint, $sha256)) {
+                    throw new ImagingException('The capture arrived damaged: its SHA-256 differs from the one the PC computed.');
+                }
                 $metadata = $this->inspect($file, $path);
                 $file->forceFill([
                     'sha256' => $sha256,
@@ -54,6 +57,15 @@ class ImagingFileProcessor
             } catch (Throwable $e) {
                 report($e);
                 $file->forceFill(['status' => ImagingFile::STATUS_FAILED, 'error' => 'The file could not be processed.'])->save();
+            }
+
+            if ($file->origin === 'capture') {
+                // A reference PC's capture becomes a draft version of its image (or fails its deployment).
+                try {
+                    app(ImageCaptureService::class)->onCaptureFileProcessed($file);
+                } catch (Throwable $e) {
+                    report($e);
+                }
             }
 
             return $file;

@@ -278,7 +278,7 @@ internal sealed partial class ConsoleApp
 
     private async Task<int> RecoveryAsync(string[] rest, CancellationToken cancellationToken)
     {
-        if (rest.Length > 0 && rest[0] is "preflight" or "build-winpe" or "capture" or "reimage" or "boot-once" or "cancel" or "status" or "import-image" or "import-winpe")
+        if (rest.Length > 0 && rest[0] is "preflight" or "build-winpe" or "capture" or "reimage" or "boot-once" or "cancel" or "status" or "import-image" or "import-winpe" or "arm-capture")
         {
             return await RecoveryOpsAsync(rest[0], rest[1..], cancellationToken).ConfigureAwait(false);
         }

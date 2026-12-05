@@ -3,6 +3,8 @@
 use App\Http\Controllers\Web\Imaging\BootEnvironmentController;
 use App\Http\Controllers\Web\Imaging\DriverPackController;
 use App\Http\Controllers\Web\Imaging\ImageLibraryController;
+use App\Http\Controllers\Web\Imaging\ImagingDeploymentController;
+use App\Http\Controllers\Web\Imaging\ImagingFleetController;
 use App\Http\Controllers\Web\Imaging\ImagingUploadController;
 use Illuminate\Support\Facades\Route;
 
@@ -49,6 +51,28 @@ Route::middleware(['auth'])->prefix('admin/imaging')->name('admin.imaging.')->gr
         Route::put('/uploads/{file}', [ImagingUploadController::class, 'append'])->whereUuid('file')->name('uploads.append');
         Route::delete('/uploads/{file}', [ImagingUploadController::class, 'abort'])->whereUuid('file')->name('uploads.abort');
     });
+
+    // Deployments (re-image), capture, group images, USB kits, readiness.
+    Route::middleware('permission:imaging.view')->group(function () {
+        Route::get('/deployments', [ImagingDeploymentController::class, 'index'])->name('deployments');
+        Route::get('/deployments/{deployment}', [ImagingDeploymentController::class, 'show'])->whereUuid('deployment')->name('deployments.show');
+        Route::get('/group-images', [ImagingFleetController::class, 'assignments'])->name('assignments');
+        Route::get('/kits', [ImagingFleetController::class, 'kits'])->name('kits');
+        Route::get('/readiness', [ImagingFleetController::class, 'readiness'])->name('readiness');
+    });
+    Route::middleware(['permission:imaging.deploy', 'throttle:30,1'])->group(function () {
+        Route::get('/versions/{version}/deploy', [ImagingDeploymentController::class, 'create'])->whereUuid('version')->name('deploy');
+        Route::post('/versions/{version}/deploy/review', [ImagingDeploymentController::class, 'review'])->whereUuid('version')->name('deploy.review');
+        Route::post('/versions/{version}/deploy', [ImagingDeploymentController::class, 'store'])->whereUuid('version')->name('deploy.store');
+        Route::post('/deployments/{deployment}/cancel', [ImagingDeploymentController::class, 'cancel'])->whereUuid('deployment')->name('deployments.cancel');
+        Route::post('/group-images', [ImagingFleetController::class, 'assign'])->name('assignments.store');
+        Route::post('/group-images/{assignment}/delete', [ImagingFleetController::class, 'unassign'])->whereUuid('assignment')->name('assignments.destroy');
+        Route::post('/kits', [ImagingFleetController::class, 'storeKit'])->name('kits.store');
+        Route::post('/kits/{kit}/configuration', [ImagingFleetController::class, 'configuration'])->whereUuid('kit')->name('kits.configuration');
+        Route::post('/kits/{kit}/revoke', [ImagingFleetController::class, 'revokeKit'])->whereUuid('kit')->name('kits.revoke');
+        Route::get('/kit-tool', [ImagingFleetController::class, 'kitTool'])->name('kits.tool');
+    });
+    Route::post('/images/{image}/capture', [ImagingDeploymentController::class, 'capture'])->middleware(['permission:imaging.capture', 'throttle:10,1'])->whereUuid('image')->name('capture');
 
     // Downloading a library file (for example to build a USB kit on an admin PC).
     Route::get('/files/{file}/download', [ImagingUploadController::class, 'download'])->middleware(['permission:imaging.manage', 'throttle:30,1'])->whereUuid('file')->name('files.download');

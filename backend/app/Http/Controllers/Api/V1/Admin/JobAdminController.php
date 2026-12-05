@@ -81,6 +81,10 @@ class JobAdminController extends Controller
         if (\App\Services\GroupPolicy\GpoJobs::isGpoJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('gpo_job_type_reserved', 'Group Policy jobs are created from the Group Policy pages by a person.', 403);
         }
+        // Imaging jobs (download, re-image, capture, domain join) are created only by the Imaging pages after review.
+        if (\App\Services\Imaging\ImageDeploymentService::isImagingJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('imaging_job_type_reserved', 'Imaging jobs are created from the Windows images pages by a person.', 403);
+        }
         // The consent question for remote support is created only by the remote session flow, so its answer can be trusted.
         if (\App\Services\Remote\RemoteRules::isRemoteJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('remote_job_type_reserved', 'Remote consent requests are created from the remote support flow by a person.', 403);

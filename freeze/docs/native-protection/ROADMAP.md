@@ -44,7 +44,7 @@ Goal: a recovery path that does not depend on a surviving service OS. Uses the d
 
 Open questions to answer first (spikes): can a custom WinRE tool be added without breaking the WinRE signature/trust state; does WinRE boot when the OS lives in a VHDX (WinRE location and BCD recovery entry); does BitLocker matter (not applicable to the VHDX host, but relevant for other volumes); how does the recovery entry survive feature updates.
 
-Deliverables: offline provisioning/`--undo`/repair commands runnable in WinRE (`--source-entry` already exists for this), BCD and control repair, chain verification, rollback to a baseline version, reporting after recovery. Status 2026-12-05: implemented as a customer-built WinPE ramdisk instead of WinRE (`RECOVERY_PROVIDER_DESIGN.md`), extended for golden images (section 15 there); pilot, not yet run on a machine.
+Deliverables: offline provisioning/`--undo`/repair commands runnable in WinRE (`--source-entry` already exists for this), BCD and control repair, chain verification, rollback to a baseline version, reporting after recovery. Status 2026-12-05: implemented as a customer-built WinPE ramdisk instead of WinRE (`RECOVERY_PROVIDER_DESIGN.md`), extended for golden images (section 15 there: import, personalization, capture arming from the standalone console, bare metal from a USB kit; engine 0.7.0, driven by the DMS Imaging agent jobs of agent 1.8.0); pilot, not yet run on a machine.
 
 **Gate G3:** recovery drills (1.9) pass from WinRE with the service OS entry removed, on VM and on pilot hardware.
 

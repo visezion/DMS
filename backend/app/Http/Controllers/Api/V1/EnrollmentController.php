@@ -43,10 +43,11 @@ class EnrollmentController extends Controller
             return response()->json(['message' => 'device_facts.inventory is too large'], 413);
         }
 
-        // The unauthenticated caller has no tenant yet: the one-time token (looked up by its hash) decides it.
+        // The unauthenticated caller has no tenant yet: the token (looked up by its hash) decides it.
         $token = Tenancy::runAsPlatform(fn () => EnrollmentToken::query()
             ->where('token_hash', hash('sha256', $payload['enrollment_token']))
             ->whereNull('used_at')
+            ->whereNull('revoked_at')
             ->where('expires_at', '>', now())
             ->first());
 
@@ -63,18 +64,41 @@ class EnrollmentController extends Controller
             return response()->json(['message' => 'request_signing_public_key is invalid'], 422);
         }
 
+        // Rebind (a PC re-imaged by DMS): it comes back as the same device. The SMBIOS UUID it reports must be the one recorded
+        // when the token was issued, so the token cannot make another machine take over this device record.
+        $rebindDevice = null;
+        if ($token->purpose === 'rebind') {
+            $rebindDevice = $token->device_id ? Device::query()->find($token->device_id) : null;
+            $reported = strtolower(trim((string) ($payload['device_facts']['inventory']['device_identity']['smbios_uuid'] ?? '')));
+            if ($rebindDevice === null || ($token->hardware_uuid !== null && $reported !== '' && $reported !== $token->hardware_uuid)
+                || ($token->hardware_uuid !== null && $reported === '')) {
+                $auditLogger->log('device.rebind.refused', 'enrollment_token', $token->id, null, ['reason' => $rebindDevice === null ? 'device_gone' : 'hardware_mismatch'], null, $token->device_id);
+
+                return response()->json(['message' => 'Enrollment token invalid or expired'], 422);
+            }
+        }
+
         $device = null;
-        $consumed = DB::transaction(function () use ($token, $payload, $requestSigningPublicKey, &$device): bool {
-            // Single-use: only one concurrent enrolment can flip used_at from NULL.
+        $consumed = DB::transaction(function () use ($token, $payload, $requestSigningPublicKey, $rebindDevice, &$device): bool {
+            // Single-use tokens: only one concurrent enrolment can claim them. Kit tokens: up to max_uses enrolments.
             $claimed = EnrollmentToken::query()
                 ->where('id', $token->id)
                 ->whereNull('used_at')
-                ->update(['used_at' => now()]);
+                ->whereColumn('use_count', '<', 'max_uses')
+                ->update(['use_count' => DB::raw('use_count + 1')]);
             if ($claimed !== 1) {
                 return false;
             }
+            EnrollmentToken::query()->where('id', $token->id)->whereColumn('use_count', '>=', 'max_uses')->update(['used_at' => now()]);
 
             $effectiveTenantId = $token->tenant_id; // NULL (pre-tenancy token): the context's default organisation
+
+            if ($rebindDevice instanceof Device) {
+                $device = $this->rebind($rebindDevice, $payload, $requestSigningPublicKey);
+                $token->forceFill(['used_by_device_id' => $device->id])->save();
+
+                return true;
+            }
 
             $device = Device::query()->create([
                 'id' => (string) Str::uuid(),
@@ -117,12 +141,30 @@ class EnrollmentController extends Controller
             ]);
 
             $token->forceFill(['used_by_device_id' => $device->id])->save();
+            if ($token->purpose === 'kit' && $token->group_id) {
+                DB::table('device_group_memberships')->insertOrIgnore(['device_group_id' => $token->group_id, 'device_id' => $device->id, 'created_at' => now()]);
+            }
 
             return true;
         });
 
         if (! $consumed || ! $device instanceof Device) {
             return response()->json(['message' => 'Enrollment token invalid or expired'], 422);
+        }
+
+        if ($rebindDevice instanceof Device) {
+            $auditLogger->log('device.rebind', 'device', $device->id, null, ['hostname' => $device->hostname, 'agent_version' => $device->agent_version, 'deployment_id' => $token->deployment_id], null, $device->id);
+            try {
+                app(\App\Services\Imaging\ImageDeploymentService::class)->onRebind($token, $device);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        } elseif ($token->purpose === 'kit') {
+            try {
+                app(\App\Services\Imaging\ImagingKitService::class)->onKitEnrolled($token, $device);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         $auditLogger->log('device.enroll', 'device', $device->id, null, [
@@ -148,5 +190,55 @@ class EnrollmentController extends Controller
                 'mtls' => (string) app(\App\Services\Settings\SettingsService::class)->get('agent_transport.mtls', 'off'),
             ] + app(\App\Services\Inventory\InventoryMerger::class)->bootstrapFields([]),
         ], 201);
+    }
+
+    /**
+     * Re-imaged PC: the device row, its groups, policies and history stay; its old keys and certificates are revoked and the new
+     * request-signing key (generated by the freshly installed agent) is registered.
+     */
+    private function rebind(Device $device, array $payload, string $requestSigningPublicKey): Device
+    {
+        DeviceIdentity::query()->where('device_id', $device->id)->update(['revoked' => true, 'valid_to' => now()]);
+        try {
+            app(\App\Services\Pki\PkiService::class)->revokeDevice($device->id, 'Device re-imaged');
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        $tags = is_array($device->tags) ? $device->tags : [];
+        if (is_array($payload['device_facts']['inventory'] ?? null)) {
+            $tags['inventory'] = $payload['device_facts']['inventory'];
+            $tags['inventory_updated_at'] = now()->toIso8601String();
+        }
+        $tags['agent_build'] = (string) ($payload['device_facts']['agent_build'] ?? '');
+        $tags['reimaged_at'] = now()->toIso8601String();
+        $device->forceFill([
+            'hostname' => $payload['device_facts']['hostname'],
+            'os_name' => $payload['device_facts']['os_name'],
+            'os_version' => $payload['device_facts']['os_version'] ?? null,
+            'agent_version' => $payload['device_facts']['agent_version'],
+            'status' => 'online',
+            'last_seen_at' => now(),
+            'tags' => $tags,
+        ])->save();
+
+        if (! empty($payload['csr_pem'])) {
+            DeviceIdentity::query()->create([
+                'id' => (string) Str::uuid(), 'device_id' => $device->id, 'identity_type' => 'mtls_cert', 'public_key_pem' => $payload['csr_pem'],
+                'valid_from' => now(), 'valid_to' => now()->addYear(), 'revoked' => false,
+            ]);
+        }
+        DeviceIdentity::query()->create([
+            'id' => (string) Str::uuid(),
+            'device_id' => $device->id,
+            'identity_type' => 'request_signing_ed25519',
+            'public_key_pem' => $requestSigningPublicKey,
+            'cert_thumbprint_sha256' => hash('sha256', (string) base64_decode($requestSigningPublicKey, true)),
+            'valid_from' => now(),
+            'valid_to' => now()->addYear(),
+            'revoked' => false,
+        ]);
+
+        return $device;
     }
 }

@@ -23,6 +23,8 @@ final class SambaToolInvocation
         public readonly ?array $content = null,
         public readonly ?string $tmpDir = null,
         public readonly array $prefix = ['gpo'],
+        // "samba-tool", or "net" (the Samba net tool, next to samba-tool) for offline domain join provisioning.
+        public readonly string $program = 'samba-tool',
     ) {
     }
 

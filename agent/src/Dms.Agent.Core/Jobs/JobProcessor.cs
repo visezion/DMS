@@ -96,6 +96,9 @@ public sealed class JobProcessor
     private readonly ProtectionRuntime _runtime;
     private readonly MaintenanceOrchestrator _maintenance;
     private readonly NativeInstallRunner _nativeInstall;
+    private readonly Dms.Agent.Core.Imaging.ImagingRunner? _imaging;
+    private readonly Dms.Agent.Core.Imaging.ImagingReporter? _imagingReporter;
+    private CancellationToken _lifetime = CancellationToken.None;
     private readonly Dms.Agent.Core.Identity.IdentityRuntime _identity;
     private readonly Dms.Agent.Core.Identity.Logon.LogonRuntime _logon;
     private readonly Dms.Agent.Core.Classroom.ClassroomRuntime _classroom;
@@ -153,6 +156,13 @@ public sealed class JobProcessor
         _runtime.Reports.NativeInstallEventsAcknowledged = _nativeInstall.AcknowledgeEvents;
         _runtime.Reports.IsAgentEventId = _nativeInstall.IsAgentEventId;
 
+        // Imaging (golden images): deferred jobs and the post-re-image report; only with a server connection that offers the imaging API.
+        if (api is Dms.Agent.Core.Imaging.IImagingApi imagingApi)
+        {
+            _imaging = new Dms.Agent.Core.Imaging.ImagingRunner(_runtime, imagingApi, new ImagingResultSink(this));
+            _imagingReporter = new Dms.Agent.Core.Imaging.ImagingReporter(imagingApi, _imaging.RecoveryRoot, _runtime.Log);
+        }
+
         var handlers = new List<IJobHandler>
         {
             new Handlers.WingetInstallHandler(),
@@ -208,7 +218,7 @@ public sealed class JobProcessor
 
         _handlers = new Dictionary<string, IJobHandler>(StringComparer.OrdinalIgnoreCase);
         // Patch management (patch_scan / patch_install / patch_policy): WUA COM + WUfB policy registry values, protection aware.
-        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(Dms.Agent.Core.Remote.RemoteHandlers.Create()).Concat(Dms.Agent.Core.Network.NetworkHandlers.Create()).Concat(Dms.Agent.Core.GroupPolicy.GroupPolicyHandlers.Create(new Dms.Agent.Core.Protection.Platform.WtsApi())).Concat(Dms.Agent.Core.Backup.BackupHandlers.Create(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory)).Concat(options.Handlers ?? []))
+        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(Dms.Agent.Core.Remote.RemoteHandlers.Create()).Concat(Dms.Agent.Core.Network.NetworkHandlers.Create()).Concat(Dms.Agent.Core.GroupPolicy.GroupPolicyHandlers.Create(new Dms.Agent.Core.Protection.Platform.WtsApi())).Concat(Dms.Agent.Core.Backup.BackupHandlers.Create(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory)).Concat(_imaging is null ? [] : Dms.Agent.Core.Imaging.ImagingHandlers.Create(_imaging, () => _lifetime)).Concat(options.Handlers ?? []))
         {
             _handlers[handler.JobType] = handler;
         }
@@ -226,8 +236,11 @@ public sealed class JobProcessor
     /// </summary>
     public void ResumePendingMaintenance(CancellationToken lifetime)
     {
+        _lifetime = lifetime;
         _maintenance.ResumeIfPending(lifetime);
         _nativeInstall.ResumeIfPending(lifetime);
+        _imaging?.ResumeIfPending(lifetime); // an imaging download continues where it stopped
+        _imagingReporter?.RunInBackground(lifetime); // after a re-image: the WinPE result, and a capture upload
         _logon.Start(); // crash-loop watch of the sign-in credential provider (only does anything when it is installed)
         _identity.Start(); // enforces the expiry of temporary admin rights, also after a restart
         _classroom.Start(); // resumes (or reverts, once expired) the lab profile of a running class
@@ -803,6 +816,17 @@ public sealed class JobProcessor
         {
             CommandEnvelopeDto envelope = job.GetSignedCommand().Envelope;
             long durationMs = (long)Math.Max(0, (job.UpdatedAt - job.StartedAt).TotalMilliseconds);
+            return owner.PostResultAsync(job.CommandId, status, exitCode, result, BuildResultMeta(envelope, status, exitCode, result, durationMs), cancellationToken);
+        }
+    }
+
+    /// <summary>Posts the final result of an imaging job with the same evidence fields as any other job result.</summary>
+    private sealed class ImagingResultSink(JobProcessor owner) : Dms.Agent.Core.Imaging.IImagingResultSink
+    {
+        public Task PostAsync(Dms.Agent.Core.Imaging.ImagingJob job, string status, int exitCode, Dictionary<string, object?> result, CancellationToken cancellationToken)
+        {
+            CommandEnvelopeDto envelope = JsonSerializer.Deserialize<CommandEnvelopeDto>(job.Envelope.GetRawText()) ?? new CommandEnvelopeDto();
+            long durationMs = (long)Math.Max(0, (DateTimeOffset.UtcNow - job.StartedAt).TotalMilliseconds);
             return owner.PostResultAsync(job.CommandId, status, exitCode, result, BuildResultMeta(envelope, status, exitCode, result, durationMs), cancellationToken);
         }
     }

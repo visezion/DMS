@@ -248,13 +248,39 @@ Meaning: the device is protected in the current session, and one of the engine's
 - Every delete is preceded by `samba-tool gpo backup`; the path is in History (on the samba-tool host, for ssh in the SSH user's `~/dms-gpo-backups/`). Restore on that host with `samba-tool gpo restore`.
 
 ## Imaging (golden images)
-Status: library only (pilot). Re-imaging computers is not available yet.
+Status: pilot. Library, re-imaging, capture, USB kits and group images are built; Windows images > Readiness shows what is still unproven on real PCs.
 
 ### Set-up checks
 - Disk space: each image version is one WIM of 4 to 15 GB in `storage/app/imaging/`, plus the same again while an upload is in progress. Keep at least twice the largest image free.
 - The scheduler runs `dms:imaging:process` every minute; without it (or a queue worker) uploads stay "being checked".
 - Docker: nginx mounts `storage/app/imaging` read-only and `.env` has `DMS_IMAGING_X_ACCEL_PREFIX=/protected-imaging/`, so image downloads never hold a PHP worker. Bare-metal nginx: the `/protected-imaging/` location in `deploy/nginx/dms.conf` plus the same `.env` line. `wimlib-imagex --version` works in the app container (it lets DMS read the generalized state of images).
 - PHP request bodies of at least 65 MB (`post_max_size`), or uploads use smaller chunks automatically.
+- The scheduler runs `dms:imaging:tick` every five minutes (scheduled re-images, stalled detection, group image replacements).
+- Re-imaging needs, on each PC: agent 1.8.0+ and protection engine 0.7.0+ (activate both releases first), an active boot environment for its architecture, BitLocker off on C:. A domain-joined PC also needs the Samba AD integration with samba-tool reachable (Settings > Samba AD; the same channel runs `net offlinejoin provision`).
+- `APP_URL` must be the address PCs reach: download links and the agent package link in the personalization are built from it. Use HTTPS outside the lab (Readiness checks it).
+
+### Before re-imaging a PC
+- Take a snapshot (virtual machine) or make sure nothing on C: is needed: everything on C: is replaced; other volumes are not touched.
+- Deploy a new version as a pilot first. Watch the deployment page: queued -> staging (download, can take an hour on slow links) -> staged -> arming -> armed (restarted into WinPE) -> done (the PC enrolled again).
+
+### Incident: a re-image failed or stalled
+- Failed before "armed": nothing on the PC changed. The error is on the deployment page (download, hash, disk space, engine import). Fix and deploy again.
+- Stalled (armed and silent for `imaging.stall_hours`, default 6): go to the PC.
+  - At the WinPE screen or after a failed apply, the runner restarts into WinPE again by itself (it made the recovery entry the default); its logs are in `\DMSRecovery\logs` on the host volume (in WinPE usually `C:` or `D:`).
+  - Windows started but did not enroll: check `C:\DMSRecovery\logs\bootstrap.log` and the scheduled task `DMS\Bootstrap`. The rebind token is valid for `imaging.rebind_token_hours` (72); after that, enroll the PC by hand with a normal token (it becomes a new device record).
+  - Windows started but is not in the domain: the offline join blob is used during setup; check `C:\Windows\Panther\UnattendGC\setupact.log` and the `djoin` events. The computer account is reused, never deleted, so a later normal join with the same name keeps its groups.
+- Cancel works until the PC restarts into WinPE (statuses queued to armed). After that, wait for the result.
+- Rollback: deploy the previous approved version the same way.
+
+### Incident: a capture failed
+- "sysprep failed": usually a Store app installed for one user only. Read `C:\Windows\System32\Sysprep\Panther\setuperr.log` on the reference PC, remove that app for the user (`Remove-AppxPackage`), and capture again. On a failure the capture script reinstalls the agent by itself (same device record) so the deployment shows the error; its log is `\DMSRecovery\logs\capture-prep.log`. If the agent did not come back, run `\DMSRecovery\prep\bootstrap\imaging-bootstrap.ps1` as administrator or reinstall the agent.
+- The capture never uploads: after the WinPE capture the PC restarts into its generalized Windows, re-enrolls and uploads the WIM from `\DMSRecovery\images`. The deployment page shows the upload progress; uploads resume after a restart.
+- A PC with App Control lockdown: turn lockdown off for that PC before capturing (the capture script runs PowerShell after the agent is gone).
+
+### USB kits
+- Build on an admin PC with the Windows ADK and WinPE add-on: download `dms-kit.json` (Windows images > USB kits > Download configuration) and `New-DmsImagingKit.ps1`, then run it as administrator with `-Config dms-kit.json -DiskNumber <USB disk>` (it asks to type the disk number again before erasing the stick). The script checks every download against its SHA-256.
+- `dms-kit.json` contains a kit token: keep it like a password, revoke the kit when a stick is lost. Each download of the configuration makes a new token (the old one stops working).
+- The stick only offers internal disks (never USB disks). It asks for the disk number and the word ERASE, unless the kit has "unattended wipe" and the PC has exactly one internal disk. The new PC names itself from the pattern, enrolls into the kit's group and, with domain join, joins the domain after enrollment (`domain_join_odj`).
 
 ### Incident: an upload stopped
 - The uploader retries by itself (8 times with back-off), then shows Continue. After closing the browser, open the image page, choose the same file and press Upload: it continues where the server stopped.

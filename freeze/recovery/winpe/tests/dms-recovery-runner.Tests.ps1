@@ -95,6 +95,25 @@ description             DMS Recovery (WinPE)
         }
     }
 
+    Context 'USB kit (bare metal)' {
+        It 'names the PC from the pattern within 15 characters' {
+            Get-KitComputerName 'LAB2-{serial}' 'CZC 1234-5678' '' 1 | Should Be 'LAB2-CZC12345678'.Substring(0, 15)
+            Get-KitComputerName 'LAB2-{n:3}' '' '' 7 | Should Be 'LAB2-007'
+            Get-KitComputerName 'PC{mac}' '' '00:1A:2B:3C:4D:5E' 1 | Should Be 'PC3C4D5E'
+            Get-KitComputerName 'bad pattern' 'x' '' 1 | Should BeNullOrEmpty
+        }
+
+        It 'picks the driver pack of the model and honours a SKU when the pack names one' {
+            $manifest = @(
+                [pscustomobject]@{ file = 'a.zip'; manufacturer = 'Dell Inc.'; model = 'OptiPlex 7010'; sku = $null },
+                [pscustomobject]@{ file = 'b.zip'; manufacturer = 'LENOVO'; model = '11JN'; sku = '11JN000AUS' }
+            )
+            (Select-KitDriverPack $manifest 'dell inc.' 'OPTIPLEX 7010' 'X').file | Should Be 'a.zip'
+            (Select-KitDriverPack $manifest 'LENOVO' '11JN' '11JN000AUS').file | Should Be 'b.zip'
+            Select-KitDriverPack $manifest 'LENOVO' '11JN' 'OTHER' | Should BeNullOrEmpty
+        }
+    }
+
     Context 'personalization' {
         It 'replaces answer files that came with the image by the per-PC one' {
             $HostRoot = New-Volume

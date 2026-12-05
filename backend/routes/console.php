@@ -101,6 +101,8 @@ Schedule::command('dms:jobs:housekeeping')->everyFifteenMinutes()->withoutOverla
 
 // Imaging: hash and inspect complete uploads no queue worker took, delete abandoned uploads.
 Schedule::command('dms:imaging:process')->everyMinute()->withoutOverlapping(60);
+// Imaging: scheduled re-images and group replacements, stalled re-images.
+Schedule::command('dms:imaging:tick')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Agent hardening: tamper-detection counterpart of the service ACL (missed check-ins) and event retention.
 Schedule::command('dms:agent-security:maintain --skip-prune')->everyFiveMinutes()->withoutOverlapping(10);

@@ -23,6 +23,8 @@
 #>
 param(
     [string] $HostRoot,
+    # Bare metal: the root of a DMS USB imaging kit (\DMSKit\kit.json). The PC's internal disk is erased and imaged from the stick.
+    [string] $KitRoot,
     # Tests dot-source the script with -NoMain to load the functions only.
     [switch] $NoMain
 )
@@ -408,9 +410,134 @@ function Invoke-Capture {
     Restart-Pc 5
 }
 
+# ---- bare metal (USB kit) -----------------------------------------------------------------------------------------------------------------
+
+# Internal disks only (NVMe, SATA, SAS, RAID, SCSI), never USB or the stick itself.
+function Get-InternalDisks {
+    return @(Get-Disk | Where-Object { $_.BusType -in @('NVMe', 'SATA', 'SAS', 'RAID', 'SCSI', 'ATA') -and -not $_.IsBoot -and $_.Size -gt 30GB } | Sort-Object Number)
+}
+
+# The computer name from the kit pattern: PREFIX{serial} | PREFIX{mac} | PREFIX{n:3}; letters, digits and dashes, at most 15 characters.
+function Get-KitComputerName([string] $pattern, [string] $serial, [string] $mac, [int] $counter) {
+    if ($pattern -notmatch '^([A-Za-z0-9-]{1,10})\{(serial|mac|n:([1-4]))\}$') { return $null }
+    $prefix = $Matches[1]
+    $value = switch -regex ($Matches[2]) {
+        '^serial$' { ($serial -replace '[^A-Za-z0-9]', '') }
+        '^mac$' { (($mac -replace '[^A-Fa-f0-9]', '') -replace '^.*(.{6})$', '$1') }
+        default { $counter.ToString().PadLeft([int] $Matches[3], '0') }
+    }
+    if (-not $value) { $value = (Get-Random -Minimum 100000 -Maximum 999999).ToString() }
+    $name = ($prefix + $value).ToUpperInvariant()
+    if ($name.Length -gt 15) { $name = $name.Substring(0, 15) }
+    return $name.TrimEnd('-')
+}
+
+# The driver pack of this model from the kit's drivers.json (manufacturer + model, SKU when the pack names one).
+function Select-KitDriverPack($manifest, [string] $manufacturer, [string] $model, [string] $sku) {
+    foreach ($p in @($manifest)) {
+        if (-not $p) { continue }
+        if ($p.manufacturer.Trim().ToLowerInvariant() -ne $manufacturer.Trim().ToLowerInvariant()) { continue }
+        if ($p.model.Trim().ToLowerInvariant() -ne $model.Trim().ToLowerInvariant()) { continue }
+        if ($p.sku -and $p.sku.Trim().ToLowerInvariant() -ne $sku.Trim().ToLowerInvariant()) { continue }
+        return $p
+    }
+    return $null
+}
+
+function Invoke-BareMetal {
+    $kitDir = Join-Path $KitRoot 'DMSKit'
+    $kit = Get-Content -LiteralPath (Join-Path $kitDir 'kit.json') -Raw | ConvertFrom-Json
+    Write-Host ''
+    Write-Host "DMS imaging kit '$($kit.name)': $($kit.image.image_name) v$($kit.image.version)" -ForegroundColor Cyan
+
+    # A PC this stick already imaged (the firmware booted the stick again): never erase it again by itself.
+    foreach ($d in [System.IO.DriveInfo]::GetDrives()) {
+        if ($d.DriveType -eq 'Fixed' -and $d.IsReady -and (Test-Path -LiteralPath (Join-Path $d.Name 'DMSRecovery\kit-done.json'))) {
+            Write-Host "This PC was already imaged by a DMS kit. Remove the stick and restart. To image it again anyway, type AGAIN." -ForegroundColor Yellow
+            if ((Read-Host) -ne 'AGAIN') { Invoke-Tool 'wpeutil.exe' @('reboot') | Out-Null; exit 0 }
+        }
+    }
+
+    $disks = Get-InternalDisks
+    if ($disks.Count -eq 0) { Write-Host 'No internal disk found (a storage driver may be missing from this WinPE).'; exit 1 }
+    $disk = $null
+    if ($disks.Count -eq 1 -and $kit.unattended_wipe) {
+        $disk = $disks[0]
+        Write-Host "Erasing disk $($disk.Number) ($($disk.FriendlyName), $([math]::Round($disk.Size / 1GB)) GB) in 15 seconds. Remove power now to stop." -ForegroundColor Yellow
+        Start-Sleep -Seconds 15
+    } else {
+        $disks | ForEach-Object { Write-Host ("  disk {0}: {1}, {2} GB, {3}" -f $_.Number, $_.FriendlyName, [math]::Round($_.Size / 1GB), $_.BusType) }
+        $answer = Read-Host 'Type the number of the disk to ERASE and image (anything else stops)'
+        $disk = $disks | Where-Object { [string] $_.Number -eq $answer } | Select-Object -First 1
+        if (-not $disk) { Write-Host 'Stopped: nothing was changed.'; exit 1 }
+        if ((Read-Host "Type ERASE to confirm that everything on disk $($disk.Number) is deleted") -ne 'ERASE') { Write-Host 'Stopped: nothing was changed.'; exit 1 }
+    }
+
+    $image = Join-Path $kitDir 'image\install.wim'
+    Write-Host 'Verifying the image (this reads the whole file)...'
+    if ((Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash.ToLowerInvariant() -ne ([string] $kit.image.sha256).ToLowerInvariant()) { Write-Host 'The image on the stick is damaged (hash mismatch). Nothing was changed.'; exit 1 }
+
+    # GPT: EFI system partition (S:), MSR, Windows (W:)
+    $script = "select disk $($disk.Number)`r`nclean`r`nconvert gpt`r`ncreate partition efi size=260`r`nformat quick fs=fat32 label=System`r`nassign letter=S`r`ncreate partition msr size=16`r`ncreate partition primary`r`nformat quick fs=ntfs label=Windows`r`nassign letter=W`r`nexit`r`n"
+    $scriptFile = Join-Path $env:TEMP 'dms-diskpart.txt'
+    [System.IO.File]::WriteAllText($scriptFile, $script, (New-Object System.Text.ASCIIEncoding))
+    $r = Invoke-Tool 'diskpart.exe' @('/s', $scriptFile)
+    if ($r.ExitCode -ne 0) { Write-Host "Partitioning failed (diskpart $($r.ExitCode))."; exit 1 }
+    $HostRoot = 'W:\'
+    $script:LogDir = 'W:\DMSRecovery\logs'
+    New-Item -ItemType Directory -Force -Path $script:LogDir | Out-Null
+
+    Write-Host 'Applying the image...'
+    $r = Invoke-Tool 'dism.exe' @('/Apply-Image', "/ImageFile:$image", "/Index:$([int] $kit.image.index)", '/ApplyDir:W:\', "/LogPath:$(Join-Path $script:LogDir 'dism-apply.log')")
+    if ($r.ExitCode -ne 0) { Write-Host "DISM /Apply-Image failed ($($r.ExitCode)). Boot the stick again to retry."; exit 1 }
+
+    $cs = Get-CimInstance Win32_ComputerSystem
+    $bios = Get-CimInstance Win32_BIOS
+    $mac = (Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter=True' | Where-Object { $_.MACAddress } | Select-Object -First 1).MACAddress
+    $manifestPath = Join-Path $kitDir 'drivers\drivers.json'
+    $pack = if (Test-Path -LiteralPath $manifestPath) { Select-KitDriverPack (Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json) $cs.Manufacturer $cs.Model ([string] $cs.SystemSKUNumber) } else { $null }
+    if ($pack) {
+        $dir = Join-Path $env:TEMP 'dms-drivers'
+        Expand-Archive -LiteralPath (Join-Path $kitDir ('drivers\' + $pack.file)) -DestinationPath $dir -Force
+        $r = Invoke-Tool 'dism.exe' @('/Image:W:\', '/Add-Driver', "/Driver:$dir", '/Recurse')
+        Write-Host "Drivers for $($cs.Manufacturer) $($cs.Model): DISM exit $($r.ExitCode)"
+    }
+
+    $counterFile = Join-Path $kitDir 'counter.txt'
+    $counter = 1
+    if (Test-Path -LiteralPath $counterFile) { [int]::TryParse((Get-Content -LiteralPath $counterFile -Raw).Trim(), [ref] $counter) | Out-Null }
+    $name = Get-KitComputerName ([string] $kit.name_pattern) ([string] $bios.SerialNumber) ([string] $mac) $counter
+    Set-Content -LiteralPath $counterFile -Value ($counter + 1) -Encoding ASCII
+    $password = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char] $_ }) + '#9a'
+    $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($password + 'Password'))
+    $xml = ([string] $kit.unattend_template).Replace([string] $kit.unattend_name_placeholder, $name).Replace([string] $kit.unattend_password_placeholder, $encoded)
+    New-Item -ItemType Directory -Force -Path 'W:\Windows\Panther' | Out-Null
+    [System.IO.File]::WriteAllText('W:\Windows\Panther\unattend.xml', $xml, (New-Object System.Text.UTF8Encoding($false)))
+
+    New-Item -ItemType Directory -Force -Path 'W:\DMSRecovery\stage' | Out-Null
+    & robocopy.exe (Join-Path $kitDir 'bootstrap') 'W:\DMSRecovery\stage\bootstrap' /E /NFL /NDL /NJH /NJS | Out-Null
+    $script:Pending = [pscustomobject]@{ personalize = [pscustomobject]@{ bootstrap = 'stage\bootstrap'; boot_ex = ($kit.winpe.boot_signer -eq 'uefi2023'); bcdboot = $true; marker = [pscustomobject]@{ image_id = $kit.image.image_id; version = [string] $kit.image.version; version_id = $kit.image.version_id; kit_id = $kit.kit_id } } }
+    Set-SetupComplete 'W:\'
+    Set-ImageMarker 'W:\'
+
+    $bcd = @('W:\Windows', '/s', 'S:', '/f', 'UEFI')
+    if ($script:Pending.personalize.boot_ex) { $bcd += '/bootex' }
+    $r = Invoke-Tool 'bcdboot.exe' $bcd
+    if ($r.ExitCode -ne 0) { Write-Host "bcdboot failed ($($r.ExitCode))."; exit 1 }
+
+    ([ordered]@{ kit_id = $kit.kit_id; computer_name = $name; imaged_at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json) | Set-Content -LiteralPath 'W:\DMSRecovery\kit-done.json' -Encoding UTF8
+    Write-Host ''
+    Write-Host "Done: this PC becomes $name. Remove the USB stick now; restarting in 30 seconds." -ForegroundColor Green
+    Start-Sleep -Seconds 30
+    Invoke-Tool 'wpeutil.exe' @('reboot') | Out-Null
+    exit 0
+}
+
 # ---- main ---------------------------------------------------------------------------------------------------------------------------------
 
 if ($NoMain) { return }
+
+if ($KitRoot) { Invoke-BareMetal }
 
 if (-not $HostRoot) {
     foreach ($drive in [System.IO.DriveInfo]::GetDrives()) {

@@ -3,7 +3,7 @@ using System.Management;
 namespace Dms.Agent.Core.Transport;
 
 /// <summary>The hardware facts of <c>Win32_ComputerSystem</c> and <c>Win32_BIOS</c>.</summary>
-public sealed record HardwareIdentity(string Manufacturer, string Model, string SerialNumber, string BiosVersion, bool DomainJoined)
+public sealed record HardwareIdentity(string Manufacturer, string Model, string SerialNumber, string BiosVersion, bool DomainJoined, string SmbiosUuid = "", string SystemSku = "")
 {
     public static HardwareIdentity Empty { get; } = new(string.Empty, string.Empty, string.Empty, string.Empty, false);
 }
@@ -18,9 +18,9 @@ public sealed class WmiHardwareIdentitySource : IHardwareIdentitySource
 {
     public HardwareIdentity Read()
     {
-        string manufacturer = string.Empty, model = string.Empty, serial = string.Empty, bios = string.Empty;
+        string manufacturer = string.Empty, model = string.Empty, serial = string.Empty, bios = string.Empty, uuid = string.Empty, sku = string.Empty;
         bool domain = false;
-        using (var searcher = new ManagementObjectSearcher("SELECT Manufacturer, Model, PartOfDomain FROM Win32_ComputerSystem"))
+        using (var searcher = new ManagementObjectSearcher("SELECT Manufacturer, Model, PartOfDomain, SystemSKUNumber FROM Win32_ComputerSystem"))
         using (ManagementObjectCollection results = searcher.Get())
         {
             foreach (ManagementBaseObject item in results)
@@ -28,6 +28,7 @@ public sealed class WmiHardwareIdentitySource : IHardwareIdentitySource
                 manufacturer = (item["Manufacturer"] as string)?.Trim() ?? string.Empty;
                 model = (item["Model"] as string)?.Trim() ?? string.Empty;
                 domain = item["PartOfDomain"] is bool b && b;
+                sku = (item["SystemSKUNumber"] as string)?.Trim() ?? string.Empty;
                 item.Dispose();
                 break;
             }
@@ -45,6 +46,22 @@ public sealed class WmiHardwareIdentitySource : IHardwareIdentitySource
             }
         }
 
-        return new HardwareIdentity(manufacturer, model, serial, bios, domain);
+        // The SMBIOS UUID identifies the machine across a re-image (the rebind token of a DMS re-image is bound to it).
+        try
+        {
+            using var searcher = new ManagementObjectSearcher("SELECT UUID FROM Win32_ComputerSystemProduct");
+            using ManagementObjectCollection results = searcher.Get();
+            foreach (ManagementBaseObject item in results)
+            {
+                uuid = (item["UUID"] as string)?.Trim().ToLowerInvariant() ?? string.Empty;
+                item.Dispose();
+                break;
+            }
+        }
+        catch (ManagementException)
+        {
+        }
+
+        return new HardwareIdentity(manufacturer, model, serial, bios, domain, uuid, sku);
     }
 }

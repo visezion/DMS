@@ -97,7 +97,8 @@ Event *(proposed)*: `recovery_result` (severity `info` when `ok`, `warning`/`cri
 6. Console-only today: preflight, build-winpe, capture, reimage, boot-once, cancel, status (`dmsfreeze recovery ...`).
 
 ## 7. Golden images (2026-12-05, pilot)
-Implemented on the engine/console side; the agent jobs and backend orchestration are Imaging phase P3 (`docs/FUNCTIONS_GUIDE.md` 1.14).
+Engine 0.7.0 with agent 1.8.0: the agent jobs `image_stage`, `image_deploy`, `image_capture`, `image_cancel` drive these verbs and the backend
+orchestrates them (`docs/FUNCTIONS_GUIDE.md` 1.14). Pilot until the VM and physical-PC gates pass.
 - `dmsfreeze recovery import-image --file <wim> --id <id> --sha256 <hex> [--index n] [--name s] [--build s] [--generalized] --json`:
   refusals `invalid_baseline_id`, `invalid_request`, `baseline_exists`, `operation_pending`, `source_missing`; failure
   `verify_image` (file deleted) / `move_image` / `manifest` / `pin`.
@@ -110,3 +111,7 @@ Implemented on the engine/console side; the agent jobs and backend orchestration
   `capture_name`; `result.json` adds `attempt`, `runner_version` and, for a capture, `capture_file`, `capture_sha256`,
   `capture_size_bytes`.
 - Pins: `%ProgramData%\DMS\Freeze\recovery-pins.json` `{winpe_sha256, sdi_sha256, images: {id: sha256}}`.
+- `dmsfreeze recovery arm-capture --id <capture id> [--name s] [--unattend <file> --bootstrap <folder>] --json` (0.7.0): refusals
+  `invalid_capture_id`, `capture_exists`, the blocking preflight checks (`windows`, `elevated`, `uefi`, `host_volume`, `winpe_present`,
+  `winpe_hash`, `capture_space`), `bitlocker_on`, `operation_pending`, `stage_personalize`. Runs from the standalone copy in
+  `\DMSRecovery\tools\engine` after the engine service is removed.

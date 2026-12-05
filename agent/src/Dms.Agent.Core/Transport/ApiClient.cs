@@ -67,7 +67,7 @@ internal sealed class ApiClientOptions
     public FailoverEndpoints? Failover { get; init; }
 }
 
-public sealed class ApiClient : IDeviceJobApi
+public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi
 {
     private readonly HttpClient? _http;
     private readonly string? _transportRefusal;
@@ -938,6 +938,92 @@ public sealed class ApiClient : IDeviceJobApi
         _behaviorIngestToken = normalized;
         _security.Secrets.Write(Path.Combine(_security.SecurityDirectory, "behavior-ingest-token.dpapi"), Encoding.UTF8.GetBytes(normalized));
         SecretFileStore.ShredFile(_behaviorIngestTokenPath);
+    }
+
+    // ---- Imaging (IImagingApi) -----------------------------------------------------------------------------------------------
+
+    public async Task<JsonDocument> GetImagingPersonalizeAsync(string deploymentId, CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Get, $"device/imaging/deployments/{Uri.EscapeDataString(deploymentId)}/personalize", deviceId, new { }, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"personalization refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
+        }
+
+        return JsonDocument.Parse(body);
+    }
+
+    public async Task<bool> PostImagingReportAsync(JsonElement result, CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/imaging/report", deviceId, new { result, device_id = deviceId }, cancellationToken);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<(long ReceivedBytes, int ChunkBytes)> StartImagingCaptureUploadAsync(string deploymentId, long sizeBytes, string sha256, CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, $"device/imaging/deployments/{Uri.EscapeDataString(deploymentId)}/capture", deviceId, new { size_bytes = sizeBytes, sha256 }, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"capture upload refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
+        }
+
+        using JsonDocument doc = JsonDocument.Parse(body);
+        return (doc.RootElement.GetProperty("received_bytes").GetInt64(), doc.RootElement.GetProperty("chunk_bytes").GetInt32());
+    }
+
+    /// <summary>One capture chunk (raw bytes; the request signature covers their SHA-256). Returns the bytes the server holds after it.</summary>
+    public async Task<long> PutImagingCaptureChunkAsync(string deploymentId, long start, byte[] chunk, int length, long total, CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        string relative = $"device/imaging/deployments/{Uri.EscapeDataString(deploymentId)}/capture";
+        using HttpResponseMessage response = await SendWithRetryAsync(ct =>
+        {
+            Uri requestUri = _httpClient.BaseAddress is null ? new Uri("/" + relative, UriKind.Relative) : new Uri(_httpClient.BaseAddress, relative);
+            var request = new HttpRequestMessage(HttpMethod.Put, requestUri) { Content = new ByteArrayContent(chunk, 0, length) };
+            request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+            request.Content.Headers.TryAddWithoutValidation("Content-Range", $"bytes {start}-{start + length - 1}/{total}");
+            string timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+            string nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
+            string bodyHash = Convert.ToHexString(SHA256.HashData(chunk.AsSpan(0, length))).ToLowerInvariant();
+            string message = string.Join("\n", ["PUT", request.RequestUri?.PathAndQuery ?? "/" + relative, timestamp, nonce, deviceId, bodyHash]);
+            request.Headers.TryAddWithoutValidation("X-DMS-Device-Id", deviceId);
+            request.Headers.TryAddWithoutValidation("X-DMS-Timestamp", timestamp);
+            request.Headers.TryAddWithoutValidation("X-DMS-Nonce", nonce);
+            request.Headers.TryAddWithoutValidation("X-DMS-Signature", Convert.ToBase64String(SignDeviceRequest(Encoding.UTF8.GetBytes(message))));
+            return _httpClient.SendAsync(request, ct);
+        }, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        using JsonDocument doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+        if (response.StatusCode == System.Net.HttpStatusCode.Conflict && doc.RootElement.TryGetProperty("offset", out JsonElement offset))
+        {
+            return offset.GetInt64();
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"capture chunk refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
+        }
+
+        return doc.RootElement.GetProperty("received_bytes").GetInt64();
+    }
+
+    public async Task<string> GetImagingDomainJoinBlobAsync(CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/imaging/domain-join", deviceId, new { device_id = deviceId }, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"domain join refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
+        }
+
+        using JsonDocument doc = JsonDocument.Parse(body);
+        return doc.RootElement.GetProperty("blob").GetString() ?? string.Empty;
     }
 
     private async Task<HttpResponseMessage> SendDeviceJsonAsync(
