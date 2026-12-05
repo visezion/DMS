@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Exceptions\ProtectionException;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\DmsJob;
 use App\Models\JobRun;
 use App\Services\AuditLogger;
+use App\Services\Protection\ProtectionActionCatalog;
+use App\Services\Protection\ProtectionPresenter;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -15,7 +18,13 @@ class JobAdminController extends Controller
 {
     public function index(): JsonResponse
     {
-        return response()->json(DmsJob::query()->latest('created_at')->paginate(25));
+        $jobs = DmsJob::query()->latest('created_at')->paginate(25);
+        // A protection job's console password hash is for the device only; it is never listed.
+        $jobs->getCollection()->each(function (DmsJob $job): void {
+            $job->payload = ProtectionPresenter::jobPayload($job->job_type, $job->payload);
+        });
+
+        return response()->json($jobs);
     }
 
     public function store(Request $request, AuditLogger $auditLogger): JsonResponse
@@ -25,17 +34,74 @@ class JobAdminController extends Controller
             'payload' => ['required', 'array'],
             'target_type' => ['required', 'in:device,group'],
             'target_id' => ['required', 'string'],
-            'priority' => ['nullable', 'integer'],
+            'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
 
+        // The target must exist in the caller's organisation (tenant scoping applies to these lookups).
+        if ($payload['target_type'] === 'device') {
+            Device::query()->findOrFail($payload['target_id']);
+        } else {
+            abort_unless(\App\Models\DeviceGroup::query()->whereKey($payload['target_id'])->exists(), 404, 'Device group not found.');
+        }
+
+        // Workstation Protection jobs carry their own permissions, approvals and idempotency (command_id): they are
+        // created only through /api/v1/protection/commands, never through the generic job endpoint.
+        if (ProtectionActionCatalog::isProtectionJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('protection_job_type_reserved', 'Protection jobs must be created through /api/v1/protection/commands.', 403);
+        }
+
+        // Patch installs and Windows Update policy go through the Updates pages (permissions, approvals, protection-aware runs).
+        if (\App\Services\Patch\PatchRules::isChangingJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('patch_job_type_reserved', 'Update installation jobs are created from the Updates pages by a person.', 403);
+        }
+
+        // Classroom jobs (profiles, screen lock) are created by the Classroom pages and the timetable, for a person.
+        if (\App\Services\Classroom\ClassroomRules::isClassroomJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('classroom_job_type_reserved', 'Classroom jobs are created from the Classroom pages by a person.', 403);
+        }
+
+        // Network discovery and SNMP polls carry credentials and probe the network: the Network pages create them, for a person.
+        if (\App\Services\Network\NetworkRules::isNetworkJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('network_job_type_reserved', 'Network jobs are created from the Network pages by a person.', 403);
+        }
+
+        // Application control jobs and rules go through the Lockdown pages (permissions, second-person approval, audit gate).
+        if (\App\Services\Lockdown\LockdownRules::isLockdownJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('lockdown_job_type_reserved', 'Application control jobs are created from the Lockdown pages by a person.', 403);
+        }
+        // Local-admin password rotation and temporary admin rights are created by the identity services (permission, approval, audit).
+        if (\App\Services\Identity\IdentityJobs::isIdentityJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('identity_job_type_reserved', 'Local administrator and Windows sign-in jobs are created from the Directory and Windows sign-in pages by a person.', 403);
+        }
+        // Endpoint file backup jobs carry sealed repository credentials and are created only by the backup service (policy, permission, audit).
+        if (\App\Services\Backup\EndpointBackupService::isBackupJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('backup_job_type_reserved', 'Endpoint backup jobs are created from the Backups page by a person.', 403);
+        }
+        // Group Policy refresh and report jobs are created from the Group Policy pages (module on, domain-joined PC, recent agent).
+        if (\App\Services\GroupPolicy\GpoJobs::isGpoJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('gpo_job_type_reserved', 'Group Policy jobs are created from the Group Policy pages by a person.', 403);
+        }
+        // Imaging jobs (download, re-image, capture, domain join) are created only by the Imaging pages after review.
+        if (\App\Services\Imaging\ImageDeploymentService::isImagingJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('imaging_job_type_reserved', 'Imaging jobs are created from the Windows images pages by a person.', 403);
+        }
+        // The consent question for remote support is created only by the remote session flow, so its answer can be trusted.
+        if (\App\Services\Remote\RemoteRules::isRemoteJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('remote_job_type_reserved', 'Remote consent requests are created from the remote support flow by a person.', 403);
+        }
+        if ((string) $payload['job_type'] === 'apply_policy' && ($lockdownError = \App\Services\Lockdown\LockdownRules::firstErrorInPayload($payload['payload'])) !== null) {
+            throw ProtectionException::rule('lockdown_rule_invalid', $lockdownError, 422);
+        }
+
         if ((string) $payload['job_type'] === 'uninstall_agent') {
-            $payload['payload'] = $payload['payload'] + [
+            // Server-side confirmation fields win over anything the caller put in the payload (no forged approver or TTL).
+            $payload['payload'] = array_merge($payload['payload'], [
                 'admin_confirmed' => true,
                 'admin_confirmed_at' => now()->toIso8601String(),
                 'admin_confirmed_by_user_id' => $request->user()?->id,
                 'admin_confirmation_ttl_minutes' => 30,
                 'admin_confirmation_nonce' => (string) Str::uuid(),
-            ];
+            ]);
         }
 
         $job = DmsJob::query()->create([

@@ -10,19 +10,20 @@ use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Support\ActsAsPlatformInTests;
+use Tests\Support\ForcesMultiTenantMode;
 use Tests\TestCase;
 
 class MultiTenantScopeTest extends TestCase
 {
+    use ActsAsPlatformInTests;
+    use ForcesMultiTenantMode;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        if ((bool) config('dms.standalone_mode', true)) {
-            $this->markTestSkipped('Multi-tenant scope tests are disabled in standalone mode.');
-        }
     }
 
     public function test_tenant_user_only_sees_own_tenant_devices(): void
@@ -122,7 +123,16 @@ class MultiTenantScopeTest extends TestCase
             'tenant_id' => $tenantA->id,
         ]);
         $tenantRole->permissions()->sync([$permission->id]);
-        $superAdmin->roles()->sync([$tenantRole->id]);
+        // Switching organisations needs the platform.admin permission (platform role, no tenant).
+        $platformPermission = Permission::query()->firstOrCreate(['slug' => 'platform.admin'], ['id' => (string) Str::uuid(), 'name' => 'platform.admin']);
+        $platformRole = Role::query()->create([
+            'id' => (string) Str::uuid(),
+            'name' => 'Platform Admin',
+            'slug' => 'platform-admin',
+            'tenant_id' => null,
+        ]);
+        $platformRole->permissions()->sync([$platformPermission->id]);
+        $superAdmin->roles()->sync([$tenantRole->id, $platformRole->id]);
 
         $tenantADevice = Device::query()->create([
             'id' => (string) Str::uuid(),

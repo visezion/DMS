@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>{{ \App\Support\Branding::title($code.' '.$heading) }}</title>
+    {{-- Self-contained on purpose: no Vite, no session, no database requirement (Branding falls back to defaults when the database is down). --}}
+    @include('partials.branding-head')
+    <style>
+        :root { color-scheme: light dark; --bg:#f4f6f9; --card:#fff; --ink:#0f172a; --muted:#475569; --line:#dfe5ee; }
+        @media (prefers-color-scheme: dark) { :root { --bg:#0b1220; --card:#111c2d; --ink:#e2eaf4; --muted:#b3c0d2; --line:#2a3a52; } }
+        * { box-sizing: border-box; }
+        body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:16px; font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; background:var(--bg); color:var(--ink); }
+        main { width:100%; max-width:30rem; background:var(--card); border:1px solid var(--line); border-radius:var(--brand-radius-lg,12px); padding:28px 24px; }
+        .code { margin:18px 0 0; font-size:.8rem; font-weight:700; letter-spacing:.08em; color:var(--brand-primary-strong,#0369a1); }
+        h1 { font-size:1.4rem; margin:4px 0 8px; }
+        p { color:var(--muted); margin:0 0 12px; }
+        a.btn { display:inline-block; margin-top:8px; padding:10px 18px; border-radius:8px; background:var(--brand-primary-strong,#0369a1); color:var(--brand-primary-on-strong,#fff); font-weight:600; text-decoration:none; }
+        a.btn:focus-visible { outline:2px solid var(--brand-primary-strong,#0369a1); outline-offset:2px; }
+    </style>
+</head>
+<body>
+<main>
+    @include('partials.brand-mark')
+    <p class="code" data-error-code>{{ $code }}</p>
+    <h1>{{ $heading }}</h1>
+    <p>{{ $message }}</p>
+    @isset($detail)
+        @if(trim((string) $detail) !== '')<p data-error-detail>{{ $detail }}</p>@endif
+    @endisset
+    <a class="btn" href="{{ url('/') }}">Go to the start page</a>
+</main>
+</body>
+</html>

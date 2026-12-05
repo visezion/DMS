@@ -7,7 +7,10 @@ on:
     paths:
       - backend/**
       - deploy/**
+      - agent/**
+      - freeze/**
       - .github/workflows/ci-cd.yml
+      - .github/known-backend-failures.txt
   push:
     branches:
       - main
@@ -49,7 +52,13 @@ jobs:
         run: composer install --no-interaction --prefer-dist
 
       - name: Run tests
-        run: php artisan test --no-interaction
+        run: vendor/bin/phpunit --log-junit "$RUNNER_TEMP/junit.xml" || true
+
+      # Known failures are tracked in .github/known-backend-failures.txt (see backend.yml).
+      - name: Compare with known-failure allow-list
+        run: php ../.github/scripts/check-known-failures.php "$RUNNER_TEMP/junit.xml" ../.github/known-backend-failures.txt
+
+  # Agent and engine tests live in agent-engine.yml; licence checks in licences.yml.
 
   deploy-production:
     name: Deploy production

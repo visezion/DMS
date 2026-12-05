@@ -17,6 +17,8 @@ function Assert-AgentPackageLayout {
     "Dms.Agent.Service.exe",
     "Dms.Agent.Service.dll",
     "Dms.Agent.Core.dll",
+    "Dms.Freeze.Client.dll",
+    "Dms.Freeze.Core.dll",
     "Dms.Agent.Service.deps.json",
     "Dms.Agent.Service.runtimeconfig.json",
     "appsettings.json"
@@ -128,33 +130,83 @@ if (-not (Test-Path -Path $ExePath -PathType Leaf)) {
 
 Invoke-AgentDiagnosticsOrThrow -ExecutablePath $ExePath
 
+# Integrity baseline (manifest + backup + update record) for the NEW files. The agent's tamper protection compares the installed files with
+# it; a stale baseline made 1.7.0 "repair" itself back to 1.6.2 (finding E-lab-1), so a failure here is NOT swallowed any more: it aborts
+# with a clear message. The Security folder is writable only by SYSTEM and Administrators (elevated): run this script as SYSTEM (the
+# agent's update job does) or from an elevated administrator prompt. "Access is denied" means it ran without those rights.
+$dmsRoot = Join-Path $env:ProgramData "DMS"
+$securityRoot = Join-Path $dmsRoot "Security"
+$backupRoot = Join-Path $securityRoot "backup"
 try {
-  $dmsRoot = Join-Path $env:ProgramData "DMS"
-  $securityRoot = Join-Path $dmsRoot "Security"
-  $backupRoot = Join-Path $securityRoot "backup"
-  New-Item -ItemType Directory -Force -Path $securityRoot | Out-Null
-  New-Item -ItemType Directory -Force -Path $backupRoot | Out-Null
+  $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+  $isSystem = $identity.IsSystem
+  $isElevatedAdmin = (New-Object Security.Principal.WindowsPrincipal $identity).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  if (-not ($isSystem -or $isElevatedAdmin)) {
+    throw "must run as SYSTEM or an elevated administrator (current: $($identity.Name))"
+  }
 
-  $criticalFiles = @("Dms.Agent.Service.exe", "Dms.Agent.Service.dll", "Dms.Agent.Core.dll")
-  $manifestFiles = @{}
+  New-Item -ItemType Directory -Force -Path $securityRoot | Out-Null
+  # Make sure SYSTEM and Administrators can write (an earlier hardening may have removed everybody else, never these two).
+  & icacls.exe $securityRoot /inheritance:r /grant:r "SYSTEM:(OI)(CI)(F)" "Administrators:(OI)(CI)(F)" | Out-Null
+
+  $criticalFiles = @("Dms.Agent.Service.exe", "Dms.Agent.Service.dll", "Dms.Agent.Core.dll", "Dms.Freeze.Client.dll", "Dms.Freeze.Core.dll")
+  $manifestFiles = [ordered]@{}
+  $stagingRoot = "$backupRoot.new"
+  if (Test-Path $stagingRoot) { Remove-Item -Recurse -Force $stagingRoot }
+  New-Item -ItemType Directory -Force -Path $stagingRoot | Out-Null
   foreach ($name in $criticalFiles) {
     $path = Join-Path $InstallDir $name
     if (Test-Path -Path $path -PathType Leaf) {
-      $hash = (Get-FileHash -Path $path -Algorithm SHA256).Hash.ToLowerInvariant()
-      $manifestFiles[$name] = $hash
-      Copy-Item -Path $path -Destination (Join-Path $backupRoot $name) -Force
+      $manifestFiles[$name] = (Get-FileHash -Path $path -Algorithm SHA256).Hash.ToLowerInvariant()
+      Copy-Item -Path $path -Destination (Join-Path $stagingRoot $name) -Force
     }
   }
+  if ($manifestFiles.Count -eq 0) { throw "no critical files found in $InstallDir" }
 
-  $manifest = @{
-    schema = "dms.integrity-manifest.v1"
-    updated_at = [DateTimeOffset]::UtcNow.ToString("o")
-    files = $manifestFiles
+  # The version of the installed agent (major.minor.build), the same normalisation the agent uses.
+  $fv = (Get-Item $ExePath).VersionInfo
+  $versionText = if ($fv.ProductVersion) { $fv.ProductVersion } else { $fv.FileVersion }
+  $parsed = $null
+  if (-not [version]::TryParse(($versionText -split '[+\- ]')[0], [ref]$parsed)) { throw "cannot read the agent version of $ExePath" }
+  $version = "{0}.{1}.{2}" -f $parsed.Major, $parsed.Minor, [Math]::Max($parsed.Build, 0)
+
+  # Update record (hash-chained, same text as IntegrityUpdateRecord.ChainText in the agent).
+  $recordPath = Join-Path $securityRoot "update-record.json"
+  $seq = 1; $prevChain = ""; $prevVersion = ""
+  if (Test-Path $recordPath) {
+    try {
+      $old = Get-Content -Raw -Path $recordPath | ConvertFrom-Json
+      $seq = [int64]$old.seq + 1; $prevChain = [string]$old.chain; $prevVersion = [string]$old.version
+    } catch { }
   }
-  $manifest | ConvertTo-Json -Depth 5 | Set-Content -Path (Join-Path $securityRoot "integrity-manifest.json") -Encoding UTF8
+  $packageSha = if ($env:DMS_UPDATE_PACKAGE_SHA256) { $env:DMS_UPDATE_PACKAGE_SHA256.ToLowerInvariant() } else { "" }
+  $chainText = "dms.update-record.v1`n$seq`n$version`n$packageSha`n$prevChain`n"
+  $names = [string[]]@($manifestFiles.Keys)
+  [Array]::Sort($names, [StringComparer]::Ordinal)
+  foreach ($n in $names) { $chainText += "$n=$($manifestFiles[$n])`n" }
+  $sha = [System.Security.Cryptography.SHA256]::Create()
+  $chain = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($chainText))) -replace '-', '').ToLowerInvariant()
+  $record = [ordered]@{
+    schema = "dms.update-record.v1"; seq = $seq; version = $version; previous_version = $prevVersion; package_sha256 = $packageSha
+    recorded_at = [DateTimeOffset]::UtcNow.ToString("o"); files = $manifestFiles; prev_chain = $prevChain; chain = $chain
+  }
+  $utf8 = New-Object Text.UTF8Encoding($false)
+  [IO.File]::WriteAllText("$recordPath.tmp", ($record | ConvertTo-Json -Depth 5), $utf8)
+  Move-Item -Force "$recordPath.tmp" $recordPath
+
+  # Backup first, manifest last (a crash in between leaves a record the agent can verify against).
+  if (Test-Path $backupRoot) { Remove-Item -Recurse -Force $backupRoot }
+  Move-Item -Force $stagingRoot $backupRoot
+  $manifest = [ordered]@{
+    schema = "dms.integrity-manifest.v2"; agent_version = $version
+    updated_at = [DateTimeOffset]::UtcNow.ToString("o"); files = $manifestFiles
+  }
+  $manifestPath = Join-Path $securityRoot "integrity-manifest.json"
+  [IO.File]::WriteAllText("$manifestPath.tmp", ($manifest | ConvertTo-Json -Depth 5), $utf8)
+  Move-Item -Force "$manifestPath.tmp" $manifestPath
 }
 catch {
-  Write-Warning "Unable to refresh tamper integrity baseline: $($_.Exception.Message)"
+  throw "Unable to refresh the tamper integrity baseline (the agent would treat the new files as tampered): $($_.Exception.Message)"
 }
 
 try {

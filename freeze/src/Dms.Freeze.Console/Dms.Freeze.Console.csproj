@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Dms.Freeze.Console</RootNamespace>
+    <AssemblyName>dmsfreeze</AssemblyName>
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <Description>dmsfreeze.exe - command line administration for the DMS Freeze engine.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Dms.Freeze.Client\Dms.Freeze.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dms.Freeze.Tests" />
+  </ItemGroup>
+</Project>

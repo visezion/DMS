@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Exceptions\ProtectionException;
 use App\Http\Controllers\Controller;
 use App\Models\Policy;
 use App\Models\PolicyRule;
 use App\Models\PolicyVersion;
 use App\Services\AuditLogger;
+use App\Services\Protection\WorkstationProtectionRuleValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -38,6 +40,36 @@ class PolicyAdminController extends Controller
             'version_number' => ['required', 'integer'],
             'rules' => ['required', 'array'],
         ]);
+
+        // workstation_protection rules are validated strictly (including the exclusion deny-list) so an unsafe
+        // rule can never be versioned or assigned; other rule types keep their existing behaviour.
+        $protectionValidator = app(WorkstationProtectionRuleValidator::class);
+        $protectionErrors = [];
+        foreach ($payload['rules'] as $idx => $rule) {
+            if (is_array($rule) && ($rule['type'] ?? null) === WorkstationProtectionRuleValidator::RULE_TYPE) {
+                $result = $protectionValidator->validate($rule['config'] ?? []);
+                foreach ($result['errors'] as $error) {
+                    $protectionErrors["rules.$idx.config.".$error['path']][] = $error['message'];
+                }
+            }
+        }
+        if ($protectionErrors !== []) {
+            throw ProtectionException::validation($protectionErrors, 'The workstation_protection rule is invalid.');
+        }
+
+        // app_control / device_control rules: validated like the agent does; an enforce rule needs an approval recorded by the Lockdown pages.
+        $lockdownErrors = [];
+        foreach ($payload['rules'] as $idx => $rule) {
+            if (is_array($rule) && \App\Services\Lockdown\LockdownRules::isLockdownRule($rule['type'] ?? null)) {
+                $message = \App\Services\Lockdown\LockdownRules::firstError((string) $rule['type'], $rule['config'] ?? []);
+                if ($message !== null) {
+                    $lockdownErrors["rules.$idx.config"][] = $message;
+                }
+            }
+        }
+        if ($lockdownErrors !== []) {
+            throw ProtectionException::validation($lockdownErrors, 'The application control or device control rule is invalid.');
+        }
 
         $version = PolicyVersion::query()->create([
             'id' => (string) Str::uuid(),

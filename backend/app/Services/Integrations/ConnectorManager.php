@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Services\Integrations;
+
+use App\Integrations\ConnectorRegistry;
+use App\Integrations\Contracts\ConnectorContext;
+use App\Integrations\Contracts\Health;
+use App\Integrations\Contracts\Manifest;
+use App\Integrations\Contracts\Outcome;
+use App\Integrations\Support\SchemaValidator;
+use App\Models\ConnectorInstance;
+use App\Services\AuditLogger;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * Create / configure / enable / test connector instances. All changes are audited (without secret values).
+ *
+ * Secrets are write-only: after save they are only ever decrypted into a ConnectorContext for a connector call. A blank
+ * secret field on update keeps the stored value; a secret is removed only with an explicit clear request.
+ */
+class ConnectorManager
+{
+    public function __construct(
+        private readonly ConnectorRegistry $registry,
+        private readonly SchemaValidator $validator,
+        private readonly HealthMonitor $health,
+        private readonly AuditLogger $audit,
+    ) {
+    }
+
+    /**
+     * @param  array<string,mixed>  $input  raw form input keyed by schema property
+     */
+    public function create(string $connectorId, string $name, array $input, ?int $userId = null): ConnectorInstance
+    {
+        $manifest = $this->registry->manifest($connectorId);
+        $name = $this->cleanName($name);
+        [$config, $secrets] = $this->split($manifest, $input, []);
+        $errors = $this->validator->validate($manifest->schema, $config + $secrets);
+        $this->throwIfInvalid($errors);
+
+        $instance = new ConnectorInstance([
+            'connector' => $connectorId,
+            'name' => $name,
+            'config' => $config,
+            'secrets' => $secrets,
+            'enabled' => false,
+            'scope' => 'platform',
+            'created_by' => $userId,
+        ]);
+        $instance->state = ConnectorInstance::STATE_DISABLED;
+        $instance->save();
+
+        $this->audit->log('integration.created', 'connector_instance', $instance->id, null, $this->auditShape($manifest, $instance), $userId);
+
+        return $instance;
+    }
+
+    /**
+     * @param  array<string,mixed>  $input
+     * @param  array<int,string>  $clearSecrets  secret fields to remove
+     */
+    public function update(ConnectorInstance $instance, string $name, array $input, ?int $userId = null, array $clearSecrets = []): ConnectorInstance
+    {
+        $manifest = $this->registry->manifest($instance->connector);
+        $before = $this->auditShape($manifest, $instance);
+        $existingSecrets = (array) ($instance->secrets ?? []);
+        foreach ($clearSecrets as $field) {
+            unset($existingSecrets[$field]);
+        }
+        [$config, $secrets] = $this->split($manifest, $input, $existingSecrets);
+        $errors = $this->validator->validate($manifest->schema, $config + $secrets);
+        $this->throwIfInvalid($errors);
+
+        $instance->name = $this->cleanName($name);
+        $instance->config = $config;
+        $instance->secrets = $secrets;
+        $instance->consecutive_failures = 0;
+        $instance->last_error = null;
+        $instance->circuit_open_until = null;
+        $instance->next_check_at = null;
+        $this->health->refreshState($instance, true);
+
+        $this->audit->log('integration.updated', 'connector_instance', $instance->id, $before, $this->auditShape($manifest, $instance), $userId);
+
+        return $instance;
+    }
+
+    public function setEnabled(ConnectorInstance $instance, bool $enabled, ?int $userId = null): ConnectorInstance
+    {
+        $manifest = $this->registry->manifest($instance->connector);
+        $before = $this->auditShape($manifest, $instance);
+        if ($enabled && ! $this->isConfigured($instance)) {
+            throw ValidationException::withMessages(['enabled' => 'Finish the configuration before enabling this integration.']);
+        }
+        $instance->enabled = $enabled;
+        $instance->next_check_at = null; // probe soon after enabling
+        $this->health->refreshState($instance, $this->isConfigured($instance));
+
+        $this->audit->log($enabled ? 'integration.enabled' : 'integration.disabled', 'connector_instance', $instance->id, $before, $this->auditShape($manifest, $instance), $userId);
+
+        return $instance;
+    }
+
+    public function delete(ConnectorInstance $instance, ?int $userId = null): void
+    {
+        $manifest = $this->registry->manifest($instance->connector);
+        $before = $this->auditShape($manifest, $instance);
+        $id = $instance->id;
+        $instance->delete();
+        $this->audit->log('integration.deleted', 'connector_instance', $id, $before, null, $userId);
+    }
+
+    /**
+     * Scheduled/on-demand probe. Never throws.
+     */
+    public function checkHealth(ConnectorInstance $instance): Health
+    {
+        if (! $this->isConfigured($instance)) {
+            $this->health->refreshState($instance, false);
+
+            return Health::failed('Not configured.');
+        }
+        try {
+            $result = $this->registry->make($instance->connector)->health($this->context($instance));
+        } catch (Throwable $e) {
+            $result = Health::failed($this->scrub($instance, $e->getMessage()));
+        }
+        $result = $result->ok ? $result : Health::failed($this->scrub($instance, (string) $result->message));
+        $this->health->recordHealth($instance, $result);
+
+        return $result;
+    }
+
+    /**
+     * The "Test" button: a real harmless message through the connector, and the result is recorded as health.
+     */
+    public function test(ConnectorInstance $instance, ?int $userId = null): Outcome
+    {
+        $manifest = $this->registry->manifest($instance->connector);
+        if (! $this->isConfigured($instance)) {
+            return Outcome::failed('Not configured.', false);
+        }
+        try {
+            $outcome = $this->registry->make($instance->connector)->test($this->context($instance));
+        } catch (Throwable $e) {
+            $outcome = Outcome::failed($e->getMessage());
+        }
+        if (! $outcome->ok) {
+            $outcome = Outcome::failed($this->scrub($instance, (string) $outcome->message), $outcome->retryable);
+        }
+        if ($instance->enabled) {
+            $this->health->recordHealth($instance, $outcome->ok ? Health::ok($outcome->message) : Health::failed((string) $outcome->message));
+        } else {
+            $instance->forceFill(['last_checked_at' => now(), 'last_error' => $outcome->ok ? null : $outcome->message])->save();
+        }
+        $this->audit->log('integration.tested', 'connector_instance', $instance->id, null, [
+            'connector' => $manifest->id,
+            'ok' => $outcome->ok,
+            'message' => $outcome->message,
+        ], $userId);
+
+        return $outcome;
+    }
+
+    public function isConfigured(ConnectorInstance $instance): bool
+    {
+        $manifest = $this->registry->manifest($instance->connector);
+        $merged = (array) ($instance->config ?? []) + (array) ($instance->secrets ?? []);
+
+        return $this->validator->validate($manifest->schema, $merged) === [];
+    }
+
+    public function context(ConnectorInstance $instance): ConnectorContext
+    {
+        return new ConnectorContext($instance->id, $instance->tenant_id, (array) ($instance->config ?? []), (array) ($instance->secrets ?? []));
+    }
+
+    /**
+     * What the browser may see: plain config plus, per secret field, only whether a value is stored.
+     *
+     * @return array{config:array<string,mixed>,secrets_set:array<string,bool>}
+     */
+    public function viewModel(ConnectorInstance $instance): array
+    {
+        $manifest = $this->registry->manifest($instance->connector);
+        $secrets = (array) ($instance->secrets ?? []);
+        $set = [];
+        foreach ($manifest->secretFields() as $field) {
+            $set[$field] = isset($secrets[$field]) && $secrets[$field] !== '';
+        }
+
+        return ['config' => (array) ($instance->config ?? []), 'secrets_set' => $set];
+    }
+
+    /**
+     * Remove every secret value of the instance from a message (connector errors can echo credentials).
+     */
+    public function scrub(ConnectorInstance $instance, string $message): string
+    {
+        foreach ((array) ($instance->secrets ?? []) as $value) {
+            if (is_string($value) && strlen($value) >= 4) {
+                $message = str_replace($value, '***', $message);
+            }
+        }
+
+        return $message;
+    }
+
+    /**
+     * @param  array<string,mixed>  $input
+     * @param  array<string,mixed>  $existingSecrets
+     * @return array{0:array<string,mixed>,1:array<string,mixed>}
+     */
+    private function split(Manifest $manifest, array $input, array $existingSecrets): array
+    {
+        $coerced = $this->validator->coerce($manifest->schema, $input);
+        $secretFields = $manifest->secretFields();
+        $config = [];
+        $secrets = [];
+        foreach ($coerced as $field => $value) {
+            if (in_array($field, $secretFields, true)) {
+                continue;
+            }
+            $config[$field] = $value;
+        }
+        foreach ($secretFields as $field) {
+            if (isset($coerced[$field]) && $coerced[$field] !== '') {
+                $secrets[$field] = $coerced[$field];
+            } elseif (isset($existingSecrets[$field])) {
+                $secrets[$field] = $existingSecrets[$field];
+            }
+        }
+
+        return [$config, $secrets];
+    }
+
+    /**
+     * Audit payload: config values are recorded, secrets only as "set" flags.
+     *
+     * @return array<string,mixed>
+     */
+    private function auditShape(Manifest $manifest, ConnectorInstance $instance): array
+    {
+        $view = $this->viewModel($instance);
+
+        return [
+            'connector' => $manifest->id,
+            'name' => $instance->name,
+            'enabled' => (bool) $instance->enabled,
+            'state' => $instance->state,
+            'config' => $view['config'],
+            'secrets_set' => $view['secrets_set'],
+        ];
+    }
+
+    private function cleanName(string $name): string
+    {
+        $name = trim(mb_substr($name, 0, 120));
+        if ($name === '') {
+            throw ValidationException::withMessages(['name' => 'Give this integration a name.']);
+        }
+
+        return $name;
+    }
+
+    /**
+     * @param  array<string,string>  $errors
+     */
+    private function throwIfInvalid(array $errors): void
+    {
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+}

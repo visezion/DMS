@@ -1,0 +1,36 @@
+Windows Registry Editor Version 5.00
+
+; ======================================================================================================
+; DMS Credential Provider - registration TEMPLATE for LAB PCs (Windows 11 VM with a checkpoint) ONLY.
+;
+;   DO NOT DOUBLE-CLICK / IMPORT THIS FILE ON A PERSONAL OR PRODUCTION MACHINE.
+;
+; A wrong credential provider can break the sign-in screen. On a lab VM the standard Windows tile stays,
+; and Safe Mode / unregister.reg / Unregister-DmsCredentialProvider.ps1 recover it, but only a VM
+; checkpoint is a guaranteed way back.
+;
+; Before importing: edit the DLL path below (double backslashes) and make sure DmsLogonService is running.
+; The DMS agent does the same thing with the values from identity-manifest.json; this file is the manual equivalent.
+; ======================================================================================================
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{7D0A5F3E-3C1B-4B5F-9E2A-6D1C8B4A2F10}]
+@="DMS Credential Provider"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{7D0A5F3E-3C1B-4B5F-9E2A-6D1C8B4A2F10}\InprocServer32]
+@="C:\\Program Files\\DMS\\Identity\\DmsCredentialProvider.dll"
+"ThreadingModel"="Apartment"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Providers\{7D0A5F3E-3C1B-4B5F-9E2A-6D1C8B4A2F10}]
+@="DMS Credential Provider"
+
+; The filter. With "university_only": true in %ProgramData%\DMS\Identity\config.json it hides every other provider on sign-in, unlock and
+; change-password (never in Safe Mode or remote sessions). Without that config key it changes nothing.
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{E2BE36B5-6890-4C18-942E-6A6E58BA606F}]
+@="DMS Credential Provider Filter"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\CLSID\{E2BE36B5-6890-4C18-942E-6A6E58BA606F}\InprocServer32]
+@="C:\\Program Files\\DMS\\Identity\\DmsCredentialProvider.dll"
+"ThreadingModel"="Apartment"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\Credential Provider Filters\{E2BE36B5-6890-4C18-942E-6A6E58BA606F}]
+@="DMS Credential Provider Filter"

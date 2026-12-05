@@ -33,4 +33,12 @@ class ThreatFinding extends Model
     {
         return $this->hasMany(AutonomousDecision::class, 'finding_id');
     }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
 }

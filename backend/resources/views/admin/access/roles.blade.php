@@ -18,7 +18,8 @@
     @include('admin.access.partials.subnav', [
         'active' => 'roles',
         'title' => 'Roles',
-        'description' => 'See created roles in gallery view and open the create tab when you need a new one.',
+        'description' => 'Roles and what they allow',
+        'help' => 'See created roles in gallery view and open the create tab when you need a new one.',
     ])
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

@@ -1,0 +1,63 @@
+name: Release
+
+# Builds the Windows agent and the protection engine in CI (never on the production server) and publishes
+# SHA-256 checksums. Trigger: push a tag like v1.7.0, or run manually.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version label for the artifacts (e.g. 1.7.0)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build win-x64 artifacts
+    runs-on: windows-latest
+    env:
+      VERSION: ${{ github.event.inputs.version || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: agent/global.json
+
+      - name: Test before publishing
+        run: |
+          dotnet test agent/Dms.Agent.sln --nologo --configuration Release
+          dotnet test freeze/Dms.Freeze.sln --nologo --configuration Release
+
+      # Project names follow agent/src and freeze/src. The kernel driver (freeze/driver) is research and is not built.
+      - name: Publish agent service
+        run: dotnet publish agent/src/Dms.Agent.Service/Dms.Agent.Service.csproj -c Release -r win-x64 --self-contained true -o out/agent
+
+      - name: Publish protection engine (service and console)
+        run: |
+          dotnet publish freeze/src/Dms.Freeze.Service/Dms.Freeze.Service.csproj -c Release -r win-x64 --self-contained true -o out/engine
+          dotnet publish freeze/src/Dms.Freeze.Console/Dms.Freeze.Console.csproj -c Release -r win-x64 --self-contained true -o out/engine
+
+      # TODO(signing): Authenticode-sign out/**/*.exe and *.dll here using the internal-PKI code-signing certificate
+      # (see docs/strategy/ internal-PKI plan). Signing material must come from a protected GitHub Environment
+      # or an HSM/remote signer, never from files in this repository. Until then artifacts are UNSIGNED.
+
+      - name: Package and checksum
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path out/agent/* -DestinationPath "dist/dms-agent-$env:VERSION-win-x64.zip"
+          Compress-Archive -Path out/engine/* -DestinationPath "dist/dms-freeze-$env:VERSION-win-x64.zip"
+          Get-ChildItem dist -File | ForEach-Object {
+            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($_.Name)" | Out-File -FilePath (Join-Path dist 'SHA256SUMS.txt') -Append -Encoding ascii
+          }
+          Get-Content dist/SHA256SUMS.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dms-release-${{ env.VERSION }}
+          path: dist/*
+          if-no-files-found: error

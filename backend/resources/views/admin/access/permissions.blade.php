@@ -9,7 +9,8 @@
     @include('admin.access.partials.subnav', [
         'active' => 'permissions',
         'title' => 'Permission Library',
-        'description' => 'Review action-level entitlements by domain, see which roles currently carry them, and use that map before expanding production access.',
+        'description' => 'What each permission allows',
+        'help' => 'Review action-level entitlements by domain, see which roles currently carry them, and use that map before expanding production access.',
     ])
 
     <section class="grid gap-4 lg:grid-cols-3">

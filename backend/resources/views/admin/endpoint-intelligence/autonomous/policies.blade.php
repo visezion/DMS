@@ -1,7 +1,8 @@
 <x-admin-layout title="Autonomous Response Policies" heading="Endpoint Intelligence">
     @include('admin.endpoint-intelligence.autonomous.partials.subnav', [
         'title' => 'Autonomous Response Policies',
-        'description' => 'Define confidence, scope, and execution mode for self-healing decisions.',
+        'short' => 'When automation may act',
+        'help' => 'Define confidence, scope, and execution mode for self-healing decisions.',
     ])
 
     <section class="mt-5 grid gap-5 xl:grid-cols-[0.95fr,1.05fr]">

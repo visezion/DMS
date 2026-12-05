@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -9,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class BehaviorPolicyFeedback extends Model
 {
+    use BelongsToTenant;
     use HasFactory;
     use HasUuids;
 
@@ -34,5 +36,12 @@ class BehaviorPolicyFeedback extends Model
     {
         return $this->belongsTo(BehaviorAnomalyCase::class, 'anomaly_case_id');
     }
-}
 
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'recommendation_id' => \App\Models\BehaviorPolicyRecommendation::class,
+        ];
+    }
+}

@@ -1,0 +1,129 @@
+<x-admin-layout title="Backups and recovery" heading="Backups and recovery">
+    @php
+        $fmtBytes = function ($b) { if ($b === null) { return '-'; } $u = ['B', 'KB', 'MB', 'GB', 'TB']; $i = 0; $b = (float) $b; while ($b >= 1024 && $i < 4) { $b /= 1024; $i++; } return round($b, $i ? 1 : 0).' '.$u[$i]; };
+        $can = (object) $can;
+    @endphp
+    <div class="space-y-5" data-backups-page>
+        <x-ui.page-header title="Backups and recovery" description="Encrypted server backups" help="Encrypted backups of this DMS server (database, keys, certificate authority, settings), checked automatically and tested with restore drills. Restoring the live server is done on the host with dmsctl, never from this page." icon="hard-drive">
+            @if ($can->manage)
+                <form method="post" action="{{ route('admin.backups.run') }}">@csrf<x-ui.button variant="primary" type="submit" icon="play" data-backup-run>Back up now</x-ui.button></form>
+            @endif
+            <x-ui.button :href="route('admin.config-history.index')" icon="history">Configuration history</x-ui.button>
+            <x-ui.button :href="route('admin.backups.endpoints')" icon="monitor">Endpoint file backup</x-ui.button>
+        </x-ui.page-header>
+
+        @if (session('status'))<x-ui.alert tone="success"><span data-backup-status>{{ session('status') }}</span></x-ui.alert>@endif
+        @if ($errors->any())<x-ui.alert tone="danger">@foreach ($errors->all() as $m)<p data-backup-error>{{ $m }}</p>@endforeach</x-ui.alert>@endif
+        @if ($stale)<x-ui.alert tone="warning"><span data-backup-stale>Backups are enabled but the last successful one is older than {{ config('backup.stale_after_hours') }} hours (or there is none).</span></x-ui.alert>@endif
+        @if ($cfg['recipient'] === '')<x-ui.alert tone="warning">No encryption key is set yet. Backups are never written unencrypted, so set a key below first.</x-ui.alert>@endif
+
+        <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <x-ui.stat label="Last successful backup" :value="$last?->finished_at?->diffForHumans() ?? 'never'" :hint="$last?->file_name" :tone="$stale ? 'warning' : null" />
+            <x-ui.stat label="Size" :value="$fmtBytes($last?->size_bytes)" />
+            <x-ui.stat label="Last verification" :value="$last?->verify_status === 'ok' ? 'OK ('.$last->verify_level.')' : ($last?->verify_status === 'failed' ? 'FAILED' : 'not yet')" :tone="$last?->verify_status === 'failed' ? 'danger' : null" />
+            <x-ui.stat label="Last restore drill" :value="$last?->drill_status === 'ok' ? 'passed' : ($last?->drill_status === 'failed' ? 'FAILED' : 'not yet')" :hint="$last?->drill_at?->diffForHumans()" :tone="$last?->drill_status === 'failed' ? 'danger' : null" />
+        </div>
+
+        <x-ui.card title="Backups" description="Newest first. Verify checks the checksum and file structure without any key. Paste your secret key or passphrase (used once, never stored) to also decrypt and re-hash every file, or to run a restore drill.">
+            <div class="ds-table-wrap">
+                <table class="ds-table" data-backup-table>
+                    <thead><tr><th>When</th><th>Result</th><th>File</th><th>Verify</th><th>Restore drill</th><th>Copies</th><th></th></tr></thead>
+                    <tbody>
+                    @forelse ($runs as $run)
+                        <tr data-backup-run-id="{{ $run->id }}">
+                            <td>{{ ($run->finished_at ?? $run->created_at)->toDayDateTimeString() }}<br><span class="text-xs">{{ $run->trigger }}</span></td>
+                            <td>@if ($run->status === 'success')<x-ui.badge tone="success">Success</x-ui.badge>@elseif ($run->status === 'failed')<x-ui.badge tone="danger">Failed</x-ui.badge><p class="text-xs mt-1">{{ $run->error }}</p>@else<x-ui.badge tone="info">Running</x-ui.badge>@endif</td>
+                            <td class="text-xs">@if ($run->file_name){{ $run->file_name }}<br>{{ $fmtBytes($run->size_bytes) }} · {{ $run->encryption }} · key {{ $run->key_id }}<br><span class="font-mono break-all">{{ $run->sha256 }}</span>@if ($run->pruned)<br><em>pruned</em>@endif @endif</td>
+                            <td class="text-xs">@if ($run->verify_status)<x-ui.badge :tone="$run->verify_status === 'ok' ? 'success' : 'danger'">{{ $run->verify_status === 'ok' ? 'OK' : 'Failed' }} ({{ $run->verify_level }})</x-ui.badge><br>{{ $run->verify_detail }}@else - @endif</td>
+                            <td class="text-xs">
+                                @if ($run->drill_status)
+                                    <x-ui.badge :tone="$run->drill_status === 'ok' ? 'success' : 'danger'">{{ $run->drill_status === 'ok' ? 'Passed' : 'Failed' }}</x-ui.badge> {{ $run->drill_at?->diffForHumans() }}
+                                    <details><summary>Report</summary>
+                                        <p>{{ $run->drill_report['source'] ?? '' }} ({{ $run->drill_report['level'] ?? '' }}, {{ $run->drill_report['seconds'] ?? '' }} s)</p>
+                                        <ul>@foreach (($run->drill_report['checks'] ?? []) as $c)<li>{{ $c['ok'] ? 'ok' : 'FAIL' }} - {{ $c['name'] }}: {{ $c['detail'] }}</li>@endforeach</ul>
+                                    </details>
+                                @else - @endif
+                            </td>
+                            <td class="text-xs">@foreach (($run->destinations ?? []) as $d)<div>{{ $d['ok'] ? 'ok' : 'FAILED' }} - {{ $d['name'] }}@if (! $d['ok']) ({{ $d['message'] }})@endif</div>@endforeach</td>
+                            <td>
+                                @if ($run->status === 'success' && ! $run->pruned && $can->manage)
+                                    <form method="post" action="{{ route('admin.backups.verify', ['id' => $run->id]) }}" class="mb-2">@csrf
+                                        <input class="ds-input" type="password" name="secret" placeholder="Secret key or passphrase (optional)" autocomplete="off">
+                                        <x-ui.button size="sm" type="submit">Verify</x-ui.button>
+                                    </form>
+                                    <form method="post" action="{{ route('admin.backups.drill', ['id' => $run->id]) }}" class="mb-2">@csrf
+                                        <input class="ds-input" type="password" name="secret" placeholder="Secret key or passphrase" autocomplete="off" required>
+                                        <x-ui.button size="sm" type="submit">Restore drill</x-ui.button>
+                                    </form>
+                                @endif
+                                @if ($run->status === 'success' && ! $run->pruned && $can->download)
+                                    <form method="post" action="{{ route('admin.backups.download', ['id' => $run->id]) }}">@csrf
+                                        <input class="ds-input" type="password" name="confirm_password" placeholder="Your password" autocomplete="current-password" required>
+                                        <x-ui.button size="sm" type="submit" icon="download">Download (encrypted)</x-ui.button>
+                                    </form>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="7">No backups yet.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </x-ui.card>
+
+        @if ($can->manage)
+        <div class="grid gap-5 lg:grid-cols-2">
+            <x-ui.card title="Encryption key" description="Backups are encrypted to a PUBLIC key. DMS never stores anything that can open them: keep the secret key or passphrase off this server (password manager and a printed copy).">
+                <p class="text-sm mb-2" data-backup-key>Current key id: <strong>{{ $keyId !== '' ? $keyId : 'none' }}</strong>@if ($cfg['recipient'] !== '') ({{ str_starts_with($cfg['recipient'], 'age1') ? 'age' : 'built-in' }})@endif</p>
+                <form method="post" action="{{ route('admin.backups.key') }}" class="space-y-3">@csrf
+                    <x-ui.field label="Passphrase (at least 12 characters)" help="Only a public key derived from it is kept; the passphrase is forgotten immediately. Needed again to read or restore a backup.">
+                        <input class="ds-input" type="password" name="passphrase" autocomplete="new-password">
+                    </x-ui.field>
+                    <x-ui.field label="Repeat passphrase"><input class="ds-input" type="password" name="passphrase_confirmation" autocomplete="new-password"></x-ui.field>
+                    <x-ui.field label="or paste a recipient" help="dmsr1:... from 'php artisan dms:backup keygen' (the secret stays with you){{ $ageAvailable ? ', or an age1... public key (age is installed here)' : '' }}.">
+                        <input class="ds-input" name="recipient" maxlength="300" placeholder="dmsr1:...">
+                    </x-ui.field>
+                    <x-ui.button variant="primary" type="submit">Set key</x-ui.button>
+                </form>
+            </x-ui.card>
+
+            <x-ui.card title="Schedule, retention and destinations">
+                <form method="post" action="{{ route('admin.backups.settings') }}" class="space-y-3">@csrf
+                    <label class="flex gap-2 items-center"><input type="checkbox" name="enabled" value="1" @checked($cfg['enabled'])> Run scheduled backups</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <x-ui.field label="Frequency"><select class="ds-select" name="frequency">@foreach (['hourly', 'daily', 'weekly'] as $f)<option value="{{ $f }}" @selected($cfg['frequency'] === $f)>{{ $f }}</option>@endforeach</select></x-ui.field>
+                        <x-ui.field label="Time (server)"><input class="ds-input" name="time" value="{{ $cfg['time'] }}" pattern="[0-2][0-9]:[0-5][0-9]"></x-ui.field>
+                        <x-ui.field label="Weekday (weekly)"><select class="ds-select" name="weekday">@foreach (['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $i => $d)<option value="{{ $i }}" @selected((int) $cfg['weekday'] === $i)>{{ $d }}</option>@endforeach</select></x-ui.field>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <x-ui.field label="Keep the newest"><input class="ds-input" type="number" name="keep_last" min="1" max="365" value="{{ $cfg['keep_last'] }}"></x-ui.field>
+                        <x-ui.field label="and anything newer than (days)"><input class="ds-input" type="number" name="keep_days" min="1" max="3650" value="{{ $cfg['keep_days'] }}"></x-ui.field>
+                    </div>
+                    <label class="flex gap-2 items-center"><input type="checkbox" name="include_env" value="1" @checked($cfg['include_env'])> Include the server .env (needed to rebuild on a new host; contains APP_KEY and passwords)</label>
+                    <label class="flex gap-2 items-center"><input type="checkbox" name="include_artifacts" value="1" @checked($cfg['include_artifacts'])> Include uploaded agent releases and package files (can be large)</label>
+                    <label class="flex gap-2 items-center"><input type="checkbox" name="inline_drill" value="1" @checked($cfg['inline_drill'])> Run a restore drill on every backup (in a temporary database; the live one is never touched)</label>
+                    <fieldset>
+                        <legend class="ds-label">Copy backups off this server to</legend>
+                        @forelse ($targets as $t)
+                            <label class="flex gap-2 items-center"><input type="checkbox" name="destinations[]" value="{{ $t->id }}" @checked(in_array($t->id, (array) $cfg['destinations'], true))> {{ $t->name }} <span class="text-xs">({{ $t->connector }}, {{ $t->state ?? '' }})</span></label>
+                        @empty
+                            <p class="text-sm">None configured. Add a "Backups: ..." connector (folder or share, SFTP, S3-compatible) under <a href="{{ route('admin.integrations.index') }}">Integrations</a>. Without one, backups stay on this server: copy them off by hand.</p>
+                        @endforelse
+                    </fieldset>
+                    <x-ui.button variant="primary" type="submit">Save</x-ui.button>
+                </form>
+            </x-ui.card>
+        </div>
+        @endif
+
+        <x-ui.card title="How to restore" description="Restoring is a host operation by design: nothing in the web console can overwrite the live server.">
+            <ol class="list-decimal pl-5 space-y-1 text-sm">
+                <li>Get the archive (<code>dms-backup-*.dmsb</code>) from this server, your off-server copy, or Download above, and keep your secret key or passphrase ready.</li>
+                <li>On the DMS host: <code>dmsctl restore FILE --verify</code> decrypts and checks it without changing anything.</li>
+                <li>Then <code>dmsctl restore FILE --yes</code> stops the app, replaces the database, keys and certificate authority, and starts it again.</li>
+                <li>Full runbook (server lost, new host, failed upgrade, branch relays): <code>docs/strategy/BACKUP_AND_DR.md</code>.</li>
+            </ol>
+        </x-ui.card>
+    </div>
+</x-admin-layout>

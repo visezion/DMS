@@ -4,35 +4,15 @@
         $activeTenant = $activeTenantId ? $tenantMap->get($activeTenantId) : null;
     @endphp
 
-    <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-wide text-slate-500">Tenants</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ (int) ($summary['tenants_total'] ?? 0) }}</p>
-            <p class="mt-1 text-xs text-slate-500">
-                Active {{ (int) ($summary['tenants_active'] ?? 0) }} / Inactive {{ (int) ($summary['tenants_inactive'] ?? 0) }}
-            </p>
-        </article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-wide text-slate-500">Users</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ (int) ($summary['users_total'] ?? 0) }}</p>
-            <p class="mt-1 text-xs text-slate-500">Platform accounts: {{ (int) ($summary['platform_users'] ?? 0) }}</p>
-        </article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-wide text-slate-500">Devices</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ (int) ($summary['devices_total'] ?? 0) }}</p>
-            <p class="mt-1 text-xs text-slate-500">Online now: {{ (int) ($summary['devices_online'] ?? 0) }}</p>
-        </article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-wide text-slate-500">Jobs</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ (int) ($summary['jobs_total'] ?? 0) }}</p>
-            <p class="mt-1 text-xs text-slate-500">Active queue: {{ (int) ($summary['jobs_active'] ?? 0) }}</p>
-        </article>
-        <article class="rounded-2xl border border-rose-200 bg-rose-50 p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-wide text-rose-700">Failed Jobs</p>
-            <p class="mt-2 text-3xl font-semibold text-rose-700">{{ (int) ($summary['jobs_failed'] ?? 0) }}</p>
-            <p class="mt-1 text-xs text-rose-700">Review retries and delivery posture.</p>
-        </article>
-    </div>
+    <x-ui.page-header title="SaaS dashboard" description="Totals across tenants" help="Platform-wide totals across tenants, users, devices and jobs." icon="layout-dashboard" />
+
+    <section class="ds-stats">
+        <x-ui.stat label="Tenants" :value="(int) ($summary['tenants_total'] ?? 0)" :hint="'Active '.(int) ($summary['tenants_active'] ?? 0).' / Inactive '.(int) ($summary['tenants_inactive'] ?? 0)" icon="building-2" />
+        <x-ui.stat label="Users" :value="(int) ($summary['users_total'] ?? 0)" :hint="'Platform accounts: '.(int) ($summary['platform_users'] ?? 0)" icon="users" />
+        <x-ui.stat label="Devices" :value="(int) ($summary['devices_total'] ?? 0)" :hint="'Online now: '.(int) ($summary['devices_online'] ?? 0)" icon="monitor" />
+        <x-ui.stat label="Jobs" :value="(int) ($summary['jobs_total'] ?? 0)" :hint="'Active queue: '.(int) ($summary['jobs_active'] ?? 0)" icon="list-checks" />
+        <x-ui.stat label="Failed Jobs" :value="(int) ($summary['jobs_failed'] ?? 0)" hint="Review retries and delivery posture." icon="circle-x" :tone="(int) ($summary['jobs_failed'] ?? 0) > 0 ? 'danger' : null" />
+    </section>
 
     <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
         <div class="flex flex-wrap items-center justify-between gap-3">

@@ -33,4 +33,10 @@ class Role extends Model
     {
         return $this->belongsTo(Tenant::class);
     }
+
+    /** NULL tenant = platform identity (user/role); in a standalone install those belong to the one organisation. */
+    public function tenantAllowsPlatformRows(): bool
+    {
+        return true;
+    }
 }

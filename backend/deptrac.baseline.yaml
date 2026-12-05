@@ -1,0 +1,29 @@
+# Frozen violations that existed when deptrac.yaml was introduced (2026-12-01).
+# Fix one and delete its line; never add lines by hand to hide a new violation.
+# Regenerate: vendor/bin/deptrac analyse --config-file=deptrac.yaml --formatter=baseline --output=deptrac.baseline.yaml
+deptrac:
+  skip_violations:
+    App\Support\Protection\ActionRunner:
+      - App\Services\Protection\CommandBatchResult
+      - App\Services\Protection\CommandSubmission
+      - App\Services\Protection\ProtectionCommandService
+      - App\Services\Protection\ProtectionStatus
+    App\Support\Protection\BatchFlash:
+      - App\Services\Protection\CommandBatchResult
+    App\Support\Protection\NativeTargetAdvisor:
+      - App\Services\Protection\NativeDriverFacts
+    App\Support\Protection\PlainStatus:
+      - App\Services\Protection\ProtectionStatus
+    App\Support\Protection\ProtectionAccess:
+      - App\Services\Protection\ProtectionActionCatalog
+    App\Support\Protection\ProtectionFormat:
+      - App\Services\Protection\ProtectionStatus
+      - App\Services\Protection\ProtectionTime
+    App\Support\Protection\TargetResolver:
+      - App\Services\Protection\ProtectionCommandService
+      - App\Services\Protection\ProtectionStatus
+      - App\Services\Protection\Queries\ProtectionDeviceQuery
+    App\Support\Protection\UiOperation:
+      - App\Services\Protection\ProtectionActionCatalog
+    App\Support\Protection\UiOperations:
+      - App\Services\Protection\WorkstationProtectionRuleValidator

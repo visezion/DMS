@@ -2,7 +2,10 @@
 
 namespace App\Domain\Assistant;
 
+use App\Domain\Common\DeviceProtectionFactsBuilder;
 use App\Domain\Remediation\ActionCatalog;
+use App\Domain\Remediation\ProtectionActionExecutor;
+use App\Domain\Remediation\ProtectionAiActions;
 use App\Models\AiInvestigation;
 use App\Models\AiRecommendation;
 use App\Models\AssistantMessage;
@@ -18,6 +21,9 @@ use App\Models\PackageModel;
 use App\Models\PackageVersion;
 use App\Models\ThreatFinding;
 use App\Models\User;
+use App\Services\Protection\ProtectionStatus;
+use App\Services\Protection\Queries\ProtectionDeviceQuery;
+use App\Services\Protection\Queries\ProtectionOverviewQuery;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
@@ -28,7 +34,11 @@ class AssistantService
     public function __construct(
         private readonly OpenAiChatClient $openAi,
         private readonly AssistantSchemaValidator $validator,
-        private readonly ActionCatalog $actionCatalog
+        private readonly ActionCatalog $actionCatalog,
+        private readonly ProtectionOverviewQuery $protectionOverview,
+        private readonly ProtectionDeviceQuery $protectionDevices,
+        private readonly DeviceProtectionFactsBuilder $protectionFacts,
+        private readonly ProtectionActionExecutor $protectionActions
     ) {
     }
 
@@ -125,6 +135,7 @@ class AssistantService
         $groupContext = $group ? $this->groupContext($group) : null;
         $packageContext = $package ? $this->packageContext($package) : null;
         $fleetContext = $this->fleetContext($effectiveQuestion);
+        $protectionContext = $this->protectionContext($device);
 
         $session = AssistantSession::query()->create([
             'id' => (string) Str::uuid(),
@@ -171,6 +182,7 @@ class AssistantService
             'group' => $groupContext,
             'package' => $packageContext,
             'fleet' => $fleetContext,
+            'protection' => $protectionContext,
             'incident' => $incident ? [
                 'id' => $incident->id,
                 'title' => $incident->title,
@@ -245,12 +257,16 @@ class AssistantService
                 ]);
                 $exposeProviderError = (bool) config('services.openai.assistant_expose_provider_errors', false);
                 $answer['context_gaps'][] = $exposeProviderError
-                    ? 'OpenAI call failed: '.$exception->getMessage()
-                    : 'OpenAI call failed; deterministic fallback was used.';
+                    ? 'AI model call failed: '.$exception->getMessage()
+                    : 'AI model call failed; the built-in rule-based answer was used.';
             }
         } else {
-            $answer['context_gaps'][] = 'OpenAI API key is not configured; deterministic fallback was used.';
+            $answer['context_gaps'][] = 'No AI model is configured (Rule-based mode); the built-in rule-based answer was used.';
         }
+
+        // Whatever produced the answer, it may not present the device in scope as protected unless the protection engine
+        // confirmed it (display status "protected").
+        $answer = $this->guardProtectionClaims($answer, $context);
 
         $investigation->update([
             'model' => $model,
@@ -333,6 +349,10 @@ class AssistantService
             ],
             [
                 'role' => 'system',
+                'content' => 'Protection policy: Workstation Protection (reboot-to-restore) facts are in context.protection (read-only, from stored reports). Never state or imply that a device is protected, frozen or restored on restart unless context.protection.device.display_status is exactly "protected"; a requested mode, an applied policy or an old report does not prove protection. If context.protection.device is missing or its reported value is false, say its protection status is unknown. The only protection action types you may recommend are protection_refresh_status, protection_collect_diagnostics and protection_refreeze: device scope only, no arguments, and protection_refreeze only when context.protection.device.refreeze_applicable is true. A device that uses the native driver (context.protection.device.native_driver) is protected only when display_status says so: a failed volume, an exhausted overlay, test signing off or an unreachable control device are problems to report, never proof of protection. Thawing, restarts or shutdowns, Wake-on-LAN, user notifications, maintenance windows, protection configuration, engine install or uninstall, the console password and recovery actions are never available to you: do not recommend them or offer to perform them.',
+            ],
+            [
+                'role' => 'system',
                 'content' => 'Mode directive: '.$modeDirective,
             ],
             [
@@ -360,7 +380,10 @@ class AssistantService
     {
         $modelContext = $context;
 
-        unset($modelContext['conversation_history'], $modelContext['raw_question']);
+        // The protection block is bounded by construction (protectionContext) and keeps its structure; the generic
+        // depth-limited truncation below would flatten it to "[truncated]".
+        $protection = $modelContext['protection'] ?? null;
+        unset($modelContext['conversation_history'], $modelContext['raw_question'], $modelContext['protection']);
         if (is_array($modelContext['findings'] ?? null)) {
             $modelContext['findings'] = array_values(array_slice($modelContext['findings'], 0, 6));
         }
@@ -381,7 +404,12 @@ class AssistantService
             $modelContext['telemetry'] = $this->truncateForModel($modelContext['telemetry'], 5, 0);
         }
 
-        return $this->truncateForModel($modelContext, 12, 0);
+        $compacted = $this->truncateForModel($modelContext, 12, 0);
+        if (is_array($protection)) {
+            $compacted['protection'] = $protection;
+        }
+
+        return $compacted;
     }
 
     private function truncateForModel(mixed $value, int $maxItems, int $depth): mixed
@@ -601,6 +629,7 @@ class AssistantService
     {
         $actions = [];
         $dropped = 0;
+        $protectionNotes = [];
 
         foreach ($answer['recommended_actions'] ?? [] as $action) {
             $actionType = $this->canonicalizeActionType((string) ($action['action_type'] ?? ''), $action);
@@ -618,18 +647,45 @@ class AssistantService
                 ];
             }
 
+            $arguments = is_array($action['arguments'] ?? null) ? $action['arguments'] : [];
+            $rollbackPossible = (bool) ($action['rollback_possible'] ?? false);
+            $approvalRequired = (bool) ($action['approval_required'] ?? (bool) data_get($this->actionCatalog->get($actionType), 'approval_required', false));
+
+            // Workstation Protection: one device, parameters fixed server-side, always human-approved, and only where the
+            // action applies to the device right now (a re-freeze needs a device that should be protected and is not).
+            if (ProtectionAiActions::isVetted($actionType)) {
+                $protectionDeviceId = ($targetScope['type'] ?? null) === 'device' && ! empty($targetScope['id'])
+                    ? (string) $targetScope['id']
+                    : $defaultDeviceId;
+                $applicability = $protectionDeviceId !== null && $protectionDeviceId !== ''
+                    ? $this->protectionActions->applicability($actionType, $protectionDeviceId)
+                    : ['ok' => false, 'code' => 'device_scope_required', 'reason' => 'a protection action needs exactly one device in scope.'];
+                if (! $applicability['ok']) {
+                    $protectionNotes[] = $actionType.' was not recommended: '.$applicability['reason'];
+                    continue;
+                }
+
+                $targetScope = ['type' => 'device', 'id' => $protectionDeviceId];
+                $arguments = [];
+                $rollbackPossible = false;
+                $approvalRequired = true;
+            }
+
             $actions[] = [
                 'action_type' => $actionType,
                 'target_scope' => $targetScope,
-                'arguments' => is_array($action['arguments'] ?? null) ? $action['arguments'] : [],
+                'arguments' => $arguments,
                 'why_this_action' => (string) ($action['why_this_action'] ?? $answer['why_this_action'] ?? ''),
-                'rollback_possible' => (bool) ($action['rollback_possible'] ?? false),
-                'approval_required' => (bool) ($action['approval_required'] ?? (bool) data_get($this->actionCatalog->get($actionType), 'approval_required', false)),
+                'rollback_possible' => $rollbackPossible,
+                'approval_required' => $approvalRequired,
             ];
         }
 
         if ($dropped > 0) {
             $answer['context_gaps'][] = $dropped.' OpenAI-suggested action(s) were dropped because they are not in the internal action catalog.';
+        }
+        foreach ($protectionNotes as $note) {
+            $answer['context_gaps'][] = $note;
         }
 
         $answer['recommended_actions'] = $actions;
@@ -673,6 +729,22 @@ class AssistantService
             'approved_command' => 'run_approved_command',
             'schedule_restart' => 'schedule_reboot',
             'schedule_reboot' => 'schedule_reboot',
+            // Workstation Protection (the only protection actions the assistant has: see ProtectionAiActions). Anything
+            // else a model invents (thaw, restart, Wake-on-LAN, ...) maps to nothing and is dropped by the catalog check.
+            ProtectionAiActions::REFRESH_STATUS => ProtectionAiActions::REFRESH_STATUS,
+            ProtectionAiActions::COLLECT_DIAGNOSTICS => ProtectionAiActions::COLLECT_DIAGNOSTICS,
+            ProtectionAiActions::REFREEZE => ProtectionAiActions::REFREEZE,
+            'refresh_protection_status' => ProtectionAiActions::REFRESH_STATUS,
+            'refresh_protection' => ProtectionAiActions::REFRESH_STATUS,
+            'check_protection_status' => ProtectionAiActions::REFRESH_STATUS,
+            'protection_status' => ProtectionAiActions::REFRESH_STATUS,
+            'collect_protection_diagnostics' => ProtectionAiActions::COLLECT_DIAGNOSTICS,
+            'protection_diagnostics' => ProtectionAiActions::COLLECT_DIAGNOSTICS,
+            'refreeze' => ProtectionAiActions::REFREEZE,
+            're_freeze' => ProtectionAiActions::REFREEZE,
+            'refreeze_device' => ProtectionAiActions::REFREEZE,
+            're_freeze_device' => ProtectionAiActions::REFREEZE,
+            'freeze_device' => ProtectionAiActions::REFREEZE,
         ];
 
         if (isset($map[$normalized])) {
@@ -1090,6 +1162,367 @@ class AssistantService
         ];
     }
 
+    /**
+     * Read-only Workstation Protection context: a fleet summary (ProtectionOverviewQuery) when any device has reported
+     * protection data, plus the protection state of the device in scope (ProtectionDeviceQuery::detail). Everything
+     * comes from stored reports. A device without protection data is described as exactly that ("reported": false,
+     * status "unknown"): the assistant must say its status is unknown, never that it is protected.
+     *
+     * The block stays small and shallow on purpose: it is sent to the model as-is.
+     *
+     * @return array<string,mixed>|null null when there is nothing to say (no protection data in the fleet, no device in scope)
+     */
+    private function protectionContext(?Device $device): ?array
+    {
+        $context = [
+            'rule' => 'A device is protected only when its display_status is exactly "protected" (confirmed by the protection engine). A requested mode, an applied policy, "frozen" or an old report do not prove it.',
+        ];
+
+        try {
+            $metrics = $this->protectionOverview->metrics();
+            if ((int) ($metrics['reported'] ?? 0) > 0) {
+                $context['fleet'] = array_intersect_key($metrics, array_flip([
+                    'total_enrolled', 'reported', 'protection_capable', 'protected', 'unprotected', 'maintenance', 'pending_restart',
+                    'offline', 'unsupported', 'error', 'unknown', 'overlay_warnings', 'engine_installed',
+                    'native_devices', 'native_failed_devices',
+                ]));
+                $context['attention_devices'] = collect($this->protectionDevices->paginate(['status' => 'unprotected,error,pending_restart'], 6)->items())
+                    ->map(fn (array $row): array => [
+                        'device_id' => $row['device_id'],
+                        'hostname' => $row['hostname'],
+                        'display_status' => $row['display_status'],
+                        'requested_mode' => $row['requested_mode'],
+                        'overlay_status' => data_get($row, 'overlay.status'),
+                    ])
+                    ->values()
+                    ->all();
+            }
+
+            if ($device !== null) {
+                $context['device'] = $this->protectionDeviceContext($device);
+            }
+        } catch (\Throwable $exception) {
+            Log::warning('Assistant protection context could not be built; continuing without it.', [
+                'error_class' => get_class($exception),
+                'error_message' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
+
+        return count($context) > 1 ? $context : null;
+    }
+
+    /**
+     * Compact, read-only native kernel driver facts for the model. A failed volume or an exhausted overlay is a problem to
+     * report; none of these facts proves protection.
+     *
+     * @return array<string,mixed>|null
+     */
+    private function nativeDriverContext(mixed $native): ?array
+    {
+        if (! is_array($native) || (($native['present'] ?? false) !== true && ($native['active'] ?? false) !== true)) {
+            return null;
+        }
+
+        return [
+            'active' => (bool) ($native['active'] ?? false),
+            'driver_version' => $native['driver_version'] ?? null,
+            'test_signing' => $native['test_signing'] ?? null,
+            'control_device' => $native['control_device'] ?? null,
+            'attach_failures' => $native['attach_failures'] ?? null,
+            'failed_volumes' => array_slice((array) ($native['failed_volumes'] ?? []), 0, 8),
+            'worst_overlay_status' => $native['worst_overlay_status'] ?? null,
+            'warnings' => collect($native['warnings'] ?? [])->pluck('code')->take(6)->values()->all(),
+        ];
+    }
+
+    /**
+     * @return array<string,mixed>
+     */
+    private function protectionDeviceContext(Device $device): array
+    {
+        $detail = $this->protectionDevices->detail($device->id, 5, 5) ?? [];
+        $protection = is_array($detail['protection'] ?? null) ? $detail['protection'] : [];
+        $status = (string) ($protection['display_status'] ?? 'unknown');
+
+        $block = [
+            'device_id' => $device->id,
+            'hostname' => $device->hostname,
+            'reported' => (bool) ($protection['reported'] ?? false),
+            'display_status' => $status,
+            'display_label' => (string) ($protection['display_label'] ?? (ProtectionStatus::DISPLAY_LABELS[$status] ?? 'Unknown')),
+        ];
+
+        if (! $block['reported']) {
+            $block['note'] = 'No protection report has been received for this device. Its protection status is unknown; do not state or imply that it is protected.';
+
+            return $block;
+        }
+
+        [$expected, $expectedReason] = $this->protectionFacts->expectedProtected($device);
+        $refreeze = $this->protectionActions->applicability(ProtectionAiActions::REFREEZE, $device->id);
+        $engine = is_array($protection['engine'] ?? null) ? $protection['engine'] : [];
+        $overlay = is_array($protection['overlay'] ?? null) ? $protection['overlay'] : [];
+        $maintenance = is_array($protection['maintenance'] ?? null) ? $protection['maintenance'] : null;
+        $overlayMax = (float) ($overlay['max_size_mb'] ?? 0);
+
+        $block += [
+            'last_reported_display_status' => $protection['last_reported_display_status'] ?? null,
+            'effective_state' => $protection['effective_state'] ?? null,
+            'requested_mode' => $protection['requested_mode'] ?? null,
+            'restart_required' => (bool) ($protection['restart_required'] ?? false),
+            'thaw_restarts_remaining' => $protection['thaw_restarts_remaining'] ?? null,
+            'pending_mode' => data_get($protection, 'pending.mode'),
+            'protection_capable' => (bool) ($protection['protection_capable'] ?? false),
+            'active_provider' => $protection['active_provider'] ?? null,
+            'engine_installed' => $engine['installed'] ?? null,
+            'engine_reachable' => $engine['reachable'] ?? null,
+            'engine_version' => $engine['version'] ?? null,
+            'native_driver' => $this->nativeDriverContext($protection['native_driver'] ?? null),
+            'overlay_status' => $overlay['status'] ?? null,
+            'overlay_used_percent' => $overlayMax > 0 && is_numeric($overlay['used_mb'] ?? null) ? round(((float) $overlay['used_mb']) / $overlayMax * 100, 1) : null,
+            'maintenance_phase' => $maintenance['phase'] ?? null,
+            'maintenance_deadline_at' => $maintenance['deadline_at'] ?? null,
+            'policy_apply_status' => data_get($protection, 'desired_config.status'),
+            'reported_at' => $protection['reported_at'] ?? null,
+            'expected_protected' => $expected,
+            'expected_reason' => $expectedReason,
+            'refreeze_applicable' => $refreeze['ok'],
+            'refreeze_blocked_reason' => $refreeze['ok'] ? null : $refreeze['reason'],
+            'errors' => collect($protection['errors'] ?? [])
+                ->filter(fn (mixed $error): bool => is_array($error))
+                ->take(5)
+                ->map(fn (array $error): array => [
+                    'code' => (string) ($error['code'] ?? ''),
+                    'severity' => (string) ($error['severity'] ?? ''),
+                    'message' => $this->scrubText((string) ($error['message'] ?? ''), 160),
+                ])
+                ->values()
+                ->all(),
+            'recent_events' => collect($detail['events'] ?? [])
+                ->take(5)
+                ->map(fn (array $event): array => [
+                    'type' => $event['type'] ?? null,
+                    'severity' => $event['severity'] ?? null,
+                    'occurred_at' => $event['occurred_at'] ?? null,
+                    'message' => $this->scrubText((string) ($event['message'] ?? ''), 160),
+                ])
+                ->values()
+                ->all(),
+            'recent_commands' => collect($detail['commands'] ?? [])
+                ->take(5)
+                ->map(fn (array $command): array => [
+                    'action' => $command['action'] ?? null,
+                    'status' => $command['status'] ?? null,
+                    'origin' => $command['origin'] ?? null,
+                    'error_code' => $command['error_code'] ?? null,
+                    'created_at' => $command['created_at'] ?? null,
+                ])
+                ->values()
+                ->all(),
+            'maintenance_runs' => collect($detail['maintenance_executions'] ?? [])
+                ->take(3)
+                ->map(fn (array $run): array => [
+                    'status' => $run['status'] ?? null,
+                    'outcome' => $run['outcome'] ?? null,
+                    'window_start' => $run['window_start'] ?? null,
+                ])
+                ->values()
+                ->all(),
+        ];
+
+        return $block;
+    }
+
+    /**
+     * Text that originates on a device (report error messages, event messages) goes to the model as data: control
+     * characters and line breaks are flattened and the length is bounded, so it cannot pose as structure or instructions.
+     */
+    private function scrubText(string $text, int $limit): string
+    {
+        $flat = trim((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $text));
+
+        return mb_substr($flat, 0, $limit);
+    }
+
+    private function mentionsProtection(string $question): bool
+    {
+        return preg_match('/\b(protect(?:ed|ion)?|unprotected|freez\w*|frozen|thaw\w*|reboot[- ]to[- ]restore|overlay|uwf|write[- ]filter|deep[- ]freeze)\b/i', $question) === 1;
+    }
+
+    /**
+     * Removes any claim that the device in scope is protected when its protection display status is not "protected"
+     * (including "unknown" for a device without protection data): such facts and inferences are dropped and an
+     * explicit note replaces them in the summary. Only statements about that device are touched; statements that
+     * merely mention a mode ("requested mode is frozen") are not claims of protection.
+     *
+     * @param  array<string,mixed>  $answer
+     * @param  array<string,mixed>  $context
+     * @return array<string,mixed>
+     */
+    private function guardProtectionClaims(array $answer, array $context): array
+    {
+        $device = is_array($context['device'] ?? null) ? $context['device'] : null;
+        if ($device === null) {
+            return $answer;
+        }
+
+        $status = (string) data_get($context, 'protection.device.display_status', 'unknown');
+        if ($status === 'protected') {
+            return $answer;
+        }
+
+        // Only where Workstation Protection is a topic: the module is in use (this device or the fleet has reported
+        // protection data) or the operator asked about it. Elsewhere "protected" may mean something else entirely.
+        $moduleInUse = (bool) data_get($context, 'protection.device.reported', false) || is_array(data_get($context, 'protection.fleet'));
+        if (! $moduleInUse && ! $this->mentionsProtection((string) ($context['raw_question'] ?? $context['question'] ?? ''))) {
+            return $answer;
+        }
+
+        $hostname = strtolower(trim((string) ($device['hostname'] ?? '')));
+        $removed = 0;
+
+        foreach (['known_facts', 'inferences'] as $key) {
+            $answer[$key] = array_values(array_filter(
+                is_array($answer[$key] ?? null) ? $answer[$key] : [],
+                function (mixed $item) use ($hostname, &$removed): bool {
+                    if (is_array($item) && $this->claimsDeviceProtected((string) ($item['statement'] ?? ''), $hostname)) {
+                        $removed++;
+
+                        return false;
+                    }
+
+                    return true;
+                }
+            ));
+        }
+
+        $kept = [];
+        $summaryClaims = false;
+        foreach ((array) preg_split('/(?<=[.!?])\s+/', trim((string) ($answer['reasoning_summary'] ?? ''))) as $sentence) {
+            if ($this->claimsDeviceProtected((string) $sentence, $hostname)) {
+                $summaryClaims = true;
+
+                continue;
+            }
+            $kept[] = (string) $sentence;
+        }
+        if ($summaryClaims) {
+            $label = (string) data_get($context, 'protection.device.display_label', 'Unknown');
+            $kept[] = 'Note: the protection of '.($device['hostname'] ?? 'this device').' is not confirmed (status: '.$label.'), so it must not be treated as protected.';
+            $answer['reasoning_summary'] = trim(implode(' ', array_filter($kept, fn (string $sentence): bool => trim($sentence) !== '')));
+        }
+
+        if ($removed > 0 || $summaryClaims) {
+            $answer['context_gaps'][] = 'A statement presenting '.($device['hostname'] ?? 'the device').' as protected was corrected because its protection display status is "'.$status.'", not "protected".';
+        }
+
+        return $answer;
+    }
+
+    /**
+     * @param  array<string,mixed>  $device  protection.device block of the context
+     */
+    private function protectionStatement(array $device): string
+    {
+        $host = (string) ($device['hostname'] ?? 'The device');
+        $status = (string) ($device['display_status'] ?? 'unknown');
+        $label = (string) ($device['display_label'] ?? 'Unknown');
+
+        if ($status === 'protected') {
+            return $host.' reports Workstation Protection as Protected (confirmed by the protection engine'.(! empty($device['reported_at']) ? ' at '.$device['reported_at'] : '').').';
+        }
+
+        $details = [];
+        foreach (['requested_mode' => 'requested mode', 'effective_state' => 'effective state', 'overlay_status' => 'overlay'] as $key => $name) {
+            if (! empty($device[$key])) {
+                $details[] = $name.' '.$device[$key];
+            }
+        }
+
+        return sprintf(
+            'Workstation Protection status of %s is %s (display status "%s")%s; it is not confirmed protected.',
+            $host,
+            $label,
+            $status,
+            $details === [] ? '' : ', '.implode(', ', $details)
+        );
+    }
+
+    /**
+     * Protection actions the deterministic fallback proposes for a device in scope (the same vetted set the model has).
+     *
+     * @param  array<string,mixed>  $device  protection.device block of the context
+     * @return list<array<string,mixed>>
+     */
+    private function protectionRecommendations(string $findingType, array $device, string $deviceId): array
+    {
+        $scope = ['type' => 'device', 'id' => $deviceId];
+        $action = fn (string $type, string $why): array => [
+            'action_type' => $type,
+            'target_scope' => $scope,
+            'arguments' => [],
+            'why_this_action' => $why,
+            'rollback_possible' => false,
+            'approval_required' => true,
+        ];
+
+        $refresh = $action(ProtectionAiActions::REFRESH_STATUS, 'Confirm the current protection state of the device with a fresh report before anything is changed.');
+        $diagnostics = $action(ProtectionAiActions::COLLECT_DIAGNOSTICS, 'Collect protection preflight checks, engine events and the engine log to find out why protection is not healthy.');
+
+        $diagnosticFirst = in_array($findingType, ['protection_overlay_critical', 'protection_overlay_exhausted', 'protection_volume_failed', 'protection_state_not_durable', 'protection_layout_moved', 'protection_state_space_unavailable', 'protection_host_volume_low_space', 'protection_boot_configuration_tampered', 'protection_baseline_integrity_failed', 'protection_child_rotation_failed', 'protection_native_boot_not_active', 'protection_maintenance_failures'], true)
+            || ($device['display_status'] ?? '') === 'error';
+
+        $actions = $diagnosticFirst ? [$diagnostics, $refresh] : [$refresh];
+        if (! $diagnosticFirst && ($findingType === 'protection_not_enforced' || ($device['display_status'] ?? '') === 'unprotected')) {
+            $actions[] = $diagnostics;
+        }
+        if (($device['refreeze_applicable'] ?? false) === true) {
+            $actions[] = $action(ProtectionAiActions::REFREEZE, 'The device is expected to be protected but reports "unprotected": set it back to frozen for its next restart (no restart is forced). It needs a plan approval and the protection module approval.');
+        }
+
+        return $actions;
+    }
+
+    private function claimsDeviceProtected(string $text, string $hostnameLower): bool
+    {
+        $text = trim($text);
+        if ($text === '') {
+            return false;
+        }
+
+        $subject = '(?:'.($hostnameLower !== '' ? preg_quote($hostnameLower, '/').'|' : '').'(?:this|the)\s+(?:device|endpoint|machine|workstation|pc|computer)|device)';
+        $adverbs = '(?:(?:fully|properly|currently|now|already|still|actively|successfully|really)\s+)*';
+        $claims = [
+            '/\b'.$subject.'\s+(?:is|are|remains?|stays?|appears?(?:\s+to\s+be)?|seems?(?:\s+to\s+be)?)\s+'.$adverbs.'(?:protected|frozen)\b/i',
+            '/\bprotection\b[^.!?]*\b(?:is|remains|appears\s+to\s+be)\s+'.$adverbs.'(?:active|enabled|in\s+force|enforced|working|effective)\b/i',
+        ];
+        $negation = '/\b(?:not|no|never|none|without|isn\'t|aren\'t|wasn\'t|cannot|can\'t|unknown|unconfirmed|unverified|unable)\b/i';
+
+        // "Protected by Defender / the firewall / BitLocker" is another kind of protection, not a claim about this module.
+        $otherProtection = '/\b(?:defender|antivirus|anti-virus|firewall|bitlocker|encrypt\w*|real-time|tamper|malware|virus|edr)\b/i';
+        $workstationProtection = '/\b(?:freez\w*|frozen|reboot[- ]to[- ]restore|overlay|write[- ]filter|uwf|workstation\s+protection)\b/i';
+
+        foreach ((array) preg_split('/(?<=[.!?])\s+/', $text) as $sentence) {
+            $sentence = (string) $sentence;
+            if (preg_match($negation, $sentence) === 1) {
+                continue;
+            }
+            if (preg_match($otherProtection, $sentence) === 1 && preg_match($workstationProtection, $sentence) !== 1) {
+                continue;
+            }
+            $about = preg_match('/\b'.$subject.'\b/i', $sentence) === 1;
+            foreach ($claims as $index => $pattern) {
+                if (preg_match($pattern, $sentence) === 1 && ($index === 0 || $about)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     private function deterministicFallback(array $context): array
     {
         $question = trim((string) data_get($context, 'question', data_get($context, 'raw_question', '')));
@@ -1176,8 +1609,44 @@ class AssistantService
             ];
         }
 
+        // Workstation Protection facts: stated exactly as stored. "Protected" appears only for display status "protected".
+        $protectionDevice = is_array(data_get($context, 'protection.device')) ? data_get($context, 'protection.device') : null;
+        $protectionFleet = is_array(data_get($context, 'protection.fleet')) ? data_get($context, 'protection.fleet') : null;
+        $protectionQuestion = $this->mentionsProtection($question);
+        if ($protectionDevice !== null && ($protectionDevice['reported'] ?? false)) {
+            $knownFacts[] = [
+                'statement' => $this->protectionStatement($protectionDevice),
+                'citations' => ['protection:device:'.($protectionDevice['device_id'] ?? 'unknown')],
+            ];
+        } elseif ($protectionDevice !== null && $protectionQuestion) {
+            $knownFacts[] = [
+                'statement' => 'No protection report has been received from '.($protectionDevice['hostname'] ?? 'this device').'; its protection status is unknown.',
+                'citations' => ['protection:device:'.($protectionDevice['device_id'] ?? 'unknown')],
+            ];
+        }
+        if ($protectionFleet !== null && $protectionQuestion) {
+            $knownFacts[] = [
+                'statement' => sprintf(
+                    'Workstation Protection across %d reporting devices: %d protected, %d unprotected, %d pending restart, %d in error, %d in maintenance, %d offline, %d unsupported.',
+                    (int) ($protectionFleet['reported'] ?? 0),
+                    (int) ($protectionFleet['protected'] ?? 0),
+                    (int) ($protectionFleet['unprotected'] ?? 0),
+                    (int) ($protectionFleet['pending_restart'] ?? 0),
+                    (int) ($protectionFleet['error'] ?? 0),
+                    (int) ($protectionFleet['maintenance'] ?? 0),
+                    (int) ($protectionFleet['offline'] ?? 0),
+                    (int) ($protectionFleet['unsupported'] ?? 0)
+                ),
+                'citations' => ['protection:fleet'],
+            ];
+        }
+
         $recommendedActions = [];
-        if ($criticalFinding) {
+        $criticalType = (string) ($criticalFinding['type'] ?? '');
+        $deviceId = data_get($context, 'device.id');
+        if ($deviceId && $protectionDevice !== null && (str_starts_with($criticalType, 'protection_') || ($protectionQuestion && in_array($protectionDevice['display_status'] ?? '', ['unprotected', 'error'], true)))) {
+            $recommendedActions = $this->protectionRecommendations($criticalType, $protectionDevice, (string) $deviceId);
+        } elseif ($criticalFinding) {
             $targetScope = data_get($context, 'device.id')
                 ? ['type' => 'device', 'id' => data_get($context, 'device.id')]
                 : ['type' => 'fleet', 'id' => 'fleet'];

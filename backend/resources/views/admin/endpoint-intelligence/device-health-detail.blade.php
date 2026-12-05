@@ -1,22 +1,14 @@
 <x-admin-layout :title="'Device Health: '.$device->hostname" :heading="$device->hostname">
     <div class="endpoint-intelligence-shell space-y-5">
-    <section class="grid gap-3 md:grid-cols-4">
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Health Score</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ $health?->score ?? 'N/A' }}</p>
-        </article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Health Band</p>
-            <p class="mt-2 text-3xl font-semibold capitalize text-slate-900">{{ $health?->band ?? 'unknown' }}</p>
-        </article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Risk Score</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ $risk?->score ?? 'N/A' }}</p>
-        </article>
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Failure Risk</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ $health?->predicted_failure_risk ?? 'N/A' }}</p>
-        </article>
+    <x-ui.page-header :title="$device->hostname" description="Health and risk of this device" help="Health score, risk and signal recency for this device. Use it to decide whether the device needs attention." icon="heart-pulse">
+        <x-ui.button variant="secondary" icon="activity" :href="route('admin.intelligence.telemetry.device', $device->id)">Telemetry Detail</x-ui.button>
+        <x-ui.button variant="secondary" icon="file-text" :href="route('admin.intelligence.executive', $device->id)">Executive Summary</x-ui.button>
+    </x-ui.page-header>
+    <section class="ds-stats">
+        <x-ui.stat label="Health Score" :value="$health?->score ?? 'N/A'" icon="heart-pulse" />
+        <x-ui.stat label="Health Band" :value="ucfirst($health?->band ?? 'unknown')" />
+        <x-ui.stat label="Risk Score" :value="$risk?->score ?? 'N/A'" icon="shield-alert" />
+        <x-ui.stat label="Failure Risk" :value="$health?->predicted_failure_risk ?? 'N/A'" />
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

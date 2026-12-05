@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Domain\Common\DeviceIngestionAuthService;
 use App\Domain\Common\DeviceIntelligenceDispatchService;
+use App\Domain\Remediation\ProtectionJobGuard;
 use App\Http\Controllers\Controller;
 use App\Models\ComplianceResult;
 use App\Models\ControlPlaneSetting;
@@ -19,6 +20,10 @@ use App\Models\PolicyVersion;
 use App\Models\RemediationActionResult;
 use App\Services\AuditLogger;
 use App\Services\CommandEnvelopeSigner;
+use App\Services\Jobs\JobHousekeeping;
+use App\Services\Protection\ProtectionActionCatalog;
+use App\Services\Protection\ProtectionIngestionService;
+use App\Services\Protection\ProtectionJobLifecycle;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +34,8 @@ class DeviceCheckinController extends Controller
     public function __construct(
         private readonly DeviceIntelligenceDispatchService $dispatchService,
         private readonly DeviceIngestionAuthService $ingestionAuth,
+        private readonly ProtectionIngestionService $protectionIngestion,
+        private readonly ProtectionJobLifecycle $protectionLifecycle,
     ) {
     }
 
@@ -45,6 +52,9 @@ class DeviceCheckinController extends Controller
             'serial_number' => ['nullable', 'string', 'max:255'],
             'status' => ['nullable', 'string'],
             'inventory' => ['nullable', 'array'],
+            'inventory_mode' => ['nullable', 'in:full,delta,unchanged'],
+            'inventory_hashes' => ['nullable', 'array', 'max:400'],
+            'agent_security' => ['nullable', 'array'],
             'runtime_diagnostics' => ['nullable', 'array'],
             'uwf_status' => ['nullable', 'array'],
         ]);
@@ -53,14 +63,20 @@ class DeviceCheckinController extends Controller
         if (! $device) {
             $device = $this->recoverDeletedDeviceRecord($payload);
         }
+        if ($relayed = $this->relayedContext($request)) {
+            // Delayed delivery by a branch relay: no live side effects (docs/strategy/AGENT_GATEWAY.md 7.3 item 6).
+            $this->recordRelayedPresence($request, $device, $relayed);
+
+            return response()->json(['ok' => true, 'server_time' => now()->toIso8601String(), 'bootstrap' => null, 'relay' => $this->relayedAnswer($relayed)]);
+        }
         $tags = is_array($device->tags) ? $device->tags : [];
         if (! empty($payload['agent_build'])) {
             $tags['agent_build'] = (string) $payload['agent_build'];
         }
-        if (isset($payload['inventory']) && is_array($payload['inventory'])) {
-            $tags['inventory'] = $payload['inventory'];
-            $tags['inventory_updated_at'] = now()->toIso8601String();
-        }
+        // Inventory delta protocol (full / delta / unchanged, or a legacy full inventory) and the agent_security report.
+        $tags = app(\App\Services\Inventory\InventoryMerger::class)->apply($tags, $payload);
+        $tags = app(\App\Services\AgentSecurity\AgentSecurityService::class)->ingest($device, $tags, $payload['agent_security'] ?? null);
+        app(\App\Services\AgentSecurity\AgentSecurityService::class)->onCheckin($device, $device->last_seen_at);
         if (isset($payload['runtime_diagnostics']) && is_array($payload['runtime_diagnostics'])) {
             $tags['runtime_diagnostics'] = $payload['runtime_diagnostics'];
             $tags['runtime_diagnostics_updated_at'] = now()->toIso8601String();
@@ -82,13 +98,19 @@ class DeviceCheckinController extends Controller
             $device->id,
             $this->shouldBuildIntelligenceImmediately($device->id, $payload)
         );
+        $protectionAck = $this->ingestProtectionReport($device, $request, ProtectionIngestionService::CHANNEL_HEARTBEAT);
         $bootstrap = $this->bootstrapPayload($device);
 
-        return response()->json([
+        $response = [
             'ok' => true,
             'server_time' => now()->toIso8601String(),
             'bootstrap' => $bootstrap,
-        ]);
+        ];
+        if ($protectionAck !== null) {
+            $response['protection_ack'] = $protectionAck;
+        }
+
+        return response()->json($response);
     }
 
     public function checkin(Request $request, CommandEnvelopeSigner $signer): JsonResponse
@@ -103,6 +125,9 @@ class DeviceCheckinController extends Controller
             'os_version' => ['nullable', 'string', 'max:255'],
             'serial_number' => ['nullable', 'string', 'max:255'],
             'inventory' => ['nullable', 'array'],
+            'inventory_mode' => ['nullable', 'in:full,delta,unchanged'],
+            'inventory_hashes' => ['nullable', 'array', 'max:400'],
+            'agent_security' => ['nullable', 'array'],
             'runtime_diagnostics' => ['nullable', 'array'],
             'uwf_status' => ['nullable', 'array'],
         ]);
@@ -111,14 +136,20 @@ class DeviceCheckinController extends Controller
         if (! $device) {
             $device = $this->recoverDeletedDeviceRecord($payload);
         }
+        if ($relayed = $this->relayedContext($request)) {
+            // The relay discards the answer: commands returned here would be marked dispatched and lost. Presence only, with the ORIGINAL time.
+            $this->recordRelayedPresence($request, $device, $relayed);
+
+            return response()->json(['server_time' => now()->toIso8601String(), 'commands' => [], 'bootstrap' => null, 'relay' => $this->relayedAnswer($relayed)]);
+        }
         $tags = is_array($device->tags) ? $device->tags : [];
         if (! empty($payload['agent_build'])) {
             $tags['agent_build'] = (string) $payload['agent_build'];
         }
-        if (isset($payload['inventory']) && is_array($payload['inventory'])) {
-            $tags['inventory'] = $payload['inventory'];
-            $tags['inventory_updated_at'] = now()->toIso8601String();
-        }
+        // Inventory delta protocol (full / delta / unchanged, or a legacy full inventory) and the agent_security report.
+        $tags = app(\App\Services\Inventory\InventoryMerger::class)->apply($tags, $payload);
+        $tags = app(\App\Services\AgentSecurity\AgentSecurityService::class)->ingest($device, $tags, $payload['agent_security'] ?? null);
+        app(\App\Services\AgentSecurity\AgentSecurityService::class)->onCheckin($device, $device->last_seen_at);
         if (isset($payload['runtime_diagnostics']) && is_array($payload['runtime_diagnostics'])) {
             $tags['runtime_diagnostics'] = $payload['runtime_diagnostics'];
             $tags['runtime_diagnostics_updated_at'] = now()->toIso8601String();
@@ -143,25 +174,37 @@ class DeviceCheckinController extends Controller
             $this->shouldBuildIntelligenceImmediately($device->id, $payload)
         );
 
+        $protectionAck = $this->ingestProtectionReport($device, $request, ProtectionIngestionService::CHANNEL_CHECKIN);
         $killSwitch = $this->settingBool('jobs.kill_switch', false);
         $bootstrap = $this->bootstrapPayload($device);
         if ($killSwitch) {
-            return response()->json([
+            $paused = [
                 'server_time' => now()->toIso8601String(),
                 'commands' => [],
                 'bootstrap' => $bootstrap,
                 'control' => [
                     'jobs_paused' => true,
                 ],
-            ]);
+            ];
+            if ($protectionAck !== null) {
+                $paused['protection_ack'] = $protectionAck;
+            }
+
+            return response()->json($paused);
         }
 
         $runs = JobRun::query()
             ->join('jobs', 'jobs.id', '=', 'job_runs.job_id')
             ->where('job_runs.device_id', $device->id)
             ->where('job_runs.status', 'pending')
+            // A cancelled or expired job is never handed out, even if one of its runs was left waiting.
+            ->whereNotIn('jobs.status', ['cancelled', 'canceled', 'expired'])
             ->where(function ($query) {
                 $query->whereNull('job_runs.next_retry_at')->orWhere('job_runs.next_retry_at', '<=', now());
+            })
+            // Jobs with an expiry (protection commands, maintenance windows) are never handed out after it passed.
+            ->where(function ($query) {
+                $query->whereNull('jobs.expires_at')->orWhere('jobs.expires_at', '>', now());
             })
             ->orderByDesc('jobs.priority')
             ->orderBy('job_runs.created_at')
@@ -173,14 +216,42 @@ class DeviceCheckinController extends Controller
         // Keep sequence in 32-bit safe range for older agents while still monotonic.
         $sequenceBase = now()->timestamp;
         $commandTtlMinutes = max(1, min(60, $this->settingInt('jobs.command_ttl_minutes', 15)));
-        $commands = $runs->values()->map(function (JobRun $run, int $index) use ($signer, $sequenceBase, $device, $commandTtlMinutes) {
+        // A command the agent never acknowledges would otherwise be re-delivered on every check-in forever.
+        $maxDispatches = max(1, $this->settingInt('jobs.max_unacked_dispatches', 20));
+        // Only deliveries since the last result count: a run re-queued for a retry starts over.
+        $dispatchCounts = $runs->isEmpty() ? collect() : JobEvent::query()
+            ->join('job_runs', 'job_runs.id', '=', 'job_events.job_run_id')
+            ->whereIn('job_events.job_run_id', $runs->pluck('id')->all())
+            ->where('job_events.event_type', 'dispatched')
+            ->where(function ($query) {
+                $query->whereNull('job_runs.finished_at')->orWhereColumn('job_events.created_at', '>', 'job_runs.finished_at');
+            })
+            ->selectRaw('job_events.job_run_id as run_id, count(*) as aggregate, min(job_events.created_at) as first_at')
+            ->groupBy('job_events.job_run_id')
+            ->get()
+            ->keyBy('run_id');
+        // An agent that is busy with an earlier command (it processes a batch sequentially) is alive, not ignoring this one.
+        $deviceBusy = $dispatchCounts->isNotEmpty() && JobRun::query()->where('device_id', $device->id)->whereIn('status', ['acked', 'running'])->exists();
+        $latestAck = $dispatchCounts->isNotEmpty() ? JobRun::query()->where('device_id', $device->id)->max('acked_at') : null;
+        $commands = $runs->values()->map(function (JobRun $run, int $index) use ($signer, $sequenceBase, $device, $commandTtlMinutes, $maxDispatches, $dispatchCounts, $deviceBusy, $latestAck) {
             $job = DmsJob::query()->find($run->job_id);
             if (! $job) {
+                return null;
+            }
+            $stats = $dispatchCounts->get($run->id);
+            if ($stats !== null && (int) $stats->aggregate >= $maxDispatches && ! $deviceBusy
+                && \Illuminate\Support\Carbon::parse($stats->first_at, 'UTC')->lte(now()->subMinutes($commandTtlMinutes))
+                && ($latestAck === null || \Illuminate\Support\Carbon::parse($latestAck, 'UTC')->lte(\Illuminate\Support\Carbon::parse($stats->first_at, 'UTC')))) {
+                $this->failUnackedRun($run, $job, (int) $stats->aggregate);
+
                 return null;
             }
 
             $issuedAt = now()->utc();
             $expiresAt = $issuedAt->copy()->addMinutes($commandTtlMinutes);
+
+            // Package signature is (re)made with the CURRENT trust root at delivery, so a root rotation cannot strand queued jobs.
+            $deliveryPayload = app(\App\Services\Packages\PackageIntegrity::class)->refreshForDelivery(is_array($job->payload) ? $job->payload : null, $device) ?? $job->payload;
 
             $envelope = [
                 'schema' => 'dms.command.v1',
@@ -194,9 +265,9 @@ class DeviceCheckinController extends Controller
                 'issued_at' => $this->toDotNetDateTimeOffset($issuedAt),
                 'expires_at' => $this->toDotNetDateTimeOffset($expiresAt),
                 'type' => $job->job_type,
-                'payload' => $job->payload,
+                'payload' => $deliveryPayload,
                 // Keep payload hash aligned with agent-side hash candidates.
-                'payload_sha256' => $this->payloadHashForAgent($job->payload),
+                'payload_sha256' => $this->payloadHashForAgent($deliveryPayload),
             ];
 
             $attempt = max(0, (int) ($run->attempt_count ?? 0));
@@ -226,14 +297,46 @@ class DeviceCheckinController extends Controller
                 ],
             ]);
 
+            $this->notifyProtectionDispatched($run, $job);
+
             return $signed;
         })->filter()->values();
 
-        return response()->json([
+        $response = [
             'server_time' => now()->toIso8601String(),
             'commands' => $commands,
             'bootstrap' => $bootstrap,
+        ];
+        if ($protectionAck !== null) {
+            $response['protection_ack'] = $protectionAck;
+        }
+
+        return response()->json($response);
+    }
+
+    /**
+     * The device was handed the command $dispatches times without ever acknowledging it: stop re-delivering and surface it as failed.
+     */
+    private function failUnackedRun(JobRun $run, DmsJob $job, int $dispatches): void
+    {
+        $message = sprintf('The device did not acknowledge the command after %d deliveries.', $dispatches);
+        $run->forceFill([
+            'status' => 'failed',
+            'finished_at' => now(),
+            'next_retry_at' => null,
+            'last_error' => 'delivery_unacked: '.$message,
+        ])->save();
+        JobEvent::query()->create([
+            'job_run_id' => $run->id,
+            'event_type' => 'dispatch_exhausted',
+            'event_payload' => ['at' => now()->toIso8601String(), 'dispatches' => $dispatches],
         ]);
+        $this->syncJobStatus($job->id);
+        try {
+            $this->protectionLifecycle->deliveryExhausted($run, $job, $message);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public function policies(Request $request): JsonResponse
@@ -306,6 +409,11 @@ class DeviceCheckinController extends Controller
         ]);
 
         $run = JobRun::query()->where('id', $payload['job_run_id'])->where('device_id', $payload['device_id'])->firstOrFail();
+        $relayed = $this->relayedContext($request);
+        if ($run->status !== 'pending') {
+            // Idempotent: a repeated or late ack (a relay retry, a duplicate delivery) never moves a run backwards.
+            return response()->json(['ok' => true, 'duplicate' => true]);
+        }
         $run->update(['status' => 'acked', 'acked_at' => now(), 'started_at' => now()]);
         DmsJob::query()->where('id', $run->job_id)->update(['status' => 'running']);
 
@@ -315,7 +423,9 @@ class DeviceCheckinController extends Controller
             'event_payload' => ['at' => now()->toIso8601String()],
         ]);
 
-        $auditLogger->log('job.ack', 'job_run', $run->id, null, $run->toArray(), null, $run->device_id);
+        $this->notifyProtectionAcked($run);
+
+        $auditLogger->log('job.ack', 'job_run', $run->id, null, $run->toArray() + $this->relayAuditFields($relayed), null, $run->device_id);
 
         return response()->json(['ok' => true]);
     }
@@ -339,11 +449,36 @@ class DeviceCheckinController extends Controller
         ]);
 
         $run = JobRun::query()->where('id', $payload['job_run_id'])->where('device_id', $payload['device_id'])->firstOrFail();
+        $relayed = $this->relayedContext($request);
+        // Idempotent by job_run_id + idempotency_key: the same result delivered twice is applied once. A relayed (possibly very late) result
+        // for a run that already ended is acknowledged and ignored.
+        if ($this->isDuplicateResult($run, $payload['idempotency_key'] ?? null) || ($relayed && in_array((string) $run->status, self::TERMINAL_RUN_STATUSES, true))) {
+            return response()->json(['ok' => true, 'duplicate' => true, 'retry_scheduled' => false, 'next_retry_at' => null, 'device_deleted' => false, 'fallback_job_id' => null]);
+        }
         $job = DmsJob::query()->find($run->job_id);
         $device = Device::query()->find($payload['device_id']);
         $status = $payload['status'];
         $resultPayload = $payload['result_payload'] ?? null;
         $exitCode = $payload['exit_code'] ?? null;
+        // A finished protection command keeps its first terminal result: a different, later result for the same run is
+        // recorded as `late_result_ignored` and acknowledged (so the agent stops retrying) without touching run or command.
+        if (in_array((string) $run->status, self::TERMINAL_RUN_STATUSES, true)) {
+            if ($status === 'running') {
+                // A progress report that arrives after the run ended (network reordering) must not reopen it.
+                return response()->json(['ok' => true, 'duplicate' => true, 'ignored' => 'late_progress', 'retry_scheduled' => false, 'next_retry_at' => null, 'device_deleted' => false, 'fallback_job_id' => null]);
+            }
+            try {
+                $late = $this->protectionLifecycle->ignoreLateResult($run, $job, $status, is_array($resultPayload) ? $resultPayload : null);
+            } catch (\Throwable $e) {
+                report($e);
+                $late = null;
+            }
+            if ($late !== null) {
+                $auditLogger->log('job.result_ignored', 'job_run', $run->id, null, $late + $this->relayAuditFields($relayed), null, $run->device_id);
+
+                return response()->json(['ok' => true, 'duplicate' => true, 'ignored' => 'late_result', 'retry_scheduled' => false, 'next_retry_at' => null, 'device_deleted' => false, 'fallback_job_id' => null]);
+            }
+        }
         $resultEvidence = [
             'execution_duration_ms' => $payload['execution_duration_ms'] ?? null,
             'stdout_sha256' => $payload['stdout_sha256'] ?? null,
@@ -354,6 +489,16 @@ class DeviceCheckinController extends Controller
             'idempotency_key' => $payload['idempotency_key'] ?? null,
             'checkin_id' => $payload['checkin_id'] ?? null,
         ];
+        $protectionAck = null;
+        if (is_array($resultPayload) && ($job === null || ProtectionActionCatalog::isProtectionJobType($job->job_type) || array_key_exists('protection', $resultPayload))) {
+            // Ingest the post-operation protection report and strip recovery key material before the result is stored or audited.
+            try {
+                [$resultPayload, $protectionAck] = $this->protectionLifecycle->ingestResultReport($device, $resultPayload, $this->isSignedDeviceRequest($request));
+            } catch (\Throwable $e) {
+                report($e);
+                $resultPayload = ProtectionJobLifecycle::redactResult($resultPayload);
+            }
+        }
         if (is_array($resultPayload)) {
             $resultPayload['_agent_result_meta'] = array_filter($resultEvidence, fn ($value) => $value !== null && $value !== []);
         }
@@ -366,12 +511,28 @@ class DeviceCheckinController extends Controller
             [$status, $resultPayload, $exitCode] = $this->normalizeApplyPolicyUwfCompatibilityResult($status, $resultPayload, $exitCode);
         }
         $lastError = is_array($resultPayload) ? (string) ($resultPayload['error'] ?? '') : '';
+        // A device whose protection state forbids a job (uninstall_agent / protection_engine_install on a protected device)
+        // answers with the shared error code `state_conflict` (contract sections 4 and 6).
+        $protectionRefusal = $status === 'failed'
+            && is_array($resultPayload)
+            && (
+                (is_string($resultPayload['error_code'] ?? null) && strtolower(trim($resultPayload['error_code'])) === 'state_conflict')
+                || strtolower(trim($lastError)) === 'state_conflict'
+            );
+        if ($lastError === '' && is_array($resultPayload) && ($protectionRefusal || ($job && ProtectionActionCatalog::isProtectionJobType($job->job_type)))) {
+            $lastError = (string) ($resultPayload['error_code'] ?? '');
+        }
         $attempt = ((int) ($run->attempt_count ?? 0)) + 1;
         $isTransient = strtoupper($lastError) === 'E_TRANSIENT';
 
         $maxRetries = max(0, (int) ($this->settingInt('jobs.max_retries', 3)));
         $baseBackoffSeconds = max(5, (int) ($this->settingInt('jobs.base_backoff_seconds', 30)));
         $retryable = $status === 'failed' && ($attempt <= $maxRetries || $isTransient);
+        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type) || \App\Services\Classroom\ClassroomRules::disablesAutoRetry($job->job_type) || \App\Services\Network\NetworkRules::disablesAutoRetry($job->job_type) || \App\Services\GroupPolicy\GpoJobs::disablesAutoRetry($job->job_type) || \App\Services\Imaging\ImageDeploymentService::disablesAutoRetry($job->job_type))))) {
+            // Re-running a freeze/thaw, restart or maintenance window automatically would repeat disruptive actions, and a
+            // state conflict does not resolve by waiting: an operator has to thaw the device first.
+            $retryable = false;
+        }
 
         $fallbackJobId = null;
         $isUnsupportedAgentUninstall = $job
@@ -425,7 +586,7 @@ class DeviceCheckinController extends Controller
                 'action_token' => $payload['action_token'] ?? null,
                 'idempotency_key' => $payload['idempotency_key'] ?? null,
                 'checkin_id' => $payload['checkin_id'] ?? null,
-            ],
+            ] + $this->relayAuditFields($relayed),
         ]);
 
         $this->syncRemediationActionOutcome($run, $status, $exitCode, $resultPayload, $payload);
@@ -453,6 +614,54 @@ class DeviceCheckinController extends Controller
                 $this->handleBaselineProfileResult($device, $job, $resultPayload, $run);
             }
         }
+        // Application control (lockdown): store the agent's report (apply_policy rule result, app_control_* job result).
+        if ($device && $job && is_array($resultPayload) && ($job->job_type === 'apply_policy' || \App\Services\Lockdown\LockdownRules::isLockdownJobType($job->job_type))) {
+            try {
+                app(\App\Services\Lockdown\AppControlReportIngestor::class)->ingestJobResult($device, $job, $resultPayload);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Patch management: scan and install results fill the update catalogue and the device's missing updates.
+        if ($device && $job && is_array($resultPayload) && \App\Services\Patch\PatchRules::isPatchJobType($job->job_type)) {
+            try {
+                app(\App\Services\Patch\PatchResultIngestor::class)->ingestJobResult($device, $job, $resultPayload);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Network: discovery results fill the address list, SNMP polls fill the switches; SNMP credentials are removed from the stored job.
+        if ($device && $job && is_array($resultPayload) && \App\Services\Network\NetworkRules::isNetworkJobType($job->job_type)) {
+            try {
+                app(\App\Services\Network\NetworkResultIngestor::class)->ingestJobResult($device, $job, $resultPayload);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Classroom: profile apply / revert results and the sign-in report of a lab PC.
+        if ($device && $job && is_array($resultPayload) && \App\Services\Classroom\ClassroomRules::isClassroomJobType($job->job_type)) {
+            try {
+                app(\App\Services\Classroom\ClassroomResultIngestor::class)->ingestJobResult($device, $job, $resultPayload);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Group Policy: the PC's gpresult report (gpo_report, or gpo_refresh followed by a report).
+        if ($device && $job && is_array($resultPayload) && \App\Services\GroupPolicy\GpoJobs::isGpoJobType($job->job_type)) {
+            try {
+                app(\App\Services\GroupPolicy\GpoResultIngestor::class)->ingestJobResult($device, $job, $resultPayload);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Imaging: download/import, arming, capture preparation and cancel results move the deployment on.
+        if ($job && \App\Services\Imaging\ImageDeploymentService::isImagingJobType($job->job_type) && $status !== 'running') {
+            try {
+                app(\App\Services\Imaging\ImageDeploymentService::class)->onJobResult($job, $run, (string) $status, is_array($resultPayload) ? $resultPayload : null);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
         if ($job && $job->job_type === 'reconcile_software_inventory' && is_array($resultPayload)) {
             if ($device) {
                 $tags = is_array($device->tags) ? $device->tags : [];
@@ -466,11 +675,13 @@ class DeviceCheckinController extends Controller
             $this->syncJobStatus($job->id);
         }
 
+        $this->notifyProtectionCompleted($run, $job, $status, $exitCode, is_array($resultPayload) ? $resultPayload : null, $retryable);
+
         if ($device) {
             $this->dispatchIntelligenceBuild($device->id);
         }
 
-        $auditLogger->log('job.result', 'job_run', $run->id, null, $run->toArray(), null, $run->device_id);
+        $auditLogger->log('job.result', 'job_run', $run->id, null, $run->toArray() + $this->relayAuditFields($relayed), null, $run->device_id);
 
         $deviceDeleted = false;
         if (
@@ -488,13 +699,18 @@ class DeviceCheckinController extends Controller
             }
         }
 
-        return response()->json([
+        $response = [
             'ok' => true,
             'retry_scheduled' => $retryable,
             'next_retry_at' => $run->next_retry_at?->toIso8601String(),
             'device_deleted' => $deviceDeleted,
             'fallback_job_id' => $fallbackJobId,
-        ]);
+        ];
+        if ($protectionAck !== null) {
+            $response['protection_ack'] = $protectionAck;
+        }
+
+        return response()->json($response);
     }
 
     public function complianceReport(Request $request): JsonResponse
@@ -532,6 +748,54 @@ class DeviceCheckinController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** Run states that cannot change any more (a failed run with a retry scheduled is `pending` again, so it is not terminal). */
+    private const TERMINAL_RUN_STATUSES = ['success', 'failed', 'non_compliant', 'cancelled', 'canceled', 'expired'];
+
+    private function isDuplicateResult(JobRun $run, ?string $idempotencyKey): bool
+    {
+        if ($idempotencyKey === null || $idempotencyKey === '') {
+            return false;
+        }
+
+        return JobEvent::query()->where('job_run_id', $run->id)->where('event_type', 'completed')->get(['event_payload'])
+            ->contains(fn (JobEvent $event): bool => is_array($event->event_payload) && ($event->event_payload['idempotency_key'] ?? null) === $idempotencyKey);
+    }
+
+    /** @return array{relay:\App\Models\Relay,received_at:int,delay_seconds:int}|null the verified relay attestation of this request */
+    private function relayedContext(Request $request): ?array
+    {
+        $attestation = $request->attributes->get('relay_attestation');
+
+        return is_array($attestation) && isset($attestation['relay']) ? $attestation : null;
+    }
+
+    /** @return array<string,mixed> */
+    private function relayAuditFields(?array $relayed): array
+    {
+        return $relayed === null ? [] : ['relayed_via' => $relayed['relay']->relay_id, 'relayed_delay_seconds' => $relayed['delay_seconds']];
+    }
+
+    /** @return array<string,mixed> */
+    private function relayedAnswer(array $relayed): array
+    {
+        return ['relayed' => true, 'relay_id' => $relayed['relay']->relay_id, 'delay_seconds' => $relayed['delay_seconds']];
+    }
+
+    /** Presence from a delayed delivery: the device is not marked online now; the original signing time and the relay are recorded. */
+    private function recordRelayedPresence(Request $request, Device $device, array $relayed): void
+    {
+        $received = now()->setTimestamp((int) $relayed['received_at']);
+        $device->forceFill([
+            'last_seen_via_relay_at' => now()->setTimestamp((int) $request->header('X-DMS-Timestamp')),
+            'relayed_via' => $relayed['relay']->relay_id,
+            'relayed_delay_seconds' => $relayed['delay_seconds'],
+        ]);
+        if ($device->last_seen_at === null || $device->last_seen_at->lt($received)) {
+            $device->last_seen_at = $received;
+        }
+        $device->save();
+    }
+
     private function syncRemediationActionOutcome(JobRun $run, string $status, ?int $exitCode, ?array $resultPayload, array $payload): void
     {
         $actionResult = RemediationActionResult::query()
@@ -543,6 +807,23 @@ class DeviceCheckinController extends Controller
 
         if (! $actionResult) {
             return;
+        }
+
+        // The rollback hint is whatever the device reports, and every rollback path (API, console, autonomous response)
+        // later turns it into a job. A hint that names a protection control (protection/power/Wake-on-LAN/notify job
+        // types, protection policy rules, freeze tooling) is stored as "no rollback possible" instead, so none of those
+        // paths can be tricked into creating it.
+        $reportedHint = is_array($payload['rollback_hint'] ?? null) ? $payload['rollback_hint'] : null;
+        if ($reportedHint !== null && ($reportedHint['possible'] ?? false)) {
+            $hintJobType = (string) ($reportedHint['job_type'] ?? 'manual_review');
+            $hintViolation = ProtectionJobGuard::violation(
+                $hintJobType === 'manual_review' ? 'run_command' : $hintJobType,
+                is_array($reportedHint['payload'] ?? null) ? $reportedHint['payload'] : []
+            );
+            if ($hintViolation !== null) {
+                $reportedHint = ['possible' => false, 'blocked' => $hintViolation['code'], 'blocked_job_type' => mb_substr($hintJobType, 0, 64)];
+                $payload['rollback_hint'] = $reportedHint;
+            }
         }
 
         $evidence = is_array($actionResult->evidence) ? $actionResult->evidence : [];
@@ -642,6 +923,11 @@ class DeviceCheckinController extends Controller
         return $id;
     }
 
+    /**
+     * Legacy UWF rules: record the TRUE status the agent reported. This used to rewrite failed or
+     * non-compliant UWF results to compliant by message matching; it no longer changes status,
+     * exit code, rule compliance or compliance_status. It only adds an honest reason.
+     */
     private function normalizeApplyPolicyUwfCompatibilityResult(string $status, array $resultPayload, ?int $exitCode): array
     {
         if (! in_array($status, ['non_compliant', 'failed'], true)) {
@@ -653,91 +939,27 @@ class DeviceCheckinController extends Controller
             return [$status, $resultPayload, $exitCode];
         }
 
-        $allUwfUnsupported = true;
-        foreach ($rules as $rule) {
-            if (! is_array($rule)) {
-                $allUwfUnsupported = false;
-                break;
+        $unsupportedCount = 0;
+        foreach ($rules as $index => $rule) {
+            if (! is_array($rule) || strtolower((string) ($rule['type'] ?? '')) !== 'uwf') {
+                continue;
             }
-
-            $ruleType = strtolower((string) ($rule['type'] ?? ''));
-            if ($ruleType !== 'uwf') {
-                $allUwfUnsupported = false;
-                break;
-            }
-
             $message = strtolower((string) ($rule['message'] ?? ''));
             $unsupported = str_contains($message, 'requires enterprise/education/iot enterprise')
                 || str_contains($message, 'uwf not supported on this windows edition')
                 || (str_contains($message, 'edition=windows') && str_contains($message, 'pro'));
-            if (! $unsupported) {
-                $allUwfUnsupported = false;
-                break;
+            if ($unsupported) {
+                $unsupportedCount++;
+                $rules[$index]['reason'] = 'not supported on this Windows edition (UWF requires Enterprise or Education)';
             }
         }
 
-        if (! $allUwfUnsupported) {
-            $allUwfRebootProgress = true;
-            foreach ($rules as $rule) {
-                if (! is_array($rule)) {
-                    $allUwfRebootProgress = false;
-                    break;
-                }
-
-                $ruleType = strtolower((string) ($rule['type'] ?? ''));
-                if ($ruleType !== 'uwf') {
-                    $allUwfRebootProgress = false;
-                    break;
-                }
-
-                $message = strtolower((string) ($rule['message'] ?? ''));
-                $isRebootProgress = str_contains($message, 'reboot queued')
-                    || str_contains($message, 'pending reboot')
-                    || str_contains($message, 'reboot cooldown active');
-                if (! $isRebootProgress) {
-                    $allUwfRebootProgress = false;
-                    break;
-                }
-            }
-
-            if (! $allUwfRebootProgress) {
-                return [$status, $resultPayload, $exitCode];
-            }
-
-            $normalizedRules = array_map(function ($rule) {
-                if (! is_array($rule)) {
-                    return $rule;
-                }
-                $message = trim((string) ($rule['message'] ?? ''));
-                $rule['compliant'] = true;
-                $rule['message'] = $message !== '' ? "accepted (uwf reboot in progress): {$message}" : 'accepted (uwf reboot in progress)';
-                return $rule;
-            }, $rules);
-
-            $resultPayload['rules'] = $normalizedRules;
-            $resultPayload['compliance_status'] = 'compliant';
-            $resultPayload['uwf_reboot_in_progress'] = true;
-            unset($resultPayload['error']);
-
-            return ['success', $resultPayload, 0];
+        if ($unsupportedCount > 0) {
+            $resultPayload['rules'] = $rules;
+            $resultPayload['uwf_unsupported_edition'] = true;
         }
 
-        $normalizedRules = array_map(function ($rule) {
-            if (! is_array($rule)) {
-                return $rule;
-            }
-            $message = (string) ($rule['message'] ?? '');
-            $rule['compliant'] = true;
-            $rule['message'] = $message !== '' ? "skipped (unsupported platform): {$message}" : 'skipped (unsupported platform)';
-            return $rule;
-        }, $rules);
-
-        $resultPayload['rules'] = $normalizedRules;
-        $resultPayload['compliance_status'] = 'compliant';
-        $resultPayload['uwf_skipped_unsupported_platform'] = true;
-        unset($resultPayload['error']);
-
-        return ['success', $resultPayload, 0];
+        return [$status, $resultPayload, $exitCode];
     }
 
     private function isPolicyTransportVerificationFailure(array $resultPayload): bool
@@ -1034,6 +1256,69 @@ class DeviceCheckinController extends Controller
         return (string) $job->id;
     }
 
+    private function notifyProtectionDispatched(JobRun $run, DmsJob $job): void
+    {
+        try {
+            $this->protectionLifecycle->dispatched($run, $job);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    private function notifyProtectionAcked(JobRun $run): void
+    {
+        try {
+            $this->protectionLifecycle->acked($run);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * @param  array<string,mixed>|null  $result
+     */
+    private function notifyProtectionCompleted(JobRun $run, ?DmsJob $job, string $status, ?int $exitCode, ?array $result, bool $retryScheduled): void
+    {
+        try {
+            $this->protectionLifecycle->completed($run, $job, $status, $exitCode, $result, $retryScheduled);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+    }
+
+    /**
+     * Ingests the optional `protection` object. It is read from the raw input (not the strict validator)
+     * so that a malformed report can never fail the check-in; problems are recorded as server events.
+     *
+     * @return array{recovery_key_id:?string,event_ids:list<string>}|null
+     */
+    private function ingestProtectionReport(Device $device, Request $request, string $channel): ?array
+    {
+        $report = $request->input('protection');
+        if ($report === null) {
+            return null;
+        }
+
+        try {
+            return $this->protectionIngestion->ingest($device, $report, $channel, $this->isSignedDeviceRequest($request));
+        } catch (\Throwable $e) {
+            report($e);
+
+            // Nothing was acknowledged, so the engine keeps its events and recovery key for the next attempt.
+            return ['recovery_key_id' => null, 'event_ids' => []];
+        }
+    }
+
+    /**
+     * True when VerifyDeviceRequest verified this request with the device's registered Ed25519 key.
+     */
+    private function isSignedDeviceRequest(Request $request): bool
+    {
+        $auth = $request->attributes->get('device_request_auth');
+
+        return is_array($auth) && ($auth['auth_mode'] ?? null) === 'signature';
+    }
+
     private function settingInt(string $key, int $default): int
     {
         $setting = ControlPlaneSetting::query()->find($key);
@@ -1056,27 +1341,7 @@ class DeviceCheckinController extends Controller
 
     private function syncJobStatus(string $jobId): void
     {
-        $runs = JobRun::query()->where('job_id', $jobId)->pluck('status');
-        if ($runs->isEmpty()) {
-            return;
-        }
-
-        if ($runs->contains(fn ($s) => in_array($s, ['pending', 'acked', 'running'], true))) {
-            DmsJob::query()->where('id', $jobId)->update(['status' => 'queued']);
-            return;
-        }
-
-        if ($runs->contains('failed') || $runs->contains('non_compliant')) {
-            DmsJob::query()->where('id', $jobId)->update(['status' => 'failed']);
-            return;
-        }
-
-        if ($runs->every(fn ($s) => $s === 'success')) {
-            DmsJob::query()->where('id', $jobId)->update(['status' => 'success']);
-            return;
-        }
-
-        DmsJob::query()->where('id', $jobId)->update(['status' => 'running']);
+        app(JobHousekeeping::class)->syncStatus($jobId);
     }
 
     private function queueLegacyAgentUninstallFallback(string $deviceId, DmsJob $sourceJob): ?string
@@ -1159,8 +1424,11 @@ class DeviceCheckinController extends Controller
             DB::table('device_identities')->where('device_id', $device->id)->delete();
             DB::table('policy_assignments')->where('target_type', 'device')->where('target_id', $device->id)->delete();
             ComplianceResult::query()->where('device_id', $device->id)->delete();
+            $jobIds = JobRun::query()->where('device_id', $device->id)->pluck('job_id')->all();
             JobRun::query()->where('device_id', $device->id)->delete();
             $device->delete();
+            // Jobs that only waited for this device would otherwise stay "queued" forever.
+            app(JobHousekeeping::class)->afterDeviceRemoved($jobIds);
         });
     }
 
@@ -1502,8 +1770,12 @@ class DeviceCheckinController extends Controller
         return [
             'checkin_interval_seconds' => $checkinInterval,
             'nonce_window_seconds' => $nonceWindow,
-            'behavior_ingest_token' => $this->ingestionAuth->ensureBehaviorIngestToken($device),
-        ];
+            'behavior_ingest_token' => $this->ingestionAuth->ensureBehaviorIngestToken($device) ?: null,
+            // Tells the agent whether to obtain and present a device client certificate (off | optional | required).
+            'mtls' => (string) app(\App\Services\Settings\SettingsService::class)->get('agent_transport.mtls', 'off'),
+            // Relays of the device's organisation (its site first). Optional: today's agent ignores it (relays are local configuration there).
+            'relays' => app(\App\Services\Relay\RelayService::class)->bootstrapList($device),
+        ] + app(\App\Services\Inventory\InventoryMerger::class)->bootstrapFields(is_array($device->tags) ? $device->tags : []);
     }
 
     private function resolveDeviceCheckinIntervalSeconds(Device $device): int

@@ -138,6 +138,65 @@ class AutonomousResponseSeeder extends Seeder
                     ['action_key' => 'reboot_device', 'priority' => 3],
                 ],
             ],
+            // Workstation Protection findings (RiskScoringService). Only the vetted protection actions are offered
+            // (see ProtectionAiActions); mutating ones are recommendations a human approves, never auto-executed.
+            [
+                'name' => 'Protection Not Enforced',
+                'trigger_type' => 'protection_not_enforced',
+                'candidate_actions' => [
+                    ['action_key' => 'protection_refresh_status', 'priority' => 1],
+                    ['action_key' => 'protection_collect_diagnostics', 'priority' => 2],
+                    ['action_key' => 'protection_refreeze', 'priority' => 3],
+                ],
+            ],
+            [
+                'name' => 'Protection Overlay Critical',
+                'trigger_type' => 'protection_overlay_critical',
+                'candidate_actions' => [
+                    ['action_key' => 'protection_collect_diagnostics', 'priority' => 1],
+                    ['action_key' => 'protection_refresh_status', 'priority' => 2],
+                ],
+            ],
+            [
+                'name' => 'Protection Overlay Exhausted',
+                'trigger_type' => 'protection_overlay_exhausted',
+                'candidate_actions' => [
+                    ['action_key' => 'protection_collect_diagnostics', 'priority' => 1],
+                    ['action_key' => 'protection_refresh_status', 'priority' => 2],
+                ],
+            ],
+            [
+                'name' => 'Protection Volume Failed',
+                'trigger_type' => 'protection_volume_failed',
+                'candidate_actions' => [
+                    ['action_key' => 'protection_collect_diagnostics', 'priority' => 1],
+                    ['action_key' => 'protection_refresh_status', 'priority' => 2],
+                ],
+            ],
+            [
+                'name' => 'Protection State Not Durable',
+                'trigger_type' => 'protection_state_not_durable',
+                'candidate_actions' => [
+                    ['action_key' => 'protection_collect_diagnostics', 'priority' => 1],
+                    ['action_key' => 'protection_refresh_status', 'priority' => 2],
+                ],
+            ],
+            [
+                'name' => 'Protection Engine Unreachable',
+                'trigger_type' => 'protection_engine_unreachable',
+                'candidate_actions' => [
+                    ['action_key' => 'protection_refresh_status', 'priority' => 1],
+                    ['action_key' => 'protection_collect_diagnostics', 'priority' => 2],
+                ],
+            ],
+            [
+                'name' => 'Protection Maintenance Failures',
+                'trigger_type' => 'protection_maintenance_failures',
+                'candidate_actions' => [
+                    ['action_key' => 'protection_collect_diagnostics', 'priority' => 1],
+                    ['action_key' => 'protection_refresh_status', 'priority' => 2],
+                ],
+            ],
         ];
 
         foreach ($rows as $index => $row) {
@@ -181,7 +240,7 @@ class AutonomousResponseSeeder extends Seeder
                     ->value('id') ?? (string) Str::uuid(),
                 'name' => 'Global Autonomous Baseline',
                 'minimum_risk_score' => 40,
-                'allowed_actions' => ['run_diagnostic_script', 'collect_forensic_snapshot', 'restart_agent', 'reapply_policy', 'restrict_network', 'isolate_device', 'notify_admin'],
+                'allowed_actions' => ['run_diagnostic_script', 'collect_forensic_snapshot', 'restart_agent', 'reapply_policy', 'restrict_network', 'isolate_device', 'notify_admin', 'protection_refresh_status', 'protection_collect_diagnostics', 'protection_refreeze'],
                 'blocked_actions' => ['uninstall_package', 'block_hash'],
                 'autonomy_mode' => 'approval_required',
                 'minimum_confidence' => 78,

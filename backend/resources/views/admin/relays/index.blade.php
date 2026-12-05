@@ -1,0 +1,116 @@
+<x-admin-layout title="Branch relays" heading="Branch relays">
+    @include('admin.protection.partials.theme')
+    @php
+        $token = session('relay_token');
+        $fmtBytes = function ($b) { if ($b === null) { return '-'; } $u = ['B', 'KB', 'MB', 'GB', 'TB']; $i = 0; $b = (float) $b; while ($b >= 1024 && $i < 4) { $b /= 1024; $i++; } return round($b, $i ? 1 : 0).' '.$u[$i]; };
+        $fmtUptime = function ($s) { if ($s === null) { return '-'; } $s = (int) $s; return $s >= 86400 ? intdiv($s, 86400).' d '.intdiv($s % 86400, 3600).' h' : ($s >= 3600 ? intdiv($s, 3600).' h '.intdiv($s % 3600, 60).' min' : intdiv($s, 60).' min'); };
+    @endphp
+    <div class="protection-shell space-y-5" data-relays-page>
+        <x-ui.page-header title="Branch relays" description="Keep branch offices working offline" help="A relay on a branch network keeps devices working while the link to the server is down, queues their results and serves cached downloads. Register a relay here, give it the one-time token, and watch its status." icon="router" eyebrow="Devices" />
+
+        @if (session('status'))
+            <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-relay-status>{{ session('status') }}</section>
+        @endif
+        @if ($errors->any())
+            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</section>
+        @endif
+        @if (is_array($token))
+            <section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" data-relay-token>
+                <p class="font-semibold">One-time enrolment token for {{ $token['relay_id'] }}</p>
+                <p class="mt-1 break-all font-mono text-base">{{ $token['token'] }}</p>
+                <p class="mt-1">Put it in the relay's <code>Identity:EnrolmentToken</code> setting. It works once and expires {{ $token['expires_at'] }}. It is not stored and cannot be shown again.</p>
+            </section>
+        @endif
+
+        @forelse ($relays as $relay)
+            @php
+                $online = $relay->isOnline();
+                $oldest = $relay->oldest_pending_received_at;
+                $staleQueue = $oldest !== null && $oldest > 0 && (now()->timestamp - $oldest) > $staleQueueSeconds && (int) $relay->queue_pending > 0;
+                $tone = match ($relay->status) { 'active' => $online ? 'emerald' : 'amber', 'pending' => 'slate', 'disabled' => 'amber', default => 'rose' };
+                $label = match ($relay->status) { 'active' => $online ? 'Online' : 'No heartbeat', 'pending' => 'Waiting for enrolment', 'disabled' => 'Disabled', default => 'Revoked' };
+            @endphp
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-relay-row data-relay-id="{{ $relay->relay_id }}" data-relay-state="{{ $relay->status }}">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-lg font-semibold text-slate-900">{{ $relay->name }} <span class="font-mono text-sm font-normal text-slate-500">{{ $relay->relay_id }}</span></h3>
+                        <p class="text-sm text-slate-600">{{ collect([$relay->site ? 'Site: '.$relay->site : null, $relay->url, $relay->version ? 'Version '.$relay->version : null])->filter()->implode(' · ') }}</p>
+                    </div>
+                    <x-protection.badge :tone="$tone">{{ $label }}</x-protection.badge>
+                </div>
+
+                @if ($relay->status === 'active' || $relay->status === 'disabled')
+                    <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+                        <div><dt class="text-xs text-slate-500">Last seen</dt><dd data-relay-last-seen>{{ $relay->last_seen_at ? $relay->last_seen_at->diffForHumans() : 'never' }}</dd></div>
+                        <div><dt class="text-xs text-slate-500">Queue waiting</dt><dd data-relay-queue>{{ $relay->queue_pending ?? '-' }}@if ($relay->queue_pending_bytes) <span class="text-xs text-slate-500">({{ $fmtBytes($relay->queue_pending_bytes) }})</span>@endif</dd></div>
+                        <div><dt class="text-xs text-slate-500">Refused by server</dt><dd class="{{ (int) $relay->queue_rejected > 0 ? 'font-semibold text-rose-700' : '' }}" data-relay-rejected>{{ $relay->queue_rejected ?? '-' }}</dd></div>
+                        <div><dt class="text-xs text-slate-500">Download cache</dt><dd>{{ $fmtBytes($relay->cache_bytes) }}@if ($relay->cache_max_bytes) <span class="text-xs text-slate-500">of {{ $fmtBytes($relay->cache_max_bytes) }}</span>@endif</dd></div>
+                        <div><dt class="text-xs text-slate-500">Uptime</dt><dd>{{ $fmtUptime($relay->uptime_seconds) }}</dd></div>
+                        <div><dt class="text-xs text-slate-500">Server link</dt><dd>{{ $relay->upstream_online === null ? '-' : ($relay->upstream_online ? 'up' : 'down') }}</dd></div>
+                    </dl>
+                    @if ((int) $relay->queue_rejected > 0)
+                        <p class="mt-2 rounded-lg bg-rose-50 p-2 text-sm text-rose-900" data-relay-alert>The server refused {{ $relay->queue_rejected }} queued item(s) from this relay. Check that the relay's clock is correct and see the audit log (relay.queue.rejected).</p>
+                    @endif
+                    @if ($staleQueue)
+                        <p class="mt-2 rounded-lg bg-amber-50 p-2 text-sm text-amber-900" data-relay-alert>The oldest waiting item is from {{ \Illuminate\Support\Carbon::createFromTimestamp($oldest)->diffForHumans() }}. The relay is probably cut off from the server.</p>
+                    @endif
+                @endif
+
+                @if ($can['manage'])
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        @if ($relay->status !== 'revoked')
+                            <form method="post" action="{{ route('admin.relays.token', ['relayId' => $relay->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">{{ $relay->status === 'pending' ? 'New enrolment token' : 'Enrol again (new key)' }}</button></form>
+                            @if ($openTokens->has($relay->id))
+                                <form method="post" action="{{ route('admin.relays.token.revoke', ['relayId' => $relay->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Revoke open token</button></form>
+                            @endif
+                        @endif
+                        @if ($relay->status === 'active')
+                            <form method="post" action="{{ route('admin.relays.disable', ['relayId' => $relay->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Disable</button></form>
+                        @elseif ($relay->status === 'disabled')
+                            <form method="post" action="{{ route('admin.relays.enable', ['relayId' => $relay->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Enable</button></form>
+                        @endif
+                        @if ($relay->status !== 'revoked')
+                            <form method="post" action="{{ route('admin.relays.revoke', ['relayId' => $relay->id]) }}" class="flex items-center gap-2" onsubmit="return confirm('Revoke this relay for good? Its delayed deliveries stop being accepted and it cannot be enrolled again.');">@csrf
+                                <input name="reason" placeholder="Reason (optional)" maxlength="250" class="rounded border-slate-300 text-sm"><button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Revoke</button></form>
+                        @endif
+                    </div>
+                    @if ($relay->status !== 'revoked')
+                        <details class="mt-3 text-sm"><summary class="cursor-pointer text-slate-700">Edit details</summary>
+                            <form method="post" action="{{ route('admin.relays.update', ['relayId' => $relay->id]) }}" class="mt-2 grid gap-2 sm:grid-cols-2">@csrf
+                                <label class="text-xs">Name<input name="name" required maxlength="190" value="{{ $relay->name }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs">Site<input name="site" maxlength="190" value="{{ $relay->site }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs">Address devices use (https://...)<input name="url" maxlength="500" value="{{ $relay->url }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs">Client certificate serial (mutual TLS, optional)<input name="client_cert_serial" maxlength="128" value="{{ $relay->client_cert_serial }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs">Client certificate fingerprint SHA-256 (optional)<input name="client_cert_fingerprint" maxlength="128" value="{{ $relay->client_cert_fingerprint }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs sm:col-span-2">Notes<textarea name="notes" maxlength="2000" rows="2" class="mt-1 w-full rounded border-slate-300 text-sm">{{ $relay->notes }}</textarea></label>
+                                <div class="sm:col-span-2"><button class="pr-btn pr-btn-primary pr-btn-sm" type="submit">Save</button></div>
+                            </form>
+                        </details>
+                    @endif
+                @endif
+                @if ($relay->status === 'revoked')
+                    <p class="mt-2 text-sm text-slate-600">Revoked {{ $relay->revoked_at?->diffForHumans() }}{{ $relay->revoked_reason ? ': '.$relay->revoked_reason : '' }}.</p>
+                @endif
+            </section>
+        @empty
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm" data-relays-empty>No relays registered yet.</section>
+        @endforelse
+
+        @if ($can['manage'])
+            <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-new-relay>
+                <h3 class="text-lg font-semibold text-slate-900">Register a relay</h3>
+                <p class="text-sm text-slate-600">The relay id must be the one set in the relay's <code>Identity:RelayId</code>. A one-time token is created with the relay.</p>
+                <form method="post" action="{{ route('admin.relays.store') }}" class="mt-3 grid gap-2 sm:grid-cols-2">@csrf
+                    <label class="text-xs">Relay id<input name="relay_id" required maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="branch-north" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                    <label class="text-xs">Name<input name="name" required maxlength="190" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                    <label class="text-xs">Site (optional)<input name="site" maxlength="190" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                    <label class="text-xs">Address devices use (optional, https://...)<input name="url" maxlength="500" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                    <label class="text-xs">Client certificate serial (mutual TLS, optional)<input name="client_cert_serial" maxlength="128" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                    <label class="text-xs">Client certificate fingerprint SHA-256 (optional)<input name="client_cert_fingerprint" maxlength="128" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                    <label class="text-xs sm:col-span-2">Notes (optional)<textarea name="notes" maxlength="2000" rows="2" class="mt-1 w-full rounded border-slate-300 text-sm"></textarea></label>
+                    <div class="sm:col-span-2"><button class="pr-btn pr-btn-primary pr-btn-sm" type="submit">Register and create token</button></div>
+                </form>
+            </section>
+        @endif
+    </div>
+</x-admin-layout>

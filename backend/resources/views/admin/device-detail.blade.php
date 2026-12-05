@@ -149,6 +149,9 @@
             color: var(--dd-subtle-text) !important;
         }
     </style>
+    <x-ui.page-header :title="$device->hostname" description="Windows device" help="Review this device's status, run actions on it and check its protection below." icon="monitor">
+        <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.devices')">Back to Devices</x-ui.button>
+    </x-ui.page-header>
     <div class="device-detail-shell space-y-4">
 <div class="device-detail-panel device-detail-panel--hero rounded-2xl border bg-gradient-to-br from-slate-50 via-white to-slate-100 p-5 win-panel">
         <div class="flex flex-wrap items-start justify-between gap-4">
@@ -160,7 +163,7 @@
                 </div>
                 <div>
                     <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Windows Device Overview</p>
-                    <h3 class="text-2xl font-semibold text-slate-900">{{ $device->hostname }}</h3>
+                    <h2 class="text-2xl font-semibold text-slate-900">{{ $device->hostname }}</h2>
                     <p id="agent-version-line" class="text-sm text-slate-600">{{ $device->os_name }} {{ $device->os_version }} | Agent {{ $device->agent_version }}</p>
                     <p id="agent-build" class="text-xs text-slate-500 font-mono mt-1">Build: {{ $agentBuild }}</p>
                 </div>
@@ -188,6 +191,59 @@
                 <p class="text-sm font-medium text-slate-800">{{ $device->agent_version ?: 'Unknown' }}</p>
             </div>
         </div>
+        @include('admin.lockdown.partials.device-card', ['device' => $device])
+        @include('admin.remote.partials.device-card', ['device' => $device])
+        @if(!empty($protection_card))
+            @php $pc = $protection_card; @endphp
+            {{-- Dark theme: the status badge keeps the pale tint and dark text it has on every Workstation Protection page. The page's own rules
+                 darken bg-emerald-100 and bg-amber-100 but leave the badge text dark, which is unreadable on the dark tint. --}}
+            <style>
+                html[data-theme="dark"] .device-detail-shell #workstation-protection-card .bg-emerald-100 {
+                    background-color: rgb(209 250 229) !important;
+                }
+
+                html[data-theme="dark"] .device-detail-shell #workstation-protection-card .bg-amber-100 {
+                    background-color: rgb(254 243 199) !important;
+                }
+            </style>
+            <div class="device-detail-subpanel mt-4 rounded-xl border border-slate-200 bg-white p-3" id="workstation-protection-card">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-[11px] uppercase tracking-wide text-slate-500">Workstation Protection</p>
+                    <a href="{{ route('admin.protection.devices.show', $device->id) }}" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:border-slate-400">Open protection details</a>
+                </div>
+                <div class="mt-2 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-5">
+                    <div>
+                        <p class="text-[11px] text-slate-500">Status</p>
+                        <x-protection.status :status="$pc['display_status']" />
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500">Provider</p>
+                        <p class="font-medium text-slate-800">{{ $pc['active_provider'] ?? 'none active' }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500">Requested mode</p>
+                        <p class="font-medium text-slate-800">{{ \App\Support\Protection\ProtectionFormat::modeLabel($pc['requested_mode'], $pc['thaw_restarts_remaining']) }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500">Pending restart</p>
+                        <p class="font-medium text-slate-800">{{ $pc['restart_required'] ? 'Yes' : 'No' }}@if(!empty($pc['pending']['mode'])) <span class="text-xs font-normal text-slate-500">({{ \App\Support\Protection\ProtectionFormat::modeLabel($pc['pending']['mode']) }} next boot)</span>@endif</p>
+                    </div>
+                    <div>
+                        <p class="text-[11px] text-slate-500">Last report</p>
+                        <p class="font-medium text-slate-800">{{ \App\Support\Protection\ProtectionFormat::ago($pc['reported_at']) ?? 'never' }}</p>
+                    </div>
+                </div>
+                @if(!empty($pc['native_driver']))
+                    @php $nd = $pc['native_driver']; @endphp
+                    <div class="mt-2 rounded-lg border border-slate-200 p-2 text-xs text-slate-600" data-native-driver-summary>
+                        <p><span class="font-semibold text-slate-800">Native driver</span> {{ $nd['driver_version'] ?? 'version unknown' }}@if($nd['protocol_version'] !== null) · protocol {{ $nd['protocol_version'] }}@endif @if($nd['test_signing'] === true)· test signing on (lab only)@elseif($nd['test_signing'] === false)· test signing off @endif @if($nd['control_device'])· control device {{ str_replace('_', ' ', $nd['control_device']) }}@endif @if(($nd['attach_failures'] ?? 0) > 0)· {{ $nd['attach_failures'] }} attach failure(s)@endif</p>
+                        @foreach($nd['warnings'] as $warning)
+                            <p class="mt-1 font-medium {{ $warning['severity'] === 'critical' ? 'text-rose-700' : 'text-amber-700' }}" data-native-warning="{{ $warning['code'] }}">{{ $warning['message'] }}</p>
+                        @endforeach
+                    </div>
+                @endif
+            </div>
+        @endif
         @if($endpointIntelligenceEnabled)
             <div class="mt-4 flex flex-wrap gap-2">
                 <a href="{{ route('admin.intelligence.health.device', $device->id) }}" class="device-detail-subpanel rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-slate-400">
@@ -254,6 +310,8 @@
             <pre id="inventory-json" class="device-detail-code mt-2 text-xs bg-slate-50 border border-slate-200 rounded p-3 overflow-auto max-h-72">{{ json_encode($inventory, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
         </details>
     </div>
+
+    @include('admin.helpdesk.partials.device-panel')
 
     <div class="grid gap-4 lg:grid-cols-2">
         <div class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel">
@@ -496,6 +554,11 @@
                 @endforelse
             </div>
         </div>
+
+        @include('admin.partials.identity-logon-card', ['device' => $device])
+        @include('admin.group-policy.partials.device-card', ['device' => $device])
+
+        @include('admin.partials.agent-security-panel', ['device' => $device])
     </div>
 
     <div id="job-toast-container" class="fixed top-5 right-5 z-50 space-y-2 pointer-events-none"></div>

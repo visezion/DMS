@@ -1,0 +1,209 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Rsop xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://www.microsoft.com/GroupPolicy/Rsop">
+  <ReadTime>2026-12-03T09:15:42.123</ReadTime>
+  <DataType>Both</DataType>
+  <ComputerResults>
+    <Version>1048576</Version>
+    <Name>CORP\PC-LAB-01$</Name>
+    <Domain>corp.example.lan</Domain>
+    <Site>Default-First-Site-Name</Site>
+    <SOM>OU=Lab,DC=corp,DC=example,DC=lan</SOM>
+    <SlowLink>false</SlowLink>
+    <GPO>
+      <Name>Local Group Policy</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">LocalGPO</Identifier>
+        <Domain xmlns="http://www.microsoft.com/GroupPolicy/Types" />
+      </Path>
+      <VersionDirectory>0</VersionDirectory>
+      <VersionSysvol>0</VersionSysvol>
+      <Enabled>true</Enabled>
+      <IsValid>true</IsValid>
+      <FilterAllowed>true</FilterAllowed>
+      <AccessDenied>false</AccessDenied>
+      <Link>
+        <SOMPath>Local</SOMPath>
+        <SOMOrder>1</SOMOrder>
+        <AppliedOrder>1</AppliedOrder>
+        <LinkOrder>1</LinkOrder>
+        <Enabled>true</Enabled>
+        <NoOverride>false</NoOverride>
+      </Link>
+    </GPO>
+    <GPO>
+      <Name>Default Domain Policy</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{31b2f340-016d-11d2-945f-00c04fb984f9}</Identifier>
+        <Domain xmlns="http://www.microsoft.com/GroupPolicy/Types">corp.example.lan</Domain>
+      </Path>
+      <VersionDirectory>7</VersionDirectory>
+      <VersionSysvol>7</VersionSysvol>
+      <Enabled>true</Enabled>
+      <IsValid>true</IsValid>
+      <FilterAllowed>true</FilterAllowed>
+      <AccessDenied>false</AccessDenied>
+      <Link>
+        <SOMPath>corp.example.lan</SOMPath>
+        <SOMOrder>1</SOMOrder>
+        <AppliedOrder>2</AppliedOrder>
+        <LinkOrder>1</LinkOrder>
+        <Enabled>true</Enabled>
+        <NoOverride>true</NoOverride>
+      </Link>
+    </GPO>
+    <GPO>
+      <Name>Lab Workstations</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{AAAAAAAA-1111-2222-3333-444444444444}</Identifier>
+        <Domain xmlns="http://www.microsoft.com/GroupPolicy/Types">corp.example.lan</Domain>
+      </Path>
+      <VersionDirectory>131074</VersionDirectory>
+      <VersionSysvol>131073</VersionSysvol>
+      <Enabled>true</Enabled>
+      <IsValid>true</IsValid>
+      <FilterAllowed>true</FilterAllowed>
+      <AccessDenied>false</AccessDenied>
+      <Link>
+        <SOMPath>corp.example.lan/Lab</SOMPath>
+        <SOMOrder>1</SOMOrder>
+        <AppliedOrder>3</AppliedOrder>
+        <LinkOrder>1</LinkOrder>
+        <Enabled>true</Enabled>
+        <NoOverride>false</NoOverride>
+      </Link>
+    </GPO>
+    <GPO>
+      <Name>Security Filtered</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{BBBBBBBB-0000-0000-0000-000000000001}</Identifier>
+      </Path>
+      <VersionDirectory>1</VersionDirectory>
+      <VersionSysvol>1</VersionSysvol>
+      <Enabled>true</Enabled>
+      <IsValid>true</IsValid>
+      <FilterAllowed>true</FilterAllowed>
+      <AccessDenied>true</AccessDenied>
+      <Link>
+        <SOMPath>corp.example.lan/Lab</SOMPath>
+        <SOMOrder>2</SOMOrder>
+        <AppliedOrder>0</AppliedOrder>
+        <Enabled>true</Enabled>
+        <NoOverride>false</NoOverride>
+      </Link>
+    </GPO>
+    <GPO>
+      <Name>WMI Filtered</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{BBBBBBBB-0000-0000-0000-000000000002}</Identifier>
+      </Path>
+      <Enabled>true</Enabled>
+      <IsValid>true</IsValid>
+      <FilterAllowed>false</FilterAllowed>
+      <AccessDenied>false</AccessDenied>
+      <Link>
+        <SOMPath>corp.example.lan/Lab</SOMPath>
+        <SOMOrder>3</SOMOrder>
+        <AppliedOrder>0</AppliedOrder>
+        <Enabled>true</Enabled>
+        <NoOverride>false</NoOverride>
+      </Link>
+    </GPO>
+    <GPO>
+      <Name>Disabled GPO</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{BBBBBBBB-0000-0000-0000-000000000003}</Identifier>
+      </Path>
+      <Enabled>false</Enabled>
+      <IsValid>true</IsValid>
+      <FilterAllowed>true</FilterAllowed>
+      <AccessDenied>false</AccessDenied>
+      <Link>
+        <SOMPath>corp.example.lan/Lab</SOMPath>
+        <SOMOrder>4</SOMOrder>
+        <AppliedOrder>0</AppliedOrder>
+        <Enabled>true</Enabled>
+        <NoOverride>false</NoOverride>
+      </Link>
+    </GPO>
+    <GPO>
+      <Name>Disabled Link</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{BBBBBBBB-0000-0000-0000-000000000004}</Identifier>
+      </Path>
+      <Enabled>true</Enabled>
+      <IsValid>true</IsValid>
+      <FilterAllowed>true</FilterAllowed>
+      <AccessDenied>false</AccessDenied>
+      <Link>
+        <SOMPath>corp.example.lan/Lab</SOMPath>
+        <SOMOrder>5</SOMOrder>
+        <AppliedOrder>0</AppliedOrder>
+        <Enabled>false</Enabled>
+        <NoOverride>false</NoOverride>
+      </Link>
+    </GPO>
+    <GPO>
+      <Name>Broken Sysvol</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{BBBBBBBB-0000-0000-0000-000000000005}</Identifier>
+      </Path>
+      <Enabled>true</Enabled>
+      <IsValid>false</IsValid>
+      <FilterAllowed>true</FilterAllowed>
+      <AccessDenied>false</AccessDenied>
+      <Link>
+        <SOMPath>corp.example.lan/Lab</SOMPath>
+        <SOMOrder>6</SOMOrder>
+        <AppliedOrder>0</AppliedOrder>
+        <Enabled>true</Enabled>
+        <NoOverride>false</NoOverride>
+      </Link>
+    </GPO>
+    <GPO>
+      <Name>Empty GPO</Name>
+      <Path>
+        <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{BBBBBBBB-0000-0000-0000-000000000006}</Identifier>
+      </Path>
+      <Enabled>true</Enabled>
+      <IsValid>true</IsValid>
+      <FilterAllowed>true</FilterAllowed>
+      <AccessDenied>false</AccessDenied>
+      <Link>
+        <SOMPath>corp.example.lan/Lab</SOMPath>
+        <SOMOrder>7</SOMOrder>
+        <AppliedOrder>0</AppliedOrder>
+        <Enabled>true</Enabled>
+        <NoOverride>false</NoOverride>
+      </Link>
+    </GPO>
+    <ExtensionStatus>
+      <Name>Group Policy Infrastructure</Name>
+      <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{00000000-0000-0000-0000-000000000000}</Identifier>
+      <BeginTime>2026-12-03T09:00:01</BeginTime>
+      <EndTime>2026-12-03T09:00:05</EndTime>
+      <LoggingStatus>Complete</LoggingStatus>
+      <Error>0</Error>
+    </ExtensionStatus>
+    <ExtensionStatus>
+      <Name>Registry</Name>
+      <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{35378eac-683f-11d2-a89a-00c04fbbcfa2}</Identifier>
+      <BeginTime>2026-12-03T09:00:02</BeginTime>
+      <EndTime>2026-12-03T09:00:09</EndTime>
+      <LoggingStatus>Complete</LoggingStatus>
+      <Error>0</Error>
+    </ExtensionStatus>
+    <ExtensionStatus>
+      <Name>Folder Redirection</Name>
+      <Identifier xmlns="http://www.microsoft.com/GroupPolicy/Types">{25537ba6-77a8-11d2-9b6c-0000f8080861}</Identifier>
+      <BeginTime>2026-12-03T09:00:03</BeginTime>
+      <EndTime>2026-12-03T09:00:07</EndTime>
+      <LoggingStatus>Complete</LoggingStatus>
+      <Error>5</Error>
+    </ExtensionStatus>
+    <ExtensionData>
+      <Extension xmlns:q1="http://www.microsoft.com/GroupPolicy/Settings/Security" xsi:type="q1:SecuritySettings">
+        <q1:Account><q1:Name>MinimumPasswordLength</q1:Name><GPO><Name>SHOULD-NOT-BE-READ</Name></GPO></q1:Account>
+      </Extension>
+    </ExtensionData>
+  </ComputerResults>
+</Rsop>

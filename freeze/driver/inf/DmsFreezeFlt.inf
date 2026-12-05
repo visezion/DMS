@@ -1,0 +1,52 @@
+;
+; DmsFreezeFlt.inf - DMS Freeze volume filter (protocol 3: system volume, disk overlay, pass-through extents).
+;
+; A primitive driver package: it installs the service and nothing else (no class or device filter registration, no registry values).
+; Which volumes the filter attaches to is decided by the DMS Freeze engine (a device-specific UpperFilters entry on each protected volume,
+; and its layout under Parameters\Layout); the lab scripts do the same in a disposable VM. The engine also sets Start = 0 (boot start)
+; when the system volume is protected; the package keeps demand start, see freeze/driver/README.md ("Start type") and
+; freeze/docs/DRIVER_DESIGN.md section 16. A test-signed build is for disposable VMs only (freeze/driver/SIGNING.md).
+;
+
+[Version]
+Signature   = "$WINDOWS NT$"
+Class       = Volume
+ClassGuid   = {71A27CDD-812A-11D0-BEC7-08002BE2092F}
+Provider    = %ProviderName%
+DriverVer   = 01/01/1900,0.0.0.0
+CatalogFile = DmsFreezeFlt.cat
+PnpLockdown = 1
+
+[DestinationDirs]
+DefaultDestDir = 13
+
+[SourceDisksNames]
+1 = %DiskName%,,,""
+
+[SourceDisksFiles]
+DmsFreezeFlt.sys = 1,,
+
+[DefaultInstall.NTamd64]
+CopyFiles = DmsFreezeFlt.Files
+
+[DefaultInstall.NTamd64.Services]
+AddService = DmsFreezeFlt,,DmsFreezeFlt.Service
+
+; No [DefaultUninstall]: a primitive package (Windows 10 1903 and later) is removed with pnputil /delete-driver <oem#.inf> /uninstall.
+
+[DmsFreezeFlt.Files]
+DmsFreezeFlt.sys
+
+[DmsFreezeFlt.Service]
+DisplayName   = %ServiceName%
+Description   = %ServiceDescription%
+ServiceBinary = %13%\DmsFreezeFlt.sys
+ServiceType   = 1 ; SERVICE_KERNEL_DRIVER
+StartType     = 3 ; SERVICE_DEMAND_START: the default. The engine changes the service to boot start (0) when it protects the system volume
+ErrorControl  = 1 ; SERVICE_ERROR_NORMAL: a failure never blocks boot (DRIVER_DESIGN.md section 5.1)
+
+[Strings]
+ProviderName       = "DMS"
+DiskName           = "DMS Freeze volume filter"
+ServiceName        = "DMS Freeze volume filter"
+ServiceDescription = "Restores protected volumes at every restart: writes of a frozen volume go to an overlay that is discarded when the volume stops. Volumes that are not configured are passed through unchanged."

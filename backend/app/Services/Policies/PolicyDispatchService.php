@@ -1,0 +1,328 @@
+<?php
+
+namespace App\Services\Policies;
+
+use App\Models\Device;
+use App\Models\DmsJob;
+use App\Models\JobRun;
+use App\Models\PolicyRule;
+use App\Models\PolicyVersion;
+use App\Models\User;
+use Illuminate\Support\Str;
+
+class PolicyDispatchService
+{
+    public function queuePolicyReconcileForTarget(string $targetType, string $targetId, ?int $createdBy): int
+    {
+        if ($targetType === 'group') {
+            $policyVersionIds = \DB::table('policy_assignments')
+                ->where('target_type', 'group')
+                ->where('target_id', $targetId)
+                ->pluck('policy_version_id')
+                ->unique()
+                ->values();
+            $versions = PolicyVersion::query()->whereIn('id', $policyVersionIds)->get();
+            foreach ($versions as $version) {
+                $this->queueApplyPolicyJob($version, 'group', $targetId, $createdBy);
+            }
+            return $versions->count();
+        }
+
+        if ($targetType === 'device') {
+            return $this->queuePolicyReconcileForDevice($targetId, $createdBy);
+        }
+
+        return 0;
+    }
+
+    public function queuePolicyReconcileForDevice(string $deviceId, ?int $createdBy): int
+    {
+        $groupIds = \DB::table('device_group_memberships')
+            ->where('device_id', $deviceId)
+            ->pluck('device_group_id')
+            ->values();
+
+        $policyVersionIds = \DB::table('policy_assignments')
+            ->where(function ($query) use ($deviceId, $groupIds) {
+                $query->where(function ($q) use ($deviceId) {
+                    $q->where('target_type', 'device')->where('target_id', $deviceId);
+                });
+                if ($groupIds->isNotEmpty()) {
+                    $query->orWhere(function ($q) use ($groupIds) {
+                        $q->where('target_type', 'group')->whereIn('target_id', $groupIds);
+                    });
+                }
+            })
+            ->pluck('policy_version_id')
+            ->unique()
+            ->values();
+
+        $versions = PolicyVersion::query()->whereIn('id', $policyVersionIds)->get();
+        foreach ($versions as $version) {
+            $this->queueApplyPolicyJob($version, 'device', $deviceId, $createdBy);
+        }
+
+        return $versions->count();
+    }
+
+    public function queueApplyPolicyJob(PolicyVersion $policyVersion, string $targetType, string $targetId, ?int $createdBy): void
+    {
+        $rules = PolicyRule::query()
+            ->where('policy_version_id', $policyVersion->id)
+            ->orderBy('order_index')
+            ->get()
+            ->map(fn (PolicyRule $rule) => $this->normalizePolicyRuleForDispatch($rule))
+            ->values()
+            ->all();
+
+        $job = DmsJob::query()->create([
+            'id' => (string) Str::uuid(),
+            'job_type' => 'apply_policy',
+            'status' => 'queued',
+            'priority' => 100,
+            'payload' => [
+                'policy_version_id' => $policyVersion->id,
+                'rules' => $rules,
+            ],
+            'target_type' => $targetType,
+            'target_id' => $targetId,
+            'created_by' => $createdBy,
+        ]);
+
+        if ($job->target_type === 'device') {
+            JobRun::query()->create([
+                'id' => (string) Str::uuid(),
+                'job_id' => $job->id,
+                'device_id' => $job->target_id,
+                'status' => 'pending',
+            ]);
+        } else {
+            $deviceIds = $this->groupDeviceIdsInTenant((string) $job->target_id);
+            foreach ($deviceIds as $deviceId) {
+                JobRun::query()->create([
+                    'id' => (string) Str::uuid(),
+                    'job_id' => $job->id,
+                    'device_id' => $deviceId,
+                    'status' => 'pending',
+                ]);
+            }
+        }
+    }
+
+    private function normalizePolicyRuleForDispatch(PolicyRule $rule): array
+    {
+        $type = (string) $rule->rule_type;
+        $config = is_array($rule->rule_config) ? $rule->rule_config : [];
+
+        if (strtolower($type) === 'reboot_restore_mode') {
+            $config = $this->normalizeRebootRestoreModeConfigForDispatch($config);
+        }
+        if (strtolower($type) === 'scheduled_task') {
+            $config = $this->normalizeScheduledTaskConfigForDispatch($config);
+        }
+
+        return [
+            'type' => $type,
+            'config' => $config,
+            'enforce' => (bool) $rule->enforce,
+        ];
+    }
+
+    /**
+     * Agent (ProcessRunner.EscapeForSchtasksTaskRun) normalises to exactly one backslash before
+     * each embedded quote and is idempotent, so the server emits the already-escaped form.
+     */
+    public function normalizeScheduledTaskConfigForDispatch(array $config): array
+    {
+        if (isset($config['command']) && is_string($config['command']) && $config['command'] !== '') {
+            $normalized = preg_replace('/\\\\+"/', '\\\\"', $config['command']) ?? $config['command'];
+            $config['command'] = preg_replace('/(?<!\\\\)"/', '\\\\"', $normalized) ?? $normalized;
+        }
+
+        return $config;
+    }
+
+    private function normalizeRebootRestoreModeConfigForDispatch(array $config): array
+    {
+        if ($this->hasActionableRebootRestoreConfig($config)) {
+            return $config;
+        }
+
+        $profile = strtolower(trim((string) ($config['profile'] ?? '')));
+        if (! app(PolicyRuleValidator::class)->isRebootRestoreProfile($profile)) {
+            return $config;
+        }
+
+        $compatManifest = $this->buildRebootRestoreCompatManifestFromProfile($config);
+        if ($compatManifest === []) {
+            return $config;
+        }
+
+        if ((array_key_exists('cleanup_paths', $config) && ! is_array($config['cleanup_paths'])) || ! array_key_exists('cleanup_paths', $config) || $config['cleanup_paths'] === []) {
+            if (array_key_exists('cleanup_paths', $compatManifest)) {
+                $config['cleanup_paths'] = $compatManifest['cleanup_paths'];
+            }
+        }
+        if ((array_key_exists('steps', $config) && ! is_array($config['steps'])) || ! array_key_exists('steps', $config) || $config['steps'] === []) {
+            if (array_key_exists('steps', $compatManifest)) {
+                $config['steps'] = $compatManifest['steps'];
+            }
+        }
+        if ((array_key_exists('restore_steps', $config) && ! is_array($config['restore_steps'])) || ! array_key_exists('restore_steps', $config) || $config['restore_steps'] === []) {
+            if (array_key_exists('restore_steps', $compatManifest)) {
+                $config['restore_steps'] = $compatManifest['restore_steps'];
+            }
+        }
+
+        return $config;
+    }
+
+    private function hasActionableRebootRestoreConfig(array $config): bool
+    {
+        $manifest = null;
+        if (array_key_exists('manifest', $config) && is_array($config['manifest'])) {
+            $manifest = $config['manifest'];
+        }
+
+        $cleanup = [];
+        $steps = [];
+        $restoreSteps = [];
+
+        if (is_array($manifest)) {
+            $cleanup = is_array($manifest['cleanup_paths'] ?? null) ? $manifest['cleanup_paths'] : [];
+            $steps = is_array($manifest['steps'] ?? null) ? $manifest['steps'] : [];
+            $restoreSteps = is_array($manifest['restore_steps'] ?? null) ? $manifest['restore_steps'] : [];
+        } else {
+            $cleanup = is_array($config['cleanup_paths'] ?? null) ? $config['cleanup_paths'] : [];
+            $steps = is_array($config['steps'] ?? null) ? $config['steps'] : [];
+            $restoreSteps = is_array($config['restore_steps'] ?? null) ? $config['restore_steps'] : [];
+        }
+
+        return $cleanup !== [] || $steps !== [] || $restoreSteps !== [];
+    }
+
+    private function buildRebootRestoreCompatManifestFromProfile(array $config): array
+    {
+        $cleanDownloads = (bool) ($config['clean_downloads'] ?? true);
+        $cleanDesktop = (bool) ($config['clean_desktop'] ?? false);
+        $cleanDocuments = (bool) ($config['clean_documents'] ?? false);
+        $cleanUserTemp = (bool) ($config['clean_user_temp'] ?? true);
+        $cleanWindowsTemp = (bool) ($config['clean_windows_temp'] ?? true);
+        $cleanRecycleBin = (bool) ($config['clean_recycle_bin'] ?? false);
+        $cleanDmsStaging = (bool) ($config['clean_dms_staging'] ?? true);
+
+        $programData = getenv('ProgramData') ?: 'C:\\ProgramData';
+        $cleanupPaths = [];
+        if ($cleanDmsStaging) {
+            $cleanupPaths[] = rtrim($programData, '\\/').'\\DMS\\Packages\\staging';
+            $cleanupPaths[] = rtrim($programData, '\\/').'\\DMS\\ConfigPush';
+        }
+
+        $script = $this->buildRebootRestoreCompatScript(
+            $cleanDownloads,
+            $cleanDesktop,
+            $cleanDocuments,
+            $cleanUserTemp,
+            $cleanWindowsTemp,
+            $cleanRecycleBin
+        );
+
+        $manifest = [
+            'steps' => [[
+                'type' => 'shell',
+                'shell' => 'powershell',
+                'script' => $script,
+            ]],
+        ];
+        if ($cleanupPaths !== []) {
+            $manifest['cleanup_paths'] = $cleanupPaths;
+        }
+
+        return $manifest;
+    }
+
+    private function buildRebootRestoreCompatScript(
+        bool $cleanDownloads,
+        bool $cleanDesktop,
+        bool $cleanDocuments,
+        bool $cleanUserTemp,
+        bool $cleanWindowsTemp,
+        bool $cleanRecycleBin
+    ): string {
+        $lines = [
+            "\$ErrorActionPreference='SilentlyContinue'",
+            "\$excluded=@('Public','Default','Default User','All Users','Administrator')",
+            "\$usersRoot='C:\\Users'",
+            "if(Test-Path \$usersRoot){",
+            "  Get-ChildItem \$usersRoot -Directory -ErrorAction SilentlyContinue | Where-Object { \$excluded -notcontains \$_.Name } | ForEach-Object {",
+            "    \$userRoot=\$_.FullName",
+        ];
+
+        if ($cleanDownloads) {
+            $lines[] = "    \$p=Join-Path \$userRoot 'Downloads'; if(Test-Path \$p){ Remove-Item (Join-Path \$p '*') -Recurse -Force -ErrorAction SilentlyContinue }";
+        }
+        if ($cleanDesktop) {
+            $lines[] = "    \$p=Join-Path \$userRoot 'Desktop'; if(Test-Path \$p){ Remove-Item (Join-Path \$p '*') -Recurse -Force -ErrorAction SilentlyContinue }";
+        }
+        if ($cleanDocuments) {
+            $lines[] = "    \$p=Join-Path \$userRoot 'Documents'; if(Test-Path \$p){ Remove-Item (Join-Path \$p '*') -Recurse -Force -ErrorAction SilentlyContinue }";
+        }
+        if ($cleanUserTemp) {
+            $lines[] = "    \$p=Join-Path \$userRoot 'AppData\\Local\\Temp'; if(Test-Path \$p){ Remove-Item (Join-Path \$p '*') -Recurse -Force -ErrorAction SilentlyContinue }";
+        }
+
+        $lines[] = "  }";
+        $lines[] = "}";
+
+        if ($cleanWindowsTemp) {
+            $lines[] = "\$w='C:\\Windows\\Temp'; if(Test-Path \$w){ Remove-Item (Join-Path \$w '*') -Recurse -Force -ErrorAction SilentlyContinue }";
+        }
+        if ($cleanRecycleBin) {
+            $lines[] = "try { Clear-RecycleBin -Force -ErrorAction SilentlyContinue } catch {}";
+        }
+
+        return implode('; ', $lines);
+    }
+
+    public function createPolicyAssignment(string $policyVersionId, string $targetType, string $targetId): bool
+    {
+        $existing = \DB::table('policy_assignments')
+            ->where('policy_version_id', $policyVersionId)
+            ->where('target_type', $targetType)
+            ->where('target_id', $targetId)
+            ->exists();
+        if ($existing) {
+            return false;
+        }
+
+        \DB::table('policy_assignments')->insert([
+            'id' => (string) Str::uuid(),
+            'policy_version_id' => $policyVersionId,
+            'target_type' => $targetType,
+            'target_id' => $targetId,
+            'rollout_strategy' => 'immediate',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return true;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function groupDeviceIdsInTenant(string $groupId): array
+    {
+        return Device::query()
+            ->whereIn('id', function ($query) use ($groupId): void {
+                $query
+                    ->from('device_group_memberships')
+                    ->select('device_id')
+                    ->where('device_group_id', $groupId);
+            })
+            ->pluck('id')
+            ->map(fn ($id) => (string) $id)
+            ->values()
+            ->all();
+    }
+}

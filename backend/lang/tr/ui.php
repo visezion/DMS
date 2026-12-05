@@ -20,6 +20,7 @@ return [
         'title' => 'Profilim',
         'account' => 'Hesap',
         'account_help' => 'Giris kimliginiz ve avatariniz.',
+        'account_short' => 'Giris ve avatar',
         'preferences' => 'Profil ve Tercihler',
         'full_name' => 'Tam Ad',
         'email' => 'E-posta',

@@ -1,33 +1,38 @@
-<x-admin-layout title="Audit" heading="Immutable Audit Trail">
-    <div class="rounded-2xl bg-white border border-slate-200 p-4 overflow-x-auto">
-        <h3 class="font-semibold mb-3">Audit Events</h3>
-        <table class="w-full text-sm">
-            <thead>
-                <tr class="border-b text-left text-slate-500">
-                    <th class="py-2">#</th>
-                    <th class="py-2">Action</th>
-                    <th class="py-2">Entity</th>
-                    <th class="py-2">Actor User</th>
-                    <th class="py-2">Actor Device</th>
-                    <th class="py-2">When</th>
-                </tr>
-            </thead>
-            <tbody>
-            @foreach($logs as $log)
-                <tr class="border-b align-top">
-                    <td class="py-2 font-mono text-xs">{{ $log->id }}</td>
-                    <td class="py-2">{{ $log->action }}</td>
-                    <td class="py-2">
-                        <p>{{ $log->entity_type }}</p>
-                        <p class="font-mono text-xs text-slate-500">{{ $log->entity_id }}</p>
-                    </td>
-                    <td class="py-2">{{ $log->actor_user_id }}</td>
-                    <td class="py-2">{{ $log->actor_device_id }}</td>
-                    <td class="py-2 text-xs">{{ $log->created_at }}</td>
-                </tr>
-            @endforeach
-            </tbody>
-        </table>
-        <div class="mt-4">{{ $logs->links() }}</div>
-    </div>
+<x-admin-layout title="Audit" heading="Audit logs">
+    <x-ui.page-header title="Audit logs" description="Who did what, append-only" help="An append-only record of who did what. Entries cannot be edited or removed. Filter the list to investigate a change." icon="scroll-text" />
+
+    <x-ui.card title="Audit Events" icon="history" flush>
+        <div class="ds-table-wrap">
+            <table class="ds-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Action</th>
+                        <th>Entity</th>
+                        <th>Actor User</th>
+                        <th>Actor Device</th>
+                        <th>When</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @forelse($logs as $log)
+                    <tr class="align-top">
+                        <td class="font-mono text-xs">{{ $log->id }}</td>
+                        <td>{{ $log->action }}</td>
+                        <td>
+                            <p>{{ $log->entity_type }}</p>
+                            <p class="font-mono text-xs text-slate-500">{{ $log->entity_id }}</p>
+                        </td>
+                        <td>{{ $log->actor_user_id }}</td>
+                        <td>{{ $log->actor_device_id }}</td>
+                        <td class="text-xs">{{ $log->created_at }}</td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6"><x-ui.empty icon="scroll-text" title="No audit events yet" text="Actions taken in the dashboard and by agents will be recorded here." /></td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+        <div class="px-4 pb-4">{{ $logs->links() }}</div>
+    </x-ui.card>
 </x-admin-layout>

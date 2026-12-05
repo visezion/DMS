@@ -1,0 +1,542 @@
+<?php
+
+return [
+    'admin.assets' => [
+        'purpose' => 'A summary of the devices that report inventory to DMS and the software installed on them. It is the starting page of Asset management.',
+        'actions' => [
+            'The tabs at the top open Hardware inventory, Software inventory and Client management. Users with the assets.view permission also see Asset register, Software licences, Replacement planning and Reports.',
+            'Open Client Management, Open Hardware Inventory, Open Software Inventory and Review Install Counts jump to those pages.',
+            'Open Health and Open Risk (Endpoint Intelligence box) show the health and risk pages. The box is only shown when endpoint intelligence is enabled.',
+            'Software Packages, Jobs & Deployment Queue and Devices open the matching pages so you can assign software or deploy updates.',
+        ],
+        'sees' => [
+            'Four counters: Tracked Devices (active and inactive), Hardware Snapshots (and how many were updated in the last 7 days), Software Installations (with titles and unmanaged titles) and Deployment Linked Assets.',
+            'Health Data Age, Risk Data Age and Findings Data Age: how old the latest health, risk and finding data is. Old data means the numbers on other pages may be out of date.',
+            'Asset register card (only with assets.view): total assets, how many are managed from inventory and how many are unmanaged.',
+            'Top Software table: installations, number of devices and a Catalog Status badge. Green Managed means the title is in the package catalog. Amber Unmanaged means it is not.',
+        ],
+        'know' => [
+            'This page needs the devices.read permission. It only reads data; nothing here changes a device.',
+            'Install counts are a basis for comparing with purchased licences by hand. Licence comparison itself is on the Software licences tab.',
+        ],
+        'related' => [['Hardware inventory', 'admin.assets.hardware'], ['Software inventory', 'admin.assets.software'], ['Client management', 'admin.assets.clients'], ['Asset register', 'admin.assets.register']],
+    ],
+
+    'admin.assets.hardware' => [
+        'purpose' => 'Shows the CPU, memory and disk capacity each device last reported, so you can compare machines before upgrades or replacements.',
+        'actions' => [
+            'Search box: filter by host name, serial number or operating system, then press Search.',
+            'Open Device: opens the device detail page for that machine.',
+            'The tabs at the top switch to the other asset pages.',
+        ],
+        'sees' => [
+            'Client column: host name, operating system, serial number and a status badge (green online, amber pending, grey anything else).',
+            'CPU: model and core count, or "Not reported" when the device sent nothing.',
+            'Memory: total physical memory. Storage: number of disks and total capacity.',
+            'Snapshot: when the last hardware inventory arrived, or "No hardware snapshot" if none. It also shows when the device was last seen.',
+        ],
+        'know' => [
+            'Values come from the agent inventory on each device. A device that has not reported yet shows blanks, not guesses.',
+            'Needs the devices.read permission. The page is read-only.',
+        ],
+        'related' => [['Asset overview', 'admin.assets'], ['Software inventory', 'admin.assets.software'], ['Client management', 'admin.assets.clients'], ['Devices', 'admin.devices']],
+    ],
+
+    'admin.assets.software' => [
+        'purpose' => 'Shows the software that devices report as installed and which of it is managed through the DMS package catalog.',
+        'actions' => [
+            'Search box: filter by software name, publisher or version, then press Search.',
+            'Open Device (in the footprint table): opens the device detail page.',
+            'The tabs at the top switch to the other asset pages.',
+        ],
+        'sees' => [
+            'Four counters: Software Titles, Total Installations, Reporting Devices and Unmanaged Titles.',
+            'Software Installation Counts table: name with up to three versions, publisher, installations, devices and a Catalog badge (green Managed, amber Unmanaged).',
+            'Unmanaged Software Signals: amber boxes for titles that are not in the package catalog, with install and device counts.',
+            'Clients with Highest Software Footprint: devices with the most installed titles and the time of their inventory snapshot.',
+        ],
+        'know' => [
+            'Unmanaged means only "not in the DMS package catalog". It does not mean the software is forbidden or unlicensed.',
+            'Install counts are for manual licence comparison. Use the Software licences tab for seat and expiry tracking.',
+            'Needs the devices.read permission. The page is read-only.',
+        ],
+        'related' => [['Asset overview', 'admin.assets'], ['Hardware inventory', 'admin.assets.hardware'], ['Software licences', 'admin.assets.licences'], ['Packages', 'admin.packages']],
+    ],
+
+    'admin.assets.clients' => [
+        'purpose' => 'Lists every client device with its state, software count and last deployment, with shortcuts to assign software or deploy updates.',
+        'actions' => [
+            'Search box: filter by host name, serial number or operating system.',
+            'Device: opens the device detail page.',
+            'Assign Software: opens the Packages page.',
+            'Deploy Updates: opens the Jobs page.',
+        ],
+        'sees' => [
+            'Counters: Matched Clients, Active and Inactive.',
+            'Client column: host name, OS and version, agent version and serial number.',
+            'State: green Active or amber Inactive, when the device was last seen and when its inventory was last updated.',
+            'Software: number of installed titles. Last Deployment: type, status and time of the most recent deployment, or "No deployment activity".',
+        ],
+        'know' => [
+            'The Assign Software and Deploy Updates buttons only open other pages. Nothing is deployed from here.',
+            'Needs the devices.read permission.',
+        ],
+        'related' => [['Asset overview', 'admin.assets'], ['Hardware inventory', 'admin.assets.hardware'], ['Packages', 'admin.packages'], ['Jobs', 'admin.jobs']],
+    ],
+
+    'admin.assets.register' => [
+        'purpose' => 'The asset register: every device and piece of equipment with tag, owner, location, purchase and warranty data. Managed computers appear by themselves from the agent inventory.',
+        'actions' => [
+            'Filter: search by tag, name, serial, model, person or room, and limit by Status and Kind.',
+            'Add asset and Import CSV (assets.manage only): add equipment by hand, or load many rows from a file.',
+            'Sync from inventory (assets.manage only): creates an asset for every enrolled device that has none yet.',
+            'Export CSV: downloads the register as a CSV file.',
+            'Print labels: opens a printable sheet of barcode labels in a new tab, for the current status filter.',
+            'Click a tag to open the asset record.',
+        ],
+        'sees' => [
+            'Columns: Tag, Name, Kind, Model, Serial, Status, Assigned to, Location, Warranty ends.',
+            'A sky "managed" badge next to the name means the asset is linked to an enrolled device.',
+            'Status badge: green Deployed, amber In repair, grey Retired or Disposed, blue In stock.',
+        ],
+        'know' => [
+            'Viewing, export and labels need assets.view. Adding, editing, import and sync need assets.manage.',
+            'Warranty dates are typed in or imported. DMS does not look them up from manufacturers.',
+        ],
+        'related' => [['Software licences', 'admin.assets.licences'], ['Replacement planning', 'admin.assets.planning'], ['Asset reports', 'admin.assets.reports'], ['Asset overview', 'admin.assets']],
+    ],
+
+    'admin.assets.register.create' => [
+        'purpose' => 'Register one piece of equipment that has no agent, such as a monitor, printer, projector or network device.',
+        'actions' => [
+            'Fill in Identity (asset tag, name, kind, manufacturer, model, serial, status, condition). Leave the asset tag empty to get the suggested next tag.',
+            'Owner and location: assign to a person from the directory or type free text, then site, building and room.',
+            'Purchase and warranty: supplier, purchase date, cost, currency, invoice reference, warranty end and provider.',
+            'Save creates the asset. Cancel returns to the register.',
+        ],
+        'sees' => [
+            'Status choices: In stock, Deployed, In repair, Retired, Disposed.',
+            'Kind choices: Computer, Server, Monitor, Printer, Projector, Network equipment, Phone or tablet, Peripheral, Other.',
+            'Condition choices: New, Good, Fair, Poor, Broken (optional).',
+        ],
+        'know' => [
+            'Needs the assets.manage permission.',
+            'Warranty dates are entered by hand. DMS does not look them up on manufacturer websites.',
+            'Computers with an agent do not need to be added here; they appear in the register by themselves.',
+        ],
+        'related' => [['Asset register', 'admin.assets.register'], ['Import CSV', 'admin.assets.register.import']],
+    ],
+
+    'admin.assets.register.edit' => [
+        'purpose' => 'Change the details of an existing asset.',
+        'actions' => [
+            'Edit identity, owner and location, purchase and warranty data and notes, then press Save.',
+            'Cancel returns to the asset record.',
+            'Changing the status, assignment or location is written to the asset history.',
+        ],
+        'sees' => [
+            'The same fields as the Add asset form, filled with the current values. The asset tag cannot be edited here.',
+            'Fields of a managed computer that the agent reports (such as CPU, RAM and disk) are filled in automatically from inventory.',
+        ],
+        'know' => [
+            'Needs the assets.manage permission.',
+            'History entries are append-only. Saving a change adds entries; it never rewrites old ones.',
+        ],
+        'related' => [['Asset register', 'admin.assets.register'], ['Replacement planning', 'admin.assets.planning']],
+    ],
+
+    'admin.assets.register.import' => [
+        'purpose' => 'Load or update many assets from a CSV file. You see a preview first and nothing is saved until you confirm.',
+        'actions' => [
+            'Choose a CSV file (up to 2 MB) and press Preview.',
+            'Download current register as a template: gives you a CSV with the correct columns.',
+            'Import N row(s): appears under the preview and saves the rows.',
+        ],
+        'sees' => [
+            'The list of expected columns and the allowed status values (in_stock, deployed, in_repair, retired, disposed). Dates look like 2025-09-30.',
+            'Preview summary: how many rows will be created and how many updated, then a table of the first 100 rows with Line, Action, Tag, Name, Serial and Status.',
+            'Red messages list rows or problems found in the file.',
+        ],
+        'know' => [
+            'Rows are matched by asset tag, otherwise by serial number. A match updates that asset; any other row creates a new one.',
+            'There is a maximum number of rows per file; the limit is shown next to the file field.',
+            'Needs the assets.manage permission.',
+        ],
+        'related' => [['Asset register', 'admin.assets.register']],
+    ],
+
+    'admin.assets.register.show' => [
+        'purpose' => 'The full record of one asset: what it is, who has it, where it is, what it cost and everything that happened to it.',
+        'actions' => [
+            'Print label: opens a printable barcode label for this asset in a new tab.',
+            'Edit (assets.manage only): opens the edit form.',
+            'Record repair or maintenance (assets.manage): choose Repair, Maintenance or Note, an outcome and a summary, then Add to history. "Repair started" sets the status to In repair; "Repair completed" puts it back in service.',
+            'Retire (assets.manage): mark the asset Retired (kept) or Disposed, with an optional disposal method and note. It is hidden once the asset is retired or disposed.',
+            'New ticket for this asset (needs helpdesk.work): opens a helpdesk ticket linked to the asset.',
+        ],
+        'sees' => [
+            'Details: status and condition, kind, make and model, serial, assigned person, location, purchase and warranty.',
+            'Managed device box: the linked device, and CPU, RAM, disk, OS, BIOS and MAC addresses that the agent reported, with the time of the last inventory.',
+            'Tickets: helpdesk tickets linked to this asset and their status.',
+            'History: dated entries with a coloured type badge (created, inventory, assigned, moved, status, repair, maintenance, retired, disposed) and who did it.',
+        ],
+        'know' => [
+            'History is append-only: entries cannot be edited or deleted.',
+            'Needs assets.view to see; changes need assets.manage.',
+        ],
+        'related' => [['Asset register', 'admin.assets.register'], ['Replacement planning', 'admin.assets.planning'], ['Tickets', 'admin.helpdesk.index']],
+    ],
+
+    'admin.assets.licences' => [
+        'purpose' => 'Compares how many devices have a piece of software installed with the licence seats you own, and tracks licence expiry.',
+        'actions' => [
+            'Add a licence (assets.manage): name, publisher, a text that the installed title must contain, seats, expiry, supplier, key, cost and invoice reference.',
+            'Edit (per row): change the licence, enter a new key, or tick Remove the stored key. An empty key field keeps the stored key.',
+            'Delete (per row): removes the licence record.',
+        ],
+        'sees' => [
+            'Licence compliance table: Software, the match text, Installed (devices), Seats, Expires, Key (only the last four characters) and State.',
+            'State badges: compliant (green), more installs than seats (red, with the excess), expired (red), expiring soon (amber).',
+            'Installed software: the most installed titles with publisher, device count and versions, taken from agent inventory.',
+        ],
+        'know' => [
+            'Installs are counted once per device. A licence matches any installed title that contains its match text.',
+            'Licence keys are stored encrypted and are never shown in full again.',
+            'Viewing needs assets.view. Adding, editing and deleting need assets.manage.',
+        ],
+        'related' => [['Software inventory', 'admin.assets.software'], ['Asset reports', 'admin.assets.reports'], ['Asset register', 'admin.assets.register']],
+    ],
+
+    'admin.assets.planning' => [
+        'purpose' => 'Lists computers that meet replacement thresholds you set, such as age, warranty end, low RAM or low disk.',
+        'actions' => [
+            'Set thresholds: Older than (years), Warranty ends within (days), Less RAM than (GB), Less disk than (GB), Licence expiry warning (days), and Flag warranties that already ended.',
+            'Save thresholds stores the rules. Without assets.manage the form is replaced by a note.',
+            'Click an asset tag in the candidates table to open its record.',
+        ],
+        'sees' => [
+            'Candidates: asset, assigned person and the reasons it was flagged.',
+            'Cannot be judged yet: assets missing the data a rule needs (for example no purchase date), with the missing items listed.',
+            'An empty candidates list means no threshold is set or no computer meets the ones set.',
+        ],
+        'know' => [
+            'DMS ships with no thresholds. A rule you leave empty is not applied.',
+            'Assets without the needed data are listed as unknown. DMS does not guess values.',
+            'Viewing needs assets.view. Changing thresholds needs assets.manage.',
+        ],
+        'related' => [['Asset register', 'admin.assets.register'], ['Asset reports', 'admin.assets.reports'], ['Software licences', 'admin.assets.licences']],
+    ],
+
+    'admin.assets.reports' => [
+        'purpose' => 'Counts calculated from the asset register and agent inventory, for audits and budgeting.',
+        'actions' => [
+            'Open licences: jumps to the Software licences page.',
+            'There are no filters or forms. The page only reads data.',
+        ],
+        'sees' => [
+            'Top tiles: total assets with managed and unmanaged counts, then one tile per status.',
+            'By kind: number of assets of each kind.',
+            'By age (in service) and Warranty (in service): valid, expired and no end date recorded. Assets that are retired or disposed are not counted here.',
+            'Software licence compliance: how many licences are compliant, over, expiring and expired.',
+        ],
+        'know' => [
+            'Needs the assets.view permission.',
+            'Age and warranty figures depend on purchase and warranty dates being entered. Assets with no date show under "no end date recorded".',
+        ],
+        'related' => [['Asset register', 'admin.assets.register'], ['Software licences', 'admin.assets.licences'], ['Replacement planning', 'admin.assets.planning']],
+    ],
+
+    'admin.helpdesk.index' => [
+        'purpose' => 'One queue for all tickets: incidents, service requests, changes and maintenance, with SLA due times.',
+        'actions' => [
+            'Filter by search text (reference such as TKT-00012, subject, requester), Status, Priority, Type and Assigned (anyone, me, unassigned), then press Filter.',
+            'The Status filter also offers Open (new, open, waiting), SLA breached and All.',
+            'New ticket (needs helpdesk.work): opens the create form.',
+            'Click a ticket reference to open it.',
+        ],
+        'sees' => [
+            'Columns: Ticket, Subject, Type, Priority, Status, Assigned, Resolve by.',
+            'A small "x3" after a subject means the same event happened that many times and was added to one ticket.',
+            'Priority badge colours: red Critical, orange High, blue Medium, grey Low.',
+            'Resolve by: the due time, a red "breached" badge if it has passed, or "no target" if no SLA target is set for that priority.',
+        ],
+        'know' => [
+            'Tickets come from this page, from the request form, and automatically from critical protection, security and patch events when that is enabled in Settings.',
+            'Needs the helpdesk.view permission.',
+        ],
+        'related' => [['Knowledge base', 'admin.helpdesk.kb'], ['Helpdesk reports', 'admin.helpdesk.reports'], ['Helpdesk settings', 'admin.helpdesk.settings'], ['New ticket', 'admin.helpdesk.create']],
+    ],
+
+    'admin.helpdesk.create' => [
+        'purpose' => 'Open a ticket by hand, optionally linked to a device or an asset so the technician sees its health.',
+        'actions' => [
+            'Fill in Subject, Type, Priority, Requester (a directory person or an e-mail address), Category, Device, Asset, Team and Description.',
+            'Assign to: choose a technician. Without helpdesk.manage you can only assign to yourself.',
+            'Create ticket saves it. Cancel returns to the queue.',
+        ],
+        'sees' => [
+            'Types: Incident, Service request, Change, Maintenance. Priorities: Low, Medium, High, Critical.',
+            'Device and Asset take an id. When you arrive from a device or asset page the id is filled in and the name is shown beside it.',
+        ],
+        'know' => [
+            'Needs the helpdesk.work permission.',
+            'A Change ticket also opens an approval request. Work on it can start only after someone other than the requester approves it.',
+            'SLA due times are set from the Settings page when the ticket is created.',
+        ],
+        'related' => [['Tickets', 'admin.helpdesk.index'], ['Asset register', 'admin.assets.register'], ['Helpdesk settings', 'admin.helpdesk.settings']],
+    ],
+
+    'admin.helpdesk.show' => [
+        'purpose' => 'Work on one ticket: read it, reply, change its status, assign it and link a device, asset, articles and files.',
+        'actions' => [
+            'Add comment: choose Internal note (team only) or Public reply (the requester may see it).',
+            'Workflow box (helpdesk.work): Change status moves the ticket to an allowed next status with an optional note. Priority, Technician and Team can be saved. Only helpdesk.manage can assign to others or change the team.',
+            'Approve or Reject a change (helpdesk.manage, pending approvals only).',
+            'Device and asset: Update link sets the device id and asset id. The Go to list gives shortcuts to existing device pages.',
+            'Knowledge base: Link an article, or remove a linked one. Attachments: Upload a file.',
+            'Publish as my reply: appears on AI drafts after you have reviewed them.',
+        ],
+        'sees' => [
+            'Badges: priority, status, response SLA breached, resolution SLA breached and "happened N times".',
+            'Requester, assigned person and team, and First response due and Resolution due times (marked breached when late).',
+            'Conversation: internal notes in amber, public replies in grey, AI drafts labelled "AI draft, not sent".',
+            'History: every step with time and who did it. Device box: host name, status, last seen, OS, agent, protection and health score.',
+        ],
+        'know' => [
+            'Statuses are New, Open, Waiting for requester, Resolved, Closed and Cancelled. Only certain moves are allowed, so the list shows only valid targets.',
+            'A change ticket cannot be started or resolved until its approval is approved, and the requester cannot approve it. A rejected change is cancelled.',
+            'An AI assistant can only write drafts. Resolving, closing, cancelling and approving always need a person.',
+            'Attachments: PNG, JPEG, GIF, WebP, PDF or plain text, up to 5 MB. Viewing needs helpdesk.view; changes need helpdesk.work.',
+        ],
+        'related' => [['Tickets', 'admin.helpdesk.index'], ['Knowledge base', 'admin.helpdesk.kb'], ['Helpdesk settings', 'admin.helpdesk.settings']],
+    ],
+
+    'admin.helpdesk.kb' => [
+        'purpose' => 'The knowledge base: step-by-step answers that technicians can link from tickets.',
+        'actions' => [
+            'Search by text.',
+            'New article (needs kb.manage): opens the editor.',
+            'Click an article title to read it.',
+        ],
+        'sees' => [
+            'A list of articles with title and category.',
+            'An amber "draft" badge marks an article that is not published.',
+        ],
+        'know' => [
+            'Needs helpdesk.view to read. Writing, editing and deleting need kb.manage.',
+            'Drafts are only visible to people who can edit articles.',
+        ],
+        'related' => [['Tickets', 'admin.helpdesk.index'], ['Helpdesk reports', 'admin.helpdesk.reports'], ['New article', 'admin.helpdesk.kb.create']],
+    ],
+
+    'admin.helpdesk.kb.create' => [
+        'purpose' => 'Write a new knowledge base article in Markdown.',
+        'actions' => [
+            'Fill in Title, Category, Status (Draft or Published) and the article text.',
+            'Save stores the article. Cancel returns to the list.',
+        ],
+        'sees' => [
+            'Status Draft: only editors see the article. Status Published: everyone with helpdesk.view sees it.',
+            'The article field accepts Markdown.',
+        ],
+        'know' => [
+            'Needs kb.manage.',
+            'Raw HTML is removed and only safe links are kept when the article is shown.',
+        ],
+        'related' => [['Knowledge base', 'admin.helpdesk.kb'], ['Tickets', 'admin.helpdesk.index']],
+    ],
+
+    'admin.helpdesk.kb.edit' => [
+        'purpose' => 'Change an existing knowledge base article.',
+        'actions' => [
+            'Edit Title, Category, Status and the Markdown text, then press Save.',
+            'Cancel returns to the list without saving.',
+        ],
+        'sees' => [
+            'Status Draft hides the article from everyone who cannot edit; Published shows it to helpdesk users.',
+            'The current text of the article in the Markdown box.',
+        ],
+        'know' => [
+            'Needs kb.manage.',
+            'Raw HTML is removed and only safe links are kept when the article is shown.',
+        ],
+        'related' => [['Knowledge base', 'admin.helpdesk.kb'], ['Tickets', 'admin.helpdesk.index']],
+    ],
+
+    'admin.helpdesk.kb.show' => [
+        'purpose' => 'Read one knowledge base article.',
+        'actions' => [
+            'Edit (needs kb.manage): opens the editor.',
+            'Delete (needs kb.manage): removes the article. Technicians can link articles to tickets from the ticket page.',
+        ],
+        'sees' => [
+            'The article text, rendered from Markdown.',
+            'The subtitle shows the last update date, and DRAFT if the article is not published.',
+        ],
+        'know' => [
+            'A draft is only visible to technicians who can edit articles.',
+            'Raw HTML in an article is removed and only safe links are kept.',
+        ],
+        'related' => [['Knowledge base', 'admin.helpdesk.kb'], ['Tickets', 'admin.helpdesk.index']],
+    ],
+
+    'admin.helpdesk.reports' => [
+        'purpose' => 'Ticket counts and SLA results for a chosen period.',
+        'actions' => [
+            'Period: choose the last 7, 30, 90, 180 or 365 days, then press Show.',
+            'There are no other controls. The page only reads data.',
+        ],
+        'sees' => [
+            'Tiles: Open now, Created in period, Resolved in period, Mean time to resolve, Response SLA breached, Resolution SLA breached.',
+            'By status (all time), Open by priority (with mean time to resolve) and Created in period by type, plus a count by source.',
+            'By technician: open tickets, resolved in the period, mean time to resolve and resolution SLA breaches (all time).',
+        ],
+        'know' => [
+            'Figures are computed from the tickets themselves. Times are calendar time. Nothing is compared with outside benchmarks.',
+            'A ticket with no SLA target has no due time and cannot breach.',
+            'Needs the helpdesk.view permission.',
+        ],
+        'related' => [['Tickets', 'admin.helpdesk.index'], ['Helpdesk settings', 'admin.helpdesk.settings']],
+    ],
+
+    'admin.helpdesk.settings' => [
+        'purpose' => 'Set SLA targets, choose which events open tickets automatically, and manage the secret link for the request form.',
+        'actions' => [
+            'SLA targets: enter first response and resolution minutes for each priority, then Save SLA targets. An empty field means no target.',
+            'Automatic tickets: switch creation on or off, pick the sources (critical protection events, critical agent security events, patch failures) and the priority, then Save.',
+            'Request form: tick Accept requests through the form. Tick Create a new link to replace the current link, then Save.',
+        ],
+        'sees' => [
+            'A new request link appears once, in a green box, after you create it. Copy it then; it is not shown again.',
+            'When a link exists, only the first characters of it are shown as a hint.',
+        ],
+        'know' => [
+            'Needs the helpdesk.manage permission.',
+            'SLA minutes are calendar time from ticket creation. There is no business-hours calendar.',
+            'A repeat of the same event on the same device is added to the open ticket instead of creating another.',
+            'DMS has no end-user sign-in. The request form is protected by the secret link, rate limiting and a hidden trap field. Creating a new link cancels the old one.',
+        ],
+        'related' => [['Tickets', 'admin.helpdesk.index'], ['Helpdesk reports', 'admin.helpdesk.reports']],
+    ],
+
+    'admin.classroom.index' => [
+        'purpose' => 'Shows every lab and classroom, who is teaching in it and how many PCs are online.',
+        'actions' => [
+            'Open room: opens the live room console. A lecturer can open a room only while one of their own classes is running in it.',
+            'My classes: your own classes. Open room is active only while the class is running.',
+            'The tabs open Timetable, Rooms and PCs, Lab profiles and Usage (these need classroom.view or classroom.manage).',
+        ],
+        'sees' => [
+            'One card per room with building, site and seats.',
+            'Badge: green "class running" or "exam running", grey "free".',
+            'PCs online out of PCs in the room, the running class with its end time, or the next class.',
+            'Suggestions (amber box, if any): hints only. Nothing is done automatically.',
+        ],
+        'know' => [
+            'Permissions: classroom.view to look, classroom.teach to operate a room during your own class, classroom.manage for everything.',
+            'There is no student page. Only a signed-in person can lock, message, sign out or end a class.',
+        ],
+        'related' => [['Timetable', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Lab profiles', 'admin.classroom.profiles'], ['Usage', 'admin.classroom.usage']],
+    ],
+
+    'admin.classroom.room' => [
+        'purpose' => 'Live view of one room with controls for the PCs in it during a class.',
+        'actions' => [
+            'Tick the PCs to act on. If none is ticked, the action applies to all PCs in the room.',
+            'Lock screens, Unlock and Send message (type the text in the Message box).',
+            'Sign users out and Restart or Shut down the selected PCs. Each asks you to confirm.',
+            'End class (only while a class is running): removes restrictions, signs users out and resets the PCs, after confirmation.',
+        ],
+        'sees' => [
+            'Header: the running class with its end time and an amber "exam mode" badge, or "No class is running".',
+            'One card per PC: seat and host name, green online or red offline, who is signed in, Screen locked or Screen open, and the lab profile.',
+            'The cards refresh by themselves every 10 seconds while the page is visible.',
+        ],
+        'know' => [
+            'Users without control rights see "You can look at this room but not control it". Lecturers can control only while their own class runs; classroom.manage can control any room at any time.',
+            'Signing out loses unsaved work, so use it with care.',
+            'This console never shows screen content.',
+        ],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Lab profiles', 'admin.classroom.profiles'], ['Timetable', 'admin.classroom.timetable']],
+    ],
+
+    'admin.classroom.rooms' => [
+        'purpose' => 'Define rooms and which PCs belong to each one.',
+        'actions' => [
+            'Edit a room (classroom.manage): name, building, site, seats, notes, and Save room.',
+            'Add all PCs of a device group: fills the room from an existing group, for example the Protection group of that lab.',
+            'Tick individual PCs and give each an optional seat label.',
+            'Delete this room, and Add a room at the bottom.',
+        ],
+        'sees' => [
+            'One section per room with a badge showing how many PCs it has.',
+            'PCs already in another room appear greyed out and cannot be ticked.',
+            'Without classroom.manage you only see the PC count and the building and site.',
+        ],
+        'know' => [
+            'A PC belongs to one room only.',
+            'Changing rooms needs classroom.manage. Viewing needs classroom.view or classroom.manage.',
+        ],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Timetable', 'admin.classroom.timetable'], ['Lab profiles', 'admin.classroom.profiles']],
+    ],
+
+    'admin.classroom.profiles' => [
+        'purpose' => 'Define lab profiles: the limits applied to a room\'s PCs when a class starts and taken off when it ends.',
+        'actions' => [
+            'Edit a profile (classroom.manage): name, description, website limit, program limit, end-of-class action, check interval and options. Save profile stores it.',
+            'Websites: no limits, block the listed sites, or only the listed sites open. Enter one site per line.',
+            'Programs: no limits, close the listed programs, or close visible programs that are not listed. Enter file names, one per line.',
+            'When the class ends: sign users out, restart, or do nothing. Options: block USB storage, close messaging apps, exam mode.',
+            'Delete this profile, and Add a lab profile at the bottom.',
+        ],
+        'sees' => [
+            'Badges per profile: exam mode, web mode, program mode, USB blocked.',
+            'An amber note listing what these controls can and cannot do.',
+        ],
+        'know' => [
+            'Website lists use browser policy for Microsoft Edge and Google Chrome only, plus a hosts-file block. Other browsers, sites reached by IP address and other DNS-over-HTTPS programs are not covered.',
+            'Program lists close programs every few seconds. They are a deterrent, not a security boundary. A local administrator can bypass them, so students should use standard accounts. Use Application control (Lockdown) for real blocking.',
+            'Exam mode blocks USB storage, closes messaging apps, and turns off browser developer tools, private browsing, printing and clipboard history. Add a website allow list for the exam site.',
+        ],
+        'related' => [['Timetable', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Rooms now', 'admin.classroom.index']],
+    ],
+
+    'admin.classroom.timetable' => [
+        'purpose' => 'Schedule classes by room and time. A class applies its lab profile when it starts and removes it when it ends.',
+        'actions' => [
+            'Add a class (classroom.manage): title, course code, room, lab profile, lecturer, student group, start time, length (5 to 720 minutes) and repeat (once, every day, every week, with an end date).',
+            'Cancel this one (or End now for a running class) on a single occurrence under Coming up.',
+            'Cancel series on a scheduled class removes the whole series.',
+        ],
+        'sees' => [
+            'Coming up: each occurrence with room, time and a state badge (green when active) and an amber "exam" badge for exam profiles.',
+            'Scheduled classes: the series with course code, room, first start, length and repeat rule.',
+            'Times are shown in the timezone named in the page description.',
+        ],
+        'know' => [
+            'The lecturer is a directory person who must be linked to a console account to teach from the room console.',
+            'Choosing "None" for the lab profile means no restrictions are applied during that class.',
+            'Adding, cancelling and ending classes needs classroom.manage. Viewing needs classroom.view.',
+        ],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Rooms and PCs', 'admin.classroom.rooms'], ['Lab profiles', 'admin.classroom.profiles'], ['Usage', 'admin.classroom.usage']],
+    ],
+
+    'admin.classroom.usage' => [
+        'purpose' => 'Shows how busy each room was, based on the sign-ins that PCs reported while classes were running.',
+        'actions' => [
+            'Days: choose 7, 14, 30 or 90 days. The page reloads when you change it.',
+            'There are no other controls. The page only reads data.',
+        ],
+        'sees' => [
+            'Table by room: number of PCs, sign-ins and, for each hour from 6 to 22, how many PCs were in use.',
+            'Cell colours: grey zero, blue some use, green when 70 percent or more of the PCs were in use.',
+            'Recent classes: date, title, room, and how many users on how many PCs.',
+        ],
+        'know' => [
+            'Sign-in records name users and are deleted after the retention period shown in the page description.',
+            'Figures only reflect what PCs reported during classes, not all use of a room.',
+            'Needs classroom.view or classroom.manage.',
+        ],
+        'related' => [['Rooms now', 'admin.classroom.index'], ['Timetable', 'admin.classroom.timetable'], ['Rooms and PCs', 'admin.classroom.rooms']],
+    ],
+];

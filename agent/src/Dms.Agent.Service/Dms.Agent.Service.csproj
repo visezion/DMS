@@ -10,6 +10,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Dms.Agent.Core\Dms.Agent.Core.csproj" />
+    <!-- Dms.Agent.Updater.exe ships in the agent folder (plain C# updater: no PowerShell). -->
+    <ProjectReference Include="..\Dms.Agent.Updater\Dms.Agent.Updater.csproj" />
   </ItemGroup>
 
   <ItemGroup>

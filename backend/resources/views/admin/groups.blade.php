@@ -14,17 +14,12 @@
         });
     @endphp
 <div class="groups-simple space-y-4">
-        <section class="panel rounded-3xl p-6">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Groups</p>
-                    <h2 class="mt-1 text-2xl font-semibold text-slate-900">Manage Device Groups</h2>
-                    <p class="mt-1 text-sm text-slate-600">Simple grid view for existing groups. Open a group to manage members, policies, and packages.</p>
-                </div>
-                <a href="{{ route('admin.groups.create-page') }}" class="primary-btn rounded-xl px-4 py-2.5 text-sm font-medium">Create Group</a>
-            </div>
+        <x-ui.page-header title="Groups" description="Organise devices into groups" help="Organise devices into groups. Open a group to manage its members, policies and packages." icon="users">
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.groups.create-page')">Create Group</x-ui.button>
+        </x-ui.page-header>
 
-            <div class="mt-4">
+        <section class="panel rounded-3xl p-6">
+            <div>
                 <input id="groups-search" type="text" placeholder="Search groups by name or description" class="field" />
             </div>
         </section>
@@ -42,7 +37,7 @@
 
                 <article class="group-card rounded-2xl p-4" data-group-card data-search="{{ $searchText }}">
                     <div class="min-w-0">
-                        <h3 class="text-base font-semibold text-slate-900">{{ $group->name }}</h3>
+                        <h2 class="text-base font-semibold text-slate-900">{{ $group->name }}</h2>
                         <p class="mt-1 max-w-2xl text-[1px] leading-5 text-slate-400">{{ $description }}</p>
                     </div>
 
@@ -121,7 +116,7 @@
                             </svg>
                         </div>
                         <p class="mt-5 text-[11px] uppercase tracking-[0.24em] text-slate-500">Group Workspace Ready</p>
-                        <h3 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900">No groups found</h3>
+                        <h2 class="mt-2 text-3xl font-semibold tracking-tight text-slate-900">No groups found</h2>
                         <p class="mx-auto mt-3 max-w-xl text-sm leading-6 text-slate-600">
                             Your group catalog is empty. Create a structured rollout ring, department cohort, or policy target set to start organizing devices at scale.
                         </p>
@@ -142,7 +137,7 @@
                         <path d="m20 20-4.2-4.2"></path>
                     </svg>
                 </div>
-                <h3 class="mt-4 text-xl font-semibold text-slate-900">No groups match your search</h3>
+                <h2 class="mt-4 text-xl font-semibold text-slate-900">No groups match your search</h2>
                 <p class="mt-2 text-sm text-slate-600">Try a different keyword or clear the search box to see the full group catalog again.</p>
             </div>
         </div>

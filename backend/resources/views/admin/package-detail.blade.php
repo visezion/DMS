@@ -1,31 +1,18 @@
 <x-admin-layout title="Package Detail" heading="Package Detail">
     <div class="space-y-6">
-        <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div class="space-y-2">
-                    <p class="text-xs uppercase tracking-wide text-slate-500">Software Package</p>
-                    <h3 class="text-2xl font-semibold leading-tight">{{ $package->name }}</h3>
-                    <div class="flex flex-wrap gap-2 text-xs">
-                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-slate-700">{{ $package->slug }}</span>
-                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1">{{ $package->publisher ?: 'No publisher' }}</span>
-                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-medium uppercase">{{ $package->package_type }}</span>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2">
-                    <a href="{{ route('admin.packages') }}" class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50">Back to Packages</a>
-                    <form method="POST" action="{{ route('admin.packages.delete', $package->id) }}" onsubmit="return confirm('Delete package {{ $package->name }} and all versions/files/jobs?');">
-                        @csrf
-                        @method('DELETE')
-                        <button class="rounded-lg bg-red-600 px-3 py-2 text-sm text-white hover:bg-red-700">Delete Package</button>
-                    </form>
-                </div>
-            </div>
-        </section>
+        <x-ui.page-header :title="$package->name" description="Software package" :help="'Software package '.$package->slug.' from '.($package->publisher ?: 'no publisher').', type '.strtoupper((string) $package->package_type).'. Add versions and review rollouts below.'" icon="package">
+            <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.packages')">Back to Packages</x-ui.button>
+            <form method="POST" action="{{ route('admin.packages.delete', $package->id) }}" onsubmit="return confirm('Delete package {{ $package->name }} and all versions/files/jobs?');">
+                @csrf
+                @method('DELETE')
+                <x-ui.button variant="danger" icon="trash-2" type="submit">Delete Package</x-ui.button>
+            </form>
+        </x-ui.page-header>
 
         <div class="grid gap-6 lg:grid-cols-2">
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="mb-4">
-                <h4 class="text-lg font-semibold">Add Version</h4>
+                <h2 class="text-lg font-semibold">Add Version</h2>
                 <p class="text-xs text-slate-500">Create a new release artifact and detection profile.</p>
             </div>
             <form id="package-version-upload-form" method="POST" action="{{ route('admin.packages.versions.create', $package->id) }}" enctype="multipart/form-data" class="grid gap-3">
@@ -111,7 +98,7 @@
 
             <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
                 <div class="mb-4">
-                    <h4 class="text-lg font-semibold">Deployment History</h4>
+                    <h2 class="text-lg font-semibold">Deployment History</h2>
                     <p class="text-xs text-slate-500">Recent rollout jobs and run summary.</p>
                 </div>
                 <div class="max-h-96 space-y-2 overflow-auto pr-1">
@@ -141,7 +128,7 @@
 
         <section class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <div class="mb-4">
-                <h4 class="text-lg font-semibold">Versions</h4>
+                <h2 class="text-lg font-semibold">Versions</h2>
                 <p class="text-xs text-slate-500">Deploy and manage package versions.</p>
             </div>
             <div class="space-y-4">

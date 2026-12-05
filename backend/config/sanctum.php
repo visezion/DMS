@@ -47,7 +47,7 @@ return [
     |
     */
 
-    'expiration' => null,
+    'expiration' => (int) env('DMS_API_TOKEN_MAX_MINUTES', 525600),
 
     /*
     |--------------------------------------------------------------------------

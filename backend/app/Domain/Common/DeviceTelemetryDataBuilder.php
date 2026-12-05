@@ -9,6 +9,10 @@ use Illuminate\Support\Collection;
 
 class DeviceTelemetryDataBuilder
 {
+    public function __construct(private readonly DeviceProtectionFactsBuilder $protectionFacts)
+    {
+    }
+
     public function build(Device $device): array
     {
         $tags = is_array($device->tags) ? $device->tags : [];
@@ -188,6 +192,14 @@ class DeviceTelemetryDataBuilder
             'uwf_enabled' => $this->boolValue($uwf, ['enabled'], false),
             'behavior_last_ingested_at' => data_get($tags, 'behavior_telemetry.last_ingested_at'),
         ];
+
+        // Workstation Protection facts for the risk engine (see DeviceProtectionFactsBuilder). Read from stored
+        // protection data only and left out entirely when the device never reported any: no data is not a risk, and
+        // such a device keeps exactly the metrics (and score) it had before the module existed.
+        $protectionFacts = $this->protectionFacts->build($device);
+        if ($protectionFacts !== null) {
+            $metrics['protection'] = $protectionFacts;
+        }
 
         $rawPayload = [
             'identity' => [

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net.NetworkInformation;
-using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.Win32;
 
@@ -47,9 +46,16 @@ internal static class DeviceInventoryCollector
             ["installed_software"] = GetInstalledSoftware(),
             ["running_processes"] = GetProcesses(),
             ["services"] = GetServices(),
-            ["geolocation"] = await GetGeoAsync(cancellationToken),
             ["windows_telemetry"] = await WindowsExtendedTelemetryCollector.CollectAsync(cancellationToken),
+            // The image DMS put on this PC (HKLM\SOFTWARE\DMS\Image, written by the re-image), for group image compliance.
+            ["imaging"] = Dms.Agent.Core.Imaging.ImageMarker.Read(),
         };
+
+        // DMS Identity Agent health (only when it was ever installed here; contract section 5).
+        if (Dms.Agent.Core.Identity.Logon.LogonRuntime.InventorySection() is { } identityLogon)
+        {
+            data["identity_logon"] = identityLogon;
+        }
 
         lock (Sync)
         {
@@ -304,7 +310,10 @@ internal static class DeviceInventoryCollector
         };
     }
 
-    private static async Task<Dictionary<string, object?>> GetDeviceIdentityAsync(CancellationToken cancellationToken)
+    /// <summary>Where the manufacturer/model/serial/BIOS/domain facts come from (WMI in production; tests substitute a fake). No PowerShell: it would be ConstrainedLanguage under an enforced App Control policy.</summary>
+    internal static IHardwareIdentitySource HardwareSource { get; set; } = new WmiHardwareIdentitySource();
+
+    internal static async Task<Dictionary<string, object?>> GetDeviceIdentityAsync(CancellationToken cancellationToken)
     {
         string hostname = Environment.MachineName;
         string serialNumber = string.Empty;
@@ -313,6 +322,8 @@ internal static class DeviceInventoryCollector
         string windowsEdition = string.Empty;
         string windowsBuildNumber = string.Empty;
         string biosVersion = string.Empty;
+        string smbiosUuid = string.Empty;
+        string systemSku = string.Empty;
         bool domainJoined = false;
 
         try
@@ -325,28 +336,14 @@ internal static class DeviceInventoryCollector
 
         try
         {
-            string? output = await RunPowerShellSnippetAsync("""
-$ErrorActionPreference='SilentlyContinue'
-$cs = Get-CimInstance Win32_ComputerSystem
-$bios = Get-CimInstance Win32_BIOS
-[Console]::Out.WriteLine([string]$cs.Manufacturer)
-[Console]::Out.WriteLine([string]$cs.Model)
-[Console]::Out.WriteLine([string]$bios.SerialNumber)
-[Console]::Out.WriteLine([string]$bios.SMBIOSBIOSVersion)
-[Console]::Out.WriteLine(([bool]($cs.PartOfDomain)))
-""", cancellationToken);
-
-            if (!string.IsNullOrWhiteSpace(output))
-            {
-                string[] lines = output
-                    .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-
-                manufacturer = lines.ElementAtOrDefault(0) ?? string.Empty;
-                model = lines.ElementAtOrDefault(1) ?? string.Empty;
-                serialNumber = lines.ElementAtOrDefault(2) ?? string.Empty;
-                biosVersion = lines.ElementAtOrDefault(3) ?? string.Empty;
-                domainJoined = bool.TryParse(lines.ElementAtOrDefault(4), out bool parsedDomainJoined) && parsedDomainJoined;
-            }
+            HardwareIdentity hardware = await Task.Run(() => HardwareSource.Read(), cancellationToken).ConfigureAwait(false);
+            manufacturer = hardware.Manufacturer;
+            model = hardware.Model;
+            serialNumber = hardware.SerialNumber;
+            biosVersion = hardware.BiosVersion;
+            domainJoined = hardware.DomainJoined;
+            smbiosUuid = hardware.SmbiosUuid;
+            systemSku = hardware.SystemSku;
         }
         catch { }
 
@@ -359,51 +356,17 @@ $bios = Get-CimInstance Win32_BIOS
             ["windows_edition"] = windowsEdition,
             ["windows_build_number"] = windowsBuildNumber,
             ["bios_uefi_version"] = biosVersion,
+            ["smbios_uuid"] = smbiosUuid,
+            ["system_sku"] = systemSku,
             ["domain_joined"] = domainJoined,
             ["azure_ad_joined"] = false,
             ["physical_location"] = Environment.GetEnvironmentVariable("DMS_DEVICE_LOCATION") ?? string.Empty,
         };
     }
 
-    private static async Task<string?> RunPowerShellSnippetAsync(string script, CancellationToken cancellationToken)
-    {
-        var psi = new ProcessStartInfo
-        {
-            FileName = "powershell.exe",
-            Arguments = $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"{script.Replace("\"", "\\\"").Replace("\r", string.Empty).Replace("\n", "; ")}\"",
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-
-        using var process = Process.Start(psi);
-        if (process is null)
-        {
-            return null;
-        }
-
-        string output = await process.StandardOutput.ReadToEndAsync(cancellationToken);
-        await process.WaitForExitAsync(cancellationToken);
-
-        return process.ExitCode == 0 ? output : null;
-    }
-
-    private static async Task<Dictionary<string, object?>?> GetGeoAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
-            using var res = await http.GetAsync("http://ip-api.com/json/?fields=status,country,regionName,city,lat,lon,query,timezone", cancellationToken);
-            if (!res.IsSuccessStatusCode) return null;
-            var json = await res.Content.ReadFromJsonAsync<Dictionary<string, object?>>(cancellationToken: cancellationToken);
-            return json;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    // Geolocation: the call to a third-party IP-geolocation service that used to be here (about once a minute) was removed on purpose.
+    // It leaked the public IP of every device to a third party. If location is wanted later it must be an optional integration that an
+    // administrator configures (default off), never a built-in call to an outside service.
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Auto)]
     private sealed class MEMORYSTATUSEX

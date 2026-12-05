@@ -30,6 +30,7 @@ class AgentInstallerBundleTest extends TestCase
                 'expires_hours' => 24,
                 'api_base_url' => $apiBaseUrl,
                 'public_base_url' => $publicBaseUrl,
+                'lab_allow_http' => true, // plain-HTTP test host: these tests cover signed links, not transport
             ])
             ->assertOk()
             ->json('bundle');
@@ -73,6 +74,7 @@ class AgentInstallerBundleTest extends TestCase
                 'expires_hours' => 24,
                 'api_base_url' => $apiBaseUrl,
                 'public_base_url' => $publicBaseUrl,
+                'lab_allow_http' => true, // plain-HTTP test host: these tests cover signed links, not transport
             ])
             ->assertOk()
             ->json('bundle');
@@ -81,6 +83,55 @@ class AgentInstallerBundleTest extends TestCase
         $this->assertTrue(URL::hasValidSignature(Request::create($bundle['launcher_url'], 'GET')));
         $this->assertTrue(URL::hasValidSignature(Request::create($bundle['download_url'], 'GET')));
         $this->assertStringContainsString('/DMS/backend/public/agent/releases/', $bundle['script_url']);
+    }
+
+    public function test_a_plain_http_server_address_is_refused_unless_the_lab_override_is_chosen(): void
+    {
+        $user = $this->createUserWithPermission('jobs.write');
+        $release = $this->createAgentRelease();
+
+        $refused = $this->actingAs($user)->postJson('/admin/agent/releases/generate-json', [
+            'release_id' => $release->id,
+            'api_base_url' => 'http://192.0.2.10:9276/api/v1',
+            'public_base_url' => 'http://192.0.2.10:9276',
+        ])->assertStatus(422);
+        $this->assertStringContainsString('plain HTTP', (string) $refused->json('message'));
+        $this->assertStringContainsString('Lab only: allow plain HTTP', (string) $refused->json('message'));
+
+        $bundle = $this->actingAs($user)->postJson('/admin/agent/releases/generate-json', [
+            'release_id' => $release->id,
+            'api_base_url' => 'http://192.0.2.10:9276/api/v1',
+            'public_base_url' => 'http://192.0.2.10:9276',
+            'lab_allow_http' => true,
+        ])->assertOk()->json('bundle');
+        $this->assertTrue($bundle['lab_allow_http']);
+        $this->assertStringContainsString('lab_allow_http=1', $bundle['script_url']);
+        $this->assertStringContainsString('lab_allow_http=1', $bundle['cmd_script']);
+
+        $script = $this->get($bundle['script_url'])->assertOk()->getContent();
+        $this->assertStringContainsString('$LabAllowHttp = "1" -eq "1"', $script);
+        $this->assertStringContainsString('SetEnvironmentVariable("DMS_ALLOW_INSECURE_HTTP", "true", "Machine")', $script);
+        $this->assertStringContainsString('LAB ONLY: plain HTTP', $script);
+
+        $this->assertDatabaseHas('audit_logs', ['action' => 'agent.release.generate_installer.web']);
+    }
+
+    public function test_an_https_server_address_needs_no_override_and_the_script_refuses_unsigned_http_changes(): void
+    {
+        $user = $this->createUserWithPermission('jobs.write');
+        $release = $this->createAgentRelease();
+
+        $bundle = $this->actingAs($user)->postJson('/admin/agent/releases/generate-json', [
+            'release_id' => $release->id,
+            'api_base_url' => 'https://dms.example.test/api/v1',
+            'public_base_url' => 'https://dms.example.test',
+        ])->assertOk()->json('bundle');
+        $this->assertFalse($bundle['lab_allow_http']);
+        $this->assertStringContainsString('lab_allow_http=0', $bundle['script_url']);
+
+        // The flag is part of the signature: flipping it in the link breaks the signature.
+        $tampered = str_replace('lab_allow_http=0', 'lab_allow_http=1', $bundle['script_url']);
+        $this->assertFalse(URL::hasValidSignature(Request::create($tampered, 'GET')));
     }
 
     public function test_agent_installer_generation_requires_jobs_write_permission(): void

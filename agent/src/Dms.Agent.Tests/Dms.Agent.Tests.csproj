@@ -3,6 +3,7 @@
     <TargetFramework>net8.0-windows</TargetFramework>
     <IsPackable>false</IsPackable>
     <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
     <UseRidGraph>true</UseRidGraph>
   </PropertyGroup>
 
@@ -14,5 +15,10 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Dms.Agent.Core\Dms.Agent.Core.csproj" />
+    <ProjectReference Include="..\Dms.Agent.Updater\Dms.Agent.Updater.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="GroupPolicy\Fixtures\*.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

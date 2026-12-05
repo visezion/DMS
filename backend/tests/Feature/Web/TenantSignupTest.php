@@ -9,19 +9,20 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\ActsAsPlatformInTests;
+use Tests\Support\ForcesMultiTenantMode;
 use Tests\TestCase;
 
 class TenantSignupTest extends TestCase
 {
+    use ActsAsPlatformInTests;
+    use ForcesMultiTenantMode;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
 
-        if ((bool) config('dms.standalone_mode', true)) {
-            $this->markTestSkipped('Tenant self-signup tests are disabled in standalone mode.');
-        }
     }
 
     public function test_guest_can_sign_up_tenant_and_only_see_own_org_items(): void

@@ -1,0 +1,5 @@
+# Legacy uploads only: never execute or serve anything but images from here.
+<FilesMatch "(?i)\.(php[0-9]?|phtml|phar|pl|py|cgi|sh|exe|html?|svg)$">
+    Require all denied
+</FilesMatch>
+Options -ExecCGI

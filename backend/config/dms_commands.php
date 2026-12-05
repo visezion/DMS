@@ -61,18 +61,6 @@ return [
             'rollback_command' => '',
         ],
         [
-            'slug' => 'shutdown_device',
-            'phrases' => ['shut down', 'shutdown device', 'power off'],
-            'script' => 'shutdown.exe /s /t 0 /f /c "Control plane requested shutdown"',
-            'run_as' => 'system',
-            'timeout_seconds' => 180,
-            'confidence' => 0.82,
-            'rationale' => 'Mapped shutdown request to endpoint shutdown command.',
-            'risk_level' => 'high',
-            'requires_approval' => true,
-            'rollback_command' => 'reboot_device',
-        ],
-        [
             'slug' => 'install_chrome',
             'phrases' => ['install chrome', 'deploy chrome'],
             'script' => 'winget install --id Google.Chrome --silent --accept-source-agreements --accept-package-agreements',

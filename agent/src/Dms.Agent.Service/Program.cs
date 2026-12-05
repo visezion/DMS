@@ -1,4 +1,5 @@
 using Dms.Agent.Core.Jobs;
+using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Runtime;
 using Dms.Agent.Core.Telemetry;
 using Dms.Agent.Core.Transport;
@@ -24,9 +25,16 @@ builder.Configuration
 builder.Logging.ClearProviders();
 builder.Logging.AddEventLog();
 
-builder.Services.AddWindowsService(options => options.ServiceName = "DMS Agent");
-builder.Services.AddSingleton<ApiClient>();
-builder.Services.AddSingleton<JobProcessor>();
+// One canonical service name (DMSAgent, what the installer script registers). Installations that were registered as "DMS Agent" keep working:
+// the service control manager does not check this name for an own-process service, and the watchdog and updater handle both names.
+builder.Services.AddWindowsService(options => options.ServiceName = AgentServiceNames.Canonical);
+
+// DMS Freeze integration: one runtime (engine client, report service, platform services) shared by the API client and the job processor.
+builder.Services.AddSingleton<IProtectionLogger>(sp => new LoggerProtectionLogger(sp.GetRequiredService<ILoggerFactory>().CreateLogger("Dms.Agent.Protection")));
+builder.Services.AddSingleton(sp => ProtectionRuntime.CreateDefault(sp.GetRequiredService<IProtectionLogger>()));
+builder.Services.AddSingleton<IProtectionReporter>(sp => sp.GetRequiredService<ProtectionRuntime>().Reports);
+builder.Services.AddSingleton<ApiClient>(sp => new ApiClient(sp.GetRequiredService<IProtectionReporter>()));
+builder.Services.AddSingleton<JobProcessor>(sp => new JobProcessor(sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<ProtectionRuntime>()));
 builder.Services.AddSingleton<AutonomousRemediationLoop>();
 builder.Services.AddSingleton<StartupRestoreApplier>();
 builder.Services.AddSingleton<AgentTamperProtection>();

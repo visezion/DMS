@@ -184,6 +184,7 @@ class EndpointIntelligenceTest extends TestCase
 
         $groupId = (string) Str::uuid();
         DB::table('device_groups')->insert([
+            'tenant_id' => app(\App\Support\TenantContext::class)->tenantId(),
             'id' => $groupId,
             'name' => 'Sales Laptops',
             'description' => 'Sales team devices',
@@ -198,6 +199,7 @@ class EndpointIntelligenceTest extends TestCase
 
         $packageId = (string) Str::uuid();
         DB::table('packages')->insert([
+            'tenant_id' => app(\App\Support\TenantContext::class)->tenantId(),
             'id' => $packageId,
             'name' => 'Contoso VPN',
             'slug' => 'contoso-vpn',
@@ -263,6 +265,7 @@ class EndpointIntelligenceTest extends TestCase
 
         $groupId = (string) Str::uuid();
         DB::table('device_groups')->insert([
+            'tenant_id' => app(\App\Support\TenantContext::class)->tenantId(),
             'id' => $groupId,
             'name' => 'Auto Scope Group',
             'description' => 'Inference test group',
@@ -277,6 +280,7 @@ class EndpointIntelligenceTest extends TestCase
 
         $packageId = (string) Str::uuid();
         DB::table('packages')->insert([
+            'tenant_id' => app(\App\Support\TenantContext::class)->tenantId(),
             'id' => $packageId,
             'name' => 'Auto Scope VPN',
             'slug' => 'auto-scope-vpn',
@@ -559,7 +563,7 @@ class EndpointIntelligenceTest extends TestCase
             ],
         ];
 
-        $this->postJson('/api/v1/device/checkin', [
+        $checkinResponse = $this->postJson('/api/v1/device/checkin', [
             'device_id' => $device->id,
             'agent_version' => '1.9.0',
             'agent_build' => 'test-build',
@@ -579,7 +583,9 @@ class EndpointIntelligenceTest extends TestCase
             ],
         ])->assertOk();
 
-        $token = app(DeviceIngestionAuthService::class)->ensureBehaviorIngestToken($device);
+        // The token is shown once (only its hash is stored afterwards): it comes back in the check-in bootstrap block.
+        $token = (string) $checkinResponse->json('bootstrap.behavior_ingest_token');
+        $this->assertNotSame('', $token);
 
         $this->withHeader('X-DMS-Behavior-Token', $token)->postJson('/api/v1/device/behavior-log', [
             'device_id' => $device->id,

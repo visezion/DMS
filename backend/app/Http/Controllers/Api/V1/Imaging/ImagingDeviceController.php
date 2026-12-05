@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Imaging;
+
+use App\Http\Controllers\Controller;
+use App\Models\Device;
+use App\Models\Imaging\ImageDeployment;
+use App\Models\Imaging\ImagingFile;
+use App\Services\Imaging\ImageCaptureService;
+use App\Services\Imaging\ImageDeploymentService;
+use App\Services\Imaging\ImagingException;
+use App\Services\Imaging\ImagingFileResponder;
+use App\Services\Imaging\ImagingKitService;
+use App\Services\Protection\MaintenanceTaskBuilder;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Imaging endpoints for agents (device-authenticated, a device acts only for itself): the one-time personalization of a deployment,
+ * the WinPE runner's result, the capture upload of a reference PC and the offline domain join blob of a USB-kit PC. Library files are
+ * downloaded through a signed link bound to the deployment (download()).
+ */
+class ImagingDeviceController extends Controller
+{
+    public function personalize(Request $request, string $deployment, ImageDeploymentService $service): JsonResponse
+    {
+        $device = $this->device($request);
+        $row = ImageDeployment::query()->whereKey($deployment)->where('device_id', $device->id)->first();
+        if ($row === null) {
+            return response()->json(['message' => 'Unknown deployment.'], 404);
+        }
+        try {
+            // A deployment and a capture both bring the PC back as itself: same answer file, rebind token and bootstrap.
+            $data = $service->personalize($row, $device, app(MaintenanceTaskBuilder::class)->artifactBaseUrl());
+        } catch (ImagingException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->status);
+        }
+
+        return response()->json($data)->header('Cache-Control', 'no-store');
+    }
+
+    public function report(Request $request, ImageDeploymentService $service): JsonResponse
+    {
+        $data = $request->validate(['result' => ['required', 'array']]);
+        $deployment = $service->onRecoveryReport($this->device($request), $data['result']);
+
+        return response()->json(['accepted' => $deployment !== null, 'status' => $deployment?->status]);
+    }
+
+    /** Capture upload, start or resume: {size_bytes, sha256}. */
+    public function captureStart(Request $request, string $deployment, ImageCaptureService $captures): JsonResponse
+    {
+        $data = $request->validate(['size_bytes' => ['required', 'integer', 'min:1'], 'sha256' => ['required', 'string', 'size:64']]);
+        try {
+            $file = $captures->startUpload($this->owned($request, $deployment), (int) $data['size_bytes'], strtolower($data['sha256']));
+        } catch (ImagingException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->status);
+        }
+
+        return response()->json(['file_id' => $file->id, 'received_bytes' => (int) $file->received_bytes, 'chunk_bytes' => (int) $file->chunk_size]);
+    }
+
+    /** One capture chunk: raw body, "Content-Range: bytes <start>-<end>/<total>" (the request signature covers the body). */
+    public function captureChunk(Request $request, string $deployment, ImageCaptureService $captures): JsonResponse
+    {
+        if (preg_match('/^bytes (\d+)-(\d+)\/(\d+)$/', (string) $request->header('Content-Range'), $m) !== 1 || (int) $m[2] < (int) $m[1]) {
+            return response()->json(['message' => 'Content-Range is required.'], 400);
+        }
+        $body = $request->getContent(true);
+        try {
+            $file = $captures->appendChunk($this->owned($request, $deployment), (int) $m[1], (int) $m[2] - (int) $m[1] + 1, (int) $m[3], $body);
+        } catch (ImagingException $e) {
+            return response()->json(array_filter(['message' => $e->getMessage(), 'offset' => $e->offset], fn ($v) => $v !== null), $e->status);
+        }
+
+        return response()->json(['received_bytes' => (int) $file->received_bytes, 'status' => $file->status]);
+    }
+
+    /** USB-kit PC after enrolment: the offline domain join blob for its name (once). */
+    public function domainJoin(Request $request, ImagingKitService $kits): JsonResponse
+    {
+        try {
+            $blob = $kits->domainJoinBlob($this->device($request));
+        } catch (ImagingException $e) {
+            return response()->json(['message' => $e->getMessage()], $e->status);
+        }
+
+        return response()->json(['blob' => $blob])->header('Cache-Control', 'no-store');
+    }
+
+    /** A library file for an agent: the signed link is bound to one deployment (or kit) and the file must belong to it. */
+    public function download(Request $request, string $file, ImagingFileResponder $responder): Response
+    {
+        $row = ImagingFile::query()->findOrFail($file);
+        $allowed = [];
+        if (($deploymentId = (string) $request->query('deployment', '')) !== '') {
+            $deployment = ImageDeployment::query()->with('version')->find($deploymentId);
+            if ($deployment !== null && $deployment->isActive()) {
+                $boot = $deployment->boot_environment_id ? \App\Models\Imaging\BootEnvironment::query()->find($deployment->boot_environment_id) : null;
+                $pack = $deployment->driver_pack_id ? \App\Models\Imaging\DriverPack::query()->find($deployment->driver_pack_id) : null;
+                $allowed = array_filter([$deployment->version?->file_id, $boot?->wim_file_id, $boot?->sdi_file_id, $pack?->file_id]);
+            }
+        } elseif (($kitId = (string) $request->query('kit', '')) !== '') {
+            $allowed = app(ImagingKitService::class)->fileIds($kitId);
+        }
+        abort_unless(in_array($row->id, $allowed, true), 403, 'This link does not cover that file.');
+        try {
+            return $responder->respond($row);
+        } catch (ImagingException $e) {
+            abort($e->status, $e->getMessage());
+        }
+    }
+
+    private function owned(Request $request, string $deployment): ImageDeployment
+    {
+        $row = ImageDeployment::query()->whereKey($deployment)->where('device_id', $this->device($request)->id)->first();
+        if ($row === null) {
+            throw new ImagingException('Unknown deployment.', 404);
+        }
+
+        return $row;
+    }
+
+    private function device(Request $request): Device
+    {
+        $device = $request->attributes->get('authenticated_device');
+        abort_unless($device instanceof Device, 401);
+
+        return $device;
+    }
+}

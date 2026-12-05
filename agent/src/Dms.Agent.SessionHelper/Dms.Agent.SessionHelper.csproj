@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Dms.Agent.SessionHelper.exe: the classroom lock screen. The DMS agent service (SYSTEM) starts it in the signed-in user's session with
+    CreateProcessAsUser; it shows a topmost, borderless window on every monitor and closes itself when the lock file is removed or expires.
+    Plain C# (WinForms), no PowerShell. Installed under "Program Files\DMS Agent\SessionHelper" (writable only by administrators); allow it by the same App Control
+    path rule as the agent. Framework-dependent here; the release script publishes it self-contained (runtime win-x64, self-contained) next to the agent.
+    It shows a message only: it captures no screen, keys or clipboard and talks to no network.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>Dms.Agent.SessionHelper</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+</Project>

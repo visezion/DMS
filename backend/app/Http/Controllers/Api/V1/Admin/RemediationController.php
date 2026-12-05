@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers\Api\V1\Admin;
 
+use App\Domain\Remediation\ProtectionJobGuard;
 use App\Domain\Remediation\RemediationPlannerService;
+use App\Exceptions\ProtectionException;
 use App\Http\Controllers\Controller;
 use App\Models\ActionRollback;
 use App\Models\AiRecommendation;
@@ -10,6 +12,7 @@ use App\Models\DmsJob;
 use App\Models\JobRun;
 use App\Models\RemediationAction;
 use App\Models\RemediationPlan;
+use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -52,7 +55,7 @@ class RemediationController extends Controller
         return response()->json($planner->execute($plan, $request->user()));
     }
 
-    public function rollback(string $actionId): JsonResponse
+    public function rollback(string $actionId, Request $request, AuditLogger $auditLogger): JsonResponse
     {
         $action = RemediationAction::query()->findOrFail($actionId);
         $latestResult = $action->results()->latest('created_at')->first();
@@ -66,6 +69,18 @@ class RemediationController extends Controller
             if ($rollbackCommand !== '') {
                 $rollbackArgs['script'] = $rollbackCommand;
                 unset($rollbackArgs['command']);
+            }
+        }
+
+        // The rollback hint is reported by the device. Like POST /admin/jobs, this endpoint must not create protection
+        // jobs (403 protection_job_type_reserved): they exist only behind /api/v1/protection/commands.
+        if ($rollbackHint['possible'] ?? false) {
+            try {
+                ProtectionJobGuard::assertAllowed($rollbackActionType === 'manual_review' ? 'run_command' : $rollbackActionType, $rollbackArgs, 'remediation.rollback');
+            } catch (ProtectionException $e) {
+                $auditLogger->log('remediation.rollback.blocked', 'remediation_action', $action->id, null, ['code' => $e->errorCode] + $e->details, $request->user()?->id);
+
+                throw $e;
             }
         }
 

@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class DeviceBehaviorBaseline extends Model
 {
+    use BelongsToTenant;
     use HasFactory;
     use HasUuids;
 
@@ -24,5 +26,12 @@ class DeviceBehaviorBaseline extends Model
             'last_model_update_at' => 'datetime',
         ];
     }
-}
 
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
+        ];
+    }
+}

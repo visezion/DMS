@@ -1,30 +1,24 @@
 <x-admin-layout title="Policy Detail" heading="Policy Detail">
-<div class="rounded-2xl border p-5 mb-4 policy-shell bg-gradient-to-br from-slate-50 via-white to-slate-100">
-        <div class="flex items-center justify-between gap-3">
-            <div>
-                <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Policy Overview</p>
-                <h3 class="text-2xl font-semibold text-slate-900">{{ $policy->name }}</h3>
-                <p class="text-sm text-slate-600 mt-1">{{ $policy->slug }}</p>
-                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
-                    <span class="rounded-full border border-slate-300 bg-white px-2 py-1 text-slate-700">Category: {{ $policy->category }}</span>
-                    <span class="rounded-full border border-slate-300 bg-white px-2 py-1 text-slate-700">Status: {{ $policy->status }}</span>
-                    <span class="rounded-full border border-slate-300 bg-white px-2 py-1 text-slate-700">Versions: {{ $versions->count() }}</span>
-                </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <a href="{{ route('admin.policies') }}" class="rounded bg-slate-100 text-slate-700 px-3 py-2 text-sm">Back to Policies</a>
-                <form method="POST" action="{{ route('admin.policies.delete', $policy->id) }}" onsubmit="return confirm('Delete this policy? Versions must be deleted first.')">
-                    @csrf
-                    @method('DELETE')
-                    <button class="rounded bg-rose-600 text-white px-3 py-2 text-sm">Delete Policy</button>
-                </form>
-            </div>
-        </div>
-    </div>
+<x-ui.page-header :title="$policy->name" description="Policy settings and versions" :help="'Policy '.$policy->slug.' in category '.$policy->category.'. Edit its settings and manage its versions below.'" icon="scroll-text">
+        <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
+        <form method="POST" action="{{ route('admin.policies.delete', $policy->id) }}" onsubmit="return confirm('Delete this policy? Versions must be deleted first.')">
+            @csrf
+            @method('DELETE')
+            <x-ui.button variant="danger" icon="trash-2" type="submit">Delete Policy</x-ui.button>
+        </form>
+    </x-ui.page-header>
+
+    @include('admin.group-policy.partials.policy-conflicts', ['policy' => $policy])
+
+    <section class="ds-stats" aria-label="Policy summary">
+        <x-ui.stat label="Category" :value="$policy->category" icon="layers" />
+        <x-ui.stat label="Status" :value="$policy->status" icon="circle-check" />
+        <x-ui.stat label="Versions" :value="$versions->count()" icon="clock" />
+    </section>
 
     <div class="grid gap-4 lg:grid-cols-5">
         <div class="rounded-2xl bg-white border border-slate-200 p-4 policy-shell lg:col-span-3">
-            <h3 class="font-semibold mb-3">Policy Settings</h3>
+            <h2 class="font-semibold mb-3">Policy Settings</h2>
             <form method="POST" action="{{ route('admin.policies.update', $policy->id) }}" class="grid gap-2">
                 @csrf
                 @method('PATCH')
@@ -56,7 +50,7 @@
         </div>
 
         <div class="rounded-2xl bg-white border border-slate-200 p-4 space-y-2 policy-shell lg:col-span-2">
-            <h3 class="font-semibold">One Click Policy Catalog</h3>
+            <h2 class="font-semibold">One Click Policy Catalog</h2>
             <p class="text-xs text-slate-600">Preset library used by publish/edit forms.</p>
             <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-2 max-h-64 overflow-auto">
                 @foreach($rulePresetJson as $presetType => $presetConfig)
@@ -201,16 +195,16 @@
                             <div class="grid gap-3 md:grid-cols-2">
                                 <div>
                                     <label class="text-xs text-slate-500">Preferred DNS Server</label>
-                                    <input name="apply_dns_server_preferred" value="10.0.0.10" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.10" />
+                                    <input name="apply_dns_server_preferred" value="{{ app(App\Services\Settings\SettingsService::class)->get('network.preset_dns_primary', '') }}" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.10" />
                                 </div>
                                 <div>
                                     <label class="text-xs text-slate-500">Alternate DNS Server</label>
-                                    <input name="apply_dns_server_alternate" value="10.0.0.11" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.11" />
+                                    <input name="apply_dns_server_alternate" value="{{ app(App\Services\Settings\SettingsService::class)->get('network.preset_dns_secondary', '') }}" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.11" />
                                 </div>
                             </div>
                             <div>
                                 <label class="text-xs text-slate-500">Additional DNS Servers (optional)</label>
-                                <textarea name="apply_dns_server_additional" class="mt-1 min-h-16 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.12&#10;10.0.0.13"></textarea>
+                                <textarea name="apply_dns_server_additional" class="mt-1 min-h-16 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.12&#10;192.0.2.13"></textarea>
                                 <p class="mt-1 text-[11px] text-slate-500">Only use this when you need more than the preferred and alternate DNS entries.</p>
                             </div>
                         </div>
@@ -299,7 +293,7 @@
                             <input name="apply_update_active_end" type="number" min="0" max="23" value="17" class="w-full rounded border border-slate-300 px-2 py-1" />
                         </div>
                         <div class="grid gap-2 md:grid-cols-[minmax(0,180px)_1fr]">
-                            <label class="text-xs text-slate-500">Force Install Window (optional)</label>
+                            <label class="text-xs text-slate-500">Force Install Window (saved, not yet applied by the agent)</label>
                             <input name="apply_update_force_window" class="w-full rounded border border-slate-300 px-2 py-1" placeholder="22:00-02:00" />
                         </div>
                     </div>
@@ -407,7 +401,7 @@
                             <div class="grid gap-3 md:grid-cols-2">
                                 <div>
                                     <label class="text-xs text-slate-500">IPv4 Address</label>
-                                    <input name="apply_network_address" value="10.0.0.25" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.25" />
+                                    <input name="apply_network_address" value="{{ app(App\Services\Settings\SettingsService::class)->get('network.preset_address', '') }}" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.25" />
                                 </div>
                                 <div>
                                     <label class="text-xs text-slate-500">Subnet Mask</label>
@@ -417,7 +411,7 @@
                             <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_160px] md:items-end">
                                 <div>
                                     <label class="text-xs text-slate-500">Default Gateway (optional)</label>
-                                    <input name="apply_network_gateway" value="10.0.0.1" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.1" />
+                                    <input name="apply_network_gateway" value="{{ app(App\Services\Settings\SettingsService::class)->get('network.preset_gateway', '') }}" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.1" />
                                 </div>
                                 <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                                     <p class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Stored As</p>
@@ -762,16 +756,16 @@ C:\ProgramData\DMS\Uwf</textarea>
                                     <div class="grid gap-3 md:grid-cols-2">
                                         <div>
                                             <label class="text-xs text-slate-500">Preferred DNS Server</label>
-                                            <input name="apply_dns_server_preferred" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.10" />
+                                            <input name="apply_dns_server_preferred" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.10" />
                                         </div>
                                         <div>
                                             <label class="text-xs text-slate-500">Alternate DNS Server</label>
-                                            <input name="apply_dns_server_alternate" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.11" />
+                                            <input name="apply_dns_server_alternate" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.11" />
                                         </div>
                                     </div>
                                     <div>
                                         <label class="text-xs text-slate-500">Additional DNS Servers (optional)</label>
-                                        <textarea name="apply_dns_server_additional" class="mt-1 min-h-16 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.12&#10;10.0.0.13"></textarea>
+                                        <textarea name="apply_dns_server_additional" class="mt-1 min-h-16 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.12&#10;192.0.2.13"></textarea>
                                         <p class="mt-1 text-[11px] text-slate-500">Use this only when the adapter should have more than two DNS servers.</p>
                                     </div>
                                 </div>
@@ -860,7 +854,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                                     <input name="apply_update_active_end" type="number" min="0" max="23" value="17" class="w-full rounded border border-slate-300 px-2 py-1" />
                                 </div>
                                 <div class="grid gap-2 md:grid-cols-[minmax(0,180px)_1fr]">
-                                    <label class="text-xs text-slate-500">Force Install Window (optional)</label>
+                                    <label class="text-xs text-slate-500">Force Install Window (saved, not yet applied by the agent)</label>
                                     <input name="apply_update_force_window" class="w-full rounded border border-slate-300 px-2 py-1" placeholder="22:00-02:00" />
                                 </div>
                             </div>
@@ -968,7 +962,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                                     <div class="grid gap-3 md:grid-cols-2">
                                         <div>
                                             <label class="text-xs text-slate-500">IPv4 Address</label>
-                                            <input name="apply_network_address" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.25" />
+                                            <input name="apply_network_address" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.25" />
                                         </div>
                                         <div>
                                             <label class="text-xs text-slate-500">Subnet Mask</label>
@@ -978,7 +972,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                                     <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_160px] md:items-end">
                                         <div>
                                             <label class="text-xs text-slate-500">Default Gateway (optional)</label>
-                                            <input name="apply_network_gateway" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="10.0.0.1" />
+                                            <input name="apply_network_gateway" class="mt-1 w-full rounded border border-slate-300 px-2 py-1" placeholder="192.0.2.1" />
                                         </div>
                                         <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                                             <p class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Stored As</p>
@@ -1510,7 +1504,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                         interface_index: null,
                         interface_description: '',
                         mode: 'static',
-                        servers: ['10.0.0.10', '10.0.0.11'],
+                        servers: @json(array_values(array_filter([app(App\Services\Settings\SettingsService::class)->get('network.preset_dns_primary'), app(App\Services\Settings\SettingsService::class)->get('network.preset_dns_secondary')]))),
                         dry_run: false,
                     };
                 };
@@ -1891,9 +1885,9 @@ C:\ProgramData\DMS\Uwf</textarea>
                         interface_index: null,
                         interface_description: '',
                         ipv4_mode: 'static',
-                        address: '10.0.0.25',
+                        address: @json((string) app(App\Services\Settings\SettingsService::class)->get('network.preset_address', '')),
                         prefix_length: 24,
-                        gateway: '10.0.0.1',
+                        gateway: @json((string) app(App\Services\Settings\SettingsService::class)->get('network.preset_gateway', '')),
                         dry_run: false,
                     };
                 };

@@ -2,7 +2,7 @@
 
 Complete functional inventory for the DMS workspace.
 
-Last updated: 2026-04-14
+Last updated: 2026-12-01
 
 ## Scope
 This guide covers:
@@ -11,6 +11,7 @@ This guide covers:
 - Console/Artisan functions
 - Backend operational scripts (`backend/scripts`)
 - Agent runtime functions and supported job handlers
+- Workstation Protection (DMS Freeze): dashboard pages, the `/api/v1/protection` API, artisan commands and the agent's protection jobs
 
 ## 0. Project Capabilities (What DMS Can Do)
 Use this section as a quick map of what the platform does and why it exists.
@@ -43,8 +44,19 @@ Use this section as a quick map of what the platform does and why it exists.
   - Meaning: Role-based access and immutable audit trail for changes and actions.
   - Example: Grant helpdesk read-only access and audit who changed a policy.
 - **Endpoint intelligence (optional)**
-  - Meaning: Collect health/behavior telemetry and surface incidents, risk, and remediation queues.
+  - Meaning: Collect health/behavior telemetry and surface incidents, risk, and remediation queues. Scores are fixed-weight rules; the assistant and advisor run in rule-based mode unless an OpenAI key or HTTP advisor endpoint is configured. No models are trained.
   - Example: Review a new incident, approve remediation, and track the action history.
+- **Workstation Protection (DMS Freeze)**
+  - Status: **experimental, not production-ready.** The kernel driver is research only (branch `feature/dms-freeze-kernel-driver`). The production candidate is DMS Native Protection (`vhdx`, certificate-free), verified in a lab VM with Secure Boot ON and Memory Integrity (`freeze/docs/native-protection/PRODUCTION_READINESS_REPORT.md`); physical hardware is not yet tested. UWF is optional and only on Enterprise/Education.
+  - Meaning: Reboot-to-restore protection for Windows PCs. Protected volumes return to their baseline at every restart. DMS shows the state each device confirmed, sends freeze, thaw and maintenance commands, and schedules the maintenance windows in which changes may last.
+  - Example (works only where the engine is validated; lab use only today): Protect `Student Lab - Floor 2`, then install new software in a Friday-evening maintenance window.
+- **Group Policy for Samba AD (optional)**
+  - Meaning: Manage the domain's native Group Policy (GPOs, settings, links, OUs) from DMS and see which PCs applied each GPO. Shown only while a Samba AD connection is enabled; nothing is set up on the domain controller by hand.
+  - Example: Create "Students - restrictions" with "Prevent access to the command prompt", link it to the students' OU and confirm on a PC's report that it applied.
+- **Golden images (Imaging)**
+  - Status: **built, pilot only.** The image library (versions, approval rules), WinPE boot environments, driver packs, re-imaging enrolled PCs from the dashboard (they keep their name, device record and groups and rejoin the domain by themselves), capturing a reference PC into the library, USB kits for new or broken PCs, group images with scheduled replacement, and a readiness page. Until the readiness page shows every check passed (a virtual machine and a physical pilot PC re-imaged, rejoined, captured and kit-imaged), treat it as a pilot.
+  - Meaning: Keep standard Windows images (WIM) with numbered versions and deploy them to lab PCs, which re-image themselves from their own disk, keep their name, DMS record and groups, and rejoin the domain.
+  - Example: Upload install.wim, add "Windows 11 Education" as version 1 of "Lab 2", confirm it is generalized and approve it.
 
 ## 1. Web/Admin Functions
 Source: `backend/routes/web.php`
@@ -138,13 +150,14 @@ Supported policy rule types in current controller validation:
 - `baseline_profile`
 - `reboot_restore_mode`
 - `uwf`
+- `workstation_protection` (configuration only: it never changes the freeze or thaw mode of a device that already has one; see 1.12)
 
 ### 1.8 Jobs and Operations
 - `GET /admin/jobs` -> list jobs
 - `GET /admin/jobs/{jobId}` -> job detail
 - `POST /admin/jobs` -> create/queue job
-- `POST /admin/jobs/{jobId}/rerun` -> rerun whole job
-- `POST /admin/job-runs/{runId}/rerun` -> rerun specific run
+- `POST /admin/jobs/{jobId}/rerun` -> rerun whole job (refused for Workstation Protection jobs)
+- `POST /admin/job-runs/{runId}/rerun` -> rerun specific run (refused for Workstation Protection jobs)
 - `POST /admin/jobs/store-clear` -> snapshot and clear job history
 - `POST /admin/ops/settings` -> update runtime controls
 - `POST /admin/ops/rotate-signing-key` -> rotate command signing key
@@ -166,6 +179,18 @@ Supported UI job types in current validation:
 - `update_agent`
 - `uninstall_agent`
 - `reconcile_software_inventory`
+
+Protection job types (`protection_*`, `power_action`, `notify_users`, `wake_on_lan`) are not in this list. They cannot be created here or through `POST /api/v1/admin/jobs` (`403 protection_job_type_reserved`):
+use Workstation Protection (1.12), so that permissions, approvals and audit apply. The Jobs page and Job Detail show no Re-run button for a protection job, and the two re-run routes above refuse it with the error "Workstation Protection jobs cannot be re-run here. Send the action again from Workstation Protection, where its permissions and approvals apply." (`freeze/docs/IMPLEMENTATION_STATUS.md`, finding S-1). Job Detail and `GET /api/v1/admin/jobs` show the console password hash in the payload of a `protection_set_local_password` job as `[redacted]` (finding S-2).
+
+Job housekeeping (`App\Services\Jobs\JobHousekeeping`, command `dms:jobs:housekeeping` every 15 minutes) makes sure no job stays open forever. Each closed run gets `finished_at` and the reason in `last_error`:
+- Deleting a device (both the admin force delete and the purge after a successful agent uninstall) cancels the jobs that only waited for that device; jobs with other devices are rolled up from their remaining runs.
+- Open runs of devices that no longer exist, and waiting runs of a job already cancelled or expired -> `cancelled`.
+- Runs still `pending` after their job's `expires_at` (check-in never hands them out) -> `expired`.
+- Runs `acked` or `running` with no result after `jobs.stale_running_hours` (control-plane setting, default 24, 1 to 720) -> `expired`. A real result the device sends later directly still replaces it (a late result delivered through a branch relay is ignored).
+- Jobs `queued` or `running` with no runs at all, older than one hour -> `cancelled`. Jobs waiting for approval are left alone.
+- Workstation Protection commands are excluded: `ProtectionCommandService::expireStale()` owns them.
+Check-in never hands out a run whose job is `cancelled` or `expired`. Job status roll-up: any open run -> `queued`; any failed -> `failed`; all success -> `success`; otherwise `expired` or `cancelled`. The Jobs page keeps the stored status of a job without runs.
 
 ### 1.9 Agent Delivery
 - `GET /admin/agent` -> agent delivery page
@@ -192,6 +217,7 @@ Supported UI job types in current validation:
 - `POST /admin/profile/mfa/enable` -> enable MFA
 - `POST /admin/profile/mfa/disable` -> disable MFA
 - `GET /admin/settings` -> settings page
+- `GET /admin/settings/organization` -> organisation basics. The **Time zone** (`org.timezone`) is the application time zone: it is applied at start-up, so every date and time DMS shows, schedules and stores in local terms uses it.
 - `GET /admin/security-hardening` -> security command center
 - `GET /admin/security-command-center` -> alias of security command center
 - `GET /admin/settings/branding` -> branding settings page
@@ -215,7 +241,7 @@ Supported UI job types in current validation:
 - `GET /admin/intelligence/approvals` -> approval center
 - `GET /admin/intelligence/actions` -> remediation action history
 - `GET /admin/intelligence/autonomy` -> autonomy policy page
-- `GET /admin/intelligence/tuning` -> intelligence engine tuning
+- `GET /admin/intelligence/tuning` -> 301 redirect to Autonomy (the tuning page was removed; no tuning is implemented)
 
 ### 1.11 Signed/External Downloads
 - `GET /agent/releases/{releaseId}/download` -> signed agent release download
@@ -224,12 +250,68 @@ Supported UI job types in current validation:
 - `GET /packages/files/{packageFileId}/download` -> signed package file download
 - `GET /packages/files/{packageFileId}/download-public` -> public package file download
 
+### 1.12 Workstation Protection (DMS Freeze)
+Source: `backend/routes/web.php` (`admin.protection.*`), `backend/app/Http/Controllers/Web/Protection/*`.
+Every route carries a `permission:protection.*` slug. Pages need `protection.view`; actions need the permission of the action
+(`protection.operate`, `.manage`, `.recovery`, `.releases`). The REST equivalent is documented in `freeze/docs/api/DMS_PROTECTION_API.md`.
+- `GET /admin/protection` -> overview: devices per protection status, engine versions, upcoming maintenance, latest commands and events
+- `GET /admin/protection/devices` -> protected devices list (status tabs, filters, sorting, bulk actions) (`protection.view`)
+- `GET /admin/protection/devices/{deviceId}` -> one device: report, volumes, overlay, errors, events, command history, recovery code form and "Forget stored key"
+- `POST /admin/protection/devices/{deviceId}/recovery-key/forget` -> forget the stored recovery key of a device, so that the next key its engine delivers is stored as a first key (`protection.recovery`, a reason of 5 to 500 characters, audited; offered and allowed only after a `recovery_key_refused` event, see `freeze/docs/RECOVERY_GUIDE.md` R9)
+- `GET /admin/protection/groups` and `GET /admin/protection/groups/{groupId}` -> status per group and actions on group members
+- `GET /admin/protection/policies` -> protection policies (`workstation_protection` rules); `POST /admin/protection/policies/validate` checks a configuration without saving (`protection.manage`)
+- `GET /admin/protection/volumes` -> restore-on-restart per volume (changes need `protection.manage`)
+- `GET /admin/protection/persistent-storage` -> persistent spaces (the current engine build refuses non-empty lists)
+- `GET /admin/protection/schedules` (tabs: schedules, history, blackouts, now) -> maintenance schedules; `GET .../schedules/create`, `POST .../schedules`, `GET|PUT|DELETE .../schedules/{id}`, `POST .../schedules/{id}/toggle`, `POST .../schedules/preview`, `POST|PUT|DELETE .../blackouts` (`protection.manage`)
+- `GET /admin/protection/events` -> protection events with filters and a daily trend
+- `GET /admin/protection/recovery` -> key coverage, approvals inbox, issued codes; `POST /admin/protection/recovery/response` -> recovery code response, shown once (`protection.recovery`, throttled; emergency recovery needs an approval, and the pages say whether the requester may approve their own request)
+- `GET /admin/protection/releases` -> engine releases (there is no driver release); `POST .../releases`, `PATCH|DELETE .../releases/{id}`, `POST .../releases/{id}/activate|retire` (`protection.releases`)
+- `GET /admin/protection/reports` -> maintenance and command outcomes, attention counts
+- `GET /admin/protection/settings` -> limits, thresholds and the console password; `POST .../settings`, `POST|DELETE .../settings/local-password` (`protection.manage`)
+- `POST /admin/protection/actions` -> start an action on selected devices (runs at once, or opens a review); `GET|POST /admin/protection/actions/review/{token}` -> review (device count, impact, reason) and confirm
+- `GET /admin/protection/batches/{batchId}` -> everything one request created; `POST .../commands/{id}/cancel`; `POST .../approvals/{id}/approve|reject`
+- `GET /admin/protection/readiness` -> Native readiness: ten criteria measured from this installation's records (PCs converted, freeze and thaw cycles, uninstall and recovery-boot tests, HTTPS, errors) with Met or Not yet and the evidence (`protection.view`). DMS never removes the "experimental" label by itself.
+- Hooks into existing pages: a Workstation Protection card on Device Detail, and a "discarded at restart" warning on Job Detail.
+
+### 1.13 Group Policy (Samba AD)
+Source: `backend/routes/group-policy.php` (`admin.gpo.*`), `backend/app/Http/Controllers/Web/GroupPolicy/*`, `backend/app/Services/GroupPolicy/*`, `backend/config/gpo.php`.
+The module exists only while an enabled `samba_ad` integration exists (middleware `module.gpo`): otherwise the menu, help and settings links are hidden, every route answers 404 and `dms:gpo:tick` only cancels waiting Group Policy jobs. Pages need `gpo.view`; every change needs `gpo.manage` (throttled 20/min; setup and bulk PC jobs 5/min). Every change is written to `gpo_changes` (pending before it runs, then succeeded or failed, before/after, no secrets) and to the audit log as `gpo.<action>`.
+- `GET /admin/group-policy` -> GPOs with status, version, links, applied PCs and conflict warnings; `POST .../gpos` create; `POST .../gpos/{guid}/rename|status|delete` (delete takes a `samba-tool gpo backup` first and needs the typed name). Default Domain Policy and Default Domain Controllers Policy are read-only.
+- `GET /admin/group-policy/gpos/{guid}` -> GPO detail (tabs Settings, Links, Status, History, PCs); `POST .../gpos/{guid}/settings` saves added, changed and removed entries (refused when the GPO `versionNumber` changed since the page was read; never uses `--replace`); `POST .../gpos/{guid}/settings/read` re-reads them from the domain.
+- `GET /admin/group-policy/containers` ("Where they apply") -> domain root and OU tree with links; `POST .../links` link, `.../links/update` enforce or disable, `.../links/move` link order, `.../links/delete` unlink, `.../containers/inheritance` block inheritance (refused on the Domain Controllers OU), `.../containers/ou` and `.../containers/ou/delete` create or delete an OU (only empty, never a protected one), `.../containers/computers/move`, `.../containers/jobs` refresh or report every PC in a container (at most 200).
+- `GET /admin/group-policy/settings-list` -> built-in ready-made settings plus your own; `POST .../settings-list`, `.../settings-list/{id}`, `.../settings-list/{id}/delete`.
+- `GET /admin/group-policy/history` -> all changes; `GET /admin/group-policy/devices/{deviceId}` -> a PC's last report; `POST .../devices/{deviceId}/refresh` (`gpo_refresh`) and `.../report` (`gpo_report`).
+- `GET /admin/group-policy/connection` (`gpo.manage`) -> Domain connection: `POST .../connection/host-key` reads the SSH host key, `.../connection/host-key/trust` pins it, `.../connection/setup` runs the automatic setup with the domain's built-in Administrator login (creates OU "DMS Service Accounts" and the Windows sign-in account with delegated rights over TLS, verifies the Administrator SID ends in -500, stores it encrypted). `POST .../capability` checks that samba-tool works.
+- Channel (Samba AD integration, "Where samba-tool runs"): `local` runs `samba-tool` on the DMS host (Docker image includes it; needs TCP 389 and 445 to the DC); `ssh` runs it on a Linux host with the Samba tools as a normal user (SFTP upload into a private temp folder, clean environment, removed afterwards; host key pinned as SHA-256). Rename, status and link order are written over LDAP with compare-and-swap, because samba-tool 4.19 cannot do them.
+- Hooks into existing pages: a Group Policy card on Device Detail (applied and denied counts, last refresh, Refresh and Collect report) and DMS-policy/GPO conflicts on Policy Detail.
+
+### 1.14 Imaging (golden Windows images)
+Source: `backend/routes/imaging.php` (`admin.imaging.*`), `backend/app/Http/Controllers/Web/Imaging/*`, `backend/app/Services/Imaging/*`, `backend/config/imaging.php`.
+Permissions: `imaging.view` (pages), `imaging.manage` (library changes, uploads, downloads), `imaging.deploy` (re-imaging, group images, USB kits) and `imaging.capture` (capture a reference PC). Every change is audited as `imaging.*`.
+- `GET /admin/imaging` -> images with latest and approved version; `POST .../images` create; `POST .../images/{id}` rename; `POST .../images/{id}/delete` (only without versions).
+- `GET /admin/imaging/images/{id}` -> versions; `POST .../images/{id}/versions` adds a version from a checked WIM (`source` = `<file id>:<image index>`; the edition must match the image's architecture); `POST .../versions/{id}` notes, pilot computers required (0 to 50), boot signer when unknown; `.../versions/{id}/attest` the admin confirms generalized / agent inside when the server could not read it (never overrides what it read); `.../versions/{id}/approve` (refused unless generalized and without the DMS agent); `.../retire`; `.../delete` (draft or retired only; deletes the file when nothing else uses it).
+- `GET /admin/imaging/boot` -> WinPE boot environments built by the customer with the ADK (`dmsfreeze recovery build-winpe`): `POST .../boot` from a checked boot.wim (installation type WindowsPE) and boot.sdi (`$SDI` header), with ADK version, boot signer and the storage/network drivers added; `.../boot/{id}/activate` (one active per architecture, the previous one is retired), `.../retire`, `.../delete` (not the active one).
+- `GET /admin/imaging/drivers` -> driver packs (zip of INF folders; refused without an .inf or with unsafe paths) matched by manufacturer + model + optional SKU, with the models the agents report; `POST .../drivers`, `.../drivers/{id}/toggle`, `.../drivers/{id}/delete`.
+- Uploads (JSON, resumable): `POST /admin/imaging/uploads` {kind: image|boot_wim|boot_sdi|driver_pack, file_name, size_bytes, fingerprint} starts or resumes (same person, name, size and fingerprint of the first MiB) and returns `chunk_bytes` (64 MiB, kept 1 MiB under PHP `post_max_size`); `PUT /admin/imaging/uploads/{id}` raw chunk with `Content-Range: bytes <start>-<end>/<total>` (strictly in order; a wrong offset answers 409 with `offset`); `GET .../uploads/{id}` state; `DELETE .../uploads/{id}` cancels. `POST /admin/imaging/files/register` moves a file copied to `storage/app/imaging/incoming/` into the library.
+- After the last chunk the file is `hashing`: the server computes the SHA-256 of the file and of every 64 MiB chunk, reads the WIM header and XML (editions, build, architecture, size once applied; split WIMs refused) and, with `wimlib-imagex` (Docker image), the generalized state (`State.ini`), whether the DMS agent is inside and the boot signer (2011 or 2023 CA). Then `ready` or `failed` with the reason.
+- `GET /admin/imaging/files/{id}/download` (`imaging.manage`) with HTTP Range; behind nginx with `DMS_IMAGING_X_ACCEL_PREFIX=/protected-imaging/` PHP only authorizes and nginx sends the file.
+- Re-imaging (`imaging.deploy`): `GET /admin/imaging/versions/{id}/deploy` chooses PCs (approved versions only); `POST .../deploy/review` runs the per-PC checks and shows what will happen; `POST .../deploy` {device_ids[], reason, pilot, scheduled_at?, reinstall_engine (default on: the protection engine is installed again afterwards), confirm = `REIMAGE`} creates one deployment per eligible PC. Checks per PC: agent 1.8.0+, protection engine 0.7.0+, an active boot environment for the architecture, no other re-image or capture in progress, a computer name Windows accepts (1 to 15 letters, digits, dashes), and for a domain-joined PC a working offline domain join. A version that has not passed its pilot (`pilot_succeeded` < `pilot_required`) can only be deployed as a pilot, to at most `pilot_required` PCs.
+- `GET /admin/imaging/deployments` (`imaging.view`) all re-images and captures with status; `GET .../deployments/{id}` timeline, jobs, runner result and error; `POST .../deployments/{id}/cancel` while queued, staging, staged, arming or armed (an armed PC gets `image_cancel`, which removes the one-time boot before it restarts).
+- Statuses: `queued` -> `staging` (`image_stage`: image, WinPE and driver pack downloaded and imported by the engine) -> `staged` -> `arming` (`image_deploy`: personalization fetched, one-time WinPE boot armed, restart) -> `armed` -> `done` when the re-imaged Windows enrolls again with its rebind token and the runner result is reported. `failed`, `cancelled`, and `stalled` (armed for more than `imaging.stall_hours`, default 6, without coming back). A staged deployment with `scheduled_at` waits until then.
+- Capture (`imaging.capture`): `POST /admin/imaging/images/{id}/capture` {device_id, reason, confirm = `CAPTURE`} on the image page. The reference PC must not use Native Protection (a virtual machine is best) and must leave App Control lockdown first. `image_capture` stages WinPE, uninstalls the agent and engine, runs `sysprep /generalize /oobe`, captures C: in WinPE, re-enrolls with its rebind token and uploads the WIM in chunks; the server checks the SHA-256 the PC reported and adds a draft version marked generalized.
+- Group images (`imaging.deploy`): `GET /admin/imaging/group-images` assignments with compliance per PC (from the registry marker `HKLM\SOFTWARE\DMS\Image` the agent reports); `POST .../group-images` {group_id, golden_image_id, pinned_version_id? (else the latest approved version that passed its pilot), auto_replace, replace_weekday? (0 = Sunday), replace_time? (HH:MM, server time zone), wave_size (1 to 100)}; `POST .../group-images/{id}/delete`. With auto replace, `dms:imaging:tick` re-images up to `wave_size` non-compliant PCs once a day in the hour after `replace_time` (on `replace_weekday`, if set).
+- USB kits (`imaging.deploy`): `GET /admin/imaging/kits`; `POST .../kits` {golden_image_version_id, group_id, name, name_pattern (a prefix of up to 10 characters plus `{serial}`, `{mac}` or `{n:3}`, e.g. `LAB1-{n:3}`), max_uses (1 to 1000), days (1 to 30), unattended_wipe, domain_join}; `POST .../kits/{id}/configuration` downloads `dms-kit.json` (a new multi-use kit token each time, signed file links valid until the kit expires; treat it as a secret); `POST .../kits/{id}/revoke`; `GET .../kit-tool` downloads `New-DmsImagingKit.ps1`, which builds the stick on an admin PC with the Windows ADK. A PC imaged from a kit enrolls into the kit's group, and with domain join it receives `domain_join_odj`.
+- `GET /admin/imaging/readiness` (`imaging.view`): the evidence that decides whether Imaging is still a pilot (active WinPE, an approved version that passed its pilot, a virtual and a physical PC re-imaged, an offline domain rejoin, a capture, a kit enrollment, fewer than 1 in 10 failures over at least 5 recent re-images, nothing stalled, HTTPS downloads).
+
 ## 2. API Functions (`/api/v1`)
 Source: `backend/routes/api.php`
 
 ### 2.1 Device and Auth Public Endpoints
-- `POST /api/v1/auth/login` -> issue Sanctum token
-- `POST /api/v1/device/enroll` -> enroll endpoint and issue device identity
+- `POST /api/v1/auth/login` -> issue Sanctum token (expires after `auth.token_ttl_minutes`, default 8 h). Users with MFA must send `mfa_code` (TOTP or one-time recovery code); when `auth.require_mfa` is on, unenrolled users get 403 `mfa_enrollment_required`.
+- `POST /api/v1/auth/tokens` -> named, scoped, expiring API token (re-enter `password` and `mfa_code`; `abilities` = permission slugs; never `platform.*`)
+- `POST /api/v1/auth/logout-all` -> revoke every token of the caller
+- `POST /api/v1/device/enroll` -> enroll endpoint and issue device identity. Token purposes: normal (single use, new device); `rebind` (Imaging: single use, bound to one device and the PC's SMBIOS UUID; the same device record comes back, its old identities and certificates are revoked and the local admin is handed to LAPS; a hardware mismatch is refused without using the token); `kit` (Imaging USB kit: up to `max_uses` new devices, each added to the kit's group)
+- Imaging (device-signed unless noted): `GET /api/v1/device/imaging/deployments/{id}/personalize` (once per deployment: unattend with computer name and offline domain join blob, rebind token, bootstrap, agent package link; never logged); `POST /api/v1/device/imaging/report` (the WinPE runner's result.json after re-enrollment); `POST /api/v1/device/imaging/deployments/{id}/capture` starts or resumes a capture upload {size_bytes, sha256}; `PUT` same path, raw chunk with `Content-Range` (throttle 600/min); `POST /api/v1/device/imaging/domain-join` (kit PCs, once per `domain_join_odj` job); `GET /api/v1/imaging/files/{id}/download` (relative signed URL bound to one deployment or kit, HTTP Range)
 - `POST /api/v1/device/heartbeat` -> heartbeat/update liveness
 - `POST /api/v1/device/checkin` -> poll for commands
 - `GET /api/v1/device/keyset` -> fetch active + retiring signing keys
@@ -238,7 +320,7 @@ Source: `backend/routes/api.php`
 - `POST /api/v1/device/job-result` -> upload execution result
 - `POST /api/v1/device/compliance-report` -> upload compliance report
 - `POST /api/v1/device/behavior-log` -> ingest behavioral telemetry events (logon/app launch/file access)
-- `GET /api/v1/device/packages/{packageVersionId}/download-meta` -> fetch package metadata (URI/hash/size)
+- `GET /api/v1/device/packages/{packageVersionId}/download-meta` -> fetch package metadata (URI/hash/size). Requires device request signing and the version must be assigned to the calling device (404 otherwise)
 
 ### 2.2 Authenticated API Endpoints (`auth:sanctum`)
 - `GET /api/v1/auth/me` -> token identity
@@ -280,6 +362,21 @@ Each endpoint is permission-gated with middleware such as:
 - `permission:jobs.write`
 - `permission:audit.read`
 
+### 2.4 Workstation Protection API (`/api/v1/protection`)
+Source: `backend/routes/api.php` (the `/protection` group), `backend/app/Http/Controllers/Api/V1/Protection/*`. Full reference with request and response shapes: `freeze/docs/api/DMS_PROTECTION_API.md`.
+Authentication is the Sanctum bearer token. Every route has a `permission:protection.*` slug (`view`, `operate`, `manage`, `recovery`, `releases`); `POST /commands` checks the permission of the action in the controller.
+Errors use `{message, code, errors?, details?}`.
+- Overview and reports: `GET /overview`, `GET /reports/summary`
+- Devices, groups, volumes: `GET /devices`, `GET /devices/{deviceId}`, `GET /groups`, `GET /groups/{groupId}/devices`, `GET /volumes`, `GET /volumes/totals`, `GET /persistent-spaces`
+- Events: `GET /events`, `GET /events/types`, `GET /events/trend`
+- Policies: `GET /policies`, `POST /policies/validate` (checks a `workstation_protection` configuration without saving)
+- Commands: `POST /commands` (one command per target device; actions `set_mode`, `configure`, `status`, `diagnostics`, `maintenance`, `maintenance_cancel`, `discard_maintenance`, `engine_install`, `engine_uninstall`, `set_local_password`, `power`, `notify`, `wake_on_lan`; the `Idempotency-Key` header is supported), `GET /commands`, `GET /commands/catalog`, `GET /commands/{commandId}`, `GET /command-batches/{batchId}`, `POST /commands/{commandId}/cancel`, `POST /approvals/{approvalId}/approve|reject`
+- Maintenance: `GET|POST /schedules`, `POST /schedules/preview`, `GET|PUT|PATCH|DELETE /schedules/{id}`, `GET /schedules/{id}/executions`, `GET /maintenance-executions`, `GET|POST /blackouts`, `PUT|PATCH|DELETE /blackouts/{id}`
+- Engine releases: `GET|POST /releases`, `PUT|PATCH|DELETE /releases/{id}`, `POST /releases/{id}/activate|retire|deploy` (deploy accepts `force` and `allow_downgrade`)
+- Recovery: `POST /recovery/response` (throttled; returns the 10-digit code once), `POST /devices/{deviceId}/recovery-key/forget` (forgets the stored recovery key so the next key the engine delivers is stored; body `reason`, 5 to 500 characters; `409 recovery_key_unavailable` when no key is stored, `409 no_refused_recovery_key` when the device has not offered a different key), `GET /recovery/operations`, `GET /recovery/coverage`
+- Settings: `GET|PUT|PATCH /settings`, `PUT|DELETE /settings/local-password`, `POST /settings/local-password/push`
+- Device side (public group, device authentication): `POST /api/v1/device/checkin` and `/heartbeat` accept an optional `protection` object and answer with `protection_ack` (a recovery key that differs from the stored one is stored and acknowledged only when the request is signed with the device's key; otherwise it is refused, not acknowledged, and recorded as `recovery_key_refused`); `POST /api/v1/device/job-result` accepts `result.protection` and also answers with `protection_ack`; `GET /api/v1/protection/engine-releases/{releaseId}/download` streams an engine package and needs a relative signed URL.
+
 ## 3. Console/Artisan Functions
 Source: `backend/routes/console.php`
 
@@ -287,10 +384,26 @@ Source: `backend/routes/console.php`
   - Prints an inspiring quote.
 - `php artisan dms:keys:rotate {kid?}`
   - Rotates/activates the command-signing key.
+- `php artisan dms:device-keys:renew {device_id?*} [--expired]`
+  - Gives the request-signing keys of the named devices another year, or with `--expired` every unrevoked key whose end date has passed (both together: only the named devices' expired keys). Writes the audit entry `device.signing_key.renewed` for each key; keys without an end date are left alone.
+  - A verified signed device request already renews its key (at most once a month), so this is for a device that sent no verified request for a year. Until its key is renewed, that device's requests are logged as legacy (default mode) or refused (`DMS_DEVICE_REQUEST_AUTH_MODE=required_for_all`) with the reason `signing_key_expired`.
 - `php artisan dms:behavior:dataset:backfill --days=30`
   - Rebuilds local AI training dataset JSONL from stored behavior logs.
 - `php artisan dms:approvals:sweep`
   - Expires pending approval requests that crossed `expires_at` and reports SLA breaches.
+- `php artisan dms:protection:dispatch-maintenance [--now=<ISO-8601>] [--skip-housekeeping]`
+  - Workstation Protection scheduler tick (every minute, without overlapping): opens due maintenance windows, dispatches them in concurrency-limited waves, ends finished windows, expires undelivered commands. Needs `php artisan schedule:run` to run every minute (or the Docker `scheduler` container, or the `dms-scheduler` supervisor program).
+  - `--now` evaluates as of another instant (diagnostics: it dispatches real jobs). `--skip-housekeeping` skips the expiry of undelivered commands. Prints counters (windows opened, missed and ended, skipped, dispatched, failed, timed out, commands expired). While the jobs kill switch is on nothing is dispatched.
+- `php artisan dms:protection:prune-events [--days=N]`
+  - Deletes protection events and finished maintenance runs older than the retention (`--days`, default the setting `protection.events.retention_days`, 365). Commands and audit logs are kept. Scheduled daily at 03:15.
+- `php artisan dms:jobs:housekeeping`
+  - Closes runs of deleted devices and of cancelled jobs, runs not picked up before their job expired, runs without an answer after `jobs.stale_running_hours` (default 24) and jobs left without runs (see 1.8). Prints what it closed. Scheduled every 15 minutes, without overlapping.
+- `php artisan dms:imaging:process [--limit=3]`
+  - Imaging (1.14): hashes and inspects complete uploads that no queue worker took (the `sync` queue, a stopped worker) and deletes uploads without progress for `imaging.abandon_after_hours` (48). Scheduled every minute, without overlapping.
+- `php artisan dms:imaging:tick`
+  - Imaging (1.14): starts staged re-images whose scheduled time came, marks armed re-images that did not come back within `imaging.stall_hours` (6) as stalled, and queues the scheduled replacements of group images. Scheduled every five minutes.
+- `php artisan dms:gpo:tick`
+  - Group Policy (1.13). While the module is off it cancels waiting `gpo_refresh` and `gpo_report` jobs and their runs. Otherwise it asks online, domain-joined PCs with agent 1.7.9 or later for a fresh report when theirs is older than `gpo.report_interval_hours` (default 24; 0 turns it off), at most 50 per run. Scheduled hourly.
 
 ## 4. Backend Script Functions
 Source folder: `backend/scripts`
@@ -348,10 +461,30 @@ Primary sources:
 - `restore_snapshot`
 - `update_agent`
 - `uninstall_agent`
+- `gpo_refresh` (agent 1.7.9+): `gpupdate.exe /target:computer /force /wait:600` with stdin closed (never restarts the PC), then a report. Not retried automatically. On a frozen PC the result carries the "discarded at restart" notice.
+- `gpo_report` (agent 1.7.9+): `gpresult.exe /scope computer /x` (and `/scope user` for the signed-in domain user), parsed with DTD processing off; the server stores applied and denied GPOs with the reason (`gpo_device_reports`, `gpo_device_report_gpos`). Only for domain-joined PCs.
+- Imaging (agent 1.8.0+, engine 0.7.0+; created only by the Imaging pages, never through the generic jobs API, never retried automatically): `image_stage` (resumable download with a SHA-256 per 64 MiB chunk, then `dmsfreeze recovery import-image` / `import-winpe`), `image_deploy` (fetch personalization, `recovery reimage --personalize`, restart), `image_capture` (stage WinPE, detached SYSTEM task: uninstall agent and engine, sysprep, `recovery arm-capture`, restart), `image_cancel` (remove the armed one-time boot), `domain_join_odj` (kit PCs: `djoin /requestODJ /loadfile <blob> /windowspath %SystemRoot% /localos` with the blob from the server, then restart). After re-imaging the bootstrap reinstalls the agent with the rebind token; the agent reports `\DMSRecovery\result.json` and uploads a capture from there. Inventory adds `smbios_uuid`, `system_sku` and `imaging` (the image marker).
+- Protection job types (5.3): `protection_set_mode`, `protection_configure`, `protection_status`, `protection_diagnostics`, `protection_maintenance`, `protection_maintenance_cancel`, `protection_discard_maintenance`, `protection_engine_install`, `protection_engine_uninstall`, `protection_set_local_password`, `power_action`, `notify_users`, `wake_on_lan`
+
+### 5.3 Workstation Protection (agent)
+Source: `agent/src/Dms.Agent.Core/Protection/**`, `agent/src/Dms.Agent.Core/Jobs/Handlers/RebootRestoreProfiles.cs`. Contract: `freeze/docs/INTEGRATION_CONTRACT.md` section 4.
+The agent talks to the DMS Freeze engine (Windows service `DmsFreeze`) over the named pipe `\\.\pipe\dms-freeze-v1` with the client SDK `Dms.Freeze.Client`. The agent runs as SYSTEM, and the engine trusts SYSTEM by identity.
+- Protection job types: `protection_set_mode`, `protection_configure`, `protection_status`, `protection_diagnostics`; `protection_maintenance` (the maintenance orchestrator: preflight, notify, thaw, tasks, re-freeze, verify; its state is in `C:\ProgramData\DMS\Agent\state\maintenance`) and `protection_maintenance_cancel`; `protection_engine_install` and `protection_engine_uninstall`; `protection_set_local_password`; `power_action` (`restart`, `shutdown`, `logoff`, `lock`), `notify_users` and `wake_on_lan`. Maintenance tasks may be the software job types and `run_command`.
+- Protection report: every check-in carries the optional `protection` object (the engine's report, or a read-only probe when the engine is not installed or not running). The server answers with `protection_ack`, and only then does the agent tell the engine to stop sending the recovery key and the acknowledged events. The agent signs its device requests with the key it registered at enrollment. The server relies on that signature before it replaces a stored recovery key by a different one; when it refuses a key, `protection_ack` carries no key id and the engine keeps offering it. Results of protection jobs carry a `protection` report taken after the operation.
+- Idempotency: a repeated `command_id` returns the original outcome. The engine keeps its own replay cache; `power_action`, `notify_users`, `wake_on_lan`, `protection_engine_install` and `protection_engine_uninstall` also use a durable journal, `C:\ProgramData\DMS\Agent\state\commands\journal.json` (200 entries, two days).
+- Minimum restart delay: every restart or shutdown the agent starts waits at least 10 seconds, whatever `delay_seconds` or `restart_delay_seconds` says (`power_action` results report `requested_delay_seconds`). A `force` inside the `restart` object of a job payload is ignored.
+- `apply_policy` routes the `workstation_protection` rule to the engine's `configure`. It is configuration only: it never changes a requested mode and never restarts. It is refused, like every protection job, while `DMS_SIGNATURE_BYPASS` is on.
+- `protection_engine_install` needs `version`, `artifact_url`, `sha256` and `size_bytes`, and takes an optional `allow_downgrade`. The agent downloads the release package, checks size and SHA-256, unpacks it in `C:\Program Files\DMS Agent\engine-staging\<guid>` (restricted to SYSTEM and Administrators), runs `installer\install-engine.ps1` and checks the engine's handshake. It is refused with `state_conflict` while the current session is protected, and for a version lower than the installed one unless `allow_downgrade` is true.
+- `DMS_ALLOW_INSECURE_RECOVERY_KEY`: the engine's recovery key is withheld when the server address is plain `http` to another computer (the report carries `recovery_key: null` and a warning). Set it to `true` on the agent (a system environment variable; restart the agent service) to send the key anyway. Default: not set.
+- `uninstall_agent` refusals: `state_conflict` while any volume is protected in the current session, or when the engine is installed but its state cannot be read; `invalid_request` for an unsafe `install_dir` or `data_dir`. It never deletes `C:\ProgramData\DMS\Freeze`.
+- Software jobs, `run_command` and `update_agent` keep their behaviour. While the current session is protected and not in maintenance, their result carries `protection_notice` (`changes_discarded_on_restart`).
+- One software job or maintenance task runs at a time; another software job gets the transient failure `E_TRANSIENT` and the server retries it. A command signed for another device is refused with `E_WRONG_DEVICE` (not acknowledged, not executed).
+- The `reboot_restore_mode` profile `full_restore_fast` is the neutral name; the older name is still accepted.
 
 ## 6. Function Ownership Map
 - Web/UI controllers:
-  - `backend/app/Http/Controllers/Web/AdminConsoleController.php`
+  - `backend/app/Http/Controllers/Web/<Area>/*Controller.php` (Dashboard, Devices, Groups, Packages, Policies, Jobs, Agent, Access, Settings, Security, Profile, Saas, Docs, Notes, Audit; the former `AdminConsoleController` was split, see `docs/strategy/MODULES.md`)
+  - shared helpers: `backend/app/Services/{Policies,Packages,Agent,Devices,Assets}/*`, `backend/app/Support/Admin/*`
   - `backend/app/Http/Controllers/Web/AdminAuthController.php`
 - API controllers:
   - `backend/app/Http/Controllers/Api/V1/*`
@@ -364,6 +497,12 @@ Primary sources:
 - Agent command execution:
   - `agent/src/Dms.Agent.Core/Jobs/JobProcessor.cs`
   - `agent/src/Dms.Agent.Core/Jobs/Handlers/Handlers.cs`
+- Workstation Protection:
+  - API controllers: `backend/app/Http/Controllers/Api/V1/Protection/*`; web controllers: `backend/app/Http/Controllers/Web/Protection/*`; views: `backend/resources/views/admin/protection/*`
+  - Services and scheduler: `backend/app/Services/Protection/**`, `backend/app/Console/Commands/*Protection*.php`
+  - AI actions and guard: `backend/app/Domain/Remediation/Protection*.php`, `backend/app/Domain/Common/DeviceProtectionFactsBuilder.php`
+  - Agent: `agent/src/Dms.Agent.Core/Protection/**`
+  - Engine, client SDK and console: `freeze/src/**` (see `freeze/README.md`)
 
 ## 7. Update Rule
 When adding or changing any route/job type/script, update this file in the same PR so the functional inventory stays accurate.
@@ -379,6 +518,22 @@ When adding or changing any route/job type/script, update this file in the same 
 - Approval hygiene utility:
   - `php artisan dms:approvals:sweep`
   - Expires stale pending approval requests and surfaces pending requests past SLA.
+
+### 8.1 Workstation Protection and AI
+Source: `backend/app/Domain/Remediation/ProtectionAiActions.php`, `ProtectionActionExecutor.php`, `ProtectionJobGuard.php`, `backend/app/Domain/Common/DeviceProtectionFactsBuilder.php`.
+The assistant, the remediation planner and the autonomous response engine can propose exactly three protection actions. Their parameters are fixed in code and never taken from AI output.
+
+| Action | What it sends to the device | Approvals |
+|---|---|---|
+| `protection_refresh_status` | `protection_status` (read-only report) | none beyond the plan step |
+| `protection_collect_diagnostics` | `protection_diagnostics` (preflight checks, events, log tail; read-only) | none beyond the plan step |
+| `protection_refreeze` | `protection_set_mode` frozen with restart `none` (frozen at the next restart; nothing is restarted) | An approved remediation plan, then a second approval of the command by a user with `protection.operate` |
+
+- Never available to the AI: thaw in any variant, power actions, Wake-on-LAN, notifications, maintenance, configuration, engine install or uninstall, the console password, recovery codes. `ProtectionJobGuard` refuses protection job types and UWF, engine, disk and driver tooling on every generic remediation, rollback and autonomy path (`403 protection_job_type_reserved`).
+- A re-freeze is proposed only for a device that is online, expected to be protected, reports `unprotected`, is not in maintenance or emergency recovery, and has no other open mode or maintenance command. The check is repeated when the plan is executed. The jobs kill switch blocks it.
+- The autonomous engine treats the re-freeze as approval-required whatever the policy mode says. The generic approval endpoints refuse protection approvals (`409`): decide them on the Workstation Protection pages or with `POST /api/v1/protection/approvals/{id}/approve|reject`.
+- The assistant receives read-only protection facts. It must not call a device protected unless its status is exactly `protected`; a device that never reported is described as unknown.
+- Risk signals (`RiskScoringService`): protection not enforced (expected protected, but unprotected or error for 240 minutes, higher after 1440), overlay critical or exhausted, `state_not_durable`, engine installed but unreachable, repeated maintenance failures, a restart pending for 1440 minutes. Thresholds: `DMS_PROTECTION_RISK_NOT_ENFORCED_AFTER_MINUTES` (240), `DMS_PROTECTION_RISK_NOT_ENFORCED_ESCALATE_AFTER_MINUTES` (1440), `DMS_PROTECTION_RISK_RESTART_PENDING_AFTER_MINUTES` (1440), `DMS_PROTECTION_RISK_MAINTENANCE_FAILURES` (2) and `DMS_PROTECTION_RISK_MAINTENANCE_WINDOW_DAYS` (14). The autonomous-response seeder maps each signal to the actions above.
 
 ## 9. How Core Modules Work (Examples)
 
@@ -444,3 +599,15 @@ When adding or changing any route/job type/script, update this file in the same 
 - Settings define global safety rails, Access Control limits who can change what, and Audit Logs record important actions.
 - Example:
   - Enable kill switch before maintenance, create a read-only helpdesk role, then verify later in Audit Logs who changed a policy.
+
+### 9.12 Workstation Protection
+- Use it to keep lab PCs in a known state: protected volumes return to their baseline at every restart. A device is shown as Protected only when its engine confirmed it.
+- Example:
+  - Deploy the engine to `Student Lab - Floor 2` (Protected Devices, Deploy engine), assign a `workstation_protection` policy, and restart the devices. Confirm they show Protected.
+  - Install new software through a maintenance schedule: each device thaws, installs and is frozen again. A software job pushed to a protected device outside a window reports success and the change is gone after the next restart.
+
+### 2.5 Application control (lockdown) API and jobs
+
+- Policy versions (`POST /api/v1/admin/policies/{id}/versions`) accept rule types `app_control` and `device_control` (contract: `docs/strategy/APP_CONTROL_LOCKDOWN.md`). An `app_control` rule with `mode: enforce` is rejected (422) unless `config.approval.approval_id` is an approval recorded by the dashboard (approved by a second person, human, bound to this exact content). Violations come back as `rules.N.config` errors.
+- `POST /api/v1/admin/jobs` refuses `app_control_revert_to_audit`, `app_control_remove` and `app_control_report` (403 `lockdown_job_type_reserved`) and an `apply_policy` payload with an invalid lockdown rule (422 `lockdown_rule_invalid`). These jobs are created only from the dashboard (`/admin/lockdown`) by a signed-in person; there is no API that creates or decides an approval.
+- Device side: `POST /api/v1/device/job-result` stores the agent's App Control report from `apply_policy` rule rows (`app_control_report`), `app_control_report` results and `details.app_control_report` of the kill switch and remove results.

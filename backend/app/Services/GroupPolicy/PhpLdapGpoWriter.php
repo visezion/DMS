@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Services\GroupPolicy;
+
+use App\Integrations\Connectors\SambaAdConnector;
+use RuntimeException;
+
+/**
+ * ext-ldap writer that binds as the Group Policy admin (user@realm) over LDAPS or StartTLS with the connection's certificate
+ * checks; the password exists only in memory. Replacements are one atomic modify: remove the exact old value, add the new one.
+ */
+final class PhpLdapGpoWriter implements GpoLdapWriter
+{
+    private const ATTRIBUTES = ['displayname', 'flags', 'gplink'];
+
+    public function __construct(private readonly GroupPolicyAvailability $availability)
+    {
+    }
+
+    public function replace(string $dn, string $attribute, ?string $oldValue, ?string $newValue): void
+    {
+        if (! in_array(strtolower($attribute), self::ATTRIBUTES, true)) {
+            throw new RuntimeException('DMS only changes the name, the status and the links of Group Policy objects.');
+        }
+        $link = $this->connect();
+        try {
+            $changes = [];
+            if ($oldValue !== null && $oldValue !== '') {
+                $changes[] = ['attrib' => $attribute, 'modtype' => LDAP_MODIFY_BATCH_REMOVE, 'values' => [$oldValue]];
+            }
+            if ($newValue !== null && $newValue !== '') {
+                $changes[] = ['attrib' => $attribute, 'modtype' => LDAP_MODIFY_BATCH_ADD, 'values' => [$newValue]];
+            }
+            if ($changes !== [] && ! @ldap_modify_batch($link, $dn, $changes)) {
+                $error = ldap_error($link);
+                throw new RuntimeException(stripos($error, 'no such attribute') !== false
+                    ? 'This was changed in the directory since the page was loaded. Reload and try again.'
+                    : 'The domain controller refused the change: '.$error);
+            }
+        } finally {
+            @ldap_unbind($link);
+        }
+    }
+
+    public function deleteIncompleteGpo(string $dn): void
+    {
+        $base = GpoRules::squash($this->availability->baseDn());
+        if ($base === '' || preg_match('/^CN=(\{[0-9A-F-]{36}\}),CN=Policies,CN=System,(.+)$/i', GpoRules::squash($dn), $m) !== 1
+            || strcasecmp($m[2], $base) !== 0 || GpoRules::normalizeGuid($m[1]) === null || GpoRules::isProtected($m[1])) {
+            throw new RuntimeException('DMS only removes incomplete Group Policy objects.');
+        }
+        $link = $this->connect();
+        try {
+            $this->deleteTree($link, $dn, 0);
+        } finally {
+            @ldap_unbind($link);
+        }
+    }
+
+    /** @param \LDAP\Connection $link */
+    private function deleteTree($link, string $dn, int $depth): void
+    {
+        if ($depth > 4) {
+            throw new RuntimeException('The Group Policy object is nested deeper than expected; DMS stopped.');
+        }
+        $children = @ldap_list($link, $dn, '(objectClass=*)', ['1.1']);
+        if ($children !== false) {
+            for ($e = ldap_first_entry($link, $children); $e !== false; $e = ldap_next_entry($link, $e)) {
+                $this->deleteTree($link, (string) ldap_get_dn($link, $e), $depth + 1);
+            }
+        }
+        if (! @ldap_delete($link, $dn)) {
+            throw new RuntimeException('The domain controller refused to remove '.$dn.': '.ldap_error($link));
+        }
+    }
+
+    /** @return \LDAP\Connection */
+    private function connect()
+    {
+        if (! extension_loaded('ldap')) {
+            throw new RuntimeException('The PHP "ldap" extension is not installed on this server.');
+        }
+        $context = $this->availability->context() ?? throw new GpoUnavailableException(GpoCapability::unavailable(GpoCapability::MODULE_OFF)->message);
+        $user = trim((string) $context->config('gpo_admin_user'));
+        $password = (string) $context->secret('gpo_admin_password', '');
+        if ($user === '' || $password === '') {
+            throw new GpoUnavailableException(GpoCapability::unavailable(GpoCapability::CREDENTIALS_MISSING)->message);
+        }
+        $options = SambaAdConnector::connectionOptions($context, $user.'@'.strtolower(trim((string) $context->config('realm'))), $password);
+
+        ldap_set_option(null, LDAP_OPT_X_TLS_REQUIRE_CERT, $options['tls_verify'] ? LDAP_OPT_X_TLS_DEMAND : LDAP_OPT_X_TLS_NEVER);
+        if (! empty($options['ca_file']) && is_readable((string) $options['ca_file'])) {
+            ldap_set_option(null, LDAP_OPT_X_TLS_CACERTFILE, (string) $options['ca_file']);
+        }
+        $link = @ldap_connect(($options['encryption'] === 'ldaps' ? 'ldaps://' : 'ldap://').$options['host'].':'.$options['port']);
+        if ($link === false) {
+            throw new RuntimeException('Could not connect to the domain controller.');
+        }
+        ldap_set_option($link, LDAP_OPT_PROTOCOL_VERSION, 3);
+        ldap_set_option($link, LDAP_OPT_REFERRALS, 0);
+        ldap_set_option($link, LDAP_OPT_NETWORK_TIMEOUT, 10);
+        if ($options['encryption'] === 'starttls' && ! @ldap_start_tls($link)) {
+            @ldap_unbind($link);
+            throw new RuntimeException('StartTLS to the domain controller failed.');
+        }
+        if (! @ldap_bind($link, (string) $options['bind_dn'], $password)) {
+            $error = ldap_error($link);
+            @ldap_unbind($link);
+            throw new RuntimeException('The domain controller refused the Group Policy admin account: '.$error);
+        }
+
+        return $link;
+    }
+}

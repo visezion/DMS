@@ -16,48 +16,19 @@
         $groupNameMap = collect($groups ?? [])->pluck('name', 'id');
     @endphp
 <div class="jobs-shell space-y-4">
-        <section class="jobs-panel rounded-2xl p-5 jobs-reveal">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Operations Orchestration</p>
-                    <h2 class="mt-1 text-2xl font-semibold text-slate-900">Remote Jobs Command Center</h2>
-                    <p class="mt-1 text-sm text-slate-600">Dispatch endpoint actions, monitor execution states, and manage retry posture from one workspace.</p>
-                </div>
-                <div class="flex flex-wrap gap-2 text-xs">
-                    <span class="rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-700">Kill switch: {{ $ops['kill_switch'] ? 'enabled' : 'disabled' }}</span>
-                    <span class="rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-700">Retry: {{ $ops['max_retries'] }} attempts</span>
-                    <span class="rounded-full border border-slate-200 bg-white px-3 py-1 text-slate-700">Backoff: {{ $ops['base_backoff_seconds'] }}s</span>
-                    <span class="rounded-full px-3 py-1 {{ $healthTone }}">Health: {{ $healthLabel }}</span>
-                </div>
-            </div>
-        </section>
+        <x-ui.page-header title="Jobs" description="Actions sent to devices" help="Dispatch actions to devices, watch their status and manage retries." icon="list-checks">
+            <span class="ds-badge" data-tone="{{ $ops['kill_switch'] ? 'danger' : 'neutral' }}"><x-icon :name="$ops['kill_switch'] ? 'power' : 'circle-dashed'" :size="16" /><span>Kill switch: {{ $ops['kill_switch'] ? 'enabled' : 'disabled' }}</span></span>
+            <span class="ds-badge" data-tone="neutral"><x-icon name="refresh-cw" :size="16" /><span>Retry: {{ $ops['max_retries'] }} attempts</span></span>
+            <span class="ds-badge" data-tone="neutral"><x-icon name="clock" :size="16" /><span>Backoff: {{ $ops['base_backoff_seconds'] }}s</span></span>
+            <x-ui.badge :tone="$healthLabel === 'stable' ? 'success' : ($healthLabel === 'watch' ? 'warning' : 'danger')" :label="'Health: '.$healthLabel" />
+        </x-ui.page-header>
 
-        <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5 jobs-reveal">
-            <article class="jobs-metric rounded-xl p-4">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Jobs in View</p>
-                <p class="mt-1 text-3xl font-bold text-slate-900 jobs-mono">{{ $totalJobs }}</p>
-                <p class="mt-1 text-xs text-slate-500">Current paginated list total.</p>
-            </article>
-            <article class="jobs-metric rounded-xl p-4">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Active</p>
-                <p class="mt-1 text-3xl font-bold text-sky-700 jobs-mono">{{ $activeJobs }}</p>
-                <p class="mt-1 text-xs text-slate-500">Pending + running + acked.</p>
-            </article>
-            <article class="jobs-metric rounded-xl p-4">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Completed</p>
-                <p class="mt-1 text-3xl font-bold text-emerald-700 jobs-mono">{{ $completedJobs }}</p>
-                <p class="mt-1 text-xs text-slate-500">Successfully finished jobs.</p>
-            </article>
-            <article class="jobs-metric rounded-xl p-4">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Failed</p>
-                <p class="mt-1 text-3xl font-bold text-rose-700 jobs-mono">{{ $failedJobs }}</p>
-                <p class="mt-1 text-xs text-slate-500">Failed and non-compliant jobs.</p>
-            </article>
-            <article class="jobs-metric rounded-xl p-4">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Script Hashes</p>
-                <p class="mt-1 text-3xl font-bold text-slate-900 jobs-mono">{{ count($ops['allowed_script_hashes']) }}</p>
-                <p class="mt-1 text-xs text-slate-500">Allowlisted command hashes.</p>
-            </article>
+        <section class="ds-stats">
+            <x-ui.stat label="Jobs in View" :value="$totalJobs" hint="Current paginated list total." icon="list-checks" />
+            <x-ui.stat label="Active" :value="$activeJobs" hint="Pending + running + acked." icon="clock" />
+            <x-ui.stat label="Completed" :value="$completedJobs" hint="Successfully finished jobs." icon="circle-check" />
+            <x-ui.stat label="Failed" :value="$failedJobs" hint="Failed and non-compliant jobs." icon="circle-x" :tone="$failedJobs > 0 ? 'danger' : null" />
+            <x-ui.stat label="Script Hashes" :value="count($ops['allowed_script_hashes'])" hint="Allowlisted command hashes." icon="shield-check" />
         </section>
 
         <section class="grid gap-4 xl:grid-cols-3 jobs-reveal">
@@ -120,7 +91,13 @@
                         </div>
                     </div>
 
+                    @if(session('warning'))
+                        <div class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="run-command-policy-warning">{{ session('warning') }}</div>
+                    @endif
                     <div id="run-command-options" class="space-y-3">
+                        <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="run-command-policy-note">
+                            <strong>run_command is off by default on agents.</strong> A device runs it only after a signed agent policy enables it (Agent security &gt; Agent policy), and only for allowlisted script hashes. Restart and shut down use dedicated power actions and do not need it.
+                        </p>
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
                                 <label class="mb-1 block text-xs font-medium text-slate-600">Run As (run_command)</label>
@@ -220,7 +197,7 @@
                                         'running' => 'bg-sky-100 text-sky-700',
                                         'acked' => 'bg-indigo-100 text-indigo-700',
                                         'queued', 'pending' => 'bg-amber-100 text-amber-700',
-                                        'cancelled', 'canceled' => 'bg-slate-200 text-slate-700',
+                                        'cancelled', 'canceled', 'expired' => 'bg-slate-200 text-slate-700',
                                         default => 'bg-slate-100 text-slate-700',
                                     };
                                     $targetId = (string) ($job->target_id ?? '');
@@ -260,10 +237,12 @@
                                     <td class="px-3 py-2 align-top">
                                         <div class="flex flex-wrap items-center gap-1">
                                             <a href="{{ route('admin.jobs.show', $job->id) }}" class="rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-700">Details</a>
+                                            @unless(\App\Services\Protection\ProtectionActionCatalog::isProtectionJobType($job->job_type))
                                             <form method="POST" action="{{ route('admin.jobs.rerun', $job->id) }}" onsubmit="return confirm('Re-run this job with the same payload and target?');">
                                                 @csrf
                                                 <button class="rounded bg-skyline px-2 py-1 text-xs text-white">Re-run</button>
                                             </form>
+                                            @endunless
                                         </div>
                                     </td>
                                 </tr>

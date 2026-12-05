@@ -50,6 +50,7 @@
             return match (strtolower((string) $status)) {
                 'pending_approval' => [
                     'label' => 'Approve this plan',
+                    'short' => 'Review and run fixes',
                     'description' => 'A human decision is required before it can run.',
                 ],
                 'approved', 'validated', 'ready' => [
@@ -82,14 +83,15 @@
     @endphp
 
     <div class="endpoint-intelligence-shell space-y-5">
-        @include('admin.endpoint-intelligence.partials.smart-nav')
         @include('admin.endpoint-intelligence.partials.overview-hero', [
+            'heroIcon' => 'wrench',
             'eyebrow' => 'Remediation',
             'title' => 'Review, approve, execute, and roll back response actions',
             'description' => 'This page is the operational queue for remediation plans. Use it to validate a plan, approve it when required, execute it safely, and monitor recent outcomes.',
             'badges' => $heroBadges,
             'actions' => $heroActions,
         ])
+        @include('admin.endpoint-intelligence.partials.smart-nav')
 
         @include('admin.endpoint-intelligence.partials.overview-stats', [
             'cards' => $summaryCards,

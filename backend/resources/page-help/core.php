@@ -1,0 +1,550 @@
+<?php
+
+return [
+
+    'admin.dashboard' => [
+        'purpose' => 'The Overview page. It shows the state of your device fleet at a glance and lists what needs attention, with links to the pages where you fix it.',
+        'actions' => [
+            'Enroll devices (top right) opens the enrollment page. It only shows if you may write devices.',
+            'Each "needs attention" item has a link (Review, Open jobs, Open policies, Open devices) that goes to the page that handles it.',
+            'The quick links row opens Enroll devices, All devices, Deploy software, Jobs, Workstation Protection, Helpdesk and Agent delivery. Only links you have permission for are shown.',
+            'All devices and All jobs open the full lists. Device names in the recent list open that device.',
+        ],
+        'sees' => [
+            'Summary tiles: device totals and counts of online, offline and waiting-to-enroll devices, plus job and compliance counts. These are real counts from the database.',
+            'Attention list: kill switch on, devices without a request-signing key, failed job runs, non-compliant policy results, devices waiting to enroll, offline devices, and runs waiting for a retry. An empty list means nothing needs action.',
+            'A device counts as offline when it has not checked in during the last 2 minutes.',
+            'Job trend table: per day, how many job runs succeeded, failed or are still active.',
+            'Recent devices and recent jobs with status badges (green Online or Succeeded, red Failed, blue Pending/Acked/Running, amber Quarantined, grey otherwise).',
+            'Security counters: when the latest signing key was created, replay attempts rejected, and audit events recorded.',
+            'A device authentication banner appears when some devices have no request-signing key. It says whether their unsigned requests are still accepted (compat mode) or already rejected.',
+        ],
+        'know' => [
+            'The page only reads data. Nothing on it changes a device.',
+            'Devices without a signing key must be re-enrolled with a new enrollment token once compat mode ends.',
+            'Which tiles and links you see depends on your role permissions.',
+        ],
+        'related' => [
+            ['Devices', 'admin.devices'],
+            ['Jobs', 'admin.jobs'],
+            ['Policies', 'admin.policies'],
+            ['Enroll devices', 'admin.enroll-devices'],
+            ['Getting started', 'admin.docs'],
+        ],
+    ],
+
+    'admin.devices' => [
+        'purpose' => 'The list of every device known to DMS, with its status. Use it to find a device, open its detail page, or do basic maintenance on it.',
+        'actions' => [
+            'Enroll New Device opens the enrollment page.',
+            'Search filters by hostname, mesh ID, OS or device ID. Clear removes the filter.',
+            'Details opens the full device page.',
+            'Re-enroll asks for confirmation, then revokes the device identity so it must enroll again.',
+            'Quick Edit lets you change the device status and Save it.',
+            'Delete queues an agent uninstall first, then removes the record after the uninstall succeeds. It asks for your admin password.',
+            'Force Delete removes the device and its server-side records immediately, without waiting for the uninstall. It asks for your admin password.',
+        ],
+        'sees' => [
+            'One row per device with hostname, OS name and version, agent version and last check-in time.',
+            'Status badge: Online (checked in within the last 2 minutes), Offline, Pending (enrollment not finished) or Quarantined.',
+            'Summary tiles with the total, and counts that are highlighted in amber or red when something needs attention.',
+            'Paging text such as "Page 1 of 3 | Showing 25 / 60".',
+        ],
+        'know' => [
+            'Delete and Force Delete are protected actions: the admin password is required.',
+            'Prefer Delete. Force Delete leaves the agent installed on the PC if it was not removed first.',
+            'Re-enroll revokes the existing identity. The device is not managed again until it enrolls.',
+            'Which buttons you see depends on your permissions.',
+        ],
+        'related' => [
+            ['Enroll devices', 'admin.enroll-devices'],
+            ['Groups', 'admin.groups'],
+            ['Jobs', 'admin.jobs'],
+            ['Agent delivery', 'admin.agent'],
+        ],
+    ],
+
+    'admin.devices.show' => [
+        'purpose' => 'The detail page of one device. It shows the device identity and status, its protection state, inventory, policies, packages, job history and audit trail, and lets you run a few device actions.',
+        'actions' => [
+            'Back to Devices returns to the list.',
+            'The link to the protection details goes to the Workstation Protection page for this device.',
+            'Device Health, Executive Summary and Telemetry Detail open the Endpoint Intelligence pages for this device.',
+            'Reboot Device restarts the device after you confirm with your admin password.',
+            'Uninstall Agent (Danger Zone) queues an uninstall_agent job. Your admin password is required.',
+            'Policies On This Device: Remove drops a policy assignment and queues a reconcile. Re-run retries a failed policy apply.',
+            'Packages On This Device: Open package goes to the package, Uninstall queues an uninstall, Re-run retries a failed deployment.',
+        ],
+        'sees' => [
+            'Overview: hostname, OS and version, agent version and build, status and last check-in. Device ID is shown for support.',
+            'Workstation Protection panel: status, provider, requested mode, pending restart and last report, including native driver details when reported.',
+            'Device Inventory: the latest hardware and software snapshot sent by the agent, with sync and snapshot times and the raw JSON.',
+            'Policies On This Device with version, source and status (applied, non_compliant, failed) and the last error.',
+            'Packages On This Device with installed, already installed or failed counts.',
+            'Recent Job Runs with status, attempts, next retry and last error. Policy Compliance, Assigned Policy Versions and Audit Trail list the related records.',
+        ],
+        'know' => [
+            'Reboot and Uninstall Agent act on a real machine. Unsaved work on the device can be lost.',
+            'Actions are queued as jobs and run when the device next checks in. A device that is offline does them later.',
+            'Uninstalling the agent ends management of the device until it is enrolled again.',
+        ],
+        'related' => [
+            ['Devices', 'admin.devices'],
+            ['Jobs', 'admin.jobs'],
+            ['Policies', 'admin.policies'],
+            ['Packages', 'admin.packages'],
+            ['Audit logs', 'admin.audit'],
+        ],
+    ],
+
+    'admin.enroll-devices' => [
+        'purpose' => 'Bring a new Windows PC under management. It generates a fresh enrollment token and an install script that you run on the target PC.',
+        'actions' => [
+            'One-Click Install Agent prepares an install bundle with a new token and opens the PowerShell install script. It needs an active agent release.',
+            'Generate Install Script (Agent Based Enrollment tab) builds the bundle from the release, expiry hours, API base URL and public base URL that you choose.',
+            'Copy PowerShell and Copy CMD Script copy the command to paste on the target PC. Open .ps1 Script and Download install-dms-agent.cmd get the files.',
+            'Download Agent Package downloads the installer for the selected release.',
+            'Open Agent Delivery goes to the page where you build or activate a release when none is active.',
+        ],
+        'sees' => [
+            'Platform tabs on the left. Windows enrollment is the supported flow on this page.',
+            'Active release name, and the three steps: prepare token, launch installer, verify enrollment.',
+            'Installer Ready panel with the PowerShell script and the Command Prompt launcher once generated.',
+            'Recent Enrollment Tokens: the latest 5, with created and expiry times and a status of Active, Used (with the device) or Expired.',
+        ],
+        'know' => [
+            'Run the install script on the target PC in an elevated (Run as Administrator) PowerShell window.',
+            'Without an active agent release no installer can be generated. Activate one in Agent Delivery first.',
+            'Treat the generated command as a secret. It contains the enrollment token.',
+            'After the device appears in Devices, assign policies and packages to manage it.',
+        ],
+        'related' => [
+            ['Agent delivery', 'admin.agent'],
+            ['Devices', 'admin.devices'],
+            ['Groups', 'admin.groups'],
+            ['Getting started', 'admin.docs'],
+        ],
+    ],
+
+    'admin.groups' => [
+        'purpose' => 'Groups collect devices so you can send policies, software and jobs to many devices at once.',
+        'actions' => [
+            'Create Group opens the create form. Create First Group does the same when the list is empty.',
+            'Open Group shows the group page where you manage members, policies and packages.',
+            'Delete removes the group after confirmation.',
+            'Use the search box to filter groups by name.',
+        ],
+        'sees' => [
+            'One card per group with its name, member count, policy count, package count and last update time.',
+            'Empty state messages: no groups yet, or no groups match your search.',
+        ],
+        'know' => [
+            'Deleting a group detaches its members and queues cleanup jobs. The devices themselves are not deleted.',
+            'Keep group names stable. Policies and packages are assigned by group.',
+        ],
+        'related' => [
+            ['Devices', 'admin.devices'],
+            ['Policies', 'admin.policies'],
+            ['Packages', 'admin.packages'],
+            ['Jobs', 'admin.jobs'],
+        ],
+    ],
+
+    'admin.groups.create-page' => [
+        'purpose' => 'Create a new device group. Only a name is needed. Members, policies and packages can be added later.',
+        'actions' => [
+            'Group name and Description describe the group.',
+            'Members (optional) is a multi-select of devices. Hold Ctrl or Cmd to pick several.',
+            'Create Group saves the group.',
+            'Cancel and Back to Groups return to the list without saving.',
+        ],
+        'sees' => [
+            'The number of devices available to choose from.',
+            'A short tip: choose a clear name, add a short description, and add members only if you already know them.',
+        ],
+        'know' => [
+            'You can change members, policies and packages at any time on the group page.',
+            'Use names that describe the purpose, such as a department or a rollout ring.',
+        ],
+        'related' => [
+            ['Groups', 'admin.groups'],
+            ['Devices', 'admin.devices'],
+        ],
+    ],
+
+    'admin.groups.show' => [
+        'purpose' => 'Manage one group: who is in it, which policies apply to it and which software is deployed to it.',
+        'actions' => [
+            'Add Member picks a device from the searchable list and adds it. Remove takes a member out.',
+            'Assign Policy adds a policy version to the group. The option "Queue apply policy now" sends the policy to current members straight away. Remove un-assigns it.',
+            'Assign Package deploys a package version to the group. Remove un-assigns it and queues an uninstall on all current group devices.',
+            'Apply Kiosk Lockdown Bundle applies a set of lockdown controls to the group through the normal policy engine. You choose which to include, and can queue apply_policy jobs for current members now.',
+            'Delete Group removes the group after confirmation.',
+            'Back to Groups returns to the list.',
+        ],
+        'sees' => [
+            'Summary tiles with member, policy and package counts.',
+            'Group Members with each device status and agent version.',
+            'Group Policies with the policy version and its status.',
+            'Group Packages with the package version, job type, job status and run counts (pending, running, success, failed).',
+        ],
+        'know' => [
+            'Removing a package from a group queues an uninstall on every current member. Read the confirmation before accepting it.',
+            'Deleting the group detaches members and queues cleanup jobs.',
+            'Assigning with the queue option creates jobs. Check progress on the Jobs page.',
+        ],
+        'related' => [
+            ['Groups', 'admin.groups'],
+            ['Devices', 'admin.devices'],
+            ['Policies', 'admin.policies'],
+            ['Packages', 'admin.packages'],
+            ['Jobs', 'admin.jobs'],
+        ],
+    ],
+
+    'admin.jobs' => [
+        'purpose' => 'Send actions to devices and follow their progress. A job is one action aimed at a device or a group, and it produces one run per device.',
+        'actions' => [
+            'Queue New Job: choose a job type, a target (device or group), priority and stagger seconds, give a payload as JSON, then press Queue Job.',
+            'Quick Templates fill in a payload for a chosen job type, such as run_command, create_snapshot, restore_snapshot, update_agent, uninstall_agent, install_custom, uninstall_exe or reconcile_software_inventory.',
+            'The status filter and the quick filter box narrow the Jobs Timeline.',
+            'Details opens the job. Re-run repeats a job with the same payload and target after confirmation.',
+            'Store + Clear Completed saves a snapshot and clears completed jobs. Store + Clear All does the same for all jobs.',
+        ],
+        'sees' => [
+            'Header chips: kill switch enabled or disabled, retry attempts and backoff seconds.',
+            'Jobs Timeline columns: Job, Type, Target, Status, Priority, Created, Actions.',
+            'Statuses: pending, acked, running, completed, failed, non_compliant, cancelled, expired.',
+            'Runtime Policy Snapshot: kill switch, retry policy, backoff and allowed hashes. Change them in the settings page, not here.',
+            'Jobs that were skipped because the software was already installed show a "Skipped installed" count.',
+        ],
+        'know' => [
+            'When the kill switch is on, new commands are not sent to devices.',
+            'run_command is off by default on agents. A device runs it only after a signed agent policy enables it, and only for allowlisted script hashes.',
+            'Store + Clear All cannot be undone in the interface.',
+            'Workstation Protection jobs cannot be re-run from here.',
+            'Jobs that can never finish are closed every 15 minutes: cancelled when the device was deleted, expired when it did not pick the job up before it expired or sent no answer within 24 hours. The reason is in the last error of the run.',
+        ],
+        'related' => [
+            ['Overview', 'admin.dashboard'],
+            ['Devices', 'admin.devices'],
+            ['Groups', 'admin.groups'],
+            ['Packages', 'admin.packages'],
+            ['Audit logs', 'admin.audit'],
+        ],
+    ],
+
+    'admin.jobs.show' => [
+        'purpose' => 'The detail of one job: what was sent, to whom, and what happened on each device.',
+        'actions' => [
+            'Re-run Job repeats the whole job with the same payload and target after confirmation.',
+            'Re-run This Run retries one failed device run.',
+            'Back to Jobs returns to the list.',
+        ],
+        'sees' => [
+            'Summary tiles: target type, priority, and run counts including failures.',
+            'Job Metadata: target ID, created and updated times, current status.',
+            'Payload: the original JSON that was dispatched.',
+            'Run Outcomes: one entry per device with attempt count, update time and the result payload.',
+            'Failure Diagnostics: exit code, start and finish times, next retry, rollback details and the last error.',
+            'Console StdOut and StdErr, and a list of events for each run.',
+        ],
+        'know' => [
+            'Re-run is not offered for Workstation Protection jobs. Their notice says the change is discarded at restart, so use a maintenance window.',
+            'A run in a retry state is waiting for its next retry time. It does not need to be re-run by hand.',
+            'Re-running sends the action to real devices again.',
+        ],
+        'related' => [
+            ['Jobs', 'admin.jobs'],
+            ['Devices', 'admin.devices'],
+            ['Audit logs', 'admin.audit'],
+        ],
+    ],
+
+    'admin.packages' => [
+        'purpose' => 'The software library. A package is an application or file you can deploy to devices. Open a package to manage its versions and rollouts.',
+        'actions' => [
+            'Create Package opens a form for name, slug, publisher and package type. You add versions afterwards on the package page.',
+            'Search and the package type filter narrow the cards.',
+            'Open Package shows versions and deployment history.',
+            'Delete removes the package and all its versions, files and jobs after confirmation.',
+        ],
+        'sees' => [
+            'Summary tiles: package count and publisher count.',
+            'One card per package with name, publisher, type, number of versions, deployments, latest version and last update.',
+            'Package types: winget, msi, exe, custom, config_file and archive_bundle (shown as colour tags on the card).',
+            'An icon for each package when one can be found.',
+        ],
+        'know' => [
+            'Deleting a package also deletes its versions, uploaded files and related jobs. This is permanent.',
+            'Creating a package does not deploy anything. A version is needed first.',
+        ],
+        'related' => [
+            ['Jobs', 'admin.jobs'],
+            ['Groups', 'admin.groups'],
+            ['Devices', 'admin.devices'],
+            ['Agent delivery', 'admin.agent'],
+        ],
+    ],
+
+    'admin.packages.show' => [
+        'purpose' => 'One software package. Add versions, deploy a version to devices or groups, and review earlier rollouts.',
+        'actions' => [
+            'Add Version: set version, channel, optional source URI with SHA256 (Fetch SHA256 can look it up), or upload an artifact file. Add install and uninstall arguments as JSON and a detection rule (registry, file, product_code or version).',
+            'Config file packages take a target path, an optional .bak backup and an optional service restart. Archive bundle packages need install_args_json with at least extract_to.',
+            'Save Version stores the version.',
+            'Deploy This Version: choose scope (device, group or all devices), target, priority, stagger seconds, signed URL hours and public base URL.',
+            'Delete Version removes one version with its files and jobs.',
+            'Delete Package removes the whole package. Back to Packages returns to the list.',
+        ],
+        'sees' => [
+            'Deployment History: recent rollout jobs with target, job type, status and run totals (success, failed, pending).',
+            'Versions list: version, channel and the artifact file name, or a note that it uses a source URI.',
+            'An upload overlay appears while a large artifact is uploading.',
+        ],
+        'know' => [
+            'Keep the tab open while an artifact uploads.',
+            'A source URI needs a SHA256 so devices can verify the download.',
+            'Deploying with scope "all devices" reaches every enrolled device. Test on one device or group first.',
+            'Deleting a version or package also deletes its files and jobs.',
+        ],
+        'related' => [
+            ['Packages', 'admin.packages'],
+            ['Jobs', 'admin.jobs'],
+            ['Groups', 'admin.groups'],
+            ['Devices', 'admin.devices'],
+        ],
+    ],
+
+    'admin.policies' => [
+        'purpose' => 'Create policies and manage the ones you have made. A policy holds versions of rules that devices apply and can remove again.',
+        'actions' => [
+            'One-Click Fill buttons copy a preset from the catalog into the create form.',
+            'Create Policy needs a name, slug and category. Use Create to save it.',
+            'Search Created Policies filters the cards.',
+            'Open shows the policy page where you edit it and publish versions.',
+            'Delete removes a policy after confirmation.',
+            'The Policy Catalog link opens the preset library.',
+        ],
+        'sees' => [
+            'The preset library, each with the target it applies to and how it is removed.',
+            'One card per policy with name, slug, category, status, number of versions and last update.',
+            'The total number of policies.',
+        ],
+        'know' => [
+            'Delete versions first. A policy that still has versions cannot be deleted.',
+            'Creating a policy does not apply it to any device. Publish a version and assign it to a device or group.',
+            'Test a new policy on a pilot group before the whole fleet.',
+        ],
+        'related' => [
+            ['Policy catalog', 'admin.catalog'],
+            ['Policy categories', 'admin.policy-categories'],
+            ['Groups', 'admin.groups'],
+            ['Devices', 'admin.devices'],
+        ],
+    ],
+
+    'admin.policies.show' => [
+        'purpose' => 'One policy. Edit its settings, publish new versions and assign versions to devices or groups.',
+        'actions' => [
+            'Save Policy Changes updates the name and other policy settings.',
+            'Publish New Version creates a version. Choose a catalog preset (Use Preset or Apply Catalog) or write the apply and remove rules by hand with custom mode.',
+            'Assignment Target Type and Target let you assign the version right away. Tick "Assign now and queue apply_policy job" to send it to the device.',
+            'Built-in helpers cover Windows DNS server, NTP and timezone, WSUS source and update window, Windows IP assignment, reboot limits, exclusions and a scheduled task builder.',
+            'Save Version Changes edits an existing version. Delete Version removes it.',
+            'Add Assignment and Remove manage which devices or groups a version applies to.',
+            'Delete (top) removes the policy after confirmation.',
+        ],
+        'sees' => [
+            'Summary tiles such as the category.',
+            'Each version with its number, status, apply and remove details and its assignments.',
+            'Remove mode: Auto (generated), JSON, or Command. This decides how the policy is undone.',
+            'Messages "No assignments yet." when a version is not assigned.',
+        ],
+        'know' => [
+            'Versions must be deleted before the policy can be deleted.',
+            'Use policies that define both apply and remove steps so you can roll back.',
+            'Validate JSON and commands before assigning widely. Start with a pilot group.',
+            'Network, DNS and update policies change real machines. A wrong value can cut a device off the network.',
+        ],
+        'related' => [
+            ['Policies', 'admin.policies'],
+            ['Policy catalog', 'admin.catalog'],
+            ['Policy categories', 'admin.policy-categories'],
+            ['Jobs', 'admin.jobs'],
+        ],
+    ],
+
+    'admin.catalog' => [
+        'purpose' => 'The library of reusable policy presets. Build a preset once and reuse it when you publish policy versions.',
+        'actions' => [
+            'Create Preset: set label, policy name, slug, category, description, what it applies to (device and group, device only, group only) and the rule type with the Apply Rule JSON. Use sample fills an example.',
+            'Remove Behavior: Remove Mode auto, json or command, with its own remove rule type.',
+            'Search the preset list to find one quickly.',
+            'Edit opens a card for changes. Save Changes stores them.',
+            'Delete removes a preset.',
+            'Back to Policies returns to the policy list.',
+        ],
+        'sees' => [
+            'Catalog Presets: both default and custom presets.',
+            'Each card shows label, category, rule type, description, what it applies to and the remove mode and type.',
+            'Message "No catalog presets found." when the search has no match.',
+        ],
+        'know' => [
+            'A preset is a template only. It does nothing on a device until used in a published policy version.',
+            'Check the rule JSON before saving. A bad rule will fail on devices.',
+            'Default presets ship with DMS. Changing the catalog affects what is offered, not versions already published.',
+        ],
+        'related' => [
+            ['Policies', 'admin.policies'],
+            ['Policy categories', 'admin.policy-categories'],
+            ['Jobs', 'admin.jobs'],
+        ],
+    ],
+
+    'admin.policy-categories' => [
+        'purpose' => 'Manage the category paths that policies and catalog presets are filed under.',
+        'actions' => [
+            'Add Category creates a path such as security/device_control or operations/update_management.',
+            'Rename category changes the name, with a New Name field and Rename button.',
+            'Delete or replace category removes a category. Pick a Replace With value when it is still in use.',
+            'Back to Policies returns to the policy list.',
+        ],
+        'sees' => [
+            'Category Directory with one row per category.',
+            'Usage badges for policies and presets. The colour goes from grey (not used) through green (little use) to amber (5 or more uses).',
+            'A hint that explains usage before you rename or delete.',
+        ],
+        'know' => [
+            'Categories are shared by policies and catalog presets. Keep names stable.',
+            'If a category is in use, choose a replacement. Deleting without replacement is only for unused categories.',
+            'Renaming updates the policies and presets that use it.',
+        ],
+        'related' => [
+            ['Policies', 'admin.policies'],
+            ['Policy catalog', 'admin.catalog'],
+        ],
+    ],
+
+    'admin.agent' => [
+        'purpose' => 'Agent Delivery. Build or upload the Windows agent, choose the active release and push updates to devices.',
+        'actions' => [
+            'Start Agent Backend starts the agent API service on the server when it is configured and not running.',
+            'Run Connectivity Test checks from the server that the agent endpoints can be reached.',
+            'Build and Register (Auto Build Agent) compiles the agent on this server. Choose version, runtime and whether to activate it after the build.',
+            'Upload Release stores an installer file with version, platform and notes.',
+            'Queue Agent Update pushes a release to all devices, a group or one device. Advanced options set stagger, expiry, priority and allow downgrade.',
+            'Make Active selects the release new installs use. Delete removes a release after confirmation.',
+        ],
+        'sees' => [
+            'Agent Backend Server status: not configured, running or not running, with host, port and start command.',
+            'Agent Releases table: version, file, SHA256, size, status (Active or Inactive) and actions.',
+            'Generated Installer Bundle: script URL, download URL, one-liner and CMD script with an expiry time.',
+            'Latest Build Output and the Connectivity Report with status and latency.',
+        ],
+        'know' => [
+            'Keep one stable active release for production.',
+            'Auto build runs on the Laravel server and needs the .NET 8 SDK and PowerShell. Do not close the tab while it builds.',
+            'Downgrade is not supported below version 1.7.0, because the device loses its protected key.',
+            'After queueing an update, check the Jobs page and the Agent and Build values in Devices.',
+        ],
+        'related' => [
+            ['Enroll devices', 'admin.enroll-devices'],
+            ['Devices', 'admin.devices'],
+            ['Jobs', 'admin.jobs'],
+            ['Groups', 'admin.groups'],
+        ],
+    ],
+
+    'admin.audit' => [
+        'purpose' => 'The audit log. It is an append-only record of who did what, kept for investigation and compliance.',
+        'actions' => [
+            'Read the list from newest to oldest.',
+            'Use the paging links under the table to go to older entries.',
+        ],
+        'sees' => [
+            'Columns: # (entry number), Action, Entity (type and ID), Actor User, Actor Device and When.',
+            'Actor User is filled when an administrator did the action. Actor Device is filled when a device did it.',
+        ],
+        'know' => [
+            'Entries cannot be edited or removed from this page.',
+            'IDs are shown as stored. Use them to find the matching device, user or job.',
+        ],
+        'related' => [
+            ['Overview', 'admin.dashboard'],
+            ['Devices', 'admin.devices'],
+            ['Jobs', 'admin.jobs'],
+        ],
+    ],
+
+    'admin.docs' => [
+        'purpose' => 'The operator handbook. It describes the modules, daily tasks, runbooks and recent interface changes.',
+        'actions' => [
+            'Use the section links at the top to jump to Quick Start, Capabilities, Intelligence Guide, Workstation Protection, Feature Guide, Admin Functions, API Reference, Security and Ops, Troubleshooting, Runbooks and the UI Update Log.',
+            'Read the Admin Function Map for what each page is for.',
+        ],
+        'sees' => [
+            'Quick Start steps for the backend and the agent.',
+            'Guides for Endpoint Intelligence and Workstation Protection (DMS Freeze), with permissions and safe operation notes.',
+            'An Agent lifecycle section, API reference and troubleshooting notes.',
+            'The UI Update Log with a last update date.',
+        ],
+        'know' => [
+            'The page is read only.',
+            'DMS Native Protection is experimental: it has been tried on one lab VM and one physical PC so far. Treat first deployments as pilots.',
+            'Start with Getting started at the top of this page: install the server, enroll a PC, first policy.',
+        ],
+        'related' => [
+            ['Overview', 'admin.dashboard'],
+            ['Audit logs', 'admin.audit'],
+        ],
+    ],
+
+    'admin.notes' => [
+        'purpose' => 'Shared admin notes for handovers, deployment reminders and incident context.',
+        'actions' => [
+            'Create Note: enter a title and body, optionally tick "Pin this note", then Save Note.',
+            'Search filters the Notes Board. Clear removes the filter.',
+            'Edit opens a small form on the note. Update saves the changes.',
+            'Delete removes a note after confirmation.',
+        ],
+        'sees' => [
+            'Notes Board with each note, its author and last update time.',
+            'Pinned notes are marked "Pinned" and highlighted in amber.',
+            'A count such as "Showing 10 / 24".',
+        ],
+        'know' => [
+            'Notes are visible to other administrators who can open this page.',
+            'Do not store passwords or tokens in notes.',
+            'Use pinned notes for priority instructions.',
+        ],
+        'related' => [
+            ['Docs', 'admin.docs'],
+            ['Audit logs', 'admin.audit'],
+        ],
+    ],
+
+    'admin.security-hardening' => [
+        'purpose' => 'A read-only check of runtime security controls, environment flags and job health. It reports status and does not change any setting.',
+        'actions' => [
+            'Open Security Settings goes to the settings page where controls can be changed.',
+            'Read each control in the Checklist and follow the advice for any warning.',
+        ],
+        'sees' => [
+            'Summary tiles with open warnings, critical and high counts, and warning pressure as a percentage.',
+            'The time of the last check. The target is to keep warnings under 10 percent.',
+            'Hardening Radar with three groups: Command Integrity (signed envelopes, replay checks, hash policy), Operational Containment (kill switch, retries, rollout limits) and Environment Posture (HTTPS, debug, session cookie, environment profile).',
+            'Checklist with the number of controls.',
+        ],
+        'know' => [
+            'Only a super administrator can open this page.',
+            'The page only reads. Fix warnings in Settings or in the server .env file.',
+        ],
+        'related' => [
+            ['Settings', 'admin.settings'],
+            ['Audit logs', 'admin.audit'],
+            ['Overview', 'admin.dashboard'],
+        ],
+    ],
+
+];

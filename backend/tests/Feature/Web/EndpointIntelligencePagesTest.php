@@ -22,15 +22,17 @@ use App\Models\TimelineEvent;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsAdminRole;
 use Tests\TestCase;
 
 class EndpointIntelligencePagesTest extends TestCase
 {
+    use GrantsAdminRole;
     use RefreshDatabase;
 
     public function test_endpoint_intelligence_index_pages_render_on_empty_state(): void
     {
-        $user = User::factory()->create();
+        $user = $this->grantSuperAdmin(User::factory()->create());
 
         $this->actingAs($user)
             ->get('/admin/intelligence/health')
@@ -74,13 +76,12 @@ class EndpointIntelligencePagesTest extends TestCase
 
         $this->actingAs($user)
             ->get('/admin/intelligence/tuning')
-            ->assertOk()
-            ->assertSee('Tuning');
+            ->assertRedirect('/admin/intelligence/autonomy');
     }
 
     public function test_endpoint_intelligence_detail_pages_render_with_seeded_records(): void
     {
-        $user = User::factory()->create();
+        $user = $this->grantSuperAdmin(User::factory()->create());
 
         $device = Device::query()->create([
             'id' => (string) Str::uuid(),
@@ -173,7 +174,7 @@ class EndpointIntelligencePagesTest extends TestCase
 
     public function test_assistant_new_chat_query_starts_a_blank_conversation(): void
     {
-        $user = User::factory()->create();
+        $user = $this->grantSuperAdmin(User::factory()->create());
 
         $conversation = OperatorConversation::query()->create([
             'id' => (string) Str::uuid(),
@@ -218,7 +219,7 @@ class EndpointIntelligencePagesTest extends TestCase
 
     public function test_risk_dashboard_shows_active_findings_and_latest_risk_scores_only(): void
     {
-        $user = User::factory()->create();
+        $user = $this->grantSuperAdmin(User::factory()->create());
 
         $deviceA = Device::query()->create([
             'id' => (string) Str::uuid(),
@@ -303,7 +304,7 @@ class EndpointIntelligencePagesTest extends TestCase
 
     public function test_telemetry_detail_page_shows_collector_error_banner_and_partial_coverage(): void
     {
-        $user = User::factory()->create();
+        $user = $this->grantSuperAdmin(User::factory()->create());
 
         $device = Device::query()->create([
             'id' => (string) Str::uuid(),
@@ -382,7 +383,7 @@ class EndpointIntelligencePagesTest extends TestCase
 
     public function test_telemetry_detail_page_builds_live_preview_when_snapshot_is_missing(): void
     {
-        $user = User::factory()->create();
+        $user = $this->grantSuperAdmin(User::factory()->create());
 
         $device = Device::query()->create([
             'id' => (string) Str::uuid(),
@@ -541,5 +542,8 @@ class EndpointIntelligencePagesTest extends TestCase
 
         $role->permissions()->syncWithoutDetaching([$permission->id]);
         $user->roles()->syncWithoutDetaching([$role->id]);
+
+        // Reload the row so actingAs() hands the guard the stored is_active value (see GrantsAdminRole).
+        $user->refresh();
     }
 }

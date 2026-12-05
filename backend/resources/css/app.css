@@ -232,7 +232,7 @@ body.admin-layout-shell details[open] > summary .expand-indicator::before {
 body.admin-auth-login,
 body.admin-auth-register,
 body.admin-auth-mfa {
-    font-family: "Space Grotesk", sans-serif;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     background: var(--brand-background, #f1f5f9);
 }
 
@@ -654,7 +654,7 @@ body.ui-modal-open #admin-dashboard-root {
 }
 
 .catalog-shell .mono {
-    font-family: "IBM Plex Mono", monospace;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .catalog-shell .catalog-list {
@@ -839,7 +839,7 @@ body.ui-modal-open #admin-dashboard-root {
 }
 
 .policy-cat-shell .mono {
-    font-family: "IBM Plex Mono", monospace;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* Admin views: jobs */
@@ -869,7 +869,7 @@ body.ui-modal-open #admin-dashboard-root {
 }
 
 .jobs-shell .jobs-mono {
-    font-family: "IBM Plex Mono", monospace;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .jobs-shell .jobs-kv {
@@ -913,7 +913,7 @@ body.ui-modal-open #admin-dashboard-root {
 }
 
 .jd-shell .jd-mono {
-    font-family: "IBM Plex Mono", monospace;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .jd-shell .jd-label {

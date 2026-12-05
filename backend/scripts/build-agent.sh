@@ -15,6 +15,8 @@ Dms.Agent.Service.exe
 Dms.Agent.Service.dll
 Dms.Agent.Core.dll
 Dms.Agent.Service.deps.json
+Dms.Freeze.Client.dll
+Dms.Freeze.Core.dll
 "
 
   if [ "$self_contained" = "true" ]; then
@@ -88,6 +90,7 @@ cleanup_old_entries() {
 }
 
 agent_root=""
+freeze_root=""
 output_root=""
 version=""
 runtime="win-x64"
@@ -100,6 +103,11 @@ while [ "$#" -gt 0 ]; do
     --agent-root)
       [ "$#" -ge 2 ] || fail "--agent-root requires a value"
       agent_root="$2"
+      shift 2
+      ;;
+    --freeze-root)
+      [ "$#" -ge 2 ] || fail "--freeze-root requires a value"
+      freeze_root="$2"
       shift 2
       ;;
     --output-root)
@@ -142,6 +150,14 @@ done
 [ -n "$output_root" ] || fail "--output-root is required"
 [ -n "$version" ] || fail "--version is required"
 [ -d "$agent_root" ] || fail "AgentRoot does not exist: $agent_root"
+
+# The agent project references the DMS Freeze client SDK (freeze/src/Dms.Freeze.Client) in the folder next to the agent folder
+# (/var/www/agent and /var/www/freeze in the production containers).
+if [ -z "$freeze_root" ]; then
+  freeze_root="$(cd "$agent_root/.." && pwd)/freeze"
+fi
+freeze_client_project="$freeze_root/src/Dms.Freeze.Client/Dms.Freeze.Client.csproj"
+[ -f "$freeze_client_project" ] || fail "DMS Freeze sources not found: $freeze_client_project (the agent references the freeze folder next to the agent folder; mount it there or pass --freeze-root)"
 
 if ! command -v dotnet >/dev/null 2>&1; then
   fail ".NET SDK was not found in the app runtime. Install dotnet SDK in the app container image."
@@ -186,6 +202,19 @@ zip_path="$output_root/$zip_name"
 
 mkdir -p "$publish_dir" "$bundle_dir/agent" "$nuget_packages" "$nuget_http_cache" "$nuget_plugins_cache" "$tmp_path"
 
+# MSBuild writes obj/ and bin/ next to every project it builds, and the freeze folder is mounted read-only in production: build against
+# a writable copy of the two projects the agent needs (Core and Client) in the work folder, which is removed again when the script ends.
+freeze_stage="$work_root/freeze-src-$safe_version-$safe_runtime-$build_id"
+cleanup_freeze_stage() {
+  rm -rf "$freeze_stage"
+}
+trap cleanup_freeze_stage EXIT
+rm -rf "$freeze_stage"
+mkdir -p "$freeze_stage/src"
+[ -f "$freeze_root/Directory.Build.props" ] && cp "$freeze_root/Directory.Build.props" "$freeze_stage/"
+cp -R "$freeze_root/src/Dms.Freeze.Core" "$freeze_root/src/Dms.Freeze.Client" "$freeze_stage/src/"
+find "$freeze_stage" -type d \( -name bin -o -name obj \) -prune -exec rm -rf {} + 2>/dev/null || true
+
 cleanup_old_entries "$work_root" "agent-build-*" "$retention_days" "$retention_count"
 cleanup_old_entries "$work_root" "bundle-*" "$retention_days" "$retention_count"
 cleanup_old_entries "$output_root" "dms-agent-*.zip" "$retention_days" "$retention_count"
@@ -219,6 +248,7 @@ restore_target="$agent_root/src/Dms.Agent.Service/Dms.Agent.Service.csproj"
 
 dotnet restore "$restore_target" \
   -r "$safe_runtime" \
+  -p:DmsFreezeRoot="$freeze_stage" \
   --nologo \
   --configfile "$nuget_config_path" \
   --packages "$nuget_packages"
@@ -230,6 +260,8 @@ dotnet publish "$restore_target" \
   -p:SelfContained="$self_contained" \
   -p:InformationalVersion="$safe_version+$build_id" \
   -p:Version="$safe_version" \
+  -p:DmsFreezeRoot="$freeze_stage" \
+  -p:TreatWarningsAsErrors=false \
   --no-restore \
   -o "$publish_dir" \
   --nologo

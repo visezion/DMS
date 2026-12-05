@@ -3,16 +3,9 @@
         $totalDevices = (int) collect($devices ?? [])->count();
     @endphp
 <div class="group-create-simple space-y-4">
-        <section class="panel rounded-3xl p-6">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Create Group</p>
-                    <h2 class="mt-1 text-2xl font-semibold text-slate-900">New Device Group</h2>
-                    <p class="mt-1 text-sm text-slate-600">Create the group now. You can always add more members, policies, and packages later.</p>
-                </div>
-                <a href="{{ route('admin.groups') }}" class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700">Back to Groups</a>
-            </div>
-        </section>
+        <x-ui.page-header title="Create Group" description="Create a device group" help="Create the group now. You can always add more members, policies, and packages later." icon="users">
+            <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.groups')">Back to Groups</x-ui.button>
+        </x-ui.page-header>
 
         <section class="panel rounded-3xl p-6">
             <form method="POST" action="{{ route('admin.groups.create') }}" class="space-y-5">

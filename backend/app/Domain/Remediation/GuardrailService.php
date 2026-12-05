@@ -27,6 +27,40 @@ class GuardrailService
 
         $arguments = is_array($action['arguments'] ?? null) ? $action['arguments'] : [];
         $command = strtolower((string) ($arguments['script'] ?? $arguments['command'] ?? ''));
+
+        // Workstation Protection: the vetted AI actions address exactly one device; their parameters are fixed
+        // server-side (ProtectionAiActions::params), whatever arguments the model supplied.
+        if (ProtectionAiActions::isVetted($actionType)) {
+            $scope = is_array($action['target_scope'] ?? null) ? $action['target_scope'] : [];
+            $ids = array_filter(Arr::wrap($scope['ids'] ?? []), fn ($id): bool => trim((string) $id) !== '');
+            if (($scope['type'] ?? null) !== 'device' || trim((string) ($scope['id'] ?? '')) === '' || count($ids) > 1) {
+                return [
+                    'allowed' => false,
+                    'reason' => 'Protection actions can target exactly one device.',
+                    'approval_required' => true,
+                ];
+            }
+        }
+
+        // Scripts and policy payloads that would reach the write filter, the freeze engine or storage/driver tools directly.
+        $reserved = in_array($actionType, ['apply_policy', 'reapply_policy'], true)
+            ? ProtectionJobGuard::violation('apply_policy', $arguments)
+            : null;
+        if ($reserved === null) {
+            $tool = ProtectionJobGuard::toolingIn((string) ($arguments['script'] ?? $arguments['command'] ?? ''));
+            if ($tool !== null) {
+                $reserved = ['code' => ProtectionJobGuard::CODE_TOOLING, 'message' => 'Action contains a forbidden command pattern.', 'details' => ['tool' => $tool]];
+            }
+        }
+        if ($reserved !== null) {
+            return [
+                'allowed' => false,
+                'reason' => $reserved['message'],
+                'approval_required' => true,
+                'code' => $reserved['code'],
+            ];
+        }
+
         $runtimeRules = $this->resolveRuleSet($actionType, $tenantId);
         $forbiddenPatterns = collect([
             'remove-item',
