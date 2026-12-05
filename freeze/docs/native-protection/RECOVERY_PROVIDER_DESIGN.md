@@ -218,6 +218,13 @@ then a physical pilot PC).
   restore points), records `capture_sha256` in `result.json`, and only then writes the reference PC's own answer file.
 - **Console verbs** (the agent runs them as SYSTEM, `--json` for a machine-readable answer): `recovery import-image`, `recovery
   import-winpe`, `recovery reimage --unattend --bootstrap [--drivers] [--bootex] [--marker k=v;...] [--require-bitlocker-off]`.
+- **Hardening after review (0.7.2).** Native tools never throw on stderr (`Invoke-Tool` runs with a local `Continue` preference); every
+  exception after the purge makes the recovery entry the default and reboots after the countdown, pre-purge crashes reboot too, and the
+  loader reboots on any runner exit except the deliberate stay-at-prompt code 42. The engine records the host volume serial in
+  `pending-op.json` (`host_volume_serial`); loader and runner refuse when several volumes carry a request or the serial differs. Non-UEFI
+  firmware is refused before the purge. The purge fallback removes reparse points as links at any depth. Bare metal: hardware facts are read
+  before the disk is chosen, the kit stick's disk is never offered, drive letters are chosen free and verified after diskpart, drivers expand
+  to the target volume with DISM `/ScratchDir` there, and an unattended kit reboots on failure. `tools.log` redacts BitLocker recovery keys.
 - **Sealed agent in the image (0.7.1).** An image may carry a sealed DMS agent (no identity, the image enrolment token of a profile).
   Wherever DMS brings a PC back itself (re-image, the reference PC after a capture, a USB kit), `Set-SetupComplete` first runs
   `Clear-SealedAgent`, which removes `ProgramData\DMS\seal.json`, `seal-pending.json` and `enrollment-token.txt` from the applied Windows:

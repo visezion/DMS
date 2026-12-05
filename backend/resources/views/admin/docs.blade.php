@@ -710,7 +710,8 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li>Follow it on <strong>Deployments</strong>: downloading, ready, restarting into WinPE, done. You can cancel until the PC restarts.</li>
                 </ol>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Everything on drive C: is replaced</strong>Files, programs and local accounts on C: are gone afterwards. Other drives are not touched. To go back, deploy the previous version.</div></x-ui.alert>
-                <p>If a PC does not come back within 6 hours it is marked <strong>stalled</strong>: go to the PC; the logs are in <code>\DMSRecovery\logs</code>.</p>
+                <p>If a PC does not come back within 6 hours it is marked <strong>stalled</strong>: go to the PC; the logs are in <code>\DMSRecovery\logs</code>. When you have checked it, press <strong>Close</strong> on the deployment so the PC can be re-imaged again. A PC that stays off fails by itself (nothing on it changed).</p>
+                <p>New to Imaging? The <strong>Setup checklist</strong> at the top of Windows images shows the next step and server problems (scheduler not running, low disk space).</p>
 
                 <h3 id="imaging-capture">Capture a reference PC</h3>
                 <p>Set up one PC the way the lab needs it (a virtual machine is best; not a PC with Native Protection; turn App Control lockdown off for it). On the image page choose it under <strong>Capture</strong> and type <code>CAPTURE</code>. DMS removes its agent (or, if you choose <strong>Keep a sealed agent</strong>, seals it, see below), runs sysprep, captures drive C: in WinPE, brings the PC back and uploads the image. It appears as a new draft version: test it as a pilot before approving it for everyone.</p>

@@ -78,16 +78,23 @@ class ImagingKitService
             throw new ImagingException('This kit is revoked or expired.');
         }
         $version = $kit->version()->with(['file', 'image'])->firstOrFail();
+        if (($blocker = $this->deployments->versionBlocker($version)) !== null) {
+            throw new ImagingException('The kit\'s image version can no longer be used: '.$blocker);
+        }
+        // The limit counts every PC the kit enrolled, across all downloads of its configuration.
+        $remaining = $kit->max_uses - (int) $kit->enrolled_count;
+        if ($remaining < 1) {
+            throw new ImagingException('This kit has enrolled all '.$kit->max_uses.' PCs it may enrol. Create a new kit.');
+        }
         $boot = $this->deployments->activeBootEnvironment($version->image->architecture);
         if ($boot === null) {
             throw new ImagingException('There is no active boot environment for '.$version->image->architecture.' computers.');
         }
         $previous = $kit->token;
         $plain = Str::random(64);
-        $used = $previous?->use_count ?? 0;
         $token = EnrollmentToken::query()->create([
             'id' => (string) Str::uuid(), 'token_hash' => hash('sha256', $plain), 'expires_at' => $kit->expires_at, 'created_by' => $actor,
-            'purpose' => 'kit', 'group_id' => $kit->group_id, 'max_uses' => max(1, $kit->max_uses - $used),
+            'purpose' => 'kit', 'group_id' => $kit->group_id, 'max_uses' => $remaining,
         ]);
         if ($previous !== null) {
             $previous->forceFill(['revoked_at' => now()])->save();
@@ -148,6 +155,9 @@ class ImagingKitService
     public function onKitEnrolled(EnrollmentToken $token, Device $device): void
     {
         $kit = ImagingKit::query()->where('enrollment_token_id', $token->id)->first();
+        if ($kit !== null) {
+            ImagingKit::query()->whereKey($kit->id)->increment('enrolled_count');
+        }
         $this->audit->log('imaging.kit.enrolled', 'device', $device->id, null, ['kit' => $kit?->name, 'hostname' => $device->hostname], null, $device->id);
         try {
             $laps = app(LapsService::class);
@@ -167,16 +177,28 @@ class ImagingKitService
     /** The offline domain join blob for a kit PC that has a waiting domain_join_odj job (handed out once per job). */
     public function domainJoinBlob(Device $device): string
     {
-        $job = DmsJob::query()->where('job_type', ImageDeploymentService::JOB_DOMAIN_JOIN)->where('target_id', $device->id)
-            ->whereIn('status', ['queued', 'running'])->latest()->first();
-        if ($job === null) {
-            throw new ImagingException('No domain join is waiting for this computer.', 404);
+        // Claimed under a row lock so two requests cannot both get the blob; released again when provisioning fails.
+        $job = \Illuminate\Support\Facades\DB::transaction(function () use ($device) {
+            $job = DmsJob::query()->where('job_type', ImageDeploymentService::JOB_DOMAIN_JOIN)->where('target_id', $device->id)
+                ->whereIn('status', ['queued', 'running'])->latest()->lockForUpdate()->first();
+            if ($job === null) {
+                throw new ImagingException('No domain join is waiting for this computer.', 404);
+            }
+            if (! empty($job->payload['blob_issued_at'])) {
+                throw new ImagingException('The domain join data was already handed out for this job.', 409);
+            }
+            $job->forceFill(['payload' => $job->payload + ['blob_issued_at' => now()->toIso8601String()]])->save();
+
+            return $job;
+        });
+        try {
+            $blob = $this->rejoin->provision((string) $device->hostname);
+        } catch (\Throwable $e) {
+            $payload = $job->payload;
+            unset($payload['blob_issued_at']);
+            $job->forceFill(['payload' => $payload])->save();
+            throw $e;
         }
-        if (! empty($job->payload['blob_issued_at'])) {
-            throw new ImagingException('The domain join data was already handed out for this job.', 409);
-        }
-        $blob = $this->rejoin->provision((string) $device->hostname);
-        $job->forceFill(['payload' => $job->payload + ['blob_issued_at' => now()->toIso8601String()]])->save();
         $this->audit->log('imaging.kit.domain_join', 'device', $device->id, null, ['hostname' => $device->hostname], null, $device->id);
 
         return $blob;

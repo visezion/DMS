@@ -30,6 +30,9 @@ Optional module, present only while an enabled `samba_ad` integration exists (`G
 - PCs: jobs `gpo_refresh` (`gpupdate`) and `gpo_report` (`gpresult /x`) through the normal job path; `GpoResultIngestor` stores `gpo_device_reports` and `gpo_device_report_gpos`. `dms:gpo:tick` (hourly) refreshes stale reports.
 - Conflicts: `GpoConflictDetector` compares registry values of active DMS policy versions with `gpo_settings` (`RegistrySignature` normalises hive and path).
 
+## Languages (English and Turkish)
+Pages are written in English and translated after rendering: the `ApplyLocalizedUiStrings` middleware passes the HTML of a Turkish user's response through `UiTextLocalizer`, which looks text nodes, placeholders, titles, `confirm('...')` messages and exact script message strings up in `lang/tr/runtime.php` + `lang/tr/runtime/*.php` (compiled once per process into an exact map, a number-template map and a first-word index for longest matches at word boundaries; short function words only as whole texts). Code, preformatted text and inputs are left alone. `TurkishCoverageTest` keeps every page covered.
+
 ## Imaging (golden images)
 Status: built, pilot until `ImagingReadiness` passes on a virtual machine and a physical PC.
 - Files (`imaging_files`): received by `ChunkedUploadService` in ordered chunks (`PUT` + `Content-Range`, at most 64 MiB, appended under a file lock; a wrong offset answers 409 with the offset) or registered from `storage/app/imaging/incoming`. `ImagingFileProcessor` (queued `ProcessImagingFile`, or the every-minute `dms:imaging:process`) computes the SHA-256 of the file and of every chunk, and reads the contents: `WimReader` parses the WIM header and its uncompressed UTF-16 XML (editions, build, architecture, applied size) in pure PHP; `WimInspector` uses `wimlib-imagex` when present for `State.ini` (generalized), the DMS agent folders and the boot manager's signing CA.

@@ -14,6 +14,7 @@ return [
             'Image files that are still uploading (with progress), being checked, checked and waiting, or failed (with the reason).',
         ],
         'know' => [
+            'The setup checklist at the top shows the next step and server problems (scheduler not running, low disk space, plain HTTP).',
             'Only an approved version that is generalized (sysprep) and has no enrolled DMS agent inside can be deployed to computers (a sealed agent is fine).',
             'Unfinished uploads are deleted after 48 hours without progress.',
             'Re-imaging needs an active boot environment (WinPE) and replaces everything on the computer\'s Windows drive.',

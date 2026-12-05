@@ -21,6 +21,8 @@
                 </ol>
                 @if ($canDeploy && in_array($deployment->status, \App\Models\Imaging\ImageDeployment::CANCELLABLE, true))
                     <form method="POST" action="{{ route('admin.imaging.deployments.cancel', $deployment) }}" onsubmit="return confirm('Cancel this deployment? An armed PC is told to withdraw the re-image before it restarts.')">@csrf<x-ui.button type="submit" variant="danger">Cancel</x-ui.button></form>
+                @elseif ($canDeploy && in_array($deployment->status, \App\Models\Imaging\ImageDeployment::CLOSABLE, true))
+                    <form method="POST" action="{{ route('admin.imaging.deployments.cancel', $deployment) }}" onsubmit="return confirm('Close this deployment without waiting for the PC? Do this after you checked the PC; it can then be re-imaged again.')" data-imaging-close>@csrf<x-ui.button type="submit">Close</x-ui.button></form>
                 @endif
             </div>
         </x-ui.card>

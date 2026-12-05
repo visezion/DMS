@@ -366,6 +366,11 @@ public sealed class DownloadSecurityTests : IDisposable
             }
 
             var response = new HttpResponseMessage(start > 0 ? System.Net.HttpStatusCode.PartialContent : System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(body) };
+            if (start > 0)
+            {
+                response.Content.Headers.ContentRange = new System.Net.Http.Headers.ContentRangeHeaderValue(start, _content.Length - 1, _content.Length);
+            }
+
             return response;
         });
     }
@@ -414,6 +419,76 @@ public sealed class DownloadSecurityTests : IDisposable
         var fetcher = new ArtifactFetcher(Context(), (_, _) => RangeServer([]));
         await Assert.ThrowsAsync<DownloadRefusedException>(() => fetcher.DownloadResumableAsync("https://evil.example/x.wim", _folder.Combine("x.wim"), Sha, _content.Length, Chunk, ChunkHashes(_content), null, CancellationToken.None));
         await Assert.ThrowsAsync<DownloadRefusedException>(() => fetcher.DownloadResumableAsync(Server + "x", _folder.Combine("y.wim"), Sha, _content.Length, Chunk, ["only-one"], null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task A_resumable_download_that_keeps_getting_an_empty_answer_fails_instead_of_looping()
+    {
+        int requests = 0;
+        var server = new FakeServer(_ =>
+        {
+            requests++;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent([]) };
+        });
+        var fetcher = new ArtifactFetcher(Context(), (_, _) => server);
+
+        var ex = await Assert.ThrowsAsync<DownloadRefusedException>(() => fetcher.DownloadResumableAsync(Server + "imaging/files/x/download", _folder.Combine("e", "x.wim"), Sha, _content.Length, Chunk, ChunkHashes(_content), null, CancellationToken.None, maxConsecutiveErrors: 0));
+
+        Assert.Equal("E_DOWNLOAD_FAILED", ex.Code);
+        Assert.Equal(1, requests);
+    }
+
+    [Fact]
+    public async Task A_206_for_another_range_than_the_requested_one_restarts_the_download_from_zero()
+    {
+        string target = _folder.Combine("r", "image.wim");
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        File.WriteAllBytes(target + ".part", _content[..(2 * Chunk)]);
+        var starts = new List<long>();
+        var server = new FakeServer(request =>
+        {
+            long start = request.Headers.Range?.Ranges.First().From ?? 0;
+            starts.Add(start);
+            // The first answer claims bytes 0.. although bytes 2048.. were asked for: it must not be appended.
+            var response = new HttpResponseMessage(start > 0 ? HttpStatusCode.PartialContent : HttpStatusCode.OK) { Content = new ByteArrayContent(_content) };
+            if (start > 0)
+            {
+                response.Content.Headers.ContentRange = new System.Net.Http.Headers.ContentRangeHeaderValue(0, _content.Length - 1, _content.Length);
+            }
+
+            return response;
+        });
+        var fetcher = new ArtifactFetcher(Context(), (_, _) => server);
+
+        string sha = await fetcher.DownloadResumableAsync(Server + "imaging/files/x/download", target, Sha, _content.Length, Chunk, ChunkHashes(_content), null, CancellationToken.None);
+
+        Assert.Equal(Sha, sha);
+        Assert.Equal(_content, File.ReadAllBytes(target));
+        Assert.Equal(new long[] { 2 * Chunk, 0 }, starts);
+    }
+
+    [Fact]
+    public async Task A_resumable_download_fails_fast_on_a_redirect_and_refuses_an_implausible_chunk_size()
+    {
+        int requests = 0;
+        var server = new FakeServer(_ =>
+        {
+            requests++;
+            var redirect = new HttpResponseMessage(HttpStatusCode.Found);
+            redirect.Headers.Location = new Uri("https://elsewhere.example/x.wim");
+            return redirect;
+        });
+        var fetcher = new ArtifactFetcher(Context(), (_, _) => server);
+
+        var ex = await Assert.ThrowsAsync<DownloadRefusedException>(() => fetcher.DownloadResumableAsync(Server + "imaging/files/x/download", _folder.Combine("d", "x.wim"), Sha, _content.Length, Chunk, ChunkHashes(_content), null, CancellationToken.None));
+        Assert.Equal("E_DOWNLOAD_REDIRECT", ex.Code);
+        Assert.Equal(1, requests);
+
+        var tooBig = await Assert.ThrowsAsync<DownloadRefusedException>(() => fetcher.DownloadResumableAsync(Server + "x", _folder.Combine("d", "y.wim"), Sha, _content.Length, 300 * 1024 * 1024, ["h"], null, CancellationToken.None));
+        Assert.Equal("E_DOWNLOAD_SPEC", tooBig.Code);
+        var tooSmall = await Assert.ThrowsAsync<DownloadRefusedException>(() => fetcher.DownloadResumableAsync(Server + "x", _folder.Combine("d", "z.wim"), Sha, 4096, 100, Enumerable.Repeat("h", 41).ToArray(), null, CancellationToken.None));
+        Assert.Equal("E_DOWNLOAD_SPEC", tooSmall.Code);
+        Assert.Equal(1, requests);
     }
 
     private AgentSecurityContext Context(Action<AgentPolicy>? configure = null, bool pinRoot = true)

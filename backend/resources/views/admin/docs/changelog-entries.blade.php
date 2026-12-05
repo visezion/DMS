@@ -1,3 +1,12 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-turkish">
+            <p class="font-medium text-slate-900">The whole dashboard in Turkish.</p>
+            <p>- Every page, help panel, message and this handbook are now available in Turkish (Profile, Language). The translation keeps product names, commands and file names as they are, uses proper Turkish letters, and no longer changes parts of longer words. A test checks every page so new text cannot stay English.</p>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-imaging-hardening">
+            <p class="font-medium text-slate-900">Windows images: setup checklist and safety review.</p>
+            <p>- Windows images opens with a setup checklist: the next step (boot environment, image, approval, PCs ready, pilot) and server problems (scheduler not running, low disk space, plain HTTP, no wimlib), each with a link to fix it.</p>
+            <p>- Safer re-imaging after an independent review: late or repeated results can no longer restart a cancelled or finished re-image; a retired or deleted version is never put on a PC; deployments whose PC stays off fail by themselves; stalled ones can be closed; a cancelled armed PC can still come back; PCs need a hardware ID; versions in use cannot be deleted; USB kits count all their PCs. The agent (1.8.2) resumes and restarts reliably after its own restart and never loops on a broken download; the WinPE step (engine 0.7.2) never stops at a prompt, checks it found the right disk and never offers the USB stick as a target.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-imaging-sealed-agent">
             <p class="font-medium text-slate-900">Windows images: sealed DMS agent inside golden images.</p>
             <p>- New Sealed agent page under Windows images. A profile gives an image token for a group (how many PCs, how long). Install the agent sealed on a reference PC (installer with -Sealed), seal an enrolled reference PC from the page, or keep a sealed agent when DMS captures a PC. The sealed agent stays silent until sysprep; each PC made from the image then enrols on its own with its own keys, whatever tool deploys it. A known PC gets its old record back.</p>

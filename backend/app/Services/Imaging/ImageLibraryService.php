@@ -197,11 +197,33 @@ class ImageLibraryService
         return $version;
     }
 
+    /** Why a version is still needed (running deployments, usable kits, group images pinned to it), or null. */
+    public function versionInUse(GoldenImageVersion $version): ?string
+    {
+        $open = \App\Models\Imaging\ImageDeployment::query()->where('golden_image_version_id', $version->id)
+            ->whereIn('status', array_merge(\App\Models\Imaging\ImageDeployment::ACTIVE, [\App\Models\Imaging\ImageDeployment::STALLED]))->count();
+        if ($open > 0) {
+            return "{$open} re-image(s) of this version are not finished.";
+        }
+        $kits = \App\Models\Imaging\ImagingKit::query()->where('golden_image_version_id', $version->id)->whereNull('revoked_at')->where('expires_at', '>', now())->count();
+        if ($kits > 0) {
+            return "{$kits} USB kit(s) use it; revoke them first.";
+        }
+        if (\App\Models\Imaging\ImageAssignment::query()->where('pinned_version_id', $version->id)->exists()) {
+            return 'a group image is pinned to it; change or remove that assignment first.';
+        }
+
+        return null;
+    }
+
     /** Deletes a draft or retired version and its file. */
     public function deleteVersion(GoldenImageVersion $version, ?int $userId): void
     {
         if ($version->status === GoldenImageVersion::STATUS_APPROVED) {
             throw new ImagingException('Retire the version first. An approved version cannot be deleted.');
+        }
+        if (($use = $this->versionInUse($version)) !== null) {
+            throw new ImagingException('It cannot be deleted yet: '.$use);
         }
         $file = $version->file;
         $this->audit->log('imaging.version.deleted', 'golden_image_version', $version->id, $this->snapshot($version), null, $userId);
@@ -271,6 +293,11 @@ class ImageLibraryService
     {
         if ($environment->status === BootEnvironment::STATUS_ACTIVE) {
             throw new ImagingException('Activate another boot environment or retire this one before deleting it.');
+        }
+        $open = \App\Models\Imaging\ImageDeployment::query()->where('boot_environment_id', $environment->id)
+            ->whereIn('status', array_merge(\App\Models\Imaging\ImageDeployment::ACTIVE, [\App\Models\Imaging\ImageDeployment::STALLED]))->count();
+        if ($open > 0) {
+            throw new ImagingException("It cannot be deleted yet: {$open} re-image(s) or capture(s) that use it are not finished.");
         }
         $files = [$environment->wimFile, $environment->sdiFile];
         $this->audit->log('imaging.boot.deleted', 'boot_environment', $environment->id, $environment->only(['label']), null, $userId);

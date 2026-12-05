@@ -95,7 +95,206 @@ description             DMS Recovery (WinPE)
         }
     }
 
+    Context 'purge with nested junctions' {
+        It 'removes a junction below the root as a link and never deletes what it points to' {
+            $HostRoot = New-Volume
+            $script:Pending = [pscustomobject]@{ keep_paths = @('DMSRecovery') }
+            New-Item -ItemType Directory -Path (Join-Path $HostRoot 'DMSRecovery\images') -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $HostRoot 'DMSRecovery\images\baseline-g1.wim') -Value 'image'
+            New-Item -ItemType Directory -Path (Join-Path $HostRoot 'Users\student\AppData') -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $HostRoot 'Users\student\AppData\x.dat') -Value 'x'
+            cmd /c mklink /J "$(Join-Path $HostRoot 'Users\student\Back')" "$(Join-Path $HostRoot 'DMSRecovery')" | Out-Null
+            cmd /c mklink /J "$(Join-Path $HostRoot 'Users\student\AppData\Deep')" "$(Join-Path $HostRoot 'DMSRecovery\images')" | Out-Null
+            # robocopy "fails" softly (exit 1 = copied something) and leaves everything to the fallback.
+            Mock Invoke-Tool { [pscustomobject]@{ ExitCode = 1; Output = '' } } -ParameterFilter { $FilePath -eq 'robocopy.exe' }
+
+            Clear-Volume | Should BeNullOrEmpty
+            Test-Path -LiteralPath (Join-Path $HostRoot 'Users') | Should Be $false
+            Test-Path -LiteralPath (Join-Path $HostRoot 'DMSRecovery\images\baseline-g1.wim') | Should Be $true
+        }
+    }
+
+    Context 'external programs' {
+        It 'does not throw when a tool writes to stderr and returns its exit code and text' {
+            $script:LogDir = $null
+            $r = Invoke-Tool 'cmd.exe' @('/c', 'echo to-stderr 1>&2 & echo to-stdout & exit 3')
+            $r.ExitCode | Should Be 3
+            $r.Output | Should Match 'to-stderr'
+            $r.Output | Should Match 'to-stdout'
+        }
+
+        It 'keeps a recovery password out of tools.log' {
+            $dir = Join-Path $TestDrive 'toollogs'
+            New-Item -ItemType Directory -Path $dir | Out-Null
+            $script:LogDir = $dir
+            $key = '111111-222222-333333-444444-555555-666666-777777-888888'
+            Invoke-Tool 'cmd.exe' @('/c', 'echo', $key, '-RecoveryPassword', $key) | Out-Null
+            $text = Get-Content -LiteralPath (Join-Path $dir 'tools.log') -Raw
+            $script:LogDir = $null
+            $text | Should Not Match '111111'
+            $text | Should Not Match '888888'
+            (Hide-Secrets @('-unlock', 'C:', '-RecoveryPassword', $key)) | Should Be '-unlock C: -RecoveryPassword <hidden>'
+        }
+    }
+
+    Context 'after the purge' {
+        # A volume with a staged request; returns its root (the tests assign it to $HostRoot).
+        function Initialize-Rig {
+            $root = New-Volume
+            New-Item -ItemType Directory -Path (Join-Path $root 'DMSRecovery\logs') -Force | Out-Null
+            New-Item -ItemType Directory -Path (Join-Path $root 'DMSRecovery\stage\bootstrap') -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $root 'DMSRecovery\stage\unattend.xml') -Value '<unattend/>'
+            Set-Content -LiteralPath (Join-Path $root 'DMSRecovery\stage\bootstrap\imaging-bootstrap.ps1') -Value '#'
+            return @{
+                Root    = $root
+                Pending = [pscustomobject]@{ op = 'reimage'; nonce = 'n1'; entry_id = '{33333333-3333-3333-3333-333333333333}'; bitlocker = [pscustomobject]@{ state = 'off' }; personalize = [pscustomobject]@{ unattend = 'stage\unattend.xml'; bootstrap = 'stage\bootstrap'; bcdboot = $true } }
+            }
+        }
+
+        BeforeEach {
+            Mock Test-ImageRequest { @{ Image = 'x.wim'; Index = 1 } }
+            Mock Test-VolumeReadable { }
+            Mock Write-Result { }
+            Mock Clear-Volume { $script:purges++; $null }
+            Mock Invoke-Tool { [pscustomobject]@{ ExitCode = 0; Output = '' } }
+            Mock Set-BootBackToRecovery { $script:bootBack++ }
+        }
+
+        It 'makes the recovery entry the default again and restarts when personalization throws' {
+            $rig = Initialize-Rig; $HostRoot = $rig.Root; $script:Pending = $rig.Pending; $script:LogDir = Join-Path $HostRoot 'DMSRecovery\logs'
+            $script:PurgeStarted = $false; $script:State = $null; $script:stops = @(); $script:purges = 0; $script:bootBack = 0
+            Mock Get-FirmwareType { 'UEFI' }
+            Mock Invoke-Personalize { throw 'boom' }
+            Mock Stop-Run { $script:stops += ('{0}|{1}' -f $message, $reboot) }
+
+            Invoke-Reimage
+
+            $script:purges | Should Be 1
+            $script:bootBack | Should Be 1
+            $script:stops.Count | Should Be 1
+            $script:stops[0] | Should Match 'boom'
+            $script:stops[0] | Should Match '\|True$'
+        }
+
+        It 'does the same when the volume cannot even be purged because Clear-Volume throws' {
+            $rig = Initialize-Rig; $HostRoot = $rig.Root; $script:Pending = $rig.Pending; $script:LogDir = Join-Path $HostRoot 'DMSRecovery\logs'
+            $script:PurgeStarted = $false; $script:State = $null; $script:stops = @(); $script:purges = 0; $script:bootBack = 0
+            Mock Get-FirmwareType { 'UEFI' }
+            Mock Clear-Volume { throw 'access denied' }
+            Mock Stop-Run { $script:stops += ('{0}|{1}' -f $message, $reboot) }
+
+            Invoke-Reimage
+
+            $script:bootBack | Should Be 1
+            $script:stops[0] | Should Match 'access denied'
+        }
+
+        It 'refuses before the purge when the firmware is not UEFI' {
+            $rig = Initialize-Rig; $HostRoot = $rig.Root; $script:Pending = $rig.Pending; $script:LogDir = Join-Path $HostRoot 'DMSRecovery\logs'
+            $script:PurgeStarted = $false; $script:State = $null; $script:stops = @(); $script:purges = 0; $script:bootBack = 0
+            Mock Get-FirmwareType { 'Legacy' }
+            Mock Stop-Run { throw ('STOP ' + $message) }
+
+            { Invoke-Reimage } | Should Throw 'not UEFI'
+            $script:purges | Should Be 0
+        }
+
+        It 'leaves the recovery entry alone when the crash is before the purge' {
+            $rig = Initialize-Rig; $HostRoot = $rig.Root; $script:Pending = $rig.Pending; $script:LogDir = Join-Path $HostRoot 'DMSRecovery\logs'
+            $script:PurgeStarted = $false; $script:State = $null; $script:stops = @(); $script:purges = 0; $script:bootBack = 0
+            Mock Get-FirmwareType { 'UEFI' }
+            Mock Read-State { throw 'state unreadable' }
+            Mock Stop-Run { $script:stops += $message }
+
+            { Invoke-Reimage } | Should Throw 'state unreadable'
+            $script:purges | Should Be 0
+            Stop-AfterCrash 'state unreadable'
+            $script:bootBack | Should Be 0
+            $script:stops[0] | Should Match 'Nothing more was changed'
+        }
+    }
+
+    Context 'volume serial number' {
+        It 'is read from fsutil without depending on the language' {
+            Mock Invoke-Tool { [pscustomobject]@{ ExitCode = 0; Output = "Volumenummer : 0x1A2B3C4D`r`nMax. Komponentenlaenge : 255" } }
+            Get-VolumeSerial 'D:\' | Should Be '1a2b3c4d'
+        }
+    }
+
+    Context 'which volume the request belongs to' {
+        It 'accepts a request without a recorded serial number (older engine) without asking the volume' {
+            Mock Get-VolumeSerial { 'ffff' }
+            Test-HostIdentity 'D:\' ([pscustomobject]@{ op = 'reimage' }) | Should BeNullOrEmpty
+            Assert-MockCalled Get-VolumeSerial -Times 0
+        }
+
+        It 'accepts the volume whose serial number matches and refuses another one' {
+            Mock Get-VolumeSerial { 'a1b2c3d4' }
+            Test-HostIdentity 'D:\' ([pscustomobject]@{ host_volume_serial = 'A1B2C3D4' }) | Should BeNullOrEmpty
+            Test-HostIdentity 'D:\' ([pscustomobject]@{ host_volume_serial = '99999999' }) | Should Match 'serial number a1b2c3d4'
+        }
+
+        It 'refuses when the serial number of the volume cannot be read' {
+            Mock Get-VolumeSerial { $null }
+            Test-HostIdentity 'D:\' ([pscustomobject]@{ host_volume_serial = '99999999' }) | Should Match 'cannot be read'
+        }
+
+    }
+
     Context 'USB kit (bare metal)' {
+        It 'treats placeholder serial numbers as missing and falls back to the MAC address, then a random number' {
+            Get-KitComputerName 'PC-{serial}' 'To Be Filled By O.E.M.' '00:1A:2B:3C:4D:5E' 1 | Should Be 'PC-3C4D5E'
+            Get-KitComputerName 'PC-{serial}' 'Default string' '00:1A:2B:3C:4D:5E' 1 | Should Be 'PC-3C4D5E'
+            Get-KitComputerName 'PC-{serial}' '0' '00:1A:2B:3C:4D:5E' 1 | Should Be 'PC-3C4D5E'
+            Get-KitComputerName 'PC-{serial}' 'System Serial Number' '' 1 | Should Match '^PC-\d{6}$'
+            Get-KitComputerName 'PC-{serial}' '' '' 1 | Should Match '^PC-\d{6}$'
+        }
+
+        It 'never offers the disk that holds the kit or a disk with a DMSKit folder' {
+            Mock Get-InternalDisks { @([pscustomobject]@{ Number = 0 }, [pscustomobject]@{ Number = 1 }, [pscustomobject]@{ Number = 2 }) }
+            Mock Get-DiskNumberOfDrive { 1 }
+            Mock Test-DiskHoldsKit { $diskNumber -eq 2 }
+            $disks = @(Get-BareMetalDisks 'E:\')
+            $disks.Count | Should Be 1
+            $disks[0].Number | Should Be 0
+        }
+
+        It 'offers no disk at all when the disk of the kit cannot be found' {
+            Mock Get-InternalDisks { @([pscustomobject]@{ Number = 0 }) }
+            Mock Get-DiskNumberOfDrive { $null }
+            Get-BareMetalDisks 'E:\' | Should BeNullOrEmpty
+        }
+
+        It 'picks two different free drive letters' {
+            $esp = Find-FreeLetter
+            $win = Find-FreeLetter -Exclude @($esp)
+            $esp | Should Match '^[A-Z]:$'
+            $win | Should Not Be $esp
+        }
+
+        It 'accepts a partitioning only when diskpart succeeded and the letters sit on the chosen disk' {
+            Mock Start-Sleep { }
+            Mock Invoke-Tool { [pscustomobject]@{ ExitCode = 0; Output = 'DiskPart succeeded in creating the specified partition.' } } -ParameterFilter { $FilePath -eq 'diskpart.exe' }
+            Mock Test-DiskLetter { $true }
+            New-KitDiskLayout 3 'S:' 'W:' | Should BeNullOrEmpty
+
+            Mock Test-DiskLetter { $false }
+            New-KitDiskLayout 3 'S:' 'W:' | Should Match 'does not show the new volumes'
+
+            Mock Invoke-Tool { [pscustomobject]@{ ExitCode = 0; Output = 'Virtual Disk Service error: The disk is write protected.' } } -ParameterFilter { $FilePath -eq 'diskpart.exe' }
+            New-KitDiskLayout 3 'S:' 'W:' | Should Match 'diskpart reported an error'
+
+            Mock Invoke-Tool { [pscustomobject]@{ ExitCode = 2; Output = '' } } -ParameterFilter { $FilePath -eq 'diskpart.exe' }
+            New-KitDiskLayout 3 'S:' 'W:' | Should Be 'diskpart exit 2'
+        }
+
+        It 'makes a 23 character local admin password from a cryptographic generator' {
+            $a = New-LocalAdminPassword
+            $b = New-LocalAdminPassword
+            $a.Length | Should Be 23
+            $a | Should Not Be $b
+        }
+
         It 'names the PC from the pattern within 15 characters' {
             Get-KitComputerName 'LAB2-{serial}' 'CZC 1234-5678' '' 1 | Should Be 'LAB2-CZC12345678'.Substring(0, 15)
             Get-KitComputerName 'LAB2-{n:3}' '' '' 7 | Should Be 'LAB2-007'

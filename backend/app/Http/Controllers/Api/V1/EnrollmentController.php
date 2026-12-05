@@ -90,6 +90,8 @@ class EnrollmentController extends Controller
             $claimed = EnrollmentToken::query()
                 ->where('id', $token->id)
                 ->whereNull('used_at')
+                ->whereNull('revoked_at')
+                ->where('expires_at', '>', now())
                 ->whereColumn('use_count', '<', 'max_uses')
                 ->update(['use_count' => DB::raw('use_count + 1')]);
             if ($claimed !== 1) {

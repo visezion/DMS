@@ -23,6 +23,7 @@ public sealed class Worker(
     private static readonly string DiagnosticsDir = Path.Combine(ProgramDataDir, "DMS", "Diagnostics");
     private static readonly string LastSuccessPath = Path.Combine(DiagnosticsDir, "last-success.txt");
     private static readonly string LastErrorPath = Path.Combine(DiagnosticsDir, "last-error.txt");
+    private static readonly string LastSealErrorPath = Path.Combine(DiagnosticsDir, "last-seal-error.txt");
     private static readonly string LastHeartbeatPath = Path.Combine(DiagnosticsDir, "last-heartbeat.txt");
     private static readonly string CommunicationStatePath = Path.Combine(DiagnosticsDir, "communication-state.json");
     private readonly BehaviorEventSpool _behaviorEventSpool = new();
@@ -126,8 +127,34 @@ public sealed class Worker(
                         if (_seal.PendingExists)
                         {
                             // agent_seal: its result was sent with the identity it removes now.
-                            SealOutcome sealOutcome = _seal.ApplyPending();
+                            SealOutcome sealOutcome;
+                            try
+                            {
+                                sealOutcome = _seal.ApplyPending();
+                            }
+                            catch (Exception sealEx) when (sealEx is not OperationCanceledException)
+                            {
+                                sealOutcome = new SealOutcome(false, "The seal failed: " + sealEx.Message, 0, [sealEx.GetType().Name]);
+                            }
+
                             logger.Log(sealOutcome.Ok ? LogLevel.Information : LogLevel.Error, "Seal for a golden image: {Detail}", sealOutcome.Detail);
+                            if (!sealOutcome.Ok)
+                            {
+                                // The result already said "sealed": the operator finds the real outcome here (no token is written, the detail has none).
+                                WriteDiagnosticsFile(LastSealErrorPath, $"utc={DateTimeOffset.UtcNow:O}{Environment.NewLine}detail={sealOutcome.Detail}{Environment.NewLine}not_removed={string.Join("; ", sealOutcome.Failed)}");
+                            }
+                            else
+                            {
+                                try
+                                {
+                                    File.Delete(LastSealErrorPath);
+                                }
+                                catch (Exception)
+                                {
+                                    // A stale file only.
+                                }
+                            }
+
                             break;
                         }
 

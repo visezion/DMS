@@ -93,6 +93,9 @@ class ImageCaptureService
 
     public function onCaptureJobResult(ImageDeployment $deployment, bool $ok, string $message): void
     {
+        if ($deployment->status !== ImageDeployment::ARMING) {
+            return; // a late or repeated result
+        }
         $ok ? $deployment->forceFill(['status' => ImageDeployment::ARMED, 'armed_at' => now()])->save()
             : $this->deployments->fail($deployment, 'Preparing the capture failed: '.$message);
     }
@@ -121,10 +124,18 @@ class ImageCaptureService
         if ($deployment->capture_file_id && ($file = ImagingFile::query()->find($deployment->capture_file_id)) && $file->status === ImagingFile::STATUS_UPLOADING) {
             return $file;
         }
-        $file = $this->uploads->startCapture(((string) ($deployment->result['capture_file'] ?? 'capture.wim')), $size, $sha256, $deployment->device_id);
-        $deployment->forceFill(['status' => ImageDeployment::UPLOADING, 'capture_file_id' => $file->id])->save();
+        // One upload per capture, also when two start requests race.
+        return \Illuminate\Support\Facades\DB::transaction(function () use ($deployment, $size, $sha256) {
+            $locked = ImageDeployment::query()->whereKey($deployment->id)->lockForUpdate()->first();
+            if ($locked->capture_file_id && ($existing = ImagingFile::query()->find($locked->capture_file_id)) && $existing->status === ImagingFile::STATUS_UPLOADING) {
+                return $existing;
+            }
+            $file = $this->uploads->startCapture(((string) ($locked->result['capture_file'] ?? 'capture.wim')), $size, $sha256, $locked->device_id);
+            $locked->forceFill(['status' => ImageDeployment::UPLOADING, 'capture_file_id' => $file->id])->save();
+            $deployment->refresh();
 
-        return $file;
+            return $file;
+        });
     }
 
     /** @param  resource  $body */

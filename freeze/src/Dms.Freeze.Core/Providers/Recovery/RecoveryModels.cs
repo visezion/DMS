@@ -214,6 +214,9 @@ public sealed record PendingOp
 
     public string Volume { get; init; } = "C:";
 
+    /// <summary>Volume serial number of the host volume (lower case hex, no <c>0x</c>) when the request was written; the WinPE runner refuses a volume with another serial. Null from older engines (not checked then).</summary>
+    public string? HostVolumeSerial { get; init; }
+
     public string? BaselineId { get; init; }
 
     public string? BaselineFile { get; init; }

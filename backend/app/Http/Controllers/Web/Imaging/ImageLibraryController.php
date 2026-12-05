@@ -26,6 +26,8 @@ class ImageLibraryController extends Controller
             'versionsByImage' => $versions,
             'pendingFiles' => $this->unattachedFiles(ImagingFile::KIND_IMAGE),
             'canManage' => (bool) $request->user()?->hasPermission('imaging.manage'),
+            'setup' => $setup = app(\App\Services\Imaging\ImagingSetupGuide::class)->steps(),
+            'setupSummary' => app(\App\Services\Imaging\ImagingSetupGuide::class)->summary($setup),
         ]);
     }
 

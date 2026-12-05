@@ -117,6 +117,9 @@ public sealed class ImagingJob
 
     [JsonPropertyName("result_posted")] public bool ResultPosted { get; set; }
 
+    /// <summary>Set (and saved) before the result is posted when the job ends in a restart; cleared once the restart is scheduled. A resume performs it.</summary>
+    [JsonPropertyName("restart_pending")] public bool RestartPending { get; set; }
+
     [JsonPropertyName("envelope")] public JsonElement Envelope { get; set; }
 }
 
@@ -136,6 +139,7 @@ public interface IImagingResultSink
 public sealed class ImagingRunner
 {
     public const int MaxResumes = 3;
+    private static readonly TimeSpan RestartWindow = TimeSpan.FromHours(6);
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
     private readonly ProtectionRuntime _rt;
@@ -145,6 +149,8 @@ public sealed class ImagingRunner
     private readonly string _stateFile;
     private readonly object _gate = new();
     private Task? _running;
+    private CancellationTokenSource? _workCts;
+    private string? _workKind;
 
     public ImagingRunner(ProtectionRuntime runtime, IImagingApi api, IImagingResultSink sink, IImagingDownloads? downloads = null, string? stateDirectory = null, string? stagingRoot = null, string? recoveryRoot = null)
     {
@@ -187,7 +193,30 @@ public sealed class ImagingRunner
         {
             if (_running is { IsCompleted: false })
             {
+                // image_cancel stops a running download instead of waiting for it (a 6 GB download can take hours); every other job waits.
+                if (kind == ImagingHandlers.Cancel && _workKind == ImagingHandlers.Stage && _workCts is { } downloading)
+                {
+                    try
+                    {
+                        downloading.Cancel();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        // The job just ended.
+                    }
+
+                    return ("success", 0, new { message = "The running image download was cancelled; its files are removed." });
+                }
+
                 return ("failed", 3, new { message = "Another imaging job is running on this PC.", error = "busy" });
+            }
+
+            ImagingJob? previous = Load();
+            if (previous is { FinalStatus: not null } && (!previous.ResultPosted || previous.RestartPending))
+            {
+                // That job is finished but its result (or its restart) is still owed: a new job must not overwrite job.json before.
+                _running = Task.Run(() => FinishAsync(previous, lifetime), CancellationToken.None);
+                return ("failed", 3, new { message = "The previous imaging job is still reporting its result; try again in a minute.", error = "busy" });
             }
 
             var job = new ImagingJob
@@ -199,10 +228,38 @@ public sealed class ImagingRunner
                 Envelope = JsonSerializer.SerializeToElement(envelope),
             };
             Save(job);
-            _running = Task.Run(() => RunAsync(job, lifetime), CancellationToken.None);
+            Launch(job, lifetime);
         }
 
         return (JobStatuses.Deferred, 0, null);
+    }
+
+    /// <summary>Starts the job in the background with a token <c>image_cancel</c> can cancel. Call inside the gate.</summary>
+    private void Launch(ImagingJob job, CancellationToken lifetime)
+    {
+        CancellationTokenSource work = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+        _workCts = work;
+        _workKind = job.Kind;
+        _running = Task.Run(async () =>
+        {
+            try
+            {
+                await RunAsync(job, lifetime, work.Token).ConfigureAwait(false);
+            }
+            finally
+            {
+                lock (_gate)
+                {
+                    if (ReferenceEquals(_workCts, work))
+                    {
+                        _workCts = null;
+                        _workKind = null;
+                    }
+                }
+
+                work.Dispose();
+            }
+        }, CancellationToken.None);
     }
 
     /// <summary>Continues an imaging job an agent restart interrupted, or posts the result it could not post.</summary>
@@ -223,7 +280,8 @@ public sealed class ImagingRunner
 
             if (job.FinalStatus is not null)
             {
-                _running = job.ResultPosted ? Task.CompletedTask : Task.Run(() => PostAsync(job, lifetime), CancellationToken.None);
+                // Finished: post the result if that was missed, and do the restart a stop (or a cancelled post) kept from happening.
+                _running = job.ResultPosted && !job.RestartPending ? Task.CompletedTask : Task.Run(() => FinishAsync(job, lifetime), CancellationToken.None);
                 return;
             }
 
@@ -232,12 +290,12 @@ public sealed class ImagingRunner
                 job.FinalStatus = "failed";
                 job.FinalMessage = $"The imaging job was interrupted {MaxResumes} times (agent or PC restarts) and was given up.";
                 Save(job);
-                _running = Task.Run(() => PostAsync(job, lifetime), CancellationToken.None);
+                _running = Task.Run(() => FinishAsync(job, lifetime), CancellationToken.None);
                 return;
             }
 
             Save(job);
-            _running = Task.Run(() => RunAsync(job, lifetime), CancellationToken.None);
+            Launch(job, lifetime);
         }
     }
 
@@ -258,7 +316,7 @@ public sealed class ImagingRunner
         };
     }
 
-    private async Task RunAsync(ImagingJob job, CancellationToken ct)
+    private async Task RunAsync(ImagingJob job, CancellationToken lifetime, CancellationToken ct)
     {
         string status = "failed";
         string message;
@@ -276,7 +334,13 @@ public sealed class ImagingRunner
             status = ok ? "success" : "failed";
             message = text;
         }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested && !lifetime.IsCancellationRequested)
+        {
+            // image_cancel stopped the download (the agent itself keeps running): report it and remove what was downloaded.
+            TryDelete(Path.Combine(StagingRoot, Str(job.Payload, "deployment_id") ?? "job-" + job.CommandId));
+            message = "The image download was cancelled.";
+        }
+        catch (OperationCanceledException) when (lifetime.IsCancellationRequested)
         {
             return; // the agent stops; the job continues at its next start
         }
@@ -287,15 +351,35 @@ public sealed class ImagingRunner
 
         job.FinalStatus = status;
         job.FinalMessage = message;
+        // The restart is saved with the result, before anything is posted: a stop between here and the restart, or a post that is cancelled,
+        // leaves the flag for the resume path (the PC is armed or domain-joined and must restart).
+        job.RestartPending = status == "success" && job.Kind is ImagingHandlers.Deploy or ImagingHandlers.DomainJoin;
         Save(job);
-        await PostAsync(job, ct).ConfigureAwait(false);
-        if (status == "success" && job.Kind == ImagingHandlers.Deploy)
+        await FinishAsync(job, lifetime).ConfigureAwait(false);
+    }
+
+    /// <summary>Posts the result if it is not posted yet, then performs the restart the job still owes. Safe to run again after a stop.</summary>
+    private async Task FinishAsync(ImagingJob job, CancellationToken ct)
+    {
+        try
         {
-            await RestartAsync(job, "DMS: this computer is being re-imaged; it restarts in 1 minute. Save your work: drive C: is replaced.", ct).ConfigureAwait(false);
+            if (!job.ResultPosted)
+            {
+                await PostAsync(job, ct).ConfigureAwait(false);
+            }
+
+            if (job.RestartPending)
+            {
+                await RestartAsync(job, ct).ConfigureAwait(false);
+            }
         }
-        else if (status == "success" && job.Kind == ImagingHandlers.DomainJoin)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
-            await RestartAsync(job, "DMS: this computer was joined to the domain and restarts in 1 minute.", ct).ConfigureAwait(false);
+            // The agent stops: ResumeIfPending continues with what is still owed (the flags are on disk).
+        }
+        catch (Exception ex)
+        {
+            _rt.Log.Warning("The imaging job could not be finished; it is tried again at the next start.", ex);
         }
     }
 
@@ -325,7 +409,9 @@ public sealed class ImagingRunner
         FileSpec sdi = FileSpec.From(p.GetProperty("winpe").GetProperty("sdi"));
         FileSpec? drivers = p.TryGetProperty("drivers", out JsonElement d) && d.ValueKind == JsonValueKind.Object ? FileSpec.From(d) : null;
 
-        long needed = image.SizeBytes + wim.SizeBytes + sdi.SizeBytes + (drivers?.SizeBytes ?? 0) + 2L * 1024 * 1024 * 1024;
+        // A resumed job already holds part of the files (finished or in a .part): only the rest needs space.
+        long needed = StillNeeded(image, Path.Combine(dir, "image.wim")) + StillNeeded(wim, Path.Combine(dir, "boot.wim")) + StillNeeded(sdi, Path.Combine(dir, "boot.sdi"))
+            + (drivers is null ? 0 : StillNeeded(drivers, Path.Combine(dir, "drivers.zip"))) + 2L * 1024 * 1024 * 1024;
         long free = new DriveInfo(Path.GetPathRoot(dir)!).AvailableFreeSpace;
         if (free < needed)
         {
@@ -367,6 +453,14 @@ public sealed class ImagingRunner
         }
 
         (bool okImage, string imagePlain) = await ConsoleAsync(args, TimeSpan.FromMinutes(30), ct).ConfigureAwait(false);
+        if (okImage)
+        {
+            // The engine moves the file into \DMSRecovery\images (and deletes it when the baseline was already there): nothing stays behind
+            // unless it copied it. Drivers stay: the deploy needs them.
+            TryDeleteFile(Path.Combine(dir, "image.wim"));
+            TryDeleteFile(Path.Combine(dir, "image.wim.part"));
+        }
+
         return okImage ? (true, "The image, the WinPE" + (drivers is null ? string.Empty : " and the drivers") + " are on the PC and verified.") : (false, "The engine did not import the image: " + imagePlain);
     }
 
@@ -375,13 +469,16 @@ public sealed class ImagingRunner
     private async Task<(bool, string)> DeployAsync(ImagingJob job, CancellationToken ct)
     {
         JsonElement p = job.Payload;
-        if (job.Phase is "personalized")
-        {
-            return (false, "The re-image was interrupted after its one-time personalization was fetched. Cancel it and deploy again.");
-        }
-
         string dir = StagingDirectory(job);
         string personal = Path.Combine(dir, "personalize");
+        if (job.Phase is "personalized" or "arming" or "armed")
+        {
+            // A resume. The server hands the personalization out once (a second fetch is a 409), so it is never fetched again; what is on
+            // disk of it (answer file with the domain join data, token) goes at once.
+            TryDelete(personal);
+            return await ResumeDeployAsync(job, ct).ConfigureAwait(false);
+        }
+
         try
         {
             Phase(job, "personalized");
@@ -422,6 +519,62 @@ public sealed class ImagingRunner
         {
             // The engine copied what it needs into \DMSRecovery\stage; this copy (answer file with the domain join data, token) goes.
             TryDelete(personal);
+        }
+    }
+
+    private async Task<(bool, string)> ResumeDeployAsync(ImagingJob job, CancellationToken ct)
+    {
+        if (job.Phase == "armed")
+        {
+            // The engine armed it before the stop: only the report and the restart are missing.
+            return (true, "Armed: the PC restarts into WinPE and is re-imaged.");
+        }
+
+        if (job.Phase == "personalized")
+        {
+            return (false, "The re-image was interrupted after its one-time personalization was fetched. Cancel it and deploy again.");
+        }
+
+        // "arming": the engine may have been in the middle of "recovery reimage" or may have finished it. Withdraw whatever it armed, because the PC
+        // must not re-image later on its own after this job reported a failure.
+        bool? armed = await EngineArmedAsync(ct).ConfigureAwait(false);
+        if (armed == false)
+        {
+            return (false, "The re-image was interrupted while it was armed; the engine holds nothing armed and the PC keeps its Windows. Deploy again.");
+        }
+
+        (bool cancelled, string plain) = await ConsoleAsync(["recovery", "cancel", "--json"], TimeSpan.FromMinutes(2), ct).ConfigureAwait(false);
+        string state = armed == true ? "The engine had armed it" : "The engine state could not be read";
+        return cancelled
+            ? (false, $"The re-image was interrupted while it was being armed. {state}; it was withdrawn and the PC keeps its Windows. Deploy again.")
+            : (false, $"The re-image was interrupted while it was being armed. {state} and the withdrawal failed ({plain}): the PC may still re-image at its next restart. Run image_cancel.");
+    }
+
+    /// <summary><c>recovery status --json</c>: true when a re-image is pending or the one-time boot is armed, false when not, null when the engine did not say.</summary>
+    private async Task<bool?> EngineArmedAsync(CancellationToken ct)
+    {
+        ProcessResult run = await _rt.Processes.RunAsync(new ProcessRequest(_rt.Paths.EngineConsoleExe, ["recovery", "status", "--json"], TimeSpan.FromMinutes(2)), ct).ConfigureAwait(false);
+        if (!run.Started || run.ExitCode != 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            using JsonDocument doc = JsonDocument.Parse(run.StandardOutput);
+            JsonElement root = doc.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                return null;
+            }
+
+            bool boot = root.TryGetProperty("boot_sequence_armed", out JsonElement b) && b.ValueKind == JsonValueKind.True;
+            bool pending = root.TryGetProperty("pending", out JsonElement p) && p.ValueKind == JsonValueKind.Object;
+            return boot || pending;
+        }
+        catch (JsonException)
+        {
+            return null;
         }
     }
 
@@ -482,51 +635,92 @@ public sealed class ImagingRunner
         }
 
         string dir = StagingDirectory(job);
-        FileSpec wim = FileSpec.From(p.GetProperty("winpe").GetProperty("wim"));
-        FileSpec sdi = FileSpec.From(p.GetProperty("winpe").GetProperty("sdi"));
-        Phase(job, "download");
-        await Fetch(wim, Path.Combine(dir, "boot.wim"), ct).ConfigureAwait(false);
-        await Fetch(sdi, Path.Combine(dir, "boot.sdi"), ct).ConfigureAwait(false);
-        (bool okPe, string pePlain) = await ConsoleAsync(["recovery", "import-winpe", "--wim", Path.Combine(dir, "boot.wim"), "--wim-sha256", wim.Sha256, "--sdi", Path.Combine(dir, "boot.sdi"), "--sdi-sha256", sdi.Sha256, "--json"], TimeSpan.FromMinutes(10), ct).ConfigureAwait(false);
-        if (!okPe)
+        string prep = Path.Combine(RecoveryRoot, "prep");
+        string tools = Path.Combine(RecoveryRoot, "tools");
+        string script = Path.Combine(tools, "capture-prep.ps1");
+        bool resumePrepared = job.Phase == "prepared" && File.Exists(script) && Directory.Exists(prep);
+        if (!resumePrepared && job.Phase is "personalized" or "prepared")
         {
-            return (false, "The engine did not import the WinPE: " + pePlain);
+            // A resume after the one-time personalization was fetched (the server answers a second fetch with 409) and the script is not there.
+            TryDelete(prep);
+            return (false, "The capture preparation was interrupted after its one-time personalization was fetched. Start the capture again.");
         }
 
-        Phase(job, "personalized");
-        string prep = Path.Combine(RecoveryRoot, "prep");
-        bool keepSealed = p.TryGetProperty("keep_sealed_agent", out JsonElement keep) && keep.ValueKind == JsonValueKind.True;
-        using (JsonDocument doc = await _api.GetImagingPersonalizeAsync(Str(p, "deployment_id")!, ct).ConfigureAwait(false))
+        // prep holds the answer file, the rebind token (bootstrap-config.json) and the seal token: it stays only while the script needs it.
+        bool prepared = false;
+        bool keepPrep = false;
+        try
         {
-            await WritePersonalizationAsync(doc.RootElement, prep, ct).ConfigureAwait(false);
-            if (keepSealed)
+            if (!resumePrepared)
             {
-                // The image enrolment token of the sealed agent: read by "seal --token-file" as SYSTEM, then deleted by the script.
-                if (Str(doc.RootElement, "seal_token") is not { Length: > 0 } sealToken)
+                FileSpec wim = FileSpec.From(p.GetProperty("winpe").GetProperty("wim"));
+                FileSpec sdi = FileSpec.From(p.GetProperty("winpe").GetProperty("sdi"));
+                Phase(job, "download");
+                await Fetch(wim, Path.Combine(dir, "boot.wim"), ct).ConfigureAwait(false);
+                await Fetch(sdi, Path.Combine(dir, "boot.sdi"), ct).ConfigureAwait(false);
+                (bool okPe, string pePlain) = await ConsoleAsync(["recovery", "import-winpe", "--wim", Path.Combine(dir, "boot.wim"), "--wim-sha256", wim.Sha256, "--sdi", Path.Combine(dir, "boot.sdi"), "--sdi-sha256", sdi.Sha256, "--json"], TimeSpan.FromMinutes(10), ct).ConfigureAwait(false);
+                if (!okPe)
                 {
-                    return (false, "The server sent no image enrolment token for the sealed agent.");
+                    return (false, "The engine did not import the WinPE: " + pePlain);
                 }
 
-                await File.WriteAllTextAsync(Path.Combine(prep, "seal-token.txt"), sealToken, new UTF8Encoding(false), ct).ConfigureAwait(false);
+                Phase(job, "personalized");
+                bool keepSealed = p.TryGetProperty("keep_sealed_agent", out JsonElement keep) && keep.ValueKind == JsonValueKind.True;
+                using (JsonDocument doc = await _api.GetImagingPersonalizeAsync(Str(p, "deployment_id")!, ct).ConfigureAwait(false))
+                {
+                    await WritePersonalizationAsync(doc.RootElement, prep, ct).ConfigureAwait(false);
+                    if (keepSealed)
+                    {
+                        // The image enrolment token of the sealed agent: read by "seal --token-file" as SYSTEM, then deleted by the script.
+                        if (Str(doc.RootElement, "seal_token") is not { Length: > 0 } sealToken)
+                        {
+                            return (false, "The server sent no image enrolment token for the sealed agent.");
+                        }
+
+                        await File.WriteAllTextAsync(Path.Combine(prep, "seal-token.txt"), sealToken, new UTF8Encoding(false), ct).ConfigureAwait(false);
+                    }
+                }
+
+                // The engine is removed with the agent before sysprep: its console runs from \DMSRecovery\tools to arm the capture afterwards.
+                CopyTree(_rt.Paths.EngineInstallDirectory, Path.Combine(tools, "engine"));
+                await File.WriteAllTextAsync(script, CapturePrepScript(Str(p, "deployment_id")!, Str(p, "capture_id")!, Str(p, "capture_name") ?? "DMS capture", RecoveryRoot, keepSealed), new UTF8Encoding(false), ct).ConfigureAwait(false);
+                Phase(job, "prepared");
+            }
+
+            // The task starts in two minutes: schtasks needs the date too, or a task registered shortly before midnight is already in the past.
+            DateTime at = DateTime.Now.AddMinutes(2);
+            string time = at.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
+            string taskCommand = $"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{script}\"";
+            string schtasks = Path.Combine(Environment.SystemDirectory, "schtasks.exe");
+            ProcessResult create = await _rt.Processes.RunAsync(new ProcessRequest(schtasks,
+                ["/Create", "/TN", @"DMS\CapturePrep", "/SC", "ONCE", "/SD", at.ToString("d", System.Globalization.CultureInfo.CurrentCulture), "/ST", time, "/RU", "SYSTEM", "/RL", "HIGHEST", "/F", "/TR", taskCommand], TimeSpan.FromMinutes(1)), ct).ConfigureAwait(false);
+            if (!create.Succeeded)
+            {
+                // /SD is read in the date format of the system; when that is refused, the time alone still works (except around midnight).
+                create = await _rt.Processes.RunAsync(new ProcessRequest(schtasks,
+                    ["/Create", "/TN", @"DMS\CapturePrep", "/SC", "ONCE", "/ST", time, "/RU", "SYSTEM", "/RL", "HIGHEST", "/F", "/TR", taskCommand], TimeSpan.FromMinutes(1)), ct).ConfigureAwait(false);
+            }
+
+            if (!create.Succeeded)
+            {
+                return (false, "The capture task could not be registered: " + create.StandardError);
+            }
+
+            prepared = true;
+            return (true, "Prepared: in about two minutes the PC removes the DMS agent and engine, runs sysprep and restarts into WinPE to be captured.");
+        }
+        catch (OperationCanceledException) when (job.Phase == "prepared")
+        {
+            keepPrep = true; // the agent stops after the script was written: the resume registers the task (the personalization cannot be fetched again)
+            throw;
+        }
+        finally
+        {
+            if (!prepared && !keepPrep)
+            {
+                TryDelete(prep);
             }
         }
-
-        // The engine is removed with the agent before sysprep: its console runs from \DMSRecovery\tools to arm the capture afterwards.
-        string tools = Path.Combine(RecoveryRoot, "tools");
-        CopyTree(_rt.Paths.EngineInstallDirectory, Path.Combine(tools, "engine"));
-        string script = Path.Combine(tools, "capture-prep.ps1");
-        await File.WriteAllTextAsync(script, CapturePrepScript(Str(p, "deployment_id")!, Str(p, "capture_id")!, Str(p, "capture_name") ?? "DMS capture", RecoveryRoot, keepSealed), new UTF8Encoding(false), ct).ConfigureAwait(false);
-
-        Phase(job, "prepared");
-        string start = DateTime.Now.AddMinutes(2).ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture);
-        ProcessResult create = await _rt.Processes.RunAsync(new ProcessRequest(Path.Combine(Environment.SystemDirectory, "schtasks.exe"),
-            ["/Create", "/TN", @"DMS\CapturePrep", "/SC", "ONCE", "/ST", start, "/RU", "SYSTEM", "/RL", "HIGHEST", "/F", "/TR", $"powershell.exe -NoProfile -ExecutionPolicy Bypass -File \"{script}\""], TimeSpan.FromMinutes(1)), ct).ConfigureAwait(false);
-        if (!create.Succeeded)
-        {
-            return (false, "The capture task could not be registered: " + create.StandardError);
-        }
-
-        return (true, "Prepared: in about two minutes the PC removes the DMS agent and engine, runs sysprep and restarts into WinPE to be captured.");
     }
 
     /// <summary>The detached script (SYSTEM task) that turns the reference PC into a capturable, generalized Windows.</summary>
@@ -542,61 +736,86 @@ public sealed class ImagingRunner
             $keepSealed = {{keep}}
             $agentExe = Join-Path $env:ProgramFiles 'DMS Agent\Dms.Agent.Service.exe'
             $sealTokenFile = Join-Path $root 'prep\seal-token.txt'
+            $generalized = $false
             New-Item -ItemType Directory -Force -Path (Join-Path $root 'logs') | Out-Null
             function Log([string] $t) { Add-Content -LiteralPath $log -Value ("{0} {1}" -f (Get-Date).ToString('s'), $t) }
-            function Fail([string] $why) {
-                Log "FAILED: $why"
-                $r = [ordered]@{ op = 'capture'; ok = $false; message = $why; deployment_id = {{q(deploymentId)}}; finished_at = (Get-Date).ToUniversalTime().ToString('o'); steps = @() }
+            function Write-Result([bool] $ok, [string] $why) {
+                $r = [ordered]@{ op = 'capture'; ok = $ok; message = $why; deployment_id = {{q(deploymentId)}}; finished_at = (Get-Date).ToUniversalTime().ToString('o'); steps = @() }
                 ($r | ConvertTo-Json) | Set-Content -LiteralPath (Join-Path $root 'result.json') -Encoding UTF8
-                # Put the DMS agent back (same device record) so DMS sees the failure. A sealed agent is unsealed first, or it would stay silent.
+            }
+            # What the personalization brought (answer file with the domain join data, rebind token, image enrolment token) goes as soon as it is not needed.
+            function Remove-PrepSecrets {
+                foreach ($f in 'prep\seal-token.txt', 'prep\unattend.xml', 'prep\bootstrap\bootstrap-config.json') {
+                    $path = Join-Path $root $f
+                    if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue }
+                }
+            }
+            function Fail([string] $why) {
+                if ($generalized) { $why = "$why The PC is already generalized by sysprep: it runs Windows setup (OOBE) at its next start and cannot be used as it was." }
+                Log "FAILED: $why"
+                Write-Result $false $why
+                # Put the DMS agent back. The bootstrap installs it from the staged package with the rebind token of this deployment's personalization,
+                # which the server bound to THIS device record (and its hardware UUID): the PC comes back as the same device, although %ProgramData%\DMS
+                # (its identity) was deleted before sysprep. A sealed agent is unsealed first, or it would stay silent (the bootstrap replaces its image token).
                 if ($keepSealed) {
                     if (Test-Path -LiteralPath $sealTokenFile) { Remove-Item -LiteralPath $sealTokenFile -Force -ErrorAction SilentlyContinue }
                     if (Test-Path -LiteralPath $agentExe) { & $agentExe unseal | Out-Null }
                 }
                 & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'prep\bootstrap\imaging-bootstrap.ps1') -Source CaptureFailed
+                Remove-PrepSecrets
                 exit 1
             }
-            if ($keepSealed) {
-                # The agent stays in the image, sealed: no identity, the image enrolment token; every PC made from the image enrols on its own.
-                Log 'removing the DMS engine; sealing the DMS agent for the image'
-                Stop-Service -Name 'DmsFreeze' -Force -ErrorAction SilentlyContinue
-                & sc.exe delete 'DmsFreeze' | Out-Null
-                Stop-Service -Name 'DMSAgent' -Force -ErrorAction SilentlyContinue
-                Start-Sleep -Seconds 5
-                foreach ($p in (Join-Path $env:ProgramFiles 'DMS Freeze'), (Join-Path $env:ProgramData 'DMS\Freeze')) {
-                    if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }
+            # A script that is killed leaves this result behind (the next successful step replaces or removes it).
+            Write-Result $false 'capture preparation was interrupted'
+            try {
+                if ($keepSealed) {
+                    # The agent stays in the image, sealed: no identity, the image enrolment token; every PC made from the image enrols on its own.
+                    Log 'removing the DMS engine; sealing the DMS agent for the image'
+                    Stop-Service -Name 'DmsFreeze' -Force -ErrorAction SilentlyContinue
+                    & sc.exe delete 'DmsFreeze' | Out-Null
+                    Stop-Service -Name 'DMSAgent' -Force -ErrorAction SilentlyContinue
+                    Start-Sleep -Seconds 5
+                    foreach ($p in (Join-Path $env:ProgramFiles 'DMS Freeze'), (Join-Path $env:ProgramData 'DMS\Freeze')) {
+                        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }
+                    }
+                    $sealOut = & $agentExe seal --token-file $sealTokenFile 2>&1 | Out-String
+                    $sealExit = $LASTEXITCODE
+                    Remove-Item -LiteralPath $sealTokenFile -Force -ErrorAction SilentlyContinue
+                    Log $sealOut
+                    if ($sealExit -ne 0) { Fail "sealing the DMS agent failed: $sealOut" }
+                } else {
+                    Log 'stopping the DMS agent and engine'
+                    foreach ($svc in 'DMSAgent', 'DmsFreeze') {
+                        Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
+                        & sc.exe delete $svc | Out-Null
+                    }
+                    Start-Sleep -Seconds 5
+                    foreach ($p in (Join-Path $env:ProgramFiles 'DMS Agent'), (Join-Path $env:ProgramFiles 'DMS Freeze'), (Join-Path $env:ProgramData 'DMS')) {
+                        if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }
+                    }
                 }
-                $sealOut = & $agentExe seal --token-file $sealTokenFile 2>&1 | Out-String
-                $sealExit = $LASTEXITCODE
-                Remove-Item -LiteralPath $sealTokenFile -Force -ErrorAction SilentlyContinue
-                Log $sealOut
-                if ($sealExit -ne 0) { Fail "sealing the DMS agent failed: $sealOut" }
-            } else {
-                Log 'stopping the DMS agent and engine'
-                foreach ($svc in 'DMSAgent', 'DmsFreeze') {
-                    Stop-Service -Name $svc -Force -ErrorAction SilentlyContinue
-                    & sc.exe delete $svc | Out-Null
+                [Environment]::SetEnvironmentVariable('DMS_ENROLLMENT_TOKEN', $null, 'Machine')
+                Log 'running sysprep /generalize /oobe /quit'
+                $sysprep = Join-Path $env:SystemRoot 'System32\Sysprep\sysprep.exe'
+                $p = Start-Process -FilePath $sysprep -ArgumentList '/generalize', '/oobe', '/quit', '/quiet' -Wait -PassThru
+                if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\Sysprep\Sysprep_succeeded.tag'))) {
+                    Fail "sysprep failed (exit $($p.ExitCode)); see C:\Windows\System32\Sysprep\Panther\setuperr.log (often a Store app installed for one user only)."
                 }
-                Start-Sleep -Seconds 5
-                foreach ($p in (Join-Path $env:ProgramFiles 'DMS Agent'), (Join-Path $env:ProgramFiles 'DMS Freeze'), (Join-Path $env:ProgramData 'DMS')) {
-                    if (Test-Path -LiteralPath $p) { Remove-Item -LiteralPath $p -Recurse -Force -ErrorAction SilentlyContinue }
-                }
+                $generalized = $true
+                Log 'arming the capture'
+                $out = & (Join-Path $root 'tools\engine\dmsfreeze.exe') recovery arm-capture --id {{q(captureId)}} --name {{q(captureName)}} --unattend (Join-Path $root 'prep\unattend.xml') --bootstrap (Join-Path $root 'prep\bootstrap') --json 2>&1 | Out-String
+                Log $out
+                if ($LASTEXITCODE -ne 0) { Fail "arming the capture failed: $out" }
+                # The engine copied the answer file and the bootstrap into \DMSRecovery\stage: the preparation copy (with the rebind token) goes now.
+                Remove-Item -LiteralPath (Join-Path $root 'prep') -Recurse -Force -ErrorAction SilentlyContinue
+                Remove-Item -LiteralPath (Join-Path $root 'result.json') -Force -ErrorAction SilentlyContinue
+                Log 'restarting into WinPE'
+                & schtasks.exe /Delete /TN 'DMS\CapturePrep' /F | Out-Null
+                & shutdown.exe /r /t 5 /c 'DMS: capturing this computer' /d p:4:1
             }
-            [Environment]::SetEnvironmentVariable('DMS_ENROLLMENT_TOKEN', $null, 'Machine')
-            Log 'running sysprep /generalize /oobe /quit'
-            $sysprep = Join-Path $env:SystemRoot 'System32\Sysprep\sysprep.exe'
-            $p = Start-Process -FilePath $sysprep -ArgumentList '/generalize', '/oobe', '/quit', '/quiet' -Wait -PassThru
-            if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath (Join-Path $env:SystemRoot 'System32\Sysprep\Sysprep_succeeded.tag'))) {
-                Fail "sysprep failed (exit $($p.ExitCode)); see C:\Windows\System32\Sysprep\Panther\setuperr.log (often a Store app installed for one user only)."
+            catch {
+                Fail "capture preparation failed: $($_.Exception.Message)"
             }
-            Log 'arming the capture'
-            $out = & (Join-Path $root 'tools\engine\dmsfreeze.exe') recovery arm-capture --id {{q(captureId)}} --name {{q(captureName)}} --unattend (Join-Path $root 'prep\unattend.xml') --bootstrap (Join-Path $root 'prep\bootstrap') --json 2>&1 | Out-String
-            Log $out
-            if ($LASTEXITCODE -ne 0) { Fail "arming the capture failed: $out" }
-            Remove-Item -LiteralPath (Join-Path $root 'prep\unattend.xml') -Force -ErrorAction SilentlyContinue
-            Log 'restarting into WinPE'
-            & schtasks.exe /Delete /TN 'DMS\CapturePrep' /F | Out-Null
-            & shutdown.exe /r /t 5 /c 'DMS: capturing this computer' /d p:4:1
             """;
     }
 
@@ -623,38 +842,55 @@ public sealed class ImagingRunner
         }
         finally
         {
-            try
-            {
-                File.Delete(file);
-            }
-            catch (IOException)
-            {
-            }
+            // The ODJ blob (the PC's domain join secret) is removed whatever happened; IO and access errors are ignored.
+            TryDeleteFile(file);
         }
     }
 
     // ---- helpers ----------------------------------------------------------------------------------------------------------
 
-    private async Task RestartAsync(ImagingJob job, string message, CancellationToken ct)
+    /// <summary>Restarts the PC after a deploy or a domain join and clears <see cref="ImagingJob.RestartPending"/> once the restart is scheduled.</summary>
+    private async Task RestartAsync(ImagingJob job, CancellationToken ct)
     {
+        if (_rt.Clock() - job.StartedAt > RestartWindow)
+        {
+            // A flag from long ago (the PC was restarted since, or the job is a leftover) must not restart a PC somebody works on.
+            job.RestartPending = false;
+            Save(job);
+            _rt.Log.Warning("An old imaging job still asked for a restart; it was dropped.");
+            return;
+        }
+
+        string message = job.Kind == ImagingHandlers.Deploy
+            ? "DMS: this computer is being re-imaged; it restarts in 1 minute. Save your work: drive C: is replaced."
+            : "DMS: this computer was joined to the domain and restarts in 1 minute.";
         int delay = Int(job.Payload, "restart_delay_seconds") is { } d && d is >= 10 and <= 3600 ? d : 60;
+        bool scheduled = false;
         try
         {
             Dms.Freeze.Core.Engine.ScheduleRestartResult result = await _rt.Engine.ScheduleRestartAsync(new Dms.Freeze.Core.Engine.ScheduleRestartRequest
             {
                 When = RestartWhen.Now, DelaySeconds = delay, Message = message, CommandId = job.CommandId + ":restart",
             }, ct).ConfigureAwait(false);
-            if (result.Restart.Scheduled)
-            {
-                return;
-            }
+            scheduled = result.Restart.Scheduled;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _rt.Log.Warning("The engine did not schedule the restart; using shutdown.exe.", ex);
         }
 
-        await _rt.Processes.RunAsync(new ProcessRequest(_rt.Paths.ShutdownExe, ["/r", "/t", delay.ToString(System.Globalization.CultureInfo.InvariantCulture), "/c", message, "/d", "p:4:1"], TimeSpan.FromSeconds(30)), ct).ConfigureAwait(false);
+        if (!scheduled)
+        {
+            // 1190: a shutdown is already pending (an earlier attempt of this job scheduled it).
+            ProcessResult run = await _rt.Processes.RunAsync(new ProcessRequest(_rt.Paths.ShutdownExe, ["/r", "/t", delay.ToString(System.Globalization.CultureInfo.InvariantCulture), "/c", message, "/d", "p:4:1"], TimeSpan.FromSeconds(30)), ct).ConfigureAwait(false);
+            scheduled = run.Succeeded || run.ExitCode == 1190;
+        }
+
+        if (scheduled)
+        {
+            job.RestartPending = false;
+            Save(job);
+        }
     }
 
     private async Task<(bool Ok, string Message)> ConsoleAsync(IReadOnlyList<string> args, TimeSpan timeout, CancellationToken ct)
@@ -731,6 +967,30 @@ public sealed class ImagingRunner
             string target = Path.Combine(to, Path.GetRelativePath(from, file));
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(file, target, overwrite: true);
+        }
+    }
+
+    private static long StillNeeded(FileSpec spec, string path)
+    {
+        try
+        {
+            long present = File.Exists(path) ? new FileInfo(path).Length : File.Exists(path + ".part") ? new FileInfo(path + ".part").Length : 0;
+            return Math.Max(0, spec.SizeBytes - Math.Min(present, spec.SizeBytes));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return spec.SizeBytes;
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
         }
     }
 
@@ -838,7 +1098,13 @@ public sealed class ImagingReporter(IImagingApi api, string recoveryRoot, IProte
                 string wim = Path.Combine(recoveryRoot, "images", Path.GetFileName(captureFile));
                 if (File.Exists(wim))
                 {
-                    await UploadAsync(dep, wim, sha, ct).ConfigureAwait(false);
+                    if (!await UploadAsync(dep, wim, sha, ct).ConfigureAwait(false))
+                    {
+                        // The server did not confirm the whole image: the only copy stays on the PC and the next check-in continues.
+                        log.Warning("The captured image was not confirmed as completely received; it is kept and uploaded again at the next check-in.");
+                        return false;
+                    }
+
                     File.Delete(wim);
                 }
             }
@@ -846,8 +1112,9 @@ public sealed class ImagingReporter(IImagingApi api, string recoveryRoot, IProte
             File.Move(ResultFile, Path.Combine(recoveryRoot, "result.reported.json"), overwrite: true);
             return true;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex)
         {
+            // Also a cancellation (the agent stops, or a request timed out): this runs in the background, nobody awaits it, and the next check-in tries again.
             log.Warning("The imaging result was not reported yet; it is tried again at the next check-in.", ex);
             return false;
         }
@@ -857,15 +1124,24 @@ public sealed class ImagingReporter(IImagingApi api, string recoveryRoot, IProte
         }
     }
 
-    private async Task UploadAsync(string deploymentId, string wim, string sha, CancellationToken ct)
+    /// <summary>The unit of the waits between retries (tests make it zero).</summary>
+    internal TimeSpan RetryDelayUnit { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Passes without the server's offset moving forward before the upload is given up (until the next check-in).</summary>
+    internal int MaxStalledPasses { get; init; } = 12;
+
+    /// <summary>Uploads the image; true only when the server's last answer says it holds exactly the whole file.</summary>
+    private async Task<bool> UploadAsync(string deploymentId, string wim, string sha, CancellationToken ct)
     {
         long size = new FileInfo(wim).Length;
         (long offset, int chunkBytes) = await api.StartImagingCaptureUploadAsync(deploymentId, size, sha, ct).ConfigureAwait(false);
-        byte[] buffer = new byte[Math.Max(1, chunkBytes)]; // the server decides the chunk size
+        byte[] buffer = new byte[Math.Clamp(chunkBytes, 1, 256 * 1024 * 1024)]; // the server decides the chunk size
         await using var file = new FileStream(wim, FileMode.Open, FileAccess.Read, FileShare.Read);
         int errors = 0;
-        while (offset < size)
+        int stalled = 0;
+        while (offset >= 0 && offset < size)
         {
+            long before = offset;
             file.Seek(offset, SeekOrigin.Begin);
             int length = 0;
             while (length < buffer.Length && offset + length < size)
@@ -879,16 +1155,37 @@ public sealed class ImagingReporter(IImagingApi api, string recoveryRoot, IProte
                 length += n;
             }
 
+            if (length == 0)
+            {
+                throw new IOException("The captured image is shorter than its recorded size.");
+            }
+
             try
             {
                 offset = await api.PutImagingCaptureChunkAsync(deploymentId, offset, buffer, length, size, ct).ConfigureAwait(false);
                 errors = 0;
             }
-            catch (HttpRequestException) when (++errors <= 10)
+            catch (Exception ex) when ((ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested)) && ++errors <= 10)
             {
-                await Task.Delay(TimeSpan.FromSeconds(Math.Min(60, Math.Pow(2, errors))), ct).ConfigureAwait(false);
+                // A timeout is a TaskCanceledException too; it is retried unless the agent itself is stopping.
+                await Task.Delay(RetryDelayUnit * Math.Min(60, Math.Pow(2, errors)), ct).ConfigureAwait(false);
+            }
+
+            if (offset > before)
+            {
+                stalled = 0;
+            }
+            else if (++stalled > MaxStalledPasses)
+            {
+                throw new InvalidOperationException($"The server did not accept any data at offset {before} after {MaxStalledPasses} attempts.");
+            }
+            else if (errors == 0)
+            {
+                await Task.Delay(RetryDelayUnit * Math.Min(10, stalled), ct).ConfigureAwait(false);
             }
         }
+
+        return offset == size;
     }
 }
 
@@ -927,6 +1224,13 @@ public sealed class AgentSealHandler(IImagingApi api, Func<Runtime.AgentSeal> se
         catch (HttpRequestException ex)
         {
             return ("failed", 1, new { message = ex.Message });
+        }
+
+        // The same rule AgentSeal.Seal applies: a token it would refuse must not be reported as a successful seal.
+        token = (token ?? string.Empty).Trim();
+        if (token.Length < 16 || token.Any(char.IsWhiteSpace))
+        {
+            return ("failed", 1, new { message = "The server sent no usable image enrolment token; nothing was sealed." });
         }
 
         target.RequestPending(token);

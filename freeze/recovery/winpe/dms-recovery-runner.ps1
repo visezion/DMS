@@ -17,8 +17,10 @@
     Nothing is deleted before (1) the request is read and has a nonce, (2) the image sits directly in \DMSRecovery\images and its SHA-256 equals
     the request's, (3) DISM can read the image index, (4) the volume is readable (BitLocker), (5) the personalization files exist.
     A failure before the purge leaves the volume untouched and restarts into Windows. A failure after it is retried once; if the apply still
-    fails, the recovery entry becomes the default boot entry so the PC comes back here (at most 3 attempts, then it stays at the prompt), and the
-    image is still in \DMSRecovery\images. Manual re-apply: dism /Apply-Image /ImageFile:<drive>:\DMSRecovery\images\<file> /Index:<n> /ApplyDir:<drive>:\
+    fails, or anything else goes wrong after the purge, the recovery entry becomes the default boot entry so the PC comes back here (at most 3
+    attempts, then it stays at the prompt, exit code 42), and the image is still in \DMSRecovery\images. Any other crash restarts after a countdown.
+    The request must be unambiguous: one volume with a pending-op.json, and (when the request records one) the volume serial number must match.
+    Manual re-apply: dism /Apply-Image /ImageFile:<drive>:\DMSRecovery\images\<file> /Index:<n> /ApplyDir:<drive>:\
     Logs: \DMSRecovery\logs.
 #>
 param(
@@ -30,7 +32,12 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$script:RunnerVersion = '2'
+$script:RunnerVersion = '3'
+# Exit code of a deliberate "stay at the command prompt" (the loader restarts after a countdown for any other failure).
+$script:StayCode = 42
+$script:PurgeStarted = $false
+$script:State = $null
+$script:Kit = $null
 $script:Steps = New-Object System.Collections.Generic.List[object]
 $script:Started = (Get-Date).ToUniversalTime().ToString('o')
 $script:Pending = $null
@@ -42,12 +49,28 @@ $script:Extra = [ordered]@{}
 
 # Every external program goes through here (tests replace it).
 function Invoke-Tool([string] $FilePath, [string[]] $Arguments) {
-    $output = & $FilePath @Arguments 2>&1 | Out-String
+    # Windows PowerShell 5.1 turns a native program's stderr into a terminating NativeCommandError under 'Stop' (reg load, mountvol, ...):
+    # run it under 'Continue' and flatten the error records to their text.
+    $ErrorActionPreference = 'Continue'
+    $output = & $FilePath @Arguments 2>&1 | ForEach-Object { if ($_ -is [System.Management.Automation.ErrorRecord]) { $_.Exception.Message } else { $_ } } | Out-String
     $code = $LASTEXITCODE
     if ($script:LogDir) {
-        try { Add-Content -LiteralPath (Join-Path $script:LogDir 'tools.log') -Value ("> {0} {1}`r`n{2}exit {3}`r`n" -f $FilePath, ($Arguments -join ' '), $output, $code) } catch { }
+        try { Add-Content -LiteralPath (Join-Path $script:LogDir 'tools.log') -Value ("> {0} {1}`r`n{2}exit {3}`r`n" -f $FilePath, (Hide-Secrets $Arguments), (Hide-Secrets $output), $code) } catch { }
     }
     return [pscustomobject]@{ ExitCode = $code; Output = $output }
+}
+
+# Recovery passwords (48 digits in 8 groups) never reach tools.log: the value after -RecoveryPassword and anything shaped like a key.
+function Hide-Secrets($value) {
+    if ($value -is [string]) { return ($value -replace '\d{6}(-\d{6}){7}', '<recovery key hidden>') }
+    $out = @()
+    $hide = $false
+    foreach ($a in @($value)) {
+        if ($hide) { $out += '<hidden>'; $hide = $false; continue }
+        if ([string] $a -match '^-(RecoveryPassword|rp)$') { $hide = $true }
+        $out += (Hide-Secrets ([string] $a))
+    }
+    return ($out -join ' ')
 }
 
 function Add-Step([string] $name, [bool] $ok, [string] $detail) {
@@ -84,13 +107,49 @@ function Restart-Pc([int] $seconds = 5) {
 
 function Stop-Run([string] $message, [bool] $reboot) {
     Add-Step 'stop' $false $message
-    Write-Result $false $message $null
+    # Writing the result must never keep the PC from restarting.
+    try { Write-Result $false $message $null } catch { Write-Host "result.json could not be written: $($_.Exception.Message)" }
     if ($reboot) { Restart-Pc 10 }
     Write-Host 'Staying at the command prompt. Restart with: wpeutil reboot'
-    exit 1
+    exit $script:StayCode
 }
 
 function Get-RootPath([string] $relative) { return (Join-Path $HostRoot ('DMSRecovery\' + $relative.TrimStart('\'))) }
+
+# The volume serial number (lower case hex, no 0x) from fsutil, or $null. The 0x value is parsed so the text language does not matter.
+function Get-VolumeSerial([string] $drive) {
+    $r = Invoke-Tool 'fsutil.exe' @('fsinfo', 'volumeinfo', $drive.Substring(0, 2))
+    if ($r.ExitCode -eq 0 -and $r.Output -match '0x([0-9a-fA-F]{4,16})') { return $Matches[1].ToLowerInvariant() }
+    return $null
+}
+
+# $null when the request may run on this volume, otherwise why not. A request without a recorded serial (older engine) is not checked.
+function Test-HostIdentity([string] $drive, $pending) {
+    $expected = ([string] $pending.host_volume_serial).Trim().ToLowerInvariant()
+    if (-not $expected) { return $null }
+    $actual = Get-VolumeSerial $drive
+    if (-not $actual) { return "the serial number of volume $($drive.Substring(0, 2)) cannot be read, so it cannot be matched with the request ($expected)" }
+    if ($actual -ne $expected) { return "volume $($drive.Substring(0, 2)) has serial number $actual but the request was written on volume $expected" }
+    return $null
+}
+
+# Fixed volumes that carry a request (more than one means the right one cannot be told).
+function Find-RequestVolumes {
+    $found = @()
+    foreach ($drive in [System.IO.DriveInfo]::GetDrives()) {
+        if ($drive.DriveType -eq 'Fixed' -and $drive.IsReady -and (Test-Path -LiteralPath (Join-Path $drive.Name 'DMSRecovery\pending-op.json'))) { $found += $drive.Name }
+    }
+    return $found
+}
+
+# 'UEFI', 'Legacy' or $null (unknown). WinPE sets %firmware_type%; the registry value is the fallback (1 = BIOS, 2 = UEFI).
+function Get-FirmwareType {
+    if ($env:firmware_type) { return $env:firmware_type }
+    $v = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control' -Name PEFirmwareType -ErrorAction SilentlyContinue).PEFirmwareType
+    if ($v -eq 2) { return 'UEFI' }
+    if ($v -eq 1) { return 'Legacy' }
+    return $null
+}
 
 # ---- boot configuration -------------------------------------------------------------------------------------------------------------------
 
@@ -121,6 +180,21 @@ function Get-KeepNames {
     return $names
 }
 
+# Removes a file or folder tree. Reparse points (junctions, symbolic links) at any depth are deleted as links and never entered:
+# Remove-Item -Recurse can follow a nested junction in Windows PowerShell 5.1 and delete what it points to.
+function Remove-TreeNoFollow([string] $path) {
+    $item = Get-Item -LiteralPath $path -Force
+    if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
+        if ($item.PSIsContainer) { [System.IO.Directory]::Delete($path, $false) } else { [System.IO.File]::Delete($path) }
+    } elseif ($item.PSIsContainer) {
+        foreach ($child in [System.IO.Directory]::GetFileSystemEntries($path)) { Remove-TreeNoFollow $child }
+        [System.IO.Directory]::Delete($path, $false)
+    } else {
+        [System.IO.File]::SetAttributes($path, [System.IO.FileAttributes]::Normal)
+        [System.IO.File]::Delete($path)
+    }
+}
+
 # Deletes everything at the volume root except the keep names. Junctions and symbolic links are removed as links, never followed
 # (a junction such as "Documents and Settings" points back into the volume).
 function Clear-Volume {
@@ -136,11 +210,7 @@ function Clear-Volume {
     foreach ($item in @(Get-ChildItem -LiteralPath $HostRoot -Force -ErrorAction SilentlyContinue)) {
         if ($keep -contains $item.Name) { continue }
         try {
-            if ($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) {
-                if ($item.PSIsContainer) { [System.IO.Directory]::Delete($item.FullName, $false) } else { [System.IO.File]::Delete($item.FullName) }
-            } else {
-                Remove-Item -LiteralPath $item.FullName -Recurse -Force -ErrorAction Stop
-            }
+            Remove-TreeNoFollow $item.FullName
         } catch {
             return "could not remove $($item.FullName): $($_.Exception.Message)"
         }
@@ -217,9 +287,11 @@ function Set-ImageMarker([string] $windowsRoot) {
     Add-Step 'image_marker' $true 'HKLM\SOFTWARE\DMS\Image'
 }
 
-function Find-FreeLetter {
+# A drive letter nobody uses ("S:"); -Exclude keeps a letter that was just picked for something else.
+function Find-FreeLetter([string[]] $Exclude = @()) {
     $used = @([System.IO.DriveInfo]::GetDrives() | ForEach-Object { $_.Name.Substring(0, 1).ToUpperInvariant() })
-    foreach ($l in 'S', 'T', 'U', 'V', 'W', 'R', 'Q', 'P') { if ($used -notcontains $l) { return "$($l):" } }
+    $used += @($Exclude | ForEach-Object { $_.Substring(0, 1).ToUpperInvariant() })
+    foreach ($l in 'S', 'T', 'U', 'V', 'W', 'R', 'Q', 'P', 'O', 'N', 'M') { if ($used -notcontains $l) { return "$($l):" } }
     return $null
 }
 
@@ -320,7 +392,10 @@ function Test-VolumeReadable {
     $status = (Invoke-Tool 'manage-bde.exe' @('-status', $drive)).Output
     if ($status -match 'Lock Status:\s+Locked') {
         if ($script:Pending.bitlocker.unlock -eq 'recovery_key') {
-            $key = Read-Host 'BitLocker recovery password (48 digits, with dashes)'
+            # A secure string, so the typed key is not recorded in the transcript.
+            $secure = Read-Host 'BitLocker recovery password (48 digits, with dashes)' -AsSecureString
+            $bstr = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+            try { $key = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) } finally { [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
             if ((Invoke-Tool 'manage-bde.exe' @('-unlock', $drive, '-RecoveryPassword', $key)).ExitCode -ne 0) { Stop-Run 'BitLocker unlock failed. Nothing was touched.' $true }
             Add-Step 'bitlocker_unlock' $true 'unlocked with the recovery password'
         } else {
@@ -335,10 +410,17 @@ function Invoke-Reimage {
     $req = Test-ImageRequest
     Test-VolumeReadable
     if ($script:Pending.personalize) {
-        foreach ($rel in @([string] $script:Pending.personalize.unattend, ([string] $script:Pending.personalize.bootstrap) + '\imaging-bootstrap.ps1')) {
+        # (The comma binds tighter than +: without the parentheses the array would get a third element, '\imaging-bootstrap.ps1'.)
+        foreach ($rel in @(([string] $script:Pending.personalize.unattend), (([string] $script:Pending.personalize.bootstrap) + '\imaging-bootstrap.ps1'))) {
             if (-not (Test-Path -LiteralPath (Get-RootPath $rel))) { Stop-Run "personalization file missing: $rel. Nothing was touched." $true }
         }
         Add-Step 'personalize_files' $true 'answer file and bootstrap present'
+        # Update-BootFiles needs the EFI system partition (bcdboot /f UEFI): refuse before anything is deleted on a PC that boots another way.
+        if ($script:Pending.personalize.bcdboot) {
+            $fw = Get-FirmwareType
+            if ($fw -ne 'UEFI') { Stop-Run "the firmware type is '$fw', not UEFI: the boot files cannot be rebuilt here. Nothing was touched." $true }
+            Add-Step 'firmware' $true 'UEFI'
+        }
     }
 
     $state = Read-State
@@ -351,43 +433,61 @@ function Invoke-Reimage {
         Stop-Run 'the re-image failed 3 times; staying at the command prompt. The image is in \DMSRecovery\images (see the header for a manual apply).' $false
     }
 
-    # THE POINT OF NO RETURN
-    Write-Result $false 'interrupted: the volume is being cleared, the image has not been applied yet' $true
-    $err = Clear-Volume
-    if ($err) {
-        Set-BootBackToRecovery $state
-        Stop-Run "purge failed: $err. The volume may be partly cleared; the next restart tries again." $true
-    }
-    Add-Step 'purge' $true ('kept: ' + ((Get-KeepNames) -join ', '))
-
-    $applied = $false
-    for ($try = 1; $try -le 2 -and -not $applied; $try++) {
-        $r = Invoke-Tool 'dism.exe' @('/Apply-Image', "/ImageFile:$($req.Image)", "/Index:$($req.Index)", "/ApplyDir:$HostRoot", '/Verify', "/LogPath:$(Join-Path $script:LogDir 'dism-apply.log')")
-        $applied = $r.ExitCode -eq 0
-        Add-Step 'apply_image' $applied "try $try, DISM exit $($r.ExitCode)"
-    }
-    if (-not $applied) {
-        Set-BootBackToRecovery $state
-        Stop-Run 'DISM could not apply the image twice. The volume is NOT bootable; the next restart tries again.' $true
-    }
-
-    if ($script:Pending.personalize) {
-        $err = Invoke-Personalize
+    # THE POINT OF NO RETURN. From here every failure, including an unexpected exception, makes the recovery entry the default again
+    # so the PC returns to this runner instead of stopping at a prompt with an unbootable volume (attempts are capped above).
+    $script:PurgeStarted = $true
+    $script:State = $state
+    try {
+        Write-Result $false 'interrupted: the volume is being cleared, the image has not been applied yet' $true
+        $err = Clear-Volume
         if ($err) {
             Set-BootBackToRecovery $state
-            Stop-Run "personalization failed: $err. The next restart tries again." $true
+            Stop-Run "purge failed: $err. The volume may be partly cleared; the next restart tries again." $true
         }
-    }
+        Add-Step 'purge' $true ('kept: ' + ((Get-KeepNames) -join ', '))
 
-    if ($script:Pending.bitlocker.state -ne 'off' -and $script:Pending.bitlocker.suspended) {
-        $r = Invoke-Tool 'manage-bde.exe' @('-protectors', '-disable', $HostRoot.Substring(0, 2), '-RebootCount', '1')
-        Add-Step 'bitlocker_suspend_again' ($r.ExitCode -eq 0) "manage-bde exit $($r.ExitCode)"
-    }
+        $applied = $false
+        for ($try = 1; $try -le 2 -and -not $applied; $try++) {
+            $r = Invoke-Tool 'dism.exe' @('/Apply-Image', "/ImageFile:$($req.Image)", "/Index:$($req.Index)", "/ApplyDir:$HostRoot", '/Verify', "/LogPath:$(Join-Path $script:LogDir 'dism-apply.log')")
+            $applied = $r.ExitCode -eq 0
+            Add-Step 'apply_image' $applied "try $try, DISM exit $($r.ExitCode)"
+        }
+        if (-not $applied) {
+            Set-BootBackToRecovery $state
+            Stop-Run 'DISM could not apply the image twice. The volume is NOT bootable; the next restart tries again.' $true
+        }
 
-    Restore-BootDefault $state
-    Write-Result $true $(if ($script:Pending.personalize) { 'image applied and personalized' } else { 'image applied' }) $true
-    Write-Host 'DMS recovery finished. Restarting into Windows...'
-    Restart-Pc 5
+        if ($script:Pending.personalize) {
+            $err = Invoke-Personalize
+            if ($err) {
+                Set-BootBackToRecovery $state
+                Stop-Run "personalization failed: $err. The next restart tries again." $true
+            }
+        }
+
+        if ($script:Pending.bitlocker.state -ne 'off' -and $script:Pending.bitlocker.suspended) {
+            $r = Invoke-Tool 'manage-bde.exe' @('-protectors', '-disable', $HostRoot.Substring(0, 2), '-RebootCount', '1')
+            Add-Step 'bitlocker_suspend_again' ($r.ExitCode -eq 0) "manage-bde exit $($r.ExitCode)"
+        }
+
+        Restore-BootDefault $state
+        Write-Result $true $(if ($script:Pending.personalize) { 'image applied and personalized' } else { 'image applied' }) $true
+        Write-Host 'DMS recovery finished. Restarting into Windows...'
+        Restart-Pc 5
+    } catch {
+        Stop-AfterCrash $_.Exception.Message
+    }
+}
+
+# An unexpected exception: after the purge the recovery entry becomes the default again (best effort); either way the PC restarts after the countdown.
+function Stop-AfterCrash([string] $why) {
+    Add-Step 'unexpected_error' $false $why
+    if ($script:PurgeStarted -and $script:State) {
+        try { Set-BootBackToRecovery $script:State } catch { Add-Step 'boot_back' $false "could not set the recovery entry as the default: $($_.Exception.Message)" }
+        Stop-Run "unexpected error after the purge: $why. The volume may be NOT bootable; the next restart tries again." $true
+    } else {
+        Stop-Run "unexpected error: $why. Nothing more was changed." $true
+    }
 }
 
 function Invoke-Capture {
@@ -401,8 +501,9 @@ function Invoke-Capture {
     $config = Join-Path $env:TEMP 'dms-wimscript.ini'
     $ini = "[ExclusionList]`r`n\DMSRecovery`r`n\DMSNative`r`n\pagefile.sys`r`n\hiberfil.sys`r`n\swapfile.sys`r`n\System Volume Information`r`n\`$Recycle.Bin`r`n\Windows\CSC`r`n`r`n[CompressionExclusionList]`r`n*.mp3`r`n*.zip`r`n*.cab`r`n"
     [System.IO.File]::WriteAllText($config, $ini, (New-Object System.Text.UnicodeEncoding($false, $true)))
-    $name = [string] $script:Pending.capture_name
-    if (-not $name) { $name = "DMS capture $id" }
+    # A double quote would break the /Name: argument (Windows PowerShell 5.1 does not escape it for native programs).
+    $name = ([string] $script:Pending.capture_name) -replace '"', "'"
+    if (-not $name.Trim()) { $name = "DMS capture $id" }
     Write-Result $false 'capturing' $null
     $r = Invoke-Tool 'dism.exe' @('/Capture-Image', "/ImageFile:$target", "/CaptureDir:$HostRoot", "/Name:$name", '/Compress:max', '/CheckIntegrity', "/ConfigFile:$config", "/LogPath:$(Join-Path $script:LogDir 'dism-capture.log')")
     if ($r.ExitCode -ne 0) {
@@ -431,13 +532,116 @@ function Get-InternalDisks {
     return @(Get-Disk | Where-Object { $_.BusType -in @('NVMe', 'SATA', 'SAS', 'RAID', 'SCSI', 'ATA') -and -not $_.IsBoot -and $_.Size -gt 30GB } | Sort-Object Number)
 }
 
+# The number of the disk that holds a drive ("E:\"), or $null when it cannot be told.
+function Get-DiskNumberOfDrive([string] $drive) {
+    try { return [int] (Get-Partition -DriveLetter $drive.Substring(0, 1) -ErrorAction Stop | Select-Object -First 1).DiskNumber } catch { return $null }
+}
+
+# True when a volume of the disk holds \DMSKit (the stick or a copy of it).
+function Test-DiskHoldsKit([int] $diskNumber) {
+    foreach ($p in @(Get-Partition -DiskNumber $diskNumber -ErrorAction SilentlyContinue)) {
+        $l = [string] $p.DriveLetter
+        if ($l -match '^[A-Za-z]$' -and (Test-Path -LiteralPath ($l + ':\DMSKit'))) { return $true }
+    }
+    return $false
+}
+
+# The disks that may be erased: internal disks without the kit. $null when the disk of the kit cannot be found (then nothing is erased).
+function Get-BareMetalDisks([string] $kitRoot) {
+    $kitDisk = Get-DiskNumberOfDrive $kitRoot
+    if ($null -eq $kitDisk) { return $null }
+    $ok = @()
+    foreach ($d in @(Get-InternalDisks)) {
+        if ($d.Number -eq $kitDisk) { Write-Host "Disk $($d.Number) holds the kit and is never erased."; continue }
+        if (Test-DiskHoldsKit $d.Number) { Write-Host "Disk $($d.Number) holds a DMSKit folder and is not offered."; continue }
+        $ok += $d
+    }
+    return , $ok
+}
+
+# True when the volume with this drive letter lies on this disk and has this label (the letters diskpart assigned are the ones we use).
+function Test-DiskLetter([int] $diskNumber, [string] $letter, [string] $label) {
+    $l = $letter.Substring(0, 1)
+    $part = @(Get-Partition -DiskNumber $diskNumber -ErrorAction SilentlyContinue | Where-Object { [string] $_.DriveLetter -eq $l }) | Select-Object -First 1
+    if (-not $part) { return $false }
+    $vol = Get-Volume -DriveLetter $l -ErrorAction SilentlyContinue
+    return [bool] ($vol -and $vol.FileSystemLabel -eq $label)
+}
+
+# GPT layout: EFI system partition, MSR, Windows. $null when it worked, otherwise why not (diskpart's exit code and text, then the letters are checked).
+function New-KitDiskLayout([int] $diskNumber, [string] $espLetter, [string] $winLetter) {
+    $script = "select disk $diskNumber`r`nclean`r`nconvert gpt`r`ncreate partition efi size=260`r`nformat quick fs=fat32 label=System`r`nassign letter=$($espLetter.Substring(0, 1))`r`ncreate partition msr size=16`r`ncreate partition primary`r`nformat quick fs=ntfs label=Windows`r`nassign letter=$($winLetter.Substring(0, 1))`r`nexit`r`n"
+    $scriptFile = Join-Path $env:TEMP 'dms-diskpart.txt'
+    [System.IO.File]::WriteAllText($scriptFile, $script, (New-Object System.Text.ASCIIEncoding))
+    $r = Invoke-Tool 'diskpart.exe' @('/s', $scriptFile)
+    if ($r.ExitCode -ne 0) { return "diskpart exit $($r.ExitCode)" }
+    if ($r.Output -match '(?i)DiskPart has encountered an error|Virtual Disk Service error|not valid|no disk specified|is not a valid') { return 'diskpart reported an error: ' + $r.Output.Trim() }
+    for ($i = 0; $i -lt 10; $i++) {
+        if ((Test-DiskLetter $diskNumber $espLetter 'System') -and (Test-DiskLetter $diskNumber $winLetter 'Windows')) { return $null }
+        Start-Sleep -Seconds 2
+    }
+    return "disk $diskNumber does not show the new volumes as $espLetter (System) and $winLetter (Windows)"
+}
+
+# Placeholder serial numbers that OEMs leave in the firmware: not a name.
+function Test-PlaceholderSerial([string] $serial) {
+    $s = $serial.Trim()
+    if (-not $s -or $s -match '^0+$') { return $true }
+    return @('to be filled by o.e.m.', 'default string', 'system serial number', 'none', 'not specified', 'o.e.m.', 'n/a') -contains $s.ToLowerInvariant()
+}
+
+# Facts of this PC for the name and the driver pack. Each query may fail on its own; none may stop the imaging.
+function Get-KitHardware {
+    $hw = [pscustomobject]@{ Serial = ''; Mac = ''; Manufacturer = ''; Model = ''; Sku = '' }
+    try { $hw.Serial = [string] (Get-CimInstance Win32_BIOS -ErrorAction Stop).SerialNumber } catch { }
+    try { $hw.Mac = [string] (Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter=True' -ErrorAction Stop | Where-Object { $_.MACAddress } | Select-Object -First 1).MACAddress } catch { }
+    try {
+        $cs = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+        $hw.Manufacturer = [string] $cs.Manufacturer
+        $hw.Model = [string] $cs.Model
+        $hw.Sku = [string] $cs.SystemSKUNumber
+    } catch { }
+    return $hw
+}
+
+# 20 letters and digits from a cryptographic random generator, plus a suffix that satisfies complexity rules.
+function New-LocalAdminPassword {
+    $chars = [char[]]((48..57) + (65..90) + (97..122))
+    $limit = 256 - (256 % $chars.Length)
+    $rng = New-Object System.Security.Cryptography.RNGCryptoServiceProvider
+    try {
+        $sb = New-Object System.Text.StringBuilder
+        $buf = New-Object byte[] 1
+        while ($sb.Length -lt 20) {
+            $rng.GetBytes($buf)
+            if ($buf[0] -lt $limit) { [void] $sb.Append($chars[$buf[0] % $chars.Length]) }
+        }
+        return $sb.ToString() + '#9a'
+    } finally { $rng.Dispose() }
+}
+
+# A failure in bare-metal mode. An unattended kit restarts after a countdown (nobody is there to read the prompt); an attended one waits.
+function Stop-BareMetal([string] $message, $kit) {
+    Write-Host $message -ForegroundColor Yellow
+    if ($kit -and $kit.unattended_wipe) {
+        Write-Host 'Unattended kit: restarting in 60 seconds.'
+        Start-Sleep -Seconds 60
+        Invoke-Tool 'wpeutil.exe' @('reboot') | Out-Null
+        exit 0
+    }
+    Write-Host 'Staying at the command prompt. Restart with: wpeutil reboot'
+    exit $script:StayCode
+}
+
 # The computer name from the kit pattern: PREFIX{serial} | PREFIX{mac} | PREFIX{n:3}; letters, digits and dashes, at most 15 characters.
 function Get-KitComputerName([string] $pattern, [string] $serial, [string] $mac, [int] $counter) {
     if ($pattern -notmatch '^([A-Za-z0-9-]{1,10})\{(serial|mac|n:([1-4]))\}$') { return $null }
     $prefix = $Matches[1]
+    $macPart = (($mac -replace '[^A-Fa-f0-9]', '') -replace '^.*(.{6})$', '$1')
     $value = switch -regex ($Matches[2]) {
-        '^serial$' { ($serial -replace '[^A-Za-z0-9]', '') }
-        '^mac$' { (($mac -replace '[^A-Fa-f0-9]', '') -replace '^.*(.{6})$', '$1') }
+        # A placeholder serial ("To Be Filled By O.E.M.") is no name: the MAC address stands in, then a random number.
+        '^serial$' { if (Test-PlaceholderSerial $serial) { $macPart } else { ($serial -replace '[^A-Za-z0-9]', '') } }
+        '^mac$' { $macPart }
         default { $counter.ToString().PadLeft([int] $Matches[3], '0') }
     }
     if (-not $value) { $value = (Get-Random -Minimum 100000 -Maximum 999999).ToString() }
@@ -460,20 +664,31 @@ function Select-KitDriverPack($manifest, [string] $manufacturer, [string] $model
 
 function Invoke-BareMetal {
     $kitDir = Join-Path $KitRoot 'DMSKit'
-    $kit = Get-Content -LiteralPath (Join-Path $kitDir 'kit.json') -Raw | ConvertFrom-Json
+    $kit = Get-Content -LiteralPath (Join-Path $kitDir 'kit.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $script:Kit = $kit
     Write-Host ''
     Write-Host "DMS imaging kit '$($kit.name)': $($kit.image.image_name) v$($kit.image.version)" -ForegroundColor Cyan
+
+    # The boot files are built for UEFI: say no before anything is erased.
+    $fw = Get-FirmwareType
+    if ($fw -ne 'UEFI') { Stop-BareMetal "This PC does not boot in UEFI mode (firmware type '$fw'); the kit images UEFI PCs only. Nothing was changed." $kit }
 
     # A PC this stick already imaged (the firmware booted the stick again): never erase it again by itself.
     foreach ($d in [System.IO.DriveInfo]::GetDrives()) {
         if ($d.DriveType -eq 'Fixed' -and $d.IsReady -and (Test-Path -LiteralPath (Join-Path $d.Name 'DMSRecovery\kit-done.json'))) {
             Write-Host "This PC was already imaged by a DMS kit. Remove the stick and restart. To image it again anyway, type AGAIN." -ForegroundColor Yellow
+            # Nobody answers at an unattended kit: it never erases an imaged PC again by itself.
+            if ($kit.unattended_wipe) { Stop-BareMetal 'Unattended kit: this PC is already imaged, nothing was changed.' $kit }
             if ((Read-Host) -ne 'AGAIN') { Invoke-Tool 'wpeutil.exe' @('reboot') | Out-Null; exit 0 }
         }
     }
 
-    $disks = Get-InternalDisks
-    if ($disks.Count -eq 0) { Write-Host 'No internal disk found (a storage driver may be missing from this WinPE).'; exit 1 }
+    # Everything that is read from the firmware comes before the disk is erased, and none of it is fatal.
+    $hw = Get-KitHardware
+
+    $disks = Get-BareMetalDisks $KitRoot
+    if ($null -eq $disks) { Stop-BareMetal "The disk that holds the kit ($KitRoot) cannot be found, so no disk is safe to erase. Nothing was changed." $kit }
+    if ($disks.Count -eq 0) { Stop-BareMetal 'No internal disk found (a storage driver may be missing from this WinPE). Nothing was changed.' $kit }
     $disk = $null
     if ($disks.Count -eq 1 -and $kit.unattended_wipe) {
         $disk = $disks[0]
@@ -483,63 +698,81 @@ function Invoke-BareMetal {
         $disks | ForEach-Object { Write-Host ("  disk {0}: {1}, {2} GB, {3}" -f $_.Number, $_.FriendlyName, [math]::Round($_.Size / 1GB), $_.BusType) }
         $answer = Read-Host 'Type the number of the disk to ERASE and image (anything else stops)'
         $disk = $disks | Where-Object { [string] $_.Number -eq $answer } | Select-Object -First 1
-        if (-not $disk) { Write-Host 'Stopped: nothing was changed.'; exit 1 }
-        if ((Read-Host "Type ERASE to confirm that everything on disk $($disk.Number) is deleted") -ne 'ERASE') { Write-Host 'Stopped: nothing was changed.'; exit 1 }
+        if (-not $disk) { Stop-BareMetal 'Stopped: nothing was changed.' $kit }
+        if ((Read-Host "Type ERASE to confirm that everything on disk $($disk.Number) is deleted") -ne 'ERASE') { Stop-BareMetal 'Stopped: nothing was changed.' $kit }
     }
 
     $image = Join-Path $kitDir 'image\install.wim'
     Write-Host 'Verifying the image (this reads the whole file)...'
-    if ((Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash.ToLowerInvariant() -ne ([string] $kit.image.sha256).ToLowerInvariant()) { Write-Host 'The image on the stick is damaged (hash mismatch). Nothing was changed.'; exit 1 }
+    if ((Get-FileHash -LiteralPath $image -Algorithm SHA256).Hash.ToLowerInvariant() -ne ([string] $kit.image.sha256).ToLowerInvariant()) { Stop-BareMetal 'The image on the stick is damaged (hash mismatch). Nothing was changed.' $kit }
 
-    # GPT: EFI system partition (S:), MSR, Windows (W:)
-    $script = "select disk $($disk.Number)`r`nclean`r`nconvert gpt`r`ncreate partition efi size=260`r`nformat quick fs=fat32 label=System`r`nassign letter=S`r`ncreate partition msr size=16`r`ncreate partition primary`r`nformat quick fs=ntfs label=Windows`r`nassign letter=W`r`nexit`r`n"
-    $scriptFile = Join-Path $env:TEMP 'dms-diskpart.txt'
-    [System.IO.File]::WriteAllText($scriptFile, $script, (New-Object System.Text.ASCIIEncoding))
-    $r = Invoke-Tool 'diskpart.exe' @('/s', $scriptFile)
-    if ($r.ExitCode -ne 0) { Write-Host "Partitioning failed (diskpart $($r.ExitCode))."; exit 1 }
-    $HostRoot = 'W:\'
-    $script:LogDir = 'W:\DMSRecovery\logs'
+    # Free drive letters, not S: and W: (a letter may be taken by a USB disk): checked on the disk after diskpart.
+    $espLetter = Find-FreeLetter
+    $winLetter = if ($espLetter) { Find-FreeLetter -Exclude @($espLetter) } else { $null }
+    if (-not $espLetter -or -not $winLetter) { Stop-BareMetal 'No free drive letters. Nothing was changed.' $kit }
+    $err = New-KitDiskLayout $disk.Number $espLetter $winLetter
+    if ($err) { Stop-BareMetal "Partitioning failed: $err" $kit }
+    $winRoot = $winLetter + '\'
+    $script:LogDir = $winRoot + 'DMSRecovery\logs'
     New-Item -ItemType Directory -Force -Path $script:LogDir | Out-Null
+    # DISM's scratch space on the new Windows volume, not on the RAM disk (X:).
+    $scratch = $winRoot + 'DMSRecovery\scratch'
+    New-Item -ItemType Directory -Force -Path $scratch | Out-Null
 
     Write-Host 'Applying the image...'
-    $r = Invoke-Tool 'dism.exe' @('/Apply-Image', "/ImageFile:$image", "/Index:$([int] $kit.image.index)", '/ApplyDir:W:\', "/LogPath:$(Join-Path $script:LogDir 'dism-apply.log')")
-    if ($r.ExitCode -ne 0) { Write-Host "DISM /Apply-Image failed ($($r.ExitCode)). Boot the stick again to retry."; exit 1 }
+    $r = Invoke-Tool 'dism.exe' @('/Apply-Image', "/ImageFile:$image", "/Index:$([int] $kit.image.index)", "/ApplyDir:$winRoot", "/ScratchDir:$scratch", "/LogPath:$(Join-Path $script:LogDir 'dism-apply.log')")
+    if ($r.ExitCode -ne 0) { Stop-BareMetal "DISM /Apply-Image failed ($($r.ExitCode)). Boot the stick again to retry." $kit }
 
-    $cs = Get-CimInstance Win32_ComputerSystem
-    $bios = Get-CimInstance Win32_BIOS
-    $mac = (Get-CimInstance Win32_NetworkAdapter -Filter 'PhysicalAdapter=True' | Where-Object { $_.MACAddress } | Select-Object -First 1).MACAddress
-    $manifestPath = Join-Path $kitDir 'drivers\drivers.json'
-    $pack = if (Test-Path -LiteralPath $manifestPath) { Select-KitDriverPack (Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json) $cs.Manufacturer $cs.Model ([string] $cs.SystemSKUNumber) } else { $null }
-    if ($pack) {
-        $dir = Join-Path $env:TEMP 'dms-drivers'
-        Expand-Archive -LiteralPath (Join-Path $kitDir ('drivers\' + $pack.file)) -DestinationPath $dir -Force
-        $r = Invoke-Tool 'dism.exe' @('/Image:W:\', '/Add-Driver', "/Driver:$dir", '/Recurse')
-        Write-Host "Drivers for $($cs.Manufacturer) $($cs.Model): DISM exit $($r.ExitCode)"
-    }
-
+    # The counter moves only for an image that was applied.
     $counterFile = Join-Path $kitDir 'counter.txt'
     $counter = 1
     if (Test-Path -LiteralPath $counterFile) { [int]::TryParse((Get-Content -LiteralPath $counterFile -Raw).Trim(), [ref] $counter) | Out-Null }
-    $name = Get-KitComputerName ([string] $kit.name_pattern) ([string] $bios.SerialNumber) ([string] $mac) $counter
-    Set-Content -LiteralPath $counterFile -Value ($counter + 1) -Encoding ASCII
-    $password = -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 20 | ForEach-Object { [char] $_ }) + '#9a'
+    try { Set-Content -LiteralPath $counterFile -Value ($counter + 1) -Encoding ASCII } catch { Add-Step 'counter' $false "counter.txt not written: $($_.Exception.Message)" }
+
+    # A driver pack that does not install must not stop the PC from coming up: the step is recorded.
+    try {
+        $manifestPath = Join-Path $kitDir 'drivers\drivers.json'
+        $pack = if (Test-Path -LiteralPath $manifestPath) { Select-KitDriverPack (Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json) $hw.Manufacturer $hw.Model $hw.Sku } else { $null }
+        if ($pack) {
+            $dir = $winRoot + 'DMSRecovery\drivers-tmp'
+            Expand-Archive -LiteralPath (Join-Path $kitDir ('drivers\' + $pack.file)) -DestinationPath $dir -Force
+            $r = Invoke-Tool 'dism.exe' @("/Image:$winRoot", '/Add-Driver', "/Driver:$dir", '/Recurse', "/ScratchDir:$scratch", "/LogPath:$(Join-Path $script:LogDir 'dism-drivers.log')")
+            Add-Step 'drivers' ($r.ExitCode -eq 0) "$($hw.Manufacturer) $($hw.Model): dism /Add-Driver exit $($r.ExitCode)"
+        } else {
+            Add-Step 'drivers' $true 'no driver pack for this model'
+        }
+    } catch {
+        Add-Step 'drivers' $false "driver pack not installed: $($_.Exception.Message)"
+    }
+    foreach ($p in @(($winRoot + 'DMSRecovery\drivers-tmp'), $scratch)) {
+        if (Test-Path -LiteralPath $p) { try { Remove-TreeNoFollow $p } catch { } }
+    }
+
+    $name = Get-KitComputerName ([string] $kit.name_pattern) $hw.Serial $hw.Mac $counter
+    if (-not $name) { Stop-BareMetal "The computer name pattern '$($kit.name_pattern)' is not valid. Boot the stick again to retry." $kit }
+    $password = New-LocalAdminPassword
     $encoded = [Convert]::ToBase64String([System.Text.Encoding]::Unicode.GetBytes($password + 'Password'))
-    $xml = ([string] $kit.unattend_template).Replace([string] $kit.unattend_name_placeholder, $name).Replace([string] $kit.unattend_password_placeholder, $encoded)
-    New-Item -ItemType Directory -Force -Path 'W:\Windows\Panther' | Out-Null
-    [System.IO.File]::WriteAllText('W:\Windows\Panther\unattend.xml', $xml, (New-Object System.Text.UTF8Encoding($false)))
+    $xml = [string] $kit.unattend_template
+    if (-not $xml) { Stop-BareMetal 'The kit has no answer file template. Boot the stick again to retry.' $kit }
+    # String.Replace throws on an empty search text: only the placeholders the kit names are replaced.
+    if ([string] $kit.unattend_name_placeholder) { $xml = $xml.Replace([string] $kit.unattend_name_placeholder, $name) }
+    if ([string] $kit.unattend_password_placeholder) { $xml = $xml.Replace([string] $kit.unattend_password_placeholder, $encoded) }
+    New-Item -ItemType Directory -Force -Path ($winRoot + 'Windows\Panther') | Out-Null
+    [System.IO.File]::WriteAllText(($winRoot + 'Windows\Panther\unattend.xml'), $xml, (New-Object System.Text.UTF8Encoding($false)))
 
-    New-Item -ItemType Directory -Force -Path 'W:\DMSRecovery\stage' | Out-Null
-    & robocopy.exe (Join-Path $kitDir 'bootstrap') 'W:\DMSRecovery\stage\bootstrap' /E /NFL /NDL /NJH /NJS | Out-Null
+    New-Item -ItemType Directory -Force -Path ($winRoot + 'DMSRecovery\stage') | Out-Null
+    $r = Invoke-Tool 'robocopy.exe' @((Join-Path $kitDir 'bootstrap'), ($winRoot + 'DMSRecovery\stage\bootstrap'), '/E', '/NFL', '/NDL', '/NJH', '/NJS')
+    if ($r.ExitCode -ge 8) { Stop-BareMetal "Copying the bootstrap failed (robocopy $($r.ExitCode)). Boot the stick again to retry." $kit }
     $script:Pending = [pscustomobject]@{ personalize = [pscustomobject]@{ bootstrap = 'stage\bootstrap'; boot_ex = ($kit.winpe.boot_signer -eq 'uefi2023'); bcdboot = $true; marker = [pscustomobject]@{ image_id = $kit.image.image_id; version = [string] $kit.image.version; version_id = $kit.image.version_id; kit_id = $kit.kit_id } } }
-    Set-SetupComplete 'W:\'
-    Set-ImageMarker 'W:\'
+    Set-SetupComplete $winRoot
+    Set-ImageMarker $winRoot
 
-    $bcd = @('W:\Windows', '/s', 'S:', '/f', 'UEFI')
+    $bcd = @(($winRoot + 'Windows'), '/s', $espLetter, '/f', 'UEFI')
     if ($script:Pending.personalize.boot_ex) { $bcd += '/bootex' }
     $r = Invoke-Tool 'bcdboot.exe' $bcd
-    if ($r.ExitCode -ne 0) { Write-Host "bcdboot failed ($($r.ExitCode))."; exit 1 }
+    if ($r.ExitCode -ne 0) { Stop-BareMetal "bcdboot failed ($($r.ExitCode)). Boot the stick again to retry." $kit }
 
-    ([ordered]@{ kit_id = $kit.kit_id; computer_name = $name; imaged_at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json) | Set-Content -LiteralPath 'W:\DMSRecovery\kit-done.json' -Encoding UTF8
+    ([ordered]@{ kit_id = $kit.kit_id; computer_name = $name; imaged_at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json) | Set-Content -LiteralPath ($winRoot + 'DMSRecovery\kit-done.json') -Encoding UTF8
     Write-Host ''
     Write-Host "Done: this PC becomes $name. Remove the USB stick now; restarting in 30 seconds." -ForegroundColor Green
     Start-Sleep -Seconds 30
@@ -551,33 +784,47 @@ function Invoke-BareMetal {
 
 if ($NoMain) { return }
 
-if ($KitRoot) { Invoke-BareMetal }
-
-if (-not $HostRoot) {
-    foreach ($drive in [System.IO.DriveInfo]::GetDrives()) {
-        if ($drive.DriveType -eq 'Fixed' -and $drive.IsReady -and (Test-Path -LiteralPath (Join-Path $drive.Name 'DMSRecovery\pending-op.json'))) { $HostRoot = $drive.Name; break }
-    }
-}
-if (-not $HostRoot) { Write-Host 'DMS recovery: no pending request found.'; exit 0 }
-
-$script:LogDir = Get-RootPath 'logs'
-New-Item -ItemType Directory -Force -Path $script:LogDir | Out-Null
-try { Start-Transcript -LiteralPath (Join-Path $script:LogDir ("runner-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))) | Out-Null } catch { }
-
+# Whatever goes wrong below, the PC restarts after a countdown instead of waiting at a prompt (after the purge, Invoke-Reimage makes the
+# recovery entry the default first).
 try {
-    $script:Pending = Get-Content -LiteralPath (Get-RootPath 'pending-op.json') -Raw | ConvertFrom-Json
-} catch { Stop-Run "pending-op.json cannot be read: $($_.Exception.Message)" $true }
-if ([string]::IsNullOrWhiteSpace($script:Pending.nonce)) { Stop-Run 'the request has no nonce' $true }
-Add-Step 'read_request' $true ("op {0}, image {1}, host {2}, runner {3}" -f $script:Pending.op, $script:Pending.baseline_id, $HostRoot.Substring(0, 2), $script:RunnerVersion)
-Write-Result $false 'running' $null
+    if ($KitRoot) { Invoke-BareMetal }
 
-switch ([string] $script:Pending.op) {
-    'boot_once' {
-        Add-Step 'shell' $true 'emergency recovery shell; nothing is changed. Tools: diskpart, bcdedit, dism, manage-bde, powershell. Restart with: wpeutil reboot'
-        Write-Result $true 'boot_once shell started' $null
-        exit 0
+    if (-not $HostRoot) {
+        $volumes = @(Find-RequestVolumes)
+        if ($volumes.Count -gt 1) {
+            # Which volume the request belongs to cannot be told: nothing is changed on any of them.
+            foreach ($v in $volumes) { try { Add-Content -LiteralPath (Join-Path $v 'DMSRecovery\logs\runner-refused.log') -Value ("{0} several volumes carry a pending-op.json ({1}); nothing was changed" -f (Get-Date).ToString('s'), ($volumes -join ', ')) } catch { } }
+            Write-Host ("DMS recovery: several volumes carry a pending-op.json ({0}); nothing was changed." -f ($volumes -join ', '))
+            Restart-Pc 30
+        }
+        if ($volumes.Count -eq 1) { $HostRoot = $volumes[0] }
     }
-    'reimage' { Invoke-Reimage }
-    'capture' { Invoke-Capture }
-    default { Stop-Run "unknown op '$($script:Pending.op)'" $true }
+    if (-not $HostRoot) { Write-Host 'DMS recovery: no pending request found.'; exit 0 }
+
+    $script:LogDir = Get-RootPath 'logs'
+    New-Item -ItemType Directory -Force -Path $script:LogDir | Out-Null
+    try { Start-Transcript -LiteralPath (Join-Path $script:LogDir ("runner-{0}.log" -f (Get-Date -Format 'yyyyMMdd-HHmmss'))) | Out-Null } catch { }
+
+    try {
+        $script:Pending = Get-Content -LiteralPath (Get-RootPath 'pending-op.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    } catch { Stop-Run "pending-op.json cannot be read: $($_.Exception.Message)" $true }
+    if ([string]::IsNullOrWhiteSpace($script:Pending.nonce)) { Stop-Run 'the request has no nonce' $true }
+    Add-Step 'read_request' $true ("op {0}, image {1}, host {2}, runner {3}" -f $script:Pending.op, $script:Pending.baseline_id, $HostRoot.Substring(0, 2), $script:RunnerVersion)
+    $identity = Test-HostIdentity $HostRoot $script:Pending
+    if ($identity) { Stop-Run "refused: $identity. Nothing was changed." $true }
+    Write-Result $false 'running' $null
+
+    switch ([string] $script:Pending.op) {
+        'boot_once' {
+            Add-Step 'shell' $true 'emergency recovery shell; nothing is changed. Tools: diskpart, bcdedit, dism, manage-bde, powershell. Restart with: wpeutil reboot'
+            Write-Result $true 'boot_once shell started' $null
+            exit 0
+        }
+        'reimage' { Invoke-Reimage }
+        'capture' { Invoke-Capture }
+        default { Stop-Run "unknown op '$($script:Pending.op)'" $true }
+    }
+} catch {
+    if ($KitRoot) { Stop-BareMetal "unexpected error: $($_.Exception.Message)" $script:Kit }
+    Stop-AfterCrash $_.Exception.Message
 }

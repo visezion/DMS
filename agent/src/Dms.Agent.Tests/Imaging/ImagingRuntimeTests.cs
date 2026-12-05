@@ -211,6 +211,345 @@ public sealed class ImagingRuntimeTests : IDisposable
         Assert.True(System.IO.File.Exists(Path.Combine(_recovery, "result.json")));
     }
 
+    // ---- resume, restart and cancel ---------------------------------------------------------------------------------------
+
+    private string JobFile => Path.Combine(_env.Root, "state", "job.json");
+
+    private ImagingJob WriteJob(string kind, string phase, object payload, Action<ImagingJob>? configure = null)
+    {
+        var job = new ImagingJob
+        {
+            CommandId = Guid.NewGuid().ToString(),
+            Kind = kind,
+            Phase = phase,
+            Payload = JsonSerializer.SerializeToElement(payload),
+            StartedAt = _env.Clock.Now,
+            Envelope = JsonSerializer.SerializeToElement(new { }),
+        };
+        configure?.Invoke(job);
+        Directory.CreateDirectory(Path.GetDirectoryName(JobFile)!);
+        System.IO.File.WriteAllText(JobFile, JsonSerializer.Serialize(job));
+        return job;
+    }
+
+    private ImagingJob ReadJob() => JsonSerializer.Deserialize<ImagingJob>(System.IO.File.ReadAllText(JobFile))!;
+
+    private bool Restarted() => _env.Engine.Calls.ToArray().Any(c => c.Contains("restart", StringComparison.OrdinalIgnoreCase)) || _env.Processes.Requests.ToArray().Any(r => r.FileName == _env.Runtime.Paths.ShutdownExe);
+
+    private async Task WaitFor(Func<bool> condition)
+    {
+        for (int i = 0; i < 200 && !condition(); i++)
+        {
+            await Task.Delay(20);
+        }
+    }
+
+    [Fact]
+    public async Task A_deploy_resumed_in_the_armed_phase_reports_success_and_restarts_without_fetching_the_personalization()
+    {
+        string deployment = Guid.NewGuid().ToString();
+        string personal = Path.Combine(_env.Root, "staging", deployment, "personalize");
+        Directory.CreateDirectory(personal);
+        System.IO.File.WriteAllText(Path.Combine(personal, "unattend.xml"), "SECRET");
+        WriteJob("image_deploy", "armed", new { deployment_id = deployment, baseline_id = "img-1" });
+
+        _runner.ResumeIfPending(CancellationToken.None);
+        await WaitFor(() => _sink.Posted.Count > 0 && Restarted());
+
+        Assert.Equal("success", Assert.Single(_sink.Posted).Status);
+        Assert.Equal(0, _api.PersonalizeCalls);
+        Assert.True(Restarted());
+        Assert.False(Directory.Exists(personal), "the personalization folder holds secrets and goes on every resume path");
+        Assert.DoesNotContain(ConsoleCalls(), c => c.StartsWith("recovery reimage", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task A_deploy_resumed_while_arming_withdraws_what_the_engine_armed_and_fails_without_fetching_again()
+    {
+        string deployment = Guid.NewGuid().ToString();
+        string personal = Path.Combine(_env.Root, "staging", deployment, "personalize");
+        Directory.CreateDirectory(personal);
+        System.IO.File.WriteAllText(Path.Combine(personal, "unattend.xml"), "SECRET");
+        WriteJob("image_deploy", "arming", new { deployment_id = deployment, baseline_id = "img-1" });
+        _env.Processes.Handler = request => request.Arguments.Count > 1 && request.Arguments[1] == "status"
+            ? ProcessResult.Ok("{\"boot_sequence_armed\": true, \"pending\": {\"op\": \"reimage\"}}")
+            : ProcessResult.Ok("{\"ok\": true}");
+
+        _runner.ResumeIfPending(CancellationToken.None);
+        await WaitFor(() => _sink.Posted.Count > 0);
+
+        var posted = Assert.Single(_sink.Posted);
+        Assert.Equal("failed", posted.Status);
+        Assert.Contains("withdrawn", posted.Message, StringComparison.Ordinal);
+        Assert.Equal(0, _api.PersonalizeCalls);
+        string[] calls = ConsoleCalls();
+        Assert.Contains("recovery status --json", calls);
+        Assert.Contains("recovery cancel --json", calls);
+        Assert.False(Directory.Exists(personal));
+        Assert.False(Restarted());
+    }
+
+    [Fact]
+    public async Task A_deploy_resumed_while_arming_with_nothing_armed_fails_without_cancelling()
+    {
+        string deployment = Guid.NewGuid().ToString();
+        WriteJob("image_deploy", "arming", new { deployment_id = deployment, baseline_id = "img-1" });
+        _env.Processes.Handler = request => request.Arguments.Count > 1 && request.Arguments[1] == "status"
+            ? ProcessResult.Ok("{\"boot_sequence_armed\": false, \"pending\": null}")
+            : ProcessResult.Ok("{\"ok\": true}");
+
+        _runner.ResumeIfPending(CancellationToken.None);
+        await WaitFor(() => _sink.Posted.Count > 0);
+
+        Assert.Equal("failed", Assert.Single(_sink.Posted).Status);
+        Assert.Equal(0, _api.PersonalizeCalls);
+        Assert.DoesNotContain("recovery cancel --json", ConsoleCalls());
+    }
+
+    [Fact]
+    public async Task A_finished_deploy_whose_restart_never_happened_restarts_from_the_resume_path_and_clears_the_flag()
+    {
+        WriteJob("image_deploy", "armed", new { deployment_id = Guid.NewGuid().ToString(), baseline_id = "img-1" }, job =>
+        {
+            job.FinalStatus = "success";
+            job.FinalMessage = "Armed";
+            job.ResultPosted = true;
+            job.RestartPending = true;
+        });
+
+        _runner.ResumeIfPending(CancellationToken.None);
+        await WaitFor(() => Restarted() && !ReadJob().RestartPending);
+
+        Assert.True(Restarted());
+        Assert.False(ReadJob().RestartPending);
+        Assert.Empty(_sink.Posted); // the result had been posted: only the restart was owed
+    }
+
+    [Fact]
+    public async Task A_cancelled_post_leaves_the_result_and_the_restart_for_the_resume()
+    {
+        string deployment = Guid.NewGuid().ToString();
+        _api.Personalize = """{"unattend_xml":"<u/>","bootstrap_script":"#","bootstrap_config":{"deployment_id":"d","api_base_url":"x","enrollment_token":"t","agent_package":{"url":"https://dms.example/a.msi","sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","file_name":"a.msi"}}}""";
+        var sink = new ThrowingSink();
+        var runner = new ImagingRunner(_env.Runtime, _api, sink, _downloads, Path.Combine(_env.Root, "state"), Path.Combine(_env.Root, "staging"), _recovery);
+
+        runner.Start("image_deploy", Envelope("image_deploy", new { deployment_id = deployment, baseline_id = "img-1" }), CancellationToken.None);
+        await WaitFor(() => sink.Calls > 0 && !runner.Busy);
+
+        ImagingJob saved = ReadJob();
+        Assert.Equal("success", saved.FinalStatus);
+        Assert.True(saved.RestartPending);
+        Assert.False(saved.ResultPosted);
+        Assert.False(Restarted());
+
+        sink.Throw = false;
+        runner.ResumeIfPending(CancellationToken.None);
+        await WaitFor(() => Restarted() && !ReadJob().RestartPending);
+
+        Assert.True(Restarted());
+        Assert.True(ReadJob().ResultPosted);
+        Assert.Equal(1, _api.PersonalizeCalls);
+    }
+
+    [Fact]
+    public async Task A_new_job_does_not_overwrite_a_finished_job_whose_result_is_still_owed()
+    {
+        ImagingJob old = WriteJob("image_stage", "import", new { deployment_id = Guid.NewGuid().ToString() }, job =>
+        {
+            job.FinalStatus = "success";
+            job.FinalMessage = "staged";
+        });
+
+        var (status, _, result) = _runner.Start("image_cancel", Envelope("image_cancel", new { deployment_id = Guid.NewGuid().ToString() }), CancellationToken.None);
+
+        Assert.Equal("failed", status);
+        Assert.Contains("busy", JsonSerializer.Serialize(result), StringComparison.Ordinal);
+        await WaitFor(() => _sink.Posted.Count > 0);
+        Assert.Equal("success", Assert.Single(_sink.Posted).Status); // the old result was sent
+        Assert.Equal(old.CommandId, ReadJob().CommandId);
+    }
+
+    [Fact]
+    public async Task Image_cancel_stops_a_running_stage_download_instead_of_being_refused()
+    {
+        _downloads.Block = true;
+        string deployment = Guid.NewGuid().ToString();
+        string staging = Path.Combine(_env.Root, "staging", deployment);
+        var stage = new
+        {
+            deployment_id = deployment, baseline_id = "img-9",
+            image = new { url = "https://dms.example/i", sha256 = new string('b', 64), size_bytes = 10L, chunk_size = 1024, chunk_hashes = new[] { "1" }, file_name = "install.wim" },
+            winpe = new { wim = File("boot.wim"), sdi = File("boot.sdi") },
+        };
+        Assert.Equal("deferred", _runner.Start("image_stage", Envelope("image_stage", stage), CancellationToken.None).Status);
+        await WaitFor(() => _downloads.Resumable.Count > 0);
+
+        var (status, _, _) = _runner.Start("image_cancel", Envelope("image_cancel", new { deployment_id = deployment }), CancellationToken.None);
+        await WaitFor(() => _sink.Posted.Count > 0);
+
+        Assert.Equal("success", status);
+        var posted = Assert.Single(_sink.Posted);
+        Assert.Equal("failed", posted.Status);
+        Assert.Contains("cancelled", posted.Message, StringComparison.Ordinal);
+        Assert.False(Directory.Exists(staging));
+        // A deploy is not cancelled this way: it is still refused while it runs.
+    }
+
+    [Fact]
+    public async Task After_the_engine_imported_the_image_the_staged_copy_is_deleted_but_the_drivers_stay()
+    {
+        string deployment = Guid.NewGuid().ToString();
+        string staging = Path.Combine(_env.Root, "staging", deployment);
+        string status = await RunToEnd("image_stage", new
+        {
+            deployment_id = deployment, baseline_id = "img-5",
+            image = new { url = "https://dms.example/i", sha256 = new string('b', 64), size_bytes = 10L, chunk_size = 1024, chunk_hashes = new[] { "1" }, file_name = "install.wim" },
+            winpe = new { wim = File("boot.wim"), sdi = File("boot.sdi") },
+            drivers = File("drivers.zip"),
+        });
+
+        Assert.Equal("success", status);
+        Assert.False(System.IO.File.Exists(Path.Combine(staging, "image.wim")));
+        Assert.True(System.IO.File.Exists(Path.Combine(staging, "drivers.zip")));
+    }
+
+    [Fact]
+    public async Task The_domain_join_blob_file_is_gone_afterwards_and_the_PC_restarts()
+    {
+        string? blobFile = null;
+        _env.Processes.Handler = request =>
+        {
+            int index = request.Arguments.ToList().IndexOf("/loadfile");
+            if (index >= 0)
+            {
+                blobFile = request.Arguments[index + 1];
+                Assert.True(System.IO.File.Exists(blobFile));
+            }
+
+            return ProcessResult.Ok("{\"ok\": true}");
+        };
+
+        string status = await RunToEnd("domain_join_odj", new { });
+        await WaitFor(Restarted);
+
+        Assert.Equal("success", status);
+        Assert.NotNull(blobFile);
+        Assert.False(System.IO.File.Exists(blobFile));
+        Assert.True(Restarted());
+    }
+
+    [Fact]
+    public async Task A_failed_capture_removes_the_prepared_secrets()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(_env.Runtime.Paths.EngineConsoleExe)!);
+        System.IO.File.WriteAllText(_env.Runtime.Paths.EngineConsoleExe, "exe");
+        _api.Personalize = """{"unattend_xml":"<u>SECRET</u>","bootstrap_script":"#","bootstrap_config":{"deployment_id":"d","api_base_url":"x","enrollment_token":"REBIND","agent_package":{"url":"https://dms.example/a.msi","sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","file_name":"a.msi"}}}""";
+        string prep = Path.Combine(_recovery, "prep");
+
+        // A sealed capture whose personalization carries no image enrolment token fails after prep was written.
+        string status = await RunToEnd("image_capture", new { deployment_id = Guid.NewGuid().ToString(), capture_id = "cap-1", keep_sealed_agent = true, winpe = new { wim = File("boot.wim"), sdi = File("boot.sdi") } });
+
+        Assert.Equal("failed", status);
+        Assert.False(Directory.Exists(prep), "unattend.xml, bootstrap-config.json and seal-token.txt must not stay after a failure");
+    }
+
+    [Fact]
+    public async Task A_capture_registers_its_task_with_a_start_date_and_time_and_keeps_prep_for_the_script()
+    {
+        Directory.CreateDirectory(_env.Runtime.Paths.EngineInstallDirectory);
+        System.IO.File.WriteAllText(_env.Runtime.Paths.EngineConsoleExe, "exe");
+        _api.Personalize = """{"unattend_xml":"<u/>","bootstrap_script":"#","bootstrap_config":{"deployment_id":"d","api_base_url":"x","enrollment_token":"REBIND","agent_package":{"url":"https://dms.example/a.msi","sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","file_name":"a.msi"}}}""";
+
+        string status = await RunToEnd("image_capture", new { deployment_id = Guid.NewGuid().ToString(), capture_id = "cap-1", winpe = new { wim = File("boot.wim"), sdi = File("boot.sdi") } });
+
+        Assert.Equal("success", status);
+        string[] task = _env.Processes.Requests.First(r => r.FileName.EndsWith("schtasks.exe", StringComparison.OrdinalIgnoreCase)).Arguments.ToArray();
+        Assert.Contains("/SD", task);
+        Assert.Contains("/ST", task);
+        Assert.True(Array.IndexOf(task, "/SD") < Array.IndexOf(task, "/ST"));
+        Assert.True(System.IO.File.Exists(Path.Combine(_recovery, "prep", "bootstrap", "bootstrap-config.json")));
+        Assert.True(System.IO.File.Exists(Path.Combine(_recovery, "tools", "capture-prep.ps1")));
+    }
+
+    [Fact]
+    public void The_capture_script_leaves_a_result_at_once_catches_errors_and_says_when_the_pc_is_generalized()
+    {
+        string script = ImagingRunner.CapturePrepScript("dep-1", "cap-1", "Lab", @"C:\DMSRecovery");
+
+        int stub = script.IndexOf("Write-Result $false 'capture preparation was interrupted'", StringComparison.Ordinal);
+        Assert.True(stub > 0);
+        Assert.True(stub < script.IndexOf("Stop-Service", StringComparison.Ordinal), "the stub is written before anything is stopped");
+        Assert.Contains("catch {", script, StringComparison.Ordinal);
+        Assert.Contains("Fail \"capture preparation failed:", script, StringComparison.Ordinal);
+        Assert.Contains("$generalized = $true", script, StringComparison.Ordinal);
+        Assert.Contains("generalized by sysprep", script, StringComparison.Ordinal);
+        Assert.True(script.IndexOf("$generalized = $true", StringComparison.Ordinal) < script.IndexOf("arming the capture", StringComparison.Ordinal));
+        // After a successful arm the preparation copy with the rebind token goes, and so does the stub.
+        Assert.Contains("Remove-Item -LiteralPath (Join-Path $root 'prep') -Recurse", script, StringComparison.Ordinal);
+        Assert.Contains("Remove-Item -LiteralPath (Join-Path $root 'result.json')", script, StringComparison.Ordinal);
+    }
+
+    // ---- the capture upload -----------------------------------------------------------------------------------------------
+
+    private async Task<(ImagingReporter Reporter, string Wim)> CapturedImage(int size = 3000)
+    {
+        Directory.CreateDirectory(Path.Combine(_recovery, "images"));
+        byte[] wim = Encoding.ASCII.GetBytes(new string('w', size));
+        string path = Path.Combine(_recovery, "images", "capture-cap1.wim");
+        await System.IO.File.WriteAllBytesAsync(path, wim);
+        string sha = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(wim)).ToLowerInvariant();
+        await System.IO.File.WriteAllTextAsync(Path.Combine(_recovery, "result.json"), JsonSerializer.Serialize(new { op = "capture", ok = true, capture_file = "capture-cap1.wim", capture_sha256 = sha, deployment_id = "dep-1" }));
+        _api.ChunkBytes = 1024;
+        return (new ImagingReporter(_api, _recovery, _env.Log) { RetryDelayUnit = TimeSpan.Zero, MaxStalledPasses = 3 }, path);
+    }
+
+    [Fact]
+    public async Task An_upload_the_server_never_advances_is_given_up_and_the_only_copy_is_kept()
+    {
+        var (reporter, wim) = await CapturedImage();
+        _api.StallChunks = true;
+
+        Assert.False(await reporter.RunOnceAsync(CancellationToken.None));
+
+        Assert.True(System.IO.File.Exists(wim));
+        Assert.True(System.IO.File.Exists(reporter.ResultFile));
+    }
+
+    [Fact]
+    public async Task A_chunk_timeout_is_retried_when_the_agent_is_not_stopping()
+    {
+        var (reporter, wim) = await CapturedImage();
+        _api.TimeoutsBeforeSuccess = 2;
+
+        Assert.True(await reporter.RunOnceAsync(CancellationToken.None));
+
+        Assert.False(System.IO.File.Exists(wim));
+        Assert.Equal(3, _api.Chunks);
+    }
+
+    [Fact]
+    public async Task A_cancelled_report_is_logged_and_not_thrown_to_the_background_task()
+    {
+        var (reporter, wim) = await CapturedImage();
+        _api.ReportThrowsCancelled = true;
+
+        Assert.False(await reporter.RunOnceAsync(CancellationToken.None));
+
+        Assert.True(System.IO.File.Exists(wim));
+    }
+
+    private sealed class ThrowingSink : IImagingResultSink
+    {
+        public bool Throw { get; set; } = true;
+        public int Calls { get; private set; }
+
+        public Task PostAsync(ImagingJob job, string status, int exitCode, Dictionary<string, object?> result, CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Throw ? throw new OperationCanceledException() : Task.CompletedTask;
+        }
+    }
+
     private sealed class FakeApi : IImagingApi
     {
         public string Personalize { get; set; } = "{}";
@@ -219,11 +558,24 @@ public sealed class ImagingRuntimeTests : IDisposable
         public List<string> Reports { get; } = [];
         public MemoryStream Uploaded { get; } = new();
         public int Chunks;
+        public int PersonalizeCalls;
+        public bool StallChunks { get; set; }
+        public int TimeoutsBeforeSuccess { get; set; }
+        public bool ReportThrowsCancelled { get; set; }
 
-        public Task<JsonDocument> GetImagingPersonalizeAsync(string deploymentId, CancellationToken cancellationToken) => Task.FromResult(JsonDocument.Parse(Personalize));
+        public Task<JsonDocument> GetImagingPersonalizeAsync(string deploymentId, CancellationToken cancellationToken)
+        {
+            PersonalizeCalls++;
+            return Task.FromResult(JsonDocument.Parse(Personalize));
+        }
 
         public Task<bool> PostImagingReportAsync(JsonElement result, CancellationToken cancellationToken)
         {
+            if (ReportThrowsCancelled)
+            {
+                throw new OperationCanceledException();
+            }
+
             Reports.Add(result.GetRawText());
             return Task.FromResult(ReportAccepted);
         }
@@ -233,6 +585,17 @@ public sealed class ImagingRuntimeTests : IDisposable
 
         public Task<long> PutImagingCaptureChunkAsync(string deploymentId, long start, byte[] chunk, int length, long total, CancellationToken cancellationToken)
         {
+            if (TimeoutsBeforeSuccess > 0)
+            {
+                TimeoutsBeforeSuccess--;
+                throw new TaskCanceledException("timeout");
+            }
+
+            if (StallChunks)
+            {
+                return Task.FromResult(start);
+            }
+
             Assert.Equal(Uploaded.Length, start);
             Uploaded.Write(chunk, 0, length);
             Chunks++;
@@ -265,12 +628,18 @@ public sealed class ImagingRuntimeTests : IDisposable
     {
         public List<string> Resumable { get; } = [];
         public List<string> Measured { get; } = [];
+        public bool Block { get; set; }
 
-        public Task<string> ResumableAsync(string url, string path, string sha256, long sizeBytes, int chunkSize, IReadOnlyList<string> chunkHashes, CancellationToken cancellationToken)
+        public async Task<string> ResumableAsync(string url, string path, string sha256, long sizeBytes, int chunkSize, IReadOnlyList<string> chunkHashes, CancellationToken cancellationToken)
         {
             Resumable.Add(url);
+            if (Block)
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+            }
+
             System.IO.File.WriteAllText(path, "x");
-            return Task.FromResult(sha256);
+            return sha256;
         }
 
         public Task<string> MeasuredAsync(string url, string path, string sha256, CancellationToken cancellationToken)

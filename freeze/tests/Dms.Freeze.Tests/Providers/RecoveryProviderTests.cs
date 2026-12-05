@@ -450,6 +450,29 @@ public sealed class RecoveryProviderTests
     }
 
     [Fact]
+    public async Task Reimage_records_the_host_volume_serial_so_the_runner_can_refuse_another_volume()
+    {
+        var rig = new RecoveryRig();
+        rig.Runner_.When(r => r.FileName == "fsutil.exe", ProcessResult.Ok("Volume Name : \r\nVolume Serial Number : 0xA1B2C3D4\r\nMax Component Length : 255\r\n"));
+
+        RecoveryOperationResult result = await rig.Manager.ReimageAsync(new ReimageRequest { RequestedBy = "admin" }, CancellationToken.None);
+
+        Assert.True(result.Ok, result.Error);
+        Assert.Equal("a1b2c3d4", rig.Pending!.HostVolumeSerial);
+    }
+
+    [Fact]
+    public async Task Reimage_without_a_readable_volume_serial_still_arms_with_the_field_empty()
+    {
+        var rig = new RecoveryRig();
+
+        RecoveryOperationResult result = await rig.Manager.ReimageAsync(new ReimageRequest { RequestedBy = "admin" }, CancellationToken.None);
+
+        Assert.True(result.Ok, result.Error);
+        Assert.Null(rig.Pending!.HostVolumeSerial);
+    }
+
+    [Fact]
     public async Task Reimage_on_a_bitlocker_volume_needs_a_confirmed_key_escrow_and_suspends_before_arming()
     {
         var rig = new RecoveryRig();

@@ -348,6 +348,9 @@ public sealed class ArtifactFetcher
         }
     }
 
+    internal const int MinChunkSize = 1024;
+    internal const int MaxChunkSize = 256 * 1024 * 1024;
+
     private bool IsServerOrigin(Uri uri) =>
         string.Equals(DownloadGuard.NormalizeOrigin(uri.ToString()), DownloadGuard.NormalizeOrigin(_context.ServerBase?.ToString()), StringComparison.Ordinal);
 
@@ -471,9 +474,10 @@ public sealed class ArtifactFetcher
         AgentPolicy policy = _context.Policy.Current;
         string sha256 = DownloadGuard.RequireSha256(expectedSha256);
         Uri uri = DownloadGuard.ValidateUrl(url, _context.ServerBase, policy.DownloadOrigins, _context.Bootstrap.AllowInsecureHttp);
-        if (sizeBytes <= 0 || chunkSize <= 0 || chunkHashes.Count != (int)((sizeBytes + chunkSize - 1) / chunkSize))
+        // The chunk size is allocated as a buffer (VerifiedPrefix): bound it before it is used. The hash count must match, so a tiny chunk cannot inflate the list.
+        if (sizeBytes <= 0 || chunkSize < MinChunkSize || chunkSize > MaxChunkSize || chunkHashes.Count != (sizeBytes + chunkSize - 1) / chunkSize)
         {
-            throw new DownloadRefusedException("E_DOWNLOAD_SPEC", "The download needs its size, chunk size and one hash per chunk.");
+            throw new DownloadRefusedException("E_DOWNLOAD_SPEC", "The download needs its size, a plausible chunk size and one hash per chunk.");
         }
 
         string part = destinationPath + ".part";
@@ -487,6 +491,7 @@ public sealed class ArtifactFetcher
         int errors = 0;
         while (offset < sizeBytes)
         {
+            long passStart = offset; // verified bytes at the start of this pass: the error count only resets when a pass moves past it
             try
             {
                 using var client = new HttpClient(_handlerFactory(uri, IsServerOrigin(uri)), disposeHandler: true) { Timeout = TimeSpan.FromMinutes(30) };
@@ -497,10 +502,25 @@ public sealed class ArtifactFetcher
                 }
 
                 using HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-                response.EnsureSuccessStatusCode();
-                if (offset > 0 && response.StatusCode != System.Net.HttpStatusCode.PartialContent)
+                if ((int)response.StatusCode is >= 300 and < 400)
                 {
-                    offset = 0; // the server ignored the range: start again from the beginning
+                    // The handler does not follow redirects (the origin rules apply to the first URL only): a retry would get the same answer.
+                    throw new DownloadRefusedException("E_DOWNLOAD_REDIRECT", $"The download URL answered with a redirect (HTTP {(int)response.StatusCode}); the server must serve the file directly.");
+                }
+
+                response.EnsureSuccessStatusCode();
+                if (offset > 0)
+                {
+                    if (response.StatusCode != System.Net.HttpStatusCode.PartialContent)
+                    {
+                        offset = 0; // the server ignored the range: it sends the whole file, start again from the beginning
+                    }
+                    else if (response.Content.Headers.ContentRange?.From != offset)
+                    {
+                        // A 206 for another range than the requested one would put the wrong bytes at this offset: ask again for the whole file.
+                        offset = 0;
+                        continue;
+                    }
                 }
 
                 await using Stream source = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -553,16 +573,30 @@ public sealed class ArtifactFetcher
                     offset = chunkStart;
                 }
 
-                errors = 0;
+                if (offset > passStart)
+                {
+                    errors = 0;
+                }
+                else
+                {
+                    // An empty body or a stream that closed cleanly before a whole chunk: no progress is an error, with a back-off.
+                    if (++errors > maxConsecutiveErrors)
+                    {
+                        throw new DownloadRefusedException("E_DOWNLOAD_FAILED", "The download kept failing: the server sent no usable data.");
+                    }
+
+                    await Task.Delay(TimeSpan.FromSeconds(Math.Min(120, Math.Pow(2, errors))), cancellationToken);
+                }
             }
             catch (Exception ex) when ((ex is HttpRequestException or IOException || ex is TaskCanceledException && !cancellationToken.IsCancellationRequested) && ex is not DownloadRefusedException)
             {
-                if (++errors > maxConsecutiveErrors)
+                offset = VerifiedPrefix(part, chunkSize, chunkHashes);
+                errors = offset > passStart ? 1 : errors + 1;
+                if (errors > maxConsecutiveErrors)
                 {
                     throw new DownloadRefusedException("E_DOWNLOAD_FAILED", "The download kept failing: " + Truncate(ex.Message));
                 }
 
-                offset = VerifiedPrefix(part, chunkSize, chunkHashes);
                 await Task.Delay(TimeSpan.FromSeconds(Math.Min(120, Math.Pow(2, errors))), cancellationToken);
             }
         }

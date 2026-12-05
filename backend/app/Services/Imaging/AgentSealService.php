@@ -151,18 +151,23 @@ class AgentSealService
     /** The token for this PC's waiting agent_seal job (handed out once per job). */
     public function sealToken(Device $device): string
     {
-        $job = DmsJob::query()->where('job_type', self::JOB_TYPE)->where('target_id', $device->id)->whereIn('status', ['queued', 'running'])->latest()->first();
-        if ($job === null) {
-            throw new ImagingException('No seal is waiting for this computer.', 404);
-        }
-        if (! empty($job->payload['token_issued_at'])) {
-            throw new ImagingException('The image token was already handed out for this seal.', 409);
-        }
-        $profile = AgentSealProfile::query()->find((string) ($job->payload['profile_id'] ?? ''));
-        if ($profile === null || $profile->state() !== 'active') {
-            throw new ImagingException('The sealed-agent profile of this seal is no longer active.', 409);
-        }
-        $job->forceFill(['payload' => $job->payload + ['token_issued_at' => now()->toIso8601String()]])->save();
+        // Claimed under a row lock so two requests cannot both get the token.
+        [$job, $profile] = DB::transaction(function () use ($device) {
+            $job = DmsJob::query()->where('job_type', self::JOB_TYPE)->where('target_id', $device->id)->whereIn('status', ['queued', 'running'])->latest()->lockForUpdate()->first();
+            if ($job === null) {
+                throw new ImagingException('No seal is waiting for this computer.', 404);
+            }
+            if (! empty($job->payload['token_issued_at'])) {
+                throw new ImagingException('The image token was already handed out for this seal.', 409);
+            }
+            $profile = AgentSealProfile::query()->find((string) ($job->payload['profile_id'] ?? ''));
+            if ($profile === null || $profile->state() !== 'active') {
+                throw new ImagingException('The sealed-agent profile of this seal is no longer active.', 409);
+            }
+            $job->forceFill(['payload' => $job->payload + ['token_issued_at' => now()->toIso8601String()]])->save();
+
+            return [$job, $profile];
+        });
         $this->audit->log('imaging.seal.token_issued', 'device', $device->id, null, ['profile' => $profile->name], null, $device->id);
 
         return (string) $profile->token_encrypted;

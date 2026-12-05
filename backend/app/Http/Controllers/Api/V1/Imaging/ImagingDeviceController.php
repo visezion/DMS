@@ -40,9 +40,13 @@ class ImagingDeviceController extends Controller
         return response()->json($data)->header('Cache-Control', 'no-store');
     }
 
+    /** The runner's result.json (bounded: a report is a few KB). */
     public function report(Request $request, ImageDeploymentService $service): JsonResponse
     {
         $data = $request->validate(['result' => ['required', 'array']]);
+        if (strlen((string) json_encode($data['result'])) > 65536) {
+            return response()->json(['message' => 'The report is too large.'], 413);
+        }
         $deployment = $service->onRecoveryReport($this->device($request), $data['result']);
 
         return response()->json(['accepted' => $deployment !== null, 'status' => $deployment?->status]);
@@ -104,18 +108,23 @@ class ImagingDeviceController extends Controller
     /** A library file for an agent: the signed link is bound to one deployment (or kit) and the file must belong to it. */
     public function download(Request $request, string $file, ImagingFileResponder $responder): Response
     {
-        $row = ImagingFile::query()->findOrFail($file);
-        $allowed = [];
-        if (($deploymentId = (string) $request->query('deployment', '')) !== '') {
-            $deployment = ImageDeployment::query()->with('version')->find($deploymentId);
-            if ($deployment !== null && $deployment->isActive()) {
-                $boot = $deployment->boot_environment_id ? \App\Models\Imaging\BootEnvironment::query()->find($deployment->boot_environment_id) : null;
-                $pack = $deployment->driver_pack_id ? \App\Models\Imaging\DriverPack::query()->find($deployment->driver_pack_id) : null;
-                $allowed = array_filter([$deployment->version?->file_id, $boot?->wim_file_id, $boot?->sdi_file_id, $pack?->file_id]);
+        // The signed link is the authorisation and there is no signed-in organisation: look the records up across organisations.
+        [$row, $allowed] = \App\Support\Tenancy::runAsPlatform(function () use ($file, $request) {
+            $row = ImagingFile::query()->findOrFail($file);
+            $allowed = [];
+            if (($deploymentId = (string) $request->query('deployment', '')) !== '') {
+                $deployment = ImageDeployment::query()->with('version')->find($deploymentId);
+                if ($deployment !== null && $deployment->isActive()) {
+                    $boot = $deployment->boot_environment_id ? \App\Models\Imaging\BootEnvironment::query()->find($deployment->boot_environment_id) : null;
+                    $pack = $deployment->driver_pack_id ? \App\Models\Imaging\DriverPack::query()->find($deployment->driver_pack_id) : null;
+                    $allowed = array_filter([$deployment->version?->file_id, $boot?->wim_file_id, $boot?->sdi_file_id, $pack?->file_id]);
+                }
+            } elseif (($kitId = (string) $request->query('kit', '')) !== '') {
+                $allowed = app(ImagingKitService::class)->fileIds($kitId);
             }
-        } elseif (($kitId = (string) $request->query('kit', '')) !== '') {
-            $allowed = app(ImagingKitService::class)->fileIds($kitId);
-        }
+
+            return [$row, $allowed];
+        });
         abort_unless(in_array($row->id, $allowed, true), 403, 'This link does not cover that file.');
         try {
             return $responder->respond($row);

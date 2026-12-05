@@ -388,6 +388,32 @@ public sealed class ApiClientHardeningTests : IDisposable
     }
 
     [Fact]
+    public async Task ASealedImage_ThatEnrolledButStoppedBeforeTheSealWasOpened_KeepsItsOwnIdentity()
+    {
+        Environment.SetEnvironmentVariable("DMS_DEVICE_ID", null);
+        var facts = new Dms.Agent.Tests.Imaging.FakeSealFacts();
+        string dms = Bootstrap().DmsDirectory;
+        var seal = new AgentSeal(dms, facts);
+        Assert.True(seal.Seal("image-token-0123456789abcdef", null, "test").Ok);
+        facts.Sid = "S-1-5-21-4444444444-5555555555-6666666666"; // a new PC
+        // The state a crash leaves after PersistDeviceId: the PC's own device id, the marker, the token already consumed, seal.json still there.
+        string ownId = Guid.NewGuid().ToString();
+        seal.RecordEnrollment(ownId);
+        File.WriteAllText(Path.Combine(dms, "device-id.txt"), ownId);
+        File.Delete(Path.Combine(dms, "enrollment-token.txt"));
+        _server.Custom = _ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"server_time":"2026-12-01T10:00:00Z","commands":[]}""", Encoding.UTF8, "application/json"),
+        };
+
+        await Client(seal: seal).CheckinAsync(CancellationToken.None);
+
+        Assert.DoesNotContain(_server.Requests, r => r.Path.EndsWith("device/enroll", StringComparison.Ordinal));
+        Assert.Equal(ownId, File.ReadAllText(Path.Combine(dms, "device-id.txt")));
+        Assert.False(seal.Status().Sealed); // the seal is opened now
+    }
+
+    [Fact]
     public async Task TheKeyset_IsOnlyUsedWhenThePinnedRootSignedIt()
     {
         var root = new RootKey("root-1");

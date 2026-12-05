@@ -13,6 +13,34 @@
             </div>
         </x-ui.alert>
 
+        @php $allDone = $setupSummary['done'] === $setupSummary['total']; @endphp
+        <x-ui.card title="Setup checklist" icon="list-checks" data-imaging-setup>
+            <details @if (! $allDone) open @endif>
+                <summary class="cursor-pointer text-sm">
+                    <strong>{{ $setupSummary['done'] }} of {{ $setupSummary['total'] }} steps done.</strong>
+                    @if ($setupSummary['next'])
+                        Next: {{ $setupSummary['next']['title'] }}.
+                    @else
+                        Imaging is set up; the optional checks below improve it.
+                    @endif
+                </summary>
+                <ol class="mt-3 space-y-2" data-imaging-setup-steps>
+                    @foreach ($setup as $step)
+                        <li class="flex items-start gap-3 rounded-lg border p-3 {{ $step['done'] ? 'border-emerald-200 bg-emerald-50/50' : (($setupSummary['next']['key'] ?? null) === $step['key'] ? 'border-amber-300 bg-amber-50' : 'border-slate-200') }}" data-imaging-setup-step="{{ $step['key'] }}" data-done="{{ $step['done'] ? '1' : '0' }}">
+                            <x-icon :name="$step['done'] ? 'circle-check' : ($step['optional'] ? 'circle-dashed' : 'circle-x')" :size="20" class="{{ $step['done'] ? 'text-emerald-600' : 'text-slate-400' }} mt-0.5 shrink-0" />
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-medium">{{ $step['title'] }}@if ($step['optional']) <span class="text-xs font-normal text-slate-500">(optional)</span>@endif</p>
+                                <p class="text-xs text-slate-600">{{ $step['detail'] }}</p>
+                            </div>
+                            @if (! $step['done'] && $step['url'])
+                                <x-ui.button :href="$step['url']" size="sm" class="shrink-0">{{ $step['action'] }}</x-ui.button>
+                            @endif
+                        </li>
+                    @endforeach
+                </ol>
+            </details>
+        </x-ui.card>
+
         <x-ui.card title="Images" icon="hard-drive" flush>
             @if ($images->isEmpty())
                 <x-ui.empty icon="hard-drive" title="No images yet" text="Create an image below, then add its first version from a WIM file (for example install.wim from Windows installation media)." />
@@ -40,7 +68,7 @@
         </x-ui.card>
 
         @if ($canManage)
-            <x-ui.card title="Create an image" icon="plus" description="A name for a standard installation, for example the image of one lab. Versions are added on its page.">
+            <x-ui.card id="create-image" title="Create an image" icon="plus" description="A name for a standard installation, for example the image of one lab. Versions are added on its page.">
                 <form method="POST" action="{{ route('admin.imaging.store') }}" class="grid gap-3 md:grid-cols-3" data-imaging-create>@csrf
                     <x-ui.field label="Name" for="img-name"><input id="img-name" class="ds-input" name="name" required maxlength="120" value="{{ old('name') }}" placeholder="Lab 2 - Windows 11 Education"></x-ui.field>
                     <x-ui.field label="Architecture" for="img-arch"><select id="img-arch" class="ds-select" name="architecture"><option value="amd64">64-bit Intel/AMD (amd64)</option><option value="arm64">ARM64</option></select></x-ui.field>

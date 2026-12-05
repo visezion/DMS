@@ -64,7 +64,7 @@
                 </form>
             </x-ui.card>
 
-            @php($active = $profiles->filter(fn ($p) => $p->state() === 'active'))
+            @php $active = $profiles->filter(fn ($p) => $p->state() === 'active'); @endphp
             <x-ui.card title="Seal a reference PC" icon="lock">
                 <p class="text-sm text-slate-600 mb-3">For a reference PC whose agent is enrolled (agent {{ $minAgent }} or newer). At its next check-in the agent removes its identity (keys, certificate, device id) and keeps only the image token; its record here stops reporting. Run <code>sysprep /generalize /oobe /shutdown</code> next and capture the image. Not for a PC with Native Protection.</p>
                 @if ($active->isEmpty())

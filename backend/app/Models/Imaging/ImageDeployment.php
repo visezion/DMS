@@ -34,6 +34,8 @@ class ImageDeployment extends Model
 
     /** States from which the request can still be withdrawn without touching the PC's disk. */
     public const CANCELLABLE = [self::QUEUED, self::STAGING, self::STAGED, self::ARMING, self::ARMED];
+    /** States DMS cannot withdraw on the PC but an admin may close (the PC is back, or it never came back). */
+    public const CLOSABLE = [self::ENROLLED, self::UPLOADING, self::STALLED];
 
     protected $table = 'image_deployments';
     protected $guarded = [];

@@ -244,48 +244,56 @@ public sealed class AgentSeal
             Source = source,
         }, Json));
 
-        string? oldDeviceId = ReadTrimmed(Path.Combine(_dmsDirectory, "device-id.txt"));
-        var failed = new List<string>();
-        int removed = Wipe(failed);
-
-        if (oldDeviceId is not null && _removeDeviceCertificates is not null)
+        try
         {
-            try
-            {
-                _removeDeviceCertificates(oldDeviceId);
-            }
-            catch (Exception ex)
-            {
-                failed.Add("device certificate: " + ex.Message);
-            }
-        }
+            string? oldDeviceId = ReadTrimmed(Path.Combine(_dmsDirectory, "device-id.txt"));
+            var failed = new List<string>();
+            int removed = Wipe(failed);
 
-        foreach (string name in new[] { "DMS_DEVICE_ID", "DMS_ENROLLMENT_TOKEN" })
+            if (oldDeviceId is not null && _removeDeviceCertificates is not null)
+            {
+                try
+                {
+                    _removeDeviceCertificates(oldDeviceId);
+                }
+                catch (Exception ex)
+                {
+                    failed.Add("device certificate: " + ex.Message);
+                }
+            }
+
+            foreach (string name in new[] { "DMS_DEVICE_ID", "DMS_ENROLLMENT_TOKEN" })
+            {
+                try
+                {
+                    Environment.SetEnvironmentVariable(name, null, EnvironmentVariableTarget.Process);
+                    _setMachineVariable?.Invoke(name, null);
+                }
+                catch (Exception ex)
+                {
+                    failed.Add(name + ": " + ex.Message);
+                }
+            }
+
+            WriteAtomically(TokenPath, token);
+            if (!string.IsNullOrWhiteSpace(apiBaseUrl))
+            {
+                WriteAtomically(Path.Combine(_dmsDirectory, "api-base-url.txt"), apiBaseUrl.Trim());
+            }
+
+            string[] left = IdentityFiles.Where(f => File.Exists(Path.Combine(_dmsDirectory, f))).ToArray();
+            if (left.Length > 0)
+            {
+                return new SealOutcome(false, "Sealed, but these identity files could not be removed: " + string.Join(", ", left) + ". Do not capture this PC; run the seal again as SYSTEM.", removed, failed);
+            }
+
+            return new SealOutcome(true, "Sealed: the agent has no identity and stays silent until sysprep /generalize has run. Run sysprep now and capture the image.", removed, failed);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            try
-            {
-                Environment.SetEnvironmentVariable(name, null, EnvironmentVariableTarget.Process);
-                _setMachineVariable?.Invoke(name, null);
-            }
-            catch (Exception ex)
-            {
-                failed.Add(name + ": " + ex.Message);
-            }
+            // The seal file is already written (the agent stays silent), but the wipe or the token file did not complete.
+            return new SealOutcome(false, "Sealing stopped unexpectedly (" + ex.GetType().Name + ": " + ex.Message + "). Do not capture this PC; run the seal again as SYSTEM.", 0, [ex.Message]);
         }
-
-        WriteAtomically(TokenPath, token);
-        if (!string.IsNullOrWhiteSpace(apiBaseUrl))
-        {
-            WriteAtomically(Path.Combine(_dmsDirectory, "api-base-url.txt"), apiBaseUrl.Trim());
-        }
-
-        string[] left = IdentityFiles.Where(f => File.Exists(Path.Combine(_dmsDirectory, f))).ToArray();
-        if (left.Length > 0)
-        {
-            return new SealOutcome(false, "Sealed, but these identity files could not be removed: " + string.Join(", ", left) + ". Do not capture this PC; run the seal again as SYSTEM.", removed, failed);
-        }
-
-        return new SealOutcome(true, "Sealed: the agent has no identity and stays silent until sysprep /generalize has run. Run sysprep now and capture the image.", removed, failed);
     }
 
     /// <summary>The <c>agent_seal</c> job: the token is kept until the job's result was sent, then <see cref="ApplyPending"/> seals.</summary>
@@ -307,14 +315,63 @@ public sealed class AgentSeal
             pending = null;
         }
 
-        TryDelete(PendingPath);
-        return pending?.Token is { Length: > 0 } token
-            ? Seal(token, null, "dashboard")
-            : new SealOutcome(false, "The pending seal could not be read; nothing was changed.", 0, []);
+        if (pending?.Token is not { Length: > 0 } token)
+        {
+            TryDelete(PendingPath); // unreadable: a retry would read the same
+            return new SealOutcome(false, "The pending seal could not be read; nothing was changed.", 0, []);
+        }
+
+        SealOutcome outcome = Seal(token, null, "dashboard");
+        if (outcome.Ok)
+        {
+            TryDelete(PendingPath); // Seal's wipe normally removed it already
+            return outcome;
+        }
+
+        // Not sealed: keep the token for one retry at the next cycle (the wipe may have removed the file), then give up and remove it.
+        // A half-sealed agent (seal file written) waits for the operator instead: the service does not run this again for it.
+        if (pending.Attempts >= 1 || File.Exists(SealPath))
+        {
+            TryDelete(PendingPath);
+        }
+        else
+        {
+            try
+            {
+                Directory.CreateDirectory(_dmsDirectory);
+                WriteAtomically(PendingPath, JsonSerializer.Serialize(new PendingSeal { Token = pending.Token, RequestedAtUtc = pending.RequestedAtUtc, Attempts = pending.Attempts + 1 }, Json));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // No retry then; the failure is reported to the caller.
+            }
+        }
+
+        return outcome;
     }
 
+    private string EnrolledMarkerPath => Path.Combine(_dmsDirectory, "seal-enrolled.txt");
+
+    /// <summary>
+    /// Written before the new identity of a PC made from the image is saved: it names the device id this PC created itself. If the agent
+    /// stops before the seal is opened, the next start sees that the identity is its own (<see cref="OwnsIdentity"/>) and keeps it, instead of
+    /// treating it as a leftover of the image (the enrolment token is already consumed then, the PC would be locked out).
+    /// </summary>
+    public void RecordEnrollment(string deviceId) => WriteAtomically(EnrolledMarkerPath, deviceId.Trim());
+
+    /// <summary>True when <paramref name="deviceId"/> is the identity this PC enrolled with after the image was applied.</summary>
+    public bool OwnsIdentity(string? deviceId) =>
+        !string.IsNullOrWhiteSpace(deviceId) && string.Equals(ReadTrimmed(EnrolledMarkerPath), deviceId.Trim(), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Opens the seal for good after the first enrolment of a PC made from the image.</summary>
-    public void CompleteAfterEnrollment() => TryDelete(SealPath);
+    public void CompleteAfterEnrollment()
+    {
+        TryDelete(SealPath);
+        if (!File.Exists(SealPath))
+        {
+            TryDelete(EnrolledMarkerPath); // while the seal file is still there, the marker is what protects the new identity
+        }
+    }
 
     /// <summary>Removes the seal on the reference PC: the agent enrols with the token it holds (a new device record).</summary>
     public bool Unseal()
@@ -468,6 +525,8 @@ public sealed class AgentSeal
         public string Token { get; init; } = string.Empty;
 
         public string RequestedAtUtc { get; init; } = string.Empty;
+
+        public int Attempts { get; init; }
     }
 }
 

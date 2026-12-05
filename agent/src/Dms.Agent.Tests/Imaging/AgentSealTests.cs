@@ -24,6 +24,7 @@ internal sealed class FakeSealFacts : IMachineSealFacts
 }
 
 /// <summary>Sealed agent for golden images: what a seal removes and keeps, who may seal, when a sealed agent may enrol, the CLI and the job.</summary>
+[Collection("EnvironmentSerial")]
 public sealed class AgentSealTests : IDisposable
 {
     private const string Token = "image-token-0123456789abcdef";
@@ -265,6 +266,84 @@ public sealed class AgentSealTests : IDisposable
         Assert.Matches(@"^S-1-5-21-\d+-\d+-\d+$", sid);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("short")]
+    [InlineData("a token with spaces 0123456789")]
+    public async Task TheSealJob_RefusesAnEmptyOrMalformedToken_AndLeavesNothingPending(string answer)
+    {
+        EnrolledAgent();
+
+        (string status, _, _) = await new AgentSealHandler(new SealApi { Answer = answer }, Seal).ExecuteAsync(new CommandEnvelopeDto { Type = AgentSealHandler.Type }, CancellationToken.None);
+
+        Assert.Equal("failed", status);
+        Assert.False(Seal().PendingExists);
+        Assert.True(Has("device-id.txt"));
+    }
+
+    [Fact]
+    public void AFailedPendingSeal_IsKeptForOneRetry_AndOnlyRemovedWhenItSealed()
+    {
+        EnrolledAgent();
+        _facts.System = true;
+        _facts.Sid = null; // the seal cannot start: nothing is changed
+        AgentSeal seal = Seal();
+        seal.RequestPending(Token);
+
+        Assert.False(seal.ApplyPending().Ok);
+        Assert.True(seal.PendingExists);
+        Assert.True(Has("device-id.txt"));
+
+        _facts.Sid = "S-1-5-21-1111111111-2222222222-3333333333";
+        SealOutcome second = seal.ApplyPending();
+        Assert.True(second.Ok, second.Detail);
+        Assert.False(seal.PendingExists);
+        Assert.False(Has("device-id.txt"));
+
+        // After the retry it is given up for good.
+        Put("device-id.txt", "7f1c2a56-4d3e-4a8b-9c1d-0e2f3a4b5c6d");
+        File.Delete(Path.Combine(Dms, AgentSeal.FileName));
+        _facts.Sid = null;
+        seal.RequestPending(Token);
+        Assert.False(seal.ApplyPending().Ok);
+        Assert.False(seal.ApplyPending().Ok);
+        Assert.False(seal.PendingExists);
+    }
+
+    [Fact]
+    public void AnUnexpectedErrorAfterTheSealFileWasWritten_IsAFailedOutcome_NotAnException()
+    {
+        EnrolledAgent();
+        _facts.System = true;
+        Put("enrollment-token.txt", "old");
+        // A locked token file: writing the new token fails after the seal file exists and the identity was wiped.
+        using var locked = new FileStream(Path.Combine(Dms, "enrollment-token.txt"), FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        SealOutcome outcome = Seal().Seal(Token, null, "test");
+
+        Assert.False(outcome.Ok);
+        Assert.Contains("stopped unexpectedly", outcome.Detail, StringComparison.Ordinal);
+        Assert.True(Has(AgentSeal.FileName)); // the agent stays silent
+    }
+
+    [Fact]
+    public void TheEnrolmentMarker_NamesTheIdentityThePcCreatedItself_AndGoesWithTheSeal()
+    {
+        _facts.System = true;
+        AgentSeal seal = Seal();
+        Assert.True(seal.Seal(Token, null, "test").Ok);
+        string id = "7f1c2a56-4d3e-4a8b-9c1d-0e2f3a4b5c6d";
+
+        seal.RecordEnrollment(id);
+
+        Assert.True(seal.OwnsIdentity(id));
+        Assert.False(seal.OwnsIdentity("11111111-2222-3333-4444-555555555555"));
+        Assert.False(seal.OwnsIdentity(null));
+        seal.CompleteAfterEnrollment();
+        Assert.False(seal.Status().Sealed);
+        Assert.False(seal.OwnsIdentity(id));
+    }
+
     public void Dispose() => _folder.Dispose();
 
     private sealed class SealApi : IImagingApi
@@ -273,10 +352,12 @@ public sealed class AgentSealTests : IDisposable
 
         public bool Refuse { get; init; }
 
+        public string? Answer { get; init; }
+
         public Task<string> GetAgentSealTokenAsync(CancellationToken cancellationToken)
         {
             Calls++;
-            return Refuse ? throw new HttpRequestException("seal refused (409): already handed out") : Task.FromResult(Token);
+            return Refuse ? throw new HttpRequestException("seal refused (409): already handed out") : Task.FromResult(Answer ?? Token);
         }
 
         public Task<JsonDocument> GetImagingPersonalizeAsync(string deploymentId, CancellationToken cancellationToken) => throw new NotSupportedException();

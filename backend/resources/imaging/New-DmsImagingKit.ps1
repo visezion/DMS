@@ -69,20 +69,46 @@ $agentPath = if ($kit.agent_package) { Get-KitFile $kit.agent_package ([string]$
 # The stick
 $disk = Get-Disk -Number $DiskNumber
 if ($disk.BusType -ne 'USB') { throw "Disk $DiskNumber is not a USB disk ($($disk.BusType)). Choose the stick." }
+if ($disk.IsSystem -or $disk.IsBoot) { throw "Disk $DiskNumber holds the running Windows (system or boot disk). It is never erased." }
 $needed = (Get-Item -LiteralPath $imagePath).Length + 3GB
 if ($disk.Size -lt $needed) { throw "The stick is too small: $([math]::Round($disk.Size / 1GB)) GB, at least $([math]::Ceiling($needed / 1GB)) GB are needed." }
 Write-Host ''
-Write-Host "Disk $DiskNumber : $($disk.FriendlyName), $([math]::Round($disk.Size / 1GB)) GB. EVERYTHING ON IT IS ERASED." -ForegroundColor Yellow
+Write-Host "Disk $DiskNumber : $($disk.FriendlyName), $([math]::Round($disk.Size / 1GB, 1)) GB. EVERYTHING ON IT IS ERASED." -ForegroundColor Yellow
+Write-Host 'It holds these partitions now:'
+$existing = @(Get-Partition -DiskNumber $DiskNumber -ErrorAction SilentlyContinue)
+if ($existing.Count -eq 0) { Write-Host '  (none)' }
+foreach ($p in $existing) {
+    $vol = if ($p.DriveLetter -match '^[A-Za-z]$') { Get-Volume -DriveLetter $p.DriveLetter -ErrorAction SilentlyContinue } else { $null }
+    Write-Host ("  partition {0}: {1} GB, {2}{3}" -f $p.PartitionNumber, [math]::Round($p.Size / 1GB, 1), $p.Type, $(if ($vol) { ", $($p.DriveLetter): '$($vol.FileSystemLabel)' $($vol.FileSystem)" } else { '' }))
+}
 if ((Read-Host 'Type the disk number again to erase it') -ne [string]$DiskNumber) { throw 'Cancelled: nothing was changed.' }
 
 Clear-Disk -Number $DiskNumber -RemoveData -RemoveOEM -Confirm:$false
+# Let the disk settle (the partition table is re-read asynchronously) before it is initialized.
+for ($i = 0; $i -lt 15; $i++) {
+    Start-Sleep -Seconds 1
+    $d = Get-Disk -Number $DiskNumber
+    if ($d.PartitionStyle -eq 'RAW' -and -not $d.IsOffline) { break }
+}
+if ($d.IsOffline) { Set-Disk -Number $DiskNumber -IsOffline $false }
 Initialize-Disk -Number $DiskNumber -PartitionStyle MBR
 $bootPart = New-Partition -DiskNumber $DiskNumber -Size 2GB -IsActive -AssignDriveLetter
 Format-Volume -Partition $bootPart -FileSystem FAT32 -NewFileSystemLabel 'DMSBOOT' -Confirm:$false | Out-Null
 $dataPart = New-Partition -DiskNumber $DiskNumber -UseMaximumSize -AssignDriveLetter
 Format-Volume -Partition $dataPart -FileSystem NTFS -NewFileSystemLabel 'DMSKIT' -Confirm:$false | Out-Null
-$boot = "$($bootPart.DriveLetter):"
-$data = "$($dataPart.DriveLetter):"
+# The letters are assigned asynchronously too: read them back from the partitions.
+for ($i = 0; $i -lt 15; $i++) {
+    $bootLetter = (Get-Partition -DiskNumber $DiskNumber -PartitionNumber $bootPart.PartitionNumber).DriveLetter
+    $dataLetter = (Get-Partition -DiskNumber $DiskNumber -PartitionNumber $dataPart.PartitionNumber).DriveLetter
+    if ("$bootLetter" -match '^[A-Za-z]$' -and "$dataLetter" -match '^[A-Za-z]$') { break }
+    Start-Sleep -Seconds 1
+}
+if ("$bootLetter" -notmatch '^[A-Za-z]$' -or "$dataLetter" -notmatch '^[A-Za-z]$') { throw "Windows did not assign drive letters to the new partitions of disk $DiskNumber. Unplug the stick, plug it in again and run the tool again." }
+$boot = "${bootLetter}:"
+$data = "${dataLetter}:"
+$free = (Get-Volume -DriveLetter $dataLetter).SizeRemaining
+$wimSize = (Get-Item -LiteralPath $imagePath).Length
+if ($free -lt $wimSize + 1GB) { throw "The data partition has $([math]::Round($free / 1GB, 1)) GB free, the image needs $([math]::Round($wimSize / 1GB, 1)) GB plus 1 GB for the drivers and the agent." }
 
 Write-Host 'Writing the WinPE boot files...'
 & robocopy.exe $media "$boot\" /E /NFL /NDL /NJH /NJS | Out-Null

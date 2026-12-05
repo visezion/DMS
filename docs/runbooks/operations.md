@@ -267,9 +267,12 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - Failed before "armed": nothing on the PC changed. The error is on the deployment page (download, hash, disk space, engine import). Fix and deploy again.
 - Stalled (armed and silent for `imaging.stall_hours`, default 6): go to the PC.
   - At the WinPE screen or after a failed apply, the runner restarts into WinPE again by itself (it made the recovery entry the default); its logs are in `\DMSRecovery\logs` on the host volume (in WinPE usually `C:` or `D:`).
-  - Windows started but did not enroll: check `C:\DMSRecovery\logs\bootstrap.log` and the scheduled task `DMS\Bootstrap`. The rebind token is valid for `imaging.rebind_token_hours` (72); after that, enroll the PC by hand with a normal token (it becomes a new device record).
+  - Windows started but did not enroll: check `C:\DMSRecovery\logs\bootstrap.log` and the scheduled task `DMS\Bootstrap` (it retries every 15 minutes; after 24 hours it removes the answer file and its secrets and stops). The rebind token is valid for `imaging.rebind_token_hours` (72); after that, enroll the PC by hand with a normal token (it becomes a new device record).
   - Windows started but is not in the domain: the offline join blob is used during setup; check `C:\Windows\Panther\UnattendGC\setupact.log` and the `djoin` events. The computer account is reused, never deleted, so a later normal join with the same name keeps its groups.
-- Cancel works until the PC restarts into WinPE (statuses queued to armed). After that, wait for the result.
+- Cancel works until the PC restarts into WinPE (statuses queued to armed). An armed PC is told to withdraw; until it confirms, its token stays valid so it can still come back if it re-images anyway. After the restart, wait for the result.
+- A stalled, enrolled or uploading deployment that you have checked on the PC: press **Close** on its page. Until then the PC cannot be re-imaged again.
+- Deployments whose PC was off too long fail by themselves (download not started within 3 days, not armed within 12 hours); nothing on the PC changed. Deploy again when it is online.
+- First steps and server problems (scheduler, disk space, HTTPS): the **Setup checklist** on Windows images shows what is missing.
 - Rollback: deploy the previous approved version the same way.
 
 ### Incident: a capture failed
@@ -306,6 +309,12 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - `GET https://<dms>:9443/v1/health` shows each OpenLDAP host and DC with `ok` and `ms`. The service log has one line when a host stops answering and one when it is back.
 - If a host shows `ok: false` while it answers other clients quickly, the LDAP library in the service is stuck. The service refuses new directory calls once 8 are stuck and exits with code 75 after one stays stuck for 5 minutes; systemd (`Restart=always`), Supervisor (`autorestart=unexpected`) and the Windows service (recovery actions plus `sc failureflag 1`, set by `install-windows-service.ps1`) restart it. A Windows service installed before this change needs `sc.exe failureflag DmsAuthService 1` once.
 - If it keeps restarting, check the directory server's TLS (StartTLS or LDAPS certificate, CA) and the network path; the restarts only limit the damage.
+
+## Turkish translation: English text on a Turkish page
+- Find what is missing: `DMS_I18N_REPORT=missing.json php artisan test --filter=TurkishCoverageTest` (lists each phrase and the pages it appears on).
+- Add the phrases to `backend/lang/tr/runtime/manual.php` (English exactly as rendered => Turkish; `#` for numbers). Use proper Turkish letters and the same terms as the rest (cihaz, ajan, ilke, görev, imaj, etki alanı).
+- Text in code blocks, commands, file names and form values stays English on purpose. Error messages shown after an action are in `messages.php`.
+- No restart is needed: the dictionaries are reloaded when a file changes (with OPcache, after its revalidation interval).
 
 ## Remote install note
 Standalone IP deployment scripts were removed from this project.

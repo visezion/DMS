@@ -2,71 +2,376 @@
 
 namespace App\Support;
 
+/**
+ * Translates the rendered admin HTML into the user's language with the phrase dictionaries in lang/{locale}/runtime.php and
+ * lang/{locale}/runtime/*.php (English phrase => translation). Per text node it tries, in order:
+ *  1. the whole text (whitespace collapsed, entities decoded);
+ *  2. the whole text with every number replaced by "#" (translations put the numbers back with #1, #2, ... or # in order);
+ *  3. the longest dictionary phrases at word boundaries, left to right, so a phrase never matches inside a longer word.
+ * Code, preformatted text, form fields and scripts are never translated. Placeholder, title, aria-label, alt and the message of an
+ * inline confirm('...') are translated like text.
+ */
 class UiTextLocalizer
 {
+    /** Elements whose content is never translated (commands, tokens, user input, scripts). */
+    private const PROTECTED_ELEMENTS = 'script|style|pre|code|textarea|kbd|samp';
+
+    /** @var array<string, array{exact:array<string,string>,numbered:array<string,string>,index:array<string,list<string>>,stamp:string}> */
+    private static array $compiled = [];
+
+    /** @var array<string,string>|null a dictionary that replaces the files (tests) */
+    private static ?array $fake = null;
+
+    /** Tests: use this dictionary instead of lang/{locale}/runtime*.php (null restores the files). */
+    public static function fake(?array $map): void
+    {
+        self::$fake = $map;
+        self::$compiled = [];
+    }
+
     public function translateHtml(string $html, string $locale): string
     {
-        $locale = LocaleManager::normalize($locale);
-        if ($locale === 'en') {
+        $dict = $this->dictionary($locale);
+        if ($dict === null) {
             return $html;
         }
 
-        $path = lang_path($locale.DIRECTORY_SEPARATOR.'runtime.php');
-        if (! is_file($path)) {
-            return $html;
-        }
+        // Inline scripts: a string literal that is exactly a known phrase of several words (a status or error message shown by the
+        // script) is translated; nothing else in a script is touched.
+        $html = preg_replace_callback('/(<script\b(?![^>]*\bsrc=)[^>]*>)(.*?)(<\/script>)/is', function (array $m) use ($dict): string {
+            $js = preg_replace_callback('/([\'"])((?:\\\\.|(?!\1)[^\\\\\r\n])*)\1/', function (array $l) use ($dict): string {
+                $plain = stripcslashes($l[2]);
+                if (! str_contains($plain, ' ') || ! preg_match('/[A-Za-z]{2}/', $plain)) {
+                    return $l[0];
+                }
+                $translated = $this->translateWhole($plain, $dict);
 
-        $map = require $path;
-        if (! is_array($map) || $map === []) {
-            return $html;
-        }
+                return $translated === null ? $l[0] : $l[1].addcslashes($translated, $l[1]."\\\n\r").$l[1];
+            }, $m[2]) ?? $m[2];
 
-        $protectedBlocks = [];
-        $html = preg_replace_callback('/<(script|style)\b[^>]*>.*?<\/\1>/is', function (array $matches) use (&$protectedBlocks): string {
-            $token = '__DMS_LOCALIZER_BLOCK_'.count($protectedBlocks).'__';
-            $protectedBlocks[$token] = $matches[0];
+            return $m[1].$js.$m[3];
+        }, $html) ?? $html;
+
+        $protected = [];
+        $html = preg_replace_callback('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', function (array $m) use (&$protected): string {
+            $token = '__DMS_LOCALIZER_BLOCK_'.count($protected).'__';
+            $protected[$token] = $m[0];
 
             return $token;
         }, $html) ?? $html;
 
         $segments = preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
         if (! is_array($segments)) {
-            return $this->restoreProtectedBlocks($html, $protectedBlocks);
+            return strtr($html, $protected);
         }
-
-        foreach ($segments as $index => $segment) {
-            if ($segment === '' || str_starts_with($segment, '<')) {
+        foreach ($segments as $i => $segment) {
+            if ($segment === '') {
                 continue;
             }
-
-            $segments[$index] = strtr($segment, $map);
+            $segments[$i] = str_starts_with($segment, '<') ? $this->translateTag($segment, $dict) : $this->translateHtmlText($segment, $dict);
         }
 
-        $translated = implode('', $segments);
-        $translated = preg_replace_callback(
-            '/\b(placeholder|title|aria-label|alt)=("([^"]*)"|\'([^\']*)\')/i',
-            static function (array $matches) use ($map): string {
-                $attribute = $matches[1];
-                $quote = $matches[2][0];
-                $value = $matches[3] !== '' ? $matches[3] : $matches[4];
-
-                return $attribute.'='.$quote.strtr($value, $map).$quote;
-            },
-            $translated
-        ) ?? $translated;
-
-        return $this->restoreProtectedBlocks($translated, $protectedBlocks);
+        return strtr(implode('', $segments), $protected);
     }
 
     /**
-     * @param  array<string, string>  $protectedBlocks
+     * The translation of one plain-text phrase (used by the coverage command and tests). Returns the text and the parts no phrase covered.
+     *
+     * @return array{text:string,untranslated:string}
      */
-    protected function restoreProtectedBlocks(string $html, array $protectedBlocks): string
+    public function translatePlain(string $text, string $locale): array
     {
-        if ($protectedBlocks === []) {
-            return $html;
+        $dict = $this->dictionary($locale);
+        if ($dict === null) {
+            return ['text' => $text, 'untranslated' => $text];
         }
 
-        return strtr($html, $protectedBlocks);
+        return $this->translateCore($text, $dict);
+    }
+
+    /**
+     * Phrases of a rendered English page that would stay (partly) English in this locale: every text node and translated attribute
+     * whose uncovered part still holds a word. Product names, acronyms and the given extra words do not count.
+     *
+     * @param  list<string>  $ignoreWords
+     * @return list<string>
+     */
+    public function untranslated(string $html, string $locale, array $ignoreWords = []): array
+    {
+        $dict = $this->dictionary($locale) ?? ['exact' => [], 'numbered' => [], 'index' => [], 'stamp' => ''];
+        $html = (string) preg_replace('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', ' ', $html);
+        $texts = [];
+        foreach (preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $segment) {
+            if (str_starts_with($segment, '<')) {
+                if (preg_match_all('/\b(?:placeholder|title|aria-label|alt)=(?:"([^"]*)"|\'([^\']*)\')/i', $segment, $m, PREG_SET_ORDER)) {
+                    foreach ($m as $a) {
+                        $texts[] = $a[1] !== '' ? $a[1] : ($a[2] ?? '');
+                    }
+                }
+                if (preg_match_all("/confirm\\('((?:[^'\\\\]|\\\\.)*)'\\)/", $segment, $c)) {
+                    array_push($texts, ...array_map('stripslashes', $c[1]));
+                }
+            } else {
+                $texts[] = $segment;
+            }
+        }
+        $ignore = array_flip(array_map('strtolower', array_merge(self::UNTRANSLATED_WORDS, $ignoreWords)));
+        $missing = [];
+        foreach ($texts as $text) {
+            $plain = trim(html_entity_decode((string) preg_replace('/\s+/u', ' ', $text), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            if ($plain === '' || ! preg_match('/[A-Za-z]{2}/', $plain)) {
+                continue;
+            }
+            $left = $this->translateCore($plain, $dict)['untranslated'];
+            // E-mail addresses, IDs and host names are data, not words.
+            $left = (string) preg_replace('/\S+@\S+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i', ' ', $left);
+            preg_match_all('/[A-Za-z][A-Za-z\'-]*[A-Za-z]|[A-Za-z]/', $left, $w);
+            foreach ($w[0] as $word) {
+                // Acronyms (DMS, PC, WIM) and single letters stay as they are in every language.
+                if (strlen($word) > 1 && strtoupper($word) !== $word && ! isset($ignore[strtolower($word)])) {
+                    $missing[$plain] = true;
+                    break;
+                }
+            }
+        }
+
+        return array_keys($missing);
+    }
+
+    /** Phrases translated only when they are the whole text of a node (see compile()). */
+    private const WHOLE_ONLY = [
+        'a' => 1, 'an' => 1, 'the' => 1, 'of' => 1, 'to' => 1, 'in' => 1, 'on' => 1, 'at' => 1, 'by' => 1, 'for' => 1, 'and' => 1, 'or' => 1,
+        'with' => 1, 'from' => 1, 'as' => 1, 'is' => 1, 'are' => 1, 'be' => 1, 'it' => 1, 'its' => 1, 'this' => 1, 'that' => 1, 'if' => 1,
+        'then' => 1, 'than' => 1, 'not' => 1, 'no' => 1, 'yes' => 1, 'all' => 1, 'any' => 1, 'each' => 1, 'per' => 1, 'via' => 1, 'into' => 1,
+        'click' => 1, 'press' => 1, 'open' => 1, 'see' => 1, 'use' => 1, 'run' => 1, 'go to' => 1, 'start in' => 1, 'move to' => 1,
+        'put pcs in' => 1, 'type' => 1, 'choose' => 1, 'select' => 1, 'set' => 1, 'add' => 1, 'new' => 1, 'more' => 1, 'less' => 1,
+    ];
+
+    /** Product and technical names that are written the same in every language. */
+    public const UNTRANSLATED_WORDS = [
+        'Windows', 'WinPE', 'BitLocker', 'Samba', 'Microsoft', 'VMware', 'Hyper-V', 'Intel', 'Linux', 'Ubuntu', 'Docker', 'PowerShell',
+        'sysprep', 'wimlib', 'wimlib-imagex', 'nginx', 'Laravel', 'Pester', 'Lucide', 'Chrome', 'Edge', 'Firefox', 'Brave', 'Wi-Fi',
+        'NVMe', 'amd64', 'arm64', 'x64', 'x86', 'dmsfreeze', 'djoin', 'bcdboot', 'diskpart', 'robocopy', 'gpupdate', 'gpresult',
+        'OpenLDAP', 'LDAPS', 'Kerberos', 'SetupComplete', 'install.wim', 'boot.wim', 'boot.sdi', 'iPXE', 'GitHub', 'OpenAI', 'Ollama',
+        'Faronics', 'DMSAgent', 'DmsFreeze', 'Gmail', 'Outlook', 'Slack', 'OneDrive',
+    ];
+
+    /** @return list<string> every phrase the dictionaries of this locale define */
+    public function phrases(string $locale): array
+    {
+        $dict = $this->dictionary($locale);
+
+        return $dict === null ? [] : array_keys($dict['exact'] + $dict['numbered']);
+    }
+
+    private function translateTag(string $tag, array $dict): string
+    {
+        if (str_starts_with($tag, '</') || str_starts_with($tag, '<!')) {
+            return $tag;
+        }
+
+        $tag = preg_replace_callback('/\b(placeholder|title|aria-label|alt)=("([^"]*)"|\'([^\']*)\')/i', function (array $m) use ($dict): string {
+            $quote = $m[2][0];
+            $value = $m[3] !== '' ? $m[3] : ($m[4] ?? '');
+            $translated = $this->translateHtmlText($value, $dict);
+
+            return $m[1].'='.$quote.($quote === '"' ? str_replace('"', '&quot;', $translated) : str_replace("'", '&#039;', $translated)).$quote;
+        }, $tag) ?? $tag;
+
+        // onsubmit="return confirm('...')": the message is a JavaScript string inside an attribute.
+        return preg_replace_callback("/confirm\\('((?:[^'\\\\]|\\\\.)*)'\\)/", function (array $m) use ($dict): string {
+            $plain = html_entity_decode(stripslashes($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $translated = $this->translateCore($plain, $dict)['text'];
+            if ($translated === $plain) {
+                return $m[0];
+            }
+
+            return "confirm('".htmlspecialchars(addcslashes($translated, "'\\"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false)."')";
+        }, $tag) ?? $tag;
+    }
+
+    /** A text node as it appears in HTML (entities, line breaks): unchanged when nothing matches. */
+    private function translateHtmlText(string $segment, array $dict): string
+    {
+        if (trim($segment) === '' || ! preg_match('/\p{L}/u', $segment)) {
+            return $segment;
+        }
+        preg_match('/^(\s*)(.*?)(\s*)$/su', $segment, $parts);
+        $plain = html_entity_decode((string) preg_replace('/\s+/u', ' ', $parts[2]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $translated = $this->translateCore($plain, $dict)['text'];
+        if ($translated === $plain) {
+            return $segment;
+        }
+
+        return $parts[1].htmlspecialchars($translated, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false).$parts[3];
+    }
+
+    /** @return array{text:string,untranslated:string} */
+    private function translateCore(string $text, array $dict): array
+    {
+        if (isset($dict['exact'][$text])) {
+            return ['text' => $dict['exact'][$text], 'untranslated' => ''];
+        }
+
+        $numbers = [];
+        $template = preg_replace_callback('/\d+(?:[.,:]\d+)*/', function (array $m) use (&$numbers): string {
+            $numbers[] = $m[0];
+
+            return '#';
+        }, $text);
+        if (isset($dict['numbered'][$template])) {
+            // Also a literal "#" in the text (for example the column header "#"), with no numbers to put back.
+            return ['text' => self::fillNumbers($dict['numbered'][$template], $numbers), 'untranslated' => ''];
+        }
+
+        return $this->translateFragments($text, $dict);
+    }
+
+    /** The translation of the whole text (exact or with numbers), never of fragments; null when there is none. */
+    private function translateWhole(string $text, array $dict): ?string
+    {
+        if (isset($dict['exact'][$text])) {
+            return $dict['exact'][$text];
+        }
+        $numbers = [];
+        $template = preg_replace_callback('/\d+(?:[.,:]\d+)*/', function (array $m) use (&$numbers): string {
+            $numbers[] = $m[0];
+
+            return '#';
+        }, $text);
+
+        return $numbers !== [] && isset($dict['numbered'][$template]) ? self::fillNumbers($dict['numbered'][$template], $numbers) : null;
+    }
+
+    /** @param  list<string>  $numbers */
+    private static function fillNumbers(string $translation, array $numbers): string
+    {
+        $translation = preg_replace_callback('/#(\d+)/', fn (array $m) => $numbers[(int) $m[1] - 1] ?? $m[0], $translation) ?? $translation;
+        $next = 0;
+
+        return preg_replace_callback('/#(?!\d)/', function () use ($numbers, &$next): string {
+            return $numbers[$next++] ?? '#';
+        }, $translation) ?? $translation;
+    }
+
+    /** @return array{text:string,untranslated:string} longest phrases at word boundaries, left to right */
+    private function translateFragments(string $text, array $dict): array
+    {
+        $out = '';
+        $left = '';
+        $length = strlen($text);
+        $i = 0;
+        while ($i < $length) {
+            $atWordStart = $i === 0 || ! self::isWordByte($text, $i - 1);
+            if ($atWordStart) {
+                $key = self::firstToken($text, $i);
+                foreach ($dict['index'][$key] ?? [] as $phrase) {
+                    $n = strlen($phrase);
+                    if (substr_compare($text, $phrase, $i, $n) === 0 && ($i + $n >= $length || ! self::isWordByte($text, $i + $n) || ! self::isWordByte($phrase, $n - 1))) {
+                        $out .= $dict['exact'][$phrase];
+                        $i += $n;
+                        continue 2;
+                    }
+                }
+            }
+            // No phrase here: copy up to the next word start.
+            $start = $i;
+            $i++;
+            while ($i < $length && (self::isWordByte($text, $i) && self::isWordByte($text, $i - 1))) {
+                $i++;
+            }
+            $chunk = substr($text, $start, $i - $start);
+            $out .= $chunk;
+            $left .= $chunk;
+        }
+
+        return ['text' => $out, 'untranslated' => $left];
+    }
+
+    /** The first word of the text at this position (the index key), or its first character when it does not start with a letter. */
+    private static function firstToken(string $text, int $at): string
+    {
+        if (! self::isWordByte($text, $at)) {
+            return mb_substr(substr($text, $at, 4), 0, 1, 'UTF-8');
+        }
+        $end = $at;
+        $length = strlen($text);
+        while ($end < $length && self::isWordByte($text, $end)) {
+            $end++;
+        }
+
+        return substr($text, $at, $end - $at);
+    }
+
+    /** Letters, digits, underscore and every byte of a multibyte (UTF-8) character count as word characters. */
+    private static function isWordByte(string $text, int $at): bool
+    {
+        $c = ord($text[$at]);
+
+        return $c >= 0x80 || ($c >= 0x30 && $c <= 0x39) || ($c >= 0x41 && $c <= 0x5A) || ($c >= 0x61 && $c <= 0x7A) || $c === 0x5F;
+    }
+
+    /** @return array{exact:array<string,string>,numbered:array<string,string>,index:array<string,list<string>>,stamp:string}|null */
+    private function dictionary(string $locale): ?array
+    {
+        $locale = LocaleManager::normalize($locale);
+        if ($locale === 'en') {
+            return null;
+        }
+        if (self::$fake !== null) {
+            return self::$compiled[$locale] ??= $this->compile(self::$fake, 'fake');
+        }
+        $files = array_values(array_filter(array_merge(
+            [lang_path($locale.DIRECTORY_SEPARATOR.'runtime.php')],
+            glob(lang_path($locale.DIRECTORY_SEPARATOR.'runtime'.DIRECTORY_SEPARATOR.'*.php')) ?: [],
+        ), 'is_file'));
+        if ($files === []) {
+            return null;
+        }
+        $stamp = implode('|', array_map(fn (string $f) => $f.':'.filemtime($f), $files));
+        if ((self::$compiled[$locale]['stamp'] ?? null) === $stamp) {
+            return self::$compiled[$locale];
+        }
+
+        $map = [];
+        foreach ($files as $file) {
+            $entries = require $file;
+            if (is_array($entries)) {
+                $map = array_merge($map, array_filter($entries, fn ($v, $k) => is_string($k) && is_string($v) && $k !== '' && $v !== '', ARRAY_FILTER_USE_BOTH));
+            }
+        }
+
+        return self::$compiled[$locale] = $this->compile($map, $stamp);
+    }
+
+    /** @return array{exact:array<string,string>,numbered:array<string,string>,index:array<string,list<string>>,stamp:string} */
+    private function compile(array $map, string $stamp): array
+    {
+        $exact = [];
+        $numbered = [];
+        $index = [];
+        foreach ($map as $phrase => $translation) {
+            $phrase = (string) preg_replace('/\s+/u', ' ', trim((string) $phrase));
+            if ($phrase === '') {
+                continue;
+            }
+            if (str_contains($phrase, '#')) {
+                $numbered[$phrase] = $translation;
+
+                continue;
+            }
+            $exact[$phrase] = $translation;
+            // Short function words and lone verbs ("The", "of", "Click") are only translated as a whole text, never inside a longer one,
+            // where they would break a sentence that is partly covered by other phrases.
+            if (! isset(self::WHOLE_ONLY[strtolower(rtrim($phrase, ' .:,'))])) {
+                $index[self::firstToken($phrase, 0)][] = $phrase;
+            }
+        }
+        foreach ($index as $key => $phrases) {
+            usort($phrases, fn (string $a, string $b) => strlen($b) <=> strlen($a));
+            $index[$key] = $phrases;
+        }
+
+        return ['exact' => $exact, 'numbered' => $numbered, 'index' => $index, 'stamp' => $stamp];
     }
 }

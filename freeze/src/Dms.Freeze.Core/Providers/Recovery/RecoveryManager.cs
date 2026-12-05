@@ -43,6 +43,29 @@ public sealed class RecoveryManager
         _options = options ?? new RecoveryOptions();
         _engineVersion = engineVersion;
         _builder = new WinPeBuilder(host, runner, platform, clock);
+        _runner = runner;
+    }
+
+    private readonly IProcessRunner _runner;
+
+    /// <summary>The serial number of a volume (lower case hex) from <c>fsutil fsinfo volumeinfo</c>, or null when it cannot be read. The text is parsed language independently (the <c>0x...</c> value).</summary>
+    private async Task<string?> VolumeSerialAsync(string volume, CancellationToken cancellationToken)
+    {
+        try
+        {
+            ProcessResult r = await _runner.RunAsync(new ProcessRequest("fsutil.exe", ["fsinfo", "volumeinfo", volume], TimeSpan.FromSeconds(20)), cancellationToken).ConfigureAwait(false);
+            if (!r.Succeeded)
+            {
+                return null;
+            }
+
+            System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(r.StandardOutput ?? string.Empty, @"0x([0-9a-fA-F]{4,16})");
+            return m.Success ? m.Groups[1].Value.ToLowerInvariant() : null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return null;
+        }
     }
 
     private string? _resolvedHostVolume;
@@ -714,7 +737,7 @@ public sealed class RecoveryManager
             done.Add(new RecoveryStep("stage_runner", "ok", "SHA-256 " + runnerSha));
         }
 
-        op = op with { EntryId = entryId, RunnerSha256 = runnerSha };
+        op = op with { EntryId = entryId, RunnerSha256 = runnerSha, HostVolumeSerial = await VolumeSerialAsync(paths.HostVolume, cancellationToken).ConfigureAwait(false) };
 
         _host.DeleteFile(paths.Result);
         if (_host.WriteText(paths.PendingOp, JsonSerializer.Serialize(op, Indented)) is { } writeError)

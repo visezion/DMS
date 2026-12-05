@@ -253,9 +253,19 @@ if ($Sealed) {
   # Before the first start, so the service never enrols on this reference PC.
   $sealArgs = @("seal", "--token-file", $SealTokenFile)
   if (-not [string]::IsNullOrWhiteSpace($ApiBaseUrl)) { $sealArgs += @("--api-base-url", $ApiBaseUrl) }
-  $sealOutput = & $ExePath @sealArgs | Out-String
-  if ($LASTEXITCODE -ne 0) { throw "Sealing the agent failed: $sealOutput" }
-  Write-Host $sealOutput
+  try {
+    $sealOutput = & $ExePath @sealArgs | Out-String
+    if ($LASTEXITCODE -ne 0) { throw "Sealing the agent failed: $sealOutput" }
+    Write-Host $sealOutput
+  }
+  catch {
+    # An unsealed agent must not start at the next boot of the reference PC (it would enrol this PC and take the image's identity):
+    # disable the service and remove it, then report the failure.
+    $sealFailure = $_.Exception.Message
+    & sc.exe config $ServiceName start= disabled | Out-Null
+    & sc.exe delete $ServiceName | Out-Null
+    throw "The agent service was removed again because sealing failed: $sealFailure"
+  }
 }
 
 Invoke-ScOrThrow -Arguments @("start", $ServiceName) -ErrorMessage "Failed to start service $ServiceName"

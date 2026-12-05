@@ -21,7 +21,7 @@ class ImagingKit extends Model
 
     protected function casts(): array
     {
-        return ['unattended_wipe' => 'boolean', 'domain_join' => 'boolean', 'max_uses' => 'integer', 'next_number' => 'integer', 'expires_at' => 'datetime', 'revoked_at' => 'datetime'];
+        return ['unattended_wipe' => 'boolean', 'domain_join' => 'boolean', 'max_uses' => 'integer', 'enrolled_count' => 'integer', 'next_number' => 'integer', 'expires_at' => 'datetime', 'revoked_at' => 'datetime'];
     }
 
     public function version(): BelongsTo

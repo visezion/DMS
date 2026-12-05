@@ -553,6 +553,17 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
 
         if (seal.Sealed)
         {
+            // The identity may be this PC's own: it enrolled, saved its device id and stopped (or could not delete seal.json) before the seal was
+            // opened. The marker written before the save tells it apart from an image leftover; erasing it would lock the PC out, as the
+            // enrolment token is already used.
+            string ownId = ResolveDeviceId();
+            if (ownId != EmptyDeviceId && (_seal.OwnsIdentity(ownId) || _seal.OwnsIdentity(ReadPersistedDeviceId())))
+            {
+                _seal.CompleteAfterEnrollment();
+                ConsumeEnrollmentToken();
+                return ownId;
+            }
+
             _seal.RemoveLeftoverIdentity();
             ClearPersistedDeviceId();
             _requestSigningPublicKeyBase64 = null;
@@ -620,12 +631,18 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             throw new InvalidOperationException("Enrollment succeeded but device_id was not returned.");
         }
 
-        PersistDeviceId(enrolled.DeviceId);
-        ConsumeEnrollmentToken();
         if (seal.Sealed)
         {
-            _seal.CompleteAfterEnrollment();
+            _seal.RecordEnrollment(enrolled.DeviceId); // before the save: see the check at the top
         }
+
+        PersistDeviceId(enrolled.DeviceId);
+        if (seal.Sealed)
+        {
+            _seal.CompleteAfterEnrollment(); // right after the identity exists, before anything else can stop the agent
+        }
+
+        ConsumeEnrollmentToken();
 
         _bootstrapConfiguration.PersistCheckinInterval(enrolled.Bootstrap?.CheckinIntervalSeconds);
         PersistBehaviorIngestToken(enrolled.Bootstrap?.BehaviorIngestToken);
@@ -650,6 +667,18 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
         }
 
         return EmptyDeviceId;
+    }
+
+    private string? ReadPersistedDeviceId()
+    {
+        try
+        {
+            return File.Exists(_deviceIdPath) ? File.ReadAllText(_deviceIdPath).Trim() : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
     }
 
     private void PersistDeviceId(string deviceId)
@@ -997,8 +1026,27 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             throw new HttpRequestException($"capture upload refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
         }
 
-        using JsonDocument doc = JsonDocument.Parse(body);
-        return (doc.RootElement.GetProperty("received_bytes").GetInt64(), doc.RootElement.GetProperty("chunk_bytes").GetInt32());
+        using JsonDocument doc = ParseImagingAnswer(body, response.StatusCode, "capture upload");
+        if (!doc.RootElement.TryGetProperty("received_bytes", out JsonElement received) || received.ValueKind != JsonValueKind.Number
+            || !doc.RootElement.TryGetProperty("chunk_bytes", out JsonElement chunkBytes) || chunkBytes.ValueKind != JsonValueKind.Number)
+        {
+            throw new HttpRequestException("capture upload: the server's answer has no received_bytes and chunk_bytes.");
+        }
+
+        return (received.GetInt64(), chunkBytes.GetInt32());
+    }
+
+    /// <summary>Parses a JSON answer of the imaging API; an empty body is <c>{}</c>, a body that is not JSON (a proxy's HTML page) a clear error.</summary>
+    private static JsonDocument ParseImagingAnswer(string body, HttpStatusCode status, string what)
+    {
+        try
+        {
+            return JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+        }
+        catch (JsonException)
+        {
+            throw new HttpRequestException($"{what}: the server answered {(int)status} with something that is not JSON ({Imaging.ImagingText.Message(body)}).");
+        }
     }
 
     /// <summary>One capture chunk (raw bytes; the request signature covers their SHA-256). Returns the bytes the server holds after it.</summary>
@@ -1023,10 +1071,21 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             return _httpClient.SendAsync(request, ct);
         }, cancellationToken);
         string body = await response.Content.ReadAsStringAsync(cancellationToken);
-        using JsonDocument doc = JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
-        if (response.StatusCode == System.Net.HttpStatusCode.Conflict && doc.RootElement.TryGetProperty("offset", out JsonElement offset))
+        // The status comes first: an error page (HTML, empty) is reported as what it is, not as a JSON failure.
+        if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
         {
-            return offset.GetInt64();
+            try
+            {
+                using JsonDocument conflict = JsonDocument.Parse(body);
+                if (conflict.RootElement.ValueKind == JsonValueKind.Object && conflict.RootElement.TryGetProperty("offset", out JsonElement offset) && offset.ValueKind == JsonValueKind.Number)
+                {
+                    return offset.GetInt64();
+                }
+            }
+            catch (JsonException)
+            {
+                // Reported below as a refusal.
+            }
         }
 
         if (!response.IsSuccessStatusCode)
@@ -1034,7 +1093,13 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             throw new HttpRequestException($"capture chunk refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
         }
 
-        return doc.RootElement.GetProperty("received_bytes").GetInt64();
+        using JsonDocument doc = ParseImagingAnswer(body, response.StatusCode, "capture chunk");
+        if (!doc.RootElement.TryGetProperty("received_bytes", out JsonElement received) || received.ValueKind != JsonValueKind.Number)
+        {
+            throw new HttpRequestException("capture chunk: the server's answer has no received_bytes.");
+        }
+
+        return received.GetInt64();
     }
 
     public async Task<string> GetImagingDomainJoinBlobAsync(CancellationToken cancellationToken)
