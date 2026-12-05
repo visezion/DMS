@@ -62,9 +62,24 @@ internal sealed partial class ConsoleApp
 
             case "reimage":
             {
-                ParsedArgs args = ParsedArgs.Parse(tail, Names("dry-run", "key-escrow-confirmed"), Names("baseline", "keep", "bitlocker-unlock", "volume"), "recovery");
+                ParsedArgs args = ParsedArgs.Parse(tail, Names("dry-run", "key-escrow-confirmed", "bootex", "no-bcdboot", "require-bitlocker-off", "json"),
+                    Names("baseline", "keep", "bitlocker-unlock", "volume", "unattend", "bootstrap", "drivers", "marker"), "recovery");
                 NoPositionals(args, "recovery reimage");
                 string unlock = args.Option("bitlocker-unlock") ?? "suspend";
+                PersonalizeRequest? personalize = null;
+                if (args.Option("unattend") is { } unattend)
+                {
+                    personalize = new PersonalizeRequest
+                    {
+                        UnattendPath = unattend,
+                        BootstrapDirectory = args.Option("bootstrap") ?? throw new UsageException("--unattend needs --bootstrap <folder> (the first-boot bootstrap).", "recovery"),
+                        DriversDirectory = args.Option("drivers"),
+                        BootEx = args.Flag("bootex"),
+                        Bcdboot = !args.Flag("no-bcdboot"),
+                        Marker = ParseMarker(args.Option("marker")),
+                    };
+                }
+
                 return Print(await _recoveryFactory().ReimageAsync(new ReimageRequest
                 {
                     BaselineId = args.Option("baseline"),
@@ -74,8 +89,44 @@ internal sealed partial class ConsoleApp
                     KeyEscrowConfirmed = args.Flag("key-escrow-confirmed"),
                     DryRun = args.Flag("dry-run"),
                     RequestedBy = identity,
+                    Personalize = personalize,
+                    RequireBitLockerOff = args.Flag("require-bitlocker-off"),
                 }, cancellationToken).ConfigureAwait(false), "Re-image request",
-                "ARMED. The next restart boots the recovery WinPE once, which replaces Windows with the baseline image. Restart with: dmsfreeze restart. Undo before restarting with: dmsfreeze recovery cancel");
+                "ARMED. The next restart boots the recovery WinPE once, which replaces Windows with the baseline image. Restart with: dmsfreeze restart. Undo before restarting with: dmsfreeze recovery cancel",
+                args.Flag("json"));
+            }
+
+            case "import-image":
+            {
+                ParsedArgs args = ParsedArgs.Parse(tail, Names("generalized", "json"), Names("file", "id", "sha256", "index", "name", "build"), "recovery");
+                NoPositionals(args, "recovery import-image");
+                return Print(await _recoveryFactory().ImportImageAsync(new ImportImageRequest
+                {
+                    Id = Required(args, "id", "recovery import-image"),
+                    SourcePath = Required(args, "file", "recovery import-image"),
+                    Sha256 = Required(args, "sha256", "recovery import-image"),
+                    ImageIndex = int.TryParse(args.Option("index"), out int index) ? index : 1,
+                    ImageName = args.Option("name"),
+                    OsBuild = args.Option("build"),
+                    Generalized = args.Flag("generalized"),
+                    RequestedBy = identity,
+                }, cancellationToken).ConfigureAwait(false), "Image import", "The image is in \\DMSRecovery\\images, verified against the given hash and pinned.", args.Flag("json"));
+            }
+
+            case "import-winpe":
+            {
+                ParsedArgs args = ParsedArgs.Parse(tail, Names("json"), Names("wim", "wim-sha256", "sdi", "sdi-sha256", "arch", "signer"), "recovery");
+                NoPositionals(args, "recovery import-winpe");
+                return Print(await _recoveryFactory().ImportWinPeAsync(new ImportWinPeRequest
+                {
+                    WimPath = Required(args, "wim", "recovery import-winpe"),
+                    WimSha256 = Required(args, "wim-sha256", "recovery import-winpe"),
+                    SdiPath = Required(args, "sdi", "recovery import-winpe"),
+                    SdiSha256 = Required(args, "sdi-sha256", "recovery import-winpe"),
+                    Architecture = args.Option("arch") ?? "amd64",
+                    BootSigner = args.Option("signer"),
+                    RequestedBy = identity,
+                }, cancellationToken).ConfigureAwait(false), "WinPE import", "The WinPE is in \\DMSRecovery\\winpe, verified and pinned.", args.Flag("json"));
             }
 
             case "boot-once":
@@ -134,8 +185,43 @@ internal sealed partial class ConsoleApp
 
     private static string Short(string sha) => sha.Length > 12 ? sha[..12] + "..." : sha;
 
-    private int Print(RecoveryOperationResult result, string title, string success)
+    private static string Required(ParsedArgs args, string name, string command) =>
+        args.Option(name) is { Length: > 0 } value ? value : throw new UsageException($"{command} needs --{name}.", "recovery");
+
+    /// <summary><c>image_id=img-1;version=4</c> -> marker values written to <c>HKLM\SOFTWARE\DMS\Image</c> of the applied Windows.</summary>
+    private static IReadOnlyDictionary<string, string> ParseMarker(string? text)
     {
+        var marker = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (string pair in (text ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            int eq = pair.IndexOf('=');
+            if (eq > 0)
+            {
+                marker[pair[..eq].Trim()] = pair[(eq + 1)..].Trim();
+            }
+        }
+
+        return marker;
+    }
+
+    private int Print(RecoveryOperationResult result, string title, string success, bool json = false)
+    {
+        if (json)
+        {
+            // For the DMS agent: one JSON object, the same exit codes.
+            WriteJson(new
+            {
+                ok = result.Ok,
+                dry_run = result.DryRun,
+                error_code = result.ErrorCode,
+                error = result.Error,
+                restart_required = result.RestartRequired,
+                steps = result.Steps.Select(s => new { name = s.Name, status = s.Status, detail = s.Detail }),
+                details = result.Details,
+            });
+            return result.Ok ? ExitCodes.Success : ExitCodes.Refused;
+        }
+
         _io.Out.WriteLine(result.DryRun ? "DRY RUN: nothing is changed." : title + ":");
         foreach (RecoveryStep step in result.Steps)
         {

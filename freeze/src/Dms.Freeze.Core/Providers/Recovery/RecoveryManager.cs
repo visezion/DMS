@@ -45,7 +45,40 @@ public sealed class RecoveryManager
         _builder = new WinPeBuilder(host, runner, platform, clock);
     }
 
-    public RecoveryPaths Paths => new(_options.HostVolume ?? _platform.SystemDrive);
+    private string? _resolvedHostVolume;
+
+    public RecoveryPaths Paths => new(_options.HostVolume ?? (_resolvedHostVolume ??= ResolveHostVolume()));
+
+    /// <summary>
+    /// The physical volume that holds <c>\DMSRecovery</c>. Normally the system drive; on a PC that boots DMS Native Protection, Windows runs
+    /// from a VHDX whose C: is virtual (WinPE could not see a request written inside it), so the volume that holds
+    /// <c>\DMSNative\provision.json</c> is used instead.
+    /// </summary>
+    private string ResolveHostVolume()
+    {
+        for (char letter = 'C'; letter <= 'Z'; letter++)
+        {
+            if (_host.FileExists(letter + @":\DMSNative\provision.json"))
+            {
+                return letter + ":";
+            }
+        }
+
+        return _platform.SystemDrive;
+    }
+
+    private string PinsPath => _options.PinsPath ?? Path.Combine(_platform.ProgramDataDirectory, "DMS", "Freeze", "recovery-pins.json");
+
+    /// <summary>The hashes pinned from signed requests (empty when nothing was imported through the server).</summary>
+    public RecoveryPins ReadPins() => ReadJson<RecoveryPins>(PinsPath) ?? new RecoveryPins();
+
+    private string? WritePins(RecoveryPins pins) => _host.WriteText(PinsPath, JsonSerializer.Serialize(pins, Indented));
+
+    /// <summary>The hash a file must have: the pin when there is one (it must then also equal the manifest), otherwise the manifest.</summary>
+    private static (string Expected, string? Conflict) Expected(string? pin, string manifest) =>
+        pin is null ? (manifest, null)
+        : string.Equals(pin, manifest, StringComparison.OrdinalIgnoreCase) ? (pin, null)
+        : (pin, "the manifest next to the file does not match the hash pinned from the signed request: the folder was changed");
 
     private static readonly JsonSerializerOptions Indented = FreezeJson.Indented;
 
@@ -146,6 +179,8 @@ public sealed class RecoveryManager
             : missing.Count > 0 ? RecoveryCheck.Fail("adk", "the ADK is installed but these parts are missing: " + string.Join(", ", missing))
             : RecoveryCheck.Pass("adk", adk));
 
+        RecoveryPins pins = ReadPins();
+
         // WinPE image
         WinPeManifest? winPe = ReadWinPeManifest();
         bool wimThere = _host.FileExists(paths.WinPeWim) && _host.FileExists(paths.BootSdi);
@@ -158,9 +193,18 @@ public sealed class RecoveryManager
         else
         {
             checks.Add(RecoveryCheck.Pass("winpe_present", paths.WinPeWim));
-            (RecoveryCheck check, bool? ok) = await VerifyHashAsync("winpe_hash", paths.WinPeWim, winPe.Sha256, cancellationToken).ConfigureAwait(false);
-            checks.Add(check);
-            winPeHashOk = ok;
+            (string expected, string? conflict) = Expected(pins.WinPeSha256, winPe.Sha256);
+            if (conflict is not null)
+            {
+                checks.Add(RecoveryCheck.Fail("winpe_hash", "WinPE: " + conflict));
+                winPeHashOk = false;
+            }
+            else
+            {
+                (RecoveryCheck check, bool? ok) = await VerifyHashAsync("winpe_hash", paths.WinPeWim, expected, cancellationToken).ConfigureAwait(false);
+                checks.Add(check);
+                winPeHashOk = ok;
+            }
         }
 
         // Baselines
@@ -175,9 +219,18 @@ public sealed class RecoveryManager
         else
         {
             checks.Add(RecoveryCheck.Pass("baseline_present", $"{baselines.Count} baseline(s), newest '{newest.Id}'"));
-            (RecoveryCheck check, bool? ok) = await VerifyHashAsync("baseline_hash", paths.ImagePath(newest.Id), newest.Sha256, cancellationToken).ConfigureAwait(false);
-            checks.Add(check);
-            baselineHashOk = ok;
+            (string expected, string? conflict) = Expected(pins.Images.GetValueOrDefault(newest.Id), newest.Sha256);
+            if (conflict is not null)
+            {
+                checks.Add(RecoveryCheck.Fail("baseline_hash", $"baseline '{newest.Id}': " + conflict));
+                baselineHashOk = false;
+            }
+            else
+            {
+                (RecoveryCheck check, bool? ok) = await VerifyHashAsync("baseline_hash", paths.ImagePath(newest.Id), expected, cancellationToken).ConfigureAwait(false);
+                checks.Add(check);
+                baselineHashOk = ok;
+            }
         }
 
         string bitLocker = await BitLockerStateAsync(paths.HostVolume, cancellationToken).ConfigureAwait(false);
@@ -447,17 +500,53 @@ public sealed class RecoveryManager
                 return Refuse(ErrorCodes.InvalidRequest, "image_kind_not_supported", $"Image kind '{baseline.Kind}' is not implemented (only wim).");
             }
 
+            (string baselineSha, string? pinConflict) = Expected(ReadPins().Images.GetValueOrDefault(baselineId), baseline.Sha256);
+            if (pinConflict is not null)
+            {
+                return Refuse(ErrorCodes.VerificationFailed, "baseline_hash", $"baseline '{baselineId}': " + pinConflict);
+            }
+
             if (baselineId != pre.DefaultBaselineId)
             {
                 // the preflight verified the newest baseline; a named older one is verified here
-                (RecoveryCheck check, bool? ok) = await VerifyHashAsync("baseline_hash", paths.ImagePath(baselineId), baseline.Sha256, cancellationToken).ConfigureAwait(false);
+                (RecoveryCheck check, bool? ok) = await VerifyHashAsync("baseline_hash", paths.ImagePath(baselineId), baselineSha, cancellationToken).ConfigureAwait(false);
                 if (ok != true && _options.VerifyHashes)
                 {
                     return Refuse(ErrorCodes.VerificationFailed, check.Id, check.Detail);
                 }
             }
 
+            // A generalized (golden) image comes back as a fresh Windows: it needs the personalization that gives the PC its name,
+            // domain membership and agent back. A specialized capture of this PC is restored as it is and takes none.
+            if (baseline.Generalized && request.Personalize is null)
+            {
+                return Refuse(ErrorCodes.InvalidRequest, "personalize_required", $"Baseline '{baselineId}' is a generalized image: the request must carry the personalization (answer file and first-boot bootstrap).");
+            }
+
+            if (!baseline.Generalized && request.Personalize is not null)
+            {
+                return Refuse(ErrorCodes.InvalidRequest, "personalize_not_allowed", $"Baseline '{baselineId}' is a copy of this PC, not a generalized image: it is restored as it is.");
+            }
+
+            if (request.Personalize is { } personalize)
+            {
+                if (!_host.FileExists(personalize.UnattendPath))
+                {
+                    return Refuse(ErrorCodes.InvalidRequest, "unattend_missing", "The answer file for the personalization was not found: " + personalize.UnattendPath);
+                }
+
+                if (!_host.FileExists(Path.Combine(personalize.BootstrapDirectory, "imaging-bootstrap.ps1")))
+                {
+                    return Refuse(ErrorCodes.InvalidRequest, "bootstrap_missing", "The first-boot bootstrap (imaging-bootstrap.ps1) was not found in " + personalize.BootstrapDirectory);
+                }
+            }
+
             string bitLocker = pre.BitLocker;
+            if (request.RequireBitLockerOff && bitLocker != "off")
+            {
+                return Refuse(ErrorCodes.StateConflict, "bitlocker_on",
+                    bitLocker == "on" ? "BitLocker is on: decrypt the drive first (the recovery boot would ask for the recovery key)." : "The BitLocker state could not be read; it must be off for this request.");
+            }
             if (bitLocker != "off" && request.BitLockerUnlock == "suspend" && !request.KeyEscrowConfirmed)
             {
                 return Refuse(ErrorCodes.StateConflict, "key_escrow_not_confirmed",
@@ -474,6 +563,8 @@ public sealed class RecoveryManager
             {
                 new("verify_hashes", "planned", "WinPE boot.wim and the baseline image match their manifests"),
                 new("boot_entry", "planned", "create or repair the hidden WinPE ramdisk entry"),
+                request.Personalize is null ? new RecoveryStep("stage_personalize", "skipped", "a copy of this PC is restored as it is")
+                    : new RecoveryStep("stage_personalize", "planned", $"copy the answer file, first-boot bootstrap{(request.Personalize.DriversDirectory is null ? string.Empty : ", drivers")} to {paths.StageDirectory}"),
                 new("pending_op", "planned", $"write {paths.PendingOp} (reimage {baselineId} onto {volume}, keep: {string.Join(", ", keep)})"),
                 suspend ? new RecoveryStep("bitlocker_suspend", "planned", $"manage-bde -protectors -disable {volume} -RebootCount 1") : new RecoveryStep("bitlocker_suspend", "skipped", bitLocker == "off" ? "BitLocker is off" : "the runner will ask for the recovery key"),
                 new("arm_boot_sequence", "planned", "one-time bootsequence to the WinPE entry (the default entry and the menu are not changed)"),
@@ -483,7 +574,17 @@ public sealed class RecoveryManager
                 return new RecoveryOperationResult { Ok = true, DryRun = true, Steps = plan, RestartRequired = true };
             }
 
-            return await ArmAsync(
+            PendingPersonalize? staged = null;
+            if (request.Personalize is { } p)
+            {
+                (staged, string? stageError) = StagePersonalize(p);
+                if (staged is null)
+                {
+                    return Refuse(ErrorCodes.InstallFailed, "stage_personalize", stageError!);
+                }
+            }
+
+            RecoveryOperationResult armed = await ArmAsync(
                 new PendingOp
                 {
                     Op = "reimage",
@@ -493,14 +594,22 @@ public sealed class RecoveryManager
                     Volume = volume,
                     BaselineId = baselineId,
                     BaselineFile = Path.GetFileName(paths.ImagePath(baselineId)),
-                    BaselineSha256 = baseline.Sha256,
+                    BaselineSha256 = baselineSha,
                     ImageIndex = baseline.ImageIndex,
                     WinPeSha256 = ReadWinPeManifest()?.Sha256,
                     Mode = "purge_in_place",
                     KeepPaths = keep,
                     BitLocker = new PendingBitLocker { State = bitLocker, Unlock = request.BitLockerUnlock, Suspended = suspend },
+                    Personalize = staged,
                 },
                 suspend, cancellationToken).ConfigureAwait(false);
+            if (!armed.Ok && staged is not null)
+            {
+                // The stage holds the offline domain join data (a machine secret): nothing of it stays behind a failed request.
+                _host.DeleteDirectory(paths.StageDirectory);
+            }
+
+            return armed;
         }
         finally
         {
@@ -588,7 +697,24 @@ public sealed class RecoveryManager
         }
 
         done.Add(new RecoveryStep("boot_entry", "ok", entryId));
-        op = op with { EntryId = entryId };
+
+        // The runner the WinPE loader executes ships with this engine; the copy built into WinPE is only the fallback.
+        (string? runnerSha, string? runnerError) = await StageRunnerAsync(cancellationToken).ConfigureAwait(false);
+        if (runnerSha is null)
+        {
+            if (op.Personalize is not null)
+            {
+                return Failed(ErrorCodes.InstallFailed, "stage_runner", (runnerError ?? "the runner could not be staged") + " (a golden image deployment needs the current runner)", done);
+            }
+
+            done.Add(new RecoveryStep("stage_runner", "skipped", (runnerError ?? "no runner next to the engine") + "; the WinPE's own runner is used"));
+        }
+        else
+        {
+            done.Add(new RecoveryStep("stage_runner", "ok", "SHA-256 " + runnerSha));
+        }
+
+        op = op with { EntryId = entryId, RunnerSha256 = runnerSha };
 
         _host.DeleteFile(paths.Result);
         if (_host.WriteText(paths.PendingOp, JsonSerializer.Serialize(op, Indented)) is { } writeError)
@@ -676,6 +802,12 @@ public sealed class RecoveryManager
                 done.Add(new RecoveryStep("pending_op", delete is null ? "ok" : "failed", delete ?? "removed"));
             }
 
+            if (pending?.Personalize is not null || _host.DirectoryExists(paths.StageDirectory))
+            {
+                string? stage = _host.DeleteDirectory(paths.StageDirectory);
+                done.Add(new RecoveryStep("stage", stage is null ? "ok" : "failed", stage ?? "personalization removed"));
+            }
+
             return new RecoveryOperationResult { Ok = done.All(s => s.Status != "failed"), Steps = done };
         }
         finally
@@ -687,6 +819,267 @@ public sealed class RecoveryManager
     // ------------------------------------------------------------------------------------------------------------------------
     // status
     // ------------------------------------------------------------------------------------------------------------------------
+
+    // ------------------------------------------------------------------------------------------------------------------------
+    // import from the DMS server (golden images)
+    // ------------------------------------------------------------------------------------------------------------------------
+
+    /// <summary>Most imported images kept on the PC (the newest; older imported ones are deleted to free space). Captures are never pruned.</summary>
+    public const int KeepImportedImages = 1;
+
+    /// <summary>
+    /// Moves an image the agent downloaded into <c>\DMSRecovery\images</c> as baseline <see cref="ImportImageRequest.Id"/>, verifies it
+    /// against the hash of the signed request, writes its manifest and pins the hash. Importing the same id with the same hash again is a
+    /// no-op; a different hash under an existing id is refused.
+    /// </summary>
+    public async Task<RecoveryOperationResult> ImportImageAsync(ImportImageRequest request, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            RecoveryPaths paths = Paths;
+            string sha = request.Sha256.Trim().ToLowerInvariant();
+            if (!RecoveryPaths.IsValidId(request.Id))
+            {
+                return Refuse(ErrorCodes.InvalidRequest, "invalid_baseline_id", "A baseline id is 1-40 letters, digits, '-' or '_'.");
+            }
+
+            if (!IsSha256(sha) || request.ImageIndex < 1)
+            {
+                return Refuse(ErrorCodes.InvalidRequest, "invalid_request", "A 64-character SHA-256 and an image index of 1 or more are required.");
+            }
+
+            BaselineManifest? existing = ListBaselines().FirstOrDefault(b => b.Id == request.Id);
+            if (existing is not null && _host.FileExists(paths.ImagePath(request.Id)))
+            {
+                if (!string.Equals(existing.Sha256, sha, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Refuse(ErrorCodes.StateConflict, "baseline_exists", $"Baseline '{request.Id}' already exists with another hash.");
+                }
+
+                PinImage(request.Id, sha);
+                _host.DeleteFile(request.SourcePath);
+                return new RecoveryOperationResult { Ok = true, Steps = [new("import", "ok", "already imported")] };
+            }
+
+            if (ReadPending() is { Op: "reimage" } pending && pending.BaselineId == request.Id)
+            {
+                return Refuse(ErrorCodes.StateConflict, "operation_pending", "A re-image with this baseline is armed; cancel it first.");
+            }
+
+            if (!_host.FileExists(request.SourcePath))
+            {
+                return Refuse(ErrorCodes.InvalidRequest, "source_missing", "The downloaded image was not found: " + request.SourcePath);
+            }
+
+            var done = new List<RecoveryStep>();
+            string target = paths.ImagePath(request.Id);
+            _host.CreateDirectory(paths.ImagesDirectory);
+            _host.DeleteFile(target);
+            if (_host.MoveFile(request.SourcePath, target) is { } moveError)
+            {
+                return Failed(ErrorCodes.InstallFailed, "move_image", moveError, done);
+            }
+
+            done.Add(new RecoveryStep("move_image", "ok", target));
+            (string? actual, string? hashError) = await _host.Sha256Async(target, cancellationToken).ConfigureAwait(false);
+            if (actual is null || !string.Equals(actual, sha, StringComparison.OrdinalIgnoreCase))
+            {
+                _host.DeleteFile(target);
+                return Failed(ErrorCodes.VerificationFailed, "verify_image", hashError ?? $"the image hashes to {actual}, the request says {sha}: it was deleted", done);
+            }
+
+            done.Add(new RecoveryStep("verify_image", "ok", "SHA-256 " + sha));
+            var manifest = new BaselineManifest
+            {
+                Id = request.Id,
+                Kind = "wim",
+                File = Path.GetFileName(target),
+                Sha256 = sha,
+                SizeBytes = _host.FileLength(target) ?? 0,
+                ImageIndex = request.ImageIndex,
+                ImageName = request.ImageName,
+                CreatedAt = _clock.UtcNow,
+                SourceVolume = null,
+                OsBuild = request.OsBuild,
+                CapturedBy = request.RequestedBy,
+                EngineVersion = _engineVersion,
+                Generalized = request.Generalized,
+                Origin = "import",
+            };
+            if (_host.WriteText(paths.ImageManifestPath(request.Id), JsonSerializer.Serialize(manifest, Indented)) is { } manifestError)
+            {
+                _host.DeleteFile(target);
+                return Failed(ErrorCodes.InstallFailed, "manifest", manifestError, done);
+            }
+
+            if (PinImage(request.Id, sha) is { } pinError)
+            {
+                return Failed(ErrorCodes.InstallFailed, "pin", pinError, done);
+            }
+
+            done.Add(new RecoveryStep("manifest", "ok", "written and pinned"));
+            foreach (BaselineManifest old in ListBaselines().Where(b => b.Origin == "import" && b.Id != request.Id).Skip(KeepImportedImages - 1))
+            {
+                if (ReadPending()?.BaselineId == old.Id)
+                {
+                    continue;
+                }
+
+                _host.DeleteFile(paths.ImagePath(old.Id));
+                _host.DeleteFile(paths.ImageManifestPath(old.Id));
+                done.Add(new RecoveryStep("prune", "ok", $"older imported image '{old.Id}' deleted"));
+            }
+
+            PinImage(request.Id, sha); // also drops the pins of the images just deleted
+
+            return new RecoveryOperationResult { Ok = true, Steps = done, Details = new Dictionary<string, object?> { ["baseline_id"] = request.Id, ["sha256"] = sha } };
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Moves a WinPE (boot.wim + boot.sdi) the agent downloaded into <c>\DMSRecovery\winpe</c>, verifies both against the signed hashes and pins them.</summary>
+    public async Task<RecoveryOperationResult> ImportWinPeAsync(ImportWinPeRequest request, CancellationToken cancellationToken)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            RecoveryPaths paths = Paths;
+            string wimSha = request.WimSha256.Trim().ToLowerInvariant();
+            string sdiSha = request.SdiSha256.Trim().ToLowerInvariant();
+            if (!IsSha256(wimSha) || !IsSha256(sdiSha))
+            {
+                return Refuse(ErrorCodes.InvalidRequest, "invalid_request", "64-character SHA-256 values are required for boot.wim and boot.sdi.");
+            }
+
+            WinPeManifest? current = ReadWinPeManifest();
+            if (current is not null && string.Equals(current.Sha256, wimSha, StringComparison.OrdinalIgnoreCase) && _host.FileExists(paths.WinPeWim) && _host.FileExists(paths.BootSdi))
+            {
+                WritePins(ReadPins() with { WinPeSha256 = wimSha, SdiSha256 = sdiSha });
+                _host.DeleteFile(request.WimPath);
+                _host.DeleteFile(request.SdiPath);
+                return new RecoveryOperationResult { Ok = true, Steps = [new("import", "ok", "this WinPE is already in place")] };
+            }
+
+            if (ReadPending() is not null)
+            {
+                return Refuse(ErrorCodes.StateConflict, "operation_pending", "A recovery boot is armed: the WinPE cannot be replaced until it ran or was cancelled.");
+            }
+
+            foreach ((string path, string sha, string what) in new[] { (request.WimPath, wimSha, "boot.wim"), (request.SdiPath, sdiSha, "boot.sdi") })
+            {
+                (string? actual, string? error) = await _host.Sha256Async(path, cancellationToken).ConfigureAwait(false);
+                if (actual is null || !string.Equals(actual, sha, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Refuse(ErrorCodes.VerificationFailed, "verify_winpe", error ?? $"{what} hashes to {actual}, the request says {sha}");
+                }
+            }
+
+            var done = new List<RecoveryStep>();
+            _host.CreateDirectory(paths.WinPeDirectory);
+            _host.DeleteFile(paths.WinPeWim);
+            _host.DeleteFile(paths.BootSdi);
+            if ((_host.MoveFile(request.WimPath, paths.WinPeWim) ?? _host.MoveFile(request.SdiPath, paths.BootSdi)) is { } moveError)
+            {
+                return Failed(ErrorCodes.InstallFailed, "move_winpe", moveError, done);
+            }
+
+            var manifest = new WinPeManifest
+            {
+                File = "boot.wim",
+                Sha256 = wimSha,
+                SizeBytes = _host.FileLength(paths.WinPeWim) ?? 0,
+                BuiltAt = _clock.UtcNow,
+                Architecture = request.Architecture,
+                BuiltBy = request.RequestedBy ?? "dms-server",
+            };
+            if ((_host.WriteText(paths.WinPeManifest, JsonSerializer.Serialize(manifest, Indented)) ?? WritePins(ReadPins() with { WinPeSha256 = wimSha, SdiSha256 = sdiSha })) is { } writeError)
+            {
+                return Failed(ErrorCodes.InstallFailed, "manifest", writeError, done);
+            }
+
+            done.Add(new RecoveryStep("import_winpe", "ok", $"boot.wim {wimSha}, boot.sdi {sdiSha}"));
+            return new RecoveryOperationResult { Ok = true, Steps = done };
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private string? PinImage(string id, string sha)
+    {
+        RecoveryPins pins = ReadPins();
+        var images = new Dictionary<string, string>(pins.Images, StringComparer.Ordinal) { [id] = sha };
+        foreach (string gone in images.Keys.Where(k => k != id && !_host.FileExists(Paths.ImagePath(k))).ToArray())
+        {
+            images.Remove(gone);
+        }
+
+        return WritePins(pins with { Images = images });
+    }
+
+    private static bool IsSha256(string value) => value.Length == 64 && value.All(Uri.IsHexDigit);
+
+    /// <summary>Copies this engine's runner to <c>\DMSRecovery\runner</c> and returns its hash (the WinPE loader checks it before running it).</summary>
+    private async Task<(string? Sha256, string? Error)> StageRunnerAsync(CancellationToken cancellationToken)
+    {
+        RecoveryPaths paths = Paths;
+        string source = _options.RunnerScriptPath ?? Path.Combine(AppContext.BaseDirectory, "recovery", "winpe", "dms-recovery-runner.ps1");
+        if (!_host.FileExists(source))
+        {
+            return (null, "the runner script was not found next to the engine (" + source + ")");
+        }
+
+        if (_host.CopyFile(source, paths.RunnerScript) is { } copyError)
+        {
+            return (null, copyError);
+        }
+
+        return await _host.Sha256Async(paths.RunnerScript, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Rebuilds <c>\DMSRecovery\stage</c> from the files the agent prepared and returns what the runner must do with them.</summary>
+    private (PendingPersonalize? Staged, string? Error) StagePersonalize(PersonalizeRequest request)
+    {
+        RecoveryPaths paths = Paths;
+        if (_host.DeleteDirectory(paths.StageDirectory) is { } cleanError)
+        {
+            return (null, cleanError);
+        }
+
+        _host.CreateDirectory(paths.StageDirectory);
+        string? error = _host.CopyFile(request.UnattendPath, Path.Combine(paths.StageDirectory, "unattend.xml"))
+            ?? _host.CopyDirectory(request.BootstrapDirectory, Path.Combine(paths.StageDirectory, "bootstrap"));
+        if (error is null && request.DriversDirectory is not null)
+        {
+            error = _host.CopyDirectory(request.DriversDirectory, Path.Combine(paths.StageDirectory, "drivers"));
+        }
+
+        if (error is not null)
+        {
+            _host.DeleteDirectory(paths.StageDirectory);
+            return (null, error);
+        }
+
+        var marker = request.Marker
+            .Where(kv => kv.Key.Length is > 0 and <= 40 && kv.Key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_'))
+            .Take(20)
+            .ToDictionary(kv => kv.Key, kv => kv.Value.Length > 200 ? kv.Value[..200] : kv.Value, StringComparer.Ordinal);
+
+        return (new PendingPersonalize
+        {
+            Unattend = @"stage\unattend.xml",
+            Bootstrap = @"stage\bootstrap",
+            Drivers = request.DriversDirectory is null ? null : @"stage\drivers",
+            Bcdboot = request.Bcdboot,
+            BootEx = request.BootEx,
+            Marker = marker,
+        }, null);
+    }
 
     public async Task<RecoveryStatus> StatusAsync(CancellationToken cancellationToken)
     {

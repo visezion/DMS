@@ -278,14 +278,14 @@ internal sealed partial class ConsoleApp
 
     private async Task<int> RecoveryAsync(string[] rest, CancellationToken cancellationToken)
     {
-        if (rest.Length > 0 && rest[0] is "preflight" or "build-winpe" or "capture" or "reimage" or "boot-once" or "cancel" or "status")
+        if (rest.Length > 0 && rest[0] is "preflight" or "build-winpe" or "capture" or "reimage" or "boot-once" or "cancel" or "status" or "import-image" or "import-winpe")
         {
             return await RecoveryOpsAsync(rest[0], rest[1..], cancellationToken).ConfigureAwait(false);
         }
 
         if (rest.Length == 0 || rest[0] is not ("challenge" or "redeem"))
         {
-            throw new UsageException("recovery needs 'challenge', 'redeem', 'preflight', 'build-winpe', 'capture', 'reimage', 'boot-once', 'cancel' or 'status'.", "recovery");
+            throw new UsageException("recovery needs 'challenge', 'redeem', 'preflight', 'build-winpe', 'capture', 'reimage', 'boot-once', 'cancel', 'status', 'import-image' or 'import-winpe'.", "recovery");
         }
 
         if (rest[0] == "challenge")

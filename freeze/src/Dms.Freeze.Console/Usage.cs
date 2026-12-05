@@ -41,7 +41,7 @@ internal static class Usage
             "  --lines <n>   log lines to show, 1-500 (default 40)\n  --json        print everything as JSON"),
         "events" => Block("dmsfreeze events [--all] [--limit <n>] [--json]", "Recent engine events. A * marks events the DMS server has not received yet.",
             "  --all         include events the server already acknowledged\n  --limit <n>   at most n events, 1-1000 (default 50)\n  --json        print as JSON"),
-        "recovery" => Block("dmsfreeze recovery challenge <purpose>\n       dmsfreeze recovery redeem <challenge> <code> [options]\n       dmsfreeze recovery preflight [--json]\n       dmsfreeze recovery build-winpe [--adk <folder>] [--dry-run]\n       dmsfreeze recovery capture <baseline-id> [--note <text>] [--dry-run]\n       dmsfreeze recovery reimage [--baseline <id>] [--keep <folder>] [--bitlocker-unlock suspend|recovery_key] [--key-escrow-confirmed] [--dry-run]\n       dmsfreeze recovery boot-once [--dry-run]\n       dmsfreeze recovery cancel\n       dmsfreeze recovery status [--json]",
+        "recovery" => Block("dmsfreeze recovery challenge <purpose>\n       dmsfreeze recovery redeem <challenge> <code> [options]\n       dmsfreeze recovery preflight [--json]\n       dmsfreeze recovery build-winpe [--adk <folder>] [--dry-run]\n       dmsfreeze recovery capture <baseline-id> [--note <text>] [--dry-run]\n       dmsfreeze recovery reimage [--baseline <id>] [--keep <folder>] [--bitlocker-unlock suspend|recovery_key] [--key-escrow-confirmed] [--dry-run]\n                [--unattend <file> --bootstrap <folder> [--drivers <folder>] [--bootex] [--no-bcdboot] [--marker k=v;k=v]] [--require-bitlocker-off] [--json]\n       dmsfreeze recovery import-image --file <wim> --id <id> --sha256 <hex> [--index <n>] [--name <text>] [--build <text>] [--generalized] [--json]\n       dmsfreeze recovery import-winpe --wim <boot.wim> --wim-sha256 <hex> --sdi <boot.sdi> --sdi-sha256 <hex> [--arch amd64] [--json]\n       dmsfreeze recovery boot-once [--dry-run]\n       dmsfreeze recovery cancel\n       dmsfreeze recovery status [--json]",
             "Offline recovery. 'challenge' shows 9 digits to read to a DMS administrator, who answers with a 10 digit code for 'redeem'.\n"
             + "Purposes: thaw_next_restart (thaw for one restart), unlock_console_60m (administer without the password for 60 minutes), emergency_recovery.",
             "  redeem:  --restart <now|if-no-users|none> (default: none)  --delay <seconds>  --message <text>\n"
@@ -53,7 +53,13 @@ internal static class Usage
             + "  boot-once    one-time boot into the WinPE shell for emergency recovery (no image applied)\n"
             + "  cancel       undo an armed request\n"
             + "  status       pending request, last result, images (--json for JSON)\n"
-            + "  --dry-run    print the plan, change nothing"),
+            + "  --dry-run    print the plan, change nothing\n"
+            + "Golden images (the DMS agent runs these as SYSTEM; files come from the DMS image library):\n"
+            + "  import-image   move a downloaded WIM into \\DMSRecovery\\images, verify it against --sha256 and pin the hash (--generalized for a sysprep image)\n"
+            + "  import-winpe   the same for a WinPE built with your ADK (boot.wim + boot.sdi)\n"
+            + "  reimage --unattend/--bootstrap  put a generalized image on this PC and personalize it: drivers, answer file (name, offline domain join),\n"
+            + "                 first-boot bootstrap that re-installs the DMS agent, boot files (bcdboot; --bootex for the Windows UEFI CA 2023 files), image marker\n"
+            + "  --json         one JSON object instead of text (same exit codes)"),
         "password" => Block("dmsfreeze password set [--password-stdin] [--new-password-stdin] [--recovery-token <token>]",
             "Sets the local console password that interactive administrators need for state changing commands (at least 8 characters).",
             "  --new-password-stdin   read the NEW password from standard input (after the current one, when both are given)"),
@@ -85,7 +91,7 @@ internal static class Usage
           events [--all] [--json]              recent engine events
           recovery challenge <purpose>         start an offline recovery
           recovery redeem <challenge> <code>   complete it with the response code
-          recovery preflight|build-winpe|capture|reimage|boot-once|cancel|status   experimental WinPE re-image recovery (works on this machine, not via the engine)
+          recovery preflight|build-winpe|capture|reimage|boot-once|cancel|status|import-image|import-winpe   WinPE re-image and golden images (pilot; works on this machine, not via the engine)
           password set                         set the local console password
           hello [--json]                       engine version and capabilities
           vhdx provision|status|boot-once|preflight|convert|build-baseline|uninstall   experimental DMS Native Protection: build the VHDX layout, diagnostics (works on this machine, not via the engine)

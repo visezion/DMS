@@ -23,6 +23,15 @@ public interface IRecoveryHost
 
     string? CopyFile(string source, string target);
 
+    /// <summary>Moves a file (instant on the same volume; copy and delete across volumes). Fails when the target exists.</summary>
+    string? MoveFile(string source, string target);
+
+    /// <summary>Copies a folder tree into <paramref name="target"/> (created; existing files are replaced). Reparse points are not followed.</summary>
+    string? CopyDirectory(string source, string target);
+
+    /// <summary>Deletes a folder tree (nothing when it does not exist). Reparse points are removed as links, never followed.</summary>
+    string? DeleteDirectory(string path);
+
     long? FileLength(string path);
 
     /// <summary>Lower case hex SHA-256 of the file, or <c>null</c> + error.</summary>
@@ -108,6 +117,100 @@ public sealed class WindowsRecoveryHost : IRecoveryHost
             }
 
             File.Copy(source, target, overwrite: true);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ex.Message;
+        }
+    }
+
+    public string? MoveFile(string source, string target)
+    {
+        try
+        {
+            string? dir = Path.GetDirectoryName(target);
+            if (!string.IsNullOrEmpty(dir))
+            {
+                Directory.CreateDirectory(dir);
+            }
+
+            File.Move(source, target, overwrite: false);
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ex.Message;
+        }
+    }
+
+    public string? CopyDirectory(string source, string target)
+    {
+        try
+        {
+            var root = new DirectoryInfo(source);
+            if (!root.Exists)
+            {
+                return "folder not found: " + source;
+            }
+
+            Directory.CreateDirectory(target);
+            foreach (FileSystemInfo item in root.EnumerateFileSystemInfos())
+            {
+                if (item.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    continue;
+                }
+
+                string to = Path.Combine(target, item.Name);
+                if (item is DirectoryInfo)
+                {
+                    if (CopyDirectory(item.FullName, to) is { } error)
+                    {
+                        return error;
+                    }
+                }
+                else
+                {
+                    File.Copy(item.FullName, to, overwrite: true);
+                }
+            }
+
+            return null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return ex.Message;
+        }
+    }
+
+    public string? DeleteDirectory(string path)
+    {
+        try
+        {
+            var root = new DirectoryInfo(path);
+            if (!root.Exists)
+            {
+                return null;
+            }
+
+            foreach (FileSystemInfo item in root.EnumerateFileSystemInfos())
+            {
+                if (item is DirectoryInfo dir && !item.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    if (DeleteDirectory(dir.FullName) is { } error)
+                    {
+                        return error;
+                    }
+                }
+                else
+                {
+                    item.Attributes = FileAttributes.Normal;
+                    item.Delete(); // a link is removed as a link
+                }
+            }
+
+            root.Delete();
             return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

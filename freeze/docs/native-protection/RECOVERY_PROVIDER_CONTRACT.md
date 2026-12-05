@@ -95,3 +95,18 @@ Event *(proposed)*: `recovery_result` (severity `info` when `ok`, `warning`/`cri
 4. BitLocker recovery-password escrow (agent reads, backend stores encrypted with audited reveal) and the post-restore protector resume.
 5. Dashboard operations: Re-image now / at next restart, Recovery boot once, Capture baseline image, Cancel, status card (design section 13).
 6. Console-only today: preflight, build-winpe, capture, reimage, boot-once, cancel, status (`dmsfreeze recovery ...`).
+
+## 7. Golden images (2026-12-05, pilot)
+Implemented on the engine/console side; the agent jobs and backend orchestration are Imaging phase P3 (`docs/FUNCTIONS_GUIDE.md` 1.14).
+- `dmsfreeze recovery import-image --file <wim> --id <id> --sha256 <hex> [--index n] [--name s] [--build s] [--generalized] --json`:
+  refusals `invalid_baseline_id`, `invalid_request`, `baseline_exists`, `operation_pending`, `source_missing`; failure
+  `verify_image` (file deleted) / `move_image` / `manifest` / `pin`.
+- `dmsfreeze recovery import-winpe --wim --wim-sha256 --sdi --sdi-sha256 [--arch] --json`: refusals `invalid_request`,
+  `verify_winpe`, `operation_pending`.
+- `dmsfreeze recovery reimage --baseline <id> --unattend <file> --bootstrap <folder> [--drivers <folder>] [--bootex] [--no-bcdboot]
+  [--marker k=v;k=v] [--require-bitlocker-off] --json`: new refusals `personalize_required`, `personalize_not_allowed`,
+  `unattend_missing`, `bootstrap_missing`, `bitlocker_on`, `stage_personalize`; failure `stage_runner`.
+- `pending-op.json` adds `runner_sha256`, `personalize {unattend, bootstrap, drivers, bcdboot, boot_ex, marker}`, `capture_id`,
+  `capture_name`; `result.json` adds `attempt`, `runner_version` and, for a capture, `capture_file`, `capture_sha256`,
+  `capture_size_bytes`.
+- Pins: `%ProgramData%\DMS\Freeze\recovery-pins.json` `{winpe_sha256, sdi_sha256, images: {id: sha256}}`.

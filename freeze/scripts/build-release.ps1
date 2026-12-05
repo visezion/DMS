@@ -203,6 +203,8 @@ try {
     $runnerDir = Join-Path $bin 'recovery\winpe'
     New-Item -ItemType Directory -Force -Path $runnerDir | Out-Null
     Copy-Item -LiteralPath (Join-Path $FreezeRoot 'recovery\winpe\dms-recovery-runner.ps1') -Destination $runnerDir
+    # The loader goes into WinPE; the runner is also staged next to every request, so runner fixes ship with the engine.
+    Copy-Item -LiteralPath (Join-Path $FreezeRoot 'recovery\winpe\dms-recovery-loader.ps1') -Destination $runnerDir
 
     Set-Content -LiteralPath (Join-Path $stage 'VERSION') -Value $version -Encoding Ascii
     Set-Content -LiteralPath (Join-Path $stage 'INSTALL.txt') -Encoding Ascii -Value @(

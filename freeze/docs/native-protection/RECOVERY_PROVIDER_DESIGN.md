@@ -173,3 +173,48 @@ Only the host volume is purged. Preserved: `\DMSRecovery` always, plus the folde
 - BCDEdit command-line options (`/bootsequence`, `/create`, flush on reboot): https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/bcdedit-command-line-options
 - Download and install the ADK and the WinPE add-on: https://learn.microsoft.com/en-us/windows-hardware/get-started/adk-install
 - Customise WinRE (research 06): https://learn.microsoft.com/en-us/windows-hardware/manufacture/desktop/customize-windows-re
+
+## 15. Golden images (DMS Imaging), added 2026-12-05
+
+The recovery provider is also the engine side of the DMS Imaging module (`backend/app/Services/Imaging`, `docs/FUNCTIONS_GUIDE.md` 1.14):
+a centrally built, sysprep-generalized image is deployed to an enrolled PC, which re-images itself from its own disk. Status: **pilot**.
+The code runs over fakes and the runner's logic over Pester; nothing of it has run on a machine yet (gates in the Imaging plan: VM first,
+then a physical pilot PC).
+
+- **Import instead of capture.** `ImportImageAsync` moves an image the agent downloaded into `\DMSRecovery\images\baseline-<id>.wim`
+  (move, not copy), hashes it once and refuses it unless it equals the SHA-256 of the signed request; the manifest records `generalized`
+  and `origin: import`. The same id with the same hash is a no-op, another hash is refused (`baseline_exists`). Only the newest imported
+  image is kept (`KeepImportedImages = 1`); captures are never pruned. `ImportWinPeAsync` does the same for a WinPE built with the
+  customer's ADK (boot.wim + boot.sdi) and refuses while a recovery boot is armed.
+- **Trust anchor (closes the gap of section 11 for imported files).** The hashes from signed requests are pinned in
+  `%ProgramData%\DMS\Freeze\recovery-pins.json`, outside `\DMSRecovery`. The preflight and the re-image compare the files with the pin;
+  a manifest that no longer matches its pin fails (`winpe_hash` / `baseline_hash`: "the folder was changed"). Captures made before any
+  import have no pin and keep the manifest check.
+- **Loader and staged runner.** WinPE now contains `dms-recovery-loader.ps1` (startnet starts it) plus the runner as a fallback. At every
+  request the engine copies its own runner to `\DMSRecovery\runner\` and writes its hash into `pending-op.json` (`runner_sha256`); the
+  loader runs that file only when the hash matches, otherwise it changes nothing and restarts. Runner fixes therefore ship with engine
+  releases; WinPE is rebuilt only for new ADK / boot-signer generations. A golden image request fails when the runner cannot be staged.
+  Without a request (or with an unreadable disk, e.g. a missing storage driver) the loader restarts after 120 s instead of waiting.
+- **Personalization** (`ReimageRequest.Personalize`, required for a generalized baseline, refused for a capture): the agent stages the
+  answer file, the first-boot bootstrap (agent installer + `imaging-bootstrap.ps1`) and the model's drivers; the engine copies them to
+  `\DMSRecovery\stage` (deleted again on a failed arm and on cancel: the answer file carries the offline domain join data). After applying
+  the image the runner: adds the drivers (`dism /Add-Driver /Recurse`, a failure is recorded, not fatal), removes answer files that came
+  with the image, writes `Windows\Panther\unattend.xml`, writes `SetupComplete.cmd` (fast path; the answer file also registers the
+  `DMS\Bootstrap` task because SetupComplete is skipped with OEM keys), writes `HKLM\SOFTWARE\DMS\Image` offline (marker), and runs
+  `bcdboot <vol>\Windows /s <ESP> /f UEFI [/bootex]`, then deletes the old VHD loader entries of DMS Native Protection.
+- **Purge hardening.** `robocopy /MIR /B /XJ` with the keep names, then every remaining top-level item that is not kept is removed;
+  junctions and symbolic links as links, never followed (Pester test: a junction into `\DMSRecovery` does not delete the image), then
+  the root is checked for leftovers.
+- **Retry and boot-back.** The apply is tried twice. A failure after the purge makes the recovery entry the BCD default
+  (`runner-state.json` keeps the previous default and the attempt count), so the PC returns to the runner instead of booting an empty
+  volume; after 3 attempts it stays at the prompt. Success restores the previous default (or bcdboot sets the new one). Logs (transcript,
+  DISM, tools) go to `\DMSRecovery\logs`.
+- **BitLocker** for golden images: `RequireBitLockerOff` refuses the request unless BitLocker is off (the ramdisk boot changes the TPM
+  measurements); the answer file prevents automatic device encryption until DMS policy re-encrypts with escrow.
+- **Host volume.** On a PC that boots DMS Native Protection, `C:` is the VHDX: the provider uses the volume holding
+  `\DMSNative\provision.json` as the host, so WinPE finds the request on the physical disk.
+- **Capture op** (for the reference-PC capture of Imaging P4): `op: capture` with `capture_id` / `capture_name`; the runner captures the
+  volume with `DISM /Capture-Image /Compress:max /CheckIntegrity` and an exclusion list (`\DMSRecovery`, `\DMSNative`, paging files,
+  restore points), records `capture_sha256` in `result.json`, and only then writes the reference PC's own answer file.
+- **Console verbs** (the agent runs them as SYSTEM, `--json` for a machine-readable answer): `recovery import-image`, `recovery
+  import-winpe`, `recovery reimage --unattend --bootstrap [--drivers] [--bootex] [--marker k=v;...] [--require-bitlocker-off]`.

@@ -43,7 +43,8 @@ public sealed class WinPeBuilder
         "WinPE-WMI", "WinPE-NetFX", "WinPE-Scripting", "WinPE-PowerShell", "WinPE-StorageWMI", "WinPE-DismCmdlets", "WinPE-SecureStartup",
     ];
 
-    public const string StartNet = "wpeinit\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File %SystemRoot%\\System32\\DMS\\dms-recovery-runner.ps1\r\n";
+    /// <summary>startnet.cmd: the loader runs the runner the engine staged with the request (hash-checked), falling back to the one built in here.</summary>
+    public const string StartNet = "wpeinit\r\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File %SystemRoot%\\System32\\DMS\\dms-recovery-loader.ps1\r\n";
 
     private static readonly TimeSpan StepTimeout = TimeSpan.FromMinutes(30);
 
@@ -117,12 +118,17 @@ public sealed class WinPeBuilder
                 ["/Image:" + mount, "/Add-Package", "/PackagePath:" + Path.Combine(pe, "WinPE_OCs", "en-us", package + "_en-us.cab")]));
         }
 
-        steps.Add(new WinPeBuildStep("add_runner", WinPeStepKind.Copy, "copy the DMS recovery runner script into the image (lab only, unverified)")
+        steps.Add(new WinPeBuildStep("add_runner", WinPeStepKind.Copy, "copy the DMS recovery runner into the image (the fallback when a request names no staged runner)")
         {
             Source = runnerScript,
             Target = Path.Combine(mount, "Windows", "System32", "DMS", "dms-recovery-runner.ps1"),
         });
-        steps.Add(new WinPeBuildStep("startnet", WinPeStepKind.Write, "startnet.cmd starts the runner after wpeinit") { Target = Path.Combine(mount, "Windows", "System32", "startnet.cmd"), Text = StartNet });
+        steps.Add(new WinPeBuildStep("add_loader", WinPeStepKind.Copy, "copy the DMS recovery loader into the image (it runs the runner staged with each request when its hash matches)")
+        {
+            Source = Path.Combine(Path.GetDirectoryName(runnerScript) ?? string.Empty, "dms-recovery-loader.ps1"),
+            Target = Path.Combine(mount, "Windows", "System32", "DMS", "dms-recovery-loader.ps1"),
+        });
+        steps.Add(new WinPeBuildStep("startnet", WinPeStepKind.Write, "startnet.cmd starts the loader after wpeinit") { Target = Path.Combine(mount, "Windows", "System32", "startnet.cmd"), Text = StartNet });
         steps.Add(Dism("unmount_commit", dism, "unmount and commit", ["/Unmount-Image", "/MountDir:" + mount, "/Commit"]));
         steps.Add(new WinPeBuildStep("install_boot_wim", WinPeStepKind.Copy, $"copy boot.wim to {target.WinPeWim}") { Source = wim, Target = target.WinPeWim });
         steps.Add(new WinPeBuildStep("install_boot_sdi", WinPeStepKind.Copy, $"copy boot.sdi to {target.BootSdi}") { Source = Path.Combine(build, "boot.sdi"), Target = target.BootSdi });

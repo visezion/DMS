@@ -60,6 +60,53 @@ public sealed class FakeRecoveryHost : IRecoveryHost
         return null;
     }
 
+    public string? MoveFile(string source, string target)
+    {
+        if (!Files.TryGetValue(source, out Entry? e))
+        {
+            return "source missing: " + source;
+        }
+
+        if (Files.ContainsKey(target))
+        {
+            return "target exists: " + target;
+        }
+
+        Files.Remove(source);
+        Files[target] = e;
+        return null;
+    }
+
+    public string? CopyDirectory(string source, string target)
+    {
+        string prefix = source.TrimEnd('\\') + "\\";
+        string[] keys = Files.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToArray();
+        if (keys.Length == 0 && !Dirs.Contains(source))
+        {
+            return "folder not found: " + source;
+        }
+
+        foreach (string key in keys)
+        {
+            Files[target.TrimEnd('\\') + "\\" + key[prefix.Length..]] = Files[key];
+        }
+
+        Dirs.Add(target);
+        return null;
+    }
+
+    public string? DeleteDirectory(string path)
+    {
+        string prefix = path.TrimEnd('\\') + "\\";
+        foreach (string key in Files.Keys.Where(k => k.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
+            Files.Remove(key);
+        }
+
+        Dirs.Remove(path);
+        return null;
+    }
+
     public long? FileLength(string path) => Files.TryGetValue(path, out Entry? e) ? e.Length : null;
 
     public Task<(string? Sha256, string? Error)> Sha256Async(string path, CancellationToken cancellationToken) =>
@@ -250,7 +297,10 @@ public sealed class RecoveryRig
         }
 
         Host.Put(Runner, "runner-sha");
+        Host.Put(Loader, "loader-sha");
     }
+
+    public const string Loader = @"C:\runner\dms-recovery-loader.ps1";
 
     public void AddWinPe(string sha = WinPeSha)
     {
@@ -647,7 +697,10 @@ public sealed class RecoveryProviderTests
         Assert.Equal("admin", manifest.BuiltBy);
         Assert.Equal(WinPeBuilder.Packages, manifest.Packages);
         Assert.True(rig.Host.FileExists(rig.Paths.BootSdi));
-        Assert.Contains("dms-recovery-runner.ps1", rig.Host.Files[Path.Combine(rig.Platform.ProgramDataDirectory, "DMS", "Freeze", "recovery-build", "mount", "Windows", "System32", "startnet.cmd")].Text);
+        Assert.Contains("dms-recovery-loader.ps1", rig.Host.Files[Path.Combine(rig.Platform.ProgramDataDirectory, "DMS", "Freeze", "recovery-build", "mount", "Windows", "System32", "startnet.cmd")].Text);
+        string dmsDir = Path.Combine(rig.Platform.ProgramDataDirectory, "DMS", "Freeze", "recovery-build", "mount", "Windows", "System32", "DMS");
+        Assert.True(rig.Host.FileExists(Path.Combine(dmsDir, "dms-recovery-loader.ps1")));
+        Assert.True(rig.Host.FileExists(Path.Combine(dmsDir, "dms-recovery-runner.ps1")));
     }
 
     [Fact]
@@ -684,8 +737,11 @@ public sealed class RecoveryProviderTests
 
         Assert.NotNull(root);
         string script = File.ReadAllText(Path.Combine(root!, "recovery", "winpe", "dms-recovery-runner.ps1"));
-        Assert.Contains("LAB ONLY. UNVERIFIED", script, StringComparison.Ordinal);
+        Assert.Contains("PILOT", script, StringComparison.Ordinal);
         Assert.Contains("Apply-Image", script, StringComparison.Ordinal);
+        Assert.Contains("Invoke-Personalize", script, StringComparison.Ordinal);
+        string loader = File.ReadAllText(Path.Combine(root!, "recovery", "winpe", "dms-recovery-loader.ps1"));
+        Assert.Contains("runner_sha256", loader, StringComparison.Ordinal);
     }
 }
 
@@ -712,6 +768,32 @@ public sealed class ConsoleRecoveryOpsTests
 
         Assert.Equal(0, await Run(app, "recovery", "preflight", "--json"));
         Assert.Contains("\"can_reimage\": true", io.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Golden_image_verbs_import_and_arm_with_the_personalization_and_answer_in_json()
+    {
+        (ConsoleApp app, FakeConsoleIo io, RecoveryRig rig) = Create();
+        string sha = new('c', 64);
+        rig.Host.Put(@"C:\stage\g.wim", sha, 5_000_000_000);
+        rig.Host.Put(RecoveryRig.Runner, "runner-sha");
+        rig.Host.Put(@"C:\stage\unattend.xml", "u", text: "<unattend/>");
+        rig.Host.Put(@"C:\stage\boot\imaging-bootstrap.ps1", "b");
+
+        int imported = await Run(app, "recovery", "import-image", "--file", @"C:\stage\g.wim", "--id", "g7", "--sha256", sha, "--index", "2", "--generalized", "--json");
+        Assert.True(imported == 0, io.Output + io.Errors);
+        Assert.Contains("\"ok\": true", io.Output, StringComparison.Ordinal);
+
+        int armed = await Run(app, "recovery", "reimage", "--baseline", "g7", "--unattend", @"C:\stage\unattend.xml", "--bootstrap", @"C:\stage\boot",
+            "--bootex", "--marker", "image_id=img-1;version=7", "--require-bitlocker-off", "--json");
+        Assert.True(armed == 0, io.Output + io.Errors);
+        PendingOp pending = rig.Pending!;
+        Assert.True(pending.Personalize!.BootEx);
+        Assert.Equal("7", pending.Personalize.Marker["version"]);
+        Assert.Equal(2, pending.ImageIndex);
+
+        Assert.NotEqual(0, await Run(app, "recovery", "import-image", "--file", @"C:\stage\none.wim", "--id", "g8", "--sha256", sha, "--json"));
+        Assert.Contains("\"ok\": false", io.Output, StringComparison.Ordinal);
     }
 
     [Fact]

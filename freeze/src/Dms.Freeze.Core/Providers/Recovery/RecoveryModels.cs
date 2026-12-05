@@ -30,7 +30,22 @@ public sealed class RecoveryPaths
         ImagesDirectory = Root + @"\images";
         PendingOp = Root + @"\pending-op.json";
         Result = Root + @"\result.json";
+        RunnerDirectory = Root + @"\runner";
+        RunnerScript = RunnerDirectory + @"\dms-recovery-runner.ps1";
+        StageDirectory = Root + @"\stage";
+        LogsDirectory = Root + @"\logs";
     }
+
+    /// <summary>The runner the WinPE loader executes (staged by the engine at every request, so a runner fix ships with an engine release instead of a WinPE rebuild).</summary>
+    public string RunnerDirectory { get; }
+
+    public string RunnerScript { get; }
+
+    /// <summary>Per-request personalization (unattend, first-boot bootstrap, drivers), rebuilt for every request.</summary>
+    public string StageDirectory { get; }
+
+    /// <summary>Logs the runner copies here (DISM, robocopy, bcdboot), kept across the purge.</summary>
+    public string LogsDirectory { get; }
 
     /// <summary>The volume with its colon, upper case (<c>C:</c>).</summary>
     public string HostVolume { get; }
@@ -141,6 +156,12 @@ public sealed record BaselineManifest
     public string? CapturedBy { get; init; }
 
     public string? EngineVersion { get; init; }
+
+    /// <summary>True for a sysprep-generalized golden image imported from the server (it may be put on this PC with a personalization).</summary>
+    public bool Generalized { get; init; }
+
+    /// <summary><c>capture</c> (made on this PC) or <c>import</c> (downloaded from the DMS image library).</summary>
+    public string Origin { get; init; } = "capture";
 }
 
 /// <summary>The manifest of the customer-built WinPE (<c>winpe-manifest.json</c>), written by <c>recovery build-winpe</c>. The engine verifies <c>boot.wim</c> against it before every WinPE boot it requests.</summary>
@@ -212,6 +233,114 @@ public sealed record PendingOp
     public string? EntryId { get; init; }
 
     public PendingBitLocker BitLocker { get; init; } = new();
+
+    /// <summary>SHA-256 of <c>\DMSRecovery\runner\dms-recovery-runner.ps1</c>; the WinPE loader runs that file only when it matches.</summary>
+    public string? RunnerSha256 { get; init; }
+
+    /// <summary>Set for a generalized image deployed to this PC (golden image): what the runner adds after applying it. For <c>capture</c>: the reference PC's own answer file and bootstrap, written after the capture.</summary>
+    public PendingPersonalize? Personalize { get; init; }
+
+    /// <summary><c>capture</c>: the id of the image file the runner writes (<c>images\capture-&lt;id&gt;.wim</c>).</summary>
+    public string? CaptureId { get; init; }
+
+    /// <summary><c>capture</c>: the image name stored in the WIM.</summary>
+    public string? CaptureName { get; init; }
+}
+
+/// <summary>
+/// What the runner does after applying a generalized image so the PC comes back as itself: offline drivers, the per-PC answer file
+/// (name, offline domain join, local admin), the first-boot bootstrap that re-installs the DMS agent, boot files and an image marker.
+/// Paths are relative to <c>\DMSRecovery\</c>.
+/// </summary>
+public sealed record PendingPersonalize
+{
+    /// <summary><c>stage\unattend.xml</c>, copied to <c>Windows\Panther\unattend.xml</c> (image-supplied answer files are removed first).</summary>
+    public string? Unattend { get; init; }
+
+    /// <summary><c>stage\bootstrap</c>: the first-boot script and the agent installer; stays in <c>\DMSRecovery</c>, the answer file starts it.</summary>
+    public string? Bootstrap { get; init; }
+
+    /// <summary><c>stage\drivers</c>: extracted driver folders added with <c>dism /Add-Driver /Recurse</c> (never <c>/ForceUnsigned</c>).</summary>
+    public string? Drivers { get; init; }
+
+    /// <summary>Rebuild the boot files on the EFI system partition from the applied Windows (<c>bcdboot ... /f UEFI</c>).</summary>
+    public bool Bcdboot { get; init; } = true;
+
+    /// <summary>Use the Windows UEFI CA 2023 boot files (<c>bcdboot /bootex</c>) because the PC's firmware revokes the 2011 ones.</summary>
+    public bool BootEx { get; init; }
+
+    /// <summary>Written to <c>HKLM\SOFTWARE\DMS\Image</c> of the applied Windows (offline), so the agent reports which image the PC runs.</summary>
+    public IReadOnlyDictionary<string, string> Marker { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>
+/// Hashes the engine pinned from signed requests (<c>%ProgramData%\DMS\Freeze\recovery-pins.json</c>, outside the volume the runner can
+/// change). Before arming a boot the files are compared with these pins, not with the manifests next to them, which anyone who can write
+/// <c>\DMSRecovery</c> could rewrite together with the file.
+/// </summary>
+public sealed record RecoveryPins
+{
+    public string? WinPeSha256 { get; init; }
+
+    public string? SdiSha256 { get; init; }
+
+    public IReadOnlyDictionary<string, string> Images { get; init; } = new Dictionary<string, string>();
+}
+
+/// <summary>Brings a centrally built image (downloaded by the agent) into <c>\DMSRecovery\images</c> as baseline <see cref="Id"/>.</summary>
+public sealed record ImportImageRequest
+{
+    public required string Id { get; init; }
+
+    public required string SourcePath { get; init; }
+
+    /// <summary>From the signed request: the file must hash to exactly this.</summary>
+    public required string Sha256 { get; init; }
+
+    public int ImageIndex { get; init; } = 1;
+
+    public string? ImageName { get; init; }
+
+    public string? OsBuild { get; init; }
+
+    /// <summary>True for a sysprep-generalized golden image (deployable to any PC), false for a copy of this PC.</summary>
+    public bool Generalized { get; init; }
+
+    public string? RequestedBy { get; init; }
+}
+
+/// <summary>Brings a centrally built WinPE (boot.wim + boot.sdi) into <c>\DMSRecovery\winpe</c>.</summary>
+public sealed record ImportWinPeRequest
+{
+    public required string WimPath { get; init; }
+
+    public required string WimSha256 { get; init; }
+
+    public required string SdiPath { get; init; }
+
+    public required string SdiSha256 { get; init; }
+
+    public string Architecture { get; init; } = "amd64";
+
+    public string? BootSigner { get; init; }
+
+    public string? RequestedBy { get; init; }
+}
+
+/// <summary>Files for a generalized deploy, staged by the agent; copied into <c>\DMSRecovery\stage</c> when the request is armed.</summary>
+public sealed record PersonalizeRequest
+{
+    public required string UnattendPath { get; init; }
+
+    public required string BootstrapDirectory { get; init; }
+
+    public string? DriversDirectory { get; init; }
+
+    public bool Bcdboot { get; init; } = true;
+
+    public bool BootEx { get; init; }
+
+    public IReadOnlyDictionary<string, string> Marker { get; init; } = new Dictionary<string, string>();
 }
 
 /// <summary>One step the WinPE runner recorded.</summary>
@@ -274,6 +403,12 @@ public sealed record ReimageRequest
 
     /// <summary>The operator has confirmed that the BitLocker recovery key is escrowed (checked by the backend; the engine cannot know).</summary>
     public bool KeyEscrowConfirmed { get; init; }
+
+    /// <summary>Required to put a generalized image on this PC; refused for a specialized capture (it is restored as it is).</summary>
+    public PersonalizeRequest? Personalize { get; init; }
+
+    /// <summary>Refuse the request while BitLocker is on or in progress (golden image deployment v1: the WinPE boot would ask for the recovery key).</summary>
+    public bool RequireBitLockerOff { get; init; }
 }
 
 public sealed record RecoveryBootOnceRequest
@@ -349,4 +484,10 @@ public sealed record RecoveryOptions
 
     /// <summary>The runner script copied into the WinPE (<c>null</c> = <c>recovery\winpe\dms-recovery-runner.ps1</c> next to the console).</summary>
     public string? RunnerScriptPath { get; init; }
+
+    /// <summary>The loader written into the WinPE, which runs the staged runner (<c>null</c> = <c>recovery\winpe\dms-recovery-loader.ps1</c> next to the console).</summary>
+    public string? LoaderScriptPath { get; init; }
+
+    /// <summary>Pinned hashes (<c>null</c> = <c>%ProgramData%\DMS\Freeze\recovery-pins.json</c>).</summary>
+    public string? PinsPath { get; init; }
 }
