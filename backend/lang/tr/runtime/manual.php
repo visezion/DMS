@@ -53,6 +53,7 @@ return [
 
     // Relative times (Carbon already writes them in Turkish for Turkish users; these cover English renderings and the label).
     'Last seen' => 'Son görülme',
+    'Last check-in:' => 'Son bağlantı:',
     'second ago' => 'saniye önce',
     'seconds ago' => 'saniye önce',
     'minute ago' => 'dakika önce',
@@ -61,6 +62,13 @@ return [
     'hours ago' => 'saat önce',
     'day ago' => 'gün önce',
     'days ago' => 'gün önce',
+    // Dates written with English day and month names (format()); matched as whole words.
+    'Monday' => 'Pazartesi', 'Tuesday' => 'Salı', 'Wednesday' => 'Çarşamba', 'Thursday' => 'Perşembe', 'Friday' => 'Cuma', 'Saturday' => 'Cumartesi', 'Sunday' => 'Pazar',
+    'Mon' => 'Pzt', 'Tue' => 'Sal', 'Wed' => 'Çar', 'Thu' => 'Per', 'Fri' => 'Cum', 'Sat' => 'Cmt', 'Sun' => 'Paz',
+    'January' => 'Ocak', 'February' => 'Şubat', 'March' => 'Mart', 'April' => 'Nisan', 'June' => 'Haziran', 'July' => 'Temmuz', 'August' => 'Ağustos',
+    'September' => 'Eylül', 'October' => 'Ekim', 'November' => 'Kasım', 'December' => 'Aralık',
+    'Jan' => 'Oca', 'Feb' => 'Şub', 'Apr' => 'Nis', 'Jun' => 'Haz', 'Jul' => 'Tem', 'Aug' => 'Ağu', 'Sep' => 'Eyl', 'Oct' => 'Eki', 'Nov' => 'Kas', 'Dec' => 'Ara',
+    'AM' => 'ÖÖ', 'PM' => 'ÖS',
     'Next:' => 'Sonraki:',
     '(optional)' => '(isteğe bağlı)',
     'Imaging is set up; the optional checks below improve it.' => 'İmajlama kuruldu; aşağıdaki isteğe bağlı denetimler kurulumu iyileştirir.',
