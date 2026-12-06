@@ -49,6 +49,18 @@ builder.WebHost.ConfigureKestrel(kestrel =>
     }));
 });
 
+// The service's own key pair for sealed secret delivery. If it cannot be created (permissions), the service still starts and uses the
+// older unsealed exchange, which a backend with legacy delivery switched off will refuse; the reason is written to the console.
+ServiceKeyStore? keyStore = null;
+try
+{
+    keyStore = new ServiceKeyStore(string.IsNullOrWhiteSpace(options.Backend.KeyFile) ? ServiceKeyStore.DefaultPath() : options.Backend.KeyFile);
+}
+catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+{
+    Console.Error.WriteLine("The service key could not be created or read (" + ex.GetType().Name + "); sealed secret delivery is unavailable. Check the permissions of Backend:KeyFile.");
+}
+
 builder.Services.AddSingleton(options);
 // The backend workers (ConfigPoller, EventShipper, HealthReporter) take the Backend section directly; without this the host failed to start.
 builder.Services.AddSingleton(options.Backend);
@@ -64,7 +76,8 @@ builder.Services.AddSingleton(new EventQueue(options.Backend.EventQueueCapacity)
 builder.Services.AddSingleton<IEventSink>(sp => sp.GetRequiredService<EventQueue>());
 builder.Services.AddSingleton<IServiceTokenProvider>(new FileServiceTokenProvider(options.Backend.TokenFile));
 builder.Services.AddSingleton<IBackendApi>(sp => new BackendClient(
-    BackendClient.CreateHttpClient(options.Backend), sp.GetRequiredService<IServiceTokenProvider>(), sp.GetRequiredService<ILogger<BackendClient>>()));
+    BackendClient.CreateHttpClient(options.Backend), sp.GetRequiredService<IServiceTokenProvider>(), sp.GetRequiredService<ILogger<BackendClient>>(),
+    keyStore, options.Backend.RequireSealed));
 builder.Services.AddSingleton<DeviceCertificateValidator>();
 builder.Services.AddSingleton<LogonVerifier>();
 builder.Services.AddSingleton<LogonGateway>();
@@ -78,6 +91,11 @@ builder.Services.AddSingleton(StuckCallTracker.Shared);
 builder.Services.AddHostedService<DirectoryWatchdog>();
 
 var app = builder.Build();
+if (keyStore is not null)
+{
+    // The administrator compares this value with the fingerprint in the dashboard (Windows sign-in service, Sealed secret delivery).
+    app.Logger.LogInformation("Sealed delivery key {KeyId}", keyStore.Current.KeyId);
+}
 
 app.MapPost("/v1/logon/verify", async (HttpContext http, LogonGateway gateway, ILogger<LogonGateway> log, CancellationToken ct) =>
 {

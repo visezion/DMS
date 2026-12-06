@@ -26,7 +26,9 @@ return [
         'purpose' => 'The Windows sign-in service is part of DMS and runs on this server. This page shows whether it is on, its version, when it last reported, and whether OpenLDAP and the Samba domain controllers answer. It is also where you send the sign-in tile to computers.',
         'actions' => [
             'Turn the service on or off in the Settings tab.',
-            'Create a new token if you suspect the token file was exposed; restart the service afterwards.',
+            'Create a new token if you suspect the token file was exposed. The running service picks it up by itself and the old token works for 10 more minutes.',
+            'Rotate the key, or the token and the key together, with the same grace window. Confirm the key fingerprint after comparing it with the service log.',
+            'Revoke delivery to stop sending settings to the service at once, then turn the service on again to enrol it with a new token and key.',
             'Upload the Windows package (.zip or .msi) and give its version. DMS computes its fingerprint itself.',
             'Send to computers: Configure sends the settings, Install installs the package, Report status asks the computer for its health now, Remove uninstalls the tile. Choose the computers and press Queue.',
         ],
@@ -37,7 +39,8 @@ return [
         ],
         'know' => [
             'The service only talks to DMS over this server\'s own loopback address, with a local token that is kept in a protected file and never shown.',
-            'The directory account passwords live in Integrations (encrypted) and are handed to the service over that local channel only.',
+            'The directory account passwords live in Integrations (encrypted) and are handed to the service sealed: encrypted to a key only the service holds. Plain HTTP on the local channel is acceptable only because of that.',
+            'While Allow legacy unsealed delivery is on, a service without a key still gets the passwords unsealed and this page shows a warning. Switch it off once the service is updated.',
             'Test the tile on a lab computer or a virtual machine first. The normal Windows password sign-in always stays available.',
             'Computers receive jobs the next time they check in. The address you enter must be one the computers can reach, not localhost.',
         ],

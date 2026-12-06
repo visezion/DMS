@@ -43,6 +43,7 @@ class WindowsSignInTenancyTest extends TestCase
         $token = Tenancy::runForTenant($tenant, function () {
             $manager = app(LogonServiceManager::class);
             $manager->enable(null);
+            $manager->setAllowLegacy($manager->current(), true, null); // these tests exercise the bearer-only channel; sealed delivery has its own test
 
             return trim((string) file_get_contents($manager->tokenPath()));
         });

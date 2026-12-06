@@ -18,6 +18,9 @@
     <ProjectReference Include="..\Dms.Identity.AuthService\Dms.Identity.AuthService.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="TestVectors\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,73 @@
+{
+  "description": "Sealed delivery vector DMS-SEALED-V1. \"php\" half produced by PHP, \"dotnet\" half by .NET; both languages must open the other half and reproduce its envelope byte for byte from the fixed inputs.",
+  "service_private_pem": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgwuSU11A7SY0tfftT\nosdABkE9O2+YtXYEOz04izzezBChRANCAAQan/mntPEGkrSn8RaMXFVV1ak+Qzeh\nZNFpOEk4DvCxIv39617ilzAtqr3H4kQqBByMP1U5TfOf6cdIod1EAha3\n-----END PRIVATE KEY-----\n",
+  "service_public_spki_b64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGp/5p7TxBpK0p/EWjFxVVdWpPkM3oWTRaThJOA7wsSL9/ete4pcwLaq9x+JEKgQcjD9VOU3zn+nHSKHdRAIWtw==",
+  "key_id": "cdd4ccf37625d67e1e0f2bc6af08e52b68a96b8113065787ff99688c37eb9ba4",
+  "context": {
+    "service_id": "0b8f6f4e-5a1e-4c1a-9d3e-2f6a7b8c9d01",
+    "version": "ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12",
+    "request_nonce": "Zk3vQ0x5T1dKcHN4bWw3Yg"
+  },
+  "plaintexts": {
+    "openldap.search_password": "ldap-search-Pa$$w0rd-ünï-1",
+    "samba.reset_password": "samba-reset-\"quoted\"\\back-2"
+  },
+  "php": {
+    "ephemeral_private_pem": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgH3I0mziVcp/Ok1s6\nvkPichIEbp9NAgnpJTG8/wq0AzWhRANCAAR+NnJ2yI7pUXcPYK9FZZkbGBUlHouQ\n/CN4/P1cfewFtt50qzmcMRIvo84MA6iUeii511qTvp49KYUt/Y2Tc3sg\n-----END PRIVATE KEY-----\n",
+    "salt_hex": "e249a249541b34740837eab079686f24bf644af84ed0987808832f5422f94a8b",
+    "nonces_hex": {
+      "openldap.search_password": "4c017ef0ed26592da039e0a9",
+      "samba.reset_password": "18e7f88e971d9af0758e173e"
+    },
+    "request": {
+      "method": "GET",
+      "uri": "/api/v1/identity/service/config?x=1",
+      "timestamp": "1786000000",
+      "nonce": "bm9uY2Utbm9uY2Utbm9uY2U",
+      "body": "{\"a\":1}"
+    },
+    "canonical": "DMS-SVC-REQ-V1\nGET\n/api/v1/identity/service/config?x=1\n1786000000\nbm9uY2Utbm9uY2Utbm9uY2U\n015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862\ncdd4ccf37625d67e1e0f2bc6af08e52b68a96b8113065787ff99688c37eb9ba4",
+    "envelope": {
+      "v": 1,
+      "alg": "ECDH-P256+HKDF-SHA256+A256GCM",
+      "kid": "cdd4ccf37625d67e1e0f2bc6af08e52b68a96b8113065787ff99688c37eb9ba4",
+      "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEfjZydsiO6VF3D2CvRWWZGxgVJR6LkPwjePz9XH3sBbbedKs5nDESL6PODAOolHoouddak76ePSmFLf2Nk3N7IA==",
+      "salt": "4kmiSVQbNHQIN+qweWhvJL9kSvhO0Jh4CIMvVCL5Sos=",
+      "version": "ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12",
+      "fields": {
+        "openldap.search_password": "TAF+8O0mWS2gOeCp1vxhJPTKQ5BbQ0w1an0IidAXBW+lkM7jbLrREXSitTaJILiFc//eEdUbJfk=",
+        "samba.reset_password": "GOf4jpcdmvB1jhc+U76/TyVNbwrK0ajlSluq3bOPqNVNi7HOcD+MI8iVxKKggkduz2HL43V8/A=="
+      }
+    },
+    "signature_b64": "MEQCIGaVZgtTVorkmA7hVWULqynH3igC/PoO5wRAI/Ji43EhAiA76AyHfCke63njM17pPOG/vSUsl5sVyuIfGmT1Di5dPQ=="
+  },
+  "dotnet": {
+    "ephemeral_private_pem": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgxkzq5b0a6nyAgfbc\nZAOXWLBWYdbw9U/SWBWk2+wza6uhRANCAATsjUHQILm0c25CyE9yEfpa9c54UuHN\nDql93Lm28J2I6nS06B+R+wHi6izYPgEUZldvaUZJFlOOsn2/sIX5jgde\n-----END PRIVATE KEY-----\n",
+    "salt_hex": "e1712227f1703a8028db29bca9dd597f7cbcb4bcfff5e7146b29384f2ae4ce02",
+    "nonces_hex": {
+      "openldap.search_password": "90f9fa185346aa91dc97cd89",
+      "samba.reset_password": "718f7a6ee0faf3a8a3e757fe"
+    },
+    "request": {
+      "method": "GET",
+      "uri": "/api/v1/identity/service/config?x=1",
+      "timestamp": "1786000000",
+      "nonce": "bm9uY2Utbm9uY2Utbm9uY2U",
+      "body": "{\"a\":1}"
+    },
+    "canonical": "DMS-SVC-REQ-V1\nGET\n/api/v1/identity/service/config?x=1\n1786000000\nbm9uY2Utbm9uY2Utbm9uY2U\n015abd7f5cc57a2dd94b7590f04ad8084273905ee33ec5cebeae62276a97f862\ncdd4ccf37625d67e1e0f2bc6af08e52b68a96b8113065787ff99688c37eb9ba4",
+    "envelope": {
+      "v": 1,
+      "alg": "ECDH-P256+HKDF-SHA256+A256GCM",
+      "kid": "cdd4ccf37625d67e1e0f2bc6af08e52b68a96b8113065787ff99688c37eb9ba4",
+      "epk": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7I1B0CC5tHNuQshPchH6WvXOeFLhzQ6pfdy5tvCdiOp0tOgfkfsB4uos2D4BFGZXb2lGSRZTjrJ9v7CF+Y4HXg==",
+      "salt": "4XEiJ/FwOoAo2ym8qd1Zf3y8tLz/9ecUayk4TyrkzgI=",
+      "version": "ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12ab12",
+      "fields": {
+        "openldap.search_password": "kPn6GFNGqpHcl82JamlAWnyFtY4KeWe6TGxRW+xVhfedXGZWgxGc842TbSvFgAWrO57WJJIpwFk=",
+        "samba.reset_password": "cY96buD686ij51f+F9/KSMNKifRjseer09oyhF382aOS58oaZlP3sh9wfR1ijyJDdDmRL5t19Q=="
+      }
+    },
+    "signature_b64": "MEUCIQCCcpC76YYGGokbKOf40sezuwcrGE5kI2HBCa0TyxIrZQIgE78OIWHE459xqdJXeX6F/6RvrsUllc1VBh6TW5ZdXiM="
+  }
+}
