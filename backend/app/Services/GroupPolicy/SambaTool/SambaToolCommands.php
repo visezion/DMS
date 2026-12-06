@@ -156,7 +156,8 @@ final class SambaToolCommands
      */
     public static function gpoFilterAcl(string $sub, string $dn, string $baseDn, string $sddl): SambaToolInvocation
     {
-        $ace = '\((A;CI;LCRPLORC;;|OA;CI;CR;edacfd8f-ffb3-11d1-b41d-00a0c968f939;);(AU|S-1-5-21(-\d+){4})\)';
+        // Trustees: Authenticated Users, a domain SID, or the alias the DC prints for a well-known domain group (DU, DC, ...).
+        $ace = '\((A;CI;LCRPLORC;;|OA;CI;CR;edacfd8f-ffb3-11d1-b41d-00a0c968f939;);(AU|DA|DU|DG|DC|DD|CA|SA|EA|PA|RO|S-1-5-21(-\d+){4})\)';
         if (! in_array($sub, ['set', 'delete'], true) || preg_match('/^('.$ace.')+$/i', $sddl) !== 1
             || preg_match('/^CN=\{[0-9A-F-]{36}\},CN=Policies,CN=System,/i', GpoRules::squash($dn)) !== 1) {
             throw new SambaToolException('DMS refused an access rule it did not build.');

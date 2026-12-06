@@ -29,6 +29,12 @@ class GpoFilters
 
     public const AUTHENTICATED_USERS = 'S-1-5-11';
 
+    /**
+     * SDDL aliases the domain controller prints instead of the SID of well-known domain groups (Domain Users is "DU", Domain
+     * Computers "DC", ...): alias => relative identifier inside the domain.
+     */
+    public const DOMAIN_ALIASES = ['DA' => 512, 'DU' => 513, 'DG' => 514, 'DC' => 515, 'DD' => 516, 'CA' => 517, 'SA' => 518, 'EA' => 519, 'PA' => 520, 'RO' => 521];
+
     public function __construct(
         private readonly GroupPolicyAvailability $availability,
         private readonly GpoDirectoryReader $reader,
@@ -48,12 +54,13 @@ class GpoFilters
         $gpo = $this->reader->gpo($guid, true) ?? throw new RuntimeException('That GPO was not found in the directory.');
         $sddl = $this->readSddl($gpo->dn);
         $names = $this->sidNames();
+        $parsed = self::parse($sddl, $this->domainSid());
         $apply = [];
-        foreach (array_keys(self::parse($sddl)['apply']) as $sid) {
+        foreach (array_keys($parsed['apply']) as $sid) {
             $apply[] = ['sid' => $sid, 'name' => $names[$sid] ?? $sid];
         }
 
-        return ['apply' => $apply, 'authenticated_users' => isset(self::parse($sddl)['apply'][self::AUTHENTICATED_USERS]), 'sddl' => $sddl];
+        return ['apply' => $apply, 'authenticated_users' => isset($parsed['apply'][self::AUTHENTICATED_USERS]), 'sddl' => $sddl];
     }
 
     /**
@@ -75,9 +82,10 @@ class GpoFilters
             }
         }
 
-        return $this->service->record('security_filter', 'gpo', $gpo->guid, null, $gpo->name, $actor, fn () => ['apply' => array_keys(self::parse($this->readSddl($gpo->dn))['apply'])], function (GpoChange $change) use ($gpo, $sids) {
+        return $this->service->record('security_filter', 'gpo', $gpo->guid, null, $gpo->name, $actor, fn () => ['apply' => array_keys(self::parse($this->readSddl($gpo->dn), $this->domainSid())['apply'])], function (GpoChange $change) use ($gpo, $sids) {
             $base = $this->availability->baseDn();
-            $current = self::parse($this->readSddl($gpo->dn));
+            $domainSid = $this->domainSid();
+            $current = self::parse($this->readSddl($gpo->dn), $domainSid);
             $commands = [];
             foreach ($sids as $sid) {
                 if (! isset($current['apply'][$sid])) {
@@ -93,7 +101,8 @@ class GpoFilters
                 // The exact rules as the DC prints them; the read rule is only removed when it is the one DMS adds (never for AU).
                 $remove = array_filter($aces, fn ($ace) => self::isApplyAce($ace));
                 if ($sid !== self::AUTHENTICATED_USERS) {
-                    $remove = array_merge($remove, array_filter($current['read'][$sid] ?? [], fn ($ace) => strcasecmp($ace, self::readAce($sid)) === 0));
+                    // The DC may print the group as an alias (DU, DC, ...): compare the trustee as resolved, the rights as DMS adds them.
+                    $remove = array_merge($remove, array_filter($current['read'][$sid] ?? [], fn ($ace) => preg_match('/^\(A;CI;LCRPLORC;;;[A-Z0-9-]+\)$/i', $ace) === 1));
                 }
                 if ($remove !== []) {
                     $this->runner->run($this->availability->target(), $c = SambaToolCommands::gpoFilterAcl('delete', $gpo->dn, $base, implode('', $remove)));
@@ -101,7 +110,7 @@ class GpoFilters
                 }
             }
             $change->command = $commands;
-            $after = array_keys(self::parse($this->readSddl($gpo->dn))['apply']);
+            $after = array_keys(self::parse($this->readSddl($gpo->dn), $domainSid)['apply']);
             sort($after);
             $wanted = $sids;
             sort($wanted);
@@ -219,7 +228,7 @@ class GpoFilters
      *
      * @return array{apply:array<string,list<string>>,read:array<string,list<string>>}
      */
-    public static function parse(string $sddl): array
+    public static function parse(string $sddl, ?string $domainSid = null): array
     {
         $out = ['apply' => [], 'read' => []];
         $dacl = preg_match('/D:[A-Z]*((?:\([^)]*\))*)/', $sddl, $m) === 1 ? $m[1] : '';
@@ -230,7 +239,7 @@ class GpoFilters
                 continue;
             }
             [$type, , $rights, $object] = $parts;
-            $sid = strtoupper($parts[5]) === 'AU' ? self::AUTHENTICATED_USERS : strtoupper($parts[5]);
+            $sid = self::resolveTrustee($parts[5], $domainSid);
             $tokens = str_split(strtoupper($rights), 2); // SDDL rights are two-letter codes (LC RP LO RC ...)
             if (in_array(strtoupper($type), ['A', 'OA'], true) && in_array('CR', $tokens, true) && ($object === '' || strcasecmp($object, self::APPLY_RIGHT) === 0)) {
                 $out['apply'][$sid][] = $ace;
@@ -254,7 +263,33 @@ class GpoFilters
 
     private static function isApplyAce(string $ace): bool
     {
-        return preg_match('/^\(OA;CI;CR;'.self::APPLY_RIGHT.';;(AU|S-1-5-21(-\d+){4})\)$/i', $ace) === 1;
+        return preg_match('/^\(OA;CI;CR;'.self::APPLY_RIGHT.';;(AU|'.implode('|', array_keys(self::DOMAIN_ALIASES)).'|S-1-5-21(-\d+){4})\)$/i', $ace) === 1;
+    }
+
+    /** A trustee as printed in SDDL (AU, DU, S-1-5-21-…) as a SID; domain aliases need the domain SID. */
+    public static function resolveTrustee(string $trustee, ?string $domainSid): string
+    {
+        $trustee = strtoupper(trim($trustee));
+        if ($trustee === 'AU') {
+            return self::AUTHENTICATED_USERS;
+        }
+        if (isset(self::DOMAIN_ALIASES[$trustee]) && $domainSid !== null) {
+            return $domainSid.'-'.self::DOMAIN_ALIASES[$trustee];
+        }
+
+        return $trustee;
+    }
+
+    /** The domain's SID (S-1-5-21-a-b-c), from its security groups; null when none was read. */
+    private function domainSid(): ?string
+    {
+        foreach ($this->reader->securityGroups() as $group) {
+            if (preg_match('/^(S-1-5-21-\d+-\d+-\d+)-\d+$/', $group['sid'], $m) === 1) {
+                return $m[1];
+            }
+        }
+
+        return null;
     }
 
     private function readSddl(string $dn): string

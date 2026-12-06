@@ -86,6 +86,20 @@ class GpoFiltersAndTransferTest extends TestCase
         $this->assertTrue(AuditLog::query()->where('action', 'gpo.security_filter')->exists());
     }
 
+    public function test_well_known_groups_printed_as_sddl_aliases_are_understood(): void
+    {
+        // Samba prints Domain Users as DU and Domain Computers as DC instead of their SIDs (seen on the lab DC, 4.19.5).
+        FakeLdapAdapter::$entries['groups'][] = FakeLdapAdapter::entry('CN=Domain Users,CN=Users,'.self::BASE, ['sAMAccountName' => 'Domain Users', 'objectSid' => self::sidHex('S-1-5-21-1001-2002-3003-513')]);
+        $dn = strtolower($this->gpoDn(self::LAB_GPO));
+        FakeSambaToolRunner::$acl[$dn] = 'O:DAG:DAD:P(A;CI;CCDCLCSWRPWPDTLOSDRCWDWO;;;DA)(A;CI;LCRPLORC;;;AU)(A;CI;LCRPLORC;;;DU)(OA;CI;CR;'.GpoFilters::APPLY_RIGHT.';;DU)S:AI';
+        $this->assertSame(['S-1-5-21-1001-2002-3003-513'], array_keys(GpoFilters::parse(FakeSambaToolRunner::$acl[$dn], 'S-1-5-21-1001-2002-3003')['apply']));
+
+        $this->get(route('admin.gpo.show', $this->lab()).'?tab=filtering')->assertOk()->assertSee('Domain Users');
+        $this->post(route('admin.gpo.security-filter', $this->lab()), ['sids' => [GpoFilters::AUTHENTICATED_USERS]])->assertSessionHasNoErrors();
+        $this->assertStringNotContainsString(';;DU)', FakeSambaToolRunner::$acl[$dn]);
+        $this->assertStringContainsString('(OA;CI;CR;'.GpoFilters::APPLY_RIGHT.';;AU)', FakeSambaToolRunner::$acl[$dn]);
+    }
+
     public function test_security_filtering_refuses_built_in_groups_nobody_and_built_in_gpos(): void
     {
         $this->post(route('admin.gpo.security-filter', $this->lab()), ['sids' => ['S-1-5-32-544']])->assertSessionHasErrors('gpo');
@@ -225,6 +239,11 @@ class GpoFiltersAndTransferTest extends TestCase
         $this->assertContains('Idle action: Minutes before the action', $labels);
         $this->assertContains('Idle action: Action', $labels);
         $this->assertSame('Kiosk mode / Screen', collect($parsed['entries'])->firstWhere('valuename', 'NoTaskbar')['category']);
+
+        // Some Windows templates are UTF-16 with a byte order mark, say encoding="unicode" and have no namespace (Search.admx).
+        $old = str_replace([' xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions"', 'encoding="utf-8"'], ['', "encoding='unicode'"], $this->admx());
+        $utf16 = AdmxImporter::parse("\xFF\xFE".mb_convert_encoding($old, 'UTF-16LE', 'UTF-8'), $this->adml());
+        $this->assertSame(count($parsed['entries']), count($utf16['entries']));
 
         $this->post(route('admin.gpo.catalog.admx'), [
             'admx' => UploadedFile::fake()->createWithContent('Kiosk.admx', $this->admx()),
