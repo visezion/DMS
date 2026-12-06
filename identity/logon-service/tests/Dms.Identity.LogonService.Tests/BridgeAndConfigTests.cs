@@ -279,7 +279,8 @@ public class BridgeAndConfigTests
         var config = LogonServiceConfig.Parse("{}"u8.ToArray());
         Assert.Empty(config.Bridges);
         Assert.Equal(4000, config.BridgeTimeoutMs);
-        Assert.Equal(BridgeUnavailablePolicy.Native, config.OnBridgeUnavailable);
+        Assert.Equal(BridgeUnavailablePolicy.Deny, config.OnBridgeUnavailable); // strict online is the default
+        Assert.Equal(24, config.OfflineGraceHours);
         Assert.False(config.UniversityOnly);
     }
 

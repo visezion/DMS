@@ -157,6 +157,9 @@ class LogonServiceManager
         $sc = $samba ? $this->connectors->context($samba) : null;
         $sambaHosts = $sc ? SambaAdConnector::hostList((string) $sc->config('hosts')) : [];
         $writeDc = $sc ? (trim((string) $sc->config('write_dc')) ?: ($sambaHosts[0] ?? '')) : '';
+        // The other writable DCs that get the password too (multi-DC alignment): the explicit list, or empty = every DC above except the write DC.
+        $alignDcs = $sc ? SambaAdConnector::hostList((string) $sc->config('align_dcs')) : [];
+        $policyGroupDn = $sc ? trim((string) $sc->config('password_policy_group_dn')) : '';
 
         // Field names are exactly what the DMS Authentication Service parses (identity/auth-service RemoteConfig, snake_case).
         $ldapEncryption = $lc ? ((string) ($lc->config('encryption') ?: 'ldaps')) : null;
@@ -192,6 +195,10 @@ class LogonServiceManager
                 'base_dn' => (string) $sc->config('base_dn'), 'managed_ou' => (string) $sc->config('managed_ou'),
                 'marker_attribute' => (string) ($sc->config('marker_attribute') ?: 'adminDescription'),
                 'auto_provision' => (bool) $s['auto_provisioning'],
+                'align_other_dcs' => $sc->config('align_other_dcs') === null ? true : filter_var($sc->config('align_other_dcs'), FILTER_VALIDATE_BOOLEAN),
+                'align_dcs' => $alignDcs === [] ? null : $alignDcs,
+                // empty string is delivered on purpose: it clears a previously delivered group
+                'password_policy_group_dn' => $policyGroupDn,
                 'reset_dn' => (string) $sc->config('bind_dn'), 'reset_password' => (string) $sc->secret('bind_password', ''),
                 'ca_pem' => $this->pemFromFile($sc->config('ca_file')),
             ], fn ($v) => $v !== null) : null,
@@ -202,7 +209,7 @@ class LogonServiceManager
             'ca_pem' => $this->pki->issuingCa()?->certificate_pem,
             // not read by the service today, kept for it and for diagnostics
             'policy' => [
-                'on_bridge_unavailable' => $s['on_bridge_unavailable'], 'bridge_timeout_ms' => (int) $s['bridge_timeout_ms'], 'service_port' => (int) $s['service_port'],
+                'on_bridge_unavailable' => $this->settings->availabilityMode(), 'offline_grace_hours' => $this->settings->offlineGraceHours(), 'bridge_timeout_ms' => (int) $s['bridge_timeout_ms'], 'service_port' => (int) $s['service_port'],
             ],
         ];
     }

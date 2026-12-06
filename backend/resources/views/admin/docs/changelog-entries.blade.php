@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-signin-hardening">
+            <p class="font-medium text-slate-900">Windows sign-in: strict by default, several domain controllers, no more half-made accounts.</p>
+            <p>- When DMS cannot be reached, the default is now Deny: the tile says the sign-in service is unavailable. New choice Offline grace lets only people DMS verified on that PC in the last 1 to 720 hours (default 24) sign in; the PC keeps a keyed hash and a time, never a password. Native is kept but marked insecure and needs a confirmation. Local accounts always work. Unknown values mean Deny on old software.</p>
+            <p>- After a password is set, DMS also sets it on the other reachable domain controllers (best effort, counted in the sign-in record). A new account whose first password failed is finished at the next sign-in instead of staying disabled; accounts disabled on purpose stay refused. Optional password policy group in the Samba AD connection.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-gpo-organisation">
             <p class="font-medium text-slate-900">Group Policy: the Organisation page.</p>
             <p>- Where they apply is now Organisation: the domain's OU tree with folders, PC and GPO counts and a search, and the open OU on the right with its PCs (managed by DMS, online), its GPO links and every GPO that reaches it in precedence order.</p>

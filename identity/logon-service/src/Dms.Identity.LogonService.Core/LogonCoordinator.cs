@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Dms.Identity.LogonService.Bridge;
 using Dms.Identity.LogonService.Config;
+using Dms.Identity.LogonService.Grace;
 using Dms.Identity.LogonService.Protocol;
 using Microsoft.Extensions.Logging;
 
@@ -32,9 +33,11 @@ public sealed class LogonCoordinator
     private readonly ILogger<LogonCoordinator> _logger;
     private readonly IStatusSink _status;
     private readonly string _computer;
+    private readonly IOfflineGraceStore _grace;
 
-    public LogonCoordinator(ILogonConfigProvider config, IBridgeClient bridge, IDeviceIdentityProvider device, ILogger<LogonCoordinator> logger, IStatusSink? status = null, string? computerName = null)
+    public LogonCoordinator(ILogonConfigProvider config, IBridgeClient bridge, IDeviceIdentityProvider device, ILogger<LogonCoordinator> logger, IStatusSink? status = null, string? computerName = null, IOfflineGraceStore? grace = null)
     {
+        _grace = grace ?? new NullGraceStore();
         _config = config;
         _bridge = bridge;
         _device = device;
@@ -47,6 +50,19 @@ public sealed class LogonCoordinator
     {
         long started = Stopwatch.GetTimestamp();
         LogonServiceConfig config = _config.Current;
+
+        // Break-glass local accounts (".\name" or "<this computer>\name", for example the DMS-managed LAPS administrator) never depend on DMS:
+        // the tile already keeps them off the pipe, and this is the same rule in the service, so a local account works in every policy.
+        if (TryLocalAccount(request.Username, _computer, out string localUser))
+        {
+            LogonResponse local = request.Op == "change_password"
+                ? Plain(request.RequestId, "error", "Local accounts: change the password in Windows settings.")
+                : new LogonResponse(request.RequestId, "ok", "Signing in.", new LogonIdentity(_computer, localUser, null), 0, null);
+            _status.Record(local.Result, (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, true);
+            _logger.LogInformation("logon request_id={RequestId} op={Op} result={Result} local_account=true", request.RequestId, request.Op, local.Result);
+            return local with { ServiceMs = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds };
+        }
+
         BridgeReply? reply = null;
         string failure = "no_bridge_configured";
         long? bridgeMs = null;
@@ -104,9 +120,24 @@ public sealed class LogonCoordinator
             }
         }
 
-        LogonResponse response = reply is not null
-            ? FromBridge(request, reply, config)
-            : Degraded(request, config, failure);
+        bool graceHit = false;
+        LogonResponse response;
+        if (reply is not null)
+        {
+            response = FromBridge(request, reply, config);
+            if (response.Result == "ok")
+            {
+                // DMS itself just verified this user on this device: remember it for the offline grace window (no password, only an HMAC and a time).
+                _grace.RecordSuccess(request.Username);
+            }
+        }
+        else
+        {
+            graceHit = config.OnBridgeUnavailable == BridgeUnavailablePolicy.OfflineGrace && request.Op != "change_password"
+                && _grace.WasVerifiedWithin(request.Username, TimeSpan.FromHours(config.OfflineGraceHours));
+            response = Degraded(request, config, failure, graceHit);
+        }
+
         response = response with { ServiceMs = (long)Stopwatch.GetElapsedTime(started).TotalMilliseconds, BridgeMs = bridgeMs };
 
         _status.Record(response.Result, response.ServiceMs, reply is not null);
@@ -114,8 +145,8 @@ public sealed class LogonCoordinator
         {
             // One warning per fallback, so a broken bridge setup is not mistaken for a wrong password. No user name, no password.
             _logger.LogWarning(
-                "bridge unavailable, falling back request_id={RequestId} op={Op} failure_kind={FailureKind} policy={Policy} result={Result}",
-                request.RequestId, request.Op, failure, config.OnBridgeUnavailable.ToString().ToLowerInvariant(), response.Result);
+                "bridge unavailable, falling back request_id={RequestId} op={Op} failure_kind={FailureKind} policy={Policy} grace_hit={GraceHit} result={Result}",
+                request.RequestId, request.Op, failure, config.OnBridgeUnavailable.ToString().ToLowerInvariant(), graceHit, response.Result);
         }
 
         _logger.LogInformation(
@@ -164,15 +195,45 @@ public sealed class LogonCoordinator
         }
     }
 
-    internal static LogonResponse Degraded(LogonRequest request, LogonServiceConfig config, string reason)
+    /// <summary>Same classification as the credential provider's <c>ClassifyLocalAccount</c>: ".\name" or "&lt;computer&gt;\name", no further separator or control character.</summary>
+    internal static bool TryLocalAccount(string typed, string computer, out string localUser)
+    {
+        localUser = "";
+        int slash = typed.IndexOf('\\');
+        if (slash <= 0 || slash + 1 >= typed.Length)
+        {
+            return false;
+        }
+
+        string prefix = typed[..slash];
+        if (prefix != "." && !(computer.Length > 0 && string.Equals(prefix, computer, StringComparison.OrdinalIgnoreCase)))
+        {
+            return false;
+        }
+
+        string name = typed[(slash + 1)..];
+        if (name.Any(c => c < 0x20 || c is '\\' or '/'))
+        {
+            return false;
+        }
+
+        localUser = name;
+        return true;
+    }
+
+    internal static LogonResponse Degraded(LogonRequest request, LogonServiceConfig config, string reason, bool graceHit = false)
     {
         _ = reason;
         string id = request.RequestId;
-        // Changing a password needs the bridge (OpenLDAP is the authority): there is no native fallback for it.
-        bool native = config.OnBridgeUnavailable == BridgeUnavailablePolicy.Native && request.Op != "change_password" && config.NetbiosDomain.Length > 0;
-        if (!native)
+        // Changing a password needs the bridge (OpenLDAP is the authority): there is no native fallback for it, in any policy.
+        bool allowed = request.Op != "change_password" && config.NetbiosDomain.Length > 0
+            && (config.OnBridgeUnavailable == BridgeUnavailablePolicy.Native || (config.OnBridgeUnavailable == BridgeUnavailablePolicy.OfflineGrace && graceHit));
+        if (!allowed)
         {
-            return Plain(id, "unavailable", "The sign-in service is not available right now. Try again in a moment, or use the standard sign-in.");
+            string message = config.OnBridgeUnavailable == BridgeUnavailablePolicy.OfflineGrace && request.Op != "change_password"
+                ? $"The DMS sign-in service is unavailable. Offline sign-in is only possible if you signed in successfully on this computer in the last {config.OfflineGraceHours} hours."
+                : "The DMS sign-in service is unavailable, so you cannot sign in right now. Try again in a moment or contact your administrator.";
+            return Plain(id, "unavailable", message);
         }
 
         string? upn = config.Realm.Length > 0 ? $"{request.Username}@{config.Realm.ToLowerInvariant()}" : null;

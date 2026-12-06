@@ -38,22 +38,54 @@ public sealed class FakeLdapWorld : IDirectoryConnectionFactory
 
     public FakeServer OpenLdap { get; } = new(LdapHost);
     public FakeServer Ad { get; } = new(AdHost);
+
+    /// <summary>More domain controllers by host name (multi-DC alignment tests). Each is its own in-memory server.</summary>
+    public Dictionary<string, FakeServer> ExtraDcs { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Optional artificial latency per host, to prove a slow DC is cut off by its own timeout.</summary>
+    public Dictionary<string, TimeSpan> Delays { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Adds another DC with the same service account and a copy of every AD entry (a fully replicated starting point).</summary>
+    public FakeServer AddDc(string host, bool copyEntries = true)
+    {
+        var dc = new FakeServer(host);
+        foreach (var (dn, pw) in Ad.Passwords) dc.Passwords[dn] = pw;
+        if (copyEntries)
+        {
+            foreach (var (dn, attrs) in Ad.Entries) dc.Entries[dn] = attrs.ToDictionary(a => a.Key, a => a.Value.ToList(), StringComparer.OrdinalIgnoreCase);
+        }
+
+        ExtraDcs[host] = dc;
+        return dc;
+    }
     public List<FakeOperation> Operations { get; } = new();
     public List<string> Connections { get; } = new();
     public int PwdChangedCounter { get; set; } = 1;
+
+    /// <summary>Modify operations on these DNs fail with "insufficient rights" (the operation is still recorded). Used to prove failures are tolerated.</summary>
+    public HashSet<string> FailModify { get; } = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _gate = new();
 
     public IDirectoryConnection Create(DirectoryEndpoint endpoint)
     {
-        var server = endpoint.Hosts[0] == AdHost ? Ad : OpenLdap;
+        string host = endpoint.Hosts[0];
+        var server = host == AdHost ? Ad : ExtraDcs.TryGetValue(host, out var extra) ? extra : OpenLdap;
         lock (_gate) { Connections.Add(server.Host); }
         return new Connection(this, server);
     }
 
     public IEnumerable<FakeOperation> AdWrites => Operations.Where(o => o.Server == AdHost && o.Kind is "modify" or "add");
 
+    /// <summary>Writes (modify/add) recorded on one named server.</summary>
+    public IEnumerable<FakeOperation> WritesOn(string host) => Operations.Where(o => o.Server == host && o.Kind is "modify" or "add");
+
     private sealed class Connection(FakeLdapWorld world, FakeServer server) : IDirectoryConnection
     {
+        private async Task PauseAsync(CancellationToken ct)
+        {
+            if (world.Delays.TryGetValue(server.Host, out var delay)) await Task.Delay(delay, ct);
+        }
+
         public Task<BindResult> BindAsync(string dn, string password, CancellationToken ct)
         {
             if (server.Down) return Task.FromResult(new BindResult(BindOutcome.Unavailable));
@@ -86,9 +118,11 @@ public sealed class FakeLdapWorld : IDirectoryConnectionFactory
             return Task.FromResult<IReadOnlyList<DirectoryEntry>>(results.Take(sizeLimit).ToList());
         }
 
-        public Task ModifyAsync(string dn, IReadOnlyList<AttributeModification> changes, CancellationToken ct)
+        public async Task ModifyAsync(string dn, IReadOnlyList<AttributeModification> changes, CancellationToken ct)
         {
+            await PauseAsync(ct);
             if (server.Down) throw new DirectoryException(DirectoryErrorKind.Unavailable, "down");
+            if (world.FailModify.Contains(dn)) throw new DirectoryException(DirectoryErrorKind.InsufficientRights, "denied");
             lock (world._gate)
             {
                 world.Operations.Add(new FakeOperation(server.Host, "modify", dn, Copy(changes)));
@@ -104,11 +138,17 @@ public sealed class FakeLdapWorld : IDirectoryConnectionFactory
                         continue;
                     }
 
-                    entry[c.Name] = c.Values.Select(Encoding.UTF8.GetString).ToList();
+                    var values = c.Values.Select(Encoding.UTF8.GetString).ToList();
+                    if (c.Kind == ModificationKind.Add && entry.TryGetValue(c.Name, out var existing))
+                    {
+                        if (values.Any(v => existing.Contains(v, StringComparer.OrdinalIgnoreCase))) throw new DirectoryException(DirectoryErrorKind.ConstraintViolation, "value exists");
+                        existing.AddRange(values);
+                        continue;
+                    }
+
+                    entry[c.Name] = values;
                 }
             }
-
-            return Task.CompletedTask;
         }
 
         public Task AddAsync(string dn, IReadOnlyList<AttributeModification> attributes, CancellationToken ct)
@@ -119,6 +159,8 @@ public sealed class FakeLdapWorld : IDirectoryConnectionFactory
                 world.Operations.Add(new FakeOperation(server.Host, "add", dn, Copy(attributes)));
                 if (server.Entries.ContainsKey(dn)) throw new DirectoryException(DirectoryErrorKind.AlreadyExists, "exists");
                 server.Entries[dn] = attributes.ToDictionary(a => a.Name, a => a.Values.Select(Encoding.UTF8.GetString).ToList(), StringComparer.OrdinalIgnoreCase);
+                // Active Directory derives objectCategory from the object class; the bridge's lookup filters on it.
+                if (server.Entries[dn].TryGetValue("objectClass", out var classes) && classes.Contains("user")) server.Entries[dn]["objectCategory"] = new List<string> { "person" };
             }
 
             return Task.CompletedTask;

@@ -633,6 +633,22 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li>When Windows asks, type the password of the join account. The password is prompted and is never part of the command.</li>
                     <li>After the restart the agent reports the PC as domain-joined at its next check-in. Now you can install the sign-in tile.</li>
                 </ol>
+                <h3 id="signin-availability">When DMS cannot be reached</h3>
+                <p>Choose the behaviour in <strong>Windows sign-in, Settings, If the service is unreachable</strong>, then press <strong>Configure</strong> for the PCs. Changing a password never falls back: it always needs DMS.</p>
+                <ul class="dk-list">
+                    <li><strong>Deny</strong> (default, recommended): the tile says the sign-in service is unavailable and nobody signs in with it. Nothing is checked against a stale copy of the password.</li>
+                    <li><strong>Offline grace</strong>: a person who DMS verified successfully on <em>this</em> PC within the last N hours (1 to 720, default 24) can still sign in. The PC keeps only a keyed hash of the user name and a time, protected by Windows, readable by the system only, never a password or password hash. Anyone else is denied.</li>
+                    <li><strong>Native</strong> (legacy, insecure): Windows signs people in without any OpenLDAP check, using the older password in the domain or cached credentials. Choosing it needs an explicit confirmation. A person who was disabled or whose password was changed can still get in.</li>
+                    <li>Local accounts (<code>.\name</code> or <code>COMPUTERNAME\name</code>, for example the DMS-managed administrator) always sign in through Windows itself, in every mode, so emergency access is never locked out.</li>
+                    <li>Windows can still accept <strong>cached domain logons</strong> through its own sign-in option. Deny only governs the DMS tile; turn on <strong>University sign-in only</strong> to hide the other options, and lower the Group Policy <em>Interactive logon: Number of previous logons to cache</em> (CachedLogonsCount, 0 disables cached logons) if cached logons must stop too.</li>
+                    <li>Older sign-in software that does not know these modes stays strict: it receives Deny instead of Offline grace, and an unknown value always means Deny.</li>
+                </ul>
+                <h3 id="signin-multi-dc">Several domain controllers and new accounts</h3>
+                <ul class="dk-list">
+                    <li>After DMS sets a password on the domain controller it writes to, it also sets it (and the sync marker) on every other reachable domain controller, in parallel, with a short limit per controller, so Windows does not meet a controller that has not replicated yet. Failures are counted in the sign-in record (<code>ad_replicas_ok</code>, <code>ad_replicas_failed</code>) and never block the sign-in. Set the list or switch it off in the Samba AD connection.</li>
+                    <li>A new person's account is created disabled and enabled together with the first password. If that second step failed before, the account used to stay disabled. Now an account that DMS created, is disabled and has no sync marker is finished at the next sign-in. A disabled account with any marker (for example <code>dms-off:</code>) or one an administrator disabled stays refused.</li>
+                    <li>If the Samba AD connection names a <strong>password policy group</strong>, a new person is added to it before the first password is set, so the password policy applies to it.</li>
+                </ul>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Note</strong>If Windows says the domain does not exist, the PC cannot find the domain controller. Check that its DNS points to a domain controller.</div></x-ui.alert>
             </section>
 

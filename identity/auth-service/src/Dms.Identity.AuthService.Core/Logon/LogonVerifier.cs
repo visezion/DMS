@@ -196,6 +196,7 @@ public sealed class LogonVerifier(
         {
             var adUser = await samba.FindUserAsync(sam, ct).ConfigureAwait(false);
             bool created = false;
+            bool completing = false; // a half-provisioned account that is being finished
             if (adUser is null)
             {
                 if (!s.Samba.AutoProvision)
@@ -219,13 +220,29 @@ public sealed class LogonVerifier(
             }
             else if (adUser.Disabled)
             {
-                res.TimingsMs["ad_check"] = watch.ElapsedMilliseconds;
-                Set(res, LogonStatus.Disabled, "ad_account_disabled");
-                return;
+                // A disabled account is refused unless it is provably the leftover of our own creation: tagged as created by DMS and with an
+                // empty marker (creation makes it disabled, the password + marker + enable write is the second step). Any marker (dms-off:... from
+                // the lifecycle job, dms-pwd:... or an administrator's own text) or a missing creation tag means somebody disabled it on purpose.
+                if (!IsHalfProvisioned(adUser))
+                {
+                    res.TimingsMs["ad_check"] = watch.ElapsedMilliseconds;
+                    Set(res, LogonStatus.Disabled, "ad_account_disabled");
+                    return;
+                }
+
+                completing = true;
+                log.LogInformation("Completing the half-provisioned AD account {Sam} (created by DMS, disabled, no marker).", sam);
+            }
+
+            if (created || completing)
+            {
+                // Before the first password: the fine-grained policy applies through this group. Failure is tolerated (logged by the directory);
+                // the password write may then be refused, which is the normal ad_rejected_password path.
+                await samba.EnsurePasswordPolicyMembershipAsync(adUser, ct).ConfigureAwait(false);
             }
 
             string? expected = user.PwdChangedTime is { Length: > 0 } t ? "dms-pwd:" + t : null;
-            if (!created && !afterChange)
+            if (!created && !completing && !afterChange)
             {
                 bool inSync = expected is not null
                     ? string.Equals(adUser.Marker, expected, StringComparison.Ordinal)
@@ -241,9 +258,11 @@ public sealed class LogonVerifier(
             res.TimingsMs["ad_check"] = watch.ElapsedMilliseconds;
 
             var write = Stopwatch.StartNew();
+            string markerValue = expected ?? "dms-pwd:unknown";
+            bool enable = created || adUser.Disabled;
             try
             {
-                await samba.SetPasswordAsync(adUser, password, expected ?? "dms-pwd:unknown", enableAccount: created || adUser.Disabled, ct).ConfigureAwait(false);
+                await samba.SetPasswordAsync(adUser, password, markerValue, enableAccount: enable, ct).ConfigureAwait(false);
             }
             catch (DirectoryException ex) when (ex.Kind is DirectoryErrorKind.ConstraintViolation)
             {
@@ -259,13 +278,43 @@ public sealed class LogonVerifier(
             }
 
             res.TimingsMs["ad_write"] = write.ElapsedMilliseconds;
-            Set(res, afterChange ? LogonStatus.Changed : LogonStatus.Aligned, null);
+
+            // Best effort on the other writable DCs, so Kerberos does not meet a DC that has not replicated the new password yet.
+            // It never fails the sign-in: the primary write already succeeded and replication is the fallback. Counts only, never the password.
+            var replicas = await AlignReplicasSafeAsync(adUser, password, markerValue, enable, ct).ConfigureAwait(false);
+            if (replicas.Attempted > 0)
+            {
+                res.TimingsMs["ad_replica_write"] = replicas.ElapsedMs;
+                res.TimingsMs["ad_replicas_ok"] = replicas.Succeeded;
+                res.TimingsMs["ad_replicas_failed"] = replicas.Failed;
+                if (replicas.Failed > 0)
+                {
+                    log.LogWarning("Password aligned on {Ok} of {Total} other domain controllers for {Sam}; the rest rely on replication.", replicas.Succeeded, replicas.Attempted, sam);
+                }
+            }
+
+            Set(res, afterChange ? LogonStatus.Changed : LogonStatus.Aligned, completing ? "half_provisioned_completed" : null);
         }
         catch (DirectoryException ex) when (afterChange)
         {
             // OpenLDAP already has the new password; the next sign-in aligns AD because the marker no longer matches.
             Set(res, LogonStatus.Unavailable, "ad_align_failed_after_change");
             log.LogWarning("AD alignment failed after a password change ({Kind}); it will be repaired at the next sign-in.", ex.Kind);
+        }
+    }
+
+    /// <summary>Disabled, created by DMS and never aligned: the marker is empty or whitespace. Nothing else qualifies.</summary>
+    internal static bool IsHalfProvisioned(SambaUser user) => user.Disabled && user.ProvisionedByDms && string.IsNullOrWhiteSpace(user.Marker);
+
+    private async Task<ReplicaAlignment> AlignReplicasSafeAsync(SambaUser user, string password, string marker, bool enable, CancellationToken ct)
+    {
+        try
+        {
+            return await samba.AlignReplicasAsync(user, password, marker, enable, ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is DirectoryException or OperationCanceledException)
+        {
+            return ReplicaAlignment.None; // the contract of AlignReplicasAsync is "never throws"; this is only the belt to its braces
         }
     }
 

@@ -91,7 +91,7 @@ public sealed class LogonInstallHandler(LogonLifecycle lifecycle, IProtectionSta
 }
 
 /// <summary>
-/// <c>identity_logon_configure</c>: payload <c>bridges</c>, <c>bridge_ca_pem</c>, <c>bridge_timeout_ms</c>, <c>on_bridge_unavailable</c>, <c>tile_label</c>,
+/// <c>identity_logon_configure</c>: payload <c>bridges</c>, <c>bridge_ca_pem</c>, <c>bridge_timeout_ms</c>, <c>on_bridge_unavailable</c> (legacy: native or deny), optional <c>sign_in_availability</c> (deny, offline_grace, native; default deny) with <c>offline_grace_hours</c> (1 to 720, default 24), <c>tile_label</c>,
 /// <c>tile_help</c>, <c>netbios_domain</c>, <c>realm</c>, optional <c>university_only</c> (bool, default false: the tile hides every other Windows sign-in option). Validated, then written atomically to <c>config.json</c> (SYSTEM and Administrators only).
 /// </summary>
 public sealed class LogonConfigureHandler(LogonLifecycle lifecycle, IProtectionStateSource? protection = null) : LogonHandlerBase(lifecycle, protection)

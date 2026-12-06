@@ -166,6 +166,14 @@ public static class OptionsValidator
             problems.Add("Samba:MarkerAttribute must be a valid attribute name other than unicodePwd.");
         }
 
+        if (samba.AlignDcs.Any(string.IsNullOrWhiteSpace)) problems.Add("Samba:AlignDcs must not contain an empty host name.");
+        if (samba.AlignDcTimeoutMs is < 200 or > 10000) problems.Add("Samba:AlignDcTimeoutMs must be between 200 and 10000.");
+        if (!string.IsNullOrWhiteSpace(samba.PasswordPolicyGroupDn))
+        {
+            if (!IsDistinguishedName(samba.PasswordPolicyGroupDn)) problems.Add("Samba:PasswordPolicyGroupDn must be a distinguished name such as CN=DMS OpenLDAP Password Policy,CN=Users,DC=example,DC=org.");
+            else if (!string.IsNullOrWhiteSpace(samba.BaseDn) && !samba.PasswordPolicyGroupDn.Trim().EndsWith(samba.BaseDn, StringComparison.OrdinalIgnoreCase)) problems.Add("Samba:PasswordPolicyGroupDn must be inside Samba:BaseDn.");
+        }
+
         CheckTimeouts("Samba", samba.ConnectTimeoutMs, samba.OperationTimeoutMs, samba.PoolSize, problems);
     }
 
@@ -175,6 +183,11 @@ public static class OptionsValidator
         if (operationMs is < 100 or > 120000) problems.Add($"{section}:OperationTimeoutMs must be between 100 and 120000.");
         if (pool is < 1 or > 64) problems.Add($"{section}:PoolSize must be between 1 and 64.");
     }
+
+    /// <summary>Loose shape check: at least two <c>type=value</c> components, no control characters. The server has the final word.</summary>
+    internal static bool IsDistinguishedName(string? s) =>
+        !string.IsNullOrWhiteSpace(s) && !s.Any(char.IsControl)
+        && System.Text.RegularExpressions.Regex.IsMatch(s.Trim(), @"^[A-Za-z][A-Za-z0-9-]*=(?:[^,\\]|\\.)+(?:,[A-Za-z][A-Za-z0-9-]*=(?:[^,\\]|\\.)+)+$");
 
     private static bool IsAttributeName(string? s) =>
         !string.IsNullOrWhiteSpace(s) && s.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or ';');

@@ -25,7 +25,10 @@ class LogonSettings
         'auto_provisioning' => true,
         'rate_limit_user_per_min' => 5,
         'rate_limit_device_per_min' => 30,
-        'on_bridge_unavailable' => 'native',
+        // deny: strict online (default). offline_grace: native fallback only for a user DMS verified on this PC within offline_grace_hours.
+        // native: legacy and insecure (Windows signs in with AD's stale copy of the password when DMS cannot be reached).
+        'on_bridge_unavailable' => 'deny',
+        'offline_grace_hours' => 24,
         'bridge_timeout_ms' => 4000,
         'service_port' => 9443,
         'tile_label' => 'Sign in with your school account',
@@ -33,6 +36,8 @@ class LogonSettings
         'university_only' => false,
         'event_retention_days' => 90,
     ];
+
+    public const AVAILABILITY_MODES = ['deny', 'offline_grace', 'native'];
 
     /** Any setting or attribute name matching this is refused: secrets do not belong in these settings. */
     private const SECRET_PATTERN = '/pass(word|wd|phrase)?|pwd|secret|credential|private.?key/i';
@@ -54,6 +59,19 @@ class LogonSettings
     public function get(string $key): mixed
     {
         return $this->all()[$key] ?? null;
+    }
+
+    /** The stored mode, or deny when the stored value is unknown (a damaged or future value must never mean a weaker policy). */
+    public function availabilityMode(): string
+    {
+        $mode = (string) $this->get('on_bridge_unavailable');
+
+        return in_array($mode, self::AVAILABILITY_MODES, true) ? $mode : 'deny';
+    }
+
+    public function offlineGraceHours(): int
+    {
+        return max(1, min(720, (int) ($this->get('offline_grace_hours') ?? 24)));
     }
 
     public function retentionDays(): int
@@ -122,13 +140,18 @@ class LogonSettings
             'username_attribute' => ['required', 'string', 'regex:'.$attr],
             'rate_limit_user_per_min' => ['required', 'integer', 'min:1', 'max:600'],
             'rate_limit_device_per_min' => ['required', 'integer', 'min:1', 'max:6000'],
-            'on_bridge_unavailable' => ['required', 'in:native,deny'],
+            'on_bridge_unavailable' => ['required', 'in:'.implode(',', self::AVAILABILITY_MODES)],
+            'offline_grace_hours' => ['nullable', 'integer', 'min:1', 'max:720'],
+            // The insecure legacy mode needs a deliberate, explicit confirmation; the confirmation itself is not stored.
+            'confirm_insecure_native' => ['accepted_if:on_bridge_unavailable,native'],
             'bridge_timeout_ms' => ['required', 'integer', 'min:500', 'max:30000'],
             'service_port' => ['required', 'integer', 'min:1024', 'max:65535'],
             'tile_label' => ['required', 'string', 'max:60', 'regex:/^[^\x00-\x1f]*$/'],
             'tile_help' => ['nullable', 'string', 'max:300', 'regex:/^[^\x00-\x1f]*$/'],
             'event_retention_days' => ['required', 'integer', 'min:1', 'max:3650'],
             'university_only' => ['nullable', 'boolean'],
+        ], [
+            'confirm_insecure_native.accepted_if' => 'Tick the confirmation to use the insecure native fallback, or choose Deny or Offline grace.',
         ])->validate();
         $universityOnly = filter_var($data['university_only'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
@@ -155,6 +178,7 @@ class LogonSettings
             'rate_limit_user_per_min' => (int) $data['rate_limit_user_per_min'],
             'rate_limit_device_per_min' => (int) $data['rate_limit_device_per_min'],
             'on_bridge_unavailable' => (string) $data['on_bridge_unavailable'],
+            'offline_grace_hours' => (int) ($data['offline_grace_hours'] ?? self::DEFAULTS['offline_grace_hours']),
             'bridge_timeout_ms' => (int) $data['bridge_timeout_ms'],
             'service_port' => (int) $data['service_port'],
             'tile_label' => trim((string) $data['tile_label']),

@@ -96,10 +96,11 @@ public sealed class Harness
 
     public string AdDn(string sam) => $"CN={sam},{AdOu}";
 
-    public void AddAdUser(string sam, string? marker, string? adPassword, int uac = 512)
+    public void AddAdUser(string sam, string? marker, string? adPassword, int uac = 512, bool dmsCreated = false)
     {
         var attrs = new List<(string, string)> { ("objectClass", "user"), ("objectCategory", "person"), ("sAMAccountName", sam), ("userAccountControl", uac.ToString()) };
         if (marker is not null) attrs.Add(("adminDescription", marker));
+        if (dmsCreated) attrs.Add((SambaDirectory.ProvisionTagAttribute, SambaDirectory.ProvisionTagValue));
         World.Ad.Add(AdDn(sam), attrs.ToArray());
         if (adPassword is not null) World.Ad.Passwords[AdDn(sam)] = adPassword;
     }

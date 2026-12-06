@@ -310,6 +310,14 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - If a host shows `ok: false` while it answers other clients quickly, the LDAP library in the service is stuck. The service refuses new directory calls once 8 are stuck and exits with code 75 after one stays stuck for 5 minutes; systemd (`Restart=always`), Supervisor (`autorestart=unexpected`) and the Windows service (recovery actions plus `sc failureflag 1`, set by `install-windows-service.ps1`) restart it. A Windows service installed before this change needs `sc.exe failureflag DmsAuthService 1` once.
 - If it keeps restarting, check the directory server's TLS (StartTLS or LDAPS certificate, CA) and the network path; the restarts only limit the damage.
 
+## Windows sign-in: DMS unreachable, offline grace, cached logons
+- Windows sign-in, Settings, **If the service is unreachable**: `Deny` (default) shows "The DMS sign-in service is unavailable" on the tile; `Offline grace` lets only people DMS verified on that PC within N hours (1 to 720, default 24) sign in; `Native` is legacy and insecure and needs a confirmation tick. Press **Configure** on the PCs afterwards. A PC with an older logon service or agent receives `deny` for `Offline grace`.
+- Emergency access: local accounts (`.\name` or `COMPUTERNAME\name`, for example the DMS-managed LAPS administrator) always sign in through Windows itself, in every mode. Test it once per lab before enforcing `Deny`.
+- `Deny` does not stop Windows cached domain logons through the standard Windows sign-in option. Turn on `University sign-in only` to hide it and set the GPO `Interactive logon: Number of previous logons to cache` (`CachedLogonsCount`) to 0 if cached logons must stop as well.
+- Offline grace data is on the PC in `%ProgramData%\DMS\Identity\grace.dat` (DPAPI, SYSTEM only, user hashes only). Delete it to end every user's grace period at once.
+- A user stuck with `ad_account_disabled`: the lifecycle job disabled it (`adminDescription` = `dms-off:<time>`), an administrator did, or it was made by an old version without the `description=dms-provisioned` tag. New half-finished accounts are completed automatically at the next sign-in.
+- With several domain controllers, each sign-in that changes a password also writes it to the other reachable DCs; `ad_replicas_failed` in the sign-in record shows how many could not be reached. Limit or switch this off in the Samba AD connection (`Domain controllers to align`, `Write the password to the other domain controllers too`).
+
 ## Turkish translation: English text on a Turkish page
 - Find what is missing: `DMS_I18N_REPORT=missing.json php artisan test --filter=TurkishCoverageTest` (lists each phrase and the pages it appears on).
 - Add the phrases to `backend/lang/tr/runtime/manual.php` (English exactly as rendered => Turkish; `#` for numbers). Use proper Turkish letters and the same terms as the rest (cihaz, ajan, ilke, görev, imaj, etki alanı).

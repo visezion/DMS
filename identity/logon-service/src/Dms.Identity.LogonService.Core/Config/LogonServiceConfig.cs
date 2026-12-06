@@ -2,13 +2,17 @@ using System.Text.Json;
 
 namespace Dms.Identity.LogonService.Config;
 
+/// <summary>What the service answers when no DMS bridge could give a verdict (the "sign-in availability" policy).</summary>
 public enum BridgeUnavailablePolicy
 {
-    /// <summary>Answer ok without alignment: already-aligned users still sign in natively (Windows/Samba decide).</summary>
-    Native,
-
-    /// <summary>Answer unavailable.</summary>
+    /// <summary>Strict online, the default: answer unavailable. Also what every unknown or missing value means.</summary>
     Deny,
+
+    /// <summary>Controlled offline: native fallback only for a user DMS verified successfully on this device within <see cref="LogonServiceConfig.OfflineGraceHours"/>.</summary>
+    OfflineGrace,
+
+    /// <summary>Legacy and insecure: answer ok without any check; already-aligned users still sign in natively (Windows/Samba decide).</summary>
+    Native,
 }
 
 /// <summary>
@@ -19,6 +23,9 @@ public sealed record LogonServiceConfig
 {
     public const int DefaultBridgeTimeoutMs = 4000;
     public const int DefaultTotalBudgetMs = 7000; // the tile gives up after 8 s
+    public const int DefaultOfflineGraceHours = 24;
+    public const int MinOfflineGraceHours = 1;
+    public const int MaxOfflineGraceHours = 720;
 
     public IReadOnlyList<Uri> Bridges { get; init; } = [];
 
@@ -28,7 +35,10 @@ public sealed record LogonServiceConfig
 
     public int TotalBudgetMs { get; init; } = DefaultTotalBudgetMs;
 
-    public BridgeUnavailablePolicy OnBridgeUnavailable { get; init; } = BridgeUnavailablePolicy.Native;
+    public BridgeUnavailablePolicy OnBridgeUnavailable { get; init; } = BridgeUnavailablePolicy.Deny;
+
+    /// <summary>Length of the offline grace window for <see cref="BridgeUnavailablePolicy.OfflineGrace"/>.</summary>
+    public int OfflineGraceHours { get; init; } = DefaultOfflineGraceHours;
 
     public string NetbiosDomain { get; init; } = "";
 
@@ -68,20 +78,33 @@ public sealed record LogonServiceConfig
             }
         }
 
-        string policy = Str(root, "on_bridge_unavailable");
+        // "sign_in_availability" (deny | offline_grace | native) is the current key. Older backends and agents only write "on_bridge_unavailable"
+        // (native | deny), and a newer backend writes "deny" there for offline_grace so that an OLDER service stays strict. When the new key is
+        // present it wins; every unknown, empty or missing value is deny: the safe side.
+        string policy = root.TryGetProperty("sign_in_availability", out JsonElement availability)
+            ? (availability.ValueKind == JsonValueKind.String ? availability.GetString() ?? "" : "")
+            : Str(root, "on_bridge_unavailable");
         return new LogonServiceConfig
         {
             Bridges = bridges,
             BridgeCaPem = Str(root, "bridge_ca_pem"),
             BridgeTimeoutMs = Clamp(Int(root, "bridge_timeout_ms", DefaultBridgeTimeoutMs), 500, 6000),
             TotalBudgetMs = Clamp(Int(root, "total_timeout_ms", DefaultTotalBudgetMs), 1000, 7500),
-            OnBridgeUnavailable = string.Equals(policy, "deny", StringComparison.OrdinalIgnoreCase) ? BridgeUnavailablePolicy.Deny : BridgeUnavailablePolicy.Native,
+            OnBridgeUnavailable = ParsePolicy(policy),
+            OfflineGraceHours = Clamp(Int(root, "offline_grace_hours", DefaultOfflineGraceHours), MinOfflineGraceHours, MaxOfflineGraceHours),
             NetbiosDomain = Str(root, "netbios_domain").Trim(),
             Realm = Str(root, "realm").Trim(),
             UniversityOnly = root.TryGetProperty("university_only", out JsonElement universityOnly) && universityOnly.ValueKind == JsonValueKind.True,
             DeviceId = Str(root, "device_id").Trim(),
         };
     }
+
+    internal static BridgeUnavailablePolicy ParsePolicy(string value) => value.Trim().ToLowerInvariant() switch
+    {
+        "native" => BridgeUnavailablePolicy.Native,
+        "offline_grace" => BridgeUnavailablePolicy.OfflineGrace,
+        _ => BridgeUnavailablePolicy.Deny,
+    };
 
     private static string Str(JsonElement root, string name) =>
         root.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.String ? value.GetString() ?? "" : "";

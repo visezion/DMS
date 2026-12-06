@@ -54,6 +54,10 @@ public sealed class RemoteConfig
         [JsonPropertyName("managed_ou")] public string? ManagedOu { get; set; }
         [JsonPropertyName("marker_attribute")] public string? MarkerAttribute { get; set; }
         [JsonPropertyName("auto_provision")] public bool? AutoProvision { get; set; }
+        [JsonPropertyName("align_other_dcs")] public bool? AlignOtherDcs { get; set; }
+        [JsonPropertyName("align_dcs")] public List<string>? AlignDcs { get; set; }
+        [JsonPropertyName("align_dc_timeout_ms")] public int? AlignDcTimeoutMs { get; set; }
+        [JsonPropertyName("password_policy_group_dn")] public string? PasswordPolicyGroupDn { get; set; }
         [JsonPropertyName("reset_dn")] public string? ResetDn { get; set; }
         [JsonPropertyName("reset_password")] public string? ResetPassword { get; set; }
         [JsonPropertyName("ca_pem")] public string? CaPem { get; set; }
@@ -188,6 +192,10 @@ public sealed class SettingsProvider : ISettingsProvider
                 samba.ManagedOu = s.ManagedOu ?? samba.ManagedOu;
                 samba.MarkerAttribute = s.MarkerAttribute ?? samba.MarkerAttribute;
                 samba.AutoProvision = s.AutoProvision ?? samba.AutoProvision;
+                samba.AlignOtherDcs = s.AlignOtherDcs ?? samba.AlignOtherDcs;
+                if (s.AlignDcs is not null) samba.AlignDcs = s.AlignDcs;
+                samba.AlignDcTimeoutMs = s.AlignDcTimeoutMs ?? samba.AlignDcTimeoutMs;
+                samba.PasswordPolicyGroupDn = s.PasswordPolicyGroupDn?.Trim() ?? samba.PasswordPolicyGroupDn;
                 samba.ResetDn = s.ResetDn ?? samba.ResetDn;
                 samba.ResetPassword = s.ResetPassword ?? samba.ResetPassword;
                 samba.CaPem = s.CaPem ?? samba.CaPem;
