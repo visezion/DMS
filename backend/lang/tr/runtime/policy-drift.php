@@ -12,6 +12,10 @@ return [
     'The stored policy was refused:' => 'Saklanan ilke reddedildi:',
     ': this policy' => ': bu ilke',
 
+    // Changelog: operations metrics
+    'Prometheus metrics for operators.' => 'Operatörler için Prometheus ölçümleri.',
+    '- Set DMS_METRICS_TOKEN and scrape /metrics with that bearer token: devices online and unseen, jobs and runs by status, approvals waiting, failed background jobs, the last backup, directory sync and account lifecycle health. Counts and timestamps only, never names or secrets. The operations runbook lists suggested alerts.' => '- DMS_METRICS_TOKEN ayarlayın ve /metrics adresini bu taşıyıcı belirteçle toplayın: çevrimiçi ve görülmeyen cihazlar, duruma göre işler ve çalıştırmalar, bekleyen onaylar, başarısız arka plan işleri, son yedek, dizin eşitlemesi ve hesap yaşam döngüsünün sağlığı. Yalnızca sayılar ve zaman damgaları; hiçbir zaman adlar veya gizli bilgiler yok. İşletim kılavuzu önerilen uyarıları listeler.',
+
     // Handbook and changelog
     'If a DMS policy and a GPO set the same registry value they overwrite each other. Both pages show a conflict warning, with how many PCs get both (a conflict on PCs the GPO does not reach is shown but not counted); keep each setting in one place. The policy page also warns when another DMS policy sets the same value differently. On a frozen PC a refresh lasts only until the next restart unless it runs in a maintenance window.' => 'Bir DMS ilkesi ve bir GPO aynı kayıt defteri değerini ayarlarsa birbirlerinin üzerine yazarlar. Her iki sayfa da her ikisini alan bilgisayar sayısıyla birlikte bir çakışma uyarısı gösterir (GPO\'nun ulaşmadığı bilgisayarlardaki bir çakışma gösterilir ama sayılmaz); her ayarı tek bir yerde tutun. İlke sayfası, başka bir DMS ilkesi aynı değeri farklı ayarladığında da uyarır. Dondurulmuş bir bilgisayarda yenileme, bakım penceresinde çalışmadıkça yalnızca bir sonraki yeniden başlatmaya kadar sürer.',
     'Policies stay applied: drift checks, per-user settings, real conflicts.' => 'İlkeler uygulanmış kalır: sapma denetimleri, kullanıcı başına ayarlar, gerçek çakışmalar.',

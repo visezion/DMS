@@ -321,6 +321,9 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     });
 });
 
+// Prometheus metrics for operators: off (404) unless DMS_METRICS_TOKEN is set; bearer token, counts and timestamps only.
+Route::get('/metrics', \App\Http\Controllers\Ops\MetricsController::class)->middleware('throttle:60,1')->name('ops.metrics');
+
 Route::get('/agent/releases/{releaseId}/download', [AgentDeliveryController::class, 'downloadAgentRelease'])
     ->middleware('signed')
     ->name('agent.release.download');

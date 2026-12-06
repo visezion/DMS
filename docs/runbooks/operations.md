@@ -386,6 +386,11 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - Text in code blocks, commands, file names and form values stays English on purpose. Error messages shown after an action are in `messages.php`.
 - No restart is needed: the dictionaries are reloaded when a file changes (with OPcache, after its revalidation interval).
 
+## Monitoring with Prometheus
+- Set `DMS_METRICS_TOKEN` to a long random value and scrape `https://<dms>/metrics` with `authorization: { type: Bearer, credentials: <token> }`. Without the token the endpoint answers 404.
+- Suggested alerts: `dms_up == 0` or the scrape failing; `time() - dms_backup_last_success_timestamp_seconds > 2*86400` (no backup in two days); `dms_directory_sync_aborted == 1` or `time() - dms_directory_sync_last_finished_timestamp_seconds > 6*3600` (people who leave keep access); `dms_identity_lifecycle_aborted == 1`; `dms_queue_failed_jobs > 0` for 30 minutes; `dms_approval_requests_pending > 0` for a working day; `dms_metrics_errors > 0`.
+- Device health stays in the dashboard; the metrics carry no device names on purpose.
+
 ## Remote install note
 Standalone IP deployment scripts were removed from this project.
 

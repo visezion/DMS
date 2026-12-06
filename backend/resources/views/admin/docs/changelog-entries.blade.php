@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-metrics">
+            <p class="font-medium text-slate-900">Prometheus metrics for operators.</p>
+            <p>- Set DMS_METRICS_TOKEN and scrape /metrics with that bearer token: devices online and unseen, jobs and runs by status, approvals waiting, failed background jobs, the last backup, directory sync and account lifecycle health. Counts and timestamps only, never names or secrets. The operations runbook lists suggested alerts.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-policy-drift">
             <p class="font-medium text-slate-900">Policies stay applied: drift checks, per-user settings, real conflicts.</p>
             <p>- Agent 1.9.0 checks the DMS policies it applied every 30 minutes. A setting someone changed back (registry, Windows Update, firewall, DNS, time, device control) is set again and reported; commands, scheduled tasks, UWF and other risky rules are never re-run. The device page shows what was set back, what is still different and what is in conflict.</p>

@@ -372,6 +372,11 @@ Source: `backend/app/Integrations/Connectors/LdapConnector.php`, `backend/app/Se
 - `attr_expires` (default `accountExpires`): AD FILETIME (0 and 9223372036854775807 = never), `shadowExpire` days, or generalized time. A past expiry makes the person `disabled` (`dms.disabled_reason=expired`); a future one is stored as `dms.expires_at`.
 - `extra_attributes`: up to 20 attribute names copied into `custom_attributes` (multi-valued joined with ", "); names containing pass, pwd, secret, key, credential or hash are never requested. Shown on the person page and usable as `attr.<name>` in dynamic groups and role rules (case-insensitive name lookup).
 
+### 1.18 Operations metrics (Prometheus)
+Source: `backend/app/Http/Controllers/Ops/MetricsController.php`, route `ops.metrics`, config `dms.metrics.token` (`DMS_METRICS_TOKEN`).
+- `GET /metrics` -> Prometheus text format 0.0.4. 404 while the token is empty; 401 without `Authorization: Bearer <token>`; throttled 60/min. Counts and timestamps across all organisations, never names, addresses or secrets.
+- Gauges: `dms_up`, `dms_devices{state=total|online|unseen_7d}`, `dms_jobs{status}`, `dms_job_runs{status}`, `dms_approval_requests_pending{type}`, `dms_queue_failed_jobs`, `dms_backup_last_success_timestamp_seconds`, `dms_directory_sync_last_finished_timestamp_seconds{source}`, `dms_directory_sync_aborted{source}`, `dms_identity_lifecycle_last_finished_timestamp_seconds`, `dms_identity_lifecycle_aborted`, `dms_identity_lifecycle_placement_aborted`, `dms_audit_log_entries`, `dms_metrics_errors` (queries that failed during the scrape; the scrape itself never fails because of one).
+
 ## 2. API Functions (`/api/v1`)
 Source: `backend/routes/api.php`
 
