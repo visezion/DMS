@@ -108,6 +108,19 @@ class GpoController extends Controller
         });
     }
 
+    /** Copy: a new, unlinked GPO with the registry settings of this one. */
+    public function copy(Request $request, string $guid): RedirectResponse
+    {
+        $data = $request->validate(['name' => ['required', 'string', 'max:200']]);
+
+        return $this->attempt(function () use ($guid, $data, $request) {
+            $r = $this->service->copy($guid, $data['name'], $request->user()?->id);
+            $note = $r['skipped'] > 0 ? ' '.$r['skipped'].' setting(s) DMS cannot write (security settings, scripts and similar) were not copied.' : '';
+
+            return redirect()->route('admin.gpo.show', trim((string) $r['create']->gpo_guid, '{}'))->with('status', 'Copy created with '.$r['copied'].' setting(s). It is not linked yet.'.$note);
+        });
+    }
+
     public function destroy(Request $request, string $guid): RedirectResponse
     {
         $data = $request->validate(['confirm_name' => ['required', 'string', 'max:255']]);

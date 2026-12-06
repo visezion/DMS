@@ -201,6 +201,26 @@ class GpoManagementTest extends TestCase
         $this->assertStringNotContainsString(self::GPO_PASSWORD, json_encode(AuditLog::query()->get()->toArray()));
     }
 
+    public function test_copy_makes_an_unlinked_gpo_with_the_registry_settings(): void
+    {
+        $copy = '{AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}';
+        FakeSambaToolRunner::$stdout['create'] = "GPO 'Lab copy' created as {$copy}\n";
+        FakeLdapAdapter::$entries['gpos'][] = FakeLdapAdapter::entry($this->gpoDn($copy), ['cn' => $copy, 'displayName' => 'Lab copy', 'flags' => '0', 'versionNumber' => '0', 'whenChanged' => '20261204120000.0Z', 'whenCreated' => '20261204120000.0Z']);
+        FakeSambaToolRunner::$settings[self::LAB_GPO] = [
+            'USER|software\\policies\\microsoft\\windows\\system|disablecmd' => ['keyname' => 'Software\\Policies\\Microsoft\\Windows\\System', 'valuename' => 'DisableCMD', 'class' => 'USER', 'type' => 'REG_DWORD', 'data' => 1],
+            'MACHINE|software\\policies\\lab|wallpaper' => ['keyname' => 'Software\\Policies\\Lab', 'valuename' => 'Wallpaper', 'class' => 'MACHINE', 'type' => 'REG_SZ', 'data' => 'lab.jpg'],
+        ];
+
+        $this->post(route('admin.gpo.copy', $this->lab()), ['name' => 'Lab copy'])
+            ->assertRedirect(route('admin.gpo.show', trim($copy, '{}')))->assertSessionHas('status');
+
+        $this->assertCount(2, FakeSambaToolRunner::$settings[$copy]);
+        $this->assertContains('create', FakeSambaToolRunner::subs());
+        $this->assertContains('load', FakeSambaToolRunner::subs());
+        $this->assertSame(['create', 'settings'], GpoChange::query()->orderBy('created_at')->pluck('action')->all());
+        $this->get(route('admin.gpo.show', [$this->lab(), 'tab' => 'status']))->assertOk()->assertSee('data-gpo-copy', false);
+    }
+
     public function test_settings_are_read_then_saved_as_a_diff_without_replace(): void
     {
         FakeSambaToolRunner::$settings[self::LAB_GPO] = [

@@ -355,6 +355,33 @@ class GpoService
     }
 
     /** Reads the registry settings of a GPO from the domain controller and refreshes DMS's copy. @return list<GpoRegistryEntry> */
+    /**
+     * Copies a GPO: a new, unlinked GPO with the source's registry settings (the ones DMS can edit). Security settings, scripts,
+     * software installation and other non-registry parts are not copied (DMS does not write them); the result says how many
+     * read-only settings were left out.
+     *
+     * @return array{create:GpoChange,settings:?GpoChange,copied:int,skipped:int}
+     */
+    public function copy(string $sourceGuid, string $newName, ?int $actor): array
+    {
+        $this->requireManagement();
+        $source = $this->reader->gpo(GpoRules::normalizeGuid($sourceGuid) ?? $sourceGuid, true) ?? throw new RuntimeException('That GPO was not found in the directory.');
+        $entries = $this->show($source->guid);
+        $editable = array_values(array_filter($entries, fn (GpoRegistryEntry $e) => ! $e->readOnly()));
+        if (count($editable) > (int) config('gpo.max_entries', 500)) {
+            throw new RuntimeException('That GPO holds more settings than DMS edits ('.(int) config('gpo.max_entries', 500).'), so it cannot be copied here.');
+        }
+        $create = $this->create($newName, $actor);
+        $newGuid = (string) $create->gpo_guid;
+        $settings = null;
+        if ($editable !== [] && $newGuid !== '') {
+            $version = $this->reader->gpo($newGuid, true)?->versionNumber ?? 0;
+            $settings = $this->applySettings($newGuid, $editable, $version, $actor);
+        }
+
+        return ['create' => $create, 'settings' => $settings, 'copied' => count($editable), 'skipped' => count($entries) - count($editable)];
+    }
+
     public function readSettings(string $guid): array
     {
         $this->requireManagement();

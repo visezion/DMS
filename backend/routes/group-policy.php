@@ -28,6 +28,7 @@ Route::middleware(['auth', 'module.gpo'])->prefix('admin/group-policy')->name('a
         Route::post('/gpos', [GpoController::class, 'store'])->name('store');
         Route::post('/gpos/{guid}/delete', [GpoController::class, 'destroy'])->where('guid', $guid)->name('destroy');
         Route::post('/gpos/{guid}/rename', [GpoController::class, 'rename'])->where('guid', $guid)->name('rename');
+        Route::post('/gpos/{guid}/copy', [GpoController::class, 'copy'])->where('guid', $guid)->name('copy');
         Route::post('/gpos/{guid}/status', [GpoController::class, 'status'])->where('guid', $guid)->name('status');
         Route::post('/gpos/{guid}/settings', [GpoController::class, 'settings'])->where('guid', $guid)->name('settings');
         Route::post('/gpos/{guid}/settings/read', [GpoController::class, 'readSettings'])->where('guid', $guid)->name('settings.read');

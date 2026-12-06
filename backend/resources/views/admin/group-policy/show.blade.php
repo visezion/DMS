@@ -217,6 +217,14 @@
                     <div><dt class="text-xs uppercase text-slate-500">Directory entry</dt><dd><code class="break-all">{{ $gpo->dn }}</code></dd></div>
                 </dl>
             </x-ui.card>
+            @if ($canWrite)
+                <x-ui.card title="Copy" icon="copy" description="A new GPO with the registry settings of this one, not linked anywhere yet. Security settings, scripts and other parts DMS does not write are not copied." data-gpo-copy>
+                    <form method="POST" action="{{ route('admin.gpo.copy', $guidUrl) }}" class="flex flex-wrap items-end gap-3">@csrf
+                        <x-ui.field label="Name of the copy" for="gpo-copy"><input id="gpo-copy" class="ds-input" name="name" required maxlength="200"></x-ui.field>
+                        <x-ui.button type="submit" icon="copy">Copy</x-ui.button>
+                    </form>
+                </x-ui.card>
+            @endif
             @if ($editable)
                 <x-ui.card title="Rename" icon="pencil">
                     <form method="POST" action="{{ route('admin.gpo.rename', $guidUrl) }}" class="flex flex-wrap items-end gap-3">@csrf
