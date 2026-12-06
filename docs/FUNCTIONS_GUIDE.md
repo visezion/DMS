@@ -98,6 +98,8 @@ Source: `backend/routes/web.php`
 - `POST /admin/groups` -> create group
 - `DELETE /admin/groups/{groupId}` -> delete group
 - `POST /admin/groups/bulk-assign` -> bulk assign devices to group
+- `POST /admin/groups/{groupId}/dynamic-rule` -> make the group dynamic (`mode=dynamic`, `match`, `rule_attribute[]` ou|hostname|os|os_version|agent_version, `rule_op[]` equals|not_equals|starts_with|contains|in|within, `rule_value[]`) or static again (`mode=static`); the members are synced at once. `POST /admin/groups/{groupId}/dynamic-sync` updates the members now (`force=1` + `confirm=SYNC` past the safety limit). Both `groups.write`.
+- Dynamic groups (`App\Services\Groups\DynamicDeviceGroups`, `device_groups.dynamic_rule`): `ou` is the directory OU path of the computer linked to the device (`directory_computers.device_id`, from the LDAP/AD sync); `within` matches the OU and every OU below it. Joining and leaving use `DeviceGroupMembership` exactly like a manual change (group policies and packages queued; removal profiles, reconcile and uninstalls on leave). Members of a dynamic group cannot be added or removed by hand. `dms:groups:sync-dynamic` runs every 15 minutes and after each successful directory sync (`dms:identity:run-due`); a sync that would remove more than half of the members of a group with more than 10 stops (`group.dynamic.sync_stopped`) unless forced. Audit: `group.dynamic.rule_saved|rule_cleared|synced|sync_stopped`.
 - `POST /admin/groups/{groupId}/members` -> add member
 - `DELETE /admin/groups/{groupId}/members/{deviceId}` -> remove member
 - `POST /admin/groups/{groupId}/kiosk-lockdown` -> apply kiosk lockdown profile

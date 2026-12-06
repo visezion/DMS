@@ -105,6 +105,9 @@ Schedule::command('dms:gpo:tick')->hourly()->withoutOverlapping(10);
 // Jobs: close runs of deleted devices, expired jobs and devices that never answered, so nothing stays queued forever.
 Schedule::command('dms:jobs:housekeeping')->everyFifteenMinutes()->withoutOverlapping(10);
 
+// Dynamic device groups follow their rules (OU, host name, OS); joining and leaving queue the group policies and packages.
+Schedule::command('dms:groups:sync-dynamic')->everyFifteenMinutes()->withoutOverlapping(10);
+
 // Imaging: hash and inspect complete uploads no queue worker took, delete abandoned uploads.
 Schedule::command('dms:imaging:process')->everyMinute()->withoutOverlapping(60);
 // Imaging: scheduled re-images and group replacements, stalled re-images.

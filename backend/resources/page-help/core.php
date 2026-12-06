@@ -176,6 +176,7 @@ return [
         'purpose' => 'Manage one group: who is in it, which policies apply to it and which software is deployed to it.',
         'actions' => [
             'Add Member picks a device from the searchable list and adds it. Remove takes a member out.',
+            'Membership: choose Dynamic and a rule (for example OU of the computer is in or below /Campus/Lab 1) so PCs join and leave by themselves and get the group policies and packages. Update members now applies the rule at once.',
             'Assign Policy adds a policy version to the group. The option "Queue apply policy now" sends the policy to current members straight away. Remove un-assigns it.',
             'Assign Package deploys a package version to the group. Remove un-assigns it and queues an uninstall on all current group devices.',
             'Apply Kiosk Lockdown Bundle applies a set of lockdown controls to the group through the normal policy engine. You choose which to include, and can queue apply_policy jobs for current members now.',
@@ -191,6 +192,7 @@ return [
         'know' => [
             'Removing a package from a group queues an uninstall on every current member. Read the confirmation before accepting it.',
             'Deleting the group detaches members and queues cleanup jobs.',
+            'A dynamic group is updated every 15 minutes and after each directory sync; its members cannot be added or removed by hand. A change that would take more than half of the members out at once stops until you confirm it (type SYNC).',
             'Assigning with the queue option creates jobs. Check progress on the Jobs page.',
         ],
         'related' => [

@@ -54,6 +54,7 @@
                     'A group collects devices so you can assign policy versions and package deployments once instead of device by device.',
                     'Group Detail lets admins search and add members, then attach policies and packages from searchable pickers.',
                     'The kiosk lockdown bundle composes multiple existing policies into one controlled rollout for labs or kiosks.',
+                    'A dynamic group follows a rule instead: every PC whose computer account is in an OU (from the directory sync), or whose host name or operating system matches. New PCs of the OU join and get the group policies and packages by themselves; PCs that move away leave and their policies are removed.',
                 ],
                 'example_title' => 'Example: build a student lab group',
                 'example_steps' => [

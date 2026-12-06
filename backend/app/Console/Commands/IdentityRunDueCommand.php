@@ -31,6 +31,15 @@ class IdentityRunDueCommand extends Command
                 report($e);
             }
         }
+        // Dynamic device groups by OU follow the fresh directory data (their policies reach new PCs of the OU).
+        if ($synced) {
+            try {
+                $r = app(\App\Services\Groups\DynamicDeviceGroups::class)->syncAll();
+                $this->line('dynamic groups: +'.$r['added'].' -'.$r['removed']);
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
         // Right after a fresh sync (a leaver loses AD access at once), otherwise on its own interval.
         try {
             if ($lifecycle->due() || ($synced && $lifecycle->enabled())) {

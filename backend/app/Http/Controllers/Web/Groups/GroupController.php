@@ -235,6 +235,7 @@ class GroupController extends Controller
 
         return view('admin.group-detail', [
             'group' => $group,
+            'ouPaths' => \App\Models\Identity\DirectoryOu::query()->orderBy('path')->limit(1000)->pluck('path'),
             'availableDevices' => $availableDevices,
             'members' => $members,
             'policies' => $policies,
@@ -349,6 +350,10 @@ class GroupController extends Controller
             'device_ids' => ['required', 'array', 'min:1'],
             'device_ids.*' => ['uuid'],
         ]);
+        $target = DeviceGroup::query()->find($data['device_group_id']);
+        if ($target !== null && \App\Services\Groups\DynamicDeviceGroups::isDynamic($target)) {
+            return back()->withErrors(['group' => 'The members of a dynamic group follow its rule. Change the rule instead.']);
+        }
 
         $inserted = 0;
         $queuedPolicyJobs = 0;
@@ -391,6 +396,9 @@ class GroupController extends Controller
         ]);
 
         $group = DeviceGroup::query()->findOrFail($groupId);
+        if (\App\Services\Groups\DynamicDeviceGroups::isDynamic($group)) {
+            return back()->withErrors(['group' => 'The members of a dynamic group follow its rule. Change the rule instead.']);
+        }
         $exists = \DB::table('device_group_memberships')
             ->where('device_group_id', $group->id)
             ->where('device_id', $data['device_id'])
@@ -426,6 +434,9 @@ class GroupController extends Controller
     public function removeGroupMember(Request $request, string $groupId, string $deviceId, AuditLogger $auditLogger): RedirectResponse
     {
         $group = DeviceGroup::query()->findOrFail($groupId);
+        if (\App\Services\Groups\DynamicDeviceGroups::isDynamic($group)) {
+            return back()->withErrors(['group' => 'The members of a dynamic group follow its rule. Change the rule instead.']);
+        }
         $groupPolicyVersionIds = \DB::table('policy_assignments')
             ->where('target_type', 'group')
             ->where('target_id', $group->id)
@@ -462,6 +473,54 @@ class GroupController extends Controller
         }
 
         return back()->with('status', 'Device was not a member of this group.');
+    }
+
+    /** Sets, changes or clears the membership rule of a group, then makes the members follow it. */
+    public function saveDynamicRule(Request $request, string $groupId, \App\Services\Groups\DynamicDeviceGroups $dynamic, AuditLogger $auditLogger): RedirectResponse
+    {
+        $group = DeviceGroup::query()->findOrFail($groupId);
+        $before = $group->dynamic_rule;
+        if ($request->input('mode') === 'static') {
+            $group->forceFill(['dynamic_rule' => null])->save();
+            $auditLogger->log('group.dynamic.rule_cleared', 'device_group', $group->id, ['rule' => $before], null, $request->user()?->id);
+
+            return back()->with('status', 'The group is static again. Its members stay until you remove them.');
+        }
+        $attrs = (array) $request->input('rule_attribute', []);
+        $ops = (array) $request->input('rule_op', []);
+        $values = (array) $request->input('rule_value', []);
+        $conditions = [];
+        foreach ($attrs as $i => $attr) {
+            $conditions[] = ['attribute' => (string) $attr, 'op' => (string) ($ops[$i] ?? 'equals'), 'value' => (string) ($values[$i] ?? '')];
+        }
+        try {
+            $rule = $dynamic->validate(['match' => $request->input('match', 'all'), 'conditions' => $conditions]);
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->withErrors(['group' => $e->getMessage()]);
+        }
+        $group->forceFill(['dynamic_rule' => $rule])->save();
+        $auditLogger->log('group.dynamic.rule_saved', 'device_group', $group->id, ['rule' => $before], ['rule' => $rule], $request->user()?->id);
+        $result = $dynamic->sync($group->fresh(), false, $request->user()?->id);
+        if ($result['aborted'] !== null) {
+            return back()->withErrors(['group' => 'Rule saved. '.$result['aborted']]);
+        }
+
+        return back()->with('status', 'Rule saved: '.$result['added'].' device(s) joined, '.$result['removed'].' left. Their policies and packages were queued.');
+    }
+
+    public function syncDynamic(Request $request, string $groupId, \App\Services\Groups\DynamicDeviceGroups $dynamic): RedirectResponse
+    {
+        $group = DeviceGroup::query()->findOrFail($groupId);
+        $force = $request->boolean('force');
+        if ($force && trim((string) $request->input('confirm')) !== 'SYNC') {
+            return back()->withErrors(['confirm' => 'Type SYNC to run past the safety limit.']);
+        }
+        $result = $dynamic->sync($group, $force, $request->user()?->id);
+        if ($result['aborted'] !== null) {
+            return back()->withErrors(['group' => $result['aborted']]);
+        }
+
+        return back()->with('status', 'Members updated: '.$result['added'].' joined, '.$result['removed'].' left.');
     }
 
     public function removeGroupPolicyAssignment(Request $request, string $groupId, string $assignmentId, AuditLogger $auditLogger): RedirectResponse
@@ -976,45 +1035,7 @@ class GroupController extends Controller
 
     private function queueGroupPackageUninstallsForDevice(string $groupId, string $deviceId, ?int $createdBy): int
     {
-        $groupInstallJobs = DmsJob::query()
-            ->where('target_type', 'group')
-            ->where('target_id', $groupId)
-            ->whereIn('job_type', ['install_package', 'install_msi', 'install_exe', 'install_custom', 'install_archive'])
-            ->get(['payload']);
-
-        $versionIds = $groupInstallJobs
-            ->map(function (DmsJob $job) {
-                $payload = is_array($job->payload) ? $job->payload : [];
-                return (string) ($payload['package_version_id'] ?? '');
-            })
-            ->filter()
-            ->unique()
-            ->values();
-
-        if ($versionIds->isEmpty()) {
-            return 0;
-        }
-
-        $versions = PackageVersion::query()->whereIn('id', $versionIds)->get()->keyBy('id');
-        $packages = PackageModel::query()->whereIn('id', $versions->pluck('package_id')->unique()->values())->get()->keyBy('id');
-
-        $count = 0;
-        foreach ($versionIds as $versionId) {
-            $version = $versions->get($versionId);
-            if (! $version) {
-                continue;
-            }
-            $package = $packages->get($version->package_id);
-            if (! $package) {
-                continue;
-            }
-            $queued = app(PackageUninstallService::class)->queueUninstallForDeviceAndVersion($deviceId, $version, $package, $createdBy, 100);
-            if ((bool) ($queued['queued'] ?? false)) {
-                $count++;
-            }
-        }
-
-        return $count;
+        return app(\App\Services\Groups\DeviceGroupMembership::class)->queuePackageUninstalls($groupId, $deviceId, $createdBy);
     }
 
     private function kioskLockdownPresetMatrix(): array
@@ -1169,71 +1190,6 @@ class GroupController extends Controller
 
     private function backfillGroupAssignmentsForDevice(string $groupId, string $deviceId, ?int $createdBy): array
     {
-        $queuedPolicyJobs = 0;
-        $queuedPackageRuns = 0;
-
-        $policyVersionIds = \DB::table('policy_assignments')
-            ->where('target_type', 'group')
-            ->where('target_id', $groupId)
-            ->pluck('policy_version_id')
-            ->filter()
-            ->unique()
-            ->values();
-
-        foreach ($policyVersionIds as $policyVersionId) {
-            $policyVersion = PolicyVersion::query()->find((string) $policyVersionId);
-            if (! $policyVersion) {
-                continue;
-            }
-            try {
-                app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, 'device', $deviceId, $createdBy, true);
-            } catch (PrivilegedExecutionException) {
-                continue; // a privileged version that is not approved is skipped (the refusal is audited); the group's other policies still apply
-            }
-            $queuedPolicyJobs++;
-        }
-
-        $groupPackageJobs = DmsJob::query()
-            ->where('target_type', 'group')
-            ->where('target_id', $groupId)
-            ->whereIn('job_type', ['install_package', 'install_msi', 'install_exe', 'install_custom', 'install_archive'])
-            ->orderByDesc('created_at')
-            ->get();
-
-        $latestByPackageVersion = [];
-        foreach ($groupPackageJobs as $job) {
-            $payload = is_array($job->payload) ? $job->payload : [];
-            $packageVersionId = (string) ($payload['package_version_id'] ?? '');
-            if ($packageVersionId === '') {
-                continue;
-            }
-            if (! array_key_exists($packageVersionId, $latestByPackageVersion)) {
-                $latestByPackageVersion[$packageVersionId] = $job;
-            }
-        }
-
-        foreach ($latestByPackageVersion as $job) {
-            $exists = JobRun::query()
-                ->where('job_id', $job->id)
-                ->where('device_id', $deviceId)
-                ->exists();
-            if ($exists) {
-                continue;
-            }
-
-            JobRun::query()->create([
-                'id' => (string) Str::uuid(),
-                'job_id' => $job->id,
-                'device_id' => $deviceId,
-                'status' => 'pending',
-                'next_retry_at' => null,
-            ]);
-            $queuedPackageRuns++;
-        }
-
-        return [
-            'policy_jobs' => $queuedPolicyJobs,
-            'package_runs' => $queuedPackageRuns,
-        ];
+        return app(\App\Services\Groups\DeviceGroupMembership::class)->backfill($groupId, $deviceId, $createdBy);
     }
 }

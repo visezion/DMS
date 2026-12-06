@@ -89,6 +89,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     Route::delete('/groups/{groupId}', [GroupController::class, 'deleteGroup'])->middleware('permission:groups.write')->name('groups.delete');
     Route::post('/groups/bulk-assign', [GroupController::class, 'bulkAssignGroupMembers'])->middleware('permission:groups.write')->name('groups.bulk-assign');
     Route::post('/groups/{groupId}/members', [GroupController::class, 'addGroupMember'])->middleware('permission:groups.write')->name('groups.members.add');
+    Route::post('/groups/{groupId}/dynamic-rule', [GroupController::class, 'saveDynamicRule'])->middleware(['permission:groups.write', 'throttle:20,1'])->name('groups.dynamic.save');
+    Route::post('/groups/{groupId}/dynamic-sync', [GroupController::class, 'syncDynamic'])->middleware(['permission:groups.write', 'throttle:10,1'])->name('groups.dynamic.sync');
     Route::delete('/groups/{groupId}/members/{deviceId}', [GroupController::class, 'removeGroupMember'])->middleware('permission:groups.write')->name('groups.members.remove');
     Route::post('/groups/{groupId}/kiosk-lockdown', [GroupController::class, 'applyGroupKioskLockdown'])->middleware('permission:groups.write')->name('groups.kiosk-lockdown');
     Route::post('/groups/{groupId}/policy-assignments', [GroupController::class, 'addGroupPolicyAssignment'])->middleware('permission:groups.write')->name('groups.policies.add');
