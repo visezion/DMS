@@ -73,6 +73,58 @@ internal static class ProcessRunner
         return (process.ExitCode, stdout, stderr);
     }
 
+    /// <summary>Exit code reported when a policy command is stopped because its time limit passed (same value as GNU timeout).</summary>
+    internal const int PolicyCommandTimedOutExitCode = 124;
+
+    /// <summary>
+    /// Like <see cref="RunAsync"/>, but the process (and every process it started) is killed when <paramref name="timeout"/> passes.
+    /// A policy command runs as SYSTEM, so one that never ends must not hold the job pipeline or the device forever.
+    /// Output written until then is returned and the exit code is <see cref="PolicyCommandTimedOutExitCode"/>.
+    /// </summary>
+    public static async Task<(int ExitCode, string StdOut, string StdErr)> RunWithTimeoutAsync(string fileName, string arguments, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = fileName,
+                Arguments = arguments,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                RedirectStandardInput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            }
+        };
+
+        process.Start();
+        process.StandardInput.Close();
+        CancellationToken kill = KillOnCancel.Value;
+        using CancellationTokenRegistration killRegistration = kill.CanBeCanceled ? kill.Register(() => TryKillTree(process)) : default;
+        using var timeoutSource = new CancellationTokenSource(timeout);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutSource.Token);
+        Task<string> stdoutTask = process.StandardOutput.ReadToEndAsync();
+        Task<string> stderrTask = process.StandardError.ReadToEndAsync();
+        try
+        {
+            await process.WaitForExitAsync(linked.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            TryKillTree(process);
+            await Task.WhenAny(Task.WhenAll(stdoutTask, stderrTask), Task.Delay(TimeSpan.FromSeconds(10)));
+            if (timeoutSource.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                string partial = stdoutTask.IsCompletedSuccessfully ? stdoutTask.Result : string.Empty;
+                return (PolicyCommandTimedOutExitCode, partial, $"command timed out after {(int)timeout.TotalSeconds} seconds and was stopped (process tree killed)");
+            }
+
+            throw;
+        }
+
+        return (process.ExitCode, await stdoutTask, await stderrTask);
+    }
+
     /// <summary>
     /// Downloads an artifact under the security rules of the agent: a SHA-256 is mandatory (an empty value is refused, not skipped), the
     /// URL must be on the configured DMS server origin or on an origin of the signed policy, redirects are re-checked, and an Ed25519 package
@@ -125,19 +177,26 @@ internal static class ProcessRunner
         return RunAsync("/bin/bash", $"-lc \"{command.Replace("\"", "\\\"")}\"", cancellationToken);
     }
 
-    public static Task<(int ExitCode, string StdOut, string StdErr)> RunPolicyCommandAsync(string command, CancellationToken cancellationToken)
+    public static Task<(int ExitCode, string StdOut, string StdErr)> RunPolicyCommandAsync(string command, CancellationToken cancellationToken, TimeSpan? timeout = null)
     {
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
-            return RunShellCommandAsync(command, cancellationToken);
+            return timeout is { } limit
+                ? RunWithTimeoutAsync("/bin/bash", $"-lc \"{command.Replace("\"", "\\\"")}\"", limit, cancellationToken)
+                : RunShellCommandAsync(command, cancellationToken);
         }
 
-        if (TrySplitCommand(command, out var fileName, out var arguments) && IsPowerShellExecutable(fileName))
+        string fileName = "cmd.exe";
+        string arguments = $"/c {command}";
+        if (TrySplitCommand(command, out var splitFile, out var splitArgs) && IsPowerShellExecutable(splitFile))
         {
-            return RunAsync(fileName, arguments, cancellationToken);
+            fileName = splitFile;
+            arguments = splitArgs;
         }
 
-        return RunAsync("cmd.exe", $"/c {command}", cancellationToken);
+        return timeout is { } windowsLimit
+            ? RunWithTimeoutAsync(fileName, arguments, windowsLimit, cancellationToken)
+            : RunAsync(fileName, arguments, cancellationToken);
     }
 
     public static string EscapeForSchtasksTaskRun(string command)

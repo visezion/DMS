@@ -325,6 +325,7 @@ return [
             'Open shows the policy page where you edit it and publish versions.',
             'Delete removes a policy after confirmation.',
             'The Policy Catalog link opens the preset library.',
+            'A policy with the "Privileged (runs as SYSTEM)" badge has a version that can run a free-form command on devices. It cannot be sent to a device until a second person approves it on the policy page.',
         ],
         'sees' => [
             'The preset library, each with the target it applies to and how it is removed.',
@@ -335,6 +336,7 @@ return [
             'Delete versions first. A policy that still has versions cannot be deleted.',
             'Creating a policy does not apply it to any device. Publish a version and assign it to a device or group.',
             'Test a new policy on a pilot group before the whole fleet.',
+            'Rules that run commands (command rules, scheduled task commands, script steps, removal commands) are privileged unless the command is exactly a built-in preset. Writing them needs the policies.privileged_execute permission.',
         ],
         'related' => [
             ['Policy catalog', 'admin.catalog'],
@@ -354,6 +356,8 @@ return [
             'Save Version Changes edits an existing version. Delete Version removes it.',
             'Add Assignment and Remove manage which devices or groups a version applies to.',
             'Delete (top) removes the policy after confirmation.',
+            'A privileged version shows its commands (secrets masked), its approval status and these buttons: Request approval (anyone who can write policies), Approve and Reject (a second person with policies.privileged_execute, never the author or last editor, with a reason), and Cancel queued jobs and revoke approval (emergency stop, policies.privileged_execute).',
+            'A privileged version assigned to many devices needs "I confirm this wide scope" on the assignment form.',
         ],
         'sees' => [
             'Summary tiles such as the category.',
@@ -366,6 +370,8 @@ return [
             'Use policies that define both apply and remove steps so you can roll back.',
             'Validate JSON and commands before assigning widely. Start with a pilot group.',
             'Network, DNS and update policies change real machines. A wrong value can cut a device off the network.',
+            'Approval is bound to the exact content: any edit cancels it and a new approval is needed. It expires if the version is not sent within the configured days (default 7).',
+            'The dashboard, the audit log and the job pages mask passwords and tokens in command text; the device still receives the real command.',
         ],
         'related' => [
             ['Policies', 'admin.policies'],
@@ -394,6 +400,7 @@ return [
             'A preset is a template only. It does nothing on a device until used in a published policy version.',
             'Check the rule JSON before saving. A bad rule will fail on devices.',
             'Default presets ship with DMS. Changing the catalog affects what is offered, not versions already published.',
+            'A preset whose command text is not exactly the shipped text is privileged: saving it needs the policies.privileged_execute permission, and versions made from it need a second person\'s approval.',
         ],
         'related' => [
             ['Policies', 'admin.policies'],

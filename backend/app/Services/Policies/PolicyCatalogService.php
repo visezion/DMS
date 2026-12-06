@@ -11,9 +11,15 @@ class PolicyCatalogService
 {
     use ReadsControlPlaneSettings;
 
-    public function policyCatalog(): array
+    /**
+     * The presets DMS ships, exactly as shipped (no stored overrides, no custom presets). The command classifier
+     * takes its "vetted" command texts from here, so editing a preset in the settings never makes new text vetted.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function shippedDefaults(): array
     {
-        $defaults = [
+        return [
             ['key' => 'block_usb_storage', 'label' => 'Block USB Storage', 'name' => 'Block USB Storage', 'slug' => 'security-usb-storage-block', 'category' => 'security/device_control', 'rule_type' => 'registry', 'rule_json' => ['path' => 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\USBSTOR', 'name' => 'Start', 'type' => 'DWORD', 'value' => 4], 'source' => 'default'],
             ['key' => 'allow_usb_storage', 'label' => 'Allow USB Storage', 'name' => 'Allow USB Storage', 'slug' => 'security-usb-storage-allow', 'category' => 'security/device_control', 'rule_type' => 'registry', 'rule_json' => ['path' => 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\USBSTOR', 'name' => 'Start', 'type' => 'DWORD', 'value' => 3], 'source' => 'default'],
             ['key' => 'enforce_firewall', 'label' => 'Enforce Firewall', 'name' => 'Enforce Firewall', 'slug' => 'security-firewall-enforce', 'category' => 'security/network', 'rule_type' => 'firewall', 'rule_json' => ['enabled' => true, 'profiles' => ['domain', 'private', 'public']], 'remove_mode' => 'json', 'remove_rules' => [['type' => 'firewall', 'config' => ['enabled' => false], 'enforce' => true]], 'source' => 'default'],
@@ -95,6 +101,11 @@ class PolicyCatalogService
             ['key' => 'lab_non_persistent_short_idle_lock', 'label' => 'Lab Non-Persistent: Short Idle Lock', 'name' => 'Non-Persistent Lab - Short Idle Timeout', 'slug' => 'lab-non-persistent-idle-lock', 'category' => 'education/non_persistent', 'rule_type' => 'registry', 'rule_json' => ['path' => 'HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System', 'name' => 'InactivityTimeoutSecs', 'type' => 'DWORD', 'value' => 300], 'source' => 'default'],
             ...\App\Services\Lockdown\LockdownCatalog::presets(),
         ];
+    }
+
+    public function policyCatalog(): array
+    {
+        $defaults = $this->shippedDefaults();
 
         $defaultOverrides = collect($this->settingArray('policies.catalog_default_overrides', []))
             ->filter(fn ($item) => is_array($item))

@@ -17,7 +17,10 @@ use App\Services\AuditLogger;
 use App\Services\Packages\PackageDeliveryService;
 use App\Services\Packages\PackageUninstallService;
 use App\Services\Policies\PolicyCatalogService;
+use App\Exceptions\PrivilegedExecutionException;
+use App\Services\Policies\PolicyCommandClassifier;
 use App\Services\Policies\PolicyDispatchService;
+use App\Services\Policies\PrivilegedExecutionService;
 use App\Services\Policies\PolicyRemovalRuleBuilder;
 use App\Services\Policies\PolicyRuleValidator;
 use Illuminate\Http\RedirectResponse;
@@ -504,10 +507,16 @@ class GroupController extends Controller
         $data = $request->validate([
             'policy_version_id' => ['required', 'uuid', 'exists:policy_versions,id'],
             'queue_now' => ['nullable', 'boolean'],
+            'confirm_wide_scope' => ['nullable', 'boolean'],
         ]);
 
         $group = DeviceGroup::query()->findOrFail($groupId);
         $policyVersion = PolicyVersion::query()->findOrFail($data['policy_version_id']);
+        $scopeConfirmed = (bool) ($data['confirm_wide_scope'] ?? false);
+        if ((bool) ($data['queue_now'] ?? true)) {
+            // Refused before the assignment exists: a privileged version needs a second person's approval and a confirmed scope.
+            app(\App\Services\Policies\PrivilegedExecutionService::class)->assertDispatchable($policyVersion, 'group', $group->id, $request->user()?->id, $scopeConfirmed);
+        }
 
         $existing = \DB::table('policy_assignments')
             ->where('policy_version_id', $policyVersion->id)
@@ -532,7 +541,7 @@ class GroupController extends Controller
 
         $queued = false;
         if ((bool) ($data['queue_now'] ?? true)) {
-            app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, 'group', $group->id, $request->user()?->id);
+            app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, 'group', $group->id, $request->user()?->id, $scopeConfirmed);
             $queued = true;
         }
 
@@ -566,7 +575,9 @@ class GroupController extends Controller
             'include_shell_lock' => ['nullable', 'boolean'],
             'include_taskmgr_lock' => ['nullable', 'boolean'],
             'include_control_panel_lock' => ['nullable', 'boolean'],
+            'confirm_wide_scope' => ['nullable', 'boolean'],
         ]);
+        $scopeConfirmed = (bool) ($data['confirm_wide_scope'] ?? false);
 
         $group = DeviceGroup::query()->findOrFail($groupId);
         $queueNow = (bool) ($data['queue_now'] ?? true);
@@ -609,7 +620,12 @@ class GroupController extends Controller
                 continue;
             }
 
-            $ensured = $this->ensureCatalogPresetPolicyVersion($catalogItem, $request->user()?->id);
+            try {
+                $ensured = $this->ensureCatalogPresetPolicyVersion($catalogItem, $request->user()?->id);
+            } catch (PrivilegedExecutionException $exception) {
+                $errors[] = (string) $presetKey.': '.$exception->getMessage();
+                continue;
+            }
             $version = $ensured['version'] ?? null;
             if (! $version instanceof PolicyVersion) {
                 $errors[] = 'Failed to prepare policy preset: '.(string) $presetKey
@@ -624,13 +640,21 @@ class GroupController extends Controller
                 $createdVersions++;
             }
 
+            if ($queueNow) {
+                try {
+                    app(PrivilegedExecutionService::class)->assertDispatchable($version, 'group', $group->id, $request->user()?->id, $scopeConfirmed);
+                } catch (PrivilegedExecutionException $exception) {
+                    $errors[] = (string) $presetKey.': '.$exception->getMessage();
+                    continue;
+                }
+            }
             $created = app(PolicyDispatchService::class)->createPolicyAssignment($version->id, 'group', $group->id);
             if ($created) {
                 $createdAssignments++;
             }
 
             if ($queueNow) {
-                app(PolicyDispatchService::class)->queueApplyPolicyJob($version, 'group', $group->id, $request->user()?->id);
+                app(PolicyDispatchService::class)->queueApplyPolicyJob($version, 'group', $group->id, $request->user()?->id, $scopeConfirmed);
                 $queuedJobs++;
             }
 
@@ -1047,6 +1071,12 @@ class GroupController extends Controller
             return ['version' => null, 'policy_created' => false, 'version_created' => false, 'error' => $validationError];
         }
 
+        // A preset whose command text is not exactly the shipped text (an edited or custom preset) is privileged: only people with
+        // policies.privileged_execute may turn it into a version, and it still needs a second person's approval before it is sent.
+        $privileged = app(PrivilegedExecutionService::class);
+        $presetRules = [['type' => $ruleType, 'config' => $ruleConfig, 'enforce' => true]];
+        $privileged->assertMayAuthor(auth()->user(), $presetRules, $removeRules);
+
         $policyCreated = false;
         $policy = Policy::query()->where('slug', $slug)->first();
         if (! $policy) {
@@ -1106,6 +1136,10 @@ class GroupController extends Controller
             'enforce' => true,
         ]);
         app(PolicyRemovalRuleBuilder::class)->upsertPolicyRemovalProfile($version->id, $ruleType, $ruleConfig, $createdBy, $removeRules);
+        $analysis = $privileged->noteEdited($version, $createdBy);
+        if ($analysis['class'] === PolicyCommandClassifier::PRIVILEGED) {
+            $privileged->requestApproval($version, auth()->user(), 'Opened automatically when the catalog preset was turned into a version.');
+        }
 
         return ['version' => $version, 'policy_created' => $policyCreated, 'version_created' => true];
     }
@@ -1151,7 +1185,11 @@ class GroupController extends Controller
             if (! $policyVersion) {
                 continue;
             }
-            app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, 'device', $deviceId, $createdBy);
+            try {
+                app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, 'device', $deviceId, $createdBy, true);
+            } catch (PrivilegedExecutionException) {
+                continue; // a privileged version that is not approved is skipped (the refusal is audited); the group's other policies still apply
+            }
             $queuedPolicyJobs++;
         }
 

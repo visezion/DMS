@@ -238,7 +238,7 @@
             <div class="jd-panel rounded-2xl p-4 xl:col-span-2">
                 <h3 class="font-semibold text-slate-900">Payload</h3>
                 <p class="mt-1 text-xs text-slate-500">Original payload dispatched with this job.</p>
-                <pre class="jd-pre mt-3 max-h-[24rem] overflow-auto whitespace-pre-wrap break-all rounded-xl border border-slate-200 bg-white p-3 text-xs">{{ json_encode(\App\Services\Protection\ProtectionPresenter::jobPayload($job->job_type, $job->payload), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                <pre class="jd-pre mt-3 max-h-[24rem] overflow-auto whitespace-pre-wrap break-all rounded-xl border border-slate-200 bg-white p-3 text-xs">{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep(\App\Services\Protection\ProtectionPresenter::jobPayload($job->job_type, $job->payload)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
             </div>
         </section>
 
@@ -337,11 +337,11 @@
                                 <p><span class="font-semibold">Finished:</span> {{ $run->finished_at ?: '-' }}</p>
                                 <p><span class="font-semibold">Next Retry:</span> {{ $run->next_retry_at ?: '-' }}</p>
                                 <p><span class="font-semibold">Exit Code:</span> {{ $run->exit_code ?? '-' }}</p>
-                                <p><span class="font-semibold">Last Error:</span> {{ $run->last_error ?: '-' }}</p>
+                                <p><span class="font-semibold">Last Error:</span> {{ \App\Services\Policies\PolicyCommandRedactor::redact((string) $run->last_error) ?: '-' }}</p>
                             </div>
                             <div>
                                 <p class="mb-1 font-semibold">Result Payload</p>
-                                <pre class="jd-pre max-h-56 overflow-auto whitespace-pre-wrap break-all rounded border border-slate-200 bg-white p-2">{{ json_encode($run->result_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                                <pre class="jd-pre max-h-56 overflow-auto whitespace-pre-wrap break-all rounded border border-slate-200 bg-white p-2">{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($run->result_payload), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
                             </div>
                         </div>
 
@@ -362,7 +362,7 @@
                                 @forelse(($eventsByRun[$run->id] ?? collect()) as $event)
                                     <div class="jd-block rounded border border-slate-200 bg-slate-50 p-2 text-xs">
                                         <p>{{ $event->event_type }} | {{ $event->created_at }}</p>
-                                        <pre class="jd-pre mt-1 overflow-auto whitespace-pre-wrap break-all rounded border border-slate-200 bg-white p-2">{{ json_encode($event->event_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                                        <pre class="jd-pre mt-1 overflow-auto whitespace-pre-wrap break-all rounded border border-slate-200 bg-white p-2">{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($event->event_payload), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
                                     </div>
                                 @empty
                                     <p class="jd-empty text-xs text-slate-500">No events for this run.</p>

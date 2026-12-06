@@ -23,6 +23,8 @@ class ApprovalRequest extends Model
         return [
             'expires_at' => 'datetime',
             'decided_at' => 'datetime',
+            'first_dispatched_at' => 'datetime',
+            'grandfathered' => 'boolean',
         ];
     }
 

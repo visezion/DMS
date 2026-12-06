@@ -64,6 +64,7 @@ Artisan::command('dms:behavior:dataset:backfill {--days=30}', function () {
 Artisan::command('dms:approvals:sweep', function () {
     $expired = ApprovalRequest::query()
         ->where('status', 'pending')
+        ->where('request_type', '!=', \App\Services\Policies\PrivilegedExecutionService::REQUEST_TYPE) // audited by dms:policies:expire-privileged
         ->whereNotNull('expires_at')
         ->where('expires_at', '<=', now())
         ->update([
@@ -80,6 +81,11 @@ Artisan::command('dms:approvals:sweep', function () {
     $this->info('Expired approvals: '.$expired);
     $this->info('Pending approvals past SLA: '.$breached);
 })->purpose('Expire old approval requests and report SLA breaches')->everyFiveMinutes();
+
+Artisan::command('dms:policies:expire-privileged', function () {
+    $expired = app(\App\Services\Policies\PrivilegedExecutionService::class)->expireStale();
+    $this->info('Expired privileged policy approvals: '.$expired);
+})->purpose('Expire privileged policy approvals that were not used in time (audited)')->hourly();
 
 // Workstation Protection: open/dispatch/end maintenance windows every minute, prune old events daily.
 Schedule::command('dms:protection:dispatch-maintenance')

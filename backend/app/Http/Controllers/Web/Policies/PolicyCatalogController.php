@@ -7,6 +7,8 @@ use App\Models\ControlPlaneSetting;
 use App\Models\Policy;
 use App\Services\AuditLogger;
 use App\Services\Policies\PolicyCatalogService;
+use App\Services\Policies\PolicyCommandRedactor;
+use App\Services\Policies\PrivilegedExecutionService;
 use App\Services\Policies\PolicyRemovalRuleBuilder;
 use App\Services\Policies\PolicyRuleValidator;
 use App\Support\Admin\AuthorizesAdminAccess;
@@ -56,6 +58,9 @@ class PolicyCatalogController extends Controller
         if ($removeError !== null) {
             return back()->withErrors(['policy_catalog' => $removeError])->withInput();
         }
+
+        // A preset with command text that is not shipped text is privileged: only people with policies.privileged_execute may save it.
+        app(PrivilegedExecutionService::class)->assertMayAuthor($request->user(), [['type' => (string) $data['rule_type'], 'config' => $ruleJson, 'enforce' => true]], $removeRules);
 
         $custom = collect($this->settingArray('policies.catalog_custom', []))
             ->filter(fn ($row) => is_array($row))
@@ -148,6 +153,9 @@ class PolicyCatalogController extends Controller
         if (! is_array($ruleJson)) {
             return back()->withErrors(['policy_catalog' => 'Rule JSON must be a JSON object.']);
         }
+        // The page shows commands with secrets masked: an unchanged masked value keeps the stored text.
+        $existingItem = collect(app(PolicyCatalogService::class)->policyCatalog())->first(fn ($row) => is_array($row) && (string) ($row['key'] ?? '') === $catalogKey);
+        $ruleJson = PolicyCommandRedactor::restoreMasked($ruleJson, is_array($existingItem['rule_json'] ?? null) ? $existingItem['rule_json'] : []);
         $ruleValidationError = app(PolicyRuleValidator::class)->validateRuleConfig((string) $data['rule_type'], $ruleJson);
         if ($ruleValidationError !== null) {
             return back()->withErrors(['policy_catalog' => $ruleValidationError]);
@@ -156,6 +164,10 @@ class PolicyCatalogController extends Controller
         if ($removeError !== null) {
             return back()->withErrors(['policy_catalog' => $removeError]);
         }
+        $removeRules = PolicyCommandRedactor::restoreMasked($removeRules, is_array($existingItem['remove_rules'] ?? null) ? $existingItem['remove_rules'] : []);
+
+        // A preset with command text that is not shipped text is privileged: only people with policies.privileged_execute may save it.
+        app(PrivilegedExecutionService::class)->assertMayAuthor($request->user(), [['type' => (string) $data['rule_type'], 'config' => $ruleJson, 'enforce' => true]], $removeRules);
 
         $updatedRow = [
             'key' => $catalogKey,
@@ -199,8 +211,8 @@ class PolicyCatalogController extends Controller
                 'policy.catalog.update.web',
                 'control_plane_settings',
                 'policies.catalog_custom',
-                is_array($before) ? $before : null,
-                $updatedRow + ['source' => 'custom'],
+                is_array($before) ? PolicyCommandRedactor::redactDeep($before) : null,
+                PolicyCommandRedactor::redactDeep($updatedRow + ['source' => 'custom']),
                 $request->user()?->id
             );
         } else {
@@ -223,8 +235,8 @@ class PolicyCatalogController extends Controller
                 'policy.catalog.update.default.web',
                 'control_plane_settings',
                 'policies.catalog_default_overrides',
-                $before,
-                $updatedRow + ['source' => 'default'],
+                PolicyCommandRedactor::redactDeep($before),
+                PolicyCommandRedactor::redactDeep($updatedRow + ['source' => 'default']),
                 $request->user()?->id
             );
         }
@@ -383,7 +395,7 @@ class PolicyCatalogController extends Controller
     {
         $this->ensureSuperAdminAccess();
 
-        $policyCatalog = app(PolicyCatalogService::class)->policyCatalog();
+        $policyCatalog = PolicyCommandRedactor::redactDeep(app(PolicyCatalogService::class)->policyCatalog());
 
         return view('admin.catalog', [
             'policyCatalog' => $policyCatalog,

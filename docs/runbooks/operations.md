@@ -310,6 +310,15 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - If a host shows `ok: false` while it answers other clients quickly, the LDAP library in the service is stuck. The service refuses new directory calls once 8 are stuck and exits with code 75 after one stays stuck for 5 minutes; systemd (`Restart=always`), Supervisor (`autorestart=unexpected`) and the Windows service (recovery actions plus `sc failureflag 1`, set by `install-windows-service.ps1`) restart it. A Windows service installed before this change needs `sc.exe failureflag DmsAuthService 1` once.
 - If it keeps restarting, check the directory server's TLS (StartTLS or LDAPS certificate, CA) and the network path; the restarts only limit the damage.
 
+## Privileged policies (commands run as SYSTEM): approve, block, cancel
+- A policy version with a command (command rule, scheduled task command, script step, removal command, or an edited preset) shows "Privileged (runs as SYSTEM)" and is never sent to a device until a second person approves it.
+- Approve: open the policy page, read the commands (secrets are masked), then Approve with a reason. You need `policies.privileged_execute` and must not be the author, last editor or requester. The approval is valid for 7 days (`DMS_POLICY_PRIVILEGED_APPROVAL_DAYS`) until the first dispatch; any edit cancels it.
+- "Dispatch blocked" message when assigning: the version has no valid approval (or the target has more than `DMS_POLICY_PRIVILEGED_MAX_DEVICES` devices and the wide scope was not confirmed). Nothing was queued. Reconcile (new group members, re-run) skips a blocked version and writes `policy.privileged.dispatch_blocked` to the audit log; the other policies of the device still go out.
+- Emergency stop: Cancel queued jobs and revoke approval on the version (the button posts to `/admin/policies/{policyId}/versions/{versionId}/privileged/cancel`). Every queued or undelivered `apply_policy` job of that version is cancelled, runs a device already started are left to finish, and the approval is revoked. Delivery is checked again at check-in, so a run that was queued earlier is also held back.
+- Single-administrator installs: set `DMS_POLICY_PRIVILEGED_REQUIRE_SECOND_PERSON=false` (the approval is still recorded). The sweep `php artisan dms:policies:expire-privileged` (hourly) expires unused approvals and audits it.
+- Upgrade note: privileged versions that were already assigned or sent keep working (grandfathered approval, no expiry) until they are edited.
+- A rule that runs a command is stopped after its `timeout_seconds` (default 600 on the agent); the process tree is killed and the run fails with exit code 124.
+
 ## Turkish translation: English text on a Turkish page
 - Find what is missing: `DMS_I18N_REPORT=missing.json php artisan test --filter=TurkishCoverageTest` (lists each phrase and the pages it appears on).
 - Add the phrases to `backend/lang/tr/runtime/manual.php` (English exactly as rendered => Turkish; `#` for numbers). Use proper Turkish letters and the same terms as the rest (cihaz, ajan, ilke, görev, imaj, etki alanı).
