@@ -1,3 +1,10 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-lab-round-2">
+            <p class="font-medium text-slate-900">Documentation: what has been tested on real systems, load test, user Group Policy timing.</p>
+            <p>- New parts in Security and operations: Tested so far (what ran against a real domain controller, OpenLDAP server and PCs) and Load test (how to measure a site's load before a roll-out, with the first figures).</p>
+            <p>- Policies guide: priority, drift checks, assigning to an OU (needs a directory source that syncs computer accounts) and to people.</p>
+            <p>- Group Policy: Refresh Group Policy now applies computer settings at once; user settings arrive at the next sign-in or Windows' own refresh. Two new troubleshooting entries.</p>
+            <p>- The load-test tool now shows the server's reason for each refused request.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-gpo-filters">
             <p class="font-medium text-slate-900">Group Policy: security filtering, WMI filters, ADMX templates, import and export.</p>
             <p>- Filtering tab on every GPO: choose the security groups it applies to (instead of Authenticated Users) and a WMI filter. Computers always keep read access, so nothing breaks for them.</p>

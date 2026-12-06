@@ -736,6 +736,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li><strong>Export and import:</strong> download a GPO as a DMS file (Status and name tab) and import it as a new GPO here or in another DMS, with its security filtering and WMI filter if you want; or import the Registry.pol of a Windows GPMC backup.</li>
                     <li><strong>History:</strong> every change with who, when, before and after, and whether it worked. Passwords never appear.</li>
                     <li><strong>PCs:</strong> on Device Detail and on the GPO's PCs tab. <strong>Refresh Group Policy now</strong> runs <code>gpupdate</code> on the PC and <strong>Collect report</strong> runs <code>gpresult</code>: applied and denied GPOs, with the reason. Needs agent 1.7.9 or later on a domain-joined PC. Reports are refreshed daily by themselves.</li>
+                    <li>The refresh applies computer settings at once. User settings reach a person at the next sign-in or at Windows' own background refresh, about every 90 minutes, so a new user GPO can be missing from the report until then.</li>
                 </ul>
 
                 <h3 id="gpo-organisation">3. Organisation: OUs, PCs and GPOs</h3>
@@ -869,6 +870,10 @@ Students
                     <li><strong>Network rules:</strong> DNS rules use automatic or manual servers and can target an adapter by alias, index or description. Adapter rules use DHCP or static IPv4. On removal DNS returns to automatic and IPv4 to DHCP.</li>
                     <li><strong>Protection rules:</strong> policies with a <code>workstation_protection</code> rule appear on the Protection, Policies page. See <a href="#workstation-protection">Protection (DMS Freeze)</a>.</li>
                     <li>Settings, Configuration history keeps every policy version, shows differences and can roll back by creating a new version.</li>
+                    <li><strong>Priority:</strong> when two policies on one PC set the same value differently, the higher priority wins (0 to 1000, default 50). Equal priorities are reported as a conflict.</li>
+                    <li><strong>Drift checks:</strong> agent 1.9.0 checks the applied policies every 30 minutes and sets back a value someone changed, also a change made by a GPO or by hand.</li>
+                    <li><strong>Assign to an OU:</strong> the policy reaches every PC whose computer account is in that OU or below it. DMS needs the computer accounts for this: when people come from OpenLDAP, add a second directory source for the Samba AD domain that reads only computers (a people filter that matches nothing, groups off).</li>
+                    <li><strong>Assign to people:</strong> a version with only per-user registry settings (HKCU) can follow the people of a directory group, or one person, to every managed PC they sign in to with their domain account.</li>
                 </ul>
             </section>
 
@@ -1100,6 +1105,25 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <div class="dk-tile"><p class="dk-tile-title">Safe execution</p><p><code>run_command</code> is restricted and script hash allowlist is enforced.</p></div>
                     <div class="dk-tile"><p class="dk-tile-title">Kill switch</p><p>Pause dispatch globally from <code>Settings</code> -&gt; <code>Operations Controls</code>.</p></div>
                 </div>
+
+                <h3 id="tested-so-far">Tested so far</h3>
+                <p>What ran against real systems (a Samba AD domain controller, an OpenLDAP server, a virtual PC and a physical PC) on 2026-12-06. Everything else has automated tests only. Treat the first deployment as a pilot on a few PCs.</p>
+                <ul class="dk-list">
+                    <li>Policies: priority, drift repair after a change made outside DMS, per-person policies, OU targeting with real computer accounts.</li>
+                    <li>Group Policy: security filtering and WMI filters applied and refused by Windows, export and import, Administrative Templates.</li>
+                    <li>Windows sign-in: the sign-in tile on a physical PC, account creation at the first sign-in with the restricted rights, sealed delivery of the directory passwords.</li>
+                    <li>People who leave: an administrator lock in OpenLDAP disabled the domain account, moved it to quarantine and signed the person out of a PC; Kerberos and file shares refused it; unlocking reversed everything.</li>
+                    <li>Agent updates through DMS on a virtual and a physical PC.</li>
+                </ul>
+                <p>Not tested yet on real systems: offline grace, several domain controllers, command-job approval by two people, Native Protection and re-imaging on physical PCs, and the load of a large site on the Linux server stack.</p>
+
+                <h3 id="load-test">Load test</h3>
+                <p>Before a large roll-out, run the load test against a staging copy, never against production. It acts like many enrolled agents and signs every request the way the agent does. The steps are in the Operations Runbook below and in tools/loadtest/README.md.</p>
+                <ul class="dk-list">
+                    <li>The agent checks in about once a minute: 2,000 PCs mean about 100 requests per second at peak.</li>
+                    <li>Measured on a Windows desktop with PostgreSQL: about 40 requests per second with no errors. A Linux server with php-fpm should do better; measure it on staging.</li>
+                    <li>Use PostgreSQL and cache the configuration. SQLite and the built-in PHP server cannot carry the load.</li>
+                </ul>
             </section>
 
             <section id="troubleshooting" class="dk-section" data-docs-section>
@@ -1116,6 +1140,8 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <li>A job shows <strong>cancelled</strong> or <strong>expired</strong> although nobody cancelled it: housekeeping closes jobs that can never finish every 15 minutes. Cancelled means the device was deleted or the job was cancelled; expired means the device did not pick it up before the job expired, or picked it up and sent no answer within 24 hours (setting <code>jobs.stale_running_hours</code>). The reason is in the run's last error. Re-run it if it is still needed.</li>
                     <li>If the Group Policy menu is missing, no Samba AD connection is enabled. If its pages show "changes are unavailable", open Group Policy, Domain connection: the banner says what is missing (Administrator login, trusted host key, or the Samba tools).</li>
                     <li>If a PC's Group Policy report fails, the PC is not domain-joined or its agent is older than 1.7.9.</li>
+                    <li>If a new user GPO is missing from a PC's report after Refresh Group Policy now, the person has not signed in again yet. User settings arrive at the next sign-in or at Windows' own refresh, about every 90 minutes.</li>
+                    <li>If an OU group stays empty, DMS does not know the computer accounts. Add a directory source for the Samba AD domain that syncs computers (see Policies).</li>
                     <li>If a PC is skipped when you re-image it, the review page says why: usually an agent older than 1.8.0, a protection engine older than 0.7.0 (0.7.1 for an image with a sealed agent), no active boot environment, or a computer name Windows does not accept.</li>
                     <li>If a re-image shows <strong>stalled</strong>, the PC did not come back within 6 hours. Go to the PC: the WinPE logs are in <code>\DMSRecovery\logs</code>, the first-start log in <code>C:\DMSRecovery\logs\bootstrap.log</code>. See the Imaging part of the Operations Runbook below.</li>
                     <li>If a PC made from an image with a sealed agent does not appear, run <code>&amp; 'C:\Program Files\DMS Agent\Dms.Agent.Service.exe' seal-status</code> on it: it says whether it still waits (Windows setup not finished, or the image was not made with sysprep). A refused token (expired, used up, revoked) is in <code>C:\ProgramData\DMS\Diagnostics\last-enrollment-error.txt</code>.</li>
@@ -1160,7 +1186,7 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
             {{-- ===================== CHANGELOG (last) ===================== --}}
             <section id="ui-updates" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Changelog</p>
-                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-05</span></h2>
+                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-06</span></h2>
                 <p class="dk-lead">Newest first. Rule: when UI behavior or layout changes, update this section in the same change.</p>
                 <details class="dk-details" data-docs-changelog>
                     <summary>Show all updates</summary>
