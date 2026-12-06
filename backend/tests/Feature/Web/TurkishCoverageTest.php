@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Tests\Support\CreatesProtectionFixtures;
+use Tests\Support\GroupPolicyFixtures;
 use Tests\TestCase;
 
 /**
@@ -22,6 +23,7 @@ use Tests\TestCase;
 class TurkishCoverageTest extends TestCase
 {
     use CreatesProtectionFixtures;
+    use GroupPolicyFixtures;
     use RefreshDatabase;
 
     /** Pages that are downloads, redirects or JSON, not pages to read. */
@@ -29,6 +31,9 @@ class TurkishCoverageTest extends TestCase
 
     /** Fixture data shown on pages (names typed by admins): written the same in every language. */
     private const DATA_WORDS = ['Lab', 'LAB', 'Super', 'Admin', 'admin', 'example', 'dms', 'local', 'Test', 'test'];
+
+    /** Names in the scripted test domain (GPOs, the built-in OU, registry keys, samba-tool's version): data, the same in every language. */
+    private const GPO_DATA_WORDS = ['dmslab', 'Students', 'lockdown', 'Default', 'Domain', 'Policy', 'Controllers', 'Software', 'Policies', 'Microsoft', 'WindowsStore', 'RemoveWindowsStore', 'Version', 'Ubuntu', 'gpo', 'dms-gpo', 'signin', 'Users', 'samba-tool'];
 
     /** @return array<string,string> route name => URL */
     private function pages(): array
@@ -96,5 +101,35 @@ class TurkishCoverageTest extends TestCase
         }
 
         $this->assertSame([], array_slice(array_keys($missing), 0, 40), count($missing).' phrases on admin pages have no Turkish translation (first 40 shown). Add them to lang/tr/runtime/*.php.');
+    }
+
+    /** Group Policy pages exist only with a Samba AD connection: rendered here against the scripted test domain. */
+    public function test_group_policy_pages_are_fully_translated_into_turkish(): void
+    {
+        $this->setUpGroupPolicy();
+        \Tests\Support\FakeLdapAdapter::$entries['computers'][] = \Tests\Support\FakeLdapAdapter::entry('CN=NEW-PC09,CN=Computers,'.self::BASE, ['cn' => 'NEW-PC09']);
+        $this->sambaConnection();
+        $this->actingAs($this->makeSuperAdmin());
+        $localizer = app(UiTextLocalizer::class);
+        $missing = [];
+        $urls = [
+            route('admin.gpo.index'), route('admin.gpo.containers'), route('admin.gpo.containers', ['ou' => 'OU=Lab,'.self::BASE]),
+            route('admin.gpo.containers', ['ou' => 'OU=Domain Controllers,'.self::BASE]), route('admin.gpo.containers', ['ou' => 'unplaced']),
+            route('admin.gpo.catalog'), route('admin.gpo.history'), route('admin.gpo.setup'), route('admin.gpo.show', trim(self::LAB_GPO, '{}')),
+            route('admin.gpo.show', trim(self::LAB_GPO, '{}')).'?tab=links',
+        ];
+        foreach ($urls as $url) {
+            $response = $this->withSession(['locale' => 'en'])->get($url);
+            $this->assertSame(200, $response->getStatusCode(), $url);
+            foreach ($localizer->untranslated((string) $response->getContent(), 'tr', [...self::DATA_WORDS, ...self::GPO_DATA_WORDS]) as $phrase) {
+                $missing[$phrase][] = $url;
+            }
+        }
+        if (($report = getenv('DMS_I18N_REPORT')) !== false && $report !== '') {
+            file_put_contents($report.'.gpo.json', json_encode(array_map(fn ($pages) => array_values(array_unique($pages)), $missing), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+            $this->markTestSkipped(count($missing).' untranslated Group Policy phrases written to '.$report.'.gpo.json');
+        }
+
+        $this->assertSame([], array_slice(array_keys($missing), 0, 40), count($missing).' phrases on Group Policy pages have no Turkish translation (first 40 shown).');
     }
 }

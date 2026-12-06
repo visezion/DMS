@@ -12,5 +12,5 @@
         @endif
     </x-ui.alert>
 @elseif ($canManage && request()->routeIs('admin.gpo.index'))
-    <p class="text-xs text-slate-500" data-gpo-management-on="{{ app(\App\Services\GroupPolicy\GroupPolicyAvailability::class)->channel() }}">Changes go to the domain controller through samba-tool ({{ app(\App\Services\GroupPolicy\GroupPolicyAvailability::class)->channel() === 'ssh' ? 'over SSH' : 'on this server' }}{{ ($v = app(\App\Services\GroupPolicy\GroupPolicyAvailability::class)->toolVersion()) ? ', '.$v : '' }}).</p>
+    <p class="text-xs text-slate-500" data-gpo-management-on="{{ app(\App\Services\GroupPolicy\GroupPolicyAvailability::class)->channel() }}"><span>Changes go to the domain controller through samba-tool</span> (<span>{{ app(\App\Services\GroupPolicy\GroupPolicyAvailability::class)->channel() === 'ssh' ? 'over SSH' : 'on this server' }}</span>@if ($v = app(\App\Services\GroupPolicy\GroupPolicyAvailability::class)->toolVersion()), <code>{{ $v }}</code>@endif).</p>
 @endif

@@ -1,6 +1,6 @@
 @php
     $gpoTabs = [];
-    foreach ([['Group Policy objects', 'admin.gpo.index', ['admin.gpo.index', 'admin.gpo.show']], ['Where they apply', 'admin.gpo.containers', ['admin.gpo.containers']], ['Settings list', 'admin.gpo.catalog', ['admin.gpo.catalog']], ['History', 'admin.gpo.history', ['admin.gpo.history']], ['Domain connection', 'admin.gpo.setup', ['admin.gpo.setup']]] as [$label, $route, $active]) {
+    foreach ([['Group Policy objects', 'admin.gpo.index', ['admin.gpo.index', 'admin.gpo.show']], ['Organisation', 'admin.gpo.containers', ['admin.gpo.containers']], ['Settings list', 'admin.gpo.catalog', ['admin.gpo.catalog']], ['History', 'admin.gpo.history', ['admin.gpo.history']], ['Domain connection', 'admin.gpo.setup', ['admin.gpo.setup']]] as [$label, $route, $active]) {
         if ($route === 'admin.gpo.setup' && ! auth()->user()?->hasPermission('gpo.manage')) {
             continue;
         }

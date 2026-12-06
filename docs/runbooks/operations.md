@@ -240,7 +240,7 @@ Meaning: the device is protected in the current session, and one of the engine's
 
 ### Incident: a GPO does not apply on a PC
 - On Device Detail press Refresh Group Policy now, then open the report: a denied GPO shows the reason (security filter, WMI filter, disabled GPO or link, inaccessible, empty).
-- Check that the computer is in the OU the GPO is linked to (Where they apply), and that the GPO's computer or user part is on.
+- Check that the computer is in the OU the GPO is linked to (Group Policy, Organisation: open the OU, check the PC is listed and the GPO is under That apply to PCs here), and that the GPO's computer or user part is on.
 - A frozen PC forgets a refresh at the next restart unless it ran in a maintenance window.
 - Report fails: PC not domain-joined or agent older than 1.7.9.
 

@@ -28,6 +28,7 @@ Optional module, present only while an enabled `samba_ad` integration exists (`G
 - Credentials: the domain's built-in Administrator (RID 500, checked by SID), stored encrypted in the integration; it is the only account Samba 4.19 lets write GPO files. Automatic setup (`SambaSetupService`) creates OU "DMS Service Accounts" and the Windows sign-in account with delegated rights, so nothing is done on the DC by hand.
 - Every change: per-integration lock -> fresh read -> `gpo_changes` row (pending) -> write -> fresh read -> row succeeded/failed -> audit `gpo.<action>`. Deletes take a `gpo backup` first.
 - PCs: jobs `gpo_refresh` (`gpupdate`) and `gpo_report` (`gpresult /x`) through the normal job path; `GpoResultIngestor` stores `gpo_device_reports` and `gpo_device_report_gpos`. `dms:gpo:tick` (hourly) refreshes stale reports.
+- Organisation page: `OuTree` builds the OU tree from the cached reads, places computer accounts (computers outside every OU are listed apart), matches them to DMS devices by host name and computes the GPO precedence a PC in an OU gets. OU rename and move go through `samba-tool ou rename|move`; the protected OUs (Domain Controllers, DMS Service Accounts, the managed OU) are refused by `GpoService`.
 - Conflicts: `GpoConflictDetector` compares registry values of active DMS policy versions with `gpo_settings` (`RegistrySignature` normalises hive and path).
 
 ## Languages (English and Turkish)

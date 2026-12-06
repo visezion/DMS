@@ -41,7 +41,7 @@ final class FakeSambaToolRunner implements SambaToolRunner
     public function run(SambaToolTarget $target, SambaToolInvocation $invocation): SambaToolResult
     {
         self::$calls[] = [
-            'sub' => $invocation->sub, 'options' => $invocation->options, 'positionals' => $invocation->positionals, 'content' => $invocation->content,
+            'sub' => $invocation->sub, 'prefix' => $invocation->prefix, 'options' => $invocation->options, 'positionals' => $invocation->positionals, 'content' => $invocation->content,
             'target' => ['host' => $target->host, 'user' => $target->user, 'realm' => $target->realm, 'netbios' => $target->netbios],
             'channel' => $target->channel,
         ];

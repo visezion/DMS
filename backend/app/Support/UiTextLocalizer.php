@@ -16,6 +16,12 @@ class UiTextLocalizer
     /** Elements whose content is never translated (commands, tokens, user input, scripts). */
     private const PROTECTED_ELEMENTS = 'script|style|pre|code|textarea|kbd|samp';
 
+    /**
+     * Also never translated: any element with translate="no" (the HTML attribute for names and other data), such as an OU or GPO
+     * name. Its content must not contain an element of the same name.
+     */
+    private const NO_TRANSLATE = '/<([a-z][a-z0-9-]*)\b[^>]*\stranslate=(["\'])no\2[^>]*>.*?<\/\1>/is';
+
     /** @var array<string, array{exact:array<string,string>,numbered:array<string,string>,index:array<string,list<string>>,stamp:string}> */
     private static array $compiled = [];
 
@@ -53,13 +59,15 @@ class UiTextLocalizer
         }, $html) ?? $html;
 
         $protected = [];
-        $html = preg_replace_callback('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', function (array $m) use (&$protected): string {
+        $keep = function (array $m) use (&$protected): string {
             // A tag-like token: the text on each side of a code element is translated as its own text, like around any other tag.
             $token = '<dms-keep-'.count($protected).'>';
             $protected[$token] = $m[0];
 
             return $token;
-        }, $html) ?? $html;
+        };
+        $html = preg_replace_callback('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', $keep, $html) ?? $html;
+        $html = preg_replace_callback(self::NO_TRANSLATE, $keep, $html) ?? $html;
 
         $segments = preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
         if (! is_array($segments)) {
@@ -102,6 +110,7 @@ class UiTextLocalizer
         $dict = $this->dictionary($locale) ?? ['exact' => [], 'numbered' => [], 'index' => [], 'stamp' => ''];
         // Code splits the text exactly as in translateHtml(): each side is its own text.
         $html = (string) preg_replace('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', '<dms-keep>', $html);
+        $html = (string) preg_replace(self::NO_TRANSLATE, '<dms-keep>', $html);
         $texts = [];
         foreach (preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $segment) {
             if (str_starts_with($segment, '<')) {

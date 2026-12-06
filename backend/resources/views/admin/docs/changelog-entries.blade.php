@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-gpo-organisation">
+            <p class="font-medium text-slate-900">Group Policy: the Organisation page.</p>
+            <p>- Where they apply is now Organisation: the domain's OU tree with folders, PC and GPO counts and a search, and the open OU on the right with its PCs (managed by DMS, online), its GPO links and every GPO that reaches it in precedence order.</p>
+            <p>- From the same page: add several PCs to an OU at once, link a GPO or make a new one linked straight away, rename or move an OU with everything inside it, and create a whole OU structure from an indented list (a university example is included).</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-turkish">
             <p class="font-medium text-slate-900">The whole dashboard in Turkish.</p>
             <p>- Every page, help panel, message and this handbook are now available in Turkish (Profile, Language). The translation keeps product names, commands and file names as they are, uses proper Turkish letters, and no longer changes parts of longer words. A test checks every page so new text cannot stay English.</p>

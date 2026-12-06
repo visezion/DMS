@@ -655,15 +655,35 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <ul class="dk-list">
                     <li><strong>Group Policy objects:</strong> every GPO with status, version, links, how many PCs applied it and conflict warnings. Create, rename, turn the computer or user part on or off, and delete (DMS takes a backup first; type the name to confirm). Default Domain Policy and Default Domain Controllers Policy are read-only.</li>
                     <li><strong>GPO detail, Settings tab:</strong> add, change or remove settings from the ready-made list (for example Disable CMD, Task Manager, Registry Editor, Control Panel, Run; block USB storage and AutoPlay; Windows Update, Defender, telemetry, Remote Desktop, OneDrive) or as an advanced registry entry. If someone changed the GPO elsewhere since you opened it, saving is refused so nothing is overwritten.</li>
-                    <li><strong>Where they apply:</strong> the domain and its OUs with their links. Link a GPO, enforce or disable a link, change link order, block inheritance, create or delete an OU and move computers between OUs. Links on the domain root or the Domain Controllers OU ask for confirmation.</li>
+                    <li><strong>Organisation:</strong> the domain's OU tree with the PCs in each OU and the GPOs that apply to them. See the next section.</li>
                     <li><strong>Settings list:</strong> add, edit and delete your own ready-made settings next to the built-in ones.</li>
                     <li><strong>History:</strong> every change with who, when, before and after, and whether it worked. Passwords never appear.</li>
                     <li><strong>PCs:</strong> on Device Detail and on the GPO's PCs tab. <strong>Refresh Group Policy now</strong> runs <code>gpupdate</code> on the PC and <strong>Collect report</strong> runs <code>gpresult</code>: applied and denied GPOs, with the reason. Needs agent 1.7.9 or later on a domain-joined PC. Reports are refreshed daily by themselves.</li>
                 </ul>
 
+                <h3 id="gpo-organisation">3. Organisation: OUs, PCs and GPOs</h3>
+                <p>Open <strong>Group Policy, Organisation</strong>. On the left is the OU tree: each OU shows how many PCs it holds (with the OUs inside it) and how many GPOs are linked to it. Find an OU by name, and open or close branches; the tree remembers what you closed. Pick an OU to open it on the right.</p>
+                <ul class="dk-list">
+                    <li><strong>Header:</strong> where the OU sits, its counts, and Rename, Move (with everything inside it), Block inheritance, Refresh Group Policy and Collect reports on its PCs, and Delete (only an empty OU).</li>
+                    <li><strong>PCs in this OU:</strong> each PC with whether DMS manages it and if it is online, and a Move to list. <strong>Add PCs to this OU</strong> lists the computers elsewhere in the domain: tick them (up to 25) and add them in one go. A PC appears once it has joined the domain. <strong>Computers in no OU</strong> (under the tree) are the ones that only get the domain's GPOs.</li>
+                    <li><strong>Group Policy:</strong> <em>Linked here</em> lists the OU's own links with order, Enforce, Turn off and Unlink. Link an existing GPO, or type a name and press <strong>Create and link</strong> to make a new GPO for the OU and open it to add settings. <em>That apply to PCs here</em> lists every GPO a PC in the OU gets, in precedence order (1 wins), and where each one comes from.</li>
+                    <li><strong>OUs inside:</strong> create one OU, or press <strong>Create several OUs at once</strong> and write one name per line, indenting an OU to put it inside the one above. OUs that already exist are kept; <strong>Use the university example</strong> fills in a ready structure to adjust.</li>
+                </ul>
+                <p>Example structure for a university:</p>
+                <div class="dk-code"><pre><code>Computer Laboratories
+    Engineering Lab
+    Computer Science Lab
+Staff
+    Academic Staff
+    Administrative Staff
+Students
+    Undergraduate
+    Postgraduate</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Safe by design</strong>The Domain Controllers OU and the OUs DMS uses are never renamed, moved or deleted, domain controllers are never moved, and links on the whole domain or the Domain Controllers OU ask for confirmation. Every change is in History.</div></x-ui.alert>
+
                 <h3 id="gpo-permissions">Permissions</h3>
                 <ul class="dk-list">
-                    <li><code>gpo.view</code>: see GPOs, where they apply, history and reports.</li>
+                    <li><code>gpo.view</code>: see GPOs, the Organisation page, history and reports.</li>
                     <li><code>gpo.manage</code>: every change, the domain connection and PC refresh or report.</li>
                 </ul>
 
@@ -671,7 +691,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <ol class="dk-steps">
                     <li>Create the GPO "Students - restrictions".</li>
                     <li>On its Settings tab add <strong>Prevent access to the command prompt</strong> (a user setting) and press Save settings.</li>
-                    <li>On <strong>Where they apply</strong> link it to the students' OU.</li>
+                    <li>On <strong>Organisation</strong> open the students' OU and link it under <strong>Link a GPO here</strong> (or make the GPO right there with <strong>Create and link</strong>).</li>
                     <li>On the student PC's Device Detail press <strong>Refresh Group Policy now</strong>, then check the report: the GPO is listed as applied. A student who signs in can no longer open cmd.</li>
                 </ol>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">DMS policies and GPOs</strong>If a DMS policy and a GPO set the same registry value they overwrite each other. Both pages show a conflict warning; keep each setting in one place. On a frozen PC a refresh lasts only until the next restart unless it runs in a maintenance window.</div></x-ui.alert>

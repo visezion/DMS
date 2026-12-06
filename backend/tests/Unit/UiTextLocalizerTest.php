@@ -35,6 +35,14 @@ class UiTextLocalizerTest extends TestCase
         return app(UiTextLocalizer::class)->translateHtml($html, 'tr');
     }
 
+    public function test_names_marked_translate_no_are_never_translated_or_reported(): void
+    {
+        // An OU called "Devices" stays "Devices"; the label next to it is translated.
+        $html = '<p><span>Devices</span> <span class="ou-name" translate="no">Devices</span> <option value="x" translate=\'no\'>Admin</option></p>';
+        $this->assertSame('<p><span>Cihazlar</span> <span class="ou-name" translate="no">Devices</span> <option value="x" translate=\'no\'>Admin</option></p>', $this->tr($html));
+        $this->assertSame([], app(UiTextLocalizer::class)->untranslated('<p translate="no">Students lockdown</p>', 'tr'));
+    }
+
     public function test_whole_phrases_across_line_breaks_and_entities_are_translated(): void
     {
         $this->assertSame("<p>\n    İmaj, bir kez alınıp birçok bilgisayara kurulan bir Windows kurulumudur.\n</p>", $this->tr("<p>\n    An image is a Windows installation captured once\n    and put on many computers.\n</p>"));

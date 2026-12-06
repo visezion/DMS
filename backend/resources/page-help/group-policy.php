@@ -15,7 +15,7 @@ return [
             'Changes run samba-tool on the DMS server, so they need a Linux (Docker) DMS server and a Group Policy admin account in the Samba AD connection. Viewing works everywhere.',
             'Use Group Policy for per-user settings (command prompt, Task Manager, drive mappings) and DMS policies for computer settings. Do not set the same value in both.',
         ],
-        'related' => [['Where GPOs apply', 'admin.gpo.containers'], ['Group Policy history', 'admin.gpo.history'], ['DMS policies', 'admin.policies'], ['Windows sign-in', 'admin.identity.logon.activity']],
+        'related' => [['Organisation (OUs)', 'admin.gpo.containers'], ['Group Policy history', 'admin.gpo.history'], ['DMS policies', 'admin.policies'], ['Windows sign-in', 'admin.identity.logon.activity']],
     ],
 
     'admin.gpo.show' => [
@@ -34,21 +34,28 @@ return [
             'User settings apply at the next sign-in; computer settings at the next refresh (Refresh now on a PC, or within 90 minutes).',
             'Settings outside the Policies registry keys stay on PCs after the GPO is removed.',
         ],
-        'related' => [['All GPOs', 'admin.gpo.index'], ['Where GPOs apply', 'admin.gpo.containers'], ['Group Policy history', 'admin.gpo.history']],
+        'related' => [['All GPOs', 'admin.gpo.index'], ['Organisation (OUs)', 'admin.gpo.containers'], ['Group Policy history', 'admin.gpo.history']],
     ],
 
     'admin.gpo.containers' => [
-        'purpose' => 'The domain and its OUs, with the GPOs linked to each one in order, and the OUs that block inheritance.',
+        'purpose' => 'Your organisation as the domain sees it: the OU tree, the PCs in each OU and the GPOs that apply to them.',
         'actions' => [
-            'Create an OU (for example one per lab), delete an empty one, or move a computer into an OU so it gets that OU\'s GPOs.',
-            'Block or restore inheritance on an OU.',
-            'Ask every enrolled PC in an OU to refresh Group Policy or to send a report.',
-            'Open a GPO from its link to change the link.',
+            'Pick an OU in the tree (or find it by name) to open it on the right.',
+            'Add PCs to the OU: tick them in Add PCs to this OU, or move one PC with Move to.',
+            'Link a GPO to the OU, or make a new GPO that is linked straight away; enforce, turn off, reorder or unlink links.',
+            'Create an OU inside, several at once from an indented list, rename, move or delete an empty OU.',
+            'Block or restore inheritance, and ask the PCs in the OU to refresh Group Policy or send a report.',
         ],
-        'sees' => ['Each container with its links: order, enforced, turned off.'],
+        'sees' => [
+            'Each OU with the number of its PCs and linked GPOs.',
+            'That apply to PCs here: every GPO a PC in the OU gets, in precedence order, and where each comes from.',
+            'Whether each PC is managed by DMS and online.',
+        ],
         'know' => [
             'A PC applies GPOs from the domain down to its own OU; the last one wins, and link order 1 wins within a container.',
             'Enforced links also apply below an OU that blocks inheritance.',
+            'Computers in no OU get only the domain\'s GPOs. A PC appears once it has joined the domain.',
+            'The Domain Controllers OU and the OUs DMS uses are never renamed, moved or deleted.',
         ],
         'related' => [['All GPOs', 'admin.gpo.index'], ['Group Policy history', 'admin.gpo.history']],
     ],

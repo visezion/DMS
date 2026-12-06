@@ -90,6 +90,18 @@ final class SambaToolCommands
         return new SambaToolInvocation('delete', [], [self::dn($dn, $baseDn)], null, null, ['ou']);
     }
 
+    /** Renames an OU in place ("samba-tool ou rename <old DN> <new DN>"): its GPO links, computers and child OUs stay with it. */
+    public static function ouRename(string $dn, string $newDn, string $baseDn): SambaToolInvocation
+    {
+        return new SambaToolInvocation('rename', [], [self::dn($dn, $baseDn), self::dn($newDn, $baseDn)], null, null, ['ou']);
+    }
+
+    /** Moves an OU (with everything in it) under another container ("samba-tool ou move <OU DN> <new parent DN>"). */
+    public static function ouMove(string $dn, string $newParentDn, string $baseDn): SambaToolInvocation
+    {
+        return new SambaToolInvocation('move', [], [self::dn($dn, $baseDn), self::dn($newParentDn, $baseDn)], null, null, ['ou']);
+    }
+
     /** Moves a computer account into a container. */
     public static function computerMove(string $computer, string $targetDn, string $baseDn): SambaToolInvocation
     {

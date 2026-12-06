@@ -201,10 +201,7 @@ class GpoService
     {
         $this->requireManagement();
         $parent = $this->reader->container($parentDn, true) ?? throw new RuntimeException('That parent container was not found in the directory.');
-        $name = SambaToolCommands::name($name);
-        if (preg_match('/[,+"\\\\<>;=#]/', $name) === 1) {
-            throw new RuntimeException('OU names cannot contain , + " \\ < > ; = #');
-        }
+        $name = self::ouName($name);
         $dn = 'OU='.$name.','.$parent->dn;
         if ($this->reader->container($dn, true) !== null) {
             throw new RuntimeException('That OU already exists.');
@@ -246,6 +243,79 @@ class GpoService
         });
     }
 
+    /** Renames an OU. Its GPO links, computers and child OUs stay with it. The OUs the domain or DMS needs are never renamed. */
+    public function renameOu(string $dn, string $newName, ?int $actor): GpoChange
+    {
+        $container = $this->changeableOu($dn, 'renamed');
+        $newName = self::ouName($newName);
+        $newDn = 'OU='.$newName.','.OuTree::parentDn($container->dn);
+        if (strcmp(GpoRules::squash($newDn), GpoRules::squash($container->dn)) === 0) {
+            throw new RuntimeException('That is already its name.');
+        }
+        if (strcasecmp(GpoRules::squash($newDn), GpoRules::squash($container->dn)) !== 0 && $this->reader->container($newDn, true) !== null) {
+            throw new RuntimeException('An OU with that name already exists there.');
+        }
+
+        return $this->record('ou_rename', 'container', null, $newDn, $newName, $actor, fn () => ['dn' => $container->dn, 'name' => $container->name], function (GpoChange $change) use ($container, $newDn) {
+            $this->runner->run($this->availability->target(), $command = SambaToolCommands::ouRename($container->dn, $newDn, $this->availability->baseDn()));
+            $change->command = $command->summary();
+
+            return ['dn' => $this->reader->container($newDn, true)?->dn];
+        });
+    }
+
+    /** Moves an OU with everything in it under another container (the domain or another OU, never into itself). */
+    public function moveOu(string $dn, string $newParentDn, ?int $actor): GpoChange
+    {
+        $container = $this->changeableOu($dn, 'moved');
+        $base = $this->availability->baseDn();
+        $parent = $this->reader->container($newParentDn, true) ?? throw new RuntimeException('That target was not found in the directory.');
+        $self = strtolower(GpoRules::squash($container->dn));
+        $target = strtolower(GpoRules::squash($parent->dn));
+        if ($target === $self || str_ends_with($target, ','.$self)) {
+            throw new RuntimeException('An OU cannot be moved into itself or into one of its own OUs.');
+        }
+        if (GpoRules::isDomainControllersOu($parent->dn, $base)) {
+            throw new RuntimeException('Nothing is moved into the Domain Controllers OU.');
+        }
+        if (strcasecmp(OuTree::parentDn($container->dn), GpoRules::squash($parent->dn)) === 0) {
+            throw new RuntimeException('"'.$container->name.'" is already there.');
+        }
+        $newDn = 'OU='.$container->name.','.$parent->dn;
+        if ($this->reader->container($newDn, true) !== null) {
+            throw new RuntimeException('There is already an OU with this name there: "'.$container->name.'".');
+        }
+
+        return $this->record('ou_move', 'container', null, $newDn, $container->name, $actor, fn () => ['dn' => $container->dn], function (GpoChange $change) use ($container, $parent, $newDn, $base) {
+            $this->runner->run($this->availability->target(), $command = SambaToolCommands::ouMove($container->dn, $parent->dn, $base));
+            $change->command = $command->summary();
+
+            return ['dn' => $this->reader->container($newDn, true)?->dn];
+        });
+    }
+
+    /** An OU DMS may rename or move: it exists, and neither the domain nor DMS depends on its place. */
+    private function changeableOu(string $dn, string $verb): GpoContainer
+    {
+        $this->requireManagement();
+        $container = $this->reader->container($dn, true) ?? throw new RuntimeException('That OU was not found in the directory.');
+        if ($container->type !== 'ou' || in_array(strtolower(GpoRules::squash($container->dn)), $this->protectedOus(), true)) {
+            throw new RuntimeException('"'.$container->name.'" is needed by the domain or by DMS and is not '.$verb.' from DMS.');
+        }
+
+        return $container;
+    }
+
+    private static function ouName(string $name): string
+    {
+        $name = SambaToolCommands::name($name);
+        if (preg_match('/[,+"\\\\<>;=#]/', $name) === 1) {
+            throw new RuntimeException('OU names cannot contain , + " \\ < > ; = #');
+        }
+
+        return $name;
+    }
+
     /** Moves a computer account to an OU (or back to the default Computers container). Domain controllers are never moved. */
     public function moveComputer(string $computer, string $targetDn, ?int $actor): GpoChange
     {
@@ -273,8 +343,8 @@ class GpoService
         });
     }
 
-    /** @return list<string> lower-case squashed DNs of OUs that are never deleted */
-    private function protectedOus(): array
+    /** @return list<string> lower-case squashed DNs of OUs that are never deleted, renamed or moved */
+    public function protectedOus(): array
     {
         $base = $this->availability->baseDn();
         $managed = trim((string) $this->availability->context()?->config('managed_ou'));

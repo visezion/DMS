@@ -811,7 +811,7 @@ return [
     'Remove mode: command' => 'Kaldırma modu: komut',
     'Remove mode: json' => 'Kaldırma modu: JSON',
     'Remove policy:' => 'İlkeyi kaldır:',
-    'Rename' => 'Yeniden Adlandir',
+    'Rename' => 'Yeniden adlandır',
     'Rename category' => 'Kategoriyi yeniden adlandir',
     'Repeat new password' => 'Yeni şifreyi tekrarlayın',
     'Repeat password' => 'Şifreyi tekrarlayın',
