@@ -219,9 +219,20 @@ public sealed class LogonConfig
     [JsonPropertyName("bridge_timeout_ms")]
     public int BridgeTimeoutMs { get; set; } = DefaultTimeoutMs;
 
-    /// <summary><c>native</c> (aligned users still sign in) or <c>deny</c>.</summary>
+    /// <summary>
+    /// Legacy key, kept for logon services that predate <see cref="SignInAvailability"/>: <c>native</c> or <c>deny</c>. For <c>offline_grace</c> it holds <c>deny</c>,
+    /// so an OLD service (which maps every value but "deny" to native) stays strict.
+    /// </summary>
     [JsonPropertyName("on_bridge_unavailable")]
-    public string OnBridgeUnavailable { get; set; } = "native";
+    public string OnBridgeUnavailable { get; set; } = "deny";
+
+    /// <summary>What happens when DMS cannot be reached: <c>deny</c> (default, strict online), <c>offline_grace</c> or <c>native</c> (legacy, insecure). Read by logon services 0.3 and later.</summary>
+    [JsonPropertyName("sign_in_availability")]
+    public string SignInAvailability { get; set; } = "deny";
+
+    /// <summary>Length of the offline grace window in hours (1 to 720).</summary>
+    [JsonPropertyName("offline_grace_hours")]
+    public int OfflineGraceHours { get; set; } = 24;
 
     [JsonPropertyName("tile_label")]
     public string TileLabel { get; set; } = string.Empty;
@@ -316,13 +327,28 @@ public sealed class LogonConfig
 
         config.BridgeTimeoutMs = timeout;
 
-        string mode = (payload.GetString("on_bridge_unavailable") ?? "native").Trim().ToLowerInvariant();
-        if (mode is not ("native" or "deny"))
+        // "sign_in_availability" is the current key; a payload from an older backend only has "on_bridge_unavailable". A missing value means deny.
+        string legacy = (payload.GetString("on_bridge_unavailable") ?? "deny").Trim().ToLowerInvariant();
+        if (legacy is not ("native" or "deny"))
         {
             throw new LogonStepException("E_PAYLOAD", "'on_bridge_unavailable' must be 'native' or 'deny'.");
         }
 
-        config.OnBridgeUnavailable = mode;
+        string mode = (payload.GetString("sign_in_availability") ?? legacy).Trim().ToLowerInvariant();
+        if (mode is not ("deny" or "offline_grace" or "native"))
+        {
+            throw new LogonStepException("E_PAYLOAD", "'sign_in_availability' must be 'deny', 'offline_grace' or 'native'.");
+        }
+
+        int graceHours = payload.GetInt("offline_grace_hours") ?? 24;
+        if (graceHours is < 1 or > 720)
+        {
+            throw new LogonStepException("E_PAYLOAD", "'offline_grace_hours' must be between 1 and 720.");
+        }
+
+        config.SignInAvailability = mode;
+        config.OfflineGraceHours = graceHours;
+        config.OnBridgeUnavailable = mode == "offline_grace" ? "deny" : mode;
         config.TileLabel = Bounded(payload.GetString("tile_label"), "tile_label", 64);
         config.TileHelp = Bounded(payload.GetString("tile_help"), "tile_help", 256);
 

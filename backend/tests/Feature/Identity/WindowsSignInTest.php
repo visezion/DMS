@@ -94,7 +94,7 @@ class WindowsSignInTest extends TestCase
     {
         return $over + [
             'username_attribute' => 'uid', 'attribute_map' => "sAMAccountName=uid\nmail=mail", 'auto_provisioning' => '1',
-            'rate_limit_user_per_min' => 5, 'rate_limit_device_per_min' => 30, 'on_bridge_unavailable' => 'native', 'bridge_timeout_ms' => 4000,
+            'rate_limit_user_per_min' => 5, 'rate_limit_device_per_min' => 30, 'on_bridge_unavailable' => 'deny', 'bridge_timeout_ms' => 4000,
             'service_port' => 8443, 'tile_label' => 'Sign in with your school account', 'tile_help' => 'Use your school user name.', 'event_retention_days' => 90,
         ];
     }
@@ -288,6 +288,100 @@ class WindowsSignInTest extends TestCase
 
         $this->getJson('/api/v1/identity/service/config', $this->auth($token))->assertOk()
             ->assertJsonPath('openldap.encryption', 'ldaps')->assertJsonPath('samba.encryption', 'ldaps')->assertJsonPath('samba.port', 636);
+    }
+
+    // ---- sign-in availability (deny / offline_grace / native) -----------------------------------------------
+
+    public function test_the_default_sign_in_availability_is_deny_with_24_hours_of_grace(): void
+    {
+        $this->assertSame('deny', LogonSettings::DEFAULTS['on_bridge_unavailable']);
+        $this->assertSame('deny', app(LogonSettings::class)->availabilityMode());
+        $this->assertSame(24, app(LogonSettings::class)->offlineGraceHours());
+    }
+
+    public function test_native_fallback_needs_an_explicit_confirmation_and_the_confirmation_is_not_stored(): void
+    {
+        $this->actingAs($this->makeUser(['identity.logon.view', 'identity.logon.manage']));
+
+        $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['on_bridge_unavailable' => 'native']))->assertSessionHasErrors('confirm_insecure_native');
+        $this->assertSame('deny', app(LogonSettings::class)->availabilityMode());
+
+        $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['on_bridge_unavailable' => 'native', 'confirm_insecure_native' => '1']))->assertSessionHasNoErrors();
+        $this->assertSame('native', app(LogonSettings::class)->availabilityMode());
+        $this->assertArrayNotHasKey('confirm_insecure_native', app(LogonSettings::class)->all());
+
+        // the page labels it insecure and warns while it is in force
+        $this->get(route('admin.identity.logon.settings'))->assertOk()->assertSee('Native sign-in (insecure, legacy)')->assertSee('currently uses the insecure native fallback');
+
+        // moving away from it needs no confirmation
+        $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['on_bridge_unavailable' => 'offline_grace', 'offline_grace_hours' => 48]))->assertSessionHasNoErrors();
+        $this->assertSame('offline_grace', app(LogonSettings::class)->availabilityMode());
+        $this->assertSame(48, app(LogonSettings::class)->offlineGraceHours());
+    }
+
+    public function test_offline_grace_hours_are_bounded_between_1_and_720(): void
+    {
+        $this->actingAs($this->makeUser(['identity.logon.view', 'identity.logon.manage']));
+        $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['on_bridge_unavailable' => 'offline_grace', 'offline_grace_hours' => 0]))->assertSessionHasErrors('offline_grace_hours');
+        $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['on_bridge_unavailable' => 'offline_grace', 'offline_grace_hours' => 721]))->assertSessionHasErrors('offline_grace_hours');
+        $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['on_bridge_unavailable' => 'offline_grace', 'offline_grace_hours' => 720]))->assertSessionHasNoErrors();
+        $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['on_bridge_unavailable' => 'offline_grace', 'offline_grace_hours' => 1]))->assertSessionHasNoErrors();
+    }
+
+    public function test_an_unknown_stored_mode_is_treated_as_deny(): void
+    {
+        app(LogonSettings::class)->set(['on_bridge_unavailable' => 'allow_everything']);
+        $this->assertSame('deny', app(LogonSettings::class)->availabilityMode());
+    }
+
+    /** @return array<string,mixed> the configure payload for a given stored mode */
+    private function configurePayloadFor(string $mode, int $hours = 24): array
+    {
+        [$ldap, $samba] = $this->connectors();
+        app(LogonSettings::class)->set(['ldap_connector_id' => $ldap->id, 'samba_connector_id' => $samba->id, 'on_bridge_unavailable' => $mode, 'offline_grace_hours' => $hours]);
+        PkiCertificate::query()->create(['kind' => 'intermediate', 'serial' => 'bb', 'subject' => 'CN=CA', 'fingerprint_sha256' => 'f', 'status' => 'active', 'certificate_pem' => "-----BEGIN CERTIFICATE-----\nCA\n-----END CERTIFICATE-----"]);
+
+        return app(\App\Services\Identity\Logon\LogonJobService::class)->configurePayload('https://dms.school.example');
+    }
+
+    public function test_the_configure_payload_never_puts_offline_grace_into_the_legacy_key_so_old_software_stays_strict(): void
+    {
+        $payload = $this->configurePayloadFor('offline_grace', 72);
+        $this->assertSame('deny', $payload['on_bridge_unavailable']);       // an old agent/service only knows native|deny; unknown would map to native
+        $this->assertSame('offline_grace', $payload['sign_in_availability']);
+        $this->assertSame(72, $payload['offline_grace_hours']);
+    }
+
+    public function test_the_configure_payload_carries_native_and_deny_in_both_keys(): void
+    {
+        $native = $this->configurePayloadFor('native');
+        $this->assertSame(['native', 'native'], [$native['on_bridge_unavailable'], $native['sign_in_availability']]);
+        $deny = $this->configurePayloadFor('deny');
+        $this->assertSame(['deny', 'deny'], [$deny['on_bridge_unavailable'], $deny['sign_in_availability']]);
+    }
+
+    public function test_service_config_carries_the_multi_dc_and_password_policy_group_settings(): void
+    {
+        $group = 'CN=DMS OpenLDAP Password Policy,CN=Users,DC=dmslab,DC=example';
+        [$ldap, $samba] = $this->connectors(['align_dcs' => 'dc2.dmslab.example, dc3.dmslab.example', 'align_other_dcs' => false, 'password_policy_group_dn' => $group]);
+        app(LogonSettings::class)->set(['ldap_connector_id' => $ldap->id, 'samba_connector_id' => $samba->id]);
+
+        $this->getJson('/api/v1/identity/service/config', $this->auth($this->token()))->assertOk()
+            ->assertJsonPath('samba.align_dcs', ['dc2.dmslab.example', 'dc3.dmslab.example'])
+            ->assertJsonPath('samba.align_other_dcs', false)
+            ->assertJsonPath('samba.password_policy_group_dn', $group);
+    }
+
+    public function test_service_config_defaults_align_other_dcs_on_and_clears_the_group(): void
+    {
+        [$ldap, $samba] = $this->connectors();
+        // a connection saved before these settings existed has none of the keys
+        $samba->forceFill(['config' => array_diff_key((array) $samba->config, array_flip(['align_other_dcs', 'align_dcs', 'password_policy_group_dn']))])->save();
+        app(LogonSettings::class)->set(['ldap_connector_id' => $ldap->id, 'samba_connector_id' => $samba->id]);
+
+        $response = $this->getJson('/api/v1/identity/service/config', $this->auth($this->token()))->assertOk();
+        $response->assertJsonPath('samba.align_other_dcs', true)->assertJsonPath('samba.password_policy_group_dn', '');
+        $this->assertArrayNotHasKey('align_dcs', $response->json('samba'));
     }
 
     // ---- events ---------------------------------------------------------------------------------------
@@ -511,7 +605,7 @@ class WindowsSignInTest extends TestCase
         $this->assertSame([
             // the issuing CA and the root together: the logon service trusts only these, and a chain must end at the self-signed root
             'bridges' => ['https://dms.school.example:9443'], 'bridge_ca_pem' => "-----BEGIN CERTIFICATE-----\nCA\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\nROOT\n-----END CERTIFICATE-----\n", 'bridge_timeout_ms' => 2500,
-            'on_bridge_unavailable' => 'deny', 'tile_label' => 'DMS login', 'tile_help' => 'Help me', 'netbios_domain' => 'DMSLAB', 'realm' => 'DMSLAB.EXAMPLE', 'university_only' => false,
+            'on_bridge_unavailable' => 'deny', 'sign_in_availability' => 'deny', 'offline_grace_hours' => 24, 'tile_label' => 'DMS login', 'tile_help' => 'Help me', 'netbios_domain' => 'DMSLAB', 'realm' => 'DMSLAB.EXAMPLE', 'university_only' => false,
         ], $job->payload);
         $this->assertSame('queued', $job->status);
         $this->assertSame(1, JobRun::query()->where('job_id', $job->id)->where('device_id', $device->id)->count());

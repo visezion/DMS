@@ -110,7 +110,12 @@ class LogonJobService
             'bridges' => ['https://'.(str_contains($host, ':') ? '['.$host.']' : $host).':'.(int) $s['service_port']],
             'bridge_ca_pem' => $ca,
             'bridge_timeout_ms' => (int) $s['bridge_timeout_ms'],
-            'on_bridge_unavailable' => (string) $s['on_bridge_unavailable'],
+            // Compatibility: logon services older than this setting only know native|deny and map EVERY other value to native, and old
+            // agents refuse unknown values. So the legacy key never carries offline_grace (it says deny there: strict on old software), and
+            // the real choice travels in sign_in_availability, which new services read first and old software ignores.
+            'on_bridge_unavailable' => $this->settings->availabilityMode() === 'offline_grace' ? 'deny' : $this->settings->availabilityMode(),
+            'sign_in_availability' => $this->settings->availabilityMode(),
+            'offline_grace_hours' => $this->settings->offlineGraceHours(),
             'tile_label' => (string) $s['tile_label'],
             'tile_help' => (string) $s['tile_help'],
             'netbios_domain' => (string) ($samba['netbios_domain'] ?? ''),

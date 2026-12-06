@@ -47,13 +47,23 @@
                     <x-ui.field label="Attempts per user per minute"><input class="ds-input" type="number" name="rate_limit_user_per_min" min="1" max="600" value="{{ old('rate_limit_user_per_min', $s['rate_limit_user_per_min']) }}" @disabled(! $canManage)></x-ui.field>
                     <x-ui.field label="Attempts per computer per minute"><input class="ds-input" type="number" name="rate_limit_device_per_min" min="1" max="6000" value="{{ old('rate_limit_device_per_min', $s['rate_limit_device_per_min']) }}" @disabled(! $canManage)></x-ui.field>
                     <x-ui.field label="Service timeout (ms)"><input class="ds-input" type="number" name="bridge_timeout_ms" min="500" max="30000" value="{{ old('bridge_timeout_ms', $s['bridge_timeout_ms']) }}" @disabled(! $canManage)></x-ui.field>
-                    <x-ui.field label="If the service is unreachable" help="Native: people who are already in sync still sign in. Deny: nobody signs in with this tile.">
-                        <select class="ds-select" name="on_bridge_unavailable" @disabled(! $canManage)>
-                            <option value="native" @selected(old('on_bridge_unavailable', $s['on_bridge_unavailable']) === 'native')>Native sign-in</option>
-                            <option value="deny" @selected(old('on_bridge_unavailable', $s['on_bridge_unavailable']) === 'deny')>Deny</option>
+                    <x-ui.field label="If the service is unreachable" help="Deny (recommended): nobody signs in with this tile and the tile says the service is unavailable. Offline grace: only people DMS verified on this computer recently can still sign in. Native: legacy, insecure.">
+                        <select class="ds-select" name="on_bridge_unavailable" data-availability @disabled(! $canManage)>
+                            <option value="deny" @selected(old('on_bridge_unavailable', $s['on_bridge_unavailable']) === 'deny')>Deny (strict online, recommended)</option>
+                            <option value="offline_grace" @selected(old('on_bridge_unavailable', $s['on_bridge_unavailable']) === 'offline_grace')>Offline grace (controlled offline)</option>
+                            <option value="native" @selected(old('on_bridge_unavailable', $s['on_bridge_unavailable']) === 'native')>Native sign-in (insecure, legacy)</option>
                         </select>
                     </x-ui.field>
                 </div>
+                <div class="grid gap-3 md:grid-cols-2 mt-3">
+                    <x-ui.field label="Offline grace (hours)" help="Only for Offline grace: how long after a successful DMS sign-in on this computer the same person may sign in without DMS. 1 to 720, default 24."><input class="ds-input" type="number" name="offline_grace_hours" min="1" max="720" value="{{ old('offline_grace_hours', $s['offline_grace_hours']) }}" @disabled(! $canManage)></x-ui.field>
+                </div>
+                <label class="flex items-start gap-2 text-sm mt-3"><input type="checkbox" name="confirm_insecure_native" value="1" @checked(old('confirm_insecure_native')) @disabled(! $canManage) class="mt-1"> <span><strong>Insecure: I understand the native fallback.</strong><br><span class="ds-help">Required to choose Native sign-in. When DMS cannot be reached, Windows then signs people in without any OpenLDAP check, using the older password copy in the domain or cached credentials. A person whose OpenLDAP password was changed or who was disabled can still sign in.</span></span></label>
+                @error('confirm_insecure_native')<p class="text-sm text-red-600 mt-1">{{ $message }}</p>@enderror
+                @if (($s['on_bridge_unavailable'] ?? '') === 'native')
+                    <p class="mt-3 text-sm text-amber-700">This installation currently uses the insecure native fallback. Choose Deny or Offline grace and send the settings to the computers again.</p>
+                @endif
+                <p class="ds-help mt-3">Local accounts (.\name or COMPUTERNAME\name, for example the DMS-managed administrator) always sign in through Windows itself, in every mode. Windows can still accept cached domain logons through its own sign-in option unless "University sign-in only" hides it; the "Interactive logon: Number of previous logons to cache" Group Policy (CachedLogonsCount) controls that. Send the settings to the computers (Configure) after changing this.</p>
             </x-ui.card>
 
             <x-ui.card title="Sign-in screen and records">

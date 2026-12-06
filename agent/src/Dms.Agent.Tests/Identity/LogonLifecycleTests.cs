@@ -506,6 +506,58 @@ public sealed class LogonLifecycleTests : IDisposable
         Assert.DoesNotContain("BEGIN CERTIFICATE", JsonSerializer.Serialize(r.Result));
     }
 
+    [Fact]
+    public async Task Configure_offline_grace_writes_the_new_keys_and_keeps_the_legacy_key_strict_for_older_services()
+    {
+        var r = await Job(Runtime(), LogonJobTypes.Configure, ConfigPayload(p =>
+        {
+            p["on_bridge_unavailable"] = "deny";
+            p["sign_in_availability"] = "offline_grace";
+            p["offline_grace_hours"] = 48;
+        }));
+
+        Assert.Equal("success", r.Status);
+        using JsonDocument config = JsonDocument.Parse(File.ReadAllText(_paths.ConfigFile));
+        Assert.Equal("offline_grace", config.RootElement.GetProperty("sign_in_availability").GetString());
+        Assert.Equal(48, config.RootElement.GetProperty("offline_grace_hours").GetInt32());
+        Assert.Equal("deny", config.RootElement.GetProperty("on_bridge_unavailable").GetString());
+    }
+
+    [Fact]
+    public async Task Configure_without_any_availability_key_means_deny()
+    {
+        var r = await Job(Runtime(), LogonJobTypes.Configure, ConfigPayload(p => p.Remove("on_bridge_unavailable")));
+
+        Assert.Equal("success", r.Status);
+        using JsonDocument config = JsonDocument.Parse(File.ReadAllText(_paths.ConfigFile));
+        Assert.Equal("deny", config.RootElement.GetProperty("sign_in_availability").GetString());
+        Assert.Equal("deny", config.RootElement.GetProperty("on_bridge_unavailable").GetString());
+        Assert.Equal(24, config.RootElement.GetProperty("offline_grace_hours").GetInt32());
+    }
+
+    [Fact]
+    public async Task Configure_with_only_the_legacy_native_key_keeps_native_as_the_explicit_old_behaviour()
+    {
+        var r = await Job(Runtime(), LogonJobTypes.Configure, ConfigPayload());
+
+        Assert.Equal("success", r.Status);
+        using JsonDocument config = JsonDocument.Parse(File.ReadAllText(_paths.ConfigFile));
+        Assert.Equal("native", config.RootElement.GetProperty("sign_in_availability").GetString());
+    }
+
+    [Theory]
+    [InlineData("sign_in_availability", "allow_all")]
+    [InlineData("offline_grace_hours", 0)]
+    [InlineData("offline_grace_hours", 721)]
+    public async Task Configure_refuses_unknown_availability_or_out_of_range_grace_hours(string key, object value)
+    {
+        var r = await Job(Runtime(), LogonJobTypes.Configure, ConfigPayload(p => p[key] = value));
+
+        Assert.Equal("failed", r.Status);
+        Assert.Equal("E_PAYLOAD", R(r)["error"]);
+        Assert.False(File.Exists(_paths.ConfigFile));
+    }
+
     [Theory]
     [InlineData(null, false)]
     [InlineData(false, false)]

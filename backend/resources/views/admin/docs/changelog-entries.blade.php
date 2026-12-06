@@ -7,6 +7,10 @@
             <p class="font-medium text-slate-900">Windows sign-in: leavers lose their Windows account (account lifecycle).</p>
             <p>- New Account lifecycle page under Windows sign-in. When a person is disabled, suspended or deleted in OpenLDAP, DMS disables their Samba AD account, so the normal Windows sign-in, Remote Desktop and file shares stop working too; the account is enabled again when the person is active again. It starts as a preview; choose Make the changes to turn it on.</p>
             <p>- Safety: it only acts on a recent, complete OpenLDAP sync, stops when a run would disable too many accounts, never enables an account someone else disabled and never deletes files or profiles. Optional: quarantine OU, orphan accounts, deletion after a number of days, and signing the person out of the computers they used (agent 1.9.0).</p>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-signin-hardening">
+            <p class="font-medium text-slate-900">Windows sign-in: strict by default, several domain controllers, no more half-made accounts.</p>
+            <p>- When DMS cannot be reached, the default is now Deny: the tile says the sign-in service is unavailable. New choice Offline grace lets only people DMS verified on that PC in the last 1 to 720 hours (default 24) sign in; the PC keeps a keyed hash and a time, never a password. Native is kept but marked insecure and needs a confirmation. Local accounts always work. Unknown values mean Deny on old software.</p>
+            <p>- After a password is set, DMS also sets it on the other reachable domain controllers (best effort, counted in the sign-in record). A new account whose first password failed is finished at the next sign-in instead of staying disabled; accounts disabled on purpose stay refused. Optional password policy group in the Samba AD connection.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-gpo-organisation">
             <p class="font-medium text-slate-900">Group Policy: the Organisation page.</p>

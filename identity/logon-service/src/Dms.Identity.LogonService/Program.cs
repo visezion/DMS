@@ -1,6 +1,7 @@
 using Dms.Identity.LogonService;
 using Dms.Identity.LogonService.Bridge;
 using Dms.Identity.LogonService.Config;
+using Dms.Identity.LogonService.Grace;
 using Dms.Identity.LogonService.Host;
 using Dms.Identity.LogonService.Pipe;
 using Microsoft.Extensions.DependencyInjection;
@@ -30,6 +31,8 @@ builder.Services.AddSingleton<IDeviceIdentityProvider, MachineStoreDeviceIdentit
 builder.Services.AddSingleton<IBridgeClient>(sp =>
     new HttpBridgeClient(sp.GetRequiredService<ILogonConfigProvider>(), sp.GetRequiredService<IDeviceIdentityProvider>()));
 builder.Services.AddSingleton<IStatusSink>(_ => new FileStatusSink(FileStatusSink.DefaultPath));
+builder.Services.AddSingleton<IOfflineGraceStore>(sp => new FileOfflineGraceStore(
+    FileOfflineGraceStore.DefaultPath, new DpapiGraceProtector(), sp.GetRequiredService<ILogger<FileOfflineGraceStore>>()));
 builder.Services.AddSingleton<LogonCoordinator>();
 builder.Services.AddSingleton(sp => new LogonPipeServer(
     PipeSecurityFactory.PipeName,

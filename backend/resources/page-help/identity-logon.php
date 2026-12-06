@@ -50,7 +50,7 @@ return [
             'Turn the Windows sign-in service on or off.',
             'Choose the OpenLDAP connection and the Samba AD connection. Create or edit them in Integrations.',
             'Set the user name attribute, the attribute map and whether new accounts are created automatically.',
-            'Set the attempt limits, the service timeout and the fallback when the service cannot be reached.',
+            'Set the attempt limits, the service timeout and what happens when the service cannot be reached: Deny, Offline grace (with its hours) or the insecure Native fallback, which needs a tick to confirm.',
             'Set the tile label, an optional help line, and how long sign-in records are kept. Press Save settings.',
         ],
         'sees' => [
@@ -59,7 +59,9 @@ return [
         ],
         'know' => [
             'Every change is recorded in the audit log, without any secret.',
-            'Native fallback lets people who are already in sync sign in even if the service is down; Deny blocks the tile until it is back.',
+            'Deny is the default: when the service is down the tile says it is unavailable. Offline grace lets only people DMS verified on that computer within the chosen hours sign in; Native is legacy and insecure.',
+            'Local accounts (.\name) always sign in through Windows. Cached domain logons of the standard Windows tile are separate: hide that tile with University sign-in only and lower the Group Policy CachedLogonsCount if needed.',
+            'Send the settings to the computers again (Configure) after changing this.',
             'The Samba AD connection holds the managed unit (OU), the domain controller to write to and the marker attribute.',
         ],
         'related' => [['Authentication activity', 'admin.identity.logon.activity'], ['Windows sign-in service', 'admin.identity.logon.service'], ['Integrations', 'admin.integrations.index']],

@@ -322,6 +322,8 @@ public sealed partial class LogonLifecycle
                 ["bridges"] = config.Bridges.Count,
                 ["bridge_timeout_ms"] = config.BridgeTimeoutMs,
                 ["on_bridge_unavailable"] = config.OnBridgeUnavailable,
+                ["sign_in_availability"] = config.SignInAvailability,
+                ["offline_grace_hours"] = config.OfflineGraceHours,
                 ["university_only"] = config.UniversityOnly,
             });
         }

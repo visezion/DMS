@@ -40,6 +40,8 @@ Filter rules (`src/FilterRules.cpp`, unit-tested):
 - Config missing, unreadable or without `university_only: true`: nothing is filtered. If the DMS provider is not in the list Windows passes in, nothing is filtered either (the screen is never left empty). The file is read on every filter call.
 - `UpdateRemoteCredential` returns `E_NOTIMPL`.
 
+Sign-in availability and local accounts: the local-account check runs before the pipe call and before any policy, so break-glass and DMS-managed LAPS administrator sign-in works in every sign-in availability mode (`deny`, `offline_grace`, `native`); the logon service repeats the same rule. In `deny` mode the tile shows the service message ("The DMS sign-in service is unavailable ..."). The tile itself never decides a fallback; Windows cached logons through the standard Windows tile are separate (see `logon-service/README.md`, CachedLogonsCount). No C++ change was needed for the availability policy.
+
 Break-glass local account: a user name of the form `.\name` or `<this computer's NetBIOS name>\name` (case-insensitive) is NOT sent to the DMS service. For sign-in and unlock the tile packs `KERB_INTERACTIVE_UNLOCK_LOGON` with domain = the computer name and the typed user and password, so Windows authenticates the local account itself. For change password the tile says "Local accounts: change the password in Windows settings." Domain-qualified names (`DMSLAB\x`, `x@realm`) still go to the service; there is no domain bypass. With `university_only` on, this tile is the only way to reach a local account, so the local administrator must be typed as `.\name`.
 
 Ways out of a lock-out: set `university_only` to `false`, start Safe Mode, or run the unregister script / `unregister.reg` (they remove provider and filter).

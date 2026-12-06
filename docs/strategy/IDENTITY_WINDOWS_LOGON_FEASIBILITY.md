@@ -83,7 +83,7 @@ Authentication-related time for steps 2 to 9: typical 0.3 to 0.8 s, worst case a
 
 Two policy modes, selectable by the admin:
 
-- **Strict (recommended default).** Same as 3.1 but step 6 is skipped. The bridge verifies against OpenLDAP (catches disabled/locked/expired accounts and the "old password still in AD" case) and confirms the marker matches OpenLDAP `pwdChangedTime`. Overhead on top of native: about 20 to 200 ms. If the bridge is unreachable, the policy decides: fail open to native (default, so logons keep working) or fail closed.
+- **Strict (recommended default).** Same as 3.1 but step 6 is skipped. The bridge verifies against OpenLDAP (catches disabled/locked/expired accounts and the "old password still in AD" case) and confirms the marker matches OpenLDAP `pwdChangedTime`. Overhead on top of native: about 20 to 200 ms. If the bridge is unreachable, the policy decides (update: the default is now deny; offline grace for users verified on this PC within N hours is available; fail open to native remains as an insecure legacy option) or fail closed.
 - **Relaxed.** The service skips the bridge entirely and just serialises to Windows. Overhead is a pipe call (a few ms). If Samba rejects the password (AS-REQ pre-auth failure, which also covers a changed OpenLDAP password), only then does the service call the bridge to verify and align. The weakness: an old password that is still in AD remains valid until the sync detects the OpenLDAP change (section 4.2, "scramble on change").
 
 Unlock (CPUS_UNLOCK_WORKSTATION): same flow; in relaxed mode just serialisation. Target < 2 s is realistic.

@@ -153,6 +153,24 @@ public sealed class SambaOptions
     public string MarkerAttribute { get; set; } = "adminDescription";
     public bool AutoProvision { get; set; } = true;
 
+    /// <summary>
+    /// After the password is written on <see cref="WriteDc"/>, also write it (and the marker) to the other writable DCs, best effort, so Kerberos does not
+    /// hit a DC where the new password has not replicated yet. Default on; it does nothing when there is only one DC.
+    /// </summary>
+    public bool AlignOtherDcs { get; set; } = true;
+
+    /// <summary>The DCs to align besides <see cref="WriteDc"/>. Empty means every entry of <see cref="Hosts"/> except the write DC.</summary>
+    public List<string> AlignDcs { get; set; } = new();
+
+    /// <summary>Per-DC budget (connect, bind and write together) for the best-effort alignment. All DCs run in parallel, so this is also the added latency at most.</summary>
+    public int AlignDcTimeoutMs { get; set; } = 1500;
+
+    /// <summary>
+    /// Optional DN of the global security group that the Samba fine-grained password policy (PSO) applies to. A newly created (or completed) user is added to it
+    /// before the first password is set, so that password is already checked against the PSO. Empty means no group handling.
+    /// </summary>
+    public string PasswordPolicyGroupDn { get; set; } = "";
+
     /// <summary>Delegated account (Reset password + marker write + create users on the managed OU). SECRET: delivered by the backend over loopback, memory only.</summary>
     public string ResetDn { get; set; } = "";
     public string ResetPassword { get; set; } = "";

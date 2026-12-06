@@ -30,6 +30,10 @@ Staff and students should sign in on the normal Windows sign-in screen with the 
 - `logon-service/Dms.Identity.LogonService.sln`: `dotnet test` / `dotnet build`.
 - `package.ps1`: builds both and writes `dist\dms-identity-logon-<version>.zip` with `DmsCredentialProvider.dll`, `DmsLogonService.exe` (self-contained single file) and `identity-manifest.json` (version, CLSID, sha256 of every file). It only builds.
 
+## Sign-in availability (when DMS cannot be reached)
+
+Default `deny` (strict online). `offline_grace` allows a native fallback only for a user DMS verified on that PC within the last 1 to 720 hours (default 24), remembered as a keyed hash in a DPAPI-protected, SYSTEM-only file. `native` is the legacy insecure mode and needs an explicit confirmation in the dashboard. Local accounts always sign in through Windows; password changes never fall back; unknown values mean `deny`. Windows cached logons through the standard tile are not controlled by this: use `university_only` and the `CachedLogonsCount` Group Policy. Details: `logon-service/README.md`, `docs/strategy/IDENTITY_LOGON_CONTRACT.md`.
+
 ## Safety summary
 
 - The standard Windows sign-in tile is never filtered or hidden.
