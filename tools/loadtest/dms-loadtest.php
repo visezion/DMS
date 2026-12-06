@@ -103,7 +103,9 @@ while ($active !== []) {
         $s['lat'][] = $ms;
         if ($info['result'] !== CURLE_OK || $code < 200 || $code >= 300) {
             $s['errors'] = ($s['errors'] ?? 0) + 1;
-            $key = $info['result'] !== CURLE_OK ? 'curl '.curl_strerror($info['result']) : 'HTTP '.$code;
+            // The device API answers refusals with a reason code (replay_detected, invalid_signature, ...): count them apart.
+            $reason = json_decode((string) curl_multi_getcontent($ch), true)['reason'] ?? null;
+            $key = $info['result'] !== CURLE_OK ? 'curl '.curl_strerror($info['result']) : 'HTTP '.$code.(is_string($reason) ? ' '.substr($reason, 0, 40) : '');
             $s['codes'][$key] = ($s['codes'][$key] ?? 0) + 1;
         }
         unset($s);

@@ -16,8 +16,8 @@ Only against a staging copy of production (same stack: nginx, php-fpm, PostgreSQ
 4. Remove the test devices: `php artisan dms:loadtest:devices purge`.
 
 The mix per device follows the agent loop: check-in, heartbeat, signed-in users, and every fifth cycle the policy list. The report
-shows requests, errors (with the HTTP codes) and p50/p95/p99/max latency per endpoint, and requests per second. The exit code is 1
-when any request failed.
+shows requests, errors (with the HTTP code and, for refused device requests, the server's reason such as `replay_detected` or
+`invalid_signature`) and p50/p95/p99/max latency per endpoint, and requests per second. The exit code is 1 when any request failed.
 
 ## What a result means
 
@@ -27,7 +27,26 @@ is the bar for a site of that size. The device API is rate-limited to 240 reques
 
 ## Measured so far (2026-12-06)
 
-Only on the developer PC, which cannot run the production stack: Apache 2.4 (XAMPP, 64 threads) and PHP 8.2 on Windows with
-SQLite. At 8 parallel requests about 9% failed with "database is locked": SQLite takes one writer at a time and is not supported
-for production. The PHP built-in server (`php artisan serve`) is single-threaded and not usable for load tests at all. **No
-throughput figure for production exists yet**; it needs the run above on staging with PostgreSQL.
+On the developer PC (Windows 10, 12 logical CPUs, the driver and other programs on the same machine), Apache 2.4 (XAMPP, 64
+threads), PHP 8.2 with opcache, 500 signed test devices:
+
+| Database | Laravel caches | Parallel | Requests/s | Errors | p95 |
+|---|---|---|---|---|---|
+| SQLite | none | 8 | - | about 9% "database is locked" | - |
+| PostgreSQL 16 | none | 8 | 28 | 0 of 1,711 | 0.35 s |
+| PostgreSQL 16 | none | 32 | 32 | 0 of 3,816 | 1.9 s |
+| PostgreSQL 16 | config, route, event | 8 | 38 | 0 of 2,309 | 0.29 s |
+| PostgreSQL 16 | config, route, event | 32 | 40 | 0 of 4,846 | 1.6 s |
+
+All migrations ran on PostgreSQL 16 without changes. About 40 requests per second is roughly 800 PCs at the agent's one-minute
+rhythm on this desktop; the Linux stack (nginx, php-fpm, Redis) is expected to do better but has not been measured. A site of
+2,000 PCs needs the staging run above.
+
+Two things that are not DMS faults but break a test on Windows:
+
+- SQLite takes one writer at a time and is not supported for production. The PHP built-in server (`php artisan serve`) is
+  single-threaded.
+- Apache's threaded PHP module on Windows reads `.env` through process-wide environment variables, which is not thread-safe:
+  without cached configuration some requests saw no `APP_TIMEZONE`, compared the device keys' start time in the wrong time zone
+  and were refused with `missing_signing_identity` (about 2%). Cache the configuration (`php artisan config:cache`, as every
+  production deployment does) or set the values with `SetEnv`. php-fpm (one process per request) is not affected.
