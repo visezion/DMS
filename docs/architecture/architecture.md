@@ -18,6 +18,12 @@
 6. Job housekeeping: `dms:jobs:housekeeping` (every 15 minutes) and the device purge paths close runs that can never finish (device deleted, job expired, no answer within `jobs.stale_running_hours`) and roll the job status up from its runs (`App\Services\Jobs\JobHousekeeping`). Protection commands keep their own expiry.
 7. Group Policy (Samba AD), see below.
 
+## Agent integrity and durable results
+
+- Commands: every dispatched command is one signed envelope (`DeviceCheckinController::checkin`, the only signer call) with `payload_sha256` over the canonical payload. The agent enforces the hash by default (lab opt-out `DMS_ALLOW_UNHASHED_PAYLOADS`) and the Ed25519 signature against the root-signed keyset.
+- Local privileged content: a restore manifest (or remediation rule set) is never trusted as a plain file. The agent stores the signed envelope as it arrived (`dms.signed-state.v1`) and re-verifies signature, payload hash, device and age on every read, then re-derives the manifest from the verified payload.
+- Results: the agent persists each job result in an encrypted, bounded on-disk outbox before sending and replays it in order after an outage. `POST /api/v1/device/job-result` is idempotent per `job_run_id` plus `idempotency_key` and runs under a row lock, so replays and concurrent duplicates change state once.
+
 ## Group Policy (Samba AD)
 Optional module, present only while an enabled `samba_ad` integration exists (`GroupPolicyAvailability`, middleware `module.gpo`).
 

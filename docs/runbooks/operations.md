@@ -217,6 +217,27 @@ Meaning: the device is protected in the current session, and one of the engine's
 - There is no tray application and no status display for standard users. A standalone engine cannot export its recovery secret.
 - Full list: `freeze/docs/KNOWN_LIMITATIONS.md`.
 
+## Agent integrity: payload hash, signed restore manifests, result outbox
+
+What changed (agent 1.8.x with the hardening of 2026-12-13; details in `docs/strategy/AGENT_HARDENING.md`, findings 11 to 13):
+
+- Every command's payload hash is now enforced. `DMS_ALLOW_UNHASHED_PAYLOADS=true` (machine variable) is a lab-only opt-out; the service logs a critical message at every start and the device reports `payload_hash_enforced=false` in its check-in diagnostics. Never set it on a production device.
+- Privileged files on the device are executed only when they are a server-signed container. `Restore\persistent-restore.json` and `pending-restore.json` are written by the `reboot_restore_mode` policy rule and re-verified (signature, payload hash, device, age) at every start. Plain files are refused.
+- Job results that cannot be delivered wait in `%ProgramData%\DMS\Security\result-outbox` (encrypted for the machine) and are sent in order when the server is reachable again.
+
+### Incident: a restore manifest was refused
+1. The device shows `restore_last_apply_status = refused` (Devices, runtime diagnostics) and the agent event log has "Refused N startup restore manifest(s)". `Restore\last-apply.json` lists the reason per file in `runs[].error_code`: `E_UNSIGNED` (plain file or damaged container), `E_SIG_INVALID` (edited, or no root-signed keyset cached yet), `E_WRONG_DEVICE` (file copied from another PC, or the device id is unreadable), `E_EXPIRED` (older than `DMS_RESTORE_MANIFEST_MAX_AGE_HOURS`, default 720), `E_PAYLOAD_HASH`.
+2. Nothing was executed from the file. Do not recreate it by hand. Apply the policy that contains the `reboot_restore_mode` rule to the device again (Policies, queue now): the agent writes a fresh signed container and the next start applies it.
+3. `E_SIG_INVALID` right after a first install usually means the device has not yet fetched a root-signed keyset; it clears after the first successful check-in.
+
+### Incident: results are missing or late after an outage
+1. On the device, `%ProgramData%\DMS\Security\result-outbox\outbox-state.json` has `DroppedTotal`, `RejectedTotal` and `ReplayedTotal`; the check-in diagnostics carry `result_outbox_pending` and `result_outbox_dropped_total`.
+2. Pending results are retried on every check-in with a backoff of 15 s doubling up to 30 min. Results older than 72 h, or beyond 500 entries or 32 MB, are dropped oldest first (tune with `DMS_OUTBOX_MAX_AGE_HOURS`, `DMS_OUTBOX_MAX_ENTRIES`, `DMS_OUTBOX_MAX_MB`); a dropped result means the server re-queues that command as before.
+3. A repeated result is harmless: the server answers `duplicate: true` and changes nothing (same `idempotency_key`).
+
+### Autonomous remediation (`DMS_AUTONOMOUS_REMEDIATION`)
+Off by default. Even when enabled it only runs rules from a server-signed `autonomous_remediation_rules` command stored in `autonomous-remediation.json`; the server has no issuer for that command yet, so it does nothing today. A plain JSON file is refused (logged as "Autonomous remediation rules refused").
+
 ## Jobs that stay queued or show cancelled/expired
 - `php artisan dms:jobs:housekeeping` runs every 15 minutes (needs the scheduler). Run it by hand to see what it closes.
 - **Cancelled** with `last_error` "cancelled: the device was deleted" or "the job was cancelled": nothing to do; re-run on another device if still needed.

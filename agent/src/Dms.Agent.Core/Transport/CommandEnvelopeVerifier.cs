@@ -15,10 +15,20 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
     private readonly Dictionary<string, byte[]> _publicKeys = new(StringComparer.Ordinal);
     // DMS_SIGNATURE_BYPASS was removed (audit T4): no environment variable, in any build, switches the signature check off.
     private const bool SignatureBypassEnabled = false;
-    private static readonly bool EnforcePayloadHash =
-        string.Equals(Environment.GetEnvironmentVariable("DMS_ENFORCE_PAYLOAD_HASH"), "true", StringComparison.OrdinalIgnoreCase);
     private static readonly int CommandExpiryGraceSeconds = ReadIntEnvironment("DMS_COMMAND_EXPIRY_GRACE_SECONDS", 900, 0, 86400);
     private static readonly int CommandIssuedAtFutureSkewSeconds = ReadIntEnvironment("DMS_COMMAND_ISSUED_AT_FUTURE_SKEW_SECONDS", 300, 0, 3600);
+
+    /// <summary>The lab-only opt-out from payload-hash enforcement (logged at every start and reported in every check-in).</summary>
+    public const string UnhashedPayloadOptOutVariable = "DMS_ALLOW_UNHASHED_PAYLOADS";
+
+    /// <summary>
+    /// Payload-hash enforcement is the default. The only way to switch it off is the explicit lab opt-out
+    /// <c>DMS_ALLOW_UNHASHED_PAYLOADS=true</c> (read on every call, never cached). The old opt-in <c>DMS_ENFORCE_PAYLOAD_HASH</c> is still
+    /// understood: when it is <c>true</c> it wins over the opt-out, so it can only tighten the check.
+    /// </summary>
+    public static bool PayloadHashEnforced =>
+        !ReadFlag(Environment.GetEnvironmentVariable(UnhashedPayloadOptOutVariable))
+        || ReadFlag(Environment.GetEnvironmentVariable("DMS_ENFORCE_PAYLOAD_HASH"));
 
     public void UpdateKeys(IEnumerable<KeysetKeyDto> keys)
     {
@@ -68,7 +78,7 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
 
         string payloadJson = JsonSerializer.Serialize(command.Envelope.Payload);
         var payloadHashCandidates = BuildPayloadHashCandidates(command.Envelope.Payload, payloadJson);
-        if (!payloadHashCandidates.Contains(command.Envelope.PayloadSha256, StringComparer.OrdinalIgnoreCase) && EnforcePayloadHash)
+        if (!payloadHashCandidates.Contains(command.Envelope.PayloadSha256, StringComparer.OrdinalIgnoreCase) && PayloadHashEnforced)
         {
             throw new InvalidOperationException(ErrorCodes.PayloadHash);
         }
@@ -107,6 +117,39 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
         if (!string.Equals(command.Envelope.Schema, "dms.command.v1", StringComparison.Ordinal))
         {
             throw new InvalidOperationException(ErrorCodes.Schema);
+        }
+
+        VerifySignatureCore(command);
+    }
+
+    /// <summary>
+    /// Re-verifies a signed command that was persisted to disk (restore manifests, remediation rules) before anything in it is executed.
+    /// Unlike <see cref="Verify"/> it never honours the unhashed-payload opt-out, does not touch the replay protector (the same bytes are
+    /// legitimately read on every boot) and replaces the short delivery TTL with a stored-content max age counted from issued_at.
+    /// </summary>
+    public void VerifyStored(SignedCommandDto command, string? expectedDeviceId, TimeSpan maxAge, DateTimeOffset? nowUtc = null)
+    {
+        if (!string.Equals(command.Envelope.Schema, "dms.command.v1", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(ErrorCodes.Schema);
+        }
+
+        // Fail closed: a device that does not know its own id cannot show that stored content is meant for it.
+        if (string.IsNullOrWhiteSpace(expectedDeviceId) || !DeviceIdsMatch(command.Envelope.DeviceId, expectedDeviceId))
+        {
+            throw new InvalidOperationException(ErrorCodes.WrongDevice);
+        }
+
+        DateTimeOffset now = nowUtc?.ToUniversalTime() ?? DateTimeOffset.UtcNow;
+        if (command.Envelope.IssuedAt > now.AddSeconds(CommandIssuedAtFutureSkewSeconds) || command.Envelope.IssuedAt.Add(maxAge) < now)
+        {
+            throw new InvalidOperationException(ErrorCodes.Expired);
+        }
+
+        string payloadJson = JsonSerializer.Serialize(command.Envelope.Payload);
+        if (!BuildPayloadHashCandidates(command.Envelope.Payload, payloadJson).Contains(command.Envelope.PayloadSha256, StringComparer.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(ErrorCodes.PayloadHash);
         }
 
         VerifySignatureCore(command);
@@ -416,6 +459,9 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
             // The server's canonical payload hash, byte-exact (E-lab-4).
             HashOf(PhpJson.Encode(payload, unescapedUnicode: false, sortKeys: true)),
             HashOf(PhpJson.Encode(payload, unescapedUnicode: true, sortKeys: true)),
+            // The same with the server's empty-array quirk (an empty array hashes as "{}").
+            HashOf(PhpJson.Encode(payload, unescapedUnicode: false, sortKeys: true, emptyArrayAsObject: true)),
+            HashOf(PhpJson.Encode(payload, unescapedUnicode: true, sortKeys: true, emptyArrayAsObject: true)),
         };
 
         // Legacy server payload hashing may escape "/" as "\/".

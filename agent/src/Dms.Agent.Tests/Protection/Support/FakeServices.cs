@@ -306,6 +306,7 @@ public static class Envelopes
     public static CommandEnvelopeDto Make(string type, object payload, string? commandId = null)
     {
         string json = JsonSerializer.Serialize(payload);
+        var payloadDictionary = JsonSerializer.Deserialize<Dictionary<string, object?>>(json)!;
         return new CommandEnvelopeDto
         {
             Schema = "dms.command.v1",
@@ -316,7 +317,9 @@ public static class Envelopes
             IssuedAt = DateTimeOffset.UtcNow,
             ExpiresAt = DateTimeOffset.UtcNow.AddHours(1),
             Type = type,
-            Payload = JsonSerializer.Deserialize<Dictionary<string, object?>>(json)!,
+            Payload = payloadDictionary,
+            // Payload-hash enforcement is the default, so a test envelope carries a correct hash like the server's.
+            PayloadSha256 = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payloadDictionary)))).ToLowerInvariant(),
         };
     }
 

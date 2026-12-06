@@ -588,6 +588,14 @@ The assistant, the remediation planner and the autonomous response engine can pr
   - Queue `run_command` with `hostname` against one endpoint.
   - Confirm the device ACKs the job and posts the final result.
 
+### 9.8a Command integrity and offline job results
+
+- Purpose: make sure a device only acts on content the server signed, and that a result is not lost when the device is offline.
+- Command payload hash: enforced on the agent by default. `DMS_ALLOW_UNHASHED_PAYLOADS=true` is a lab-only opt-out (reported in the device check-in as `payload_hash_enforced=false`).
+- Restore manifests (`reboot_restore_mode`): stored as a server-signed container and verified again at every start; unsigned, edited, expired or foreign files are refused and shown as `restore_last_apply_status = refused`. Re-apply the policy to the device to write a fresh container.
+- Offline results: queued on the device (encrypted, capped at 500 results, 32 MB or 72 h, oldest dropped first and counted) and sent in order after reconnect. Repeated results are accepted once (`idempotency_key`); the answer to a repeat is `{"ok": true, "duplicate": true}`.
+- Where to look: Devices > runtime diagnostics (`payload_hash_enforced`, `restore_last_apply_status`, `result_outbox_pending`, `result_outbox_dropped_total`); runbook "Agent integrity" in `docs/runbooks/operations.md`.
+
 ### 9.9 Agent Delivery
 - Agent Delivery manages releases, installer generation, and fleet updates.
 - Example:

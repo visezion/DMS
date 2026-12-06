@@ -5,6 +5,8 @@ using System.Threading;
 using System.Threading.Tasks;
 using Dms.Agent.Core.Jobs.Handlers;
 using Dms.Agent.Core.Protocol;
+using Dms.Agent.Core.Runtime;
+using Dms.Agent.Core.Security;
 using Xunit;
 
 namespace Dms.Agent.Tests;
@@ -52,17 +54,33 @@ public class RebootRestoreModePolicyRuleTests
                 },
             };
 
-            var enableResult = await handler.ExecuteAsync(enableEnvelope, CancellationToken.None);
+            // Without a server-signed command in context the persistent manifest is refused, not written.
+            var unsignedResult = await handler.ExecuteAsync(enableEnvelope, CancellationToken.None);
+            string persistentPath = Path.Combine(tempRoot, "DMS", "Restore", "persistent-restore.json");
+            Assert.False(File.Exists(persistentPath), JsonSerializer.Serialize(unsignedResult.Result));
+            Assert.NotEqual("success", unsignedResult.Status);
+
+            SignedCommandContext.Current = new SignedCommandDto { Envelope = enableEnvelope, Signature = new SignatureDto { Kid = "k", Alg = "Ed25519", Sig = "AA==" } };
+            (string Status, int ExitCode, object? Result) enableResult;
+            try
+            {
+                enableResult = await handler.ExecuteAsync(enableEnvelope, CancellationToken.None);
+            }
+            finally
+            {
+                SignedCommandContext.Current = null;
+            }
             Assert.True(string.Equals(enableResult.Status, "success", StringComparison.OrdinalIgnoreCase), JsonSerializer.Serialize(enableResult.Result));
             Assert.Equal(0, enableResult.ExitCode);
 
-            string persistentPath = Path.Combine(tempRoot, "DMS", "Restore", "persistent-restore.json");
             Assert.True(File.Exists(persistentPath));
             using (var persistentDoc = JsonDocument.Parse(await File.ReadAllTextAsync(persistentPath)))
             {
-                Assert.Equal("lab_fast", persistentDoc.RootElement.GetProperty("generated_from_profile").GetString());
-                Assert.True(persistentDoc.RootElement.TryGetProperty("steps", out var steps));
-                Assert.True(steps.ValueKind == JsonValueKind.Array && steps.GetArrayLength() > 0);
+                // The stored file carries the signed command plus the rule config, never a plain executable manifest.
+                Assert.Equal(SignedStateFile.Schema, persistentDoc.RootElement.GetProperty("schema").GetString());
+                Assert.True(persistentDoc.RootElement.TryGetProperty("signed_command", out _));
+                Assert.Equal("lab_fast", persistentDoc.RootElement.GetProperty("rule_config").GetProperty("profile").GetString());
+                Assert.False(persistentDoc.RootElement.TryGetProperty("steps", out _));
             }
 
             var disableEnvelope = new CommandEnvelopeDto

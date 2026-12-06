@@ -1679,6 +1679,7 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             ["collected_at"] = DateTimeOffset.UtcNow.ToString("O"),
             ["signature_bypass_enabled"] = ReadBool("DMS_SIGNATURE_BYPASS"),
             ["signature_debug_enabled"] = ReadBool("DMS_SIGNATURE_DEBUG"),
+            ["payload_hash_enforced"] = CommandEnvelopeVerifier.PayloadHashEnforced,
             ["process_id"] = Environment.ProcessId,
             ["process_path"] = Environment.ProcessPath,
             ["machine_name"] = Environment.MachineName,
@@ -1686,6 +1687,16 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
         foreach (var item in ReadRestoreDiagnostics())
         {
             diagnostics[item.Key] = item.Value;
+        }
+        try
+        {
+            OutboxStats outbox = ResultOutbox.ReadStats(ResultOutbox.DirectoryUnder(AgentSecurityContext.Current.SecurityDirectory));
+            diagnostics["result_outbox_pending"] = outbox.Pending;
+            diagnostics["result_outbox_dropped_total"] = outbox.DroppedTotal;
+        }
+        catch
+        {
+            // Diagnostics only.
         }
         foreach (var item in ReadUwfDiagnostics())
         {

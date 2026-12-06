@@ -14,14 +14,18 @@ internal static class PhpJson
     /// <param name="value">A payload value: a <see cref="JsonElement"/> as delivered, or a plain object (serialised first).</param>
     /// <param name="unescapedUnicode">PHP <c>JSON_UNESCAPED_UNICODE</c>: non-ASCII as raw UTF-8 instead of <c>\uXXXX</c>.</param>
     /// <param name="sortKeys">Object keys in ordinal order (the server's canonical form) instead of delivery order (the wire form).</param>
-    public static string Encode(object? value, bool unescapedUnicode, bool sortKeys)
+    /// <param name="emptyArrayAsObject">
+    /// The server's canonical hash renders an empty array as <c>{}</c> (its list test treats an empty PHP array as associative), although the
+    /// wire form is <c>[]</c>. Hash enforcement is on by default, so the agent must also accept that form.
+    /// </param>
+    public static string Encode(object? value, bool unescapedUnicode, bool sortKeys, bool emptyArrayAsObject = false)
     {
         StringBuilder sb = new();
-        Write(sb, value is JsonElement element ? element : JsonSerializer.SerializeToElement(value), unescapedUnicode, sortKeys);
+        Write(sb, value is JsonElement element ? element : JsonSerializer.SerializeToElement(value), unescapedUnicode, sortKeys, emptyArrayAsObject);
         return sb.ToString();
     }
 
-    private static void Write(StringBuilder sb, JsonElement element, bool unescapedUnicode, bool sortKeys)
+    private static void Write(StringBuilder sb, JsonElement element, bool unescapedUnicode, bool sortKeys, bool emptyArrayAsObject)
     {
         switch (element.ValueKind)
         {
@@ -41,12 +45,18 @@ internal static class PhpJson
                     first = false;
                     WriteString(sb, property.Name, unescapedUnicode);
                     sb.Append(':');
-                    Write(sb, property.Value, unescapedUnicode, sortKeys);
+                    Write(sb, property.Value, unescapedUnicode, sortKeys, emptyArrayAsObject);
                 }
 
                 sb.Append('}');
                 break;
             case JsonValueKind.Array:
+                if (emptyArrayAsObject && element.GetArrayLength() == 0)
+                {
+                    sb.Append("{}");
+                    break;
+                }
+
                 sb.Append('[');
                 int index = 0;
                 foreach (JsonElement item in element.EnumerateArray())
@@ -56,7 +66,7 @@ internal static class PhpJson
                         sb.Append(',');
                     }
 
-                    Write(sb, item, unescapedUnicode, sortKeys);
+                    Write(sb, item, unescapedUnicode, sortKeys, emptyArrayAsObject);
                 }
 
                 sb.Append(']');

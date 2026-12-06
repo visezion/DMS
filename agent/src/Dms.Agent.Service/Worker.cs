@@ -33,6 +33,11 @@ public sealed class Worker(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         Directory.CreateDirectory(DiagnosticsDir);
+        if (!CommandEnvelopeVerifier.PayloadHashEnforced)
+        {
+            logger.LogCritical("{Variable}=true: command payload-hash enforcement is DISABLED. This is a lab-only setting; remove it on production devices.", CommandEnvelopeVerifier.UnhashedPayloadOptOutVariable);
+        }
+
         try
         {
             ReportUnexplainedGap();
@@ -51,6 +56,11 @@ public sealed class Worker(
             else if ((string?) restoreResult.GetValueOrDefault("error") is { Length: > 0 } restoreError)
             {
                 logger.LogWarning("Startup restore manifest apply result: {Error}", restoreError);
+            }
+
+            if (restoreResult.GetValueOrDefault("refused") is int refusedManifests and > 0)
+            {
+                logger.LogError("Refused {Count} startup restore manifest(s): unsigned, tampered, expired or not bound to this device. Nothing was executed.", refusedManifests);
             }
         }
         catch (Exception ex)
@@ -114,6 +124,10 @@ public sealed class Worker(
                     try
                     {
                         var remediation = await remediationLoop.RunOnceAsync(stoppingToken);
+                        if ((string?) remediation.GetValueOrDefault("skipped") == "refused_unsigned_or_invalid")
+                        {
+                            logger.LogError("Autonomous remediation rules refused: {Error}", remediation.GetValueOrDefault("error"));
+                        }
                         if ((bool?) remediation.GetValueOrDefault("enabled") == true && (int?) remediation.GetValueOrDefault("executed") > 0)
                         {
                             logger.LogInformation("Autonomous remediation executed {Count} action(s).", remediation["executed"]);
@@ -124,6 +138,11 @@ public sealed class Worker(
                             ? null
                             : checkin.ServerTime.ToUniversalTime();
                         await jobProcessor.ProcessAsync(checkin.Commands, stoppingToken, verificationNowUtc);
+                        int replayed = await jobProcessor.FlushOutboxAsync(stoppingToken);
+                        if (replayed > 0)
+                        {
+                            logger.LogInformation("Replayed {Count} queued job result(s) from the offline outbox.", replayed);
+                        }
                         if (_seal.PendingExists)
                         {
                             // agent_seal: its result was sent with the identity it removes now.

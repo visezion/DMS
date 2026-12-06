@@ -1,6 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Dms.Agent.Core.Jobs.Handlers;
+using Dms.Agent.Core.Protocol;
+using Dms.Agent.Core.Security;
+using Dms.Agent.Core.Transport;
 
 namespace Dms.Agent.Core.Runtime;
 
@@ -11,13 +14,29 @@ public sealed class StartupRestoreApplier
     private readonly string _persistentManifestPath;
     private readonly string _archiveDir;
     private readonly string _lastApplyPath;
+    private readonly string _programData;
+    private readonly CommandEnvelopeVerifier _verifier;
+    private readonly bool _verifierInjected;
+    private readonly Func<string?> _deviceIdResolver;
+    private readonly bool _hardenAcl;
 
-    public StartupRestoreApplier()
+    /// <summary>
+    /// Manifests are only executed when they are a server-signed container (see <see cref="SignedStateFile"/>).
+    /// The optional parameters let tests inject keys and a device id; the service uses the cached keyset
+    /// and the enrolled device id.
+    /// </summary>
+    public StartupRestoreApplier(CommandEnvelopeVerifier? verifier = null, Func<string?>? deviceIdResolver = null, bool hardenAcl = true)
     {
+        _hardenAcl = hardenAcl;
+        _verifierInjected = verifier is not null;
+        _verifier = verifier ?? new CommandEnvelopeVerifier(new ReplayProtector());
+        _deviceIdResolver = deviceIdResolver ?? SignedStateFile.ResolveEnrolledDeviceId;
+
         string programData = Environment.GetEnvironmentVariable("ProgramData")
             ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)
             ?? @"C:\ProgramData";
 
+        _programData = programData;
         _restoreRoot = Path.Combine(programData, "DMS", "Restore");
         _pendingManifestPath = Path.Combine(_restoreRoot, "pending-restore.json");
         _persistentManifestPath = Path.Combine(_restoreRoot, "persistent-restore.json");
@@ -39,6 +58,11 @@ public sealed class StartupRestoreApplier
         }
 
         Directory.CreateDirectory(_restoreRoot);
+        TryHardenRestoreRoot();
+        if (!_verifierInjected)
+        {
+            _verifier.UpdateKeys(SignedStateFile.TrustedCommandKeys());
+        }
         bool hasPendingManifest = File.Exists(_pendingManifestPath);
         bool hasPersistentManifest = File.Exists(_persistentManifestPath);
         if (!hasPendingManifest && !hasPersistentManifest)
@@ -68,9 +92,14 @@ public sealed class StartupRestoreApplier
             totalFailures += ReadInt(persistentRun.GetValueOrDefault("failure_count"));
         }
 
+        int refusedCount = runs.Count(run => run.GetValueOrDefault("refused") is true);
         bool applied = totalFailures == 0;
-        string status = applied ? "success" : "failed";
-        string? error = applied ? null : $"{totalFailures} restore step(s) failed across startup manifest runs.";
+        string status = applied ? "success" : refusedCount > 0 ? "refused" : "failed";
+        string? error = applied
+            ? null
+            : refusedCount > 0
+                ? $"{refusedCount} restore manifest(s) refused (unsigned, tampered, expired or not bound to this device); nothing was executed from them."
+                : $"{totalFailures} restore step(s) failed across startup manifest runs.";
 
         await WriteLastApplyAsync(status, applied, totalFailures, runs, error, cancellationToken);
 
@@ -80,6 +109,7 @@ public sealed class StartupRestoreApplier
             ["applied"] = applied,
             ["status"] = status,
             ["failures"] = totalFailures,
+            ["refused"] = refusedCount,
             ["runs"] = runs,
             ["error"] = error,
         };
@@ -91,22 +121,22 @@ public sealed class StartupRestoreApplier
         bool archiveOnSuccess,
         CancellationToken cancellationToken)
     {
+        // Privileged content: refuse anything that is not a verifiable server-signed container.
         JsonObject manifest;
-        try
-        {
-            string raw = await File.ReadAllTextAsync(manifestPath, cancellationToken);
-            manifest = JsonNode.Parse(raw)?.AsObject() ?? new JsonObject();
-        }
-        catch (Exception ex)
+        string? refusal;
+        (manifest, refusal, string? refusalCode) = ReadVerifiedManifest(manifestPath);
+        if (refusal is not null)
         {
             return new Dictionary<string, object?>
             {
                 ["source"] = source,
-                ["status"] = "failed",
+                ["status"] = "refused",
                 ["applied"] = false,
+                ["refused"] = true,
                 ["failure_count"] = 1,
                 ["manifest_path"] = manifestPath,
-                ["error"] = $"invalid manifest json: {ex.Message}",
+                ["error_code"] = refusalCode,
+                ["error"] = $"restore manifest refused, not executed: {refusal}",
                 ["steps"] = Array.Empty<object>(),
             };
         }
@@ -174,6 +204,77 @@ public sealed class StartupRestoreApplier
             ["error"] = error,
             ["steps"] = stepResults,
         };
+    }
+
+    private void TryHardenRestoreRoot()
+    {
+        if (!_hardenAcl)
+        {
+            return;
+        }
+
+        try
+        {
+            Dms.Agent.Core.Protection.DirectoryAcl.RestrictToSystemAndAdministrators(_restoreRoot);
+        }
+        catch
+        {
+            // Not elevated: the content is verified on every read anyway, the ACL only keeps users from deleting it.
+        }
+    }
+
+    private (JsonObject Manifest, string? Refusal, string? Code) ReadVerifiedManifest(string manifestPath)
+    {
+        string deviceId = _deviceIdResolver() ?? string.Empty;
+        TimeSpan maxAge = TimeSpan.FromHours(ReadMaxAgeHours());
+        SignedStateReadResult read = SignedStateFile.Read(manifestPath, _verifier, deviceId, maxAge);
+        if (!read.Ok || read.Command is null)
+        {
+            return (new JsonObject(), read.Error ?? "verification failed", read.ErrorCode);
+        }
+
+        if (!string.Equals(read.Command.Envelope.Type, "apply_policy", StringComparison.Ordinal) || read.RuleConfig is not { } storedConfig)
+        {
+            return (new JsonObject(), "signed command is not an apply_policy reboot_restore_mode rule", ErrorCodes.Schema);
+        }
+
+        // The rule config must be a node of the signed payload; the manifest is re-derived from it, never read from disk.
+        if (read.Command.Envelope.Payload.GetValueOrDefault("rules") is not { } rulesObject)
+        {
+            return (new JsonObject(), "signed payload has no rules", ErrorCodes.Schema);
+        }
+
+        JsonElement rules = rulesObject is JsonElement element ? element : JsonSerializer.SerializeToElement(rulesObject);
+        if (rules.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement rule in rules.EnumerateArray())
+            {
+                if (rule.ValueKind == JsonValueKind.Object
+                    && rule.TryGetProperty("type", out JsonElement type) && type.ValueKind == JsonValueKind.String
+                    && string.Equals(type.GetString(), "reboot_restore_mode", StringComparison.OrdinalIgnoreCase)
+                    && rule.TryGetProperty("config", out JsonElement signedConfig)
+                    && SignedStateFile.JsonEquals(signedConfig, storedConfig))
+                {
+                    JsonObject manifest = PolicyApplyHandler.BuildRestoreManifest(signedConfig, _programData);
+                    return PolicyApplyHandler.HasActionableRestoreEntries(manifest)
+                        ? (manifest, null, null)
+                        : (new JsonObject(), "signed rule has no actionable restore entries", ErrorCodes.Schema);
+                }
+            }
+        }
+
+        return (new JsonObject(), "stored rule config does not match the signed payload (tampered)", ErrorCodes.SigInvalid);
+    }
+
+    private static double ReadMaxAgeHours()
+    {
+        // The 15 minute command TTL covers delivery only; a stored manifest stays valid this long after issue.
+        if (double.TryParse(Environment.GetEnvironmentVariable("DMS_RESTORE_MANIFEST_MAX_AGE_HOURS"), out double parsed) && parsed >= 1)
+        {
+            return Math.Min(parsed, 24 * 365);
+        }
+
+        return 24 * 30;
     }
 
     private async Task<Dictionary<string, object?>> ExecuteStepAsync(JsonObject step, CancellationToken cancellationToken)
@@ -373,6 +474,7 @@ public sealed class StartupRestoreApplier
             ["status"] = status,
             ["applied"] = applied,
             ["failure_count"] = failureCount,
+            ["refused_count"] = stepResults.Count(run => run.GetValueOrDefault("refused") is true),
             ["error"] = error,
             ["updated_at"] = DateTimeOffset.UtcNow.ToString("O"),
             ["manifest_path"] = _pendingManifestPath,

@@ -208,6 +208,12 @@ public sealed class AgentSecurityContext
             events.Record("transport_refused", transport.Reason);
         }
 
+        if (!CommandEnvelopeVerifier.PayloadHashEnforced)
+        {
+            events.Record("unhashed_payload_override",
+                $"LAB OVERRIDE: {CommandEnvelopeVerifier.UnhashedPayloadOptOutVariable}=true, so a command whose payload hash does not match is still accepted (the signature is still checked). Do not use in production.");
+        }
+
         return new AgentSecurityContext
         {
             Bootstrap = bootstrap,

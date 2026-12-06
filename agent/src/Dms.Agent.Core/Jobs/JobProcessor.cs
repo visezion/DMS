@@ -81,6 +81,9 @@ internal sealed class JobProcessorOptions
     /// <summary>The time limit of a job by its type (default: <see cref="JobProcessor.DefaultJobTimeout"/>). Tests shorten it.</summary>
     public Func<string, TimeSpan>? JobTimeout { get; init; }
 
+    /// <summary>The durable outbox for job results that could not be delivered (<c>null</c>: a result is posted directly, as in tests).</summary>
+    public ResultOutbox? Outbox { get; init; }
+
     /// <summary>How old the protection state used for <c>protection_notice</c> may be before it is refreshed.</summary>
     public TimeSpan NoticeMaxAge { get; init; } = TimeSpan.FromSeconds(30);
 }
@@ -107,6 +110,7 @@ public sealed class JobProcessor
     private readonly Func<bool> _signatureBypassActive;
     private readonly TimeSpan _noticeMaxAge;
     private readonly Func<string, TimeSpan> _jobTimeout;
+    private readonly ResultOutbox? _outbox;
     private static readonly bool SignatureDebugEnabled =
         string.Equals(Environment.GetEnvironmentVariable("DMS_SIGNATURE_DEBUG"), "true", StringComparison.OrdinalIgnoreCase);
 
@@ -122,6 +126,7 @@ public sealed class JobProcessor
             ReplayStatePath = Path.Combine(apiClient.SecurityContext.SecurityDirectory, "replay-state.json"),
             Policy = apiClient.SecurityContext.Policy,
             RunCommandAuditPath = Path.Combine(apiClient.SecurityContext.SecurityDirectory, "audit", "run-command.jsonl"),
+            Outbox = new ResultOutbox(ResultOutbox.DirectoryUnder(apiClient.SecurityContext.SecurityDirectory), apiClient.SecurityContext.Secrets),
         })
     {
     }
@@ -137,6 +142,7 @@ public sealed class JobProcessor
         _signatureBypassActive = options.SignatureBypassActive ?? (() => CommandEnvelopeVerifier.SignatureBypassActive);
         _noticeMaxAge = options.NoticeMaxAge;
         _jobTimeout = options.JobTimeout ?? DefaultJobTimeout;
+        _outbox = options.Outbox;
 
         _maintenance = new MaintenanceOrchestrator(
             _runtime,
@@ -260,6 +266,7 @@ public sealed class JobProcessor
         foreach (var command in commands)
         {
             bool accepted = false;
+            bool ackFailed = false;
             try
             {
                 _verifier.Verify(command, verificationNowUtc, _api.CurrentDeviceId);
@@ -269,8 +276,24 @@ public sealed class JobProcessor
                     _inFlight.Add(command.Envelope.CommandId);
                 }
 
-                await _api.AckAsync(command.Envelope.CommandId, cancellationToken);
+                try
+                {
+                    await _api.AckAsync(command.Envelope.CommandId, cancellationToken);
+                }
+                catch
+                {
+                    ackFailed = true;
+                    throw;
+                }
+
                 await ExecuteVerifiedAsync(command, cancellationToken);
+            }
+            catch (Exception ex) when (ackFailed && _outbox is not null)
+            {
+                // The server could not even be reached to acknowledge the command: the job never started, so this is not a job failure
+                // and nothing is queued for it (a "failed" result would be replayed later as if the job had run). It stays pending
+                // server-side and is delivered again after a later check-in.
+                _runtime.Log.Warning($"Command {command.Envelope.CommandId} could not be acknowledged ({ex.GetType().Name}); it was not run.");
             }
             catch (Exception ex)
             {
@@ -303,7 +326,40 @@ public sealed class JobProcessor
     {
         // Recorded before the post: when the server cannot be reached, the job still ran, and its re-delivery must say so (not "interrupted").
         _replay.Mark(jobRunId, new CommandOutcome(CommandOutcome.Completed, status, exitCode));
-        await _api.ResultAsync(jobRunId, status, exitCode, resultPayload, resultMeta, cancellationToken);
+        if (_outbox is null)
+        {
+            await _api.ResultAsync(jobRunId, status, exitCode, resultPayload, resultMeta, cancellationToken);
+            return;
+        }
+
+        // Durable first: the result is on disk (DPAPI-protected) before the first send, so an offline device or a server error no longer
+        // loses it. The queue is then flushed in order; what cannot be delivered now is retried with backoff on later check-ins, and the
+        // server de-duplicates by idempotency key, so a crash between send and delete is harmless.
+        try
+        {
+            _outbox.Enqueue(jobRunId, status, exitCode, resultPayload, resultMeta);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException or JsonException)
+        {
+            _runtime.Log.Warning($"The result outbox is unavailable ({ex.GetType().Name}); posting the result of {jobRunId} directly.");
+            await _api.ResultAsync(jobRunId, status, exitCode, resultPayload, resultMeta, cancellationToken);
+            return;
+        }
+
+        await FlushOutboxAsync(cancellationToken);
+    }
+
+    /// <summary>Replays the queued results oldest-first; returns how many were delivered. A delivery failure never throws: it backs the entry off.</summary>
+    public Task<int> FlushOutboxAsync(CancellationToken cancellationToken)
+    {
+        if (_outbox is null)
+        {
+            return Task.FromResult(0);
+        }
+
+        return _outbox.ReplayAsync(
+            (entry, token) => _api.ResultAsync(entry.JobRunId, entry.Status, entry.ExitCode, entry.SendablePayload(), entry.SendableMeta(), token),
+            cancellationToken);
     }
 
     /// <summary>
@@ -338,7 +394,7 @@ public sealed class JobProcessor
                 ["redelivered"] = true,
                 ["message"] = "This command had already been run; only its outcome is sent again. It was not run a second time.",
             };
-            await _api.ResultAsync(id, outcome.Status ?? "failed", outcome.ExitCode ?? 1, again, BuildResultMeta(command.Envelope, outcome.Status ?? "failed", outcome.ExitCode ?? 1, again, 0L), cancellationToken);
+            await PostResultAsync(id, outcome.Status ?? "failed", outcome.ExitCode ?? 1, again, BuildResultMeta(command.Envelope, outcome.Status ?? "failed", outcome.ExitCode ?? 1, again, 0L), cancellationToken);
             return true;
         }
 
@@ -510,6 +566,8 @@ public sealed class JobProcessor
         Task<(string Status, int ExitCode, object? Result)> run = Task.Run(() =>
         {
             Dms.Agent.Core.Jobs.Handlers.ProcessRunner.KillOnCancel.Value = timeoutKill.Token;
+            // A handler that persists privileged content for later (the startup restore manifest) stores the server signature with it.
+            SignedCommandContext.Current = command;
             return handler is ISignedCommandJobHandler signedHandler
                 ? signedHandler.ExecuteSignedAsync(command, token)
                 : handler.ExecuteAsync(command.Envelope, token);
