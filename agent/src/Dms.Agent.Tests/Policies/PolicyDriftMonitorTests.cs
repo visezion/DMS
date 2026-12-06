@@ -25,6 +25,7 @@ public sealed class PolicyDriftMonitorTests : IDisposable
     private readonly FakeComplianceApi _api = new();
     private readonly Func<bool> _oldMode = UserRegistryHives.PerUserMode;
     private readonly Func<IEnumerable<(string Sid, RegistryKey Root)>> _oldProvider = UserRegistryHives.Provider;
+    private readonly Func<string, string?> _oldAccountOf = UserRegistryHives.AccountOf;
 
     public PolicyDriftMonitorTests()
     {
@@ -36,6 +37,7 @@ public sealed class PolicyDriftMonitorTests : IDisposable
     {
         UserRegistryHives.PerUserMode = _oldMode;
         UserRegistryHives.Provider = _oldProvider;
+        UserRegistryHives.AccountOf = _oldAccountOf;
         Registry.CurrentUser.DeleteSubKeyTree(_testKey, false);
         try
         {
@@ -368,6 +370,95 @@ public sealed class PolicyDriftMonitorTests : IDisposable
         var nobody = await ApplyAsync(PolicyCommand(Guid.NewGuid().ToString(), [rule]));
         Assert.Equal("success", nobody.Status);
         Assert.Contains("nobody is signed in", JsonSerializer.Serialize(nobody.Result));
+    }
+
+    [Fact]
+    public async Task A_policy_for_people_reaches_only_their_hives_and_refuses_machine_rules()
+    {
+        UserRegistryHives.PerUserMode = () => true;
+        string[] sids = ["S-1-5-21-111-222-333-1001", "S-1-5-21-111-222-333-1002"];
+        var accounts = new Dictionary<string, string> { [sids[0]] = @"DMSLAB\student001", [sids[1]] = @"DMSLAB\staff001" };
+        UserRegistryHives.Provider = () => sids.Select(sid => (sid, Registry.CurrentUser.CreateSubKey(_testKey + @"\hives\" + sid, true)!));
+        UserRegistryHives.AccountOf = sid => accounts.GetValueOrDefault(sid);
+        string version = Guid.NewGuid().ToString();
+        var userRule = new { type = "registry", enforce = true, config = new { path = @"HKCU\Software\Policies\DMSTest", name = "NoRun", type = "DWORD", value = 1 } };
+        var machineRule = new { type = "registry", enforce = true, config = new { path = @"HKLM\SOFTWARE\Policies\DMSTest", name = "Never", type = "DWORD", value = 1 } };
+        SignedCommandDto command = _fixtures.Sign("apply_policy", JsonSerializer.Serialize(new
+        {
+            policy_version_id = version, rules = new object[] { userRule, machineRule }, user_scope = new { accounts = new[] { @"dmslab\STUDENT001" } },
+        }));
+
+        var result = await ApplyAsync(command);
+        using (RegistryKey? student = Registry.CurrentUser.OpenSubKey(_testKey + @"\hives\" + sids[0] + @"\Software\Policies\DMSTest"))
+        using (RegistryKey? staff = Registry.CurrentUser.OpenSubKey(_testKey + @"\hives\" + sids[1] + @"\Software\Policies\DMSTest"))
+        {
+            Assert.Equal(1, student?.GetValue("NoRun"));
+            Assert.Null(staff?.GetValue("NoRun"));
+        }
+        string json = JsonSerializer.Serialize(result.Result);
+        Assert.Contains("1 signed-in user(s)", json);
+        Assert.Contains("only contain per-user (HKCU) registry rules", json);
+        Assert.Equal("non_compliant", result.Status);
+        Assert.Null(UserRegistryHives.Scope); // restored after the run
+
+        // The student changes it back: the drift check repairs it in the student's hive only.
+        using (RegistryKey key = Registry.CurrentUser.CreateSubKey(_testKey + @"\hives\" + sids[0] + @"\Software\Policies\DMSTest", true))
+        {
+            key.SetValue("NoRun", 0, RegistryValueKind.DWord);
+        }
+        _api.Assigned = [version];
+        var drift = await Monitor().RunOnceAsync(CancellationToken.None, force: true);
+        Assert.Equal(1, drift["repaired_rules"]);
+        using (RegistryKey? staff = Registry.CurrentUser.OpenSubKey(_testKey + @"\hives\" + sids[1] + @"\Software\Policies\DMSTest"))
+        {
+            Assert.Null(staff?.GetValue("NoRun"));
+        }
+    }
+
+    [Fact]
+    public async Task Signed_in_domain_accounts_are_reported_when_they_change()
+    {
+        string[] sids = ["S-1-5-21-111-222-333-1001", "S-1-5-21-111-222-333-1002", "S-1-5-21-111-222-333-1003"];
+        var accounts = new Dictionary<string, string>
+        {
+            [sids[0]] = @"DMSLAB\student001", [sids[1]] = Environment.MachineName + @"\Victor", [sids[2]] = @"DMSLAB\staff001",
+        };
+        var loaded = new List<string> { sids[0], sids[1] };
+        UserRegistryHives.Provider = () => loaded.Select(sid => (sid, Registry.CurrentUser.CreateSubKey(_testKey + @"\hives\" + sid, true)!)).ToList();
+        UserRegistryHives.AccountOf = sid => accounts.GetValueOrDefault(sid);
+        Assert.Equal([@"DMSLAB\student001"], UserRegistryHives.SignedInDomainAccounts()); // the local account is left out
+
+        var api = new FakeSignedInApi();
+        var reporter = new SignedInUsersReporter(api);
+        DateTimeOffset t0 = DateTimeOffset.UtcNow;
+        Assert.True(await reporter.RunOnceAsync(CancellationToken.None, t0));
+        Assert.False(await reporter.RunOnceAsync(CancellationToken.None, t0.AddMinutes(1))); // unchanged
+        loaded.Add(sids[2]);
+        Assert.True(await reporter.RunOnceAsync(CancellationToken.None, t0.AddMinutes(2))); // staff001 signed in
+        Assert.Equal([@"DMSLAB\staff001", @"DMSLAB\student001"], api.Sent.Last());
+        Assert.True(await reporter.RunOnceAsync(CancellationToken.None, t0.AddMinutes(40))); // refresh
+        api.Accept = false;
+        loaded.Clear();
+        Assert.False(await reporter.RunOnceAsync(CancellationToken.None, t0.AddMinutes(41)));
+        api.Accept = true;
+        Assert.True(await reporter.RunOnceAsync(CancellationToken.None, t0.AddMinutes(42))); // retried after the failure
+        Assert.Empty(api.Sent.Last());
+    }
+
+    private sealed class FakeSignedInApi : ISignedInUsersApi
+    {
+        public bool Accept { get; set; } = true;
+        public List<IReadOnlyList<string>> Sent { get; } = [];
+
+        public Task<bool> PostSignedInUsersAsync(IReadOnlyList<string> accounts, CancellationToken cancellationToken)
+        {
+            if (Accept)
+            {
+                Sent.Add(accounts);
+            }
+
+            return Task.FromResult(Accept);
+        }
     }
 
     [Theory]

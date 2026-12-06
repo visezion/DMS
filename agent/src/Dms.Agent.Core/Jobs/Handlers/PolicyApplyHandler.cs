@@ -87,7 +87,7 @@ public sealed class PolicyApplyHandler : IJobHandler
         }
 
         Dictionary<int, Policies.PolicyPrecedence.Entry> overridden = OverriddenRules(envelope, rulesElement);
-        PolicyRunOutcome outcome = await RunRulesAsync(rulesElement, overridden.Count == 0 ? null : (index, _, ruleEnforce) => overridden.ContainsKey(index) ? null : ruleEnforce, cancellationToken);
+        PolicyRunOutcome outcome = await RunRulesAsync(rulesElement, overridden.Count == 0 ? null : (index, _, ruleEnforce) => overridden.ContainsKey(index) ? null : ruleEnforce, UserScopeOf(envelope.Payload), cancellationToken);
         KeepForDriftChecks(envelope);
         var results = outcome.Results;
         foreach (var (index, winner) in overridden.OrderBy(o => o.Key))
@@ -195,7 +195,29 @@ public sealed class PolicyApplyHandler : IJobHandler
     /// Runs the rules of one policy. <paramref name="plan"/> decides per rule (index, type, its own enforce flag): <c>true</c> applies it,
     /// <c>false</c> only checks it, <c>null</c> skips it. Without a plan every rule runs as written.
     /// </summary>
-    public async Task<PolicyRunOutcome> RunRulesAsync(JsonElement rulesElement, Func<int, string, bool, bool?>? plan, CancellationToken cancellationToken)
+    public Task<PolicyRunOutcome> RunRulesAsync(JsonElement rulesElement, Func<int, string, bool, bool?>? plan, CancellationToken cancellationToken)
+        => RunRulesAsync(rulesElement, plan, null, cancellationToken);
+
+    /// <summary>
+    /// <see cref="RunRulesAsync(JsonElement, Func{int, string, bool, bool?}?, CancellationToken)"/> for a per-person policy:
+    /// <paramref name="userScope"/> ("DOMAIN\user") limits its per-user registry rules to those people's hives, and every rule that is
+    /// not a per-user (HKCU) registry rule is refused, so a policy that follows people can never change the computer itself.
+    /// </summary>
+    public async Task<PolicyRunOutcome> RunRulesAsync(JsonElement rulesElement, Func<int, string, bool, bool?>? plan, IReadOnlySet<string>? userScope, CancellationToken cancellationToken)
+    {
+        IReadOnlySet<string>? previousScope = Policies.UserRegistryHives.Scope;
+        Policies.UserRegistryHives.Scope = userScope;
+        try
+        {
+            return await RunRulesCoreAsync(rulesElement, plan, userScope is not null, cancellationToken);
+        }
+        finally
+        {
+            Policies.UserRegistryHives.Scope = previousScope;
+        }
+    }
+
+    private async Task<PolicyRunOutcome> RunRulesCoreAsync(JsonElement rulesElement, Func<int, string, bool, bool?>? plan, bool perPerson, CancellationToken cancellationToken)
     {
         var results = new List<Dictionary<string, object?>>();
         bool hasNonCompliant = false;
@@ -210,6 +232,17 @@ public sealed class PolicyApplyHandler : IJobHandler
             bool? planned = plan is null ? ruleEnforce : plan(index, type, ruleEnforce);
             if (planned is null)
             {
+                continue;
+            }
+
+            if (perPerson && !IsPerUserRegistryRule(rule))
+            {
+                hasNonCompliant = true;
+                results.Add(new Dictionary<string, object?>
+                {
+                    ["index"] = index, ["type"] = type, ["enforce"] = false, ["compliant"] = false, ["error_code"] = "unauthorized",
+                    ["message"] = "refused: a policy for people may only contain per-user (HKCU) registry rules",
+                });
                 continue;
             }
 
@@ -342,6 +375,44 @@ public sealed class PolicyApplyHandler : IJobHandler
         }
 
         return new PolicyRunOutcome(results, hasNonCompliant, hasRetryableFailure);
+    }
+
+    /// <summary>A registry rule whose path is in HKEY_CURRENT_USER.</summary>
+    private static bool IsPerUserRegistryRule(JsonElement rule)
+    {
+        if (!rule.TryGetProperty("type", out JsonElement type) || !string.Equals(type.GetString(), "registry", StringComparison.OrdinalIgnoreCase)
+            || !rule.TryGetProperty("config", out JsonElement config) || config.ValueKind != JsonValueKind.Object
+            || !config.TryGetProperty("path", out JsonElement path) || path.ValueKind != JsonValueKind.String)
+        {
+            return false;
+        }
+
+        var (hive, _) = SplitRegistryPath(path.GetString() ?? string.Empty);
+        return ReferenceEquals(hive, Registry.CurrentUser);
+    }
+
+    /// <summary>The people of a per-person policy (payload user_scope.accounts, "DOMAIN\user"), or null for a device policy.</summary>
+    public static IReadOnlySet<string>? UserScopeOf(IReadOnlyDictionary<string, object?> payload)
+    {
+        if (!payload.TryGetValue("user_scope", out object? raw) || raw is null)
+        {
+            return null;
+        }
+
+        JsonElement scope = raw is JsonElement e ? e : JsonSerializer.SerializeToElement(raw);
+        var accounts = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (scope.ValueKind == JsonValueKind.Object && scope.TryGetProperty("accounts", out JsonElement list) && list.ValueKind == JsonValueKind.Array)
+        {
+            foreach (JsonElement account in list.EnumerateArray())
+            {
+                if (account.ValueKind == JsonValueKind.String && account.GetString() is { Length: > 2 and <= 300 } name && name.IndexOf('\\') > 0)
+                {
+                    accounts.Add(name);
+                }
+            }
+        }
+
+        return accounts; // a user_scope without a valid account reaches nobody
     }
 
     private static bool TryExtractRetryableMessage(string message, out string cleaned)
@@ -1436,7 +1507,7 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
             return (false, "invalid registry path");
         }
 
-        if (ReferenceEquals(hive, Registry.CurrentUser) && Policies.UserRegistryHives.PerUserMode())
+        if (ReferenceEquals(hive, Registry.CurrentUser) && (Policies.UserRegistryHives.PerUserMode() || Policies.UserRegistryHives.Scope is not null))
         {
             return ApplyRegistryPerUser(subKey, name, value, type, ensureAbsent, enforce);
         }
@@ -1452,7 +1523,7 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
     {
         int users = 0;
         var failed = new List<string>();
-        foreach (var (sid, root) in Policies.UserRegistryHives.Provider())
+        foreach (var (sid, root) in Policies.UserRegistryHives.InScope())
         {
             using (root)
             {
@@ -1474,7 +1545,9 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
 
         if (users == 0)
         {
-            return (true, "per-user registry value: nobody is signed in; it is applied to each person at the first drift check after they sign in");
+            return (true, Policies.UserRegistryHives.Scope is null
+                ? "per-user registry value: nobody is signed in; it is applied to each person at the first drift check after they sign in"
+                : "per-person registry value: none of the people this policy is for is signed in now");
         }
 
         return failed.Count == 0

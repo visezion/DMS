@@ -1149,17 +1149,32 @@ C:\ProgramData\DMS\Uwf</textarea>
                             </form>
                         </div>
                     @empty
+                        @if (($userAssignmentsByVersion[$version->id] ?? collect())->isEmpty())
                         <p class="text-xs text-slate-500">No assignments yet.</p>
+                        @endif
                     @endforelse
+                    @foreach (($userAssignmentsByVersion[$version->id] ?? collect()) as $ua)
+                        <div class="flex items-center justify-between gap-2 text-xs" data-user-assignment="{{ $ua->target_type }}">
+                            <span>{{ $ua->target_type === 'directory_group' ? __('People in group') : __('Person') }}: <span translate="no">{{ $userTargetNames[$ua->target_id] ?? $ua->target_id }}</span></span>
+                            <form method="POST" action="{{ route('admin.policies.versions.user-assignments.delete', [$policy->id, $version->id, $ua->id]) }}" onsubmit="return confirm('Remove this assignment?')">
+                                @csrf
+                                @method('DELETE')
+                                <button class="rounded bg-slate-700 text-white px-2 py-1">Remove</button>
+                            </form>
+                        </div>
+                    @endforeach
 
                     <form method="POST" action="{{ route('admin.policies.versions.assignments.create', [$policy->id, $version->id]) }}" class="grid gap-2 md:grid-cols-3">
                         @csrf
                         <label class="text-xs text-slate-500 md:col-span-1">Target Type</label>
                         <label class="text-xs text-slate-500 md:col-span-1">Target</label>
                         <span class="text-xs text-slate-500 md:col-span-1">Queue</span>
-                        <select name="target_type" class="rounded border border-slate-300 px-2 py-1 text-xs">
+                        <select name="target_type" class="rounded border border-slate-300 px-2 py-1 text-xs" data-assignment-target-type>
                             <option value="group">group</option>
                             <option value="device">device</option>
+                            <option value="ou">OU (and below)</option>
+                            <option value="directory_group">People in a directory group</option>
+                            <option value="directory_user">One person</option>
                         </select>
                         <select name="target_id" class="rounded border border-slate-300 px-2 py-1 text-xs">
                             <option value="" data-kind="all">Select target</option>
@@ -1169,6 +1184,13 @@ C:\ProgramData\DMS\Uwf</textarea>
                             @foreach($devices as $device)
                                 <option value="{{ $device->id }}" data-kind="device">Device: {{ $device->hostname }}</option>
                             @endforeach
+                            @foreach($directoryOus as $ou)
+                                <option value="{{ $ou->id }}" data-kind="ou" translate="no">{{ $ou->path }}</option>
+                            @endforeach
+                            @foreach($directoryGroups as $dg)
+                                <option value="{{ $dg->id }}" data-kind="directory_group" translate="no">{{ $dg->name }}</option>
+                            @endforeach
+                            <option value="" data-kind="directory_user">Type the user name below</option>
                         </select>
                         <label class="text-xs flex items-center gap-2">
                             <input type="checkbox" name="queue_job" value="1" checked />
@@ -1180,6 +1202,8 @@ C:\ProgramData\DMS\Uwf</textarea>
                                 I confirm this wide scope (a privileged version is limited to {{ $privilegedMaxDevices }} devices unless confirmed)
                             </label>
                         @endif
+                        <input name="target_username" placeholder="User name (for One person)" class="rounded border border-slate-300 px-2 py-1 text-xs md:col-span-3" data-assignment-username/>
+                        <p class="text-xs text-slate-500 md:col-span-3">OU: every PC whose computer account is in the OU or below it, also PCs that move there later. People: the per-user (HKCU) registry settings of this version follow them to every managed PC they sign in to; only versions with per-user registry rules can be assigned to people.</p>
                         <button class="rounded bg-skyline text-white px-2 py-1 text-xs md:col-span-3">Add Assignment</button>
                     </form>
                 </div>
@@ -1350,7 +1374,7 @@ C:\ProgramData\DMS\Uwf</textarea>
 
                     const noAssignment = typeValue === '';
                     target.disabled = noAssignment;
-                    target.required = !noAssignment;
+                    target.required = !noAssignment && typeValue !== 'directory_user';
                     if (noAssignment) {
                         target.value = '';
                         return;

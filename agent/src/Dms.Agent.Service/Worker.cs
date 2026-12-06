@@ -16,6 +16,7 @@ public sealed class Worker(
     JobProcessor jobProcessor,
     AutonomousRemediationLoop remediationLoop,
     Dms.Agent.Core.Policies.PolicyDriftMonitor policyDriftMonitor,
+    Dms.Agent.Core.Policies.SignedInUsersReporter signedInUsersReporter,
     StartupRestoreApplier startupRestoreApplier,
     AgentTamperProtection tamperProtection,
     BehaviorTelemetryCollector behaviorTelemetryCollector) : BackgroundService
@@ -141,6 +142,7 @@ public sealed class Worker(
                         await jobProcessor.ProcessAsync(checkin.Commands, stoppingToken, verificationNowUtc);
                         int replayed = await jobProcessor.FlushOutboxAsync(stoppingToken);
                         await RunPolicyDriftCheckAsync(stoppingToken);
+                        await ReportSignedInUsersAsync(stoppingToken);
                         if (replayed > 0)
                         {
                             logger.LogInformation("Replayed {Count} queued job result(s) from the offline outbox.", replayed);
@@ -270,6 +272,19 @@ public sealed class Worker(
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogWarning(ex, "The policy drift check failed; it runs again at its next interval.");
+        }
+    }
+
+    /// <summary>Sends the signed-in domain accounts when they changed (per-person policies). A failure never costs the cycle its check-in.</summary>
+    private async Task ReportSignedInUsersAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            await signedInUsersReporter.RunOnceAsync(stoppingToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogDebug(ex, "Reporting the signed-in accounts failed; it is retried at the next cycle.");
         }
     }
 

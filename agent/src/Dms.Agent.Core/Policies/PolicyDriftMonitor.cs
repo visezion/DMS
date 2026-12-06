@@ -253,11 +253,12 @@ public sealed class PolicyDriftMonitor
             }
 
             // A rule another policy wins over is not checked: the device follows the winner.
+            IReadOnlySet<string>? userScope = PolicyApplyHandler.UserScopeOf(command.Envelope.Payload);
             PolicyApplyHandler.PolicyRunOutcome check = await _handler.RunRulesAsync(rules, (index, type, ruleEnforce) =>
             {
                 enforced[index] = ruleEnforce;
                 return CheckedTypes.Contains(type) && !overridden.ContainsKey(index) ? false : null;
-            }, cancellationToken);
+            }, userScope, cancellationToken);
 
             var driftedRows = check.Results.Where(r => r["compliant"] is false).ToList();
             var toRepair = new HashSet<int>(driftedRows
@@ -268,8 +269,8 @@ public sealed class PolicyDriftMonitor
             var stillDrifted = driftedRows.Where(r => r["index"] is int i && !toRepair.Contains(i)).ToList();
             if (toRepair.Count > 0)
             {
-                await _handler.RunRulesAsync(rules, (index, _, _) => toRepair.Contains(index) ? true : null, cancellationToken);
-                PolicyApplyHandler.PolicyRunOutcome verify = await _handler.RunRulesAsync(rules, (index, _, _) => toRepair.Contains(index) ? false : null, cancellationToken);
+                await _handler.RunRulesAsync(rules, (index, _, _) => toRepair.Contains(index) ? true : null, userScope, cancellationToken);
+                PolicyApplyHandler.PolicyRunOutcome verify = await _handler.RunRulesAsync(rules, (index, _, _) => toRepair.Contains(index) ? false : null, userScope, cancellationToken);
                 foreach (var row in verify.Results)
                 {
                     (row["compliant"] is true ? repairedRows : stillDrifted).Add(row);

@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-policy-targeting">
+            <p class="font-medium text-slate-900">DMS policies for OUs and people.</p>
+            <p>- A policy version can be assigned to an OU: it reaches every PC whose computer account is in that OU or below it, also PCs that move there later (DMS keeps a dynamic group for the OU).</p>
+            <p>- A version with per-user registry settings (HKCU) can be assigned to the people of a directory group or to one person. The agent (1.9.0) reports which domain accounts are signed in; DMS sends the settings of those people to that PC and the agent writes them only into their own profiles. Rules that would change the computer are refused for people.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-policy-priority">
             <p class="font-medium text-slate-900">Priority between DMS policies: the higher priority wins a conflicting value.</p>
             <p>- Every DMS policy has a priority (0-1000, default 50, on the policy page). When two policies on one PC set the same registry value differently, the agent keeps the value of the higher priority: the other policy does not apply it and the drift check does not set it back. Equal priorities are still reported as a conflict. Changing the priority sends the policy to its PCs again.</p>

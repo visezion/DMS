@@ -44,6 +44,7 @@ Route::prefix('v1')->group(function () {
     Route::post('/device/job-ack', [DeviceCheckinController::class, 'jobAck'])->middleware(['throttle:device-api', 'device.auth']);
     Route::post('/device/job-result', [DeviceCheckinController::class, 'jobResult'])->middleware(['throttle:device-api', 'device.auth']);
     Route::post('/device/compliance-report', [DeviceCheckinController::class, 'complianceReport'])->middleware(['throttle:device-api', 'device.auth']);
+    Route::post('/device/signed-in-users', [DeviceCheckinController::class, 'signedInUsers'])->middleware(['throttle:device-api', 'device.auth']);
     Route::get('/device/packages/{packageVersionId}/download-meta', [PackageController::class, 'downloadMeta'])->middleware(['throttle:device-api', 'device.auth']);
 
     // Imaging: library files for an agent (image, WinPE, drivers), authorised by a relative signed URL bound to one deployment or kit.

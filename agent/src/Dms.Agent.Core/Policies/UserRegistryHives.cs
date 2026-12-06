@@ -23,6 +23,72 @@ public static class UserRegistryHives
 
     public static bool IsUserSid(string name) => UserSid.IsMatch(name);
 
+    private static readonly AsyncLocal<IReadOnlySet<string>?> ScopeLocal = new();
+
+    /// <summary>
+    /// The people a per-person DMS policy is for ("DOMAIN\user", case-insensitive) while its rules run; null means every signed-in
+    /// person (a device policy). Set by <see cref="Jobs.Handlers.PolicyApplyHandler"/> from the policy's user_scope.
+    /// </summary>
+    public static IReadOnlySet<string>? Scope
+    {
+        get => ScopeLocal.Value;
+        set => ScopeLocal.Value = value;
+    }
+
+    /// <summary>The account ("DOMAIN\user") of a SID, or null. Tests replace it.</summary>
+    public static Func<string, string?> AccountOf { get; set; } = Translate;
+
+    /// <summary>The loaded hives a per-user rule reaches now: all of them, or only those of the people in <see cref="Scope"/>.</summary>
+    public static IEnumerable<(string Sid, RegistryKey Root)> InScope()
+    {
+        IReadOnlySet<string>? scope = Scope;
+        foreach (var (sid, root) in Provider())
+        {
+            if (scope is null || (AccountOf(sid) is { } account && scope.Contains(account)))
+            {
+                yield return (sid, root);
+            }
+            else
+            {
+                root.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// The domain accounts signed in now ("DOMAIN\user", sorted): the people whose hives are loaded, without local accounts of this
+    /// computer. Reported to the server so it can send the per-person policies of those people.
+    /// </summary>
+    public static IReadOnlyList<string> SignedInDomainAccounts()
+    {
+        var accounts = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (sid, root) in Provider())
+        {
+            using (root)
+            {
+                if (AccountOf(sid) is { } account && account.IndexOf('\\') is int slash and > 0
+                    && !string.Equals(account[..slash], Environment.MachineName, StringComparison.OrdinalIgnoreCase))
+                {
+                    accounts.Add(account);
+                }
+            }
+        }
+
+        return accounts.ToList();
+    }
+
+    private static string? Translate(string sid)
+    {
+        try
+        {
+            return new SecurityIdentifier(sid).Translate(typeof(NTAccount)).Value;
+        }
+        catch (Exception)
+        {
+            return null; // unknown, or the domain is not reachable: the person is not matched
+        }
+    }
+
     private static IEnumerable<(string Sid, RegistryKey Root)> Loaded()
     {
         string[] names;

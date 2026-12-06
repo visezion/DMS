@@ -20,6 +20,7 @@ use App\Models\PolicyVersion;
 use App\Models\RemediationActionResult;
 use App\Services\AuditLogger;
 use App\Services\CommandEnvelopeSigner;
+use App\Services\Policies\UserPolicyDelivery;
 use App\Services\Jobs\JobHousekeeping;
 use App\Services\Protection\ProtectionActionCatalog;
 use App\Services\Protection\ProtectionIngestionService;
@@ -375,6 +376,7 @@ class DeviceCheckinController extends Controller
                 }
             })
             ->pluck('policy_version_id')
+            ->merge(app(UserPolicyDelivery::class)->deliveredVersionIds($device->id)) // per-person policies sent here
             ->unique()
             ->values()
             ->all();
@@ -740,6 +742,23 @@ class DeviceCheckinController extends Controller
         }
 
         return response()->json($response);
+    }
+
+    /**
+     * The domain accounts signed in on the PC now (DOMAIN\user, names only), so the per-person DMS policies of those people are sent to
+     * it (UserPolicyDelivery). An empty list means nobody is signed in.
+     */
+    public function signedInUsers(Request $request): JsonResponse
+    {
+        $payload = $request->validate([
+            'device_id' => ['required', 'uuid'],
+            'accounts' => ['present', 'array', 'max:'.UserPolicyDelivery::MAX_ACCOUNTS],
+            'accounts.*' => ['string', 'max:200'],
+        ]);
+        $device = $this->resolvedDeviceFromRequest($request, $payload['device_id']) ?? Device::query()->findOrFail($payload['device_id']);
+        $result = app(UserPolicyDelivery::class)->report($device->id, $payload['accounts']);
+
+        return response()->json(['ok' => true, 'queued' => $result['queued'], 'removed' => $result['removed']]);
     }
 
     public function complianceReport(Request $request): JsonResponse

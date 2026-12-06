@@ -83,6 +83,9 @@ class PolicyController extends Controller
         $assignmentGroupIds = $assignments->where('target_type', 'group')->pluck('target_id')->unique()->values();
         $assignmentDeviceNames = Device::query()->whereIn('id', $assignmentDeviceIds)->pluck('hostname', 'id');
         $assignmentGroupNames = DeviceGroup::query()->whereIn('id', $assignmentGroupIds)->pluck('name', 'id');
+        $userAssignments = \DB::table('user_policy_assignments')->whereIn('policy_version_id', $versionIds)->orderByDesc('updated_at')->get();
+        $userTargetNames = \DB::table('directory_groups')->whereIn('id', $userAssignments->where('target_type', 'directory_group')->pluck('target_id'))->pluck('name', 'id')
+            ->union(\DB::table('directory_users')->whereIn('id', $userAssignments->where('target_type', 'directory_user')->pluck('target_id'))->pluck('username', 'id'));
         $removalProfilesByVersion = collect($this->settingArray('policies.removal_profiles', []))
             ->filter(fn ($row) => is_array($row) && isset($row['policy_version_id']))
             ->keyBy(fn ($row) => (string) $row['policy_version_id']);
@@ -103,6 +106,10 @@ class PolicyController extends Controller
             'assignmentsByVersion' => $assignments->groupBy('policy_version_id'),
             'assignmentDeviceNames' => $assignmentDeviceNames,
             'assignmentGroupNames' => $assignmentGroupNames,
+            'userAssignmentsByVersion' => $userAssignments->groupBy('policy_version_id'),
+            'userTargetNames' => $userTargetNames,
+            'directoryOus' => \App\Models\Identity\DirectoryOu::query()->orderBy('path')->limit(2000)->get(['id', 'path']),
+            'directoryGroups' => \DB::table('directory_groups')->orderBy('name')->limit(2000)->get(['id', 'name']),
             'removalProfilesByVersion' => $removalProfilesByVersion,
             'nextVersion' => $nextVersion > 0 ? $nextVersion : 1,
             'groups' => DeviceGroup::query()->orderBy('name')->get(['id', 'name']),
@@ -449,13 +456,23 @@ class PolicyController extends Controller
     public function assignPolicyVersion(Request $request, string $policyId, string $versionId, AuditLogger $auditLogger): RedirectResponse
     {
         $data = $request->validate([
-            'target_type' => ['required', 'in:device,group'],
-            'target_id' => ['required', 'uuid'],
+            'target_type' => ['required', 'in:device,group,ou,directory_group,directory_user'],
+            'target_id' => ['required_unless:target_type,directory_user', 'nullable', 'uuid'],
+            'target_username' => ['required_if:target_type,directory_user', 'nullable', 'string', 'max:190'],
             'queue_job' => ['nullable', 'boolean'],
             'confirm_wide_scope' => ['nullable', 'boolean'],
         ]);
 
         $policyVersion = PolicyVersion::query()->where('id', $versionId)->where('policy_id', $policyId)->firstOrFail();
+        if (in_array($data['target_type'], \App\Services\Policies\UserPolicyDelivery::TARGET_TYPES, true)) {
+            return $this->assignToPeople($request, $policyVersion, $data, $auditLogger);
+        }
+        if ($data['target_type'] === 'ou') {
+            // An OU is a dynamic group DMS keeps for it (OuTargetGroups): same delivery and removal as any group.
+            $ou = \App\Models\Identity\DirectoryOu::query()->findOrFail($data['target_id']);
+            $data['target_type'] = 'group';
+            $data['target_id'] = app(\App\Services\Groups\OuTargetGroups::class)->groupFor($ou, $request->user()?->id)->id;
+        }
         $queueJob = (bool) ($data['queue_job'] ?? true);
         $confirmed = (bool) ($data['confirm_wide_scope'] ?? false);
         if ($queueJob) {
@@ -476,6 +493,55 @@ class PolicyController extends Controller
         ], $request->user()?->id);
 
         return back()->with('status', $created ? 'Policy version assigned.' : 'Assignment already exists.');
+    }
+
+    /** A version for people (a directory group or one person): only per-user registry rules; sent when they sign in. */
+    private function assignToPeople(Request $request, PolicyVersion $version, array $data, AuditLogger $auditLogger): RedirectResponse
+    {
+        $delivery = app(\App\Services\Policies\UserPolicyDelivery::class);
+        try {
+            $delivery->assertAssignable($version);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['target_type' => $e->getMessage()]);
+        }
+        if ($data['target_type'] === 'directory_user') {
+            $targetId = \DB::table('directory_users')->whereRaw('LOWER(username) = ?', [mb_strtolower(trim((string) $data['target_username']))])->value('id');
+            if ($targetId === null) {
+                return back()->withErrors(['target_username' => 'No person with that user name in the directory.']);
+            }
+        } else {
+            $targetId = \DB::table('directory_groups')->where('id', $data['target_id'])->value('id');
+            if ($targetId === null) {
+                return back()->withErrors(['target_id' => 'Directory group not found.']);
+            }
+        }
+        $exists = \DB::table('user_policy_assignments')->where('policy_version_id', $version->id)->where('target_type', $data['target_type'])->where('target_id', $targetId)->exists();
+        if (! $exists) {
+            \DB::table('user_policy_assignments')->insert([
+                'id' => (string) Str::uuid(), 'policy_version_id' => $version->id, 'target_type' => $data['target_type'], 'target_id' => $targetId,
+                'created_by' => $request->user()?->id, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+        $queued = $exists ? 0 : $delivery->syncVersion($version->id);
+        $auditLogger->log('policy.user_assignment.create.web', 'policy_version', $version->id, null, [
+            'target_type' => $data['target_type'], 'target_id' => $targetId, 'created_assignment' => ! $exists, 'queued_jobs' => $queued,
+        ], $request->user()?->id);
+
+        return back()->with('status', $exists ? 'Assignment already exists.' : 'Assigned to people. It reaches them on every managed PC they sign in to; sent now to '.$queued.' PC(s) where they are signed in.');
+    }
+
+    public function deleteUserPolicyAssignment(Request $request, string $policyId, string $versionId, string $assignmentId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $version = PolicyVersion::query()->where('id', $versionId)->where('policy_id', $policyId)->firstOrFail();
+        $assignment = \DB::table('user_policy_assignments')->where('id', $assignmentId)->where('policy_version_id', $version->id)->first();
+        if (! $assignment) {
+            return back()->withErrors(['policy_assignment_delete' => 'Assignment not found.']);
+        }
+        \DB::table('user_policy_assignments')->where('id', $assignmentId)->delete();
+        app(\App\Services\Policies\UserPolicyDelivery::class)->syncVersion($version->id);
+        $auditLogger->log('policy.user_assignment.delete.web', 'policy_version', $version->id, (array) $assignment, null, $request->user()?->id);
+
+        return back()->with('status', 'Assignment removed. PCs stop checking the setting for these people; values already written stay in their profiles until a removal rule changes them.');
     }
 
     public function deletePolicyAssignment(Request $request, string $policyId, string $versionId, string $assignmentId, AuditLogger $auditLogger): RedirectResponse

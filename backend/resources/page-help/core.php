@@ -358,6 +358,7 @@ return [
             'Built-in helpers cover Windows DNS server, NTP and timezone, WSUS source and update window, Windows IP assignment, reboot limits, exclusions and a scheduled task builder.',
             'Save Version Changes edits an existing version. Delete Version removes it.',
             'Add Assignment and Remove manage which devices or groups a version applies to.',
+            'Add Assignment can target an OU (every PC in it or below, through a group DMS keeps), the people of a directory group or one person. A version for people may only contain per-user (HKCU) registry rules; it reaches them on every managed PC they sign in to.',
             'Delete (top) removes the policy after confirmation.',
             'A privileged version shows its commands (secrets masked), its approval status and these buttons: Request approval (anyone who can write policies), Approve and Reject (a second person with policies.privileged_execute, never the author or last editor, with a reason), and Cancel queued jobs and revoke approval (emergency stop, policies.privileged_execute).',
             'A privileged version assigned to many devices needs "I confirm this wide scope" on the assignment form.',

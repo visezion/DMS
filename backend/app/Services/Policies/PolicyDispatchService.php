@@ -92,8 +92,10 @@ class PolicyDispatchService
      * only queued when a second person approved its exact content; otherwise PrivilegedExecutionException is thrown and nothing is queued.
      *
      * @param  bool  $scopeConfirmed  a wide target (more devices than policies.privileged.max_devices) was confirmed by the person
+     * @param  array<string,mixed>  $extraPayload  only user_scope is taken
+     * @return string the job id
      */
-    public function queueApplyPolicyJob(PolicyVersion $policyVersion, string $targetType, string $targetId, ?int $createdBy, bool $scopeConfirmed = false): void
+    public function queueApplyPolicyJob(PolicyVersion $policyVersion, string $targetType, string $targetId, ?int $createdBy, bool $scopeConfirmed = false, array $extraPayload = []): string
     {
         $privileged = app(PrivilegedExecutionService::class);
         $privileged->assertDispatchable($policyVersion, $targetType, $targetId, $createdBy, $scopeConfirmed);
@@ -116,6 +118,8 @@ class PolicyDispatchService
                 // Which policy wins when two set the same value on a PC (agent PolicyPrecedence; higher wins).
                 'policy_priority' => self::priorityOf($policyVersion),
                 'rules' => $rules,
+                // user_scope (per-person policies, UserPolicyDelivery): the agent applies the rules only to those people's hives.
+                ...array_intersect_key($extraPayload, ['user_scope' => true]),
             ],
             'target_type' => $targetType,
             'target_id' => $targetId,
@@ -142,6 +146,8 @@ class PolicyDispatchService
         }
 
         $privileged->recordDispatch($policyVersion, $targetType, $targetId, $createdBy, (string) $job->id);
+
+        return (string) $job->id;
     }
 
     /** The priority of the version's policy (0-1000, default 50). */

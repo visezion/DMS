@@ -386,6 +386,9 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - Text in code blocks, commands, file names and form values stays English on purpose. Error messages shown after an action are in `messages.php`.
 - No restart is needed: the dictionaries are reloaded when a file changes (with OPcache, after its revalidation interval).
 
+## A per-person policy does not reach someone
+Per-person policies (assigned to a directory group or one person) need agent 1.9.0 on the PC, a domain sign-in (local accounts never get them) and a directory person that matches the account: the DMS-managed AD account with that sAMAccountName, or the same user name. The person must be active in DMS. The PC reports who is signed in when it changes (and every 30 minutes); the job then appears on the device page. Check the audit log for `policy.user_scope.delivered` and the device's job list. Only HKCU registry rules can follow people; anything else is refused when you assign it, and again by the agent.
+
 ## Two DMS policies fight over a value
 The policy page warns when another DMS policy sets the same registry value differently and says which one wins. Give the policy that should win a higher priority (policy page, 0-1000): it is sent to its PCs again and from then on the lower one leaves the value alone, also during drift checks (agent 1.9.0). Equal priorities stay a conflict: the device page shows it under the drift check and the value is not set back.
 

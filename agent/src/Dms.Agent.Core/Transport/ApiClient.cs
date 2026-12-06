@@ -70,7 +70,7 @@ internal sealed class ApiClientOptions
     public AgentSeal? Seal { get; init; }
 }
 
-public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi, Dms.Agent.Core.Policies.IPolicyComplianceApi
+public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi, Dms.Agent.Core.Policies.IPolicyComplianceApi, Dms.Agent.Core.Policies.ISignedInUsersApi
 {
     private readonly HttpClient? _http;
     private readonly string? _transportRefusal;
@@ -1038,6 +1038,13 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             }).ToList(),
         };
         using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/compliance-report", deviceId, payload, cancellationToken);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<bool> PostSignedInUsersAsync(IReadOnlyList<string> accounts, CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/signed-in-users", deviceId, new { device_id = deviceId, accounts }, cancellationToken);
         return response.IsSuccessStatusCode;
     }
 

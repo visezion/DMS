@@ -479,6 +479,9 @@ class GroupController extends Controller
     public function saveDynamicRule(Request $request, string $groupId, \App\Services\Groups\DynamicDeviceGroups $dynamic, AuditLogger $auditLogger): RedirectResponse
     {
         $group = DeviceGroup::query()->findOrFail($groupId);
+        if (\App\Services\Groups\OuTargetGroups::isOuGroup($group)) {
+            return back()->withErrors(['group' => 'DMS keeps this group for policies assigned to an OU; its rule cannot be changed. Assign the policy to another OU instead.']);
+        }
         $before = $group->dynamic_rule;
         if ($request->input('mode') === 'static') {
             $group->forceFill(['dynamic_rule' => null])->save();
