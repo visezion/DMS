@@ -1,0 +1,6 @@
+**/bin
+**/obj
+src/Dms.Identity.AuthService.Tests
+src/Dms.Identity.AuthService.LoadTest
+deploy
+README.md

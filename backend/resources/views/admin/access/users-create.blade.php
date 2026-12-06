@@ -2,7 +2,8 @@
     @include('admin.access.partials.subnav', [
         'active' => 'create-user',
         'title' => 'Create Staff Account',
-        'description' => 'Provision a new admin account in a dedicated workflow with scoped role assignment and clear onboarding guardrails.',
+        'description' => 'Add a staff account',
+        'help' => 'Provision a new admin account in a dedicated workflow with scoped role assignment and clear onboarding guardrails.',
     ])
 
     @php

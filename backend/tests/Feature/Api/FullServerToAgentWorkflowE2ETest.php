@@ -16,11 +16,16 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsAdminRole;
 use Tests\TestCase;
 
 class FullServerToAgentWorkflowE2ETest extends TestCase
 {
+    use GrantsAdminRole;
     use RefreshDatabase;
+    use \Tests\Support\SignsDeviceRequests;
+
+    private string $deviceSecretKey = '';
 
     protected function setUp(): void
     {
@@ -36,7 +41,7 @@ class FullServerToAgentWorkflowE2ETest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $this->actingAs($admin);
+        $this->actingAs($this->grantSuperAdmin($admin));
 
         $rawEnrollmentToken = Str::random(48);
         EnrollmentToken::query()->create([
@@ -46,7 +51,9 @@ class FullServerToAgentWorkflowE2ETest extends TestCase
             'created_by' => $admin->id,
         ]);
 
+        [$signingPublicKey, $this->deviceSecretKey] = $this->newRequestSigningKeypair();
         $enroll = $this->postJson('/api/v1/device/enroll', [
+            'request_signing_public_key' => $signingPublicKey,
             'enrollment_token' => $rawEnrollmentToken,
             'csr_pem' => '-----BEGIN CERTIFICATE REQUEST-----full-e2e-test',
             'device_facts' => [
@@ -260,7 +267,7 @@ class FullServerToAgentWorkflowE2ETest extends TestCase
             'status' => 'compliant',
         ]);
 
-        $finalCheckin = $this->postJson('/api/v1/device/checkin', ['device_id' => $deviceId]);
+        $finalCheckin = $this->signedDevicePost('/api/v1/device/checkin', ['device_id' => $deviceId], $deviceId, $this->deviceSecretKey);
         $finalCheckin->assertStatus(200);
         $this->assertSame([], $finalCheckin->json('commands'));
     }
@@ -279,7 +286,7 @@ class FullServerToAgentWorkflowE2ETest extends TestCase
     private function drainCommands(string $deviceId, array &$seenTypes, array &$applyPolicyPayloads): void
     {
         for ($iteration = 0; $iteration < 30; $iteration++) {
-            $checkin = $this->postJson('/api/v1/device/checkin', ['device_id' => $deviceId]);
+            $checkin = $this->signedDevicePost('/api/v1/device/checkin', ['device_id' => $deviceId], $deviceId, $this->deviceSecretKey);
             $checkin->assertStatus(200);
             $this->assertNotSame('', (string) $checkin->json('server_time'));
 
@@ -331,17 +338,17 @@ class FullServerToAgentWorkflowE2ETest extends TestCase
         $jobRunId = (string) data_get($command, 'envelope.command_id', '');
         $this->assertNotSame('', $jobRunId);
 
-        $this->postJson('/api/v1/device/job-ack', [
+        $this->signedDevicePost('/api/v1/device/job-ack', [
             'job_run_id' => $jobRunId,
             'device_id' => $deviceId,
-        ])->assertStatus(200);
+        ], $deviceId, $this->deviceSecretKey)->assertStatus(200);
 
-        $this->postJson('/api/v1/device/job-result', [
+        $this->signedDevicePost('/api/v1/device/job-result', [
             'job_run_id' => $jobRunId,
             'device_id' => $deviceId,
             'status' => $status,
             'exit_code' => 0,
             'result_payload' => $resultPayload,
-        ])->assertStatus(200);
+        ], $deviceId, $this->deviceSecretKey)->assertStatus(200);
     }
 }

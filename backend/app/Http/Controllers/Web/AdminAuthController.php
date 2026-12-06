@@ -8,7 +8,7 @@ use App\Models\Permission;
 use App\Models\Role;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Services\TotpService;
+use App\Services\MfaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -180,7 +180,12 @@ class AdminAuthController extends Controller
         }
 
         $requireMfa = $this->settingBool('auth.require_mfa', $this->defaultRequireMfa());
-        $userHasMfa = (bool) $user->mfa_enabled && is_string($user->mfa_secret) && trim($user->mfa_secret) !== '';
+        $userHasMfa = app(MfaService::class)->userHasAnyMfa($user);
+        if (! app(\App\Services\Identity\IdentitySettings::class)->bool('auth.local_login_enabled')
+            && ! (app(MfaService::class)->userHasAnyMfa($user) && $user->hasPermission('platform.admin'))) {
+            // SSO-only mode: local password sign-in stays open only for break-glass (platform.admin) accounts that have MFA.
+            return back()->withErrors(['email' => 'Local sign-in is turned off. Use single sign-on.'])->onlyInput('email');
+        }
         if ($requireMfa && ! $userHasMfa) {
             return back()->withErrors([
                 'email' => 'MFA is required by admin policy. Your account is not enrolled for MFA.',
@@ -230,20 +235,22 @@ class AdminAuthController extends Controller
         }
 
         $user = User::query()->find($userId);
-        if (! $user || ! (bool) $user->mfa_enabled) {
+        if (! $user || ! app(MfaService::class)->userHasAnyMfa($user)) {
             $request->session()->forget(['admin_mfa_user_id', 'admin_mfa_remember', 'admin_mfa_started_at']);
             return redirect()->route('admin.login')->withErrors(['email' => 'MFA session is no longer valid.']);
         }
 
         return view('admin.auth.mfa', [
             'email' => (string) $user->email,
+            'hasTotp' => app(MfaService::class)->userHasMfa($user),
+            'hasPasskey' => app(MfaService::class)->userHasWebauthn($user),
         ]);
     }
 
-    public function verifyMfa(Request $request, TotpService $totpService): RedirectResponse
+    public function verifyMfa(Request $request, MfaService $mfa): RedirectResponse
     {
         $data = $request->validate([
-            'code' => ['required', 'string', 'min:6', 'max:8'],
+            'code' => ['required', 'string', 'min:6', 'max:16'],
         ]);
 
         $userId = (int) $request->session()->get('admin_mfa_user_id', 0);
@@ -252,7 +259,7 @@ class AdminAuthController extends Controller
         }
 
         $user = User::query()->find($userId);
-        if (! $user || ! (bool) $user->mfa_enabled || ! is_string($user->mfa_secret) || trim($user->mfa_secret) === '') {
+        if (! $user || ! $mfa->userHasAnyMfa($user)) {
             $request->session()->forget(['admin_mfa_user_id', 'admin_mfa_remember', 'admin_mfa_started_at']);
             return redirect()->route('admin.login')->withErrors(['email' => 'MFA session is no longer valid.']);
         }
@@ -264,13 +271,7 @@ class AdminAuthController extends Controller
             return back()->withErrors(['code' => $this->lockoutErrorMessage($email, $ip)]);
         }
 
-        try {
-            $secret = Crypt::decryptString($user->mfa_secret);
-        } catch (\Throwable) {
-            return back()->withErrors(['code' => 'Stored MFA secret is invalid. Reconfigure MFA in profile settings.']);
-        }
-
-        if (! $totpService->verifyCode($secret, (string) $data['code'])) {
+        if (! $mfa->verify($user, (string) $data['code'])) {
             $this->registerFailedAttempt($email, $ip, $policy);
             if ($this->isLockedOut($email, $ip)) {
                 return back()->withErrors(['code' => $this->lockoutErrorMessage($email, $ip)]);
@@ -623,6 +624,6 @@ class AdminAuthController extends Controller
             return false;
         }
 
-        return filter_var((string) env('DMS_SELF_SIGNUP_ENABLED', 'true'), FILTER_VALIDATE_BOOL);
+        return filter_var((string) env('DMS_SELF_SIGNUP_ENABLED', 'false'), FILTER_VALIDATE_BOOL);
     }
 }

@@ -1,7 +1,7 @@
 <x-admin-layout title="Branding" heading="Branding">
     @php
         $branding = array_merge([
-            'project_name' => 'DMS Admin',
+            'project_name' => 'DMS',
             'project_tagline' => 'Centralized control for Windows fleet operations',
             'primary_color' => '#0EA5E9',
             'accent_color' => '#F97316',
@@ -13,15 +13,9 @@
         ], is_array($branding ?? null) ? $branding : []);
     @endphp
 
-    <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
-        <div class="flex items-start justify-between gap-4">
-            <div>
-                <h3 class="font-semibold">Branding Studio</h3>
-                <p class="text-xs text-slate-600 mt-1">Customize project identity and UI color theme across the admin console.</p>
-            </div>
-            <a href="{{ route('admin.settings') }}" class="rounded bg-slate-100 text-slate-700 px-3 py-2 text-xs">Back to Settings</a>
-        </div>
-    </div>
+    <x-ui.page-header title="Branding" description="Name, logo and colours" help="One identity for the whole product: console, sign-in, setup, public forms, error pages, e-mails and printed labels. Until a project name is set here, the organisation name (or DMS) is used. Text and buttons always get a readable variant of the primary colour, so low-contrast colours never break readability." icon="palette">
+        <x-ui.button variant="secondary" icon="arrow-left" :href="route('admin.settings')">Back to Settings</x-ui.button>
+    </x-ui.page-header>
 
     <div class="grid gap-4 lg:grid-cols-3">
         <div class="rounded-2xl bg-white border border-slate-200 p-4 lg:col-span-2">

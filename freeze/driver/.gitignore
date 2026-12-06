@@ -1,0 +1,10 @@
+# Build output of build.ps1
+build/
+
+# Test-signing material is generated per developer and never committed
+*.pfx
+*.pvk
+*.key
+*.pem
+*.cer
+pfx-password.txt

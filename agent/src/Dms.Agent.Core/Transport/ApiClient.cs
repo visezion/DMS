@@ -8,18 +8,94 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Text.Json;
+using Dms.Agent.Core.Jobs;
+using Dms.Agent.Core.Pki;
+using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Protocol;
 using Dms.Agent.Core.Runtime;
+using Dms.Agent.Core.Security;
 using Dms.Agent.Core.Telemetry;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
 
 namespace Dms.Agent.Core.Transport;
 
-public sealed class ApiClient
+/// <summary>Reads and writes environment variables of the process and of the machine (tests substitute a fake: the real machine environment is never touched).</summary>
+internal interface IAgentEnvironment
 {
-    private readonly HttpClient _httpClient;
+    string? Get(string name, EnvironmentVariableTarget target);
+
+    void Set(string name, string? value, EnvironmentVariableTarget target);
+}
+
+internal sealed class SystemAgentEnvironment : IAgentEnvironment
+{
+    public string? Get(string name, EnvironmentVariableTarget target) => Environment.GetEnvironmentVariable(name, target);
+
+    public void Set(string name, string? value, EnvironmentVariableTarget target) => Environment.SetEnvironmentVariable(name, value, target);
+}
+
+/// <summary>Wiring of an <see cref="ApiClient"/> beyond its defaults. Production uses the defaults; tests inject fakes.</summary>
+internal sealed class ApiClientOptions
+{
+    public required AgentBootstrapConfiguration Bootstrap { get; init; }
+
+    /// <summary>The HTTP client (its <c>BaseAddress</c> is the API root). Defaults to the production client.</summary>
+    public HttpClient? Http { get; init; }
+
+    public IProtectionReporter? Protection { get; init; }
+
+    /// <summary>The device inventory of a check-in (slow: WMI, registry, PowerShell). Defaults to <c>DeviceInventoryCollector</c>.</summary>
+    public Func<CancellationToken, Task<Dictionary<string, object?>>>? InventoryCollector { get; init; }
+
+    /// <summary>The runtime diagnostics of a check-in (runs dism and uwfmgr). Defaults to the production collector.</summary>
+    public Func<Dictionary<string, object?>>? RuntimeDiagnosticsCollector { get; init; }
+
+    /// <summary>Trust, secrets and policy wiring. Defaults to the production wiring (DPAPI, SYSTEM-only ACLs when no <see cref="Http"/> is injected).</summary>
+    public AgentSecurityContext? Security { get; init; }
+
+    /// <summary>The clock of the inventory schedule (tests).</summary>
+    public Func<DateTimeOffset>? Clock { get; init; }
+
+    /// <summary>Where the device id and the enrolment token variables live. Defaults to the real environment.</summary>
+    public IAgentEnvironment? AgentEnvironment { get; init; }
+
+    /// <summary>Client certificate (mutual TLS) handling. Defaults to the machine-store implementation in production and to none when an HTTP client is injected (tests).</summary>
+    public DeviceCertificateManager? DeviceCertificates { get; init; }
+
+    /// <summary>Ordered endpoints (primary server, then relays). Production builds it from the fallback list in the configuration; tests inject one together with a fake <see cref="Http"/>.</summary>
+    public FailoverEndpoints? Failover { get; init; }
+
+    /// <summary>The image seal (golden images with a sealed agent). Defaults to this machine's seal.</summary>
+    public AgentSeal? Seal { get; init; }
+}
+
+public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi
+{
+    private readonly HttpClient? _http;
+    private readonly string? _transportRefusal;
+    private readonly AgentSecurityContext _security;
+    private readonly IAgentEnvironment _environment;
+    private readonly DeviceKeyStore _deviceKeyStore;
+    private readonly InventoryReportPlanner _inventoryPlanner;
+    private bool _enrollmentTokenConsumed;
+    private bool _serverSupportsInventoryDelta;
+    private bool _forceFullInventory;
+    private TimeSpan _fullInventoryInterval = InventoryReportPlanner.DefaultFullInterval;
+    private TimeSpan _collectInventoryInterval = InventoryReportPlanner.DefaultCollectInterval;
+    private Dictionary<string, object?>? _lastFullInventory;
+    private string _keysetTrustStatus = "unknown";
+    private readonly DeviceCertificateManager? _deviceCertificates;
+    private readonly FailoverEndpoints? _failover;
+    private readonly AgentSeal _seal;
+
+    /// <summary>The HTTP client; throws when the transport policy refuses the configured server address (plain HTTP without the lab override, or no address).</summary>
+    private HttpClient _httpClient => _http ?? throw new InvalidOperationException(_transportRefusal ?? "The HTTP client is not available.");
+
     private readonly AgentBootstrapConfiguration _bootstrapConfiguration;
+    private readonly IProtectionReporter? _protection;
+    private readonly Func<CancellationToken, Task<Dictionary<string, object?>>> _inventoryCollector;
+    private readonly Func<Dictionary<string, object?>> _runtimeDiagnosticsCollector;
     private readonly string _deviceIdPath;
     private readonly string _enrollmentTokenPath;
     private readonly string _behaviorIngestTokenPath;
@@ -37,11 +113,25 @@ public sealed class ApiClient
         HttpStatusCode.ServiceUnavailable,
         HttpStatusCode.GatewayTimeout,
     ];
-    private static readonly JsonSerializerOptions RequestJsonOptions = new(JsonSerializerDefaults.Web);
+    private static readonly JsonSerializerOptions RequestJsonOptions = ApiJson.RequestOptions;
 
     public ApiClient()
+        : this(ProtectionRuntime.Default.Reports)
     {
-        _bootstrapConfiguration = AgentBootstrapConfiguration.Load();
+    }
+
+    /// <summary>Creates the client with the protection integration that builds the check-in <c>protection</c> object and forwards the server's acknowledgements.</summary>
+    public ApiClient(IProtectionReporter protectionReporter)
+        : this(new ApiClientOptions { Bootstrap = AgentBootstrapConfiguration.Load(), Protection = protectionReporter })
+    {
+    }
+
+    internal ApiClient(ApiClientOptions options)
+    {
+        _bootstrapConfiguration = options.Bootstrap;
+        _protection = options.Protection;
+        _inventoryCollector = options.InventoryCollector ?? DeviceInventoryCollector.CollectAsync;
+        _runtimeDiagnosticsCollector = options.RuntimeDiagnosticsCollector ?? CollectRuntimeDiagnostics;
         Directory.CreateDirectory(_bootstrapConfiguration.DmsDirectory);
 
         _deviceIdPath = _bootstrapConfiguration.DeviceIdPath;
@@ -49,11 +139,81 @@ public sealed class ApiClient
         _behaviorIngestTokenPath = Path.Combine(_bootstrapConfiguration.DmsDirectory, "behavior-ingest-token.txt");
         _requestSigningPrivateKeyPath = Path.Combine(_bootstrapConfiguration.DmsDirectory, "device-request-signing.sk.b64");
         _requestSigningPublicKeyPath = Path.Combine(_bootstrapConfiguration.DmsDirectory, "device-request-signing.pk.b64");
+
+        bool production = options.Http is null;
+        _security = options.Security ?? AgentSecurityContext.Create(_bootstrapConfiguration, useDefaultHardening: production);
+        if (production && options.Security is null)
+        {
+            AgentSecurityContext.Current = _security;
+        }
+
+        _deviceKeyStore = new DeviceKeyStore(
+            _security.Secrets,
+            Path.Combine(_security.SecurityDirectory, "device-request-signing.sk.dpapi"),
+            _requestSigningPrivateKeyPath);
+        _inventoryPlanner = new InventoryReportPlanner(options.Clock);
+        _environment = options.AgentEnvironment ?? new SystemAgentEnvironment();
         _behaviorIngestToken = ResolveBehaviorIngestToken();
         _requestSigningPublicKeyBase64 = ResolveRequestSigningPublicKeyBase64();
 
-        _httpClient = CreateHttpClient(_bootstrapConfiguration.ResolvedApiBaseUrl);
+        _deviceCertificates = options.DeviceCertificates ?? (production
+            ? new DeviceCertificateManager(
+                new WindowsDeviceCertificateStore(),
+                new FileMtlsStateStore(Path.Combine(_security.SecurityDirectory, "mtls-state.json")),
+                log: (kind, detail) => _security.Events.Record(kind, detail))
+            : null);
+
+        _failover = options.Failover ?? (options.Http is null ? BuildFailoverEndpoints() : null);
+        _seal = options.Seal ?? AgentSeal.ForMachine(_bootstrapConfiguration);
+        if (options.Http is not null)
+        {
+            _http = options.Http;
+        }
+        else if (_security.Transport.Allowed)
+        {
+            _http = CreateHttpClient(_bootstrapConfiguration.ResolvedApiBaseUrl, _security.PinnedCas(), _deviceCertificates is null ? null : _deviceCertificates.ClientCertificate, _failover);
+        }
+        else
+        {
+            _transportRefusal = _security.Transport.Reason;
+            _bootstrapConfiguration.WriteEnrollmentError(_security.Transport.Reason);
+        }
+
         _bootstrapConfiguration.WriteBootstrapState();
+    }
+
+    /// <summary>The extra endpoints (relays) from the configuration that pass the transport policy; <c>null</c> when none are configured (the usual case: nothing changes).</summary>
+    private FailoverEndpoints? BuildFailoverEndpoints()
+    {
+        if (!_security.Transport.Allowed || !Uri.TryCreate(_bootstrapConfiguration.ResolvedApiBaseUrl, UriKind.Absolute, out Uri? primary))
+        {
+            return null;
+        }
+
+        IReadOnlyList<string> raw = EndpointListReader.ReadRaw(
+            Environment.GetEnvironmentVariable, Path.Combine(_bootstrapConfiguration.DmsDirectory, "api-fallback-urls.txt"), _bootstrapConfiguration.AppSettings);
+        if (raw.Count == 0)
+        {
+            return null;
+        }
+
+        IReadOnlyList<Uri> extras = EndpointListReader.Filter(
+            raw, primary, _bootstrapConfiguration.AllowInsecureHttp, _security.Validator.Bundle.CaCertificatesPem.Count > 0,
+            refused => _security.Events.Record("fallback_endpoint_refused", refused));
+        return extras.Count == 0 ? null : new FailoverEndpoints([primary, .. extras]);
+    }
+
+    /// <summary>The security wiring (trust root, secrets, signed policy, events) of this client.</summary>
+    internal AgentSecurityContext SecurityContext => _security;
+
+    /// <inheritdoc/>
+    public string? CurrentDeviceId
+    {
+        get
+        {
+            string id = ResolveDeviceId();
+            return string.Equals(id, EmptyDeviceId, StringComparison.Ordinal) ? null : id;
+        }
     }
 
     public async Task<CheckinResponseDto> CheckinAsync(CancellationToken cancellationToken)
@@ -63,54 +223,190 @@ public sealed class ApiClient
         _lastCheckinId = checkinId;
         string agentVersion = ResolveAgentVersion();
         string agentBuild = ResolveAgentBuild();
-        var inventory = await DeviceInventoryCollector.CollectAsync(cancellationToken);
-        string? serialNumber = ResolveSerialNumber(inventory);
-        var runtimeDiagnostics = CollectRuntimeDiagnostics();
-        var requestPayload = new
+        ApplyInventoryPolicy();
+        InventoryPlan inventoryPlan = _inventoryPlanner.Plan(_serverSupportsInventoryDelta, _fullInventoryInterval, _collectInventoryInterval, _forceFullInventory);
+        Dictionary<string, object?>? collectedInventory = inventoryPlan.Collect ? await _inventoryCollector(cancellationToken) : null;
+        if (collectedInventory is not null && inventoryPlan.Mode == InventoryMode.Full)
         {
-            device_id = deviceId,
-            agent_version = agentVersion,
-            agent_build = agentBuild,
-            hostname = Environment.MachineName,
-            os_name = RuntimeInformation.OSDescription,
-            os_version = Environment.OSVersion.VersionString,
-            serial_number = serialNumber,
-            checkin_id = checkinId,
-            inventory,
-            runtime_diagnostics = runtimeDiagnostics,
-            uwf_status = BuildUwfStatus(runtimeDiagnostics),
-        };
-        HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, requestPayload, cancellationToken);
+            _lastFullInventory = collectedInventory;
+        }
+
+        InventoryReport inventoryReport = _inventoryPlanner.Build(inventoryPlan, collectedInventory, _serverSupportsInventoryDelta);
+        string? serialNumber = ResolveSerialNumber(collectedInventory ?? _lastFullInventory ?? []);
+        var runtimeDiagnostics = _runtimeDiagnosticsCollector();
+        IReadOnlyList<SecurityEvent> securityEvents = _security.Events.Pending();
+
+        // The protection report is optional and must never break a check-in: the reporter swallows probe and engine failures.
+        JsonElement? protection = await CollectProtectionReportAsync(cancellationToken);
+
+        Dictionary<string, object?> BuildPayload(string currentDeviceId, Dictionary<string, object?> diagnostics)
+        {
+            var payload = new Dictionary<string, object?>
+            {
+                ["device_id"] = currentDeviceId,
+                ["agent_version"] = agentVersion,
+                ["agent_build"] = agentBuild,
+                ["hostname"] = Environment.MachineName,
+                ["os_name"] = RuntimeInformation.OSDescription,
+                ["os_version"] = Environment.OSVersion.VersionString,
+                ["serial_number"] = serialNumber,
+                ["checkin_id"] = checkinId,
+                ["runtime_diagnostics"] = diagnostics,
+                ["uwf_status"] = BuildUwfStatus(diagnostics),
+                ["agent_security"] = BuildAgentSecurityReport(securityEvents),
+            };
+            if (inventoryReport.Sections is not null)
+            {
+                payload["inventory"] = inventoryReport.Sections;
+            }
+
+            if (_serverSupportsInventoryDelta)
+            {
+                // Only for servers that announced delta support: the mode and the section hashes of the last inventory.
+                payload["inventory_mode"] = inventoryReport.Mode.ToString().ToLowerInvariant();
+                payload["inventory_hashes"] = inventoryReport.Hashes;
+            }
+            if (protection is not null)
+            {
+                payload["protection"] = protection.Value;
+            }
+
+            return payload;
+        }
+
+        HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, BuildPayload(deviceId, runtimeDiagnostics), cancellationToken);
 
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound && !string.IsNullOrWhiteSpace(ResolveEnrollmentToken()))
         {
             response.Dispose();
             ClearPersistedDeviceId();
+            _inventoryPlanner.Reset();
             deviceId = await EnsureEnrolledAsync(cancellationToken);
-            runtimeDiagnostics = CollectRuntimeDiagnostics();
-            requestPayload = new
-            {
-                device_id = deviceId,
-                agent_version = agentVersion,
-                agent_build = agentBuild,
-                hostname = Environment.MachineName,
-                os_name = RuntimeInformation.OSDescription,
-                os_version = Environment.OSVersion.VersionString,
-                serial_number = serialNumber,
-                checkin_id = checkinId,
-                inventory,
-                runtime_diagnostics = runtimeDiagnostics,
-                uwf_status = BuildUwfStatus(runtimeDiagnostics),
-            };
-            response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, requestPayload, cancellationToken);
+            runtimeDiagnostics = _runtimeDiagnosticsCollector();
+            response = await SendDeviceJsonAsync(HttpMethod.Post, "device/checkin", deviceId, BuildPayload(deviceId, runtimeDiagnostics), cancellationToken);
+        }
+
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            // A server that enforces mutual TLS answers 401 with a client_certificate_* reason; get the certificate now so the next check-in works.
+            await TryRecoverFromMissingClientCertificateAsync(response, deviceId, cancellationToken);
         }
 
         response.EnsureSuccessStatusCode();
 
         CheckinResponseDto? responsePayload = await response.Content.ReadFromJsonAsync<CheckinResponseDto>(cancellationToken: cancellationToken);
+        if (responsePayload is not null && AnsweredByRelay(response))
+        {
+            // A relay is only a transport: it must not choose the time against which command expiry is judged. The agent's own clock is used.
+            responsePayload = new CheckinResponseDto { Commands = responsePayload.Commands, Bootstrap = responsePayload.Bootstrap, ProtectionAck = responsePayload.ProtectionAck };
+        }
+
+        await ApplyMtlsBootstrapAsync(responsePayload?.Bootstrap?.Mtls, deviceId, cancellationToken);
         _bootstrapConfiguration.PersistCheckinInterval(responsePayload?.Bootstrap?.CheckinIntervalSeconds);
         PersistBehaviorIngestToken(responsePayload?.Bootstrap?.BehaviorIngestToken);
+        _inventoryPlanner.Commit(inventoryReport);
+        _forceFullInventory = false;
+        _security.Events.Acknowledge(securityEvents.Count);
+        ApplyServerInventoryBootstrap(responsePayload?.Bootstrap);
+
+        // Tell the engine what the server stored (the recovery key and the events of the report above), so that it stops repeating them.
+        await ForwardProtectionAckAsync(responsePayload?.ProtectionAck, cancellationToken);
         return responsePayload ?? new CheckinResponseDto();
+    }
+
+    /// <summary>
+    /// A lightweight report sent right after the service starts, BEFORE the first check-in (whose inventory and telemetry take minutes the first time): only the
+    /// identity and the protection report go to <c>device/heartbeat</c>, so the dashboard shows the session the device is in now (not the one before the restart).
+    /// Best effort and never throws: a device that is not enrolled yet, a missing report or a server error just skip it; the normal check-in follows.
+    /// Returns true when the server accepted it.
+    /// </summary>
+    public async Task<bool> SendStartupProtectionReportAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            string? deviceId = CurrentDeviceId;
+            if (deviceId is null || _protection is null)
+            {
+                return false;
+            }
+
+            JsonElement? protection = await CollectProtectionReportAsync(cancellationToken);
+            if (protection is null)
+            {
+                return false;
+            }
+
+            var payload = new Dictionary<string, object?>
+            {
+                ["device_id"] = deviceId,
+                ["agent_version"] = ResolveAgentVersion(),
+                ["agent_build"] = ResolveAgentBuild(),
+                ["hostname"] = Environment.MachineName,
+                ["protection"] = protection.Value,
+            };
+            using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/heartbeat", deviceId, payload, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return false;
+            }
+
+            CheckinResponseDto? body = await response.Content.ReadFromJsonAsync<CheckinResponseDto>(cancellationToken: cancellationToken);
+            await ForwardProtectionAckAsync(body?.ProtectionAck, cancellationToken);
+            return true;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return false; // never break the start of the agent over this
+        }
+    }
+
+    private async Task<JsonElement?> CollectProtectionReportAsync(CancellationToken cancellationToken)
+    {
+        if (_protection is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            JsonElement? report = await _protection.CollectForCheckinAsync(cancellationToken);
+
+            // The recovery key does not travel in clear text (https, or this computer itself, or an explicit opt-in).
+            return report is null ? null : RecoveryKeyGuard.Apply(report.Value, _httpClient.BaseAddress);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return null; // Never break a check-in over the protection report.
+        }
+    }
+
+    private async Task ForwardProtectionAckAsync(ProtectionAckDto? acknowledgement, CancellationToken cancellationToken)
+    {
+        if (_protection is null || acknowledgement is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _protection.AcknowledgeAsync(acknowledgement, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            // The engine keeps the key and events and the server acknowledges them again with the next report.
+        }
     }
 
     public async Task<List<KeysetKeyDto>> GetKeysetAsync(CancellationToken cancellationToken)
@@ -119,7 +415,16 @@ public sealed class ApiClient
         response.EnsureSuccessStatusCode();
 
         KeysetResponseDto? keyset = await response.Content.ReadFromJsonAsync<KeysetResponseDto>(cancellationToken: cancellationToken);
-        return keyset?.Keys ?? [];
+        if (keyset is null)
+        {
+            return [.. _security.Validator.LastGoodKeys];
+        }
+
+        // The keys that verify commands only change when the keyset is signed by the pinned root (see KeysetTrustValidator). A refused
+        // keyset leaves the last good one in force and is reported as a security event.
+        KeysetDecision decision = _security.Validator.Validate(keyset);
+        _keysetTrustStatus = decision.Status;
+        return decision.Keys;
     }
 
     public async Task AckAsync(string jobRunId, CancellationToken cancellationToken)
@@ -143,13 +448,14 @@ public sealed class ApiClient
         CancellationToken cancellationToken)
     {
         string deviceId = ResolveDeviceId();
+        object? sendable = RecoveryKeyGuard.ApplyToResult(resultPayload, _httpClient.BaseAddress); // the key is withheld on an unsafe transport
         using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/job-result", deviceId, new
         {
             job_run_id = jobRunId,
             device_id = deviceId,
             status,
             exit_code = exitCode,
-            result_payload = resultPayload,
+            result_payload = sendable,
             execution_duration_ms = resultMeta?.GetValueOrDefault("execution_duration_ms"),
             stdout_sha256 = resultMeta?.GetValueOrDefault("stdout_sha256"),
             stderr_sha256 = resultMeta?.GetValueOrDefault("stderr_sha256"),
@@ -160,7 +466,33 @@ public sealed class ApiClient
             checkin_id = _lastCheckinId,
         }, cancellationToken);
         response.EnsureSuccessStatusCode();
+
+        // A result that carried a protection report is acknowledged like a check-in (recovery key, events).
+        if (_protection is not null && ResultCarriesProtectionReport(resultPayload))
+        {
+            try
+            {
+                JobResultResponseDto? body = await response.Content.ReadFromJsonAsync<JobResultResponseDto>(cancellationToken: cancellationToken);
+                await ForwardProtectionAckAsync(body?.ProtectionAck, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception)
+            {
+                // An unreadable body never fails a result that was accepted.
+            }
+        }
     }
+
+    private static bool ResultCarriesProtectionReport(object? resultPayload) => resultPayload switch
+    {
+        IDictionary<string, object?> map => map.TryGetValue("protection", out object? report) && report is not null,
+        JsonElement { ValueKind: JsonValueKind.Object } element => element.TryGetProperty("protection", out JsonElement report) && report.ValueKind == JsonValueKind.Object,
+        System.Text.Json.Nodes.JsonObject node => node.TryGetPropertyValue("protection", out var report) && report is not null,
+        _ => false,
+    };
 
     public async Task PostBehaviorEventsAsync(IReadOnlyList<BehaviorEventDto> events, CancellationToken cancellationToken)
     {
@@ -211,6 +543,32 @@ public sealed class ApiClient
 
     private async Task<string> EnsureEnrolledAsync(CancellationToken cancellationToken)
     {
+        // A sealed agent (golden image) stays silent on the reference PC and until Windows setup finished on a new PC; there it enrols with its
+        // own new keys. Identity files that should not be in an image copy are removed first, so no two PCs can share them.
+        SealStatus seal = _seal.Status();
+        if (seal.Sealed && !seal.GateOpen)
+        {
+            throw new AgentSealedException(seal.Detail);
+        }
+
+        if (seal.Sealed)
+        {
+            // The identity may be this PC's own: it enrolled, saved its device id and stopped (or could not delete seal.json) before the seal was
+            // opened. The marker written before the save tells it apart from an image leftover; erasing it would lock the PC out, as the
+            // enrolment token is already used.
+            string ownId = ResolveDeviceId();
+            if (ownId != EmptyDeviceId && (_seal.OwnsIdentity(ownId) || _seal.OwnsIdentity(ReadPersistedDeviceId())))
+            {
+                _seal.CompleteAfterEnrollment();
+                ConsumeEnrollmentToken();
+                return ownId;
+            }
+
+            _seal.RemoveLeftoverIdentity();
+            ClearPersistedDeviceId();
+            _requestSigningPublicKeyBase64 = null;
+        }
+
         string current = ResolveDeviceId();
         if (current != EmptyDeviceId)
         {
@@ -223,8 +581,8 @@ public sealed class ApiClient
             throw new InvalidOperationException("DMS_ENROLLMENT_TOKEN is missing. Agent cannot enroll. Set env var or C:\\ProgramData\\DMS\\enrollment-token.txt");
         }
 
-        var runtimeDiagnostics = CollectRuntimeDiagnostics();
-        var inventory = await DeviceInventoryCollector.CollectAsync(cancellationToken);
+        var runtimeDiagnostics = _runtimeDiagnosticsCollector();
+        var inventory = await _inventoryCollector(cancellationToken);
         string? serialNumber = ResolveSerialNumber(inventory);
         var enrollPayload = new
         {
@@ -273,7 +631,19 @@ public sealed class ApiClient
             throw new InvalidOperationException("Enrollment succeeded but device_id was not returned.");
         }
 
+        if (seal.Sealed)
+        {
+            _seal.RecordEnrollment(enrolled.DeviceId); // before the save: see the check at the top
+        }
+
         PersistDeviceId(enrolled.DeviceId);
+        if (seal.Sealed)
+        {
+            _seal.CompleteAfterEnrollment(); // right after the identity exists, before anything else can stop the agent
+        }
+
+        ConsumeEnrollmentToken();
+
         _bootstrapConfiguration.PersistCheckinInterval(enrolled.Bootstrap?.CheckinIntervalSeconds);
         PersistBehaviorIngestToken(enrolled.Bootstrap?.BehaviorIngestToken);
         return enrolled.DeviceId;
@@ -299,13 +669,25 @@ public sealed class ApiClient
         return EmptyDeviceId;
     }
 
+    private string? ReadPersistedDeviceId()
+    {
+        try
+        {
+            return File.Exists(_deviceIdPath) ? File.ReadAllText(_deviceIdPath).Trim() : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
     private void PersistDeviceId(string deviceId)
     {
         File.WriteAllText(_deviceIdPath, deviceId);
-        Environment.SetEnvironmentVariable("DMS_DEVICE_ID", deviceId, EnvironmentVariableTarget.Process);
+        _environment.Set("DMS_DEVICE_ID", deviceId, EnvironmentVariableTarget.Process);
         try
         {
-            Environment.SetEnvironmentVariable("DMS_DEVICE_ID", deviceId, EnvironmentVariableTarget.Machine);
+            _environment.Set("DMS_DEVICE_ID", deviceId, EnvironmentVariableTarget.Machine);
         }
         catch
         {
@@ -388,8 +770,100 @@ public sealed class ApiClient
         return false;
     }
 
+    /// <summary>
+    /// The enrolment token is a one-time credential: after a successful enrolment it is removed from the file, from the process and from
+    /// the machine environment (a value that came from appsettings cannot be edited here and is only ignored from now on).
+    /// </summary>
+    private void ConsumeEnrollmentToken()
+    {
+        _enrollmentTokenConsumed = true;
+        SecretFileStore.ShredFile(_enrollmentTokenPath);
+        foreach (EnvironmentVariableTarget target in new[] { EnvironmentVariableTarget.Process, EnvironmentVariableTarget.Machine })
+        {
+            try
+            {
+                if (!string.IsNullOrEmpty(_environment.Get("DMS_ENROLLMENT_TOKEN", target)))
+                {
+                    _environment.Set("DMS_ENROLLMENT_TOKEN", null, target);
+                }
+            }
+            catch (Exception)
+            {
+                // Not permitted (not elevated): the token file and the in-memory copy are gone; the variable is reported by the diagnostics.
+            }
+        }
+
+        if (File.Exists(_enrollmentTokenPath))
+        {
+            _security.Events.Record("enrollment_token_not_removed", "The enrolment token file could not be deleted after enrolment.");
+        }
+    }
+
+    private void ApplyInventoryPolicy()
+    {
+        InventoryPolicy policy = _security.Policy.Current.Inventory;
+        if (policy.FullIntervalMinutes is { } full)
+        {
+            _fullInventoryInterval = TimeSpan.FromMinutes(Math.Clamp(full, 15, 1440));
+        }
+
+        if (policy.CollectIntervalSeconds is { } collect)
+        {
+            _collectInventoryInterval = TimeSpan.FromSeconds(Math.Clamp(collect, 60, 3600));
+        }
+    }
+
+    private void ApplyServerInventoryBootstrap(BootstrapDto? bootstrap)
+    {
+        if (bootstrap is null)
+        {
+            return;
+        }
+
+        if (bootstrap.InventoryDeltaSupported is { } delta)
+        {
+            _serverSupportsInventoryDelta = delta;
+        }
+
+        if (bootstrap.InventoryFullIntervalMinutes is { } full)
+        {
+            _fullInventoryInterval = TimeSpan.FromMinutes(Math.Clamp(full, 15, 1440));
+        }
+
+        if (bootstrap.InventoryCollectIntervalSeconds is { } collect)
+        {
+            _collectInventoryInterval = TimeSpan.FromSeconds(Math.Clamp(collect, 60, 3600));
+        }
+
+        if (bootstrap.InventoryFullRequested == true)
+        {
+            _forceFullInventory = true;
+        }
+    }
+
+    private Dictionary<string, object?> BuildAgentSecurityReport(IReadOnlyList<SecurityEvent> events)
+    {
+        AgentPolicy policy = _security.Policy.Current;
+        return new Dictionary<string, object?>
+        {
+            ["transport"] = _security.Transport.Label,
+            ["trust_status"] = _keysetTrustStatus,
+            ["trust_root_kids"] = _security.Validator.Bundle.RootKeys.Select(k => k.Kid).ToArray(),
+            ["trust_pin_source"] = _security.Validator.Bundle.PinSource,
+            ["device_key_storage"] = "dpapi_machine",
+            ["policy_version"] = policy.Version,
+            ["run_command_enabled"] = policy.RunCommand.Enabled,
+            ["events"] = events.Take(20).Select(e => new { at = e.At.ToString("O"), kind = e.Kind, detail = e.Detail }).ToArray(),
+        };
+    }
+
     private string? ResolveEnrollmentToken()
     {
+        if (_enrollmentTokenConsumed)
+        {
+            return null;
+        }
+
         if (!string.IsNullOrWhiteSpace(_bootstrapConfiguration.EnrollmentToken))
         {
             return _bootstrapConfiguration.EnrollmentToken;
@@ -421,17 +895,90 @@ public sealed class ApiClient
             return _behaviorIngestToken;
         }
 
-        if (File.Exists(_behaviorIngestTokenPath))
+        string protectedPath = Path.Combine(_security.SecurityDirectory, "behavior-ingest-token.dpapi");
+        try
         {
-            string fileToken = File.ReadAllText(_behaviorIngestTokenPath).Trim();
-            if (!string.IsNullOrWhiteSpace(fileToken))
+            byte[]? stored = _security.Secrets.Read(protectedPath);
+            if (stored is not null && Encoding.UTF8.GetString(stored).Trim() is { Length: > 0 } protectedToken)
             {
-                _behaviorIngestToken = fileToken;
+                _behaviorIngestToken = protectedToken;
                 return _behaviorIngestToken;
             }
+
+            if (File.Exists(_behaviorIngestTokenPath))
+            {
+                string fileToken = File.ReadAllText(_behaviorIngestTokenPath).Trim();
+                if (!string.IsNullOrWhiteSpace(fileToken))
+                {
+                    // Migration: the legacy plain-text token moves into the protected store.
+                    _security.Secrets.Write(protectedPath, Encoding.UTF8.GetBytes(fileToken));
+                    SecretFileStore.ShredFile(_behaviorIngestTokenPath);
+                    _behaviorIngestToken = fileToken;
+                    return _behaviorIngestToken;
+                }
+            }
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            // Unreadable token: the next check-in delivers a new one.
         }
 
         return string.Empty;
+    }
+
+    /// <summary>Mutual TLS after a successful check-in. Never throws (check-in must not depend on it); with mtls off nothing happens.</summary>
+    private async Task ApplyMtlsBootstrapAsync(string? announcedMode, string deviceId, CancellationToken cancellationToken)
+    {
+        if (_deviceCertificates is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _deviceCertificates.EnsureAsync(MtlsModeParser.Parse(announcedMode), deviceId, new DeviceSignedCertificateIssuer(this, deviceId), cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Swallowed on purpose: the manager already records failures and backs off.
+        }
+    }
+
+    private async Task TryRecoverFromMissingClientCertificateAsync(HttpResponseMessage response, string deviceId, CancellationToken cancellationToken)
+    {
+        if (_deviceCertificates is null)
+        {
+            return;
+        }
+
+        try
+        {
+            string body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (body.Contains("client_certificate_required", StringComparison.Ordinal) || body.Contains("client_certificate_invalid", StringComparison.Ordinal))
+            {
+                await _deviceCertificates.EnsureAsync(MtlsMode.Required, deviceId, new DeviceSignedCertificateIssuer(this, deviceId), cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // The 401 is reported by EnsureSuccessStatusCode as before.
+        }
+    }
+
+    /// <summary><c>POST device/pki/certificate</c> with the normal device-signed request (the endpoint is exempt from the client-certificate check).</summary>
+    private sealed class DeviceSignedCertificateIssuer(ApiClient owner, string deviceId) : ICertificateIssuer
+    {
+        public async Task<IssuedCertificate> RequestAsync(string csrPem, CancellationToken cancellationToken)
+        {
+            using HttpResponseMessage response = await owner.SendDeviceJsonAsync(HttpMethod.Post, "device/pki/certificate", deviceId, new Dictionary<string, object?> { ["csr_pem"] = csrPem }, cancellationToken);
+            string body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new CertificateIssueException($"the server refused the certificate request ({(int)response.StatusCode}): {(body.Length > 200 ? body[..200] : body)}", (int)response.StatusCode);
+            }
+
+            return CertificateResponse.Parse(body);
+        }
     }
 
     private void PersistBehaviorIngestToken(string? token)
@@ -443,8 +990,144 @@ public sealed class ApiClient
 
         string normalized = token.Trim();
         _behaviorIngestToken = normalized;
-        Directory.CreateDirectory(_bootstrapConfiguration.DmsDirectory);
-        File.WriteAllText(_behaviorIngestTokenPath, normalized);
+        _security.Secrets.Write(Path.Combine(_security.SecurityDirectory, "behavior-ingest-token.dpapi"), Encoding.UTF8.GetBytes(normalized));
+        SecretFileStore.ShredFile(_behaviorIngestTokenPath);
+    }
+
+    // ---- Imaging (IImagingApi) -----------------------------------------------------------------------------------------------
+
+    public async Task<JsonDocument> GetImagingPersonalizeAsync(string deploymentId, CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Get, $"device/imaging/deployments/{Uri.EscapeDataString(deploymentId)}/personalize", deviceId, new { }, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"personalization refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
+        }
+
+        return JsonDocument.Parse(body);
+    }
+
+    public async Task<bool> PostImagingReportAsync(JsonElement result, CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/imaging/report", deviceId, new { result, device_id = deviceId }, cancellationToken);
+        return response.IsSuccessStatusCode;
+    }
+
+    public async Task<(long ReceivedBytes, int ChunkBytes)> StartImagingCaptureUploadAsync(string deploymentId, long sizeBytes, string sha256, CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, $"device/imaging/deployments/{Uri.EscapeDataString(deploymentId)}/capture", deviceId, new { size_bytes = sizeBytes, sha256 }, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"capture upload refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
+        }
+
+        using JsonDocument doc = ParseImagingAnswer(body, response.StatusCode, "capture upload");
+        if (!doc.RootElement.TryGetProperty("received_bytes", out JsonElement received) || received.ValueKind != JsonValueKind.Number
+            || !doc.RootElement.TryGetProperty("chunk_bytes", out JsonElement chunkBytes) || chunkBytes.ValueKind != JsonValueKind.Number)
+        {
+            throw new HttpRequestException("capture upload: the server's answer has no received_bytes and chunk_bytes.");
+        }
+
+        return (received.GetInt64(), chunkBytes.GetInt32());
+    }
+
+    /// <summary>Parses a JSON answer of the imaging API; an empty body is <c>{}</c>, a body that is not JSON (a proxy's HTML page) a clear error.</summary>
+    private static JsonDocument ParseImagingAnswer(string body, HttpStatusCode status, string what)
+    {
+        try
+        {
+            return JsonDocument.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body);
+        }
+        catch (JsonException)
+        {
+            throw new HttpRequestException($"{what}: the server answered {(int)status} with something that is not JSON ({Imaging.ImagingText.Message(body)}).");
+        }
+    }
+
+    /// <summary>One capture chunk (raw bytes; the request signature covers their SHA-256). Returns the bytes the server holds after it.</summary>
+    public async Task<long> PutImagingCaptureChunkAsync(string deploymentId, long start, byte[] chunk, int length, long total, CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        string relative = $"device/imaging/deployments/{Uri.EscapeDataString(deploymentId)}/capture";
+        using HttpResponseMessage response = await SendWithRetryAsync(ct =>
+        {
+            Uri requestUri = _httpClient.BaseAddress is null ? new Uri("/" + relative, UriKind.Relative) : new Uri(_httpClient.BaseAddress, relative);
+            var request = new HttpRequestMessage(HttpMethod.Put, requestUri) { Content = new ByteArrayContent(chunk, 0, length) };
+            request.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/octet-stream");
+            request.Content.Headers.TryAddWithoutValidation("Content-Range", $"bytes {start}-{start + length - 1}/{total}");
+            string timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString();
+            string nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(16));
+            string bodyHash = Convert.ToHexString(SHA256.HashData(chunk.AsSpan(0, length))).ToLowerInvariant();
+            string message = string.Join("\n", ["PUT", request.RequestUri?.PathAndQuery ?? "/" + relative, timestamp, nonce, deviceId, bodyHash]);
+            request.Headers.TryAddWithoutValidation("X-DMS-Device-Id", deviceId);
+            request.Headers.TryAddWithoutValidation("X-DMS-Timestamp", timestamp);
+            request.Headers.TryAddWithoutValidation("X-DMS-Nonce", nonce);
+            request.Headers.TryAddWithoutValidation("X-DMS-Signature", Convert.ToBase64String(SignDeviceRequest(Encoding.UTF8.GetBytes(message))));
+            return _httpClient.SendAsync(request, ct);
+        }, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        // The status comes first: an error page (HTML, empty) is reported as what it is, not as a JSON failure.
+        if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+        {
+            try
+            {
+                using JsonDocument conflict = JsonDocument.Parse(body);
+                if (conflict.RootElement.ValueKind == JsonValueKind.Object && conflict.RootElement.TryGetProperty("offset", out JsonElement offset) && offset.ValueKind == JsonValueKind.Number)
+                {
+                    return offset.GetInt64();
+                }
+            }
+            catch (JsonException)
+            {
+                // Reported below as a refusal.
+            }
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"capture chunk refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
+        }
+
+        using JsonDocument doc = ParseImagingAnswer(body, response.StatusCode, "capture chunk");
+        if (!doc.RootElement.TryGetProperty("received_bytes", out JsonElement received) || received.ValueKind != JsonValueKind.Number)
+        {
+            throw new HttpRequestException("capture chunk: the server's answer has no received_bytes.");
+        }
+
+        return received.GetInt64();
+    }
+
+    public async Task<string> GetImagingDomainJoinBlobAsync(CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/imaging/domain-join", deviceId, new { device_id = deviceId }, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"domain join refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
+        }
+
+        using JsonDocument doc = JsonDocument.Parse(body);
+        return doc.RootElement.GetProperty("blob").GetString() ?? string.Empty;
+    }
+
+    public async Task<string> GetAgentSealTokenAsync(CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/imaging/seal", deviceId, new { device_id = deviceId }, cancellationToken);
+        string body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"seal refused ({(int)response.StatusCode}): {Imaging.ImagingText.Message(body)}");
+        }
+
+        using JsonDocument doc = JsonDocument.Parse(body);
+        return doc.RootElement.GetProperty("token").GetString() ?? string.Empty;
     }
 
     private async Task<HttpResponseMessage> SendDeviceJsonAsync(
@@ -534,21 +1217,8 @@ public sealed class ApiClient
 
     private byte[] ResolveOrCreateRequestSigningPrivateKeyBytes()
     {
-        if (File.Exists(_requestSigningPrivateKeyPath))
-        {
-            string encoded = File.ReadAllText(_requestSigningPrivateKeyPath).Trim();
-            byte[]? existing = DecodeBase64OrNull(encoded);
-            if (existing is { Length: 32 })
-            {
-                return existing;
-            }
-        }
-
-        byte[] privateKeyBytes = RandomNumberGenerator.GetBytes(32);
-        Directory.CreateDirectory(_bootstrapConfiguration.DmsDirectory);
-        File.WriteAllText(_requestSigningPrivateKeyPath, Convert.ToBase64String(privateKeyBytes));
-
-        return privateKeyBytes;
+        // The key lives DPAPI-protected in the SYSTEM-only Security folder; a legacy plain-text key is migrated (same key, same identity).
+        return _deviceKeyStore.GetOrCreate();
     }
 
     private static byte[]? DecodeBase64OrNull(string? value)
@@ -568,18 +1238,19 @@ public sealed class ApiClient
         }
     }
 
-    private static HttpClient CreateHttpClient(string baseAddress)
-    {
-        SocketsHttpHandler handler = new()
-        {
-            AutomaticDecompression = DecompressionMethods.GZip | DecompressionMethods.Deflate,
-            ConnectTimeout = TimeSpan.FromSeconds(10),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(10),
-            PooledConnectionIdleTimeout = TimeSpan.FromMinutes(2),
-            UseCookies = false,
-        };
+    private bool AnsweredByRelay(HttpResponseMessage response) =>
+        _failover is not null
+        && response.RequestMessage is { } message
+        && message.Options.TryGetValue(FailoverHandler.UsedEndpointKey, out Uri? used)
+        && !_failover.IsPrimary(used);
 
-        return new HttpClient(handler)
+    private static HttpClient CreateHttpClient(string baseAddress, IReadOnlyList<System.Security.Cryptography.X509Certificates.X509Certificate2> pinnedCas, Func<System.Security.Cryptography.X509Certificates.X509Certificate2?>? clientCertificate = null, FailoverEndpoints? failover = null)
+    {
+        // TLS 1.2+, no redirects, and, when an internal CA is pinned, only certificates that chain to it (relays hold certificates of the same CA).
+        SocketsHttpHandler handler = MtlsHttpClientFactory.CreateHandler(pinnedCas, clientCertificate);
+        HttpMessageHandler pipeline = failover is null ? handler : new FailoverHandler(failover, handler);
+
+        return new HttpClient(pipeline)
         {
             BaseAddress = new Uri(baseAddress),
             Timeout = TimeSpan.FromSeconds(30),
@@ -806,16 +1477,9 @@ public sealed class ApiClient
         }
         static Dictionary<string, object?> ReadUwfDiagnostics()
         {
-            var result = new Dictionary<string, object?>
-            {
-                ["uwf_supported"] = RuntimeInformation.IsOSPlatform(OSPlatform.Windows),
-                ["uwf_feature_enabled"] = false,
-                ["uwf_tool_available"] = false,
-                ["uwf_filter_enabled"] = null,
-                ["uwf_filter_next_enabled"] = null,
-                ["uwf_volume_c_protected"] = null,
-                ["uwf_volume_c_next_protected"] = null,
-            };
+            // uwf_supported is the engine's exact EditionID allowlist (Enterprise, Education, IoT Enterprise and their N / LTSC variants),
+            // not "this is Windows": Pro and Pro Education cannot use the Unified Write Filter.
+            var result = UwfSupport.NewDiagnostics(UwfSupport.ReadEditionId(), RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
 
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
             {

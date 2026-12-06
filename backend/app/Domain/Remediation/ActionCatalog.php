@@ -20,6 +20,11 @@ class ActionCatalog
 
         $rows = AutonomousActionDefinition::query()->where('enabled', true)->get();
         foreach ($rows as $row) {
+            // The protection namespace is closed: rows cannot add protection/thaw/power-style actions to the catalog.
+            if (ProtectionAiActions::isReservedButNotVetted((string) $row->action_key)) {
+                continue;
+            }
+
             $definitions[(string) $row->action_key] = array_merge(
                 $definitions[(string) $row->action_key] ?? [],
                 [
@@ -42,6 +47,11 @@ class ActionCatalog
                     'risk' => (string) $row->safety_class,
                 ]
             );
+        }
+
+        // Database overrides can tune a vetted protection action's text and cooldown, never its safety properties.
+        foreach (ProtectionAiActions::keys() as $key) {
+            $definitions[$key] = array_merge($definitions[$key] ?? [], ProtectionAiActions::pinnedDefinition($key));
         }
 
         return $definitions;
@@ -113,6 +123,34 @@ class ActionCatalog
             'notify_admin' => $this->definition('Notify Admin', 'Create an operator-visible notification for manual follow-up.', 'safe', ['device', 'fleet'], [], false, 'recommend_only', false, true, 'manual', []),
             'create_ticket' => $this->definition('Create Ticket', 'Escalate the issue into the ticketing workflow.', 'safe', ['device', 'fleet'], [], false, 'recommend_only', false, true, 'manual', []),
             'require_manual_investigation' => $this->definition('Require Manual Investigation', 'Stop automation and require an analyst review.', 'safe', ['device', 'fleet'], [], false, 'recommend_only', false, true, 'manual', []),
+        ] + $this->protectionDefaults();
+    }
+
+    /**
+     * The only Workstation Protection operations the AI may propose (see ProtectionAiActions). They execute through
+     * ProtectionCommandService with origin "ai", never as raw jobs, so the protection module's own approval gate,
+     * permissions and audit apply on top of the remediation approval.
+     *
+     * @return array<string,array<string,mixed>>
+     */
+    private function protectionDefaults(): array
+    {
+        return [
+            ProtectionAiActions::REFRESH_STATUS => $this->definition(
+                'Refresh Protection Status',
+                'Ask the device to re-read and report its Workstation Protection state. Read-only.',
+                'safe', ['device'], [], false, 'recommend_only', true, false, ProtectionAiActions::EXECUTION_STRATEGY, []
+            ),
+            ProtectionAiActions::COLLECT_DIAGNOSTICS => $this->definition(
+                'Collect Protection Diagnostics',
+                'Collect protection preflight checks, recent engine events and the engine log tail from the device. Read-only.',
+                'safe', ['device'], [], false, 'recommend_only', true, false, ProtectionAiActions::EXECUTION_STRATEGY, []
+            ),
+            ProtectionAiActions::REFREEZE => array_merge($this->definition(
+                'Re-freeze Device',
+                'Set the protection mode of a device that should be protected back to frozen for its next restart. No restart is forced. Needs a plan approval and the protection module approval.',
+                'moderate', ['device'], [], false, 'approval_required', true, false, ProtectionAiActions::EXECUTION_STRATEGY, []
+            ), ['cooldown_minutes' => 60]),
         ];
     }
 

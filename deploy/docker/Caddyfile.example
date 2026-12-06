@@ -1,0 +1,32 @@
+# Caddy as the reverse proxy in front of the DMS nginx container (alternative to docker-compose.tls.yml).
+# Replace dms.example.org. Two modes, pick one:
+#
+# 1) Internal CA certificate issued by DMS (no public DNS needed). Mount ${APP_SHARED_DIR}/storage/app/pki/deploy at /etc/dms/tls.
+# 2) Public/ACME: delete the "tls" line; Caddy obtains and renews a Let's Encrypt certificate itself (needs public DNS + ports 80/443).
+#
+# After a DMS renewal (daily) Caddy picks up changed files on reload:  caddy reload --config /etc/caddy/Caddyfile
+
+dms.example.org {
+	tls /etc/dms/tls/fullchain.pem /etc/dms/tls/privkey.pem
+
+	# Optional mutual TLS for agents (Settings > Certificates & trust):
+	#tls /etc/dms/tls/fullchain.pem /etc/dms/tls/privkey.pem {
+	#	client_auth {
+	#		mode verify_if_given          # or require_and_verify
+	#		trusted_ca_cert_file /etc/dms/tls/ca.pem
+	#	}
+	#}
+
+	reverse_proxy nginx:80 {
+		# Without mutual TLS: overwrite the headers so a client cannot forge them.
+		header_up X-SSL-Client-Verify "NONE"
+		header_up X-SSL-Client-Serial ""
+		header_up X-SSL-Client-Fingerprint ""
+		# With client_auth mode require_and_verify (every request has a verified certificate) use instead:
+		#header_up X-SSL-Client-Verify "SUCCESS"
+		#header_up X-SSL-Client-Serial "{http.request.tls.client.serial}"
+		# (keep header_up X-SSL-Client-Fingerprint "" in both modes; the serial is the key the application uses)
+		# For "optional" mutual TLS prefer the nginx setup in nginx/tls.conf: it reports NONE/SUCCESS per request.
+		# This example is untested here; check placeholder names against your Caddy version.
+	}
+}

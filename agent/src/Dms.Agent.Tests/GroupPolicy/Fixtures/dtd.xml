@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE Rsop [
+  <!ENTITY lol "lol">
+  <!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;">
+]>
+<Rsop xmlns="http://www.microsoft.com/GroupPolicy/Rsop">
+  <ReadTime>2026-12-03T09:15:42</ReadTime>
+  <ComputerResults>
+    <Name>&lol2;</Name>
+  </ComputerResults>
+</Rsop>

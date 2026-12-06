@@ -1,0 +1,722 @@
+<?php
+
+namespace App\Http\Controllers\Web\Packages;
+
+use App\Http\Controllers\Controller;
+use App\Models\Device;
+use App\Models\DeviceGroup;
+use App\Models\DmsJob;
+use App\Models\JobRun;
+use App\Models\PackageFile;
+use App\Models\PackageModel;
+use App\Models\PackageVersion;
+use App\Services\AuditLogger;
+use App\Services\Packages\PackageDeliveryService;
+use App\Services\Packages\PackageUninstallService;
+use App\Services\Packages\RemoteArtifactService;
+use App\Services\Packages\WindowsStoreIconResolver;
+use App\Support\Admin\ReadsControlPlaneSettings;
+use App\Support\UploadFileName;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+
+class PackageController extends Controller
+{
+    use ReadsControlPlaneSettings;
+
+    public function packages(): View
+    {
+        $packages = PackageModel::query()->latest('updated_at')->paginate(20);
+        $packageIds = $packages->pluck('id');
+        $versions = PackageVersion::query()
+            ->whereIn('package_id', $packageIds)
+            ->orderByDesc('created_at')
+            ->get();
+
+        $filesByVersion = PackageFile::query()
+            ->whereIn('package_version_id', $versions->pluck('id'))
+            ->get()
+            ->keyBy('package_version_id');
+
+        $versionIds = $versions->pluck('id')->all();
+        $deploymentJobs = DmsJob::query()
+            ->whereIn('job_type', ['install_package', 'install_msi', 'install_exe', 'install_custom', 'install_archive', 'uninstall_package', 'uninstall_msi', 'uninstall_exe', 'uninstall_archive'])
+            ->latest('created_at')
+            ->limit(300)
+            ->get()
+            ->filter(function (DmsJob $job) use ($versionIds) {
+                $payload = is_array($job->payload) ? $job->payload : [];
+                $packageVersionId = (string) ($payload['package_version_id'] ?? '');
+                return $packageVersionId !== '' && in_array($packageVersionId, $versionIds, true);
+            })
+            ->values();
+
+        $deploymentDeviceIds = $deploymentJobs->where('target_type', 'device')->pluck('target_id')->filter()->unique()->values();
+        $deploymentGroupIds = $deploymentJobs->where('target_type', 'group')->pluck('target_id')->filter()->unique()->values();
+        $deploymentDeviceNames = Device::query()->whereIn('id', $deploymentDeviceIds)->pluck('hostname', 'id');
+        $deploymentGroupNames = DeviceGroup::query()->whereIn('id', $deploymentGroupIds)->pluck('name', 'id');
+        $versionsById = $versions->keyBy('id');
+        $packagesById = $packages->getCollection()->keyBy('id');
+
+        return view('admin.packages', [
+            'packages' => $packages,
+            'versionsByPackage' => $versions->groupBy('package_id'),
+            'filesByVersion' => $filesByVersion,
+            'devices' => Device::query()->orderBy('hostname')->get(['id', 'hostname']),
+            'groups' => DeviceGroup::query()->orderBy('name')->get(['id', 'name']),
+            'deploymentJobs' => $deploymentJobs,
+            'deploymentDeviceNames' => $deploymentDeviceNames,
+            'deploymentGroupNames' => $deploymentGroupNames,
+            'versionsById' => $versionsById,
+            'packagesById' => $packagesById,
+        ]);
+    }
+
+    public function packageDetail(string $packageId): View
+    {
+        $package = PackageModel::query()->findOrFail($packageId);
+        $versions = PackageVersion::query()
+            ->where('package_id', $package->id)
+            ->latest('created_at')
+            ->get();
+
+        $filesByVersion = PackageFile::query()
+            ->whereIn('package_version_id', $versions->pluck('id'))
+            ->get()
+            ->keyBy('package_version_id');
+
+        $versionIds = $versions->pluck('id')->all();
+        $deploymentJobs = DmsJob::query()
+            ->whereIn('job_type', ['install_package', 'install_msi', 'install_exe', 'install_custom', 'install_archive', 'uninstall_package', 'uninstall_msi', 'uninstall_exe', 'uninstall_archive'])
+            ->latest('created_at')
+            ->limit(500)
+            ->get()
+            ->filter(function (DmsJob $job) use ($versionIds) {
+                $payload = is_array($job->payload) ? $job->payload : [];
+                $packageVersionId = (string) ($payload['package_version_id'] ?? '');
+                return $packageVersionId !== '' && in_array($packageVersionId, $versionIds, true);
+            })
+            ->values();
+
+        $deviceNames = Device::query()
+            ->whereIn('id', $deploymentJobs->where('target_type', 'device')->pluck('target_id')->unique()->values())
+            ->pluck('hostname', 'id');
+        $groupNames = DeviceGroup::query()
+            ->whereIn('id', $deploymentJobs->where('target_type', 'group')->pluck('target_id')->unique()->values())
+            ->pluck('name', 'id');
+
+        $runSummaryByJob = JobRun::query()
+            ->selectRaw(
+                "job_id,
+                count(*) as total_runs,
+                sum(case when status = 'success' then 1 else 0 end) as success_runs,
+                sum(case when status = 'failed' then 1 else 0 end) as failed_runs,
+                sum(case when status in ('pending','acked','running') then 1 else 0 end) as pending_runs"
+            )
+            ->whereIn('job_id', $deploymentJobs->pluck('id'))
+            ->groupBy('job_id')
+            ->get()
+            ->keyBy('job_id');
+
+        return view('admin.package-detail', [
+            'package' => $package,
+            'versions' => $versions,
+            'filesByVersion' => $filesByVersion,
+            'deploymentJobs' => $deploymentJobs,
+            'runSummaryByJob' => $runSummaryByJob,
+            'deviceNames' => $deviceNames,
+            'groupNames' => $groupNames,
+            'devices' => Device::query()->orderBy('hostname')->get(['id', 'hostname']),
+            'groups' => DeviceGroup::query()->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    public function createPackage(Request $request, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'slug' => ['required', 'string', 'max:255'],
+            'publisher' => ['nullable', 'string', 'max:255'],
+            'package_type' => ['required', 'in:winget,msi,exe,custom,config_file,archive_bundle'],
+        ]);
+
+        $package = PackageModel::query()->create([
+            'id' => (string) Str::uuid(),
+            ...$data,
+        ]);
+
+        $auditLogger->log('package.create.web', 'package', $package->id, null, $package->toArray(), $request->user()?->id);
+
+        return back()->with('status', 'Package created.');
+    }
+
+    public function createPackageVersion(Request $request, string $packageId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'version' => ['required', 'string', 'max:100'],
+            'channel' => ['nullable', 'string', 'max:100'],
+            'source_uri' => ['nullable', 'url'],
+            'sha256' => ['nullable', 'string', 'size:64'],
+            'size_bytes' => ['nullable', 'integer', 'min:0'],
+            'file_name' => ['nullable', 'string', 'max:255'],
+            'install_args_json' => ['nullable', 'json'],
+            'uninstall_args_json' => ['nullable', 'json'],
+            'artifact' => ['nullable', 'file', 'max:'.(int) config('dms.max_package_artifact_kb', 1048576)],
+            'detection_type' => ['required', 'in:registry,file,product_code,version'],
+            'detection_value' => ['required', 'string', 'max:1000'],
+            'config_target_path' => ['nullable', 'string', 'max:1000'],
+            'backup_existing' => ['nullable', 'boolean'],
+            'restart_service' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        $hasSourceUri = ! empty($data['source_uri']);
+        $hasSha256 = ! empty($data['sha256']);
+        if ($hasSourceUri xor $hasSha256) {
+            return back()->withErrors([
+                'package_version' => 'Source URI requires SHA256, and SHA256 requires Source URI. Provide both fields together.',
+            ])->withInput();
+        }
+
+        $package = PackageModel::query()->findOrFail($packageId);
+        $installArgs = null;
+        if (! empty($data['install_args_json'])) {
+            $installArgs = json_decode($data['install_args_json'], true, 512, JSON_THROW_ON_ERROR);
+        }
+        if ($package->package_type === 'config_file') {
+            $targetPath = trim((string) ($data['config_target_path'] ?? ''));
+            if ($targetPath === '') {
+                return back()->withErrors([
+                    'package_version' => 'Config file package requires target path (for example C:\\ProgramData\\Vendor\\config.json).',
+                ])->withInput();
+            }
+            $installArgs = is_array($installArgs) ? $installArgs : [];
+            $installArgs['config_target_path'] = $targetPath;
+            $installArgs['backup_existing'] = (bool) ($data['backup_existing'] ?? true);
+            if (! empty($data['restart_service'])) {
+                $installArgs['restart_service'] = trim((string) $data['restart_service']);
+            }
+        }
+        $uninstallArgs = null;
+        if (! empty($data['uninstall_args_json'])) {
+            $uninstallArgs = json_decode($data['uninstall_args_json'], true, 512, JSON_THROW_ON_ERROR);
+        }
+
+        $version = PackageVersion::query()->create([
+            'id' => (string) Str::uuid(),
+            'package_id' => $packageId,
+            'version' => $data['version'],
+            'channel' => $data['channel'] ?? 'stable',
+            'install_args' => $installArgs,
+            'uninstall_args' => $uninstallArgs,
+            'detection_rules' => [
+                'type' => $data['detection_type'],
+                'value' => $data['detection_value'],
+            ],
+        ]);
+
+        if ($request->hasFile('artifact')) {
+            $artifact = $request->file('artifact');
+            $safeArtifactName = app(UploadFileName::class)->safeUploadFileName((string) $artifact->getClientOriginalName());
+            $storedPath = $artifact->storeAs(
+                'package-artifacts/'.$package->id.'/'.$version->id,
+                Str::uuid().'_'.$safeArtifactName
+            );
+
+            PackageFile::query()->create([
+                'id' => (string) Str::uuid(),
+                'package_version_id' => $version->id,
+                'file_name' => $safeArtifactName,
+                'source_uri' => 'uploaded://'.$storedPath,
+                'size_bytes' => (int) ($artifact->getSize() ?? 0),
+                'sha256' => strtolower(hash_file('sha256', $artifact->getRealPath())),
+                'signature_metadata' => [
+                    'storage_path' => $storedPath,
+                ],
+            ]);
+        } elseif (! empty($data['source_uri']) && ! empty($data['sha256'])) {
+            PackageFile::query()->create([
+                'id' => (string) Str::uuid(),
+                'package_version_id' => $version->id,
+                'file_name' => $data['file_name'] ?? basename(parse_url($data['source_uri'], PHP_URL_PATH) ?: 'package.bin'),
+                'source_uri' => $data['source_uri'],
+                'size_bytes' => (int) ($data['size_bytes'] ?? 0),
+                'sha256' => strtolower($data['sha256']),
+            ]);
+        }
+
+        $auditLogger->log('package.version.create.web', 'package_version', $version->id, null, $version->toArray(), $request->user()?->id);
+
+        return back()->with('status', 'Package version created.');
+    }
+
+    public function deletePackageVersion(Request $request, string $packageId, string $versionId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $package = PackageModel::query()->findOrFail($packageId);
+        $version = PackageVersion::query()
+            ->where('id', $versionId)
+            ->where('package_id', $package->id)
+            ->firstOrFail();
+
+        $before = $version->toArray();
+        $files = PackageFile::query()->where('package_version_id', $version->id)->get();
+        $queuedUninstalls = app(PackageUninstallService::class)->queueUninstallForInstalledDevices([$version], $request->user()?->id);
+        $deployCleanup = $this->deletePackageDeploymentData([$version->id]);
+
+        $deletedArtifacts = 0;
+        foreach ($files as $file) {
+            $deletedArtifacts += $this->deletePackageArtifactForFile($file) ? 1 : 0;
+        }
+        \Illuminate\Support\Facades\Storage::deleteDirectory('package-artifacts/'.$package->id.'/'.$version->id);
+
+        \DB::transaction(function () use ($version) {
+            PackageFile::query()->where('package_version_id', $version->id)->delete();
+            PackageVersion::query()->where('id', $version->id)->delete();
+        });
+
+        $auditLogger->log('package.version.delete.web', 'package_version', $version->id, $before, [
+            'package_id' => $package->id,
+            'deleted_files' => $files->count(),
+            'deleted_artifacts' => $deletedArtifacts,
+            'deleted_jobs' => $deployCleanup['jobs'],
+            'deleted_job_runs' => $deployCleanup['job_runs'],
+            'queued_uninstall_jobs' => $queuedUninstalls,
+        ], $request->user()?->id);
+
+        return back()->with('status', "Package version deleted. Queued {$queuedUninstalls} uninstall job(s).");
+    }
+
+    public function deletePackage(Request $request, string $packageId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $package = PackageModel::query()->findOrFail($packageId);
+        $before = $package->toArray();
+        $versions = PackageVersion::query()->where('package_id', $package->id)->get(['id']);
+        $fullVersions = PackageVersion::query()->where('package_id', $package->id)->get();
+        $versionIds = $versions->pluck('id')->values()->all();
+        $files = PackageFile::query()->whereIn('package_version_id', $versionIds)->get();
+        $queuedUninstalls = app(PackageUninstallService::class)->queueUninstallForInstalledDevices($fullVersions->all(), $request->user()?->id);
+        $deployCleanup = $this->deletePackageDeploymentData($versionIds);
+
+        $deletedArtifacts = 0;
+        foreach ($files as $file) {
+            $deletedArtifacts += $this->deletePackageArtifactForFile($file) ? 1 : 0;
+        }
+        \Illuminate\Support\Facades\Storage::deleteDirectory('package-artifacts/'.$package->id);
+
+        \DB::transaction(function () use ($package, $versionIds) {
+            if ($versionIds !== []) {
+                PackageFile::query()->whereIn('package_version_id', $versionIds)->delete();
+                PackageVersion::query()->whereIn('id', $versionIds)->delete();
+            }
+            PackageModel::query()->where('id', $package->id)->delete();
+        });
+
+        $auditLogger->log('package.delete.web', 'package', $package->id, $before, [
+            'deleted_versions' => count($versionIds),
+            'deleted_files' => $files->count(),
+            'deleted_artifacts' => $deletedArtifacts,
+            'deleted_jobs' => $deployCleanup['jobs'],
+            'deleted_job_runs' => $deployCleanup['job_runs'],
+            'queued_uninstall_jobs' => $queuedUninstalls,
+        ], $request->user()?->id);
+
+        return redirect()->route('admin.packages')->with('status', "Package deleted. Queued {$queuedUninstalls} uninstall job(s).");
+    }
+
+    public function deployPackageVersion(Request $request, string $versionId, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'target_scope' => ['required', 'in:all,device,group'],
+            'target_id' => ['nullable', 'uuid'],
+            'priority' => ['nullable', 'integer', 'min:1', 'max:1000'],
+            'stagger_seconds' => ['nullable', 'integer', 'min:0', 'max:3600'],
+            'expires_hours' => ['nullable', 'integer', 'min:1', 'max:168'],
+            'public_base_url' => ['nullable', 'url'],
+        ]);
+
+        if ($data['target_scope'] !== 'all' && empty($data['target_id'])) {
+            return back()->withErrors(['package_deploy' => 'Select a target device/group, or use "all".'])->withInput();
+        }
+
+        $version = PackageVersion::query()->findOrFail($versionId);
+        $package = PackageModel::query()->findOrFail($version->package_id);
+        $installArgs = is_array($version->install_args) ? $version->install_args : [];
+        $detection = app(PackageDeliveryService::class)->normalizeDetectionRule(is_array($version->detection_rules) ? $version->detection_rules : []);
+        $priority = (int) ($data['priority'] ?? 100);
+        $staggerSeconds = (int) ($data['stagger_seconds'] ?? 0);
+
+        $jobType = '';
+        $payload = [
+            'package_id' => $package->id,
+            'package_version_id' => $version->id,
+        ];
+        if ($detection !== null) {
+            $payload['detection'] = $detection;
+        }
+
+        if ($package->package_type === 'winget') {
+            $wingetId = (string) ($installArgs['winget_id'] ?? $package->slug);
+            if ($wingetId === '') {
+                return back()->withErrors(['package_deploy' => 'Winget package requires install_args_json {"winget_id":"..."} or a valid package slug.'])->withInput();
+            }
+            $jobType = 'install_package';
+            $payload['winget_id'] = $wingetId;
+        } elseif ($package->package_type === 'config_file') {
+            $file = PackageFile::query()->where('package_version_id', $version->id)->first();
+            if (! $file) {
+                return back()->withErrors(['package_deploy' => 'Config file package requires an artifact or source URI with SHA256.'])->withInput();
+            }
+
+            $requestPublicBase = rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/');
+            $publicBaseUrl = rtrim((string) ($data['public_base_url'] ?? $requestPublicBase), '/');
+            if (app(PackageDeliveryService::class)->isLocalOnlyHost($publicBaseUrl)) {
+                return back()->withErrors([
+                    'package_deploy' => 'Package download link cannot use localhost/127.0.0.1. Use a LAN IP or DNS host reachable from client PCs.',
+                ])->withInput();
+            }
+
+            $downloadUrl = app(PackageDeliveryService::class)->resolvePackageArtifactDownloadUrl(
+                $request,
+                $file,
+                (int) ($data['expires_hours'] ?? 24),
+                $publicBaseUrl
+            );
+            $configuredTargetPath = trim((string) ($installArgs['config_target_path'] ?? ''));
+            if ($configuredTargetPath === '') {
+                return back()->withErrors(['package_deploy' => 'Config file package requires install_args_json {"config_target_path":"C:\\\\path\\\\config.json"}'])->withInput();
+            }
+            $targetPath = app(PackageDeliveryService::class)->resolveConfigDeployTargetPath($configuredTargetPath, (string) $file->file_name);
+
+            $jobType = 'install_exe';
+            $payload['path'] = 'powershell.exe';
+            $payload['silent_args'] = app(PackageDeliveryService::class)->buildConfigFilePushPowerShellArgs(
+                $downloadUrl,
+                strtolower((string) $file->sha256),
+                $targetPath,
+                (bool) ($installArgs['backup_existing'] ?? true),
+                isset($installArgs['restart_service']) ? trim((string) $installArgs['restart_service']) : null
+            );
+            $payload['file_name'] = $file->file_name;
+            $payload = app(\App\Services\Packages\PackageIntegrity::class)->apply($payload, $file);
+            $payload['config_target_path'] = $targetPath;
+        } elseif ($package->package_type === 'archive_bundle') {
+            $file = PackageFile::query()->where('package_version_id', $version->id)->first();
+            if (! $file) {
+                return back()->withErrors(['package_deploy' => 'Archive bundle package requires an artifact or source URI with SHA256.'])->withInput();
+            }
+
+            $requestPublicBase = rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/');
+            $publicBaseUrl = rtrim((string) ($data['public_base_url'] ?? $requestPublicBase), '/');
+            if (app(PackageDeliveryService::class)->isLocalOnlyHost($publicBaseUrl)) {
+                return back()->withErrors([
+                    'package_deploy' => 'Package download link cannot use localhost/127.0.0.1. Use a LAN IP or DNS host reachable from client PCs.',
+                ])->withInput();
+            }
+
+            $downloadUrl = app(PackageDeliveryService::class)->resolvePackageArtifactDownloadUrl(
+                $request,
+                $file,
+                (int) ($data['expires_hours'] ?? 24),
+                $publicBaseUrl
+            );
+            $extractTo = trim((string) (
+                $installArgs['extract_to']
+                ?? $installArgs['target_dir']
+                ?? $installArgs['install_dir']
+                ?? ''
+            ));
+            if ($extractTo === '') {
+                return back()->withErrors(['package_deploy' => 'Archive bundle deploy requires install_args_json {"extract_to":"C:\\\\path\\\\folder"}'])->withInput();
+            }
+            $extension = strtolower(pathinfo((string) $file->file_name, PATHINFO_EXTENSION));
+            if ($extension !== 'zip') {
+                return back()->withErrors(['package_deploy' => 'Archive bundle currently supports .zip artifacts only.'])->withInput();
+            }
+
+            $jobType = 'install_archive';
+            $payload['download_url'] = $downloadUrl;
+            $payload = app(\App\Services\Packages\PackageIntegrity::class)->apply($payload, $file);
+            $payload['file_name'] = (string) $file->file_name;
+            $payload['extract_to'] = $extractTo;
+            $payload['clean_target'] = (bool) ($installArgs['clean_target'] ?? false);
+            $payload['strip_top_level'] = (bool) ($installArgs['strip_top_level'] ?? false);
+            if (! empty($installArgs['post_install_command'])) {
+                $payload['post_install_command'] = (string) $installArgs['post_install_command'];
+            }
+            if (array_key_exists('keep_artifact', $installArgs)) {
+                $payload['keep_artifact'] = (bool) $installArgs['keep_artifact'];
+            }
+        } else {
+            $file = PackageFile::query()->where('package_version_id', $version->id)->first();
+            if (! $file) {
+                return back()->withErrors(['package_deploy' => 'No package artifact found for this version. Upload a file or configure source URI first.'])->withInput();
+            }
+
+            $requestPublicBase = rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/');
+            $publicBaseUrl = rtrim((string) ($data['public_base_url'] ?? $requestPublicBase), '/');
+            if (app(PackageDeliveryService::class)->isLocalOnlyHost($publicBaseUrl)) {
+                return back()->withErrors([
+                    'package_deploy' => 'Package download link cannot use localhost/127.0.0.1. Use a LAN IP or DNS host reachable from client PCs.',
+                ])->withInput();
+            }
+
+            $downloadUrl = app(PackageDeliveryService::class)->resolvePackageArtifactDownloadUrl(
+                $request,
+                $file,
+                (int) ($data['expires_hours'] ?? 24),
+                $publicBaseUrl
+            );
+            $extension = strtolower(pathinfo($file->file_name, PATHINFO_EXTENSION));
+            if (! in_array($extension, ['msi', 'exe'], true) && in_array((string) $package->package_type, ['msi', 'exe'], true) && $extension === '') {
+                // Extensionless artifact (e.g. "download"): fall back to the package type.
+                $extension = (string) $package->package_type;
+                $file->file_name = $file->file_name.'.'.$extension;
+            }
+            if ($extension === 'msi') {
+                $jobType = 'install_msi';
+            } elseif ($extension === 'exe') {
+                $jobType = 'install_exe';
+            } else {
+                return back()->withErrors([
+                    'package_deploy' => 'Only .msi and .exe artifacts are supported for remote package deploy.',
+                ])->withInput();
+            }
+
+            $payload['download_url'] = $downloadUrl;
+            $payload = app(\App\Services\Packages\PackageIntegrity::class)->apply($payload, $file);
+            $payload['file_name'] = $file->file_name;
+            if ($jobType === 'install_exe') {
+                $payload['silent_args'] = (string) ($installArgs['silent_args'] ?? '/S');
+            }
+            if ($jobType === 'install_msi') {
+                $payload['msi_args'] = (string) ($installArgs['msi_args'] ?? '/qn /norestart');
+            }
+        }
+
+        $createdJobs = 0;
+        $createdRuns = 0;
+        if ($data['target_scope'] === 'all') {
+            $deviceIds = Device::query()->pluck('id');
+            $index = 0;
+            foreach ($deviceIds as $deviceId) {
+                $job = DmsJob::query()->create([
+                    'id' => (string) Str::uuid(),
+                    'job_type' => $jobType,
+                    'status' => 'queued',
+                    'priority' => $priority,
+                    'payload' => $payload,
+                    'target_type' => 'device',
+                    'target_id' => $deviceId,
+                    'created_by' => $request->user()?->id,
+                ]);
+                JobRun::query()->create([
+                    'id' => (string) Str::uuid(),
+                    'job_id' => $job->id,
+                    'device_id' => $deviceId,
+                    'status' => 'pending',
+                    'next_retry_at' => $staggerSeconds > 0 ? now()->addSeconds($index * $staggerSeconds) : null,
+                ]);
+                $createdJobs++;
+                $createdRuns++;
+                $index++;
+            }
+        } elseif ($data['target_scope'] === 'group') {
+            $targetId = (string) $data['target_id'];
+            DeviceGroup::query()->findOrFail($targetId);
+
+            $job = DmsJob::query()->create([
+                'id' => (string) Str::uuid(),
+                'job_type' => $jobType,
+                'status' => 'queued',
+                'priority' => $priority,
+                'payload' => $payload,
+                'target_type' => 'group',
+                'target_id' => $targetId,
+                'created_by' => $request->user()?->id,
+            ]);
+            $createdJobs++;
+
+            $deviceIds = \DB::table('device_group_memberships')
+                ->where('device_group_id', $targetId)
+                ->pluck('device_id');
+            $index = 0;
+            foreach ($deviceIds as $deviceId) {
+                JobRun::query()->create([
+                    'id' => (string) Str::uuid(),
+                    'job_id' => $job->id,
+                    'device_id' => $deviceId,
+                    'status' => 'pending',
+                    'next_retry_at' => $staggerSeconds > 0 ? now()->addSeconds($index * $staggerSeconds) : null,
+                ]);
+                $createdRuns++;
+                $index++;
+            }
+        } else {
+            $targetId = (string) $data['target_id'];
+            Device::query()->findOrFail($targetId);
+            $job = DmsJob::query()->create([
+                'id' => (string) Str::uuid(),
+                'job_type' => $jobType,
+                'status' => 'queued',
+                'priority' => $priority,
+                'payload' => $payload,
+                'target_type' => 'device',
+                'target_id' => $targetId,
+                'created_by' => $request->user()?->id,
+            ]);
+            JobRun::query()->create([
+                'id' => (string) Str::uuid(),
+                'job_id' => $job->id,
+                'device_id' => $targetId,
+                'status' => 'pending',
+            ]);
+            $createdJobs++;
+            $createdRuns++;
+        }
+
+        $auditLogger->log('package.deploy.web', 'package_version', $version->id, null, [
+            'package_id' => $package->id,
+            'job_type' => $jobType,
+            'target_scope' => $data['target_scope'],
+            'target_id' => $data['target_id'] ?? null,
+            'created_jobs' => $createdJobs,
+            'created_runs' => $createdRuns,
+        ], $request->user()?->id);
+
+        return back()->with('status', "Package deploy queued. Jobs: {$createdJobs}, runs: {$createdRuns}.");
+    }
+
+    public function downloadPackageFile(string $packageFileId)
+    {
+        $packageFile = PackageFile::query()->findOrFail($packageFileId);
+        $storedPath = app(PackageDeliveryService::class)->resolvePackageArtifactStoragePath($packageFile) ?? '';
+        if ($storedPath === '' || ! is_file(storage_path('app'.DIRECTORY_SEPARATOR.$storedPath))) {
+            abort(404, 'Package artifact not found');
+        }
+
+        return response()->download(
+            storage_path('app'.DIRECTORY_SEPARATOR.$storedPath),
+            $packageFile->file_name
+        );
+    }
+
+    public function downloadPackageFilePublic(string $packageFileId)
+    {
+        abort_unless(
+            strtolower($this->settingString('packages.download_url_mode', 'signed')) === 'public',
+            404
+        );
+
+        $packageFile = PackageFile::query()->findOrFail($packageFileId);
+        $storedPath = app(PackageDeliveryService::class)->resolvePackageArtifactStoragePath($packageFile) ?? '';
+        if ($storedPath === '' || ! is_file(storage_path('app'.DIRECTORY_SEPARATOR.$storedPath))) {
+            abort(404, 'Package artifact not found');
+        }
+
+        return response()->download(
+            storage_path('app'.DIRECTORY_SEPARATOR.$storedPath),
+            $packageFile->file_name
+        );
+    }
+
+    private function deletePackageDeploymentData(array $packageVersionIds): array
+    {
+        $packageVersionIds = array_values(array_filter(array_map(static fn ($id) => (string) $id, $packageVersionIds)));
+        if ($packageVersionIds === []) {
+            return ['jobs' => 0, 'job_runs' => 0];
+        }
+
+        $candidateJobs = DmsJob::query()
+            ->whereIn('job_type', ['install_package', 'install_msi', 'install_exe', 'install_custom', 'install_archive', 'uninstall_package', 'uninstall_msi', 'uninstall_exe', 'uninstall_archive'])
+            ->where(function ($query) use ($packageVersionIds) {
+                foreach ($packageVersionIds as $id) {
+                    $query->orWhere('payload', 'like', '%'.$id.'%');
+                }
+            })
+            ->get();
+
+        $jobIds = $candidateJobs
+            ->filter(function (DmsJob $job) use ($packageVersionIds) {
+                $payload = is_array($job->payload) ? $job->payload : [];
+                $versionId = (string) ($payload['package_version_id'] ?? '');
+                return in_array($versionId, $packageVersionIds, true);
+            })
+            ->pluck('id')
+            ->values();
+
+        if ($jobIds->isEmpty()) {
+            return ['jobs' => 0, 'job_runs' => 0];
+        }
+
+        $deletedRuns = JobRun::query()->whereIn('job_id', $jobIds)->delete();
+        $deletedJobs = DmsJob::query()->whereIn('id', $jobIds)->delete();
+
+        return [
+            'jobs' => (int) $deletedJobs,
+            'job_runs' => (int) $deletedRuns,
+        ];
+    }
+
+    public function packageWindowsStoreIcon(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'slug' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $name = trim((string) ($data['name'] ?? ''));
+        $slug = trim((string) ($data['slug'] ?? ''));
+
+        if ($name === '' && $slug === '') {
+            return response()->json(['icon_url' => null], 404);
+        }
+
+        $cacheKey = 'packages.windows_store_icon.'.sha1(strtolower($name.'|'.$slug));
+        $resolved = Cache::remember($cacheKey, now()->addHours(12), function () use ($name, $slug) {
+            return app(WindowsStoreIconResolver::class)->resolveWindowsStoreIcon($name, $slug !== '' ? $slug : null);
+        });
+
+        if (! is_array($resolved) || ! is_string($resolved['icon_url'] ?? null) || trim((string) $resolved['icon_url']) === '') {
+            return response()->json(['icon_url' => null], 404);
+        }
+
+        return response()->json([
+            'icon_url' => (string) $resolved['icon_url'],
+            'product_id' => (string) ($resolved['product_id'] ?? ''),
+            'title' => (string) ($resolved['title'] ?? ''),
+        ]);
+    }
+
+    public function packageSha256FromUri(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'source_uri' => ['required', 'url', 'max:2000'],
+        ]);
+
+        try {
+            $resolved = app(RemoteArtifactService::class)->computeRemoteArtifactSha256((string) $data['source_uri']);
+            return response()->json($resolved);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'error' => 'Unable to fetch SHA256 from Source URI: '.$e->getMessage(),
+            ], 422);
+        }
+    }
+
+    private function deletePackageArtifactForFile(PackageFile $file): bool
+    {
+        $storagePath = app(PackageDeliveryService::class)->resolvePackageArtifactStoragePath($file);
+        if ($storagePath === null || $storagePath === '') {
+            return false;
+        }
+
+        try {
+            return \Illuminate\Support\Facades\Storage::delete($storagePath);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+}

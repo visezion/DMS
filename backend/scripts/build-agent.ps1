@@ -1,6 +1,7 @@
 param(
   [Parameter(Mandatory = $true)][string]$AgentRoot,
   [Parameter(Mandatory = $true)][string]$OutputRoot,
+  [Parameter(Mandatory = $false)][string]$FreezeRoot = "",
   [Parameter(Mandatory = $true)][string]$Version,
   [Parameter(Mandatory = $false)][string]$Runtime = "win-x64",
   [Parameter(Mandatory = $false)][string]$SelfContained = "true",
@@ -62,7 +63,9 @@ function Assert-PublishOutput {
     "Dms.Agent.Service.exe",
     "Dms.Agent.Service.dll",
     "Dms.Agent.Core.dll",
-    "Dms.Agent.Service.deps.json"
+    "Dms.Agent.Service.deps.json",
+    "Dms.Freeze.Client.dll",
+    "Dms.Freeze.Core.dll"
   )
 
   if ($SelfContained) {
@@ -161,6 +164,16 @@ if (!(Test-Path $AgentRoot)) {
   throw "AgentRoot does not exist: $AgentRoot"
 }
 
+# The agent project references the DMS Freeze client SDK (freeze\src\Dms.Freeze.Client) in the folder next to the agent folder.
+if ([string]::IsNullOrWhiteSpace($FreezeRoot)) {
+  $FreezeRoot = Join-Path (Split-Path -Path ([System.IO.Path]::GetFullPath($AgentRoot)) -Parent) "freeze"
+}
+$FreezeRoot = [System.IO.Path]::GetFullPath($FreezeRoot).TrimEnd('\', '/')
+$freezeClientProject = Join-Path $FreezeRoot "src\Dms.Freeze.Client\Dms.Freeze.Client.csproj"
+if (!(Test-Path $freezeClientProject)) {
+  throw "DMS Freeze sources not found: $freezeClientProject (the agent references the freeze folder next to the agent folder; pass -FreezeRoot to use another location)"
+}
+
 if (!(Test-Path $OutputRoot)) {
   New-Item -ItemType Directory -Path $OutputRoot -Force | Out-Null
 }
@@ -248,11 +261,11 @@ if (Test-Path $nugetConfigPath) { Remove-Item $nugetConfigPath -Force }
 Push-Location $AgentRoot
 try {
   $restoreTarget = ".\src\Dms.Agent.Service\Dms.Agent.Service.csproj"
-  & $dotnetExe restore $restoreTarget -r $safeRuntime --nologo --configfile $nugetConfigPath --packages $nugetPackages
+  & $dotnetExe restore $restoreTarget -r $safeRuntime "-p:DmsFreezeRoot=$FreezeRoot" --nologo --configfile $nugetConfigPath --packages $nugetPackages
   if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed with exit code $LASTEXITCODE" }
 
   $informationalVersion = "$safeVersion+$buildId"
-  & $dotnetExe publish $restoreTarget -c Release -r $safeRuntime -p:PublishSingleFile=$publishSingleFile -p:SelfContained=$sc -p:InformationalVersion=$informationalVersion -p:Version=$safeVersion --no-restore -o $publishDir --nologo
+  & $dotnetExe publish $restoreTarget -c Release -r $safeRuntime -p:PublishSingleFile=$publishSingleFile -p:SelfContained=$sc -p:InformationalVersion=$informationalVersion -p:Version=$safeVersion "-p:DmsFreezeRoot=$FreezeRoot" -p:TreatWarningsAsErrors=false --no-restore -o $publishDir --nologo
   if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed with exit code $LASTEXITCODE" }
 
   if (!(Test-Path $publishDir)) {

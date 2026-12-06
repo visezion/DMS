@@ -9,13 +9,14 @@ GITHUB_REPO="${GITHUB_REPO:-}"
 DOCKER_BIN="${DOCKER_BIN:-docker}"
 DOCKER_ENV_FILE="${DOCKER_ENV_FILE:-$SHARED_DIR/docker.env}"
 AGENT_DIR="${AGENT_DIR:-}"
+FREEZE_DIR="${FREEZE_DIR:-}"
 LARAVEL_DB_CONNECTION="${LARAVEL_DB_CONNECTION:-}"
 LARAVEL_SQLITE_PATH="${LARAVEL_SQLITE_PATH:-/var/www/html/storage/database/database.sqlite}"
 AGENT_BACKEND_WORKDIR="${AGENT_BACKEND_WORKDIR:-}"
 AGENT_BACKEND_START_COMMAND="${AGENT_BACKEND_START_COMMAND:-}"
 AGENT_BACKEND_HOST="${AGENT_BACKEND_HOST:-}"
 AGENT_BACKEND_PORT="${AGENT_BACKEND_PORT:-}"
-RUN_SEEDERS="${RUN_SEEDERS:-1}"
+RUN_SEEDERS="${RUN_SEEDERS:-0}"
 DOTNET_CHANNEL="${DOTNET_CHANNEL:-}"
 DOCKER_CMD=()
 
@@ -136,6 +137,7 @@ verify_agent_build_paths_access() {
 set -eu
 test -d /var/www/agent
 test -f /var/www/agent/src/Dms.Agent.Service/Dms.Agent.Service.csproj
+test -f /var/www/freeze/src/Dms.Freeze.Client/Dms.Freeze.Client.csproj
 test -d /var/www/html/storage/app/agent-releases/builds
 mkdir -p /var/www/html/storage/app/agent-releases/builds/.work
 touch /var/www/html/storage/app/agent-releases/builds/.work/.perm-check
@@ -309,6 +311,18 @@ if [[ ! -f "$AGENT_DIR/src/Dms.Agent.Service/Dms.Agent.Service.csproj" ]]; then
   fail "Agent source project file missing at: $AGENT_DIR/src/Dms.Agent.Service/Dms.Agent.Service.csproj"
 fi
 ensure_agent_build_permissions "$AGENT_DIR"
+
+# The agent project references the DMS Freeze client SDK, so the engine sources travel with the agent: they are mounted at /var/www/freeze.
+if [[ -z "$FREEZE_DIR" ]]; then
+  FREEZE_DIR="$REPO_DIR/freeze"
+fi
+ensure_env_kv "$DOCKER_ENV_FILE" "FREEZE_DIR" "$FREEZE_DIR"
+if [[ ! -d "$FREEZE_DIR" ]]; then
+  fail "FREEZE_DIR does not exist on host: $FREEZE_DIR (the agent build needs the DMS Freeze engine sources)"
+fi
+if [[ ! -f "$FREEZE_DIR/src/Dms.Freeze.Client/Dms.Freeze.Client.csproj" ]]; then
+  fail "DMS Freeze client project file missing at: $FREEZE_DIR/src/Dms.Freeze.Client/Dms.Freeze.Client.csproj"
+fi
 ensure_env_kv "$DOCKER_ENV_FILE" "APP_SHARED_DIR" "$SHARED_DIR"
 
 if [[ -n "${APP_PORT:-}" ]]; then
@@ -328,17 +342,7 @@ fi
 log "Building app image"
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" build app
 
-log "Installing PHP dependencies inside app container"
-compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" run --rm app \
-  composer install --no-dev --prefer-dist --no-interaction --optimize-autoloader
-
-log "Building frontend assets with Node container"
-"${DOCKER_CMD[@]}" run --rm \
-  -v "$BACKEND_DIR:/app" \
-  -w /app \
-  node:20-alpine \
-  sh -lc "npm ci && npm run build"
-
+# PHP dependencies and frontend assets are baked into the image by deploy/docker/php/Dockerfile (no host bind mounts).
 log "Starting containers"
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" up -d --build
 
@@ -363,6 +367,12 @@ fi
 log "Running migrations, seeders and cache warmup"
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan migrate --force
 if [[ "$RUN_SEEDERS" == "1" ]]; then
+  # Seeders are OFF by default (the setup wizard creates the first administrator: dmsctl install). Never seed a known password.
+  seed_password="${DMS_SEED_ADMIN_PASSWORD:-$(read_env_kv "$SHARED_LARAVEL_ENV" "DMS_SEED_ADMIN_PASSWORD")}"
+  case "$(printf '%s' "$seed_password" | tr '[:upper:]' '[:lower:]')" in
+    admin123|admin|password|changeme|change_me|12345678)
+      fail "Refusing to seed an administrator with the default password. Unset DMS_SEED_ADMIN_PASSWORD or set a strong one-off value in $SHARED_LARAVEL_ENV (or leave RUN_SEEDERS=0 and use the setup wizard)." ;;
+  esac
   compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan db:seed --force
 fi
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan storage:link || true

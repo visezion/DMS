@@ -1,0 +1,55 @@
+name: Licences
+
+on:
+  pull_request:
+    paths:
+      - backend/composer.lock
+      - backend/package*.json
+      - agent/**/*.csproj
+      - freeze/**/*.csproj
+      - .github/scripts/licences.py
+      - .github/licence-overrides.json
+      - .github/workflows/licences.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  notices:
+    name: Third-party notices and licence policy
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: mbstring, intl, bcmath, zip
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: agent/global.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Restore production dependencies
+        shell: bash
+        run: |
+          composer install --no-dev --no-scripts --no-interaction --prefer-dist --working-directory=backend
+          dotnet restore agent/Dms.Agent.sln
+          dotnet restore freeze/Dms.Freeze.sln
+
+      # Fails on GPL/AGPL/SSPL/BUSL/unknown licences in production dependencies (nette/* is elected as BSD-3-Clause).
+      - name: Generate notices and enforce policy
+        shell: bash
+        run: python .github/scripts/licences.py --out THIRD-PARTY-NOTICES.md
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: third-party-notices
+          path: THIRD-PARTY-NOTICES.md

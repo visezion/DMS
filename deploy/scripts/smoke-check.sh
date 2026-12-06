@@ -17,6 +17,12 @@ fail() {
 [[ -f "$BACKEND_PATH/artisan" ]] || fail "artisan not found in $BACKEND_PATH"
 command -v "$PHP_BIN" >/dev/null 2>&1 || fail "PHP binary not found: $PHP_BIN"
 
+log "Checking required PHP extensions"
+# ldap: directory sync (LDAP / Active Directory / Samba AD / OpenLDAP) and Windows sign-in.
+for ext in ldap sodium intl mbstring openssl pdo; do
+  "$PHP_BIN" -m | grep -qix "$ext" || fail "PHP extension missing: $ext (see deploy/README.md, Required PHP extensions)"
+done
+
 log "Checking storage and cache permissions"
 [[ -w "$BACKEND_PATH/storage" ]] || fail "storage is not writable"
 [[ -w "$BACKEND_PATH/bootstrap/cache" ]] || fail "bootstrap/cache is not writable"

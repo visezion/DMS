@@ -28,6 +28,8 @@
         }
     @endphp
 
+    <x-ui.page-header :title="__('ui.profile.title')" :description="__('ui.profile.account_short')" :help="__('ui.profile.account_help')" icon="user" />
+
     <div class="grid gap-4 lg:grid-cols-3">
         <div class="rounded-2xl bg-white border border-slate-200 p-4">
             <h3 class="font-semibold">{{ __('ui.profile.account') }}</h3>
@@ -161,6 +163,14 @@
                     </div>
                 @endif
             </div>
+
+            @if(session('mfa_recovery_codes'))
+                <div class="rounded-xl border border-amber-300 bg-amber-50 p-3">
+                    <p class="text-xs font-medium text-amber-900">Recovery codes (shown once). Each works one time if you lose your authenticator.</p>
+                    <pre class="mt-2 text-xs font-mono text-slate-800">{{ implode("
+", session('mfa_recovery_codes')) }}</pre>
+                </div>
+            @endif
 
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                 <p class="text-xs font-medium text-slate-700">2. Enable / Disable</p>

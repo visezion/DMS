@@ -1,0 +1,145 @@
+@php
+    use App\Services\Protection\ProtectionStatus;
+    use App\Services\Protection\Queries\ProtectionDeviceQuery;
+    use App\Support\Protection\ProtectionFormat;
+
+    $activeStatus = $filters['status'] ?? [];
+    $totalAll = array_sum($statusCounts);
+    $query = request()->query();
+    unset($query['page']);
+    $tabUrl = fn (?string $status) => route('admin.protection.devices', array_filter(array_merge($query, ['status' => $status]), fn ($v) => $v !== null && $v !== ''));
+    $boolOptions = ['' => 'any', '1' => 'yes', '0' => 'no'];
+    $boolValue = fn (string $key) => array_key_exists($key, $filters) ? ($filters[$key] ? '1' : '0') : '';
+    $attentionList = \App\Support\Protection\PlainStatus::GROUPS[\App\Support\Protection\PlainStatus::GROUP_ATTENTION];
+    $attentionCount = array_sum(array_map(fn ($k) => $statusCounts[$k] ?? 0, $attentionList));
+    // Arriving from an Overview task button: preselect that action, so the page only asks "which PCs?".
+    $task = (string) request()->query('task', '');
+    $taskHints = [
+        'restart' => 'Tick the PCs to restart, then press Continue. You review the list before anything is sent.',
+        'maintenance_now' => 'Tick the PCs to put into maintenance, then press Continue. They restart to enter maintenance.',
+        'freeze_now' => 'Tick the PCs to refreeze, then press Continue. Each one restarts, and what was changed during maintenance is kept as the new clean state.',
+        'install' => 'Open the PC you want to protect (click its name). It shows "Check this PC" first, then the install button.',
+    ];
+    $preselect = array_key_exists($task, $taskHints) && $task !== 'install' && \App\Support\Protection\PlainStatus::available($ops ?? [], $task) ? $task : null;
+    $moreActive = collect(['engine_version', 'overlay_status', 'requested_mode', 'engine_installed', 'restart_required', 'has_recovery_key', 'capable'])->contains(fn ($k) => array_key_exists($k, $filters));
+@endphp
+<x-protection.page title="Computers" description="Every enrolled PC and its status" help="Every enrolled PC and its status. Tick PCs, choose what to do, and Continue. You always review before anything is sent.">
+    @if (isset($taskHints[$task]))
+        <p class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-task-hint role="note">{{ $taskHints[$task] }}</p>
+    @endif
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <nav class="flex flex-wrap gap-2" aria-label="Filter by status">
+            <a href="{{ $tabUrl(null) }}" class="pr-tab {{ $activeStatus === [] ? 'is-active' : '' }}">All <span class="text-slate-500">{{ number_format($totalAll) }}</span></a>
+            <a href="{{ $tabUrl(implode(',', $attentionList)) }}" class="pr-tab {{ $activeStatus === $attentionList ? 'is-active' : '' }}" data-attention-tab>Needs attention <span class="text-slate-500">{{ number_format($attentionCount) }}</span></a>
+            @foreach (ProtectionStatus::DISPLAY_STATUSES as $statusKey)
+                <a href="{{ $tabUrl($statusKey) }}" class="pr-tab {{ $activeStatus === [$statusKey] ? 'is-active' : '' }}" data-status-tab="{{ $statusKey }}">{{ ProtectionFormat::statusLabel($statusKey) }} <span class="text-slate-500">{{ number_format($statusCounts[$statusKey] ?? 0) }}</span></a>
+            @endforeach
+        </nav>
+
+        <form method="GET" action="{{ route('admin.protection.devices') }}" class="mt-4 space-y-3">
+            @if ($activeStatus !== [])
+                <input type="hidden" name="status" value="{{ implode(',', $activeStatus) }}">
+            @endif
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <div>
+                    <label for="f-search" class="pr-label">Search</label>
+                    <input id="f-search" type="text" name="search" value="{{ $filters['search'] ?? '' }}" maxlength="100" placeholder="hostname, serial number, OS or device id" class="pr-field">
+                </div>
+                <div>
+                    <label for="f-group" class="pr-label">Group</label>
+                    <select id="f-group" name="group_id" class="pr-field">
+                        <option value="">Any group</option>
+                        @foreach ($groups as $group)
+                            <option value="{{ $group->id }}" @selected(($filters['group_id'] ?? null) === $group->id)>{{ $group->name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label for="f-provider" class="pr-label">Protection type</label>
+                    <select id="f-provider" name="provider" class="pr-field">
+                        <option value="">Any protection type</option>
+                        @foreach (ProtectionDeviceQuery::PROVIDERS as $provider)
+                            <option value="{{ $provider }}" @selected(($filters['provider'] ?? null) === $provider)>{{ $provider === 'none' ? 'none (no provider active)' : $provider }}</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div class="flex items-end gap-2">
+                    <button type="submit" class="pr-btn pr-btn-primary">Apply filters</button>
+                    <a href="{{ route('admin.protection.devices') }}" class="pr-btn pr-btn-secondary">Clear</a>
+                </div>
+            </div>
+            <details @if ($moreActive) open @endif>
+                <summary class="pr-summary text-xs font-medium text-slate-600">More filters</summary>
+                <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <div>
+                        <label for="f-engine-version" class="pr-label">Engine version</label>
+                        <select id="f-engine-version" name="engine_version" class="pr-field">
+                            <option value="">Any version</option>
+                            @foreach ($engineVersions as $version)
+                                <option value="{{ $version }}" @selected(($filters['engine_version'] ?? null) === $version)>{{ $version }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="f-overlay" class="pr-label">Overlay</label>
+                        <select id="f-overlay" name="overlay_status" class="pr-field">
+                            <option value="">Any overlay state</option>
+                            @foreach (ProtectionStatus::OVERLAY_STATUSES as $overlayStatus)
+                                <option value="{{ $overlayStatus }}" @selected(($filters['overlay_status'] ?? null) === $overlayStatus)>{{ $overlayStatus }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="f-mode" class="pr-label">Requested mode</label>
+                        <select id="f-mode" name="requested_mode" class="pr-field">
+                            <option value="">Any mode</option>
+                            @foreach (ProtectionStatus::REQUESTED_MODES as $mode)
+                                <option value="{{ $mode }}" @selected(($filters['requested_mode'] ?? null) === $mode)>{{ ProtectionFormat::modeLabel($mode) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    @foreach (['engine_installed' => 'Engine installed', 'restart_required' => 'Restart needed', 'has_recovery_key' => 'Recovery key stored', 'capable' => 'Can be protected'] as $key => $label)
+                        <div>
+                            <label for="f-{{ $key }}" class="pr-label">{{ $label }}</label>
+                            <select id="f-{{ $key }}" name="{{ $key }}" class="pr-field">
+                                @foreach ($boolOptions as $value => $text)
+                                    <option value="{{ $value }}" @selected($boolValue($key) === (string) $value)>{{ $text }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endforeach
+                </div>
+            </details>
+        </form>
+    </section>
+
+    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-semibold text-slate-900">Devices</h3>
+            <p class="text-xs text-slate-500">
+                @if ($devices->total() > 0)
+                    Showing {{ $devices->firstItem() }}-{{ $devices->lastItem() }} of {{ number_format($devices->total()) }}
+                @else
+                    No devices to show
+                @endif
+            </p>
+        </div>
+
+        @if ($devices->total() === 0)
+            <x-protection.empty title="{{ $filters === [] ? 'No devices are enrolled yet' : 'No device matches these filters' }}">
+                @if ($filters === [])
+                    Enroll a device and let its agent send a protection report; it will appear here.
+                @else
+                    Clear the filters or choose another status tab.
+                @endif
+            </x-protection.empty>
+        @else
+            <form method="POST" action="{{ route('admin.protection.actions.start') }}" id="bulk-devices" class="space-y-3">
+                @include('admin.protection.partials.action-bar', ['formId' => 'bulk-devices', 'bulkFilters' => $filters, 'bulkTotal' => $devices->total(), 'bulkLabel' => 'Apply to every device matching the current filters and status tab, not only the selected rows', 'preselect' => $preselect])
+                @include('admin.protection.partials.device-table', ['devices' => $devices, 'selectable' => ! empty($ops)])
+            </form>
+            <div class="mt-4">{{ $devices->links('admin.protection.partials.pagination') }}</div>
+        @endif
+    </section>
+</x-protection.page>

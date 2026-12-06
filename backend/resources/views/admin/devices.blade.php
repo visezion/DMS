@@ -16,38 +16,16 @@
         $pendingCount = $pageDevices->where('status', 'pending')->count();
     @endphp
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <p class="text-xs uppercase tracking-wide text-slate-500">Fleet Overview</p>
-                <h3 class="text-xl font-semibold">Managed Devices</h3>
-                <p class="text-sm text-slate-500">Operational view with quick actions and device-level controls.</p>
-            </div>
-            <a href="{{ route('admin.enroll-devices') }}" class="rounded-lg bg-skyline px-4 py-2 text-sm font-medium text-white hover:bg-sky-600">Enroll New Device</a>
-        </div>
+    <x-ui.page-header title="Devices" description="Every enrolled device" help="See every enrolled device, check its status and open it to manage it." icon="monitor">
+        <x-ui.button variant="primary" icon="plus" :href="route('admin.enroll-devices')">Enroll New Device</x-ui.button>
+    </x-ui.page-header>
 
-        <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p class="text-xs text-slate-500">Total Fleet</p>
-                <p class="text-xl font-semibold text-slate-900">{{ $devices->total() }}</p>
-            </div>
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                <p class="text-xs text-emerald-700">Online (page)</p>
-                <p class="text-xl font-semibold text-emerald-700">{{ $onlineCount }}</p>
-            </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p class="text-xs text-slate-500">Offline (page)</p>
-                <p class="text-xl font-semibold text-slate-700">{{ $offlineCount }}</p>
-            </div>
-            <div class="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <p class="text-xs text-amber-700">Pending (page)</p>
-                <p class="text-xl font-semibold text-amber-700">{{ $pendingCount }}</p>
-            </div>
-            <div class="rounded-xl border border-rose-200 bg-rose-50 p-3">
-                <p class="text-xs text-rose-700">Quarantined (page)</p>
-                <p class="text-xl font-semibold text-rose-700">{{ $quarantinedCount }}</p>
-            </div>
-        </div>
+    <section class="ds-stats" aria-label="Fleet summary">
+        <x-ui.stat label="Total Fleet" :value="$devices->total()" icon="monitor" />
+        <x-ui.stat label="Online (page)" :value="$onlineCount" icon="circle-check" />
+        <x-ui.stat label="Offline (page)" :value="$offlineCount" icon="circle-dashed" />
+        <x-ui.stat label="Pending (page)" :value="$pendingCount" icon="clock" :tone="$pendingCount > 0 ? 'warning' : null" />
+        <x-ui.stat label="Quarantined (page)" :value="$quarantinedCount" icon="triangle-alert" :tone="$quarantinedCount > 0 ? 'danger' : null" />
     </section>
 
     <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -58,7 +36,7 @@
             <div class="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">{{ $message }}</div>
         @enderror
         <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center">
-            <h3 class="font-semibold">Device List</h3>
+            <h2 class="font-semibold">Device List</h2>
             <div class="flex items-center gap-2">
                 <form method="GET" action="{{ route('admin.devices') }}" class="flex w-full items-center gap-2">
                     <input
@@ -142,16 +120,12 @@
                                     <option value="{{ $status }}" @selected($device->status === $status)>{{ $status }}</option>
                                 @endforeach
                             </select>
-                            <input name="meshcentral_device_id" placeholder="mesh id" value="{{ $device->meshcentral_device_id }}" class="w-full rounded-md border border-slate-300 px-2 py-1 text-[11px]"/>
                             <button class="rounded-md bg-ink px-2.5 py-1 text-[11px] font-medium text-white">Save</button>
                         </form>
                     </details>
                 </article>
             @empty
-                <div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
-                    <p class="text-sm font-medium text-slate-700">No devices found</p>
-                    <p class="mt-1 text-xs text-slate-500">Use Enroll Devices to onboard your first endpoint.</p>
-                </div>
+                <x-ui.empty class="col-span-full" icon="monitor" title="No devices found" text="Use Enroll Devices to onboard your first endpoint." />
             @endforelse
         </div>
 

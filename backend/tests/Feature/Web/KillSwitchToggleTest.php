@@ -5,17 +5,19 @@ namespace Tests\Feature\Web;
 use App\Models\ControlPlaneSetting;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Support\GrantsAdminRole;
 use Tests\TestCase;
 
 class KillSwitchToggleTest extends TestCase
 {
+    use GrantsAdminRole;
     use RefreshDatabase;
 
     public function test_admin_can_enable_kill_switch_with_password_confirmation(): void
     {
         $user = User::factory()->create();
 
-        $this->actingAs($user)
+        $this->actingAs($this->grantSuperAdmin($user))
             ->post(route('admin.ops.kill-switch'), [
                 'enabled' => '1',
                 'confirmation_phrase' => 'PAUSE DISPATCH',
@@ -40,7 +42,7 @@ class KillSwitchToggleTest extends TestCase
             'updated_by' => $user->id,
         ]);
 
-        $this->actingAs($user)
+        $this->actingAs($this->grantSuperAdmin($user))
             ->from(route('admin.dashboard'))
             ->post(route('admin.ops.kill-switch'), [
                 'enabled' => '1',

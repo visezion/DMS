@@ -2,7 +2,8 @@
     @include('admin.access.partials.subnav', [
         'active' => 'overview',
         'title' => 'Simple Access Management',
-        'description' => 'Use Users to create accounts and assign roles. Use Roles to control what each role can do.',
+        'description' => 'Users and roles',
+        'help' => 'Use Users to create accounts and assign roles. Use Roles to control what each role can do.',
     ])
 
     @php

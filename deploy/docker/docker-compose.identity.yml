@@ -1,0 +1,8 @@
+# Identity override: publishes the Authentication Service port (PCs sign in against https://<server>:9443).
+#   docker compose --env-file docker.env -f docker-compose.prod.yml -f docker-compose.identity.yml --profile identity up -d
+# (dmsctl enable-identity does this for you.) The service itself is defined in docker-compose.prod.yml under the profile
+# "identity"; it shares nginx's network namespace, so the port is published on the nginx service.
+services:
+  nginx:
+    ports:
+      - "${AUTH_PORT:-9443}:9443"

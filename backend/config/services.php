@@ -58,7 +58,7 @@ return [
         'behavior_checkin_fallback_window_minutes' => (int) env('DMS_BEHAVIOR_LOG_CHECKIN_FALLBACK_WINDOW_MINUTES', 15),
         'checkin_interval_seconds' => (int) env('DMS_CHECKIN_INTERVAL_SECONDS', 60),
         'nonce_window_seconds' => (int) env('DMS_NONCE_WINDOW_SECONDS', 300),
-        'device_request_auth_mode' => env('DMS_DEVICE_REQUEST_AUTH_MODE', 'required_for_signed_devices'),
+        'device_request_auth_mode' => env('DMS_DEVICE_REQUEST_AUTH_MODE'),
         'legacy_request_log_interval_seconds' => (int) env('DMS_LEGACY_DEVICE_REQUEST_LOG_INTERVAL_SECONDS', 900),
     ],
 

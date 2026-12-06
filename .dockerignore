@@ -1,8 +1,20 @@
 .git
 .github
-agent
 docs
-
+# /admin/docs embeds these four (see deploy/docker/php/Dockerfile)
+!docs/FUNCTIONS_GUIDE.md
+!docs/DOCS_MAINTENANCE_POLICY.md
+!docs/runbooks/operations.md
+!docs/architecture/architecture.md
+**/.env
+**/.env.*
+!**/.env.example
+**/bin
+**/obj
+**/.nuget
+agent/dist
+freeze/dist
+freeze/driver
 backend/vendor
 backend/node_modules
 backend/storage/logs
@@ -10,7 +22,3 @@ backend/storage/framework/cache
 backend/storage/framework/sessions
 backend/storage/framework/views
 backend/bootstrap/cache/*.php
-
-deploy/nginx
-deploy/scripts
-deploy/supervisor

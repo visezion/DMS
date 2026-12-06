@@ -25,27 +25,13 @@
         })->values();
     @endphp
 
-    <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div class="rounded-2xl border border-slate-200 bg-white p-4">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Roles</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ $summary['roles_total'] }}</p>
-            <p class="mt-1 text-xs text-slate-500">Custom access profiles available for assignment.</p>
-        </div>
-        <div class="rounded-2xl border border-slate-200 bg-white p-4">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Permissions</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ $summary['permissions_total'] }}</p>
-            <p class="mt-1 text-xs text-slate-500">Action-level gates enforced across API and admin web flows.</p>
-        </div>
-        <div class="rounded-2xl border border-slate-200 bg-white p-4">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Staff Accounts</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ $summary['users_total'] }}</p>
-            <p class="mt-1 text-xs text-slate-500">Accounts currently visible in the active scope.</p>
-        </div>
-        <div class="rounded-2xl border border-slate-200 bg-white p-4">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Active Accounts</p>
-            <p class="mt-2 text-3xl font-semibold text-slate-900">{{ $summary['users_active'] }}</p>
-            <p class="mt-1 text-xs text-slate-500">Inactive accounts fail permission checks even with assigned roles.</p>
-        </div>
+    <x-ui.page-header title="Access Control" description="Manage roles and staff accounts" help="Manage roles, permissions and staff accounts." icon="user-cog" />
+
+    <section class="ds-stats">
+        <x-ui.stat label="Roles" :value="$summary['roles_total']" hint="Custom access profiles available for assignment." icon="shield-check" />
+        <x-ui.stat label="Permissions" :value="$summary['permissions_total']" hint="Action-level gates enforced across API and admin web flows." icon="lock-keyhole" />
+        <x-ui.stat label="Staff Accounts" :value="$summary['users_total']" hint="Accounts currently visible in the active scope." icon="users" />
+        <x-ui.stat label="Active Accounts" :value="$summary['users_active']" hint="Inactive accounts fail permission checks even with assigned roles." icon="user-check" />
     </section>
 
     @if($errors->hasAny(['access', 'role_ids', 'name', 'slug', 'email', 'password']))

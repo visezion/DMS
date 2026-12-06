@@ -1,0 +1,41 @@
+<x-admin-layout title="Temporary admin rights" heading="Directory">
+    @php $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm'; $badge = ['requested' => 'bg-amber-100 text-amber-800', 'approved' => 'bg-sky-100 text-sky-800', 'active' => 'bg-green-100 text-green-800', 'rejected' => 'bg-slate-200 text-slate-700', 'expired' => 'bg-slate-200 text-slate-700', 'revoked' => 'bg-slate-200 text-slate-700', 'revoking' => 'bg-amber-100 text-amber-800', 'failed' => 'bg-red-100 text-red-800']; @endphp
+    @include('admin.directory.partials.subnav', ['title' => 'Temporary administrator rights', 'description' => 'Temporary admin rights on a computer', 'help' => 'Give someone administrator rights on one computer for a limited time. A second person approves, the computer removes the rights on time by itself, and everything is audited. On a computer protected by DMS Freeze, a restart also takes the rights away.'])
+
+    <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 overflow-x-auto">
+        <table class="w-full text-sm"><thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3">Computer</th><th class="pr-3">Account</th><th class="pr-3">For</th><th class="pr-3">Why</th><th class="pr-3">Status</th><th class="pr-3">Ends</th><th></th></tr></thead><tbody>
+        @forelse($grants as $g)
+            <tr class="border-t border-slate-100 align-top" data-grant="{{ $g->id }}">
+                <td class="py-2 pr-3">{{ $devices[$g->device_id]->hostname ?? $g->device_id }}</td><td class="pr-3">{{ $g->account }}</td><td class="pr-3">{{ $g->minutes }} min</td>
+                <td class="pr-3 text-xs">{{ $g->reason }}@if($g->ticket)<span class="block text-slate-500">Ticket {{ $g->ticket }}</span>@endif
+                    <span class="block text-slate-500">Asked by {{ $users[$g->requested_by]->name ?? '?' }}@if($g->decided_by), decided by {{ $users[$g->decided_by]->name ?? '?' }}@endif</span></td>
+                <td class="pr-3"><span class="rounded-full px-2 py-0.5 text-xs {{ $badge[$g->status] ?? '' }}">{{ $g->status }}</span>@if($g->last_error)<span class="block text-xs text-red-700">{{ $g->last_error }}</span>@endif</td>
+                <td class="pr-3 text-xs">{{ $g->expires_at?->format('Y-m-d H:i') ?? '-' }}</td>
+                <td class="text-xs">
+                    @if($g->status === 'requested' && $canApprove)
+                        <form method="POST" action="{{ route('admin.directory.access.decide', $g->id) }}" class="flex gap-1">@csrf<button name="decision" value="approve" class="rounded bg-skyline text-white px-2 py-1" @disabled($g->requested_by === $me)>Approve</button><button name="decision" value="reject" class="rounded bg-slate-100 px-2 py-1">Reject</button></form>
+                        @if($g->requested_by === $me)<span class="text-slate-500">Someone else has to approve.</span>@endif
+                    @endif
+                    @if(in_array($g->status, ['requested', 'approved', 'active']) && $canRequest)
+                        <form method="POST" action="{{ route('admin.directory.access.revoke', $g->id) }}" class="mt-1">@csrf<button class="rounded bg-red-50 text-red-700 px-2 py-1">{{ $g->status === 'active' ? 'Revoke now' : 'Cancel' }}</button></form>
+                    @endif
+                </td>
+            </tr>
+        @empty<tr><td colspan="7" class="py-4 text-slate-600">No requests yet.</td></tr>@endforelse
+        </tbody></table>
+    </div>
+
+    @if($canRequest)
+        <form method="POST" action="{{ route('admin.directory.access.request') }}" class="rounded-2xl bg-white border border-slate-200 p-4 grid gap-3 md:grid-cols-3">
+            @csrf
+            <h3 class="font-semibold md:col-span-3">Ask for temporary administrator rights</h3>
+            <div><label class="text-xs uppercase text-slate-500">Computer *</label><select name="device_id" required class="{{ $inputClass }}"><option value="">Choose...</option>@foreach($allDevices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select></div>
+            <div><label class="text-xs uppercase text-slate-500">Person from the directory</label><select name="directory_user_id" class="{{ $inputClass }}"><option value="">(type an account below)</option>@foreach($people as $p)<option value="{{ $p->id }}">{{ $p->username }}@if($p->display_name) - {{ $p->display_name }}@endif</option>@endforeach</select></div>
+            <div><label class="text-xs uppercase text-slate-500">...or account name</label><input name="account" maxlength="130" placeholder="alice or LAB\alice" class="{{ $inputClass }}"></div>
+            <div><label class="text-xs uppercase text-slate-500">Minutes *</label><input type="number" name="minutes" min="5" max="1440" value="60" required class="{{ $inputClass }}"></div>
+            <div><label class="text-xs uppercase text-slate-500">Ticket (optional)</label><input name="ticket" maxlength="120" class="{{ $inputClass }}"></div>
+            <div><label class="text-xs uppercase text-slate-500">Why *</label><input name="reason" required maxlength="1000" class="{{ $inputClass }}"></div>
+            <div class="md:col-span-3"><button class="rounded bg-skyline text-white px-4 py-2 text-sm">Send for approval</button></div>
+        </form>
+    @endif
+</x-admin-layout>

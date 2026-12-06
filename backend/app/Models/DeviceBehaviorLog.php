@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class DeviceBehaviorLog extends Model
 {
+    use BelongsToTenant;
     use HasFactory;
     use HasUuids;
 
@@ -20,6 +22,14 @@ class DeviceBehaviorLog extends Model
         return [
             'occurred_at' => 'datetime',
             'metadata' => 'array',
+        ];
+    }
+
+    /** @return array<string,class-string> */
+    public function tenantParents(): array
+    {
+        return [
+            'device_id' => \App\Models\Device::class,
         ];
     }
 }

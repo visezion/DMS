@@ -1,5 +1,7 @@
 using Dms.Agent.Core.Jobs;
+using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Runtime;
+using Dms.Agent.Core.Security;
 using Dms.Agent.Core.Telemetry;
 using Dms.Agent.Core.Transport;
 using Microsoft.Extensions.Hosting;
@@ -21,19 +23,24 @@ public sealed class Worker(
     private static readonly string DiagnosticsDir = Path.Combine(ProgramDataDir, "DMS", "Diagnostics");
     private static readonly string LastSuccessPath = Path.Combine(DiagnosticsDir, "last-success.txt");
     private static readonly string LastErrorPath = Path.Combine(DiagnosticsDir, "last-error.txt");
+    private static readonly string LastSealErrorPath = Path.Combine(DiagnosticsDir, "last-seal-error.txt");
     private static readonly string LastHeartbeatPath = Path.Combine(DiagnosticsDir, "last-heartbeat.txt");
     private static readonly string CommunicationStatePath = Path.Combine(DiagnosticsDir, "communication-state.json");
     private readonly BehaviorEventSpool _behaviorEventSpool = new();
+    private readonly AgentSeal _seal = AgentSeal.ForMachine(AgentBootstrapConfiguration.Load());
+    private bool _sealLogged;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         Directory.CreateDirectory(DiagnosticsDir);
         try
         {
+            ReportUnexplainedGap();
             var tamperResult = await tamperProtection.ApplyStartupHardeningAsync(stoppingToken);
             if ((bool?) tamperResult.GetValueOrDefault("enabled") == true)
             {
                 logger.LogInformation("Tamper protection startup hardening applied.");
+                ReportIntegrityFindings(tamperResult);
             }
 
             var restoreResult = await startupRestoreApplier.ApplyPendingAsync(stoppingToken);
@@ -51,12 +58,54 @@ public sealed class Worker(
             logger.LogError(ex, "Startup restore manifest apply failed");
         }
 
+        // The first check-in collects inventory and telemetry for minutes; the dashboard must not show the session from before the restart meanwhile.
+        try
+        {
+            using var startupBudget = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+            startupBudget.CancelAfter(TimeSpan.FromSeconds(90));
+            if (!IsSealedAndWaiting(out _) && await apiClient.SendStartupProtectionReportAsync(startupBudget.Token))
+            {
+                logger.LogInformation("Startup protection report sent.");
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !stoppingToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "The startup protection report was not sent; the first check-in carries it.");
+        }
+
         int consecutiveFailureCount = 0;
         while (!stoppingToken.IsCancellationRequested)
         {
+            // A sealed agent in a golden image does nothing until sysprep has given the PC a new identity: no check-in, no remediation, no telemetry.
+            if (IsSealedAndWaiting(out string sealDetail))
+            {
+                if (!_sealLogged)
+                {
+                    logger.LogInformation("The agent is sealed for a golden image: {Detail}", sealDetail);
+                    _sealLogged = true;
+                }
+
+                Directory.CreateDirectory(DiagnosticsDir);
+                WriteCommunicationState("sealed", 0, 0, sealDetail);
+                WriteDiagnosticsFile(LastHeartbeatPath, $"utc={DateTimeOffset.UtcNow:O}");
+                await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken);
+                continue;
+            }
+
             bool cycleSucceeded = false;
             try
             {
+                // A maintenance run that was interrupted by a restart continues in the background, with or without the server.
+                try
+                {
+                    jobProcessor.ResumePendingMaintenance(stoppingToken);
+                }
+                catch (Exception ex)
+                {
+                    // A state file that cannot be read right now must not cost this cycle its check-in.
+                    logger.LogWarning(ex, "A pending maintenance run could not be resumed; it is looked at again at the next cycle.");
+                }
+
                 bool completed = false;
                 Exception? lastException = null;
 
@@ -75,6 +124,40 @@ public sealed class Worker(
                             ? null
                             : checkin.ServerTime.ToUniversalTime();
                         await jobProcessor.ProcessAsync(checkin.Commands, stoppingToken, verificationNowUtc);
+                        if (_seal.PendingExists)
+                        {
+                            // agent_seal: its result was sent with the identity it removes now.
+                            SealOutcome sealOutcome;
+                            try
+                            {
+                                sealOutcome = _seal.ApplyPending();
+                            }
+                            catch (Exception sealEx) when (sealEx is not OperationCanceledException)
+                            {
+                                sealOutcome = new SealOutcome(false, "The seal failed: " + sealEx.Message, 0, [sealEx.GetType().Name]);
+                            }
+
+                            logger.Log(sealOutcome.Ok ? LogLevel.Information : LogLevel.Error, "Seal for a golden image: {Detail}", sealOutcome.Detail);
+                            if (!sealOutcome.Ok)
+                            {
+                                // The result already said "sealed": the operator finds the real outcome here (no token is written, the detail has none).
+                                WriteDiagnosticsFile(LastSealErrorPath, $"utc={DateTimeOffset.UtcNow:O}{Environment.NewLine}detail={sealOutcome.Detail}{Environment.NewLine}not_removed={string.Join("; ", sealOutcome.Failed)}");
+                            }
+                            else
+                            {
+                                try
+                                {
+                                    File.Delete(LastSealErrorPath);
+                                }
+                                catch (Exception)
+                                {
+                                    // A stale file only.
+                                }
+                            }
+
+                            break;
+                        }
+
                         try
                         {
                             var behaviorEvents = await behaviorTelemetryCollector.CollectAsync(stoppingToken);
@@ -95,6 +178,7 @@ public sealed class Worker(
                             logger.LogWarning(telemetryEx, "Behavior telemetry upload failed");
                         }
 
+                        ReportUpdateHealth();
                         completed = true;
                         cycleSucceeded = true;
                         consecutiveFailureCount = 0;
@@ -143,6 +227,68 @@ public sealed class Worker(
         }
     }
 
+    /// <summary>
+    /// A local administrator can stop the service; the realistic control is to notice. When the agent starts and the last heartbeat is much older
+    /// than a check-in interval, a <c>agent_gap</c> security event goes to the server with the next check-in (the server also alerts on missed check-ins).
+    /// </summary>
+    private void ReportUnexplainedGap()
+    {
+        try
+        {
+            DateTimeOffset? last = File.Exists(LastHeartbeatPath) ? new DateTimeOffset(File.GetLastWriteTimeUtc(LastHeartbeatPath), TimeSpan.Zero) : null;
+            TimeSpan? gap = HeartbeatGapDetector.Evaluate(last, DateTimeOffset.UtcNow, ResolveCheckinIntervalSeconds());
+            if (gap is { } value)
+            {
+                AgentSecurityContext.Current.Events.Record("agent_gap", $"The agent was not running for about {(int)value.TotalMinutes} minute(s) (stopped, killed or the computer was off).");
+                logger.LogWarning("The agent was not running for about {Minutes} minute(s).", (int)value.TotalMinutes);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "The heartbeat gap could not be evaluated.");
+        }
+    }
+
+    private void ReportIntegrityFindings(Dictionary<string, object?> tamperResult)
+    {
+        try
+        {
+            if (tamperResult.GetValueOrDefault("integrity") is Dictionary<string, object?> integrity
+                && string.Equals(integrity.GetValueOrDefault("status") as string, "tamper_detected", StringComparison.Ordinal))
+            {
+                AgentSecurityContext.Current.Events.Record("integrity_tamper_detected", $"{integrity.GetValueOrDefault("mismatch_count")} program file(s) differ from the integrity manifest and could not be repaired.");
+            }
+            else if (tamperResult.GetValueOrDefault("integrity") is Dictionary<string, object?> repaired
+                && string.Equals(repaired.GetValueOrDefault("status") as string, "repaired", StringComparison.Ordinal))
+            {
+                AgentSecurityContext.Current.Events.Record("integrity_repaired", $"{repaired.GetValueOrDefault("mismatch_count")} program file(s) differed from the integrity manifest and were restored.");
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "The integrity findings could not be recorded.");
+        }
+    }
+
+    /// <summary>After a successful check-in the (new) version tells a pending updater that it is alive; the outcome of a finished update becomes a security event.</summary>
+    private void ReportUpdateHealth()
+    {
+        try
+        {
+            var state = new AgentUpdateState(Path.Combine(ProgramDataDir, "DMS", "Updates"));
+            state.MarkHealthyIfPending(typeof(Worker).Assembly.GetName().Version?.ToString() ?? "unknown");
+            if (state.CollectOutcome() is { } outcome)
+            {
+                AgentSecurityContext.Current.Events.Record($"agent_update_{outcome.Status}", outcome.Detail);
+                logger.LogInformation("Agent update finished: {Status} {Detail}", outcome.Status, outcome.Detail);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogDebug(ex, "The update state could not be evaluated.");
+        }
+    }
+
     private static int ResolveCheckinIntervalSeconds()
     {
         return AgentBootstrapConfiguration.Load().CheckinIntervalSeconds;
@@ -158,6 +304,21 @@ public sealed class Worker(
     {
         int normalized = Math.Max(1, consecutiveFailureCount);
         return Math.Min(60, 5 * normalized);
+    }
+
+    private bool IsSealedAndWaiting(out string detail)
+    {
+        try
+        {
+            SealStatus status = _seal.Status();
+            detail = status.Detail;
+            return status.Sealed && !status.GateOpen;
+        }
+        catch (Exception ex)
+        {
+            detail = ex.Message;
+            return false;
+        }
     }
 
     private static void WriteCommunicationState(string state, int attempt, int consecutiveFailures, string? lastError)
@@ -179,7 +340,9 @@ public sealed class Worker(
     {
         try
         {
-            File.WriteAllText(path, content);
+            // Diagnostics files are readable by operators: whatever ends up in them passes the secret redactor first (the engine's
+            // recovery key must never be written to disk).
+            File.WriteAllText(path, ProtectionLogRedactor.Sanitize(content));
         }
         catch
         {

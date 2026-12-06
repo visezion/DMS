@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\ControlPlaneSetting;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\DmsJob;
@@ -11,16 +12,60 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsAdminRole;
 use Tests\TestCase;
 
 class KioskLockdownBundleTest extends TestCase
 {
+    use GrantsAdminRole;
     use RefreshDatabase;
 
     protected function setUp(): void
     {
         parent::setUp();
         $this->withoutMiddleware(VerifyCsrfToken::class);
+        $this->useRealLocalAdminNames();
+    }
+
+    /** The shipped local-admin preset holds a CHANGE-ME example that the validator refuses; an admin edits it in the catalog first. */
+    private function useRealLocalAdminNames(): void
+    {
+        ControlPlaneSetting::query()->updateOrCreate(
+            ['key' => 'policies.catalog_default_overrides'],
+            ['value' => ['value' => [[
+                'key' => 'lab_local_admin_restriction',
+                'rule_json' => ['group' => 'Administrators', 'allowed_members' => ['Administrator', 'LAB\\Lab-IT-Admins']],
+            ]]]]
+        );
+    }
+
+    public function test_the_unedited_local_admin_example_is_refused_with_the_reason(): void
+    {
+        ControlPlaneSetting::query()->whereKey('policies.catalog_default_overrides')->delete();
+        $user = User::query()->create([
+            'name' => 'Tester',
+            'email' => 'tester+kiosk-example@example.com',
+            'password' => 'password',
+            'is_active' => true,
+        ]);
+        $this->actingAs($this->grantSuperAdmin($user));
+        $group = DeviceGroup::query()->create([
+            'id' => (string) Str::uuid(),
+            'name' => 'Kiosk Example Admins',
+            'description' => 'Unedited local admin example',
+        ]);
+
+        $this->post(route('admin.groups.kiosk-lockdown', $group->id), [
+            'queue_now' => 0,
+            'include_app_controls' => 0,
+            'include_usb_lock' => 0,
+            'include_local_admin_restriction' => 1,
+            'include_shell_lock' => 0,
+            'include_taskmgr_lock' => 0,
+            'include_control_panel_lock' => 0,
+        ])->assertRedirect()->assertSessionHasErrors(['group_policy' => 'Kiosk lockdown partially applied. Failed to prepare policy preset: lab_local_admin_restriction (Local group rule "allowed_members" still contains the example "CHANGE-ME\\Lab-IT-Admins": replace it with a real account or group before using this rule.)']);
+
+        $this->assertNull(Policy::query()->where('slug', 'lab-restrict-local-admins')->first());
     }
 
     public function test_group_kiosk_lockdown_bundle_creates_assignments_and_queues_jobs(): void
@@ -31,7 +76,7 @@ class KioskLockdownBundleTest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $this->actingAs($user);
+        $this->actingAs($this->grantSuperAdmin($user));
 
         $group = DeviceGroup::query()->create([
             'id' => (string) Str::uuid(),
@@ -106,7 +151,7 @@ class KioskLockdownBundleTest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $this->actingAs($user);
+        $this->actingAs($this->grantSuperAdmin($user));
 
         $group = DeviceGroup::query()->create([
             'id' => (string) Str::uuid(),
@@ -192,9 +237,10 @@ class KioskLockdownBundleTest extends TestCase
             return strtolower((string) ($rule['type'] ?? '')) === 'registry'
                 && strtoupper((string) (($rule['config']['path'] ?? ''))) === 'HKLM\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\WINLOGON'
                 && strtoupper((string) (($rule['config']['name'] ?? ''))) === 'SHELL'
-                && strtolower((string) (($rule['config']['ensure'] ?? ''))) === 'absent';
+                && strtolower((string) (($rule['config']['ensure'] ?? ''))) === 'present'
+                && (string) (($rule['config']['value'] ?? '')) === 'explorer.exe';
         });
-        $this->assertTrue($hasShellRegistryCleanup, 'Expected Shell registry cleanup rule.');
+        $this->assertTrue($hasShellRegistryCleanup, 'Expected the Shell value to be put back to explorer.exe, never deleted.');
 
         $hasAppLockerCommandCleanup = $flatCleanupRules->contains(function ($rule) {
             if (strtolower((string) ($rule['type'] ?? '')) !== 'command') {
@@ -202,7 +248,7 @@ class KioskLockdownBundleTest extends TestCase
             }
 
             $command = strtolower((string) (($rule['config']['command'] ?? '')));
-            return str_contains($command, 'set-service -name appidsvc -startuptype manual');
+            return str_contains($command, 'sc.exe config appidsvc start= demand');
         });
         $this->assertTrue($hasAppLockerCommandCleanup, 'Expected AppLocker command cleanup rule.');
 
@@ -225,7 +271,7 @@ class KioskLockdownBundleTest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $this->actingAs($user);
+        $this->actingAs($this->grantSuperAdmin($user));
 
         $group = DeviceGroup::query()->create([
             'id' => (string) Str::uuid(),
@@ -297,7 +343,7 @@ class KioskLockdownBundleTest extends TestCase
                 return false;
             }
             $command = strtolower((string) (($rule['config']['command'] ?? '')));
-            return str_contains($command, 'set-service -name appidsvc -startuptype manual');
+            return str_contains($command, 'sc.exe config appidsvc start= demand');
         });
         $this->assertTrue($hasAppLockerCommandCleanup, 'Expected AppLocker command cleanup rule from policy detail delete path.');
     }
@@ -310,7 +356,7 @@ class KioskLockdownBundleTest extends TestCase
             'password' => 'password',
             'is_active' => true,
         ]);
-        $this->actingAs($user);
+        $this->actingAs($this->grantSuperAdmin($user));
 
         $cases = [
             [
@@ -334,7 +380,7 @@ class KioskLockdownBundleTest extends TestCase
                             return false;
                         }
                         $command = strtolower((string) (($rule['config']['command'] ?? '')));
-                        return str_contains($command, 'set-service -name appidsvc -startuptype manual');
+                        return str_contains($command, 'sc.exe config appidsvc start= demand');
                     });
                     $this->assertTrue($hasAppLockerCommandCleanup, 'Expected AppLocker remove command for app_controls.');
 
@@ -371,9 +417,10 @@ class KioskLockdownBundleTest extends TestCase
                         return strtolower((string) ($rule['type'] ?? '')) === 'registry'
                             && strtoupper((string) (($rule['config']['path'] ?? ''))) === 'HKLM\\SYSTEM\\CURRENTCONTROLSET\\SERVICES\\USBSTOR'
                             && strtoupper((string) (($rule['config']['name'] ?? ''))) === 'START'
-                            && strtolower((string) (($rule['config']['ensure'] ?? ''))) === 'absent';
+                            && strtolower((string) (($rule['config']['ensure'] ?? ''))) === 'present'
+                            && (int) (($rule['config']['value'] ?? 0)) === 3;
                     });
-                    $this->assertTrue($hasUsbCleanup, 'Expected USB registry cleanup for usb_lock.');
+                    $this->assertTrue($hasUsbCleanup, 'Expected USBSTOR Start to be put back to 3 (Windows default) for usb_lock.');
                 },
             ],
             [
@@ -413,9 +460,10 @@ class KioskLockdownBundleTest extends TestCase
                         return strtolower((string) ($rule['type'] ?? '')) === 'registry'
                             && strtoupper((string) (($rule['config']['path'] ?? ''))) === 'HKLM\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\WINLOGON'
                             && strtoupper((string) (($rule['config']['name'] ?? ''))) === 'SHELL'
-                            && strtolower((string) (($rule['config']['ensure'] ?? ''))) === 'absent';
+                            && strtolower((string) (($rule['config']['ensure'] ?? ''))) === 'present'
+                            && (string) (($rule['config']['value'] ?? '')) === 'explorer.exe';
                     });
-                    $this->assertTrue($hasShellCleanup, 'Expected shell registry cleanup for shell_lock.');
+                    $this->assertTrue($hasShellCleanup, 'Expected the Shell value to be put back to explorer.exe for shell_lock.');
                 },
             ],
             [

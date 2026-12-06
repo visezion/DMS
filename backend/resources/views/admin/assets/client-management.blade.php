@@ -1,4 +1,5 @@
 <x-admin-layout title="Client Management" heading="Client Management">
+    <x-ui.page-header title="Client management" description="Device activity and linked assets" help="Shows device activity and which assets are linked to deployments. Use it to see what each client is doing and where an asset is used." icon="laptop" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4">

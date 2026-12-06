@@ -6,7 +6,9 @@ use App\Domain\Assistant\AssistantService;
 use App\Domain\Common\DeviceTelemetryDataBuilder;
 use App\Domain\EndpointIntelligence\CurrentPostureService;
 use App\Domain\Remediation\AutonomyPolicyUpsertService;
+use App\Domain\Remediation\ProtectionJobGuard;
 use App\Domain\Remediation\RemediationPlannerService;
+use App\Exceptions\ProtectionException;
 use App\Http\Controllers\Controller;
 use App\Models\ActionRollback;
 use App\Models\AiRecommendation;
@@ -30,6 +32,7 @@ use App\Models\RemediationActionResult;
 use App\Models\RemediationPlan;
 use App\Models\ThreatFinding;
 use App\Models\TimelineEvent;
+use App\Services\AuditLogger;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -495,6 +498,8 @@ class AdminEndpointIntelligenceController extends Controller
     public function approveRequest(Request $request, string $approvalId): JsonResponse
     {
         $approval = ApprovalRequest::query()->findOrFail($approvalId);
+        // Protection approvals carry permission, four-eyes and dispatch rules: decide them through the protection API.
+        \App\Services\Protection\ProtectionApprovalGuard::refuseGenericDecision($approval);
         $approval->update([
             'status' => 'approved',
             'decided_by' => $request->user()?->id,
@@ -507,6 +512,8 @@ class AdminEndpointIntelligenceController extends Controller
     public function rejectRequest(Request $request, string $approvalId): JsonResponse
     {
         $approval = ApprovalRequest::query()->findOrFail($approvalId);
+        // Protection approvals carry permission, four-eyes and dispatch rules: decide them through the protection API.
+        \App\Services\Protection\ProtectionApprovalGuard::refuseGenericDecision($approval);
         $approval->update([
             'status' => 'rejected',
             'decided_by' => $request->user()?->id,
@@ -541,7 +548,7 @@ class AdminEndpointIntelligenceController extends Controller
         return response()->json($planner->execute($plan, $request->user()));
     }
 
-    public function rollbackRemediationAction(string $actionId): JsonResponse
+    public function rollbackRemediationAction(string $actionId, Request $request, AuditLogger $auditLogger): JsonResponse
     {
         $action = RemediationAction::query()->findOrFail($actionId);
         $latestResult = $action->results()->latest('created_at')->first();
@@ -550,6 +557,19 @@ class AdminEndpointIntelligenceController extends Controller
         $rollbackArgs = is_array($rollbackHint['payload'] ?? null)
             ? $rollbackHint['payload']
             : (is_array($rollbackHint) ? $rollbackHint : ['action_id' => $action->id]);
+
+        // The rollback hint is reported by the device, not written by an operator. Like POST /api/v1/admin/jobs and the
+        // REST rollback endpoint, this console action must never create a protection job (those exist only behind the
+        // protection command service, with their own permissions, approvals and audit trail) or run freeze tooling.
+        if ($rollbackHint['possible'] ?? false) {
+            try {
+                ProtectionJobGuard::assertAllowed($rollbackActionType === 'manual_review' ? 'run_command' : $rollbackActionType, $rollbackArgs, 'console.rollback');
+            } catch (ProtectionException $e) {
+                $auditLogger->log('remediation.rollback.blocked', 'remediation_action', $action->id, null, ['code' => $e->errorCode] + $e->details, $request->user()?->id);
+
+                return response()->json(['message' => $e->getMessage(), 'code' => $e->errorCode, 'details' => $e->details], 403);
+            }
+        }
 
         $rollback = ActionRollback::query()->create([
             'id' => (string) Str::uuid(),
@@ -589,31 +609,6 @@ class AdminEndpointIntelligenceController extends Controller
         }
 
         return response()->json($rollback, 201);
-    }
-
-    public function engineTuning(): View
-    {
-        $freshness = $this->currentPosture->fleetFreshness();
-
-        return view('admin.endpoint-intelligence.tuning', [
-            'metrics' => [
-                'health_scores_7d' => DeviceHealthScore::query()->where('created_at', '>=', now()->subDays(7))->count(),
-                'risk_scores_7d' => DeviceRiskScore::query()->where('created_at', '>=', now()->subDays(7))->count(),
-                'findings_reviewed_7d' => ThreatFinding::query()->whereNotNull('reviewed_at')->where('reviewed_at', '>=', now()->subDays(7))->count(),
-                'assistant_sessions_7d' => AssistantSession::query()->where('created_at', '>=', now()->subDays(7))->count(),
-                'stale_health_devices' => data_get($freshness, 'stale_health_devices', 0),
-                'stale_risk_devices' => data_get($freshness, 'stale_risk_devices', 0),
-                'health_latest_age_min' => data_get($freshness, 'health_latest.age_minutes'),
-                'risk_latest_age_min' => data_get($freshness, 'risk_latest.age_minutes'),
-            ],
-            'suggestions' => [
-                ['engine' => 'Health', 'suggestion' => 'Tune disk pressure penalty for kiosk devices with small system partitions.', 'status' => 'review'],
-                ['engine' => 'Risk', 'suggestion' => 'Promote failed login burst to high severity when paired with suspicious PowerShell.', 'status' => 'review'],
-                ['engine' => 'Assistant', 'suggestion' => 'Add grounded examples for remediation summaries with rollback-safe recommendations.', 'status' => 'review'],
-                ['engine' => 'Remediation', 'suggestion' => 'Allow semi-auto inventory reruns for medium confidence device-health degradations.', 'status' => 'review'],
-            ],
-            'freshness' => $freshness,
-        ]);
     }
 
     public function executiveSummary(string $deviceId): View

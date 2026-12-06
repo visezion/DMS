@@ -2,7 +2,8 @@
     @include('admin.access.partials.subnav', [
         'active' => 'users',
         'title' => 'Users',
-        'description' => 'Create staff accounts from a popup and manage role assignments in gallery view.',
+        'description' => 'Staff accounts and roles',
+        'help' => 'Create staff accounts from a popup and manage role assignments in gallery view.',
     ])
 
     @php

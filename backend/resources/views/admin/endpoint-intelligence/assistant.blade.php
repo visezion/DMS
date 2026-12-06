@@ -1,10 +1,14 @@
 <x-admin-layout title="AI Ops Assistant" heading="AI Ops Assistant">
     @php
+        $assistantRuleBased = ! app(\App\Domain\Assistant\OpenAiChatClient::class)->isConfigured();
         $heroBadges = [
             ['class' => 'ei-chip ei-chip-primary', 'label' => 'Messages: '.((int) ($metrics['assistant_messages'] ?? 0))],
             ['class' => 'ei-chip', 'label' => 'Open incidents: '.((int) ($metrics['open_incidents'] ?? 0))],
             ['class' => 'ei-chip', 'label' => 'Pending approvals: '.((int) ($metrics['pending_approvals'] ?? 0))],
         ];
+        if ($assistantRuleBased) {
+            array_unshift($heroBadges, ['class' => 'ei-chip', 'label' => 'Rule-based mode (no AI model configured)']);
+        }
         $heroActions = [
             ['href' => route('admin.intelligence.risk'), 'label' => 'Open Risk'],
             ['href' => route('admin.intelligence.approvals'), 'label' => 'Open Approvals'],
@@ -19,14 +23,16 @@
         ];
     @endphp
     <div class="endpoint-intelligence-shell space-y-5">
-        @include('admin.endpoint-intelligence.partials.smart-nav')
         @include('admin.endpoint-intelligence.partials.overview-hero', [
+            'heroIcon' => 'sparkles',
             'eyebrow' => 'AI Assistant',
             'title' => 'Ask one operational question and get a grounded next step',
+            'short' => 'Ask about your endpoints',
             'description' => 'Use the assistant to explain what is happening, identify likely causes, and suggest safe follow-up actions using current endpoint intelligence context.',
             'badges' => $heroBadges,
             'actions' => $heroActions,
         ])
+        @include('admin.endpoint-intelligence.partials.smart-nav')
 
         @include('admin.endpoint-intelligence.partials.overview-stats', [
             'cards' => $summaryCards,

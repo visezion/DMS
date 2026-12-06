@@ -23,6 +23,7 @@ class EnrollmentTest extends TestCase
         $payload = [
             'enrollment_token' => $rawToken,
             'csr_pem' => '-----BEGIN CERTIFICATE REQUEST-----abc',
+            'request_signing_public_key' => base64_encode(sodium_crypto_sign_publickey(sodium_crypto_sign_keypair())),
             'device_facts' => [
                 'hostname' => 'PC-001',
                 'os_name' => 'Windows 11',

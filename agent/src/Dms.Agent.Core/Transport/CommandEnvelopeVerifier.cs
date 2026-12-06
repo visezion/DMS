@@ -13,8 +13,8 @@ namespace Dms.Agent.Core.Transport;
 public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
 {
     private readonly Dictionary<string, byte[]> _publicKeys = new(StringComparer.Ordinal);
-    private static readonly bool SignatureBypassEnabled =
-        string.Equals(Environment.GetEnvironmentVariable("DMS_SIGNATURE_BYPASS"), "true", StringComparison.OrdinalIgnoreCase);
+    // DMS_SIGNATURE_BYPASS was removed (audit T4): no environment variable, in any build, switches the signature check off.
+    private const bool SignatureBypassEnabled = false;
     private static readonly bool EnforcePayloadHash =
         string.Equals(Environment.GetEnvironmentVariable("DMS_ENFORCE_PAYLOAD_HASH"), "true", StringComparison.OrdinalIgnoreCase);
     private static readonly int CommandExpiryGraceSeconds = ReadIntEnvironment("DMS_COMMAND_EXPIRY_GRACE_SECONDS", 900, 0, 86400);
@@ -42,7 +42,13 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
         }
     }
 
-    public void Verify(SignedCommandDto command, DateTimeOffset? verificationNowUtc = null)
+    /// <param name="command">The command as the server delivered it.</param>
+    /// <param name="verificationNowUtc">The time the expiry window is checked against (tests; default: now).</param>
+    /// <param name="expectedDeviceId">
+    /// The id of this device. The envelope carries the device it was signed for; a command signed for another device is refused with
+    /// <see cref="ErrorCodes.WrongDevice"/> (a captured command cannot be replayed against a different computer). <c>null</c> skips the check.
+    /// </param>
+    public void Verify(SignedCommandDto command, DateTimeOffset? verificationNowUtc = null, string? expectedDeviceId = null)
     {
         if (!string.Equals(command.Envelope.Schema, "dms.command.v1", StringComparison.Ordinal))
         {
@@ -67,12 +73,47 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
             throw new InvalidOperationException(ErrorCodes.PayloadHash);
         }
 
-        if (SignatureBypassEnabled)
+        VerifySignatureCore(command);
+        AssertAddressedToDevice(command.Envelope, expectedDeviceId);
+        replayProtector.AssertNotReplay(command.Envelope.CommandId, command.Envelope.Nonce, command.Envelope.Sequence);
+    }
+
+    private static void AssertAddressedToDevice(CommandEnvelopeDto envelope, string? expectedDeviceId)
+    {
+        if (!string.IsNullOrWhiteSpace(expectedDeviceId) && !DeviceIdsMatch(envelope.DeviceId, expectedDeviceId))
         {
-            replayProtector.AssertNotReplay(command.Envelope.CommandId, command.Envelope.Nonce, command.Envelope.Sequence);
-            return;
+            throw new InvalidOperationException(ErrorCodes.WrongDevice);
+        }
+    }
+
+    /// <summary>Device ids are GUIDs; they match when they are the same GUID, whatever the casing or braces. Anything else must match exactly (ignoring case).</summary>
+    internal static bool DeviceIdsMatch(string? left, string? right) =>
+        Guid.TryParse(left, out Guid leftId) && Guid.TryParse(right, out Guid rightId)
+            ? leftId == rightId
+            : string.Equals(left?.Trim(), right?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>How a boolean switch is read: only the word <c>true</c>, in any case, switches it on (so <c>1</c>, <c>yes</c> or an empty value do not).</summary>
+    internal static bool ReadFlag(string? value) => string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Always <c>false</c>: the signature bypass switch no longer exists (kept so that callers and tests that inject their own value compile).</summary>
+    public static bool SignatureBypassActive => SignatureBypassEnabled;
+
+    /// <summary>
+    /// Verifies the schema and the Ed25519 signature only: no expiry window and no replay bookkeeping. Used to verify a command again
+    /// that was persisted (a maintenance run continuing after a restart) before anything in it is executed. 
+    /// </summary>
+    public void VerifySignatureOnly(SignedCommandDto command)
+    {
+        if (!string.Equals(command.Envelope.Schema, "dms.command.v1", StringComparison.Ordinal))
+        {
+            throw new InvalidOperationException(ErrorCodes.Schema);
         }
 
+        VerifySignatureCore(command);
+    }
+
+    private void VerifySignatureCore(SignedCommandDto command)
+    {
         if (!string.Equals(command.Signature.Alg, "Ed25519", StringComparison.Ordinal))
         {
             throw new InvalidOperationException(ErrorCodes.SigUnknownKid);
@@ -102,9 +143,10 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
         {
             throw new InvalidOperationException(ErrorCodes.SigInvalid);
         }
-
-        replayProtector.AssertNotReplay(command.Envelope.CommandId, command.Envelope.Nonce, command.Envelope.Sequence);
     }
+
+    /// <summary>The canonical text that is signed for an envelope (the first compatible form). Used by tests to sign envelopes.</summary>
+    internal static string CanonicalEnvelopeForSigning(CommandEnvelopeDto envelope) => BuildCanonicalCandidates(envelope).First();
 
     public Dictionary<string, object?> BuildSignatureDiagnostics(SignedCommandDto command)
     {
@@ -243,9 +285,11 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
             .Distinct(StringComparer.Ordinal)
             .ToList();
 
-        var candidates = canonicalCandidates
-            .Concat(wireCandidates)
-            .SelectMany(BuildServerEscapeVariants)
+        var candidates = BuildPhpEnvelopeCandidates(command.Envelope)
+            .Concat(canonicalCandidates
+                .Concat(wireCandidates)
+                .SelectMany(BuildServerEscapeVariants))
+            .Distinct(StringComparer.Ordinal)
             .SelectMany(canonical => new[]
             {
                 // Current mode: sign SHA-256(canonical envelope)
@@ -317,11 +361,61 @@ public sealed class CommandEnvelopeVerifier(ReplayProtector replayProtector)
         }
     }
 
+    /// <summary>
+    /// The envelope exactly as the server's PHP encodes it (E-lab-4): canonical (sorted keys) and wire (delivery order) forms, each with
+    /// non-ASCII escaped (PHP default) and raw (JSON_UNESCAPED_UNICODE, the wire form from server E-lab-4 on).
+    /// </summary>
+    private static IEnumerable<string> BuildPhpEnvelopeCandidates(CommandEnvelopeDto envelope)
+    {
+        string[] issuedVariants = new[]
+        {
+            envelope.IssuedAt.ToString("O", CultureInfo.InvariantCulture),
+            envelope.IssuedAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+        }.Distinct(StringComparer.Ordinal).ToArray();
+
+        string[] expiresVariants = new[]
+        {
+            envelope.ExpiresAt.ToString("O", CultureInfo.InvariantCulture),
+            envelope.ExpiresAt.ToUniversalTime().ToString("O", CultureInfo.InvariantCulture),
+        }.Distinct(StringComparer.Ordinal).ToArray();
+
+        foreach (string issued in issuedVariants)
+        {
+            foreach (string expires in expiresVariants)
+            {
+                // Same field order as DeviceCheckinController builds the envelope.
+                var ordered = new Dictionary<string, object?>
+                {
+                    ["schema"] = envelope.Schema,
+                    ["command_id"] = envelope.CommandId,
+                    ["device_id"] = envelope.DeviceId,
+                    ["sequence"] = envelope.Sequence,
+                    ["nonce"] = envelope.Nonce,
+                    ["issued_at"] = issued,
+                    ["expires_at"] = expires,
+                    ["type"] = envelope.Type,
+                    ["payload"] = envelope.Payload,
+                    ["payload_sha256"] = envelope.PayloadSha256,
+                };
+                JsonElement element = JsonSerializer.SerializeToElement(ordered);
+
+                foreach (bool unescapedUnicode in new[] { true, false })
+                {
+                    yield return PhpJson.Encode(element, unescapedUnicode, sortKeys: false);
+                    yield return PhpJson.Encode(element, unescapedUnicode, sortKeys: true);
+                }
+            }
+        }
+    }
+
     private static HashSet<string> BuildPayloadHashCandidates(Dictionary<string, object?> payload, string defaultJson)
     {
         var candidates = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
             HashOf(defaultJson),
+            // The server's canonical payload hash, byte-exact (E-lab-4).
+            HashOf(PhpJson.Encode(payload, unescapedUnicode: false, sortKeys: true)),
+            HashOf(PhpJson.Encode(payload, unescapedUnicode: true, sortKeys: true)),
         };
 
         // Legacy server payload hashing may escape "/" as "\/".

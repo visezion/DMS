@@ -5,6 +5,8 @@ namespace App\Domain\Autonomy;
 use App\Domain\Autonomy\Enums\AutonomousDecisionMode;
 use App\Domain\Autonomy\Enums\AutonomousDecisionStatus;
 use App\Domain\Remediation\ActionCatalog;
+use App\Domain\Remediation\ProtectionActionExecutor;
+use App\Domain\Remediation\ProtectionAiActions;
 use App\Models\ApprovalRequest;
 use App\Models\AutonomousDecision;
 use App\Models\ConfidenceEvidence;
@@ -26,6 +28,7 @@ class AutonomousResponseEngine
         private readonly AutonomousAiAdvisor $advisor,
         private readonly ActionCatalog $catalog,
         private readonly AuditLogger $auditLogger,
+        private readonly ProtectionActionExecutor $protectionActions,
     ) {
     }
 
@@ -131,6 +134,14 @@ class AutonomousResponseEngine
                 $mode = AutonomousDecisionMode::APPROVAL_REQUIRED;
             }
             if (($recommendedDefinition['safety_class'] ?? 'moderate') === 'destructive') {
+                $mode = AutonomousDecisionMode::APPROVAL_REQUIRED;
+            }
+            // Workstation Protection: a mutating protection action (the re-freeze) is a recommendation for a human to
+            // approve, whatever the policy mode or a database-edited catalog row says. The policy, kill switch and
+            // pause checks above and the policy's allowed/blocked lists still apply to it like to any other action.
+            if ($mode === AutonomousDecisionMode::AUTO_EXECUTE
+                && ProtectionAiActions::isVetted($recommendedKey)
+                && ProtectionAiActions::isMutating($recommendedKey)) {
                 $mode = AutonomousDecisionMode::APPROVAL_REQUIRED;
             }
         }
@@ -271,6 +282,12 @@ class AutonomousResponseEngine
             ->filter(function (array $candidate) use ($context, $policy, $allowedActions, $legacyAllowed, $blockedActions, $deviceId): bool {
                 $actionKey = (string) ($candidate['action_key'] ?? '');
                 if ($actionKey === '' || ! $this->catalog->has($actionKey)) {
+                    return false;
+                }
+
+                // A protection action is only recommended where it applies to the device (it needs a device, and the
+                // re-freeze additionally a device that should be protected, is online and reports "unprotected").
+                if (ProtectionAiActions::isVetted($actionKey) && ! $this->protectionActions->applicability($actionKey, $deviceId ? (string) $deviceId : null)['ok']) {
                     return false;
                 }
 

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Dms.Freeze.Client</RootNamespace>
+    <AssemblyName>Dms.Freeze.Client</AssemblyName>
+    <Description>Local API client SDK for the DMS Freeze engine (named pipe dms-freeze-v1).</Description>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Dms.Freeze.Core\Dms.Freeze.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dms.Freeze.Tests" />
+  </ItemGroup>
+</Project>

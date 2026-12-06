@@ -37,35 +37,21 @@
         $ruleTypes = $catalogItems->pluck('item.rule_type')->filter()->unique()->count();
     @endphp
 <div class="catalog-shell space-y-4">
-        <section class="panel rounded-3xl p-6">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <p class="text-[11px] uppercase tracking-[0.22em] text-slate-500">Policy Catalog</p>
-                    <h2 class="mt-1 text-2xl font-semibold text-slate-900">Preset Library</h2>
-                    <p class="mt-1 max-w-3xl text-sm text-slate-600">Create reusable rule templates for faster policy authoring, then maintain them from one catalog workspace.</p>
-                </div>
-                <div class="grid gap-2 sm:grid-cols-3 text-xs">
-                    <div class="soft-block rounded-2xl px-4 py-3">
-                        <p class="text-slate-500">Total presets</p>
-                        <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $totalCatalog }}</p>
-                    </div>
-                    <div class="soft-block rounded-2xl px-4 py-3">
-                        <p class="text-slate-500">Custom</p>
-                        <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $customCount }}</p>
-                    </div>
-                    <div class="soft-block rounded-2xl px-4 py-3">
-                        <p class="text-slate-500">Rule types</p>
-                        <p class="mt-1 text-2xl font-semibold text-slate-900">{{ $ruleTypes }}</p>
-                    </div>
-                </div>
-            </div>
+        <x-ui.page-header title="Policy Catalog" description="Reusable policy templates" help="Create reusable rule templates for faster policy authoring, then maintain them in one place." icon="library">
+            <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
+        </x-ui.page-header>
+
+        <section class="ds-stats" aria-label="Catalog summary">
+            <x-ui.stat label="Total presets" :value="$totalCatalog" icon="library" />
+            <x-ui.stat label="Custom" :value="$customCount" icon="plus" />
+            <x-ui.stat label="Rule types" :value="$ruleTypes" icon="layers" />
         </section>
 
         <section class="grid gap-4 lg:grid-cols-[1.05fr,1.45fr]">
             <div class="panel rounded-3xl p-6">
                 <div class="flex items-start justify-between gap-3">
                     <div>
-                        <h3 class="text-lg font-semibold text-slate-900">Create Catalog Preset</h3>
+                        <h2 class="text-lg font-semibold text-slate-900">Create Catalog Preset</h2>
                         <p class="mt-1 text-xs text-slate-500">Build a reusable one-click policy template with apply and remove behavior.</p>
                     </div>
                     <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] text-slate-600">Reusable template</span>
@@ -165,7 +151,7 @@
                 <div class="panel rounded-3xl p-6">
                     <div class="flex flex-wrap items-start justify-between gap-3">
                         <div>
-                            <h3 class="text-lg font-semibold text-slate-900">Catalog Presets</h3>
+                            <h2 class="text-lg font-semibold text-slate-900">Catalog Presets</h2>
                             <p class="mt-1 text-xs text-slate-500">Browse default and custom presets, search quickly, and expand any card to edit or inspect removal behavior.</p>
                         </div>
                         <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] text-slate-600">Default + custom</span>
@@ -185,7 +171,7 @@
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <h4 class="text-lg font-semibold text-slate-900">{{ $item['label'] ?? '-' }}</h4>
+                                        <h3 class="text-lg font-semibold text-slate-900">{{ $item['label'] ?? '-' }}</h3>
                                         <span class="rounded-full {{ $isCustom ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700' }} px-2.5 py-1 text-[11px]">
                                             {{ $isCustom ? 'custom' : 'default' }}
                                         </span>

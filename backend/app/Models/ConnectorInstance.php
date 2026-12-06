@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToTenant;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * One configured connector. `secrets` is encrypted with APP_KEY and hidden from every serialisation; use
+ * App\Services\Integrations\ConnectorManager to read or change it.
+ */
+class ConnectorInstance extends Model
+{
+    use BelongsToTenant;
+    use HasUuids;
+
+    public const STATE_UNCONFIGURED = 'unconfigured';
+    public const STATE_ENABLED = 'enabled';
+    public const STATE_DEGRADED = 'degraded';
+    public const STATE_DISABLED = 'disabled';
+
+    protected $guarded = [];
+    public $incrementing = false;
+    protected $keyType = 'string';
+    protected $hidden = ['secrets'];
+
+    protected function casts(): array
+    {
+        return [
+            'config' => 'array',
+            'secrets' => 'encrypted:array',
+            'enabled' => 'boolean',
+            'last_checked_at' => 'datetime',
+            'last_ok_at' => 'datetime',
+            'next_check_at' => 'datetime',
+            'circuit_open_until' => 'datetime',
+        ];
+    }
+
+    public function circuitOpen(): bool
+    {
+        return $this->circuit_open_until !== null && $this->circuit_open_until->isFuture();
+    }
+
+    /** NULL tenant = platform-level row (shared release / platform key / platform connector). */
+    public function tenantAllowsPlatformRows(): bool
+    {
+        return true;
+    }
+}

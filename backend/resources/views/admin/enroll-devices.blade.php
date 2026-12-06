@@ -6,10 +6,22 @@
     @endphp
 
 <div class="enroll-shell space-y-5">
-    <section class="enroll-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-200 px-5 py-3">
-            <h3 class="text-lg font-semibold">Enroll Devices</h3>
+    <x-ui.page-header title="Enroll Devices" description="Add new PCs" help="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
+
+    @if (! empty($fromNetwork))
+        <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-enroll-from-network role="note">
+            <p class="font-semibold">Enrolling <span class="font-mono">{{ $fromNetwork['ip'] }}</span>@if ($fromNetwork['mac']) (MAC <span class="font-mono">{{ $fromNetwork['mac'] }}</span>)@endif, found by network discovery.</p>
+            <ol class="mt-2 list-decimal space-y-1 pl-5">
+                <li>Nothing has been sent to that device. DMS cannot push the agent onto a computer that does not run it yet.</li>
+                <li>Create the install command below.</li>
+                <li>On that computer (in person or over remote desktop), open PowerShell <strong>as administrator</strong> and paste the command. It must be Windows 10/11 or Windows Server.</li>
+                <li>Within a few minutes it appears under Devices, and at the next network discovery it moves from Unknown to Enrolled.</li>
+            </ol>
+            <p class="mt-2 text-xs">Not a Windows PC (a printer, camera, NAS...)? Go back to <a class="underline" href="{{ route('admin.network.unknown') }}">Unknown devices</a> and choose Ignore or Create asset instead.</p>
         </div>
+    @endif
+
+    <section class="enroll-card overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
 
         <div class="px-5 pt-3">
             <div class="flex flex-wrap gap-4 border-b border-slate-200 text-sm">
@@ -80,6 +92,17 @@
                             </div>
                         </div>
 
+@php $plainHttpServer = str_starts_with(strtolower((string) $defaultApiBase), 'http://'); @endphp
+                        @if($plainHttpServer)
+                            <div class="mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-plain-http-notice>
+                                <strong>The server address is plain HTTP.</strong> The DMS agent refuses plain HTTP so commands and tokens are never sent unencrypted.
+                                Use an https:// address (Settings &gt; Certificates and trust). For a test lab only, tick the box below: the installer then allows HTTP on that PC and the dashboard flags it.
+                            </div>
+                            <label class="mt-2 flex items-center gap-2 text-xs font-medium text-amber-900">
+                                <input type="checkbox" id="lab-allow-http-oneclick" value="1" />
+                                Lab only: allow plain HTTP (commands and tokens are not encrypted on the network)
+                            </label>
+                        @endif
                         <div class="mt-4 flex flex-wrap gap-2">
                             @if($activeRelease)
                                 <button
@@ -153,6 +176,10 @@
                                 <label class="mb-1 block text-xs uppercase text-slate-500">Public Base URL</label>
                                 <input name="public_base_url" value="{{ old('public_base_url', $defaultPublicBase) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                             </div>
+                            <label class="flex items-start gap-2 text-xs text-slate-600">
+                                <input type="checkbox" name="lab_allow_http" value="1" class="mt-0.5" @checked(old('lab_allow_http')) />
+                                <span><strong>Lab only: allow plain HTTP.</strong> Needed only when the address above starts with http://. Commands and tokens are then not encrypted on the network; the dashboard flags such devices.</span>
+                            </label>
                         </form>
                     </div>
                 </div>
@@ -294,7 +321,8 @@
                                 expires_hours: 87600,
                                 api_base_url: oneClickBtn.getAttribute('data-api-base-url'),
                                 public_base_url: oneClickBtn.getAttribute('data-public-base-url'),
-                                install_mode: installMode
+                                install_mode: installMode,
+                                lab_allow_http: !!(document.getElementById('lab-allow-http-oneclick') || {}).checked
                             })
                         });
                         const data = await response.json().catch(function () { return {}; });

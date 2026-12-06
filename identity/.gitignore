@@ -1,0 +1,6 @@
+dist/
+build/
+bin/
+obj/
+.nuget/
+*.user

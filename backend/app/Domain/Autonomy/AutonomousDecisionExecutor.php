@@ -4,6 +4,7 @@ namespace App\Domain\Autonomy;
 
 use App\Domain\Autonomy\Enums\AutonomousDecisionStatus;
 use App\Domain\Remediation\ActionCatalog;
+use App\Domain\Remediation\ProtectionJobGuard;
 use App\Domain\Remediation\RemediationPlannerService;
 use App\Models\ActionRollback;
 use App\Models\AutonomousDecision;
@@ -87,6 +88,35 @@ class AutonomousDecisionExecutor
         $rollbackArgs = is_array($rollbackHint['payload'] ?? null)
             ? $rollbackHint['payload']
             : ['decision_id' => $decision->id];
+
+        // The rollback hint is reported by the device: it must not be able to create protection jobs (thaw, power,
+        // Wake-on-LAN, ...) behind the protection module's permissions and approvals.
+        $violation = ($rollbackHint['possible'] ?? false)
+            ? ProtectionJobGuard::violation($rollbackActionType === 'manual_review' ? 'run_command' : $rollbackActionType, $rollbackArgs)
+            : null;
+        if ($violation !== null) {
+            $blocked = ActionRollback::query()->create([
+                'id' => (string) Str::uuid(),
+                'tenant_id' => $decision->tenant_id,
+                'action_result_id' => $latestResult?->id,
+                'rollback_action_type' => mb_substr($rollbackActionType, 0, 48),
+                'rollback_args' => [],
+                'status' => 'blocked',
+                'result' => ['blocked' => $violation['code'], 'reason' => $violation['message']] + $violation['details'],
+                'started_at' => now(),
+            ]);
+
+            $this->auditLogger->log(
+                'autonomous.decision.rollback_blocked',
+                'autonomous_decision',
+                $decision->id,
+                null,
+                ['rollback_id' => $blocked->id, 'code' => $violation['code']] + $violation['details'],
+                $actor?->id
+            );
+
+            return $decision->fresh(['executionResults', 'confidenceEvidence']);
+        }
 
         $rollback = ActionRollback::query()->create([
             'id' => (string) Str::uuid(),

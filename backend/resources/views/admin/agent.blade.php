@@ -1,8 +1,7 @@
 <x-admin-layout title="Agent Delivery" heading="Agent Delivery and Client Install">
+    <x-ui.page-header title="Agent Delivery" description="Build and roll out the Windows agent" help="Build, upload and roll out the Windows agent, and keep one stable active release." icon="download" />
+
     <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div class="border-b border-slate-200 px-5 py-3">
-            <h3 class="text-lg font-semibold">Agent Delivery</h3>
-        </div>
         <div class="px-5 pt-3">
             <div class="flex flex-wrap gap-4 border-b border-slate-200 text-sm">
                 <span class="inline-flex items-center gap-1.5 px-1 py-2 text-slate-500">
@@ -172,6 +171,9 @@
                                     <div>
                                         <label class="mb-1 block text-xs uppercase text-slate-500">Priority</label>
                                         <input name="priority" type="number" min="1" max="1000" value="100" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                                    </div>
+                                    <div class="sm:col-span-3">
+                                        <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" name="allow_downgrade" value="1" /> Allow downgrade (unsupported below 1.7.0: the device loses its protected key)</label>
                                     </div>
                                     <div class="sm:col-span-3">
                                         <label class="mb-1 block text-xs uppercase text-slate-500">Public Base URL</label>

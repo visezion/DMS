@@ -1,0 +1,37 @@
+# /etc/systemd/system/dms-gateway.service
+# Install: copy the published linux-x64 output to /opt/dms-gateway, create the user, put the CA and the relay certificate in /etc/dms-gateway.
+#   useradd --system --home /var/lib/dms-gateway --shell /usr/sbin/nologin dms-gateway
+#   install -d -o dms-gateway -g dms-gateway -m 0750 /var/lib/dms-gateway
+#   systemctl daemon-reload && systemctl enable --now dms-gateway
+[Unit]
+Description=DMS Gateway (branch relay)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=dms-gateway
+Group=dms-gateway
+WorkingDirectory=/opt/dms-gateway
+ExecStart=/opt/dms-gateway/dms-gateway
+EnvironmentFile=-/etc/dms-gateway/gateway.env
+Environment=Gateway__StoragePath=/var/lib/dms-gateway
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/lib/dms-gateway/.net
+Restart=always
+RestartSec=5
+# Hardening: the relay needs the network, its data directory and nothing else.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadWritePaths=/var/lib/dms-gateway
+ReadOnlyPaths=/etc/dms-gateway
+
+[Install]
+WantedBy=multi-user.target

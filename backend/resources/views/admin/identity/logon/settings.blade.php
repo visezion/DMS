@@ -1,0 +1,73 @@
+<x-admin-layout title="Windows sign-in" heading="Windows sign-in">
+    <div class="space-y-5" data-logon-settings>
+        @include('admin.identity.logon.partials.subnav', ['title' => 'Windows sign-in', 'description' => 'Sign in to Windows with directory accounts'])
+
+        <form method="POST" action="{{ route('admin.identity.logon.settings.update') }}" class="space-y-5">
+            @csrf
+            <x-ui.card title="Service" description="The sign-in service is part of DMS and runs on this server. Turn it on when the connections below are ready.">
+                <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="service_enabled" value="1" @checked($serviceEnabled) @disabled(! $canManage) class="mt-1"> Windows sign-in service: enabled</label>
+                <div class="grid gap-3 md:grid-cols-2 mt-3">
+                    <x-ui.field label="Service port" help="The HTTPS port computers use on this DMS server."><input class="ds-input" type="number" name="service_port" min="1024" max="65535" value="{{ old('service_port', $s['service_port']) }}" @disabled(! $canManage)></x-ui.field>
+                </div>
+            </x-ui.card>
+
+            <x-ui.card title="Directory connections" description="Passwords of the service accounts are kept in Integrations, never here.">
+                <div class="grid gap-3 md:grid-cols-2">
+                    <x-ui.field label="OpenLDAP (where people sign in today)" help="Choose a directory server (LDAP) connection.">
+                        <select class="ds-select" name="ldap_connector_id" @disabled(! $canManage)>
+                            <option value="">Not chosen</option>
+                            @foreach ($ldapInstances as $i)<option value="{{ $i->id }}" @selected(old('ldap_connector_id', $s['ldap_connector_id']) === $i->id)>{{ $i->name }} ({{ $i->state }})</option>@endforeach
+                        </select>
+                    </x-ui.field>
+                    <x-ui.field label="Samba AD (what Windows signs in to)" help="Choose a Samba AD connection.">
+                        <select class="ds-select" name="samba_connector_id" @disabled(! $canManage)>
+                            <option value="">Not chosen</option>
+                            @foreach ($sambaInstances as $i)<option value="{{ $i->id }}" @selected(old('samba_connector_id', $s['samba_connector_id']) === $i->id)>{{ $i->name }} ({{ $i->state }})</option>@endforeach
+                        </select>
+                    </x-ui.field>
+                </div>
+                @if ($canIntegrations)
+                    <p class="mt-3 flex flex-wrap gap-2">
+                        <x-ui.button size="sm" :href="route('admin.integrations.create', 'samba_ad')">Add a Samba AD connection</x-ui.button>
+                        <x-ui.button size="sm" variant="ghost" :href="route('admin.integrations.index')">All integrations</x-ui.button>
+                    </p>
+                @endif
+            </x-ui.card>
+
+            <x-ui.card title="People and accounts">
+                <div class="grid gap-3 md:grid-cols-2">
+                    <x-ui.field label="User name attribute" help="The OpenLDAP attribute people sign in with, usually uid."><input class="ds-input" name="username_attribute" required value="{{ old('username_attribute', $s['username_attribute']) }}" @disabled(! $canManage)></x-ui.field>
+                    <x-ui.field label="Attribute map" help="One line per attribute: directory attribute = LDAP attribute, for example sAMAccountName=uid."><textarea class="ds-textarea font-mono" name="attribute_map" rows="5" @disabled(! $canManage)>{{ old('attribute_map', collect($s['attribute_map'])->map(fn ($v, $k) => $k.'='.$v)->implode("\n")) }}</textarea></x-ui.field>
+                </div>
+                <label class="flex items-start gap-2 text-sm mt-3"><input type="checkbox" name="auto_provisioning" value="1" @checked(old('auto_provisioning', $s['auto_provisioning'])) @disabled(! $canManage) class="mt-1"> Create the Samba AD account automatically on first sign-in (managed OU only)</label>
+            </x-ui.card>
+
+            <x-ui.card title="Limits and fallback">
+                <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+                    <x-ui.field label="Attempts per user per minute"><input class="ds-input" type="number" name="rate_limit_user_per_min" min="1" max="600" value="{{ old('rate_limit_user_per_min', $s['rate_limit_user_per_min']) }}" @disabled(! $canManage)></x-ui.field>
+                    <x-ui.field label="Attempts per computer per minute"><input class="ds-input" type="number" name="rate_limit_device_per_min" min="1" max="6000" value="{{ old('rate_limit_device_per_min', $s['rate_limit_device_per_min']) }}" @disabled(! $canManage)></x-ui.field>
+                    <x-ui.field label="Service timeout (ms)"><input class="ds-input" type="number" name="bridge_timeout_ms" min="500" max="30000" value="{{ old('bridge_timeout_ms', $s['bridge_timeout_ms']) }}" @disabled(! $canManage)></x-ui.field>
+                    <x-ui.field label="If the service is unreachable" help="Native: people who are already in sync still sign in. Deny: nobody signs in with this tile.">
+                        <select class="ds-select" name="on_bridge_unavailable" @disabled(! $canManage)>
+                            <option value="native" @selected(old('on_bridge_unavailable', $s['on_bridge_unavailable']) === 'native')>Native sign-in</option>
+                            <option value="deny" @selected(old('on_bridge_unavailable', $s['on_bridge_unavailable']) === 'deny')>Deny</option>
+                        </select>
+                    </x-ui.field>
+                </div>
+            </x-ui.card>
+
+            <x-ui.card title="Sign-in screen and records">
+                <div class="grid gap-3 md:grid-cols-2">
+                    <x-ui.field label="Tile label"><input class="ds-input" name="tile_label" required maxlength="60" value="{{ old('tile_label', $s['tile_label']) }}" @disabled(! $canManage)></x-ui.field>
+                    <x-ui.field label="Help text under the tile (optional)"><input class="ds-input" name="tile_help" maxlength="300" value="{{ old('tile_help', $s['tile_help']) }}" @disabled(! $canManage)></x-ui.field>
+                    <x-ui.field label="Keep sign-in records for (days)" help="Records contain user names, so they are deleted after this time."><input class="ds-input" type="number" name="event_retention_days" min="1" max="3650" value="{{ old('event_retention_days', $s['event_retention_days']) }}" @disabled(! $canManage)></x-ui.field>
+                </div>
+                <label class="flex items-start gap-2 text-sm mt-3"><input type="checkbox" name="university_only" value="1" @checked(old('university_only', $s['university_only'])) @disabled(! $canManage) class="mt-1"> <span><strong>University sign-in only</strong><br><span class="ds-help">Hide every other Windows sign-in option (password, PIN) on managed computers, so people can only sign in with the University sign-in tile. Local accounts can still sign in by typing .\name. Safe Mode and Remote Desktop are not affected. Send the settings to the computers again (Configure) after changing this.</span></span></label>
+            </x-ui.card>
+
+            @if ($canManage)
+                <div><x-ui.button variant="primary" type="submit">Save settings</x-ui.button></div>
+            @endif
+        </form>
+    </div>
+</x-admin-layout>

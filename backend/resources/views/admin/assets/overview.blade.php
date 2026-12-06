@@ -6,6 +6,7 @@
         $riskFreshnessAge = (string) data_get($intelligenceFreshness ?? [], 'risk_latest.age_human', 'No data yet');
         $findingFreshnessAge = (string) data_get($intelligenceFreshness ?? [], 'finding_latest.age_human', 'No active findings');
     @endphp
+    <x-ui.page-header title="Asset overview" description="Inventory across all devices" help="How many devices report inventory and what software is installed across the fleet. Use the tabs to open hardware, software and the asset register." icon="boxes" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4">
@@ -48,7 +49,6 @@
                 <div class="flex flex-wrap gap-2">
                     <a href="{{ route('admin.intelligence.health') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50">Open Health</a>
                     <a href="{{ route('admin.intelligence.risk') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50">Open Risk</a>
-                    <a href="{{ route('admin.intelligence.tuning') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50">Open Tuning</a>
                 </div>
             </div>
             <div class="mt-3 grid gap-3 md:grid-cols-3">
@@ -93,6 +93,19 @@
             <a href="{{ route('admin.assets.software') }}" class="mt-3 inline-flex rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-700 hover:bg-slate-50">Review Install Counts</a>
         </article>
     </section>
+
+    @if (isset($assetRegisterSummary) && auth()->user()?->hasPermission('assets.view'))
+        <section class="rounded-2xl border border-slate-200 bg-white p-4" data-asset-register-card>
+            <h3 class="text-base font-semibold text-slate-900">Asset register</h3>
+            <p class="mt-1 text-sm text-slate-600">{{ $assetRegisterSummary['total'] }} asset(s): {{ $assetRegisterSummary['managed'] }} managed from inventory, {{ $assetRegisterSummary['unmanaged'] }} unmanaged. Deployed {{ $assetRegisterSummary['by_status']['deployed'] ?? 0 }}, in stock {{ $assetRegisterSummary['by_status']['in_stock'] ?? 0 }}, in repair {{ $assetRegisterSummary['by_status']['in_repair'] ?? 0 }}.</p>
+            <div class="mt-3 flex flex-wrap gap-2 text-xs">
+                <a href="{{ route('admin.assets.register') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50">Asset register</a>
+                <a href="{{ route('admin.assets.licences') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50">Software licences</a>
+                <a href="{{ route('admin.assets.planning') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50">Replacement planning</a>
+                <a href="{{ route('admin.assets.reports') }}" class="rounded-lg border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-50">Reports</a>
+            </div>
+        </section>
+    @endif
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4">
         <h3 class="text-base font-semibold text-slate-900">E. Link Assets to Deployment</h3>

@@ -1,0 +1,47 @@
+# systemd unit for the DMS Authentication Service. DMS's own deployment installs this next to the Laravel app
+# (see README.md, "Running on the DMS server"). Paths follow the DMS release layout /var/www/dms/{current,shared}.
+[Unit]
+Description=DMS Authentication Service (Windows sign-in bridge)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=www-data
+Group=www-data
+WorkingDirectory=/var/www/dms/current/identity/auth-service/publish
+ExecStart=/usr/bin/dotnet /var/www/dms/current/identity/auth-service/publish/Dms.Identity.AuthService.dll
+# Only the paths below are configured here; directory settings and secrets come from the DMS backend over 127.0.0.1.
+Environment=DOTNET_ENVIRONMENT=Production
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=AuthService__Server__TlsCertificatePath=/var/www/dms/shared/storage/app/pki/deploy/fullchain.pem
+Environment=AuthService__Server__TlsKeyPath=/var/www/dms/shared/storage/app/pki/deploy/privkey.pem
+Environment=AuthService__Backend__BaseUrl=http://127.0.0.1:8000
+Environment=AuthService__Backend__TokenFile=/var/www/dms/shared/storage/app/identity/service.token
+Restart=always
+RestartSec=5
+# A configuration error exits with 78; do not restart-loop on it forever.
+RestartPreventExitStatus=78
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+# Hardening: the service needs the network and read access to the files above, nothing else.
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=false
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadOnlyPaths=/var/www/dms/shared/storage/app/pki/deploy /var/www/dms/shared/storage/app/identity
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

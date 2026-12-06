@@ -15,6 +15,7 @@
         };
     @endphp
 
+    <x-ui.page-header title="Hardware inventory" description="CPU, memory and storage per device" help="The CPU, memory and storage each device reported. Open the list to compare machines before upgrades or replacements." icon="cpu" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4">

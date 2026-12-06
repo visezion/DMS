@@ -14,7 +14,7 @@ class AutonomousResponsePolicyResolverTest extends TestCase
 
     public function test_device_scope_policy_overrides_tenant_and_global_policy(): void
     {
-        $tenantId = (string) Str::uuid();
+        $tenantId = (string) app(\App\Support\TenantContext::class)->tenantId(); // the install's own organisation
         $deviceId = (string) Str::uuid();
 
         AutonomousResponsePolicy::query()->create([

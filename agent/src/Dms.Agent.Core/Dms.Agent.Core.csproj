@@ -6,8 +6,30 @@
     <UseRidGraph>true</UseRidGraph>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!--
+      Root of the DMS Freeze engine sources (the folder that holds src\Dms.Freeze.Client). By default it is the "freeze" folder next to
+      the "agent" folder of the repository (in the production containers: /var/www/agent and /var/www/freeze). The agent build scripts
+      pass -p:DmsFreezeRoot=<path> to build against a writable copy when the mounted repository is read-only. (A property given on the
+      command line cannot be reassigned in a project file, so the trailing slash is added to a separate property.)
+    -->
+    <DmsFreezeRoot Condition="'$(DmsFreezeRoot)' == ''">$(MSBuildThisFileDirectory)..\..\..\freeze</DmsFreezeRoot>
+    <DmsFreezeRootDirectory>$([MSBuild]::EnsureTrailingSlash('$(DmsFreezeRoot)'))</DmsFreezeRootDirectory>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.5.1" />
     <PackageReference Include="System.Diagnostics.EventLog" Version="8.0.0" />
+    <PackageReference Include="Lextm.SharpSnmpLib" Version="12.5.8" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Local engine API client SDK (brings in Dms.Freeze.Core, no NuGet packages). Both DLLs are copied into the agent publish output. -->
+    <ProjectReference Include="$(DmsFreezeRootDirectory)src/Dms.Freeze.Client/Dms.Freeze.Client.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Dms.Agent.Tests" />
   </ItemGroup>
 </Project>

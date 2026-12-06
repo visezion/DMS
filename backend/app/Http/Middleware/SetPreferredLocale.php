@@ -11,6 +11,9 @@ use Symfony\Component\HttpFoundation\Response;
 
 class SetPreferredLocale
 {
+    /** Plain (not encrypted) cookie with the language, for pages rendered without the session (errors of unknown addresses). */
+    public const COOKIE = 'dms_locale';
+
     public function handle(Request $request, Closure $next): Response
     {
         $locale = LocaleManager::normalize((string) config('app.locale', 'en'));
@@ -33,6 +36,11 @@ class SetPreferredLocale
         app()->setLocale($locale);
         Carbon::setLocale($locale);
 
-        return $next($request);
+        $response = $next($request);
+        if ($request->cookies->get(self::COOKIE) !== $locale) {
+            $response->headers->setCookie(\Symfony\Component\HttpFoundation\Cookie::create(self::COOKIE, $locale, now()->addYear(), '/', null, $request->isSecure(), true, false, 'lax'));
+        }
+
+        return $response;
     }
 }

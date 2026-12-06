@@ -1,36 +1,22 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 @php
-    $brandingSetting = \App\Models\ControlPlaneSetting::query()->find('ui.branding');
-    $branding = is_array($brandingSetting?->value ?? null) ? (($brandingSetting->value['value'] ?? []) ?: []) : [];
-    if (!is_array($branding)) {
-        $branding = [];
-    }
-    $brandName = trim((string) ($branding['project_name'] ?? 'DMS Admin')) ?: 'DMS Admin';
-    $brandTagline = trim((string) ($branding['project_tagline'] ?? 'Centralized control for Windows fleet operations')) ?: 'Centralized control for Windows fleet operations';
-    $brandPrimary = strtoupper((string) ($branding['primary_color'] ?? '#0EA5E9'));
-    $brandBackground = strtoupper((string) ($branding['background_color'] ?? '#F1F5F9'));
-    $brandLogo = is_string($branding['logo_url'] ?? null) ? trim((string) $branding['logo_url']) : '';
+    $brandData = \App\Support\Branding::get();
+    $brandName = $brandData['name'];
+    $brandTagline = $brandData['tagline'];
+    $brandLogo = $brandData['logo_url'];
+    $brandPrimary = $brandData['primary'];
 @endphp
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>{{ $brandName }} Login</title>
+    <title>{{ \App\Support\Branding::title('Sign in') }}</title>
     @include('partials.theme-init')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+    @include('partials.branding-head')
 </head>
 <body
     class="min-h-screen text-slate-900 admin-auth-login"
-    style="
-        --brand-primary: {{ $brandPrimary }};
-        --brand-primary-soft-24: {{ $brandPrimary }}24;
-        --brand-primary-soft-12: {{ $brandPrimary }}12;
-        --brand-background: {{ $brandBackground }};
-        --brand-background-light: {{ $brandBackground }};
-    "
 >
     <div class="min-h-screen grid lg:grid-cols-2">
         <section class="hidden lg:flex relative overflow-hidden border-r border-slate-200">
@@ -123,7 +109,7 @@
             <div class="relative z-10 p-12 flex flex-col justify-between w-full">
                 <div class="flex items-center gap-3">
                     @if($brandLogo !== '')
-                        <img src="{{ $brandLogo }}" alt="Brand logo" class="h-12 w-auto max-w-[12rem] rounded-lg border border-slate-200 bg-white object-contain px-2 py-1.5">
+                        <img src="{{ $brandLogo }}" alt="{{ $brandName }}" class="h-12 w-auto max-w-[12rem] rounded-lg border border-slate-200 bg-white object-contain px-2 py-1.5">
                     @else
                         <div class="h-12 w-12 rounded-full border border-slate-200 bg-white flex items-center justify-center text-slate-700" aria-label="Brand logo">
                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="w-7 h-7">
@@ -216,6 +202,8 @@
                     <div class="pt-1">
                         <button id="login-submit" type="submit" class="w-full rounded-lg text-white font-semibold py-2.5 hover:opacity-95 auth-brand-btn">Sign In</button>
                     </div>
+                    @include('admin.directory.partials.sso-buttons')
+
                     @if(($signupEnabled ?? false) === true)
                         <div class="text-center text-sm">
                             <span class="text-slate-500">Need an organization account?</span>

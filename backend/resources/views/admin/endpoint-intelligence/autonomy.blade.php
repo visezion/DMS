@@ -19,13 +19,16 @@
     @endphp
 
     <div class="endpoint-intelligence-shell space-y-5">
-        @include('admin.endpoint-intelligence.partials.smart-nav')
         @include('admin.endpoint-intelligence.partials.overview-hero', [
+            'heroIcon' => 'sliders-horizontal',
+            'experimental' => true,
             'eyebrow' => 'Autonomy',
             'title' => 'Control how much the platform can act on its own',
+            'short' => 'Limits for automation (experimental)',
             'description' => 'Autonomy policies define where automation is allowed, how aggressive it can be, and how many actions can run at the same time. Use this page to keep automation useful but controlled.',
             'actions' => $heroActions,
         ])
+        @include('admin.endpoint-intelligence.partials.smart-nav')
 
         @include('admin.endpoint-intelligence.partials.overview-stats', [
             'cards' => $summaryCards,

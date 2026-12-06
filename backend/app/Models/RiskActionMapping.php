@@ -28,4 +28,15 @@ class RiskActionMapping extends Model
             'maximum_risk_score' => 'float',
         ];
     }
+
+    /** NULL tenant = seeded global default, readable by every tenant; tenants override with their own rows. */
+    public function tenantAllowsPlatformRows(): bool
+    {
+        return true;
+    }
+
+    public function tenantSharedRows(): bool
+    {
+        return true;
+    }
 }

@@ -4,6 +4,8 @@
         $activeTenant = $activeTenantId ? $tenantMap->get($activeTenantId) : null;
     @endphp
 
+    <x-ui.page-header title="SaaS tenants" description="Create and switch tenants" help="Create tenants and choose which tenant scope the platform super-admin works in." icon="building-2" />
+
     <div class="grid gap-4 xl:grid-cols-3">
         <section class="rounded-2xl border border-slate-200 bg-white p-4 xl:col-span-2">
             <div class="flex flex-wrap items-center justify-between gap-3">

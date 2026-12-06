@@ -1,7 +1,8 @@
 <x-admin-layout title="Autonomous Decision Detail" heading="Endpoint Intelligence">
     @include('admin.endpoint-intelligence.autonomous.partials.subnav', [
         'title' => 'Decision Detail',
-        'description' => 'Rationale, confidence evidence, and execution history for a single autonomous decision.',
+        'short' => 'One autonomous decision',
+        'help' => 'Rationale, confidence evidence, and execution history for a single autonomous decision.',
     ])
 
     <section class="mt-5 grid gap-5 xl:grid-cols-[0.95fr,1.05fr]">

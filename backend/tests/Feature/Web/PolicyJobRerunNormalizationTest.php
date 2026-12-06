@@ -8,10 +8,12 @@ use App\Models\JobRun;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Tests\Support\GrantsAdminRole;
 use Tests\TestCase;
 
 class PolicyJobRerunNormalizationTest extends TestCase
 {
+    use GrantsAdminRole;
     use RefreshDatabase;
 
     public function test_rerun_job_normalizes_scheduled_task_command_escaping_for_apply_policy_payload(): void
@@ -20,7 +22,7 @@ class PolicyJobRerunNormalizationTest extends TestCase
         $device = $this->createDevice();
         $source = $this->createApplyPolicyJobWithPlainScheduledTaskCommand($device->id);
 
-        $this->actingAs($user)
+        $this->actingAs($this->grantSuperAdmin($user))
             ->post(route('admin.jobs.rerun', $source->id))
             ->assertRedirect();
 
@@ -47,7 +49,7 @@ class PolicyJobRerunNormalizationTest extends TestCase
             'status' => 'failed',
         ]);
 
-        $this->actingAs($user)
+        $this->actingAs($this->grantSuperAdmin($user))
             ->post(route('admin.job-runs.rerun', $run->id))
             ->assertRedirect();
 
