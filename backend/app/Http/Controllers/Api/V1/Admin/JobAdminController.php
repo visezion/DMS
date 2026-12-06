@@ -97,6 +97,22 @@ class JobAdminController extends Controller
             app(\App\Services\Policies\PrivilegedExecutionService::class)->assertPayloadAllowed(is_array($payload['payload']) ? $payload['payload'] : [], $request->user()?->id);
         }
 
+        // Raw command jobs run as SYSTEM: the author needs policies.privileged_execute and a reason; the job is held until a
+        // second person approves it (PrivilegedJobApproval).
+        $approvals = app(\App\Services\Jobs\PrivilegedJobApproval::class);
+        if (\App\Services\Jobs\PrivilegedJobApproval::requires((string) $payload['job_type'])) {
+            if (! $approvals->mayAuthor($request->user())) {
+                throw ProtectionException::rule('privileged_permission_required', 'Command jobs run as SYSTEM on the devices. Writing one needs the "policies.privileged_execute" permission.', 403);
+            }
+            if (mb_strlen(trim((string) $request->input('reason', ''))) < 5) {
+                throw ProtectionException::rule('reason_required', 'Give a reason (at least 5 characters) for the second person who approves this command.', 422);
+            }
+            if (trim((string) ($payload['payload']['script'] ?? '')) === '') {
+                throw ProtectionException::rule('script_required', 'run_command requires payload.script.', 422);
+            }
+            $payload['payload']['script_sha256'] = strtolower(hash('sha256', (string) $payload['payload']['script']));
+        }
+
         if ((string) $payload['job_type'] === 'uninstall_agent') {
             // Server-side confirmation fields win over anything the caller put in the payload (no forged approver or TTL).
             $payload['payload'] = array_merge($payload['payload'], [
@@ -140,8 +156,29 @@ class JobAdminController extends Controller
             }
         }
 
-        $auditLogger->log('job.create', 'job', $job->id, null, $job->toArray(), $request->user()?->id);
+        $row = $job->toArray();
+        if (isset($row['payload']['script'])) {
+            $row['payload']['script'] = \App\Services\Jobs\PrivilegedJobApproval::redactedScript($job);
+        }
+        $auditLogger->log('job.create', 'job', $job->id, null, $row, $request->user()?->id);
+        if ($job->status === \App\Services\Jobs\PrivilegedJobApproval::STATUS) {
+            $approvals->request($job, $request->user(), (string) $request->input('reason'));
+        }
 
         return response()->json($job, 201);
+    }
+
+    /** Approves or refuses a held command job: policies.privileged_execute, not the person who created it or asked. */
+    public function decide(Request $request, string $jobId): JsonResponse
+    {
+        $data = $request->validate(['decision' => ['required', 'in:approve,reject'], 'reason' => ['required', 'string', 'min:5', 'max:1000']]);
+        $job = DmsJob::query()->findOrFail($jobId);
+        try {
+            $approval = app(\App\Services\Jobs\PrivilegedJobApproval::class)->decide($job, $request->user(), $data['decision'] === 'approve', $data['reason']);
+        } catch (\RuntimeException $e) {
+            throw ProtectionException::rule('approval_refused', $e->getMessage(), 409);
+        }
+
+        return response()->json(['job_id' => $job->id, 'job_status' => $job->fresh()->status, 'approval_status' => $approval->status]);
     }
 }

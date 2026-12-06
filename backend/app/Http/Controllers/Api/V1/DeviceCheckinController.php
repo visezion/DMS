@@ -198,7 +198,7 @@ class DeviceCheckinController extends Controller
             ->where('job_runs.device_id', $device->id)
             ->where('job_runs.status', 'pending')
             // A cancelled or expired job is never handed out, even if one of its runs was left waiting.
-            ->whereNotIn('jobs.status', ['cancelled', 'canceled', 'expired'])
+            ->whereNotIn('jobs.status', ['cancelled', 'canceled', 'expired', \App\Services\Jobs\PrivilegedJobApproval::STATUS])
             ->where(function ($query) {
                 $query->whereNull('job_runs.next_retry_at')->orWhere('job_runs.next_retry_at', '<=', now());
             })
@@ -240,6 +240,10 @@ class DeviceCheckinController extends Controller
             }
             // Last line of defence for privileged policies: a run whose commands are no longer approved (cancelled, edited, expired) is not handed out.
             if ($job->job_type === 'apply_policy' && app(\App\Services\Policies\PrivilegedExecutionService::class)->blockDelivery($job, $run)) {
+                return null;
+            }
+            // The same for raw command jobs: delivered only with a second person's approval of exactly this content.
+            if (\App\Services\Jobs\PrivilegedJobApproval::requires((string) $job->job_type) && ! app(\App\Services\Jobs\PrivilegedJobApproval::class)->dispatchable($job)) {
                 return null;
             }
             $stats = $dispatchCounts->get($run->id);

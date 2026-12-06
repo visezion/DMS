@@ -5,6 +5,7 @@ namespace Tests\Support;
 use App\Integrations\Contracts\ConnectorContext;
 use App\Services\Identity\Lifecycle\AdAccount;
 use App\Services\Identity\Lifecycle\AdAccountDirectory;
+use App\Services\Identity\Lifecycle\AdGroup;
 use RuntimeException;
 
 /** In-memory managed OU for the account lifecycle tests: accounts by DN, every call recorded, failures on demand. */
@@ -19,6 +20,10 @@ final class FakeAdAccountDirectory implements AdAccountDirectory
     /** sAMAccountNames whose writes fail */
     public static array $failFor = [];
     public static ?string $bound = null;
+    /** @var array<string,array{dn:string,sam:string,members:array<string,string>}> lower-case group DN => group (members keyed by lower-case DN) */
+    public static array $groups = [];
+    /** When set, reading the groups fails with this message. */
+    public static ?string $failGroups = null;
 
     public static function reset(): void
     {
@@ -27,6 +32,8 @@ final class FakeAdAccountDirectory implements AdAccountDirectory
         self::$ous = [];
         self::$failFor = [];
         self::$bound = null;
+        self::$groups = [];
+        self::$failGroups = null;
     }
 
     public static function add(string $sam, string $parent, bool $disabled = false, ?string $marker = 'dms-pwd:20260101000000Z', ?string $guid = null): AdAccount
@@ -78,6 +85,12 @@ final class FakeAdAccountDirectory implements AdAccountDirectory
         unset(self::$accounts[strtolower($dn)]);
         $moved = new AdAccount('CN='.$current->sam.','.$newParentDn, $current->guid, $current->sid, $current->sam, $current->uac, $current->marker);
         self::$accounts[strtolower($moved->dn)] = $moved;
+        foreach (self::$groups as $k => $g) {
+            if (isset($g['members'][strtolower($dn)])) {
+                unset(self::$groups[$k]['members'][strtolower($dn)]);
+                self::$groups[$k]['members'][strtolower($moved->dn)] = $moved->dn;
+            }
+        }
         self::$calls[] = ['move', $current->sam, $newParentDn];
 
         return $moved->dn;
@@ -100,6 +113,68 @@ final class FakeAdAccountDirectory implements AdAccountDirectory
         $this->failIf($current->sam);
         unset(self::$accounts[strtolower($dn)]);
         self::$calls[] = ['delete', $current->sam];
+    }
+
+    public static function addGroup(string $dn, string $sam, array $memberDns = []): void
+    {
+        self::$groups[strtolower($dn)] = ['dn' => $dn, 'sam' => $sam, 'members' => []];
+        foreach ($memberDns as $m) {
+            self::$groups[strtolower($dn)]['members'][strtolower($m)] = $m;
+        }
+    }
+
+    /** Member DNs of a group (lower case), following accounts that were moved (AD keeps member links on a move). */
+    public static function membersOf(string $groupDn): array
+    {
+        return array_keys(self::$groups[strtolower($groupDn)]['members'] ?? []);
+    }
+
+    public function groups(string $ouDn): array
+    {
+        self::$calls[] = ['groups', $ouDn];
+        if (self::$failGroups !== null) {
+            throw new RuntimeException(self::$failGroups);
+        }
+        $out = [];
+        foreach (self::$groups as $g) {
+            if (AdAccount::within($g['dn'], $ouDn)) {
+                $out[] = new AdGroup($g['dn'], 'g-'.crc32(strtolower($g['dn'])), $g['sam'], array_keys($g['members']));
+            }
+        }
+
+        return $out;
+    }
+
+    public function ensureGroup(string $dn, string $sam, string $description): bool
+    {
+        self::$calls[] = ['ensureGroup', $dn, $sam];
+        if (isset(self::$groups[strtolower($dn)])) {
+            return false;
+        }
+        self::addGroup($dn, $sam);
+
+        return true;
+    }
+
+    public function addMember(string $groupDn, string $memberDn): void
+    {
+        $key = strtolower($groupDn);
+        if (! isset(self::$groups[$key])) {
+            throw new RuntimeException('No such group '.$groupDn);
+        }
+        if (! isset(self::$accounts[strtolower($memberDn)])) {
+            throw new RuntimeException('No such member '.$memberDn);
+        }
+        $this->failIf(self::$accounts[strtolower($memberDn)]->sam);
+        self::$groups[$key]['members'][strtolower($memberDn)] = $memberDn;
+        self::$calls[] = ['addMember', self::$groups[$key]['sam'], self::$accounts[strtolower($memberDn)]->sam];
+    }
+
+    public function removeMember(string $groupDn, string $memberDn): void
+    {
+        $key = strtolower($groupDn);
+        unset(self::$groups[$key]['members'][strtolower($memberDn)]);
+        self::$calls[] = ['removeMember', self::$groups[$key]['sam'] ?? $groupDn, self::$accounts[strtolower($memberDn)]->sam ?? $memberDn];
     }
 
     public function close(): void

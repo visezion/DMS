@@ -44,6 +44,8 @@ builder.Services.AddSingleton<IProtectionReporter>(sp => sp.GetRequiredService<P
 builder.Services.AddSingleton<ApiClient>(sp => new ApiClient(sp.GetRequiredService<IProtectionReporter>()));
 builder.Services.AddSingleton<JobProcessor>(sp => new JobProcessor(sp.GetRequiredService<ApiClient>(), sp.GetRequiredService<ProtectionRuntime>()));
 builder.Services.AddSingleton<AutonomousRemediationLoop>();
+// Continuous enforcement: applied DMS policies are checked again on an interval and safe settings repaired (DMS_POLICY_DRIFT_*).
+builder.Services.AddSingleton(sp => Dms.Agent.Core.Policies.PolicyDriftMonitor.ForAgent(sp.GetRequiredService<ApiClient>()));
 builder.Services.AddSingleton<StartupRestoreApplier>();
 builder.Services.AddSingleton<AgentTamperProtection>();
 builder.Services.AddSingleton<BehaviorTelemetryCollector>();

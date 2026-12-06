@@ -58,6 +58,15 @@ public sealed class PolicyApplyHandler : IJobHandler
 
     public string JobType => "apply_policy";
 
+    /// <summary>
+    /// Where applied policies are kept for later drift checks (<see cref="Policies.PolicyDriftMonitor"/>). Null: not kept (tests, or the
+    /// feature switched off).
+    /// </summary>
+    public Policies.PolicyEnforcementStore? EnforcementStore { get; init; }
+
+    /// <summary>The outcome of running the rules of one policy.</summary>
+    public sealed record PolicyRunOutcome(List<Dictionary<string, object?>> Results, bool HasNonCompliant, bool HasRetryableFailure);
+
     public async Task<(string Status, int ExitCode, object? Result)> ExecuteAsync(CommandEnvelopeDto envelope, CancellationToken cancellationToken)
     {
         if (!envelope.Payload.TryGetValue("rules", out var rulesObj) || rulesObj is null)
@@ -71,14 +80,85 @@ public sealed class PolicyApplyHandler : IJobHandler
             return ("failed", 1, new { error = "rules must be an array" });
         }
 
+        PolicyRunOutcome outcome = await RunRulesAsync(rulesElement, null, cancellationToken);
+        KeepForDriftChecks(envelope);
+        var results = outcome.Results;
+
+        if (outcome.HasRetryableFailure)
+        {
+            return ("failed", 1, new
+            {
+                error = ErrorCodes.Transient,
+                compliance_status = "non_compliant",
+                rules = results,
+            });
+        }
+
+        string status = outcome.HasNonCompliant ? "non_compliant" : "success";
+        return (status, outcome.HasNonCompliant ? 2 : 0, new
+        {
+            compliance_status = outcome.HasNonCompliant ? "non_compliant" : "compliant",
+            rules = results,
+        });
+    }
+
+    /// <summary>
+    /// Keeps the signed command of an applied policy for drift checks, or forgets the version on its cleanup command. Only the signed
+    /// command as it arrived is kept, so nothing a local user writes can ever be enforced.
+    /// </summary>
+    private void KeepForDriftChecks(CommandEnvelopeDto envelope)
+    {
+        if (EnforcementStore is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var (versionId, cleanup) = Policies.PolicyEnforcementStore.Describe(envelope.Payload);
+            if (versionId is null)
+            {
+                return;
+            }
+
+            if (cleanup)
+            {
+                EnforcementStore.Forget(versionId);
+            }
+            else if (SignedCommandContext.Current is { } signed && string.Equals(signed.Envelope.CommandId, envelope.CommandId, StringComparison.Ordinal))
+            {
+                EnforcementStore.Remember(versionId, signed);
+            }
+        }
+        catch (Exception)
+        {
+            // The policy itself was applied; drift checks for it start with the next copy the server sends.
+        }
+    }
+
+    /// <summary>
+    /// Runs the rules of one policy. <paramref name="plan"/> decides per rule (index, type, its own enforce flag): <c>true</c> applies it,
+    /// <c>false</c> only checks it, <c>null</c> skips it. Without a plan every rule runs as written.
+    /// </summary>
+    public async Task<PolicyRunOutcome> RunRulesAsync(JsonElement rulesElement, Func<int, string, bool, bool?>? plan, CancellationToken cancellationToken)
+    {
         var results = new List<Dictionary<string, object?>>();
         bool hasNonCompliant = false;
         bool hasRetryableFailure = false;
+        int index = -1;
 
         foreach (var rule in rulesElement.EnumerateArray())
         {
+            index++;
             string type = rule.TryGetProperty("type", out var t) ? (t.GetString() ?? string.Empty) : string.Empty;
-            bool enforce = !rule.TryGetProperty("enforce", out var enf) || enf.GetBoolean();
+            bool ruleEnforce = !rule.TryGetProperty("enforce", out var enf) || enf.GetBoolean();
+            bool? planned = plan is null ? ruleEnforce : plan(index, type, ruleEnforce);
+            if (planned is null)
+            {
+                continue;
+            }
+
+            bool enforce = planned.Value;
             JsonElement config = rule.TryGetProperty("config", out var cfg) ? cfg : default;
 
             try
@@ -176,6 +256,7 @@ public sealed class PolicyApplyHandler : IJobHandler
 
                 var resultRow = new Dictionary<string, object?>
                 {
+                    ["index"] = index,
                     ["type"] = type,
                     ["enforce"] = enforce,
                     ["compliant"] = applied.Compliant,
@@ -196,6 +277,7 @@ public sealed class PolicyApplyHandler : IJobHandler
                 hasNonCompliant = true;
                 results.Add(new Dictionary<string, object?>
                 {
+                    ["index"] = index,
                     ["type"] = type,
                     ["enforce"] = enforce,
                     ["compliant"] = false,
@@ -204,22 +286,7 @@ public sealed class PolicyApplyHandler : IJobHandler
             }
         }
 
-        if (hasRetryableFailure)
-        {
-            return ("failed", 1, new
-            {
-                error = ErrorCodes.Transient,
-                compliance_status = "non_compliant",
-                rules = results,
-            });
-        }
-
-        string status = hasNonCompliant ? "non_compliant" : "success";
-        return (status, hasNonCompliant ? 2 : 0, new
-        {
-            compliance_status = hasNonCompliant ? "non_compliant" : "compliant",
-            rules = results,
-        });
+        return new PolicyRunOutcome(results, hasNonCompliant, hasRetryableFailure);
     }
 
     private static bool TryExtractRetryableMessage(string message, out string cleaned)
@@ -1314,6 +1381,54 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
             return (false, "invalid registry path");
         }
 
+        if (ReferenceEquals(hive, Registry.CurrentUser) && Policies.UserRegistryHives.PerUserMode())
+        {
+            return ApplyRegistryPerUser(subKey, name, value, type, ensureAbsent, enforce);
+        }
+
+        return ApplyRegistryValue(hive, subKey, name, value, type, ensureAbsent, enforce);
+    }
+
+    /// <summary>
+    /// An HKCU rule while the agent runs as SYSTEM: applied to and checked in the hive of every signed-in person. With nobody signed in
+    /// there is nothing to change yet; the next drift check after someone signs in applies it.
+    /// </summary>
+    private static (bool Compliant, string Message) ApplyRegistryPerUser(string subKey, string name, object value, string type, bool ensureAbsent, bool enforce)
+    {
+        int users = 0;
+        var failed = new List<string>();
+        foreach (var (sid, root) in Policies.UserRegistryHives.Provider())
+        {
+            using (root)
+            {
+                users++;
+                try
+                {
+                    var (compliant, message) = ApplyRegistryValue(root, subKey, name, value, type, ensureAbsent, enforce);
+                    if (!compliant)
+                    {
+                        failed.Add(sid + ": " + message);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    failed.Add(sid + ": " + ex.Message);
+                }
+            }
+        }
+
+        if (users == 0)
+        {
+            return (true, "per-user registry value: nobody is signed in; it is applied to each person at the first drift check after they sign in");
+        }
+
+        return failed.Count == 0
+            ? (true, $"per-user registry value matches for {users} signed-in user(s)")
+            : (false, $"per-user registry value mismatch for {failed.Count} of {users} signed-in user(s): " + string.Join("; ", failed.Take(5)));
+    }
+
+    private static (bool Compliant, string Message) ApplyRegistryValue(RegistryKey hive, string subKey, string name, object value, string type, bool ensureAbsent, bool enforce)
+    {
         if (enforce)
         {
             if (ensureAbsent)

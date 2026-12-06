@@ -163,12 +163,12 @@ class ProtectionJobLifecycleTest extends TestCase
     public function test_jobs_without_an_expiry_are_still_delivered_unchanged(): void
     {
         $device = $this->makeDevice();
-        $job = DmsJob::query()->create(['id' => (string) Str::uuid(), 'job_type' => 'run_command', 'status' => 'queued', 'priority' => 100, 'payload' => ['script' => 'echo hi'], 'target_type' => 'device', 'target_id' => $device->id]);
+        $job = DmsJob::query()->create(['id' => (string) Str::uuid(), 'job_type' => 'reconcile_software_inventory', 'status' => 'queued', 'priority' => 100, 'payload' => [], 'target_type' => 'device', 'target_id' => $device->id]);
         JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $job->id, 'device_id' => $device->id, 'status' => 'pending']);
 
         $response = $this->postCheckin($device);
 
-        $this->assertSame('run_command', $response->json('commands.0.envelope.type'));
+        $this->assertSame('reconcile_software_inventory', $response->json('commands.0.envelope.type'));
     }
 
     public function test_job_ack_marks_the_command_acked(): void

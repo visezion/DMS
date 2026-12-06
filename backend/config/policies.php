@@ -15,5 +15,8 @@ return [
 
         /* A privileged version is not assigned to more devices than this without an explicit confirmation. */
         'max_devices' => (int) env('DMS_POLICY_PRIVILEGED_MAX_DEVICES', 25),
+
+        /* A raw command job (run_command) waits this many hours for a second person; then it expires with its runs. */
+        'job_approval_ttl_hours' => (int) env('DMS_JOB_APPROVAL_TTL_HOURS', 24),
     ],
 ];

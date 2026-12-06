@@ -288,4 +288,128 @@ class LdapSyncTest extends TestCase
         $this->assertSame(1, DirectoryUser::query()->where('username', 'cmd')->count());
         $this->artisan('dms:identity:run-due')->assertSuccessful();
     }
+
+    private function openldap(array $over = []): ConnectorInstance
+    {
+        return $this->ldap($over + [
+            'user_filter' => '(objectClass=inetOrgPerson)', 'group_filter' => '(|(objectClass=groupOfNames)(objectClass=groupOfUniqueNames)(objectClass=posixGroup))',
+            'attr_username' => 'uid', 'attr_id' => 'entryUUID', 'attr_disabled' => 'nsAccountLock',
+            'attr_group_member' => 'member, uniqueMember, memberUid', 'attr_expires' => 'shadowExpire',
+            'extra_attributes' => 'eduPersonAffiliation, employeeType, userPassword, sambaNTPassword',
+        ]);
+    }
+
+    private function person(string $uid, array $extra = []): array
+    {
+        return F::entry("uid={$uid},ou=People,".self::BASE, $extra + ['uid' => $uid, 'cn' => ucfirst($uid), 'entryUUID' => "u-{$uid}"]);
+    }
+
+    public function test_openldap_group_types_member_unique_member_member_uid_and_primary_gid(): void
+    {
+        $i = $this->openldap();
+        $this->script(
+            [$this->person('ann', ['gidNumber' => '5000']), $this->person('bob'), $this->person('cem', ['gidNumber' => '5000'])],
+            [
+                F::entry('cn=lecturers,ou=Groups,'.self::BASE, ['cn' => 'lecturers', 'entryUUID' => 'g1', 'uniqueMember' => ['uid=ann,ou=People,'.self::BASE."#'0101'B", 'uid=bob,ou=People,'.self::BASE]]),
+                F::entry('cn=students,ou=Groups,'.self::BASE, ['cn' => 'students', 'entryUUID' => 'g2', 'memberUid' => ['cem', 'Bob', 'nobody'], 'gidNumber' => '6000']),
+                F::entry('cn=staff,ou=Groups,'.self::BASE, ['cn' => 'staff', 'entryUUID' => 'g3', 'gidNumber' => '5000', 'member' => ['cn=lecturers,ou=Groups,'.self::BASE]]),
+            ],
+        );
+        $r = $this->sync($i);
+        $this->assertNull($r['aborted']);
+        $id = fn (string $u) => DirectoryUser::query()->where('username', $u)->value('id');
+        $dir = app(DirectoryService::class);
+        $group = fn (string $n) => DirectoryGroup::query()->where('name', $n)->value('id');
+
+        $this->assertEqualsCanonicalizing([$id('ann'), $id('bob')], $dir->effectiveUserIds($group('lecturers')));
+        $this->assertEqualsCanonicalizing([$id('cem'), $id('bob')], $dir->effectiveUserIds($group('students')));
+        // primary gidNumber 5000 (ann, cem) plus the nested lecturers group (ann, bob)
+        $this->assertEqualsCanonicalizing([$id('ann'), $id('bob'), $id('cem')], $dir->effectiveUserIds($group('staff')));
+        $this->assertSame(1, $r['memberships']['unresolved']); // memberUid "nobody"
+
+        $r2 = $this->sync($i);
+        $this->assertSame(0, $r2['memberships']['added'] + $r2['memberships']['removed']);
+    }
+
+    public function test_ppolicy_administrator_lock_disables_but_temporary_lockout_does_not(): void
+    {
+        $i = $this->openldap();
+        $this->script([
+            $this->person('ann', ['pwdAccountLockedTime' => '000001010000Z']),
+            $this->person('bob', ['pwdAccountLockedTime' => '20261206101500Z']),
+            $this->person('cem'),
+        ]);
+        $this->sync($i);
+        $ann = DirectoryUser::query()->where('username', 'ann')->first();
+        $bob = DirectoryUser::query()->where('username', 'bob')->first();
+        $this->assertSame('disabled', $ann->state);
+        $this->assertSame('locked', $ann->custom_attributes['dms.lock']);
+        $this->assertSame('locked', $ann->custom_attributes['dms.disabled_reason']);
+        $this->assertSame('active', $bob->state);
+        $this->assertSame('lockout', $bob->custom_attributes['dms.lock']);
+
+        // the administrator unlocks ann: she comes back and the lock keys go away
+        $this->script([$this->person('ann'), $this->person('bob'), $this->person('cem')]);
+        $r = $this->sync($i);
+        $ann->refresh();
+        $this->assertSame('active', $ann->state);
+        $this->assertNull($ann->custom_attributes);
+        $this->assertSame(1, $r['users']['enable']);
+    }
+
+    public function test_expired_accounts_are_disabled_and_future_expiry_is_recorded(): void
+    {
+        $i = $this->openldap();
+        $past = intdiv(time(), 86400) - 2;
+        $future = intdiv(time(), 86400) + 30;
+        $this->script([
+            $this->person('ann', ['shadowExpire' => (string) $past]),
+            $this->person('bob', ['shadowExpire' => (string) $future]),
+            $this->person('cem', ['shadowExpire' => '-1']),
+        ]);
+        $this->sync($i);
+        $ann = DirectoryUser::query()->where('username', 'ann')->first();
+        $bob = DirectoryUser::query()->where('username', 'bob')->first();
+        $this->assertSame('disabled', $ann->state);
+        $this->assertSame('expired', $ann->custom_attributes['dms.disabled_reason']);
+        $this->assertSame('active', $bob->state);
+        $this->assertSame(gmdate('Y-m-d\TH:i:s\Z', $future * 86400), $bob->custom_attributes['dms.expires_at']);
+        $this->assertSame('active', DirectoryUser::query()->where('username', 'cem')->value('state'));
+    }
+
+    public function test_extra_attributes_are_copied_without_password_attributes_and_drive_rules(): void
+    {
+        $i = $this->openldap();
+        $this->script([
+            $this->person('ann', ['eduPersonAffiliation' => ['member', 'student'], 'employeeType' => 'undergraduate', 'userPassword' => '{SSHA}secret', 'sambaNTPassword' => 'ABCDEF']),
+            $this->person('bob', ['eduPersonAffiliation' => ['member', 'faculty']]),
+        ]);
+        $this->sync($i);
+        $ann = DirectoryUser::query()->where('username', 'ann')->first();
+        $this->assertSame(['edupersonaffiliation' => 'member, student', 'employeetype' => 'undergraduate'], $ann->custom_attributes);
+        $this->assertStringNotContainsString('SSHA', json_encode(DirectoryUser::query()->get()->toArray()));
+
+        $dir = app(DirectoryService::class);
+        $g = $dir->createGroup('Students', 'dynamic', $dir->validateRule(['conditions' => [['attribute' => 'attr.eduPersonAffiliation', 'op' => 'has', 'value' => 'student']]]));
+        $dir->refreshDynamicGroup($g);
+        $this->assertSame([$ann->id], $dir->effectiveUserIds($g->id));
+    }
+
+    public function test_attribute_helpers(): void
+    {
+        $this->assertNull(LdapConnector::expiryTime('0', 'accountExpires'));
+        $this->assertNull(LdapConnector::expiryTime('9223372036854775807', 'accountExpires'));
+        $this->assertSame(1767225600, LdapConnector::expiryTime('134116992000000000', 'accountExpires')); // 2026-01-01
+        $this->assertSame(1767225600, LdapConnector::expiryTime('20454', 'shadowExpire'));
+        $this->assertSame(1767225600, LdapConnector::expiryTime('20260101000000Z', 'pwdEndTime'));
+        $this->assertSame(1767222000, LdapConnector::expiryTime('20260101000000+0100', 'x'));
+        $this->assertNull(LdapConnector::expiryTime('garbage', 'x'));
+        $this->assertSame('none', LdapConnector::lockState(null));
+        $this->assertSame(['member', 'uniquemember'], LdapConnector::memberAttributes('member, uniqueMember'));
+        $this->assertSame(['member'], LdapConnector::memberAttributes(''));
+        $this->assertSame(['employeetype'], LdapConnector::extraAttributes('employeeType userPassword unicodePwd krbPrincipalKey sambaNTPassword'));
+        [$dns, $names] = LdapConnector::splitMembers(['uniquemember' => ["uid=a,dc=x#'01'B"], 'memberuid' => ['B']], ['uniquemember', 'memberuid']);
+        $this->assertSame(['uid=a,dc=x'], $dns);
+        $this->assertSame(['b'], $names);
+    }
 }

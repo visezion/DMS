@@ -70,7 +70,7 @@ internal sealed class ApiClientOptions
     public AgentSeal? Seal { get; init; }
 }
 
-public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi
+public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi, Dms.Agent.Core.Policies.IPolicyComplianceApi
 {
     private readonly HttpClient? _http;
     private readonly string? _transportRefusal;
@@ -992,6 +992,53 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
         _behaviorIngestToken = normalized;
         _security.Secrets.Write(Path.Combine(_security.SecurityDirectory, "behavior-ingest-token.dpapi"), Encoding.UTF8.GetBytes(normalized));
         SecretFileStore.ShredFile(_behaviorIngestTokenPath);
+    }
+
+    // ---- Policy drift checks (IPolicyComplianceApi) -------------------------------------------------------------------------
+
+    public async Task<IReadOnlyCollection<string>?> GetAssignedPolicyVersionIdsAsync(CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Get, $"device/policies?device_id={Uri.EscapeDataString(deviceId)}", deviceId, new { }, cancellationToken);
+        if (!response.IsSuccessStatusCode)
+        {
+            return null;
+        }
+
+        using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+        if (!document.RootElement.TryGetProperty("policies", out JsonElement policies) || policies.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var ids = new List<string>();
+        foreach (JsonElement policy in policies.EnumerateArray())
+        {
+            if (policy.TryGetProperty("policy_version_id", out JsonElement id) && id.ValueKind == JsonValueKind.String && Guid.TryParse(id.GetString(), out Guid guid))
+            {
+                ids.Add(guid.ToString("D"));
+            }
+        }
+
+        return ids;
+    }
+
+    public async Task<bool> PostComplianceAsync(IReadOnlyList<Dms.Agent.Core.Policies.PolicyComplianceResult> results, CancellationToken cancellationToken)
+    {
+        string deviceId = ResolveDeviceId();
+        var payload = new
+        {
+            device_id = deviceId,
+            results = results.Select(r => new
+            {
+                policy_version_id = r.PolicyVersionId,
+                status = r.Status,
+                details = r.Details,
+                checked_at = r.CheckedAt.ToUniversalTime().ToString("O"),
+            }).ToList(),
+        };
+        using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/compliance-report", deviceId, payload, cancellationToken);
+        return response.IsSuccessStatusCode;
     }
 
     // ---- Imaging (IImagingApi) -----------------------------------------------------------------------------------------------

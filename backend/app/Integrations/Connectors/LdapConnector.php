@@ -61,9 +61,12 @@ final class LdapConnector implements Connector, DirectorySource
                     'attr_title' => $s('People: title attribute', 20, ['default' => 'title']),
                     'attr_location' => $s('People: location attribute', 21, ['default' => 'physicalDeliveryOfficeName']),
                     'attr_disabled' => $s('People: account-disabled attribute', 22, ['default' => 'userAccountControl', 'x-help' => 'Active Directory userAccountControl (bit 2 = disabled). OpenLDAP/389: nsAccountLock (value TRUE = disabled).']),
-                    'attr_group_member' => $s('Groups: member attribute', 23, ['default' => 'member']),
+                    'attr_group_member' => $s('Groups: member attribute(s)', 23, ['default' => 'member', 'x-help' => 'Active Directory: member. OpenLDAP: member (groupOfNames), uniqueMember (groupOfUniqueNames) or memberUid (posixGroup). Several are allowed, separated by commas. Values that are DNs are matched to DNs; plain values are matched to user names. posixGroup primary groups (gidNumber) are included.']),
                     'attr_computer_name' => $s('Computers: name attribute', 24, ['default' => 'cn']),
                     'attr_id' => $s('Stable object id attribute', 25, ['default' => 'objectGUID', 'x-help' => 'objectGUID (Active Directory) or entryUUID (OpenLDAP). Falls back to the DN when missing.']),
+                    'attr_locked' => $s('People: password-policy lock attribute', 30, ['default' => 'pwdAccountLockedTime', 'x-help' => 'OpenLDAP ppolicy. An administrator lock (000001010000Z) disables the person in DMS. A temporary lockout after wrong passwords does not; it ends by itself.']),
+                    'attr_expires' => $s('People: account expiry attribute', 31, ['default' => 'accountExpires', 'x-help' => 'Active Directory: accountExpires. OpenLDAP: shadowExpire (days since 1970) or any attribute holding a date (generalized time). A person whose account has expired is disabled in DMS.']),
+                    'extra_attributes' => $s('People: extra attributes to copy', 32, ['x-placeholder' => 'eduPersonAffiliation, employeeType, ou', 'x-help' => 'Comma-separated attribute names (at most 20). Their values are stored with the person and can be used in dynamic groups and role rules (attr.<name>). Password attributes are never read.']),
                     'missing_syncs' => ['type' => 'integer', 'title' => 'Deprovision after this many syncs missing', 'default' => 3, 'minimum' => 1, 'maximum' => 50, 'x-order' => 26, 'x-help' => 'A person, group or computer that is not found for this many syncs in a row is disabled in DMS.'],
                     'delete_missing' => ['type' => 'boolean', 'title' => 'Mark missing people and computers as deleted (instead of disabled)', 'default' => false, 'x-order' => 27],
                     'sync_every_minutes' => ['type' => 'integer', 'title' => 'Sync every (minutes)', 'default' => 60, 'minimum' => 5, 'maximum' => 10080, 'x-order' => 29, 'x-help' => 'How often DMS reads the directory. "Preview" on the Directory sources page shows what a sync would change without changing anything.'],
@@ -123,17 +126,32 @@ final class LdapConnector implements Connector, DirectorySource
             'employee_id' => $a('attr_employee_id', 'employeeID'), 'department' => $a('attr_department', 'department'),
             'title' => $a('attr_title', 'title'), 'location' => $a('attr_location', 'physicalDeliveryOfficeName'),
         ];
+        $attrLocked = $a('attr_locked', 'pwdAccountLockedTime');
+        $attrExpires = $a('attr_expires', 'accountExpires');
+        $extra = self::extraAttributes((string) $context->config('extra_attributes', ''));
         $syncGroups = (bool) $context->config('sync_groups', true);
         $syncComputers = (bool) $context->config('sync_computers', true);
 
         $this->connect($context);
         try {
             $users = [];
-            $userAttrs = array_values(array_unique(array_merge([$attrUser], array_values($map), [$attrId, $attrDisabled, 'entryuuid'])));
+            $userAttrs = array_values(array_unique(array_merge([$attrUser], array_values($map), [$attrId, $attrDisabled, $attrLocked, $attrExpires, 'gidnumber', 'entryuuid'], $extra)));
+            $now = time();
             foreach ($this->ldap->search($base, $this->filter($context, 'user_filter', '(&(objectClass=user)(objectCategory=person))'), $userAttrs, 'sub') as $e) {
                 $username = $this->first($e, $attrUser);
                 if ($username === null) {
                     continue;
+                }
+                $lock = self::lockState($this->first($e, $attrLocked));
+                $expires = self::expiryTime($this->first($e, $attrExpires), $attrExpires);
+                $expired = $expires !== null && $expires <= $now;
+                $enabled = $this->enabled($e, $attrDisabled);
+                $attributes = [];
+                foreach ($extra as $name) {
+                    $values = array_values(array_filter(array_map(fn ($v) => trim((string) $v), (array) ($e[$name] ?? [])), fn ($v) => $v !== ''));
+                    if ($values !== []) {
+                        $attributes[$name] = mb_substr(implode(', ', $values), 0, 1000);
+                    }
                 }
                 $users[] = [
                     'dn' => $e['dn'], 'external_id' => $this->identifier($e, $attrId),
@@ -141,7 +159,11 @@ final class LdapConnector implements Connector, DirectorySource
                     'display_name' => $this->first($e, $map['display_name']), 'email' => $this->first($e, $map['email']),
                     'employee_id' => $this->first($e, $map['employee_id']), 'department' => $this->first($e, $map['department']),
                     'title' => $this->first($e, $map['title']), 'location' => $this->first($e, $map['location']),
-                    'enabled' => $this->enabled($e, $attrDisabled), 'ou' => self::ouPath($e['dn'], $base),
+                    'enabled' => $enabled && $lock !== 'locked' && ! $expired,
+                    'disabled_reason' => ! $enabled ? 'directory' : ($lock === 'locked' ? 'locked' : ($expired ? 'expired' : null)),
+                    'lock' => $lock, 'expires_at' => $expires,
+                    'gid' => $this->first($e, 'gidnumber'), 'attributes' => $attributes,
+                    'ou' => self::ouPath($e['dn'], $base),
                 ];
                 if (count($users) > $max) {
                     throw new LdapException('The directory returned more than '.$max.' people; raise the safety limit if that is expected.');
@@ -150,16 +172,17 @@ final class LdapConnector implements Connector, DirectorySource
 
             $groups = [];
             if ($syncGroups) {
-                $memberAttr = $a('attr_group_member', 'member');
-                foreach ($this->ldap->search($base, $this->filter($context, 'group_filter', '(objectClass=group)'), ['cn', 'description', $memberAttr, $attrId, 'entryuuid'], 'sub') as $e) {
+                $memberAttrs = self::memberAttributes((string) $context->config('attr_group_member', ''));
+                foreach ($this->ldap->search($base, $this->filter($context, 'group_filter', '(objectClass=group)'), array_merge(['cn', 'description', 'gidnumber', $attrId, 'entryuuid'], $memberAttrs), 'sub') as $e) {
                     $name = $this->first($e, 'cn');
                     if ($name === null) {
                         continue;
                     }
+                    [$dns, $names] = self::splitMembers($e, $memberAttrs);
                     $groups[] = [
                         'dn' => $e['dn'], 'external_id' => $this->identifier($e, $attrId), 'name' => $name,
                         'description' => $this->first($e, 'description'),
-                        'members' => array_values(array_map('strval', (array) ($e[$memberAttr] ?? []))),
+                        'members' => $dns, 'member_names' => $names, 'gid' => $this->first($e, 'gidnumber'),
                         'ou' => self::ouPath($e['dn'], $base),
                     ];
                     if (count($groups) > $max) {
@@ -191,6 +214,125 @@ final class LdapConnector implements Connector, DirectorySource
         }
 
         return new DirectorySnapshot($users, $groups, $computers, $syncGroups, $syncComputers);
+    }
+
+    /**
+     * The member attributes to read: "member, uniqueMember" becomes ['member', 'uniquemember'] (default member).
+     *
+     * @return array<int,string>
+     */
+    public static function memberAttributes(string $configured): array
+    {
+        $out = [];
+        foreach (preg_split('/[\s,;]+/', strtolower($configured)) ?: [] as $name) {
+            if (preg_match('/^[a-z][a-z0-9-]{0,63}$/', $name)) {
+                $out[$name] = $name;
+            }
+        }
+
+        return $out === [] ? ['member'] : array_values($out);
+    }
+
+    /**
+     * The extra person attributes to copy: at most 20, and never a password or key attribute.
+     *
+     * @return array<int,string>
+     */
+    public static function extraAttributes(string $configured): array
+    {
+        $out = [];
+        foreach (preg_split('/[\s,;]+/', strtolower($configured)) ?: [] as $name) {
+            if (! preg_match('/^[a-z][a-z0-9-]{0,63}$/', $name) || preg_match('/pass|pwd|secret|key|credential|hash/', $name)) {
+                continue;
+            }
+            $out[$name] = $name;
+            if (count($out) >= 20) {
+                break;
+            }
+        }
+
+        return array_values($out);
+    }
+
+    /**
+     * Splits the member values of a group into DNs and plain user names. A uniqueMember value may carry an optional
+     * "#'0101'B" uid suffix, which is removed.
+     *
+     * @param  array<string,mixed>  $entry
+     * @param  array<int,string>  $attrs
+     * @return array{0:array<int,string>,1:array<int,string>}
+     */
+    public static function splitMembers(array $entry, array $attrs): array
+    {
+        $dns = [];
+        $names = [];
+        foreach ($attrs as $attr) {
+            foreach ((array) ($entry[$attr] ?? []) as $value) {
+                $value = (string) preg_replace("/#'[01]*'B$/", '', trim((string) $value));
+                if ($value === '') {
+                    continue;
+                }
+                if (str_contains($value, '=')) {
+                    $dns[strtolower($value)] = $value;
+                } else {
+                    $names[strtolower($value)] = strtolower($value);
+                }
+            }
+        }
+
+        return [array_values($dns), array_values($names)];
+    }
+
+    /**
+     * OpenLDAP ppolicy pwdAccountLockedTime: "000001010000Z" is an administrator lock (stays until removed); any other value
+     * is a temporary lockout after wrong passwords, which ends by itself and does not disable the person.
+     *
+     * @return 'none'|'locked'|'lockout'
+     */
+    public static function lockState(?string $value): string
+    {
+        if ($value === null || $value === '') {
+            return 'none';
+        }
+
+        return str_starts_with($value, '000001010000') ? 'locked' : 'lockout';
+    }
+
+    /**
+     * Reads an account expiry as a unix time (null = never). Understands Active Directory accountExpires (FILETIME; 0 and
+     * 9223372036854775807 mean never), shadowExpire (days since 1970; -1 means never) and generalized time.
+     */
+    public static function expiryTime(?string $value, string $attr = ''): ?int
+    {
+        $value = $value === null ? '' : trim($value);
+        if ($value === '') {
+            return null;
+        }
+        $attr = strtolower($attr);
+        if (preg_match('/^-?\d+$/', $value)) {
+            if ($value === '9223372036854775807' || (int) $value <= 0) {
+                return null;
+            }
+            $n = (int) $value;
+            if ($attr === 'accountexpires' || $n > 100000000000000) {
+                return intdiv($n, 10000000) - 11644473600;
+            }
+            if ($attr === 'shadowexpire' || $n < 1000000) {
+                return $n * 86400;
+            }
+
+            return $n;
+        }
+        if (preg_match('/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})?(?:[.,]\d+)?(Z|[+-]\d{4})?$/', $value, $m)) {
+            $tz = (($m[7] ?? '') === '' || $m[7] === 'Z') ? 'UTC' : $m[7];
+            try {
+                return (new \DateTimeImmutable(sprintf('%s-%s-%s %s:%s:%s', $m[1], $m[2], $m[3], $m[4], $m[5], ($m[6] ?? '') !== '' ? $m[6] : '00'), new \DateTimeZone($tz)))->getTimestamp();
+            } catch (Throwable) {
+                return null;
+            }
+        }
+
+        return null;
     }
 
     /**

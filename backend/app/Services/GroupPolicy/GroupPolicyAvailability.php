@@ -79,8 +79,11 @@ class GroupPolicyAvailability
         if (! $ssh && $this->serverIsWindows()) {
             return GpoCapability::unavailable(GpoCapability::WINDOWS_SERVER);
         }
-        if (trim((string) $context->config('gpo_admin_user')) === '' || (string) $context->secret('gpo_admin_password', '') === '') {
+        if (trim((string) $context->config('gpo_admin_user')) === '') {
             return GpoCapability::unavailable(GpoCapability::CREDENTIALS_MISSING);
+        }
+        if ($this->adminPassword() === '') {
+            return GpoCapability::unavailable(GpoCapability::LOCKED);
         }
         if (! $this->configValid($context)) {
             return GpoCapability::unavailable(GpoCapability::CONFIG_INVALID);
@@ -143,7 +146,7 @@ class GroupPolicyAvailability
             strtoupper(trim((string) $context->config('netbios_domain'))),
             trim((string) $context->config('realm')),
             $asUser ?? trim((string) $context->config('gpo_admin_user')),
-            $asPassword ?? (string) $context->secret('gpo_admin_password', ''),
+            $asPassword ?? $this->adminPassword(),
             $this->toolPath($context),
             max(10, (int) config('gpo.samba_tool_timeout', 60)),
             $this->channel(),
@@ -154,6 +157,32 @@ class GroupPolicyAvailability
             (string) $context->secret('ssh_private_key', ''),
             (string) $context->secret('ssh_password', ''),
         );
+    }
+
+    /**
+     * The Group Policy admin password: the stored one, or (unlock per session) the one this person typed in the last minutes.
+     * Empty when neither exists.
+     */
+    public function adminPassword(): string
+    {
+        $context = $this->context();
+        if ($context === null) {
+            return '';
+        }
+        $stored = (string) $context->secret('gpo_admin_password', '');
+        if ($stored !== '') {
+            return $stored;
+        }
+
+        return (string) app(GpoSessionUnlock::class)->password((string) $this->instance()?->id);
+    }
+
+    /** True when the admin account is set but its password is not stored: changes need an unlock per session. */
+    public function perSessionUnlock(): bool
+    {
+        $context = $this->context();
+
+        return $context !== null && trim((string) $context->config('gpo_admin_user')) !== '' && (string) $context->secret('gpo_admin_password', '') === '';
     }
 
     private function checkKey(SambaToolTarget $target): string

@@ -22,7 +22,8 @@ use Throwable;
  *
  *  Windows sign-in account   created by DMS; creates users, resets their passwords and writes userAccountControl and the marker,
  *                            inside the managed OU only.
- *  Lifecycle account         created by DMS; disables, enables and moves accounts inside the managed OU; no password rights.
+ *  Lifecycle account         created by DMS; disables, enables and moves accounts inside the managed OU, and creates and fills
+ *                            the role-rule groups in OU=DMS Groups only; no password rights.
  *  Group Policy              uses the built-in Administrator login (stored encrypted): Samba writes GPO files in SYSVOL as
  *                            the Linux user an account maps to, and only Administrator maps to root.
  */
@@ -38,6 +39,7 @@ class SambaSetupService
     // Schema and extended-right GUIDs (the same in every AD forest).
     private const USER_CLASS = 'bf967aba-0de6-11d0-a285-00aa003049e2';
     private const OU_CLASS = 'bf967aa5-0de6-11d0-a285-00aa003049e2';
+    private const GROUP_CLASS = 'bf967a9c-0de6-11d0-a285-00aa003049e2';
     private const RESET_PASSWORD = '00299570-246d-11d0-a768-00aa006e0529';
     private const UAC_ATTRIBUTE = 'bf967a68-0de6-11d0-a285-00aa003049e2';
     private const NAME_ATTRIBUTE = 'bf967a0e-0de6-11d0-a285-00aa003049e2';
@@ -72,7 +74,7 @@ class SambaSetupService
     }
 
     /**
-     * @param  array{signin?:bool,lifecycle?:bool,gpo?:bool,password_policy?:bool,restore_password_rules?:bool}  $parts
+     * @param  array{signin?:bool,lifecycle?:bool,gpo?:bool,gpo_per_session?:bool,password_policy?:bool,restore_password_rules?:bool}  $parts  gpo_per_session: keep only the Administrator user name; changes are unlocked per session
      * @return list<array{step:string,ok:bool,detail:string}>
      */
     public function run(string $adminUser, #[\SensitiveParameter] string $adminPassword, array $parts, ?int $actor): array
@@ -92,6 +94,7 @@ class SambaSetupService
         $serviceOu = 'OU=DMS Service Accounts,'.$base;
         $config = [];
         $secrets = [];
+        $clear = [];
         $log = [];
         $step = function (string $name, callable $fn) use (&$log): mixed {
             try {
@@ -164,7 +167,16 @@ class SambaSetupService
 
                     return 'Disable, enable, move and (only if you allow deletion) delete people\'s accounts in the managed OU. No password rights.';
                 });
-                $config += ['sync_bind_dn' => $sync['dn'], 'managed_ou' => $managed];
+                $groupsOu = trim((string) $context->config('groups_ou')) ?: 'OU=DMS Groups,'.$managed;
+                $step('OU for DMS security groups', fn () => $this->directory->ensureOu($groupsOu, 'Security groups DMS role rules create and fill') ? 'Created '.$groupsOu : 'Already there.');
+                $step('Group rights on that OU only', function () use ($tool, $groupsOu, $base, $sync) {
+                    foreach (self::groupAces($sync['sid']) as $ace) {
+                        $this->runner->run($tool, SambaToolCommands::dsaclSet($groupsOu, $base, $ace));
+                    }
+
+                    return 'Create security groups and change their members in this OU. Groups anywhere else, including the built-in ones, stay out of reach.';
+                });
+                $config += ['sync_bind_dn' => $sync['dn'], 'managed_ou' => $managed, 'groups_ou' => $groupsOu];
                 $secrets['sync_bind_password'] = $password;
             }
 
@@ -177,11 +189,17 @@ class SambaSetupService
                         throw new RuntimeException('Give the built-in Administrator account of the domain. Samba writes Group Policy files correctly only for that account.');
                     }
 
-                    return 'This login is stored encrypted for Group Policy changes; every use is audited.';
+                    return ! empty($parts['gpo_per_session'])
+                        ? 'Only the user name is kept. Group Policy changes are unlocked with this password per session; it is never stored.'
+                        : 'This login is stored encrypted for Group Policy changes; every use is audited.';
                 });
                 $step('Remove the earlier '.self::GPO_ACCOUNT.' account', fn () => $this->directory->deleteDmsAccount(self::GPO_ACCOUNT, $serviceOu, 'DMS Group Policy') ? 'Removed (no longer needed).' : 'None to remove.');
                 $config['gpo_admin_user'] = $sam;
-                $secrets['gpo_admin_password'] = $adminPassword;
+                if (! empty($parts['gpo_per_session'])) {
+                    $clear[] = 'gpo_admin_password';
+                } else {
+                    $secrets['gpo_admin_password'] = $adminPassword;
+                }
             }
 
             if (! empty($parts['password_policy'])) {
@@ -231,10 +249,10 @@ class SambaSetupService
                 });
             }
 
-            $step('Save in the Samba AD connection', function () use ($config, $secrets, $actor, $parts) {
-                $this->save($config, $secrets, $actor);
+            $step('Save in the Samba AD connection', function () use ($config, $secrets, $clear, $actor, $parts) {
+                $this->save($config, $secrets, $actor, $clear);
 
-                return ! empty($parts['gpo']) ? 'Stored encrypted, including the Administrator login for Group Policy.' : 'Stored encrypted. The administrator password was not stored.';
+                return ! empty($parts['gpo']) && empty($parts['gpo_per_session']) ? 'Stored encrypted, including the Administrator login for Group Policy.' : 'Stored encrypted. The administrator password was not stored.';
             });
         } catch (SetupStepFailed) {
             // The log says which step failed and why; earlier steps stay done (running again repeats them safely).
@@ -248,6 +266,16 @@ class SambaSetupService
         ], $actor);
 
         return $log;
+    }
+
+    /**
+     * Switches an install that stores the Administrator password to unlock per session: the stored password is removed, the
+     * user name stays. Changes then need the password each session.
+     */
+    public function forgetStoredAdminPassword(?int $actor): void
+    {
+        $this->save([], [], $actor, ['gpo_admin_password']);
+        $this->audit->log('gpo.admin_password.forgotten', 'connector_instance', (string) $this->instance()->id, null, ['mode' => 'per_session'], $actor);
     }
 
     private function requireTool(): void
@@ -268,10 +296,10 @@ class SambaSetupService
     }
 
     /** Merges changes into the connection (its current settings and saved secrets stay). */
-    private function save(array $config, array $secrets, ?int $actor): void
+    private function save(array $config, array $secrets, ?int $actor, array $clearSecrets = []): void
     {
         $instance = $this->instance()->fresh();
-        $this->connectors->update($instance, $instance->name, array_merge((array) $instance->config, $config, $secrets), $actor);
+        $this->connectors->update($instance, $instance->name, array_merge((array) $instance->config, $config, $secrets), $actor, $clearSecrets);
         $this->availability->refresh();
     }
 
@@ -316,6 +344,20 @@ class SambaSetupService
             '(OA;CIIO;WP;'.self::NAME_ATTRIBUTE.';'.self::USER_CLASS.';'.$sid.')',
             '(OA;CIIO;WP;'.self::CN_ATTRIBUTE.';'.self::USER_CLASS.';'.$sid.')',
             '(OA;CI;CC;'.self::OU_CLASS.';;'.$sid.')',
+        ];
+    }
+
+    /**
+     * The lifecycle account on OU=DMS Groups: create group objects and write the member attribute of groups in that OU. Nothing
+     * outside it, so role rules can never change a built-in or hand-made group elsewhere.
+     *
+     * @return list<string>
+     */
+    public static function groupAces(string $sid): array
+    {
+        return [
+            '(OA;CI;CC;'.self::GROUP_CLASS.';;'.$sid.')',
+            '(OA;CIIO;WP;'.self::MEMBER_ATTRIBUTE.';'.self::GROUP_CLASS.';'.$sid.')',
         ];
     }
 

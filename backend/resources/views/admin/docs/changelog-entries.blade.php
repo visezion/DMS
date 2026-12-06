@@ -1,3 +1,19 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-gpo-unlock">
+            <p class="font-medium text-slate-900">Group Policy without a stored Administrator password.</p>
+            <p>- New choice in the Samba AD setup: do not store the Administrator password, unlock per session. DMS keeps only the user name; whoever changes Group Policy types the password on the Group Policy pages, DMS checks it with the domain controller and keeps it encrypted in that person's session for 15 minutes. Lock now forgets it at once; scheduled tasks never use it, so re-imaging PCs (domain rejoin) needs the stored password.</p>
+            <p>- An install that already stores the password can remove it on the Domain connection page (type FORGET). Every unlock, failed unlock and lock is audited, never with the password.</p>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-command-job-approval">
+            <p class="font-medium text-slate-900">Command jobs need a second person.</p>
+            <p>- A run_command job runs its script as SYSTEM. It is now held (awaiting approval) until a second person with the policies.privileged_execute permission approves it on the job page or through the API; writing one needs that permission and a reason. This covers every command job, also those a remediation rollback, autonomous response or a re-run creates.</p>
+            <p>- The approval is bound to the exact job: a job changed afterwards is not delivered. Requests nobody decides expire after 24 hours with the job. The job page shows the script with passwords and tokens masked, and the audit log never stores the unmasked script. Command jobs still queued at the upgrade are held as well.</p>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-role-rules">
+            <p class="font-medium text-slate-900">Windows sign-in: role rules, OpenLDAP group types, locks and expiry.</p>
+            <p>- New Role rules page under Windows sign-in. Rules put each person's Samba AD account in an OU inside the managed OU and in DMS security groups (OU=DMS Groups) from OpenLDAP data, so user Group Policy can differ for students, lecturers and staff on the same PC. The account lifecycle applies them, with a preview and its own safety limit. DMS removes only the group members it added, never uses built-in AD groups and leaves accounts someone moved elsewhere alone.</p>
+            <p>- A rule that gives administrator rights must name a directory group or the people and takes effect only after a second person with the new identity.roles.approve permission approves it; any change of who it matches or what it gives needs a new approval.</p>
+            <p>- The OpenLDAP directory source now reads uniqueMember and memberUid groups (several member attributes at once), posixGroup primary groups and nested groups; an administrator lock (ppolicy) and an expired account disable the person in DMS; chosen extra attributes are copied for rules and shown on the person's page. Run the automatic Samba setup again once (Account lifecycle account) so DMS may create and fill its groups.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-samba-least-privilege">
             <p class="font-medium text-slate-900">Samba AD: least-privilege accounts and a password policy that leaves the domain rules alone.</p>
             <p>- The Windows sign-in account no longer has full control over users in the managed OU: it may create users, reset their passwords and write two attributes. A separate account lifecycle account disables, enables and moves accounts and cannot set passwords. Running the automatic setup again removes the old full control.</p>

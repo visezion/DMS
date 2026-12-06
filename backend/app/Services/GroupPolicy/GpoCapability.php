@@ -12,6 +12,7 @@ final class GpoCapability
     public const SSH_INCOMPLETE = 'ssh_incomplete';
     public const SSH_FAILED = 'ssh_failed';
     public const MODULE_OFF = 'module_off';
+    public const LOCKED = 'locked';
 
     private const MESSAGES = [
         self::WINDOWS_SERVER => 'Changes to Group Policy run the Samba tools on the DMS server, which needs a Linux (Docker) DMS server. You can view Group Policy and PC reports here.',
@@ -21,6 +22,7 @@ final class GpoCapability
         self::SSH_INCOMPLETE => 'The Samba AD connection runs samba-tool over SSH, but the SSH user and key/password are missing, or the host key is not trusted yet (Domain connection tab).',
         self::SSH_FAILED => 'DMS could not run samba-tool over SSH.',
         self::MODULE_OFF => 'Group Policy needs an enabled Samba AD connection.',
+        self::LOCKED => 'Changes are locked: the Administrator password is not stored. Unlock with it to make changes; it is kept in your session only, for a few minutes.',
     ];
 
     private function __construct(public readonly bool $available, public readonly ?string $reason, public readonly string $message)

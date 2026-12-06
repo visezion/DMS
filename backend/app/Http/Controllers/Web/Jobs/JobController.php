@@ -13,6 +13,7 @@ use App\Models\PackageModel;
 use App\Models\Policy;
 use App\Services\AuditLogger;
 use App\Services\Devices\AgentUninstallAuthorization;
+use App\Services\Jobs\PrivilegedJobApproval;
 use App\Services\Policies\PolicyDispatchService;
 use App\Services\Policies\PrivilegedExecutionService;
 use App\Support\Admin\ReadsControlPlaneSettings;
@@ -170,10 +171,17 @@ class JobController extends Controller
                 ->withErrors(['target_id' => 'Selected target is not available in your organization.'])
                 ->withInput();
         }
+        $approvalReason = trim((string) $request->input('approval_reason', ''));
         if ($data['job_type'] === 'run_command') {
             $script = (string) ($payload['script'] ?? '');
             if (trim($script) === '') {
                 return back()->withErrors(['job' => 'run_command requires payload.script.'])->withInput();
+            }
+            if (! app(PrivilegedJobApproval::class)->mayAuthor($request->user())) {
+                return back()->withErrors(['job' => 'Command jobs run as SYSTEM on the devices. Writing one needs the "policies.privileged_execute" permission.'])->withInput();
+            }
+            if (mb_strlen($approvalReason) < 5) {
+                return back()->withErrors(['approval_reason' => 'Write a reason (at least 5 characters) for the second person who approves this command.'])->withInput();
             }
 
             $runAs = strtolower(trim((string) ($data['run_as'] ?? ($payload['run_as'] ?? 'default'))));
@@ -240,9 +248,13 @@ class JobController extends Controller
             }
         }
 
-        $auditLogger->log('job.create.web', 'job', $job->id, null, $job->toArray(), $request->user()?->id);
+        $auditLogger->log('job.create.web', 'job', $job->id, null, $this->auditJob($job), $request->user()?->id);
 
         $redirect = back()->with('status', 'Job queued.');
+        if ($job->status === PrivilegedJobApproval::STATUS) {
+            app(PrivilegedJobApproval::class)->request($job, $request->user(), $approvalReason);
+            $redirect = redirect()->route('admin.jobs.show', $job->id)->with('status', 'Job saved and held: a second person with the policies.privileged_execute permission must approve it before any device receives it.');
+        }
         if ($data['job_type'] === 'run_command') {
             // run_command is OFF on agents unless a signed agent policy enables it: say so when the targets report it is off.
             $blocked = Device::query()
@@ -294,7 +306,7 @@ class JobController extends Controller
             'target_id' => $cloned->target_id,
         ], $request->user()?->id);
 
-        return back()->with('status', 'Job re-run queued.');
+        return back()->with('status', $this->rerunMessage($cloned));
     }
 
     public function rerunJobRun(Request $request, string $runId, AuditLogger $auditLogger): RedirectResponse
@@ -323,7 +335,51 @@ class JobController extends Controller
             'device_id' => $device->id,
         ], $request->user()?->id);
 
-        return back()->with('status', 'Run re-queued for this device.');
+        return back()->with('status', $cloned->status === PrivilegedJobApproval::STATUS ? $this->rerunMessage($cloned) : 'Run re-queued for this device.');
+    }
+
+    /** Asks a second person to approve a held command job (also for jobs a rollback or another feature created). */
+    public function requestApproval(Request $request, string $jobId): RedirectResponse
+    {
+        $job = DmsJob::query()->findOrFail($jobId);
+        try {
+            app(PrivilegedJobApproval::class)->request($job, $request->user(), (string) $request->input('reason', ''));
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['approval' => $e->getMessage()]);
+        }
+
+        return back()->with('status', 'Approval requested. Another person with the policies.privileged_execute permission must decide.');
+    }
+
+    public function decideApproval(Request $request, string $jobId): RedirectResponse
+    {
+        $job = DmsJob::query()->findOrFail($jobId);
+        $approve = $request->input('decision') === 'approve';
+        try {
+            app(PrivilegedJobApproval::class)->decide($job, $request->user(), $approve, (string) $request->input('reason', ''));
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['approval' => $e->getMessage()]);
+        }
+
+        return back()->with('status', $approve ? 'Approved. The devices receive the command at their next check-in.' : 'Refused. The job was cancelled.');
+    }
+
+    private function rerunMessage(DmsJob $job): string
+    {
+        return $job->status === PrivilegedJobApproval::STATUS
+            ? 'Copy saved and held: a command job needs a second person\'s approval again (open the new job to ask for it).'
+            : 'Job re-run queued.';
+    }
+
+    /** The job for the audit log: the script of a command job is masked (passwords, tokens). */
+    private function auditJob(DmsJob $job): array
+    {
+        $row = $job->toArray();
+        if (PrivilegedJobApproval::requires((string) $job->job_type) && is_array($row['payload'] ?? null) && isset($row['payload']['script'])) {
+            $row['payload']['script'] = PrivilegedJobApproval::redactedScript($job);
+        }
+
+        return $row;
     }
 
     public function jobDetail(string $jobId): View
@@ -348,11 +404,16 @@ class JobController extends Controller
                 ->groupBy('job_run_id');
         }
 
+        $approvals = app(PrivilegedJobApproval::class);
+
         return view('admin.job-detail', [
             'job' => $job,
             'runs' => $runs,
             'deviceNames' => $deviceNames,
             'eventsByRun' => $eventsByRun,
+            'approval' => $approvals->state($job),
+            'script' => PrivilegedJobApproval::requires((string) $job->job_type) ? PrivilegedJobApproval::redactedScript($job) : '',
+            'canPrivileged' => $approvals->mayAuthor(request()->user()),
         ]);
     }
 

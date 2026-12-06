@@ -378,7 +378,7 @@ class DirectoryService
     // ---------------------------------------------------------------- dynamic groups
 
     public const RULE_ATTRIBUTES = ['department', 'title', 'location', 'employee_id', 'email', 'state', 'ou', 'source'];
-    public const RULE_OPS = ['equals', 'not_equals', 'contains', 'starts_with', 'in'];
+    public const RULE_OPS = ['equals', 'not_equals', 'contains', 'starts_with', 'in', 'has'];
 
     /**
      * @param  array<string,mixed>|null  $rule
@@ -420,7 +420,7 @@ class DirectoryService
             $attr = (string) $c['attribute'];
             $actual = match (true) {
                 $attr === 'ou' => (string) (DirectoryOu::query()->whereKey($user->ou_id)->value('path') ?? ''),
-                str_starts_with($attr, 'attr.') => (string) (($user->custom_attributes ?? [])[substr($attr, 5)] ?? ''),
+                str_starts_with($attr, 'attr.') => self::customAttribute($user, substr($attr, 5)),
                 default => (string) ($user->{$attr} ?? ''),
             };
             $expected = (string) $c['value'];
@@ -432,6 +432,7 @@ class DirectoryService
                 'contains' => $e !== '' && str_contains($a, $e),
                 'starts_with' => $e !== '' && str_starts_with($a, $e),
                 'in' => in_array($a, array_map(fn ($v) => mb_strtolower(trim($v)), explode(',', $expected)), true),
+                'has' => in_array($e, array_map(fn ($v) => mb_strtolower(trim($v)), preg_split('/[,;]/', $actual) ?: []), true),
                 default => false,
             };
         }
@@ -440,6 +441,22 @@ class DirectoryService
         }
 
         return ($rule['match'] ?? 'all') === 'any' ? in_array(true, $results, true) : ! in_array(false, $results, true);
+    }
+
+    /** A stored custom attribute by name, ignoring case (directory attribute names are stored in lower case). */
+    public static function customAttribute(DirectoryUser $user, string $name): string
+    {
+        $attrs = $user->custom_attributes ?? [];
+        if (array_key_exists($name, $attrs)) {
+            return (string) $attrs[$name];
+        }
+        foreach ($attrs as $k => $v) {
+            if (strcasecmp((string) $k, $name) === 0) {
+                return (string) $v;
+            }
+        }
+
+        return '';
     }
 
     /**

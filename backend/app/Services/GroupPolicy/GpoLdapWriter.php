@@ -16,4 +16,7 @@ interface GpoLdapWriter
      * samba-tool cannot delete because a failed create left them without a name.
      */
     public function deleteIncompleteGpo(string $dn): void;
+
+    /** Binds once as the Group Policy admin with this password and unbinds (the per-session unlock checks the password). */
+    public function verifyLogin(#[\SensitiveParameter] string $password): void;
 }

@@ -114,6 +114,15 @@ class GpoSetupAndCatalogTest extends TestCase
         $context = app(ConnectorManager::class)->context($instance->fresh());
         $this->assertSame('CN=dms-sync,OU=DMS Service Accounts,'.self::BASE, $context->config('sync_bind_dn'));
         $this->assertSame(32, strlen((string) $context->secret('sync_bind_password')));
+
+        // Role-rule groups: an OU of their own, and group rights there only (create groups, write member), never on the managed OU.
+        $groupsOu = 'OU=DMS Groups,OU=DMS Users,'.self::BASE;
+        $this->assertSame($groupsOu, $context->config('groups_ou'));
+        $groupSddl = collect(FakeSambaToolRunner::$calls)->filter(fn ($c) => $c['prefix'] === ['dsacl'] && $c['sub'] === 'set' && in_array('--objectdn='.$groupsOu, $c['options'], true))
+            ->map(fn ($c) => $c['options'][1])->implode(' ');
+        $this->assertStringContainsString(';CC;bf967a9c-0de6-11d0-a285-00aa003049e2;', $groupSddl, 'create groups');
+        $this->assertStringContainsString(';WP;bf9679c0-0de6-11d0-a285-00aa003049e2;bf967a9c-0de6-11d0-a285-00aa003049e2;', $groupSddl, 'write member of groups');
+        $this->assertStringNotContainsString('bf967a9c-0de6-11d0-a285-00aa003049e2', $sddl, 'no group rights on the managed OU');
     }
 
     public function test_an_existing_policy_is_updated_and_a_missing_dsacl_delete_is_reported_not_fatal(): void

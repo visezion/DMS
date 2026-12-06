@@ -75,6 +75,11 @@ class AccountLifecycleController extends Controller
         }
         $done = $report['done'];
 
-        return back()->with('status', 'Done: '.$done['disabled'].' disabled, '.$done['enabled'].' enabled, '.$done['deleted'].' deleted, '.$done['failed'].' failed.');
+        $roles = $done['placed'] + $done['group_added'] + $done['group_removed'] > 0
+            ? ' Role rules: '.$done['placed'].' moved, '.$done['group_added'].' added to groups, '.$done['group_removed'].' removed from groups.'
+            : '';
+
+        return back()->with('status', 'Done: '.$done['disabled'].' disabled, '.$done['enabled'].' enabled, '.$done['deleted'].' deleted, '.$done['failed'].' failed.'.$roles
+            .($report['placement_aborted'] !== null ? ' '.$report['placement_aborted'] : ''));
     }
 }

@@ -130,6 +130,8 @@ class LdapSyncService
         }
 
         $dnMap = []; // lower-case DN => [type, id]
+        $nameMap = []; // lower-case user name => user id (memberUid)
+        $gidMap = []; // gidNumber => user ids (posixGroup primary group)
 
         // ----- people
         $byExternal = $existingUsers->keyBy('external_id');
@@ -152,24 +154,30 @@ class LdapSyncService
                 'employee_id' => $row['employee_id'], 'department' => $row['department'], 'title' => $row['title'],
                 'location' => $row['location'], 'ou_id' => $ouId, 'external_id' => $ext,
             ];
+            $attributes = self::attributesOf($row);
             $state = $row['enabled'] ? 'active' : 'disabled';
             if (! $user) {
                 $user = DirectoryUser::query()->create($fields + [
                     'source' => $source, 'state' => $state, 'state_changed_at' => $now, 'last_synced_at' => $now, 'missing_syncs' => 0,
-                    'disabled_at' => $state === 'disabled' ? $now : null,
+                    'disabled_at' => $state === 'disabled' ? $now : null, 'custom_attributes' => $attributes ?: null,
                 ]);
                 $this->count($report, 'users', 'create', 'Add person '.$row['username']);
             } else {
-                $dirty = false;
+                $dirty = ($user->custom_attributes ?? []) != $attributes;
                 foreach ($fields as $k => $v) {
                     if ((string) ($user->{$k} ?? '') !== (string) ($v ?? '')) {
                         $dirty = true;
                     }
                 }
-                $user->forceFill($fields + ['missing_syncs' => 0, 'last_synced_at' => $now])->save();
+                $user->forceFill($fields + ['missing_syncs' => 0, 'last_synced_at' => $now, 'custom_attributes' => $attributes ?: null])->save();
                 if ($user->state !== $state) {
                     $this->directory->setUserState($user, $state, null, true);
-                    $this->count($report, 'users', $state === 'disabled' ? 'disable' : 'enable', ($state === 'disabled' ? 'Disable ' : 'Re-enable ').'person '.$row['username']);
+                    $why = match ($row['disabled_reason'] ?? null) {
+                        'locked' => ' (locked by an administrator in the directory)',
+                        'expired' => ' (account expired)',
+                        default => '',
+                    };
+                    $this->count($report, 'users', $state === 'disabled' ? 'disable' : 'enable', ($state === 'disabled' ? 'Disable ' : 'Re-enable ').'person '.$row['username'].($state === 'disabled' ? $why : ''));
                 } elseif ($dirty) {
                     $this->count($report, 'users', 'update', 'Update person '.$row['username']);
                 } else {
@@ -177,6 +185,10 @@ class LdapSyncService
                 }
             }
             $dnMap[strtolower($row['dn'])] = ['user', $user->id];
+            $nameMap[strtolower($row['username'])] = $user->id;
+            if (($row['gid'] ?? null) !== null && $row['gid'] !== '') {
+                $gidMap[(string) $row['gid']][] = $user->id;
+            }
         }
         $this->deprovision($existingUsers, $seen, $threshold, $deleteMissing, 'users', $report, $force, fn (DirectoryUser $u) => $u->username, true);
         if ($report['aborted'] !== null) {
@@ -274,6 +286,19 @@ class LdapSyncService
                     }
                     $want[$hit[0].'|'.$hit[1]] = $hit;
                 }
+                foreach ($row['member_names'] ?? [] as $name) {
+                    $id = $nameMap[strtolower((string) $name)] ?? null;
+                    if ($id === null) {
+                        $report['memberships']['unresolved']++;
+                        continue;
+                    }
+                    $want['user|'.$id] = ['user', $id];
+                }
+                if (($row['gid'] ?? null) !== null && $row['gid'] !== '') {
+                    foreach ($gidMap[(string) $row['gid']] ?? [] as $id) {
+                        $want['user|'.$id] = ['user', $id];
+                    }
+                }
                 $have = DirectoryGroupMember::query()->where('group_id', $gid)->where('source', $source)->get();
                 $haveKeys = [];
                 foreach ($have as $m) {
@@ -295,6 +320,33 @@ class LdapSyncService
         }
 
         $this->directory->refreshDynamicGroups();
+    }
+
+    /**
+     * The stored attributes of a synced person: the extra directory attributes plus DMS keys (prefixed "dms.", which is not
+     * a valid LDAP attribute name) for the lock and expiry status, so the page and the rules can show and use them.
+     *
+     * @param  array<string,mixed>  $row
+     * @return array<string,string>
+     */
+    public static function attributesOf(array $row): array
+    {
+        $out = [];
+        foreach ((array) ($row['attributes'] ?? []) as $name => $value) {
+            $out[(string) $name] = (string) $value;
+        }
+        if (($row['lock'] ?? 'none') !== 'none') {
+            $out['dms.lock'] = (string) $row['lock'];
+        }
+        if (! empty($row['expires_at'])) {
+            $out['dms.expires_at'] = gmdate('Y-m-d\TH:i:s\Z', (int) $row['expires_at']);
+        }
+        if (! empty($row['disabled_reason'])) {
+            $out['dms.disabled_reason'] = (string) $row['disabled_reason'];
+        }
+        ksort($out);
+
+        return $out;
     }
 
     /**

@@ -117,10 +117,12 @@
                     'Every remote operation eventually becomes a job and one or more device runs with statuses such as pending, running, acked, completed, or failed.',
                     'The Jobs page lets admins queue a new job manually, filter the current queue, rerun items, and inspect payload history.',
                     'Jobs are the main place to confirm whether a rollout actually executed on endpoints, not just whether it was assigned in the UI.',
+                    'A run_command job runs its script as SYSTEM, so it is held (awaiting approval) until a second person with the policies.privileged_execute permission approves it on the job page. Writing one needs that permission and a reason. This applies to every command job, also one a rollback or a re-run creates, and a job changed after approval is not delivered. Unanswered requests expire after 24 hours.',
                 ],
                 'example_title' => 'Example: test a command on one endpoint',
                 'example_steps' => [
-                    'Queue a run_command job with a simple payload such as hostname against a single device.',
+                    'Queue a run_command job with a simple payload such as hostname against a single device, with a reason.',
+                    'Ask a colleague with the policies.privileged_execute permission to approve it on the job page.',
                     'Watch the status move through pending to completed, then open the job detail to verify the output and timing.',
                 ],
             ],
@@ -663,6 +665,33 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 </ol>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Limits</strong>A computer that is offline can still sign a person in with cached Windows credentials until it reaches a domain controller, and Kerberos tickets already issued stay valid until they expire (normally up to 10 hours). DMS never deletes files or Windows profiles, never enables an account someone else disabled, and stops when a run would disable more accounts than the safety limit.</div></x-ui.alert>
 
+                <h3 id="identity-openldap-data">OpenLDAP groups, locks and expiry</h3>
+                <p>The directory source reads more than people and their DN groups. In <strong>Settings, Integrations</strong>, open the OpenLDAP directory source:</p>
+                <ul class="dk-list">
+                    <li><strong>Groups: member attribute(s)</strong>: list every attribute your groups use, for example <code>member, uniqueMember, memberUid</code>. DN values are matched to people and nested groups; plain values (memberUid) are matched to user names; the optional <code>#'…'B</code> part of uniqueMember is ignored. People whose primary <code>gidNumber</code> equals a posixGroup's are members too.</li>
+                    <li><strong>Password-policy lock</strong> (default <code>pwdAccountLockedTime</code>): an administrator lock disables the person in DMS (and so, through the lifecycle, in AD). A temporary lockout after wrong passwords does not; it ends by itself.</li>
+                    <li><strong>Account expiry</strong> (default <code>accountExpires</code>; use <code>shadowExpire</code> or any date attribute on OpenLDAP): an expired account is treated as disabled.</li>
+                    <li><strong>Extra attributes to copy</strong>, for example <code>eduPersonAffiliation, employeeType</code>: shown on the person's page under From the directory and usable as <code>attr.&lt;name&gt;</code> in dynamic groups and role rules (with "has the value" for attributes with several values). Password attributes are never read.</li>
+                </ul>
+
+                <h3 id="identity-role-rules">Different settings per role: role rules</h3>
+                <p>To give students, lecturers and staff different user settings on the same PC, put their Samba AD accounts in different OUs or groups and target Group Policy at those. Open <strong>Windows sign-in</strong>, <strong>Role rules</strong>.</p>
+                <ol class="dk-steps">
+                    <li>Add a rule, for example <em translate="no">Students</em>: when <code>attr.eduPersonAffiliation</code> has the value <code>student</code>, target OU <code>Students</code>, group <code>DMS Students</code>. Conditions can also use a synced directory group (<code>group</code>, nested membership counts) or the user name. Exceptions skip the rule for some people.</li>
+                    <li>Use <strong>Test a person</strong> to check what one person gets.</li>
+                    <li>On <strong>Account lifecycle</strong>, press <strong>Preview now</strong>: the report lists every move and group change. With "Make the changes" on, the next run creates the OUs inside the managed OU and the groups in <code>OU=DMS Groups</code>, moves the accounts and fills the groups.</li>
+                    <li>In <strong>Group Policy</strong>, link user GPOs to the role OUs, or filter them by the DMS groups.</li>
+                </ol>
+                <ul class="dk-list">
+                    <li>Lowest priority number first: the first matching rule with a target OU decides the OU; the groups of all matching rules are combined.</li>
+                    <li>DMS moves only accounts in the managed OU itself, in a rule's OU, or where DMS put them. An account someone moved elsewhere stays and is reported. Disabled accounts and the quarantine OU are left alone.</li>
+                    <li>DMS removes only group members it added. Members someone added by hand stay. Groups and OUs are never deleted. Built-in AD groups (Domain Admins, Administrators and so on) can never be used.</li>
+                    <li>A new account created at the first DMS sign-in starts in the managed OU and moves to its role OU at the next lifecycle run.</li>
+                    <li>Moves and group changes have their own safety limit (the same numbers as the lifecycle). A rule change that would move many people stops; disabling leavers still goes ahead.</li>
+                </ul>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Administrator rights need two people</strong>Tick "This rule gives administrator rights" when a rule's group is made a local administrator through Group Policy (groups named with admin, operator, owner, root or sudo are always treated so). Such a rule must require a named directory group or list the people, an attribute alone is refused, and it takes effect only after a second person with the <code>identity.roles.approve</code> permission approves it. Changing who it matches or what it gives needs a new approval, and DMS takes its memberships away until then.</div></x-ui.alert>
+                <p>Run the automatic setup again (Group Policy, Domain connection, tick Account lifecycle account) once, so the lifecycle account gets its rights on <code>OU=DMS Groups</code>.</p>
+
                 <h3 id="signin-sealed">Sealed secret delivery, token and key rotation</h3>
                 <p>The sign-in service gets the directory account passwords from DMS only in sealed form. At its first start it creates its own key pair and registers the public key with DMS. From then on DMS encrypts the passwords to that key and every request from the service is signed, so listening on the local connection or holding a copied token is not enough to read the passwords.</p>
                 <ul class="dk-list">
@@ -688,6 +717,9 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li>Press <strong>Set up</strong> and type the domain's built-in <strong>Administrator</strong> login. DMS creates the OU "DMS Service Accounts" and its Windows sign-in account with only the rights it needs, and keeps the Administrator login encrypted for Group Policy. Tick <strong>Account lifecycle account</strong> for the account that disables leavers, and <strong>Password policy for people who sign in with DMS</strong> so their passwords follow OpenLDAP without relaxing the rules of the whole domain.</li>
                 </ol>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Why the Administrator login</strong>Samba 4.19 writes GPO files correctly only for the built-in Administrator (RID 500). A separate account, even in Domain Admins, is refused or leaves a broken GPO. Setup checks that the login really is that account.</div></x-ui.alert>
+                <h3 id="gpo-unlock">Not storing the Administrator password</h3>
+                <p>Tick <strong>Do not store the password: unlock per session</strong> during setup, or press <strong>Remove the stored password</strong> on the Domain connection page. DMS then keeps only the user name. The Group Policy pages say changes are locked; type the Administrator password and press <strong>Unlock changes</strong>. DMS checks it with the domain controller and keeps it encrypted in your session for 15 minutes (you can change this), then forgets it. <strong>Lock now</strong> forgets it at once. Other people and scheduled tasks never use your unlock.</p>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Imaging needs the stored password</strong>Re-imaging a PC rejoins it to the domain without anybody signed in to DMS, so it cannot use an unlock. Keep the password stored if you re-image PCs with DMS.</div></x-ui.alert>
 
                 <h3 id="gpo-pages">2. Pages</h3>
                 <ul class="dk-list">

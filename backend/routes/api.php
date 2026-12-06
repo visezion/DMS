@@ -105,6 +105,7 @@ Route::prefix('v1')->group(function () {
 
             Route::get('/jobs', [JobAdminController::class, 'index'])->middleware('permission:jobs.read');
             Route::post('/jobs', [JobAdminController::class, 'store'])->middleware('permission:jobs.write');
+            Route::post('/jobs/{jobId}/decide', [JobAdminController::class, 'decide'])->middleware(['permission:policies.privileged_execute', 'throttle:10,1']);
 
             Route::get('/audit-logs', [AuditAdminController::class, 'index'])->middleware('permission:audit.read');
 

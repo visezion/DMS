@@ -74,17 +74,22 @@ final class PhpLdapGpoWriter implements GpoLdapWriter
         }
     }
 
+    public function verifyLogin(#[\SensitiveParameter] string $password): void
+    {
+        @ldap_unbind($this->connect($password));
+    }
+
     /** @return \LDAP\Connection */
-    private function connect()
+    private function connect(#[\SensitiveParameter] ?string $withPassword = null)
     {
         if (! extension_loaded('ldap')) {
             throw new RuntimeException('The PHP "ldap" extension is not installed on this server.');
         }
         $context = $this->availability->context() ?? throw new GpoUnavailableException(GpoCapability::unavailable(GpoCapability::MODULE_OFF)->message);
         $user = trim((string) $context->config('gpo_admin_user'));
-        $password = (string) $context->secret('gpo_admin_password', '');
+        $password = $withPassword ?? $this->availability->adminPassword();
         if ($user === '' || $password === '') {
-            throw new GpoUnavailableException(GpoCapability::unavailable(GpoCapability::CREDENTIALS_MISSING)->message);
+            throw new GpoUnavailableException(GpoCapability::unavailable($user === '' ? GpoCapability::CREDENTIALS_MISSING : GpoCapability::LOCKED)->message);
         }
         $options = SambaAdConnector::connectionOptions($context, $user.'@'.strtolower(trim((string) $context->config('realm'))), $password);
 

@@ -133,6 +133,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     Route::get('/jobs/{jobId}', [JobController::class, 'jobDetail'])->middleware('permission:jobs.read')->name('jobs.show');
     Route::post('/jobs', [JobController::class, 'createJob'])->middleware('permission:jobs.write')->name('jobs.create');
     Route::post('/jobs/{jobId}/rerun', [JobController::class, 'rerunJob'])->middleware('permission:jobs.write')->name('jobs.rerun');
+    Route::post('/jobs/{jobId}/request-approval', [JobController::class, 'requestApproval'])->middleware(['permission:jobs.write', 'permission:policies.privileged_execute', 'throttle:10,1'])->name('jobs.approval.request');
+    Route::post('/jobs/{jobId}/decide', [JobController::class, 'decideApproval'])->middleware(['permission:policies.privileged_execute', 'throttle:10,1'])->name('jobs.approval.decide');
     Route::post('/job-runs/{runId}/rerun', [JobController::class, 'rerunJobRun'])->middleware('permission:jobs.write')->name('job-runs.rerun');
     Route::post('/jobs/store-clear', [JobController::class, 'storeAndClearJobs'])->middleware('permission:jobs.write')->name('jobs.store-clear');
     Route::post('/ops/settings', [OpsController::class, 'updateOps'])->middleware('permission:jobs.write')->name('ops.update');

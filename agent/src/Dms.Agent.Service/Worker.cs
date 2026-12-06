@@ -15,6 +15,7 @@ public sealed class Worker(
     ApiClient apiClient,
     JobProcessor jobProcessor,
     AutonomousRemediationLoop remediationLoop,
+    Dms.Agent.Core.Policies.PolicyDriftMonitor policyDriftMonitor,
     StartupRestoreApplier startupRestoreApplier,
     AgentTamperProtection tamperProtection,
     BehaviorTelemetryCollector behaviorTelemetryCollector) : BackgroundService
@@ -139,6 +140,7 @@ public sealed class Worker(
                             : checkin.ServerTime.ToUniversalTime();
                         await jobProcessor.ProcessAsync(checkin.Commands, stoppingToken, verificationNowUtc);
                         int replayed = await jobProcessor.FlushOutboxAsync(stoppingToken);
+                        await RunPolicyDriftCheckAsync(stoppingToken);
                         if (replayed > 0)
                         {
                             logger.LogInformation("Replayed {Count} queued job result(s) from the offline outbox.", replayed);
@@ -250,6 +252,27 @@ public sealed class Worker(
     /// A local administrator can stop the service; the realistic control is to notice. When the agent starts and the last heartbeat is much older
     /// than a check-in interval, a <c>agent_gap</c> security event goes to the server with the next check-in (the server also alerts on missed check-ins).
     /// </summary>
+    /// <summary>Checks the applied DMS policies again (its own interval). A failure never costs the cycle its check-in.</summary>
+    private async Task RunPolicyDriftCheckAsync(CancellationToken stoppingToken)
+    {
+        try
+        {
+            var drift = await policyDriftMonitor.RunOnceAsync(stoppingToken);
+            if (drift.GetValueOrDefault("repaired_rules") is int repaired and > 0)
+            {
+                logger.LogWarning("Policy drift: {Repaired} setting(s) were changed on this device and set back to the DMS policy.", repaired);
+            }
+            if (drift.GetValueOrDefault("refused") is int refused and > 0)
+            {
+                logger.LogError("Policy drift check refused {Count} stored policy file(s): unsigned, tampered, expired or not for this device. They are not enforced.", refused);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogWarning(ex, "The policy drift check failed; it runs again at its next interval.");
+        }
+    }
+
     private void ReportUnexplainedGap()
     {
         try

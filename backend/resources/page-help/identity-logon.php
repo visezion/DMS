@@ -88,7 +88,31 @@ return [
             'Files and Windows profiles are never deleted. Deleting accounts is off unless you set a number of days.',
             'Limits: a computer that is offline can still sign the person in with cached Windows credentials until it reaches a domain controller; Kerberos tickets already issued stay valid until they expire (normally up to 10 hours). Signing the person out of their sessions needs agent 1.9.0 or newer.',
             'Every change is in the audit log.',
+            'The same run applies the role rules: it moves enabled accounts to their role OU and keeps the DMS group memberships, with its own safety limit. A rule change that would move many people stops; disabling leavers goes ahead.',
         ],
-        'related' => [['Windows sign-in settings', 'admin.identity.logon.settings'], ['Directory sync', 'admin.directory.index'], ['Authentication activity', 'admin.identity.logon.activity']],
+        'related' => [['Windows sign-in settings', 'admin.identity.logon.settings'], ['Role rules', 'admin.identity.logon.roles'], ['Directory sync', 'admin.directory.index'], ['Authentication activity', 'admin.identity.logon.activity']],
+    ],
+
+    'admin.identity.logon.roles' => [
+        'purpose' => 'Decides from OpenLDAP data which OU inside the managed OU and which DMS security groups each person\'s Samba AD account gets, so user Group Policy can differ for students, lecturers and staff on the same PC.',
+        'actions' => [
+            'Add a rule: conditions on directory attributes, the user name or membership of a synced directory group, optional exceptions, a target OU and groups.',
+            'Test a person to see what the rules in effect give them.',
+            'Ask a second person to approve a rule that gives administrator rights, or approve one somebody else asked for.',
+            'Preview and run the changes on the Account lifecycle page.',
+        ],
+        'sees' => [
+            'Every rule in priority order with what it checks, what it gives and whether it is in effect.',
+            'The DMS security groups and how many members DMS added to each.',
+        ],
+        'know' => [
+            'The first matching rule with a target OU decides the OU; the groups of all matching rules are combined. Exceptions skip a rule for that person.',
+            'DMS only moves accounts that sit in the managed OU itself, in an OU a rule targets, or where DMS put them. An account someone moved elsewhere stays and is reported.',
+            'Groups live in OU=DMS Groups. DMS removes only the members it added; members added by hand stay. Built-in AD groups such as Domain Admins can never be used.',
+            'A rule that gives administrator rights needs a named directory group or a list of people, and a second person with the approval permission. Changing who it matches or what it gives needs a new approval; until then DMS takes its memberships away.',
+            'A new account created at the first DMS sign-in starts in the managed OU and moves to its role OU at the next lifecycle run (every few minutes and after each directory sync). Until then it gets the Group Policy of the managed OU.',
+            'Every change of a rule, every decision and every move or membership change is in the audit log.',
+        ],
+        'related' => [['Account lifecycle', 'admin.identity.logon.lifecycle'], ['Group Policy', 'admin.gpo.index'], ['Directory sync', 'admin.directory.index']],
     ],
 ];

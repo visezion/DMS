@@ -112,6 +112,11 @@
                                 <input id="run-command-timeout" name="timeout_seconds" type="number" min="30" max="3600" value="300" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                             </div>
                         </div>
+                        <div>
+                            <label class="mb-1 block text-xs font-medium text-slate-600">Reason for the second person (run_command)</label>
+                            <input name="approval_reason" maxlength="1000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Why this command must run on these devices" data-testid="run-command-reason" />
+                            <p class="mt-1 text-xs text-slate-500">A command job is held until a second person with the policies.privileged_execute permission approves it on the job page. Writing one needs that permission too.</p>
+                        </div>
                     </div>
 
                     <div>

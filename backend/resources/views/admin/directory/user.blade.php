@@ -8,6 +8,28 @@
             @if($person->last_synced_at)<span class="block text-xs mt-1">Last synchronised {{ $person->last_synced_at->diffForHumans() }}.</span>@endif
             @if($person->missing_syncs > 0)<span class="block text-xs mt-1">Not found in the directory for {{ $person->missing_syncs }} sync(s) in a row.</span>@endif
         </div>
+        @php
+            $attrs = $person->custom_attributes ?? [];
+            $dmsKeys = collect($attrs)->filter(fn ($v, $k) => str_starts_with((string) $k, 'dms.'));
+            $dirAttrs = collect($attrs)->reject(fn ($v, $k) => str_starts_with((string) $k, 'dms.'));
+        @endphp
+        @if($dmsKeys->isNotEmpty() || $dirAttrs->isNotEmpty())
+            <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 text-sm" data-directory-attributes>
+                <h3 class="font-semibold mb-2">From the directory</h3>
+                <ul class="space-y-1 text-slate-700">
+                    @if(($dmsKeys['dms.disabled_reason'] ?? null) === 'locked')<li class="text-rose-700">Locked by an administrator in the directory, so DMS treats this person as disabled.</li>@endif
+                    @if(($dmsKeys['dms.disabled_reason'] ?? null) === 'expired')<li class="text-rose-700">The account has expired in the directory, so DMS treats this person as disabled.</li>@endif
+                    @if(($dmsKeys['dms.lock'] ?? null) === 'lockout')<li class="text-amber-700">Temporarily locked out after wrong passwords. This ends by itself; DMS does not disable the person for it.</li>@endif
+                    @if(isset($dmsKeys['dms.expires_at']))<li>Account expires: <span translate="no">{{ \Illuminate\Support\Carbon::parse($dmsKeys['dms.expires_at'])->format('Y-m-d H:i') }}</span> UTC</li>@endif
+                </ul>
+                @if($dirAttrs->isNotEmpty())
+                    <dl class="mt-2 grid gap-x-4 gap-y-1 md:grid-cols-[max-content_1fr] text-xs">
+                        @foreach($dirAttrs as $k => $v)<dt class="text-slate-500" translate="no">{{ $k }}</dt><dd class="text-slate-800" translate="no">{{ $v }}</dd>@endforeach
+                    </dl>
+                    <p class="text-xs text-slate-500 mt-2">Use these in dynamic groups and role rules as attr.&lt;name&gt;.</p>
+                @endif
+            </div>
+        @endif
     @endif
 
     <form method="POST" action="{{ route('admin.directory.users.update', $person->id) }}" class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 grid gap-3 md:grid-cols-2">

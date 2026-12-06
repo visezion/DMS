@@ -4,10 +4,13 @@
         $kindLabels = [
             'disable' => 'Disable', 'enable' => 'Enable again', 'delete' => 'Delete',
             'orphan' => 'Orphan, no matching person in OpenLDAP', 'disabled_elsewhere' => 'Left alone, disabled in AD by someone else', 'failed' => 'Failed',
+            'place' => 'Move to the role OU', 'group_add' => 'Add to group', 'group_remove' => 'Remove from group', 'group_create' => 'Create group',
+            'placed_elsewhere' => 'Left alone, someone moved it to another OU',
         ];
         $reasonLabels = [
             'disabled' => 'disabled in OpenLDAP', 'deleted' => 'deleted from OpenLDAP', 'suspended' => 'suspended', 'orphan' => 'no matching person in OpenLDAP',
             'active' => 'active in OpenLDAP again', 'disable' => 'while disabling', 'enable' => 'while enabling', 'delete' => 'while deleting',
+            'place' => 'while moving', 'group_add' => 'while adding to the group', 'group_remove' => 'while removing from the group', 'group_create' => 'while creating the group', '/' => 'the managed OU',
         ];
         $stateTones = ['enabled' => 'success', 'disabled' => 'warning', 'missing' => 'neutral', 'deleted' => 'danger'];
         $stateLabels = ['enabled' => 'Enabled', 'disabled' => 'Disabled', 'missing' => 'Not in AD', 'deleted' => 'Deleted'];
@@ -46,6 +49,18 @@
                         <li><strong>{{ $r['accounts']['orphans'] }}</strong> orphans</li>
                         <li><strong>{{ $r['done']['failed'] }}</strong> failed</li>
                     </ul>
+                    @if (($r['role_rules'] ?? 0) > 0 || ! empty($r['planned']['place']) || ! empty($r['planned']['group_add']) || ! empty($r['planned']['group_remove']))
+                        <ul class="mt-2 grid gap-2 md:grid-cols-3 lg:grid-cols-6 text-sm" data-lifecycle-roles>
+                            <li><strong>{{ $r['role_rules'] ?? 0 }}</strong> role rules in effect</li>
+                            <li><strong>{{ $r['planned']['place'] ?? 0 }}</strong> to move to their role OU</li>
+                            <li><strong>{{ $r['planned']['group_add'] ?? 0 }}</strong> group additions</li>
+                            <li><strong>{{ $r['planned']['group_remove'] ?? 0 }}</strong> group removals</li>
+                            <li><strong>{{ $r['accounts']['placed_elsewhere'] ?? 0 }}</strong> left in another OU</li>
+                        </ul>
+                    @endif
+                    @if (! empty($r['placement_aborted']))
+                        <x-ui.alert tone="warning" data-placement-aborted><p>Role rules were not applied in this run.</p><p>{{ $r['placement_aborted'] }}</p></x-ui.alert>
+                    @endif
                 @endif
                 @if (! empty($r['changes']))
                     <div class="ds-table-wrap mt-3">
@@ -57,7 +72,14 @@
                                     <tr>
                                         <td><span translate="no">{{ $c['sam'] }}</span></td>
                                         <td>{{ $kindLabels[$c['kind']] ?? $c['kind'] }}</td>
-                                        <td>{{ isset($c['detail']) ? ($reasonLabels[$c['detail']] ?? $c['detail']) : '' }}@isset($c['error'])<br><code>{{ $c['error'] }}</code>@endisset</td>
+                                        <td>
+                                            @if (isset($c['detail']) && isset($reasonLabels[$c['detail']]))
+                                                {{ $reasonLabels[$c['detail']] }}
+                                            @elseif (isset($c['detail']))
+                                                <span translate="no">{{ $c['detail'] }}</span>
+                                            @endif
+                                            @isset($c['error'])<br><code>{{ $c['error'] }}</code>@endisset
+                                        </td>
                                     </tr>
                                 @endforeach
                             </tbody>

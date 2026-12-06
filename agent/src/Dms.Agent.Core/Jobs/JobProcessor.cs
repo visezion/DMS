@@ -84,6 +84,9 @@ internal sealed class JobProcessorOptions
     /// <summary>The durable outbox for job results that could not be delivered (<c>null</c>: a result is posted directly, as in tests).</summary>
     public ResultOutbox? Outbox { get; init; }
 
+    /// <summary>Where applied policies are kept for drift checks (<c>null</c>: not kept, as in tests).</summary>
+    public Dms.Agent.Core.Policies.PolicyEnforcementStore? PolicyStore { get; init; }
+
     /// <summary>How old the protection state used for <c>protection_notice</c> may be before it is refreshed.</summary>
     public TimeSpan NoticeMaxAge { get; init; } = TimeSpan.FromSeconds(30);
 }
@@ -127,6 +130,7 @@ public sealed class JobProcessor
             Policy = apiClient.SecurityContext.Policy,
             RunCommandAuditPath = Path.Combine(apiClient.SecurityContext.SecurityDirectory, "audit", "run-command.jsonl"),
             Outbox = new ResultOutbox(ResultOutbox.DirectoryUnder(apiClient.SecurityContext.SecurityDirectory), apiClient.SecurityContext.Secrets),
+            PolicyStore = new Dms.Agent.Core.Policies.PolicyEnforcementStore(Dms.Agent.Core.Policies.PolicyEnforcementStore.DirectoryUnder(apiClient.SecurityContext.SecurityDirectory)),
         })
     {
     }
@@ -183,7 +187,7 @@ public sealed class JobProcessor
             new Handlers.ExeUninstallHandler(),
             new Handlers.ArchiveUninstallHandler(),
             new Handlers.SoftwareInventoryReconcileHandler(),
-            new Handlers.PolicyApplyHandler(new EngineWorkstationProtectionRule(_runtime), _signatureBypassActive, null, null),
+            new Handlers.PolicyApplyHandler(new EngineWorkstationProtectionRule(_runtime), _signatureBypassActive, null, null) { EnforcementStore = options.PolicyStore },
             new Dms.Agent.Core.Lockdown.AppControlRevertToAuditHandler(Dms.Agent.Core.Lockdown.AppControlRuleHolder.Instance),
             new Dms.Agent.Core.Lockdown.AppControlRemoveHandler(Dms.Agent.Core.Lockdown.AppControlRuleHolder.Instance),
             new Dms.Agent.Core.Lockdown.AppControlReportHandler(Dms.Agent.Core.Lockdown.AppControlRuleHolder.Instance),

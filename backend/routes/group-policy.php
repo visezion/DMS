@@ -56,6 +56,9 @@ Route::middleware(['auth', 'module.gpo'])->prefix('admin/group-policy')->name('a
         Route::post('/connection/host-key', [GpoSetupController::class, 'hostKey'])->name('setup.host-key');
         Route::post('/connection/host-key/trust', [GpoSetupController::class, 'trustHostKey'])->name('setup.trust');
         Route::post('/connection/setup', [GpoSetupController::class, 'run'])->name('setup.run');
+        Route::post('/connection/forget-admin-password', [GpoSetupController::class, 'forgetStored'])->name('setup.forget');
+        Route::post('/unlock', [GpoSetupController::class, 'unlock'])->name('unlock');
+        Route::post('/lock', [GpoSetupController::class, 'lock'])->name('lock');
     });
 
     Route::get('/connection', [GpoSetupController::class, 'show'])->middleware('permission:gpo.manage')->name('setup');

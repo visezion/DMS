@@ -136,6 +136,104 @@ final class PhpLdapAdAccountDirectory implements AdAccountDirectory
         }
     }
 
+    public function groups(string $ouDn): array
+    {
+        $r = @ldap_search($this->link, $ouDn, '(objectClass=group)', ['sAMAccountName', 'objectGUID', 'member'], 0, -1, -1, LDAP_DEREF_NEVER);
+        if ($r === false) {
+            if (ldap_errno($this->link) === 32) { // no such object: the OU is not there yet
+                return [];
+            }
+            throw new RuntimeException('Could not read the groups in '.$ouDn.': '.ldap_error($this->link));
+        }
+        $out = [];
+        for ($e = ldap_first_entry($this->link, $r); $e !== false; $e = ldap_next_entry($this->link, $e)) {
+            $dn = (string) ldap_get_dn($this->link, $e);
+            $guid = @ldap_get_values_len($this->link, $e, 'objectGUID');
+            $out[] = new AdGroup($dn, is_array($guid) && isset($guid[0]) ? self::guidToString($guid[0]) : '', $this->first($e, 'sAMAccountName') ?? '', $this->members($e, $dn));
+        }
+
+        return $out;
+    }
+
+    /**
+     * The member values of a group entry. A directory returns at most MaxValRange values at once and then names the attribute
+     * "member;range=0-1499"; the rest is read range by range.
+     *
+     * @return list<string>
+     */
+    private function members($entry, string $dn): array
+    {
+        $members = [];
+        $rangeEnd = null;
+        $attrs = ldap_get_attributes($this->link, $entry);
+        for ($i = 0; $i < (int) ($attrs['count'] ?? 0); $i++) {
+            $name = (string) $attrs[$i];
+            if (strcasecmp($name, 'member') === 0 || stripos($name, 'member;range=') === 0) {
+                $values = $attrs[$name];
+                for ($j = 0; $j < (int) ($values['count'] ?? 0); $j++) {
+                    $members[] = strtolower((string) $values[$j]);
+                }
+                if (preg_match('/;range=\d+-(\d+)$/i', $name, $m) === 1) {
+                    $rangeEnd = (int) $m[1];
+                }
+            }
+        }
+        while ($rangeEnd !== null) {
+            $start = $rangeEnd + 1;
+            $rangeEnd = null;
+            $r = @ldap_read($this->link, $dn, '(objectClass=*)', ['member;range='.$start.'-*']);
+            $e = $r !== false ? ldap_first_entry($this->link, $r) : false;
+            if ($e === false) {
+                throw new RuntimeException('Could not read all members of '.$dn.': '.ldap_error($this->link));
+            }
+            $attrs = ldap_get_attributes($this->link, $e);
+            for ($i = 0; $i < (int) ($attrs['count'] ?? 0); $i++) {
+                $name = (string) $attrs[$i];
+                if (stripos($name, 'member;range=') !== 0) {
+                    continue;
+                }
+                $values = $attrs[$name];
+                for ($j = 0; $j < (int) ($values['count'] ?? 0); $j++) {
+                    $members[] = strtolower((string) $values[$j]);
+                }
+                if (preg_match('/;range=\d+-(\d+)$/i', $name, $m) === 1) {
+                    $rangeEnd = (int) $m[1]; // "*" as the end means this was the last range
+                }
+            }
+        }
+
+        return array_values(array_unique($members));
+    }
+
+    public function ensureGroup(string $dn, string $sam, string $description): bool
+    {
+        $r = @ldap_read($this->link, $dn, '(objectClass=group)', ['1.1']);
+        if ($r !== false && ldap_count_entries($this->link, $r) > 0) {
+            return false;
+        }
+        $cn = preg_match('/^CN=((?:\\\\.|[^,])+)/i', $dn, $m) === 1 ? stripslashes($m[1]) : throw new RuntimeException('Not a group DN: '.$dn);
+        // groupType: global (0x2) security (0x80000000) group.
+        if (! @ldap_add($this->link, $dn, ['objectClass' => ['top', 'group'], 'cn' => $cn, 'sAMAccountName' => $sam, 'groupType' => '-2147483646', 'description' => $description])) {
+            throw new RuntimeException('Could not create the group '.$dn.': '.ldap_error($this->link));
+        }
+
+        return true;
+    }
+
+    public function addMember(string $groupDn, string $memberDn): void
+    {
+        if (! @ldap_mod_add($this->link, $groupDn, ['member' => $memberDn]) && ! in_array(ldap_errno($this->link), [20, 68], true)) { // already a member (Samba and AD answer 68, OpenLDAP 20)
+            throw new RuntimeException('Could not add '.$memberDn.' to '.$groupDn.': '.ldap_error($this->link));
+        }
+    }
+
+    public function removeMember(string $groupDn, string $memberDn): void
+    {
+        if (! @ldap_mod_del($this->link, $groupDn, ['member' => $memberDn]) && ! in_array(ldap_errno($this->link), [16, 53], true)) { // not a member
+            throw new RuntimeException('Could not remove '.$memberDn.' from '.$groupDn.': '.ldap_error($this->link));
+        }
+    }
+
     public function close(): void
     {
         if ($this->link !== null) {

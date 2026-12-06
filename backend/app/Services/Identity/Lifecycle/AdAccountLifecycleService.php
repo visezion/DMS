@@ -10,6 +10,7 @@ use App\Models\Identity\DirectoryUser;
 use App\Models\Identity\IdentityLogonEvent;
 use App\Services\AuditLogger;
 use App\Services\Identity\Logon\LogonSettings;
+use App\Services\Identity\Roles\RolePlacement;
 use App\Services\Identity\Sync\LdapSyncService;
 use App\Services\Integrations\ConnectorManager;
 use App\Services\Protection\CommandSubmission;
@@ -27,7 +28,9 @@ use Throwable;
  *  - active again                                -> an account DMS disabled is enabled again (moved back); the marker forces a
  *    fresh password alignment at the next DMS sign-in;
  *  - deleted for N days (only when configured)   -> the AD account DMS disabled is deleted (never files or profiles);
- *  - DMS-aligned account no person matches       -> orphan: reported, optionally disabled after a grace period.
+ *  - DMS-aligned account no person matches       -> orphan: reported, optionally disabled after a grace period;
+ *  - role rules (App\Services\Identity\Roles)    -> enabled accounts are moved to the OU and put into the DMS groups the rules
+ *    give (RolePlacement), with their own safety limit.
  *
  * Accounts disabled by someone else are never enabled. Matching is by objectGUID once linked (directory_ad_accounts), else by the
  * mapped sAMAccountName. Safety: nothing runs on a failed or stale OpenLDAP sync, and a run that would disable more than the
@@ -52,6 +55,7 @@ class AdAccountLifecycleService
         private readonly LdapSyncService $sync,
         private readonly ProtectionCommandService $protection,
         private readonly AuditLogger $audit,
+        private readonly RolePlacement $placement,
     ) {
     }
 
@@ -99,13 +103,40 @@ class AdAccountLifecycleService
                 throw new LifecycleStopped('The quarantine OU must be inside the managed OU ('.$managed.'), so DMS sign-in still finds and refuses those accounts.');
             }
 
+            $groupsOu = trim((string) $context->config('groups_ou')) ?: 'OU=DMS Groups,'.$managed;
+            if (! AdAccount::within($groupsOu, $managed) || strcasecmp($groupsOu, $managed) === 0) {
+                throw new LifecycleStopped('The OU for DMS groups must be inside the managed OU ('.$managed.').');
+            }
+
             $this->directory->open($context);
             try {
                 $accounts = $this->directory->accounts($managed, $marker);
                 $plan = $this->plan($ldap, $samba, $accounts, $s, $report);
                 $this->brake($plan, $accounts, $s, $force, $report);
+                $skip = [];
+                foreach ($plan as $p) {
+                    $skip[strtolower($p['account']->guid)] = true;
+                }
+                // Role placement must never hold back disabling leavers: a failure while planning it stops only the placement.
+                $placement = null;
+                if ($report['aborted'] === null) {
+                    try {
+                        $placement = $this->placement->plan($samba, $this->directory, $accounts, $managed, $groupsOu, $quarantine, $skip, $report);
+                        $this->placementBrake($placement, $accounts, $s, $force, $report);
+                    } catch (Throwable $e) {
+                        $placement = null;
+                        $report['placement_aborted'] = 'Role rules could not be checked: '.$this->connectors->scrub($samba, $e->getMessage());
+                    }
+                }
                 if (! $dryRun && $report['aborted'] === null) {
                     $this->apply($plan, $samba, $marker, $quarantine, $s, $report, $actor);
+                    if ($placement !== null && $report['placement_aborted'] === null) {
+                        $line = function (string $kind, string $sam, ?string $detail, ?string $error) use (&$report): void {
+                            $this->count($report, $kind, $sam, $detail, $error);
+                        };
+                        $this->placement->apply($placement, $samba, $this->directory, $managed, $report, $line,
+                            fn (string $message) => $this->connectors->scrub($samba, $message), $actor);
+                    }
                 }
             } finally {
                 $this->directory->close();
@@ -288,6 +319,33 @@ class AdAccountLifecycleService
     }
 
     /**
+     * Role placement has its own limit with the same numbers: a rule change that would move or regroup many people at once (and
+     * so change which Group Policy applies to them) stops, while disabling leavers still goes ahead.
+     *
+     * @param  array{ops:list<array<string,mixed>>,groups:array<string,mixed>,rules:int}  $placement
+     * @param  list<AdAccount>  $accounts
+     * @param  array<string,mixed>  $s
+     * @param  array<string,mixed>  $report
+     */
+    private function placementBrake(array $placement, array $accounts, array $s, bool $force, array &$report): void
+    {
+        $report['role_rules'] = $placement['rules'];
+        $changes = count(array_filter($placement['ops'], fn ($op) => $op['op'] !== 'group_create'));
+        $enabled = count(array_filter($accounts, fn (AdAccount $a) => ! $a->disabled()));
+        $limit = max((int) $s['max_changes_per_run'], (int) ceil($enabled * (int) $s['max_percent_per_run'] / 100));
+        foreach ($placement['ops'] as $op) {
+            $this->count($report, $op['op'], $op['sam'], match ($op['op']) {
+                'place' => $op['path'] ?? '/',
+                'group_add', 'group_remove' => $op['group'],
+                default => null,
+            });
+        }
+        if (! $force && $changes > $limit) {
+            $report['placement_aborted'] = 'The role rules would move or change the groups of '.$changes.' accounts at once (the limit is '.$limit.'). No account was moved or regrouped. Check the rules with a preview; if it is expected, run again with "force".';
+        }
+    }
+
+    /**
      * @param  list<array<string,mixed>>  $plan
      * @param  array<string,mixed>  $s
      * @param  array<string,mixed>  $report
@@ -402,8 +460,9 @@ class AdAccountLifecycleService
     {
         return [
             'dry_run' => $dryRun, 'mode' => $mode, 'started_at' => now()->toIso8601String(), 'finished_at' => null, 'aborted' => null, 'limit' => null,
-            'accounts' => ['total' => 0, 'in_line' => 0, 'orphans' => 0, 'no_ad_account' => 0, 'unmappable' => 0],
-            'planned' => [], 'done' => ['disabled' => 0, 'enabled' => 0, 'deleted' => 0, 'failed' => 0, 'logoffs' => 0],
+            'accounts' => ['total' => 0, 'in_line' => 0, 'orphans' => 0, 'no_ad_account' => 0, 'unmappable' => 0, 'placed_elsewhere' => 0],
+            'planned' => [], 'done' => ['disabled' => 0, 'enabled' => 0, 'deleted' => 0, 'failed' => 0, 'logoffs' => 0, 'placed' => 0, 'group_added' => 0, 'group_removed' => 0, 'groups_created' => 0],
+            'placement_aborted' => null, 'role_rules' => 0,
             'changes' => [], 'changes_truncated' => false,
         ];
     }

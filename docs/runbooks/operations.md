@@ -254,6 +254,9 @@ Off by default. Even when enabled it only runs rules from a server-signed `auton
 ### Incident: "changes are unavailable" on Group Policy pages
 - Read the banner: missing Administrator login (run Set up again), host key not trusted or changed (read it again and compare with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the host before trusting), or samba-tool missing.
 - A host key that changed without a server rebuild is a security incident: do not trust it until explained.
+- "Changes are locked": the install does not store the Administrator password (unlock per session). Type it in the banner; it lasts `DMS_GPO_UNLOCK_MINUTES` (15) in your session only. "The domain controller refused that password": wrong password, or the account is locked out in AD. Failed unlocks are audited as `gpo.unlock.failed`; several in a row from one person deserve a look.
+- Imaging fails to rejoin a PC to the domain with "locked": the install does not store the Administrator password; the rejoin runs without a person, so it needs the stored password.
+- To stop storing the Administrator password on an existing install: Domain connection, Administrator password, type FORGET. To store it again, run Set up with Group Policy ticked and "Do not store the password" not ticked.
 
 ### Incident: create or settings save fails with "access denied"
 - The stored login is not the built-in Administrator (RID 500). Samba 4.19 writes GPO files only for that account. Run Set up again with it.
@@ -337,6 +340,15 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - An account in the list with an error such as "Insufficient access rights": the lifecycle account (or the sign-in account) lacks write access to `userAccountControl` or the marker attribute in the managed OU. Run Group Policy, Domain connection, Set up automatically again.
 - The person is shown as disabled in DMS and in AD but still has a session: sign-outs need agent 1.9.0+ and a DMS sign-in in the last 12 hours. Use Log off users on the device. An offline PC accepts cached credentials until it reaches a domain controller.
 - An account disabled by someone in AD is never enabled by DMS ("Left alone"); enable it in AD yourself if that was a mistake.
+- A person locked in OpenLDAP (ppolicy administrator lock) or whose account expired is disabled like a leaver; the person page shows why under "From the directory". A temporary lockout after wrong passwords does not disable anyone.
+
+## Windows sign-in: role rules (wrong OU, wrong group, GPO per role)
+- Someone gets the wrong user settings: Windows sign-in, Role rules, Test a person, and compare with Group Policy (which GPO is linked to that OU or filtered by that group). Remember a new account is moved to its role OU at the next lifecycle run, not at the first sign-in.
+- "Role rules were not applied in this run" on Account lifecycle: a rule change would move or regroup more accounts than the safety limit. Check the preview; if it is expected, run past the safety limit (DISABLE). Disabling leavers was not held back.
+- "Left alone, someone moved it to another OU": the account sits in an OU no rule targets and DMS did not put it there. Move it back to the managed OU (or a rule OU) by hand if DMS should place it.
+- A failed "Add to group" or "Create group" with "Insufficient access rights": the lifecycle account has no rights on OU=DMS Groups yet. Run Group Policy, Domain connection, Set up automatically again with Account lifecycle account ticked.
+- A rule "Waiting for approval" or "Needs approval": it gives administrator rights; a second person with `identity.roles.approve` (not its author, last editor or requester) must approve it. After any change of its conditions, OU or groups it needs a new approval and DMS removes the memberships it gave until then; this is intended.
+- To take rights away at once: delete or turn off the rule, then Preview now and Run now on Account lifecycle. DMS removes only the memberships it added; remove members someone added by hand in AD yourself.
 
 ## Windows sign-in: DMS unreachable, offline grace, cached logons
 - Windows sign-in, Settings, **If the service is unreachable**: `Deny` (default) shows "The DMS sign-in service is unavailable" on the tile; `Offline grace` lets only people DMS verified on that PC within N hours (1 to 720, default 24) sign in; `Native` is legacy and insecure and needs a confirmation tick. Press **Configure** on the PCs afterwards. A PC with an older logon service or agent receives `deny` for `Offline grace`.
@@ -360,6 +372,13 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - Single-administrator installs: set `DMS_POLICY_PRIVILEGED_REQUIRE_SECOND_PERSON=false` (the approval is still recorded). The sweep `php artisan dms:policies:expire-privileged` (hourly) expires unused approvals and audits it.
 - Upgrade note: privileged versions that were already assigned or sent keep working (grandfathered approval, no expiry) until they are edited.
 - A rule that runs a command is stopped after its `timeout_seconds` (default 600 on the agent); the process tree is killed and the run fails with exit code 124.
+
+## Command jobs (run_command): held, approve, refuse
+- Every `run_command` job is created as "awaiting_approval" and no device receives it until a second person with `policies.privileged_execute` approves it on the job page (or `POST /api/v1/admin/jobs/{id}/decide`). This includes jobs a remediation rollback, autonomous response or a re-run creates; open the job and press Ask for approval with a reason.
+- "A second person must decide": the creator and the person who asked cannot approve. On a single-administrator install set `DMS_POLICY_PRIVILEGED_REQUIRE_SECOND_PERSON=false` (the decision is still recorded).
+- An approved job that was never delivered: check the job's status is queued; if its payload was changed after approval, check-in refuses it on purpose. Create the job again.
+- Requests nobody decides expire after `DMS_JOB_APPROVAL_TTL_HOURS` (24) together with the job; housekeeping reports `approval_expired`.
+- Upgrade note: `run_command` jobs still queued at the upgrade are marked as held by a migration; ask for approval on each (or let them expire) and create them again if needed.
 
 ## Turkish translation: English text on a Turkish page
 - Find what is missing: `DMS_I18N_REPORT=missing.json php artisan test --filter=TurkishCoverageTest` (lists each phrase and the pages it appears on).

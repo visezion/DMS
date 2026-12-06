@@ -126,6 +126,6 @@ class ProtectionRbacTest extends TestCase
         $this->assertSame(0, DmsJob::query()->count());
 
         // Other job types are unaffected.
-        $this->postJson('/api/v1/admin/jobs', ['job_type' => 'run_command', 'payload' => ['script' => 'echo hi'], 'target_type' => 'device', 'target_id' => $device->id], $headers)->assertStatus(201);
+        $this->postJson('/api/v1/admin/jobs', ['job_type' => 'reconcile_software_inventory', 'payload' => ['full' => true], 'target_type' => 'device', 'target_id' => $device->id], $headers)->assertStatus(201);
     }
 }

@@ -65,6 +65,7 @@ final class SambaAdConnector implements Connector
                     'ssh_password' => $s('SSH password (instead of a key)', 22, ['x-secret' => true]),
                     'sync_bind_dn' => $s('Account lifecycle account (optional)', 26, ['x-placeholder' => 'CN=dms-sync,OU=DMS Service Accounts,DC=example,DC=org', 'x-help' => 'Used to disable, enable and move people\'s accounts in the managed OU when they change in OpenLDAP. Leave empty and let the automatic setup create it; until then the reset account is used.']),
                     'sync_bind_password' => $s('Account lifecycle account password', 27, ['x-secret' => true]),
+                    'groups_ou' => $s('OU for DMS security groups (optional)', 28, ['x-placeholder' => 'OU=DMS Groups,OU=DMS Users,DC=example,DC=org', 'x-help' => 'Role rules create their groups here, and DMS changes the membership of groups in this OU only. Must be inside the managed OU. Empty: OU=DMS Groups inside the managed OU (the automatic setup creates it).']),
                     'password_policy_group_dn' => $s('Password policy group (optional)', 25, ['x-placeholder' => 'CN=DMS OpenLDAP Password Policy,OU=DMS Service Accounts,DC=example,DC=org', 'x-help' => 'New accounts join this group before their first password is set, so the DMS fine-grained password policy applies to them and not the domain rules. The automatic setup creates it.']),
                 ],
             ],

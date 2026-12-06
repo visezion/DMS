@@ -11,11 +11,24 @@ final class FakeGpoLdapWriter implements GpoLdapWriter
     /** @var list<array{dn:string,attribute:string,old:?string,new:?string}> */
     public static array $writes = [];
     public static ?string $fail = null;
+    /** The password verifyLogin() accepts. */
+    public static string $adminPassword = 'Administrator-Pass-1';
+    public static int $verifications = 0;
 
     public static function reset(): void
     {
         self::$writes = [];
         self::$fail = null;
+        self::$adminPassword = 'Administrator-Pass-1';
+        self::$verifications = 0;
+    }
+
+    public function verifyLogin(#[\SensitiveParameter] string $password): void
+    {
+        self::$verifications++;
+        if (! hash_equals(self::$adminPassword, $password)) {
+            throw new RuntimeException('The domain controller refused the Group Policy admin account: Invalid credentials');
+        }
     }
 
     public function deleteIncompleteGpo(string $dn): void

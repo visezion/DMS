@@ -95,11 +95,14 @@ class JobHousekeeping
         }
     }
 
-    /** @return array{device_gone:int,job_closed:int,expired_undelivered:int,stale_running:int,orphan_jobs:int} */
+    /** @return array{device_gone:int,job_closed:int,expired_undelivered:int,stale_running:int,orphan_jobs:int,approval_expired:int} */
     public function sweep(): array
     {
         $touched = [];
         $counts = [];
+
+        // Command jobs nobody approved in time expire with their runs.
+        $counts['approval_expired'] = app(PrivilegedJobApproval::class)->expireStale();
 
         // Runs for devices that no longer exist.
         $counts['device_gone'] = $this->closeRuns(

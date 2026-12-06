@@ -126,7 +126,7 @@ class WorkflowTest extends TestCase
         $job = $this
             ->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/v1/admin/jobs', [
-                'job_type' => 'run_command',
+                'job_type' => 'reconcile_software_inventory',
                 'payload' => ['command' => 'whoami'],
                 'target_type' => 'device',
                 'target_id' => $deviceId,

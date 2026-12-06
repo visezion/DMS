@@ -11,6 +11,9 @@ return [
     // Seconds one samba-tool call may take before it is stopped.
     'samba_tool_timeout' => (int) env('DMS_GPO_SAMBA_TOOL_TIMEOUT', 60),
 
+    /* Unlock per session (no stored Administrator password): how long an unlock lasts in one person's session, in minutes. */
+    'unlock_minutes' => (int) env('DMS_GPO_UNLOCK_MINUTES', 15),
+
     // Most registry settings one GPO may hold through DMS.
     'max_entries' => 500,
 
