@@ -92,6 +92,8 @@ Source: `backend/routes/web.php`
 - `POST /admin/devices/{deviceId}/reenroll` -> regenerate enrollment identity/token
 - `POST /admin/devices/enrollment-token` -> create enrollment token
 
+- Load tests: `php artisan dms:loadtest:devices seed --count=N --out=devices.json` creates N devices named `LOADTEST-00001...` with Ed25519 request-signing keys (private keys only in the file; refused when APP_ENV=production unless `--allow-production`); `... purge` removes them and their rows. The driver `tools/loadtest/dms-loadtest.php` signs check-in, heartbeat, signed-in-users and policy-list requests like the agent and reports latency percentiles per endpoint.
+
 ### 1.5 Groups
 - `GET /admin/groups` -> list groups
 - `GET /admin/groups/{groupId}` -> group detail

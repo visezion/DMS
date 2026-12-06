@@ -399,6 +399,9 @@ The policy page warns when another DMS policy sets the same registry value diffe
 - A PC does not join its OU group: check that the directory sync links its computer account to the device (Directory, Computers: the device column) and that the OU path matches the rule (`within /Campus/Lab 1` also covers sub-OUs). Press Update members now on the group page.
 - "The rule would take N of M devices out of the group at once": usually a failed or partial directory sync. Fix the sync first; if the change is real, update past the safety limit (type SYNC). Leaving queues the removal profiles of the group policies.
 
+## Load test before a large roll-out
+Use `tools/loadtest` (see its README) against a staging copy, never production: `php artisan dms:loadtest:devices seed --count=500 --out=devices.json` on staging (refused when APP_ENV=production), then `php tools/loadtest/dms-loadtest.php --base=https://staging/api/v1 --devices=devices.json --concurrency=50 --duration=300`, then `php artisan dms:loadtest:devices purge` and delete devices.json (it holds private keys). Requests are signed like real agents. SQLite and `php artisan serve` cannot carry concurrent load; use the production stack (PostgreSQL, php-fpm).
+
 ## Monitoring with Prometheus
 - Set `DMS_METRICS_TOKEN` to a long random value and scrape `https://<dms>/metrics` with `authorization: { type: Bearer, credentials: <token> }`. Without the token the endpoint answers 404.
 - Suggested alerts: `dms_up == 0` or the scrape failing; `time() - dms_backup_last_success_timestamp_seconds > 2*86400` (no backup in two days); `dms_directory_sync_aborted == 1` or `time() - dms_directory_sync_last_finished_timestamp_seconds > 6*3600` (people who leave keep access); `dms_identity_lifecycle_aborted == 1`; `dms_queue_failed_jobs > 0` for 30 minutes; `dms_approval_requests_pending > 0` for a working day; `dms_metrics_errors > 0`.
