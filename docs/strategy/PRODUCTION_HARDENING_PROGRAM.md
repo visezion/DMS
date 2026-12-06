@@ -47,7 +47,7 @@ Status words:
 ## Open follow-ups
 
 - Decided 2026-12-06: installs that saved sign-in mode `native` keep it. Choosing it needs a ticked confirmation, so it is an explicit administrator decision; switching it silently to `deny` could lock out a whole site during an outage. The dashboard keeps warning about it.
-- Agent 1.9.0 (this branch) runs on the lab PCs WIN11-LAB01 and DESKTOP-86188PH, both updated through DMS. CIU (agent 1.7.7) cannot reach the lab with its current enrollment: its agent signs with a key that does not match the one the lab registered on 2026-12-03, so it needs a re-enrollment from an administrator prompt on CIU before it can be updated.
+- Agent 1.9.0 (this branch) runs on WIN11-LAB01 (VM) and DESKTOP-86188PH (physical PC), both updated through DMS. CIU (agent 1.7.7) cannot reach the lab with its current enrollment: its agent signs with a key that does not match the one the lab registered on 2026-12-03, so it needs a re-enrollment from an administrator prompt on CIU before it can be updated.
 - The automatic Samba setup was run again on the lab domain on 2026-12-06 (sign-in, lifecycle, password policy). Every other domain needs the same run.
 - Load test: PostgreSQL figures from the dev PC are below; the Linux stack (nginx, php-fpm, Redis) still has to be measured on staging.
 - Command jobs on a real PC need a real second person (see F20).
@@ -81,4 +81,6 @@ Status words:
 - Command-job approval on a real PC with two real people.
 - Prometheus scrape with a token through the production reverse proxy.
 - Load test on a staging copy of the Linux stack (nginx, php-fpm, PostgreSQL, Redis).
-- Physical PC: CIU needs a re-enrollment first (see Open follow-ups).
+- On physical hardware: offline grace, imaging, Native Protection, and a first sign-in at the tile that creates the account.
+  DESKTOP-86188PH is a physical PC: it took the agent 1.9.0 update through DMS on 2026-12-06, and testuser3 signed in there with
+  the DMS tile on 2026-12-04 (`aligned`, 115 ms). CIU (also physical) needs a re-enrollment first (see Open follow-ups).
