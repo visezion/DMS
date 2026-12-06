@@ -1,3 +1,9 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-policy-drift">
+            <p class="font-medium text-slate-900">Policies stay applied: drift checks, per-user settings, real conflicts.</p>
+            <p>- Agent 1.9.0 checks the DMS policies it applied every 30 minutes. A setting someone changed back (registry, Windows Update, firewall, DNS, time, device control) is set again and reported; commands, scheduled tasks, UWF and other risky rules are never re-run. The device page shows what was set back, what is still different and what is in conflict.</p>
+            <p>- Per-user registry settings (HKCU) now reach every signed-in person instead of the SYSTEM account; people who sign in later get them at the next check.</p>
+            <p>- Conflict warnings say whether a GPO and a DMS policy really reach the same PCs, and the policy page warns when two DMS policies set the same value differently. Such values are reported, never flipped back and forth.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-gpo-unlock">
             <p class="font-medium text-slate-900">Group Policy without a stored Administrator password.</p>
             <p>- New choice in the Samba AD setup: do not store the Administrator password, unlock per session. DMS keeps only the user name; whoever changes Group Policy types the password on the Group Policy pages, DMS checks it with the domain controller and keeps it encrypted in that person's session for 15 minutes. Lock now forgets it at once; scheduled tasks never use it, so re-imaging PCs (domain rejoin) needs the stored password.</p>

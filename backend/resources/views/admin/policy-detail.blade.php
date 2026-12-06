@@ -9,6 +9,7 @@
     </x-ui.page-header>
 
     @include('admin.group-policy.partials.policy-conflicts', ['policy' => $policy])
+    @include('admin.policies.partials.dms-conflicts', ['policy' => $policy])
 
     <section class="ds-stats" aria-label="Policy summary">
         <x-ui.stat label="Category" :value="$policy->category" icon="layers" />

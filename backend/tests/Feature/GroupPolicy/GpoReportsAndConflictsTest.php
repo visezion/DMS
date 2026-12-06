@@ -146,12 +146,12 @@ class GpoReportsAndConflictsTest extends TestCase
         $this->assertSame(1, GpoDeviceReport::query()->count());
     }
 
-    private function dmsPolicy(string $path, string $name, mixed $value, string $status = 'active'): Policy
+    private function dmsPolicy(string $path, string $name, mixed $value, string $status = 'active', ?string $deviceId = null): Policy
     {
         $policy = Policy::query()->create(['id' => (string) Str::uuid(), 'name' => 'Lab hardening', 'slug' => 'lab-hardening-'.Str::random(4), 'category' => 'security', 'status' => 'active']);
         $version = PolicyVersion::query()->create(['id' => (string) Str::uuid(), 'policy_id' => $policy->id, 'version_number' => 1, 'status' => $status]);
         PolicyRule::query()->create(['id' => (string) Str::uuid(), 'policy_version_id' => $version->id, 'order_index' => 0, 'rule_type' => 'registry', 'rule_config' => ['path' => $path, 'name' => $name, 'type' => 'DWORD', 'value' => $value], 'enforce' => true]);
-        DB::table('policy_assignments')->insert(['id' => (string) Str::uuid(), 'policy_version_id' => $version->id, 'target_type' => 'device', 'target_id' => (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('policy_assignments')->insert(['id' => (string) Str::uuid(), 'policy_version_id' => $version->id, 'target_type' => 'device', 'target_id' => $deviceId ?? (string) Str::uuid(), 'created_at' => now(), 'updated_at' => now()]);
 
         return $policy;
     }
@@ -167,15 +167,44 @@ class GpoReportsAndConflictsTest extends TestCase
             ['keyname' => 'Software\\Policies\\Microsoft\\Windows\\OneDrive', 'valuename' => 'DisableFileSyncNGSC', 'class' => 'MACHINE', 'type' => 'REG_DWORD', 'data' => 1],
             ['keyname' => 'Software\\Policies\\Microsoft\\Windows\\System', 'valuename' => 'DisableCMD', 'class' => 'USER', 'type' => 'REG_DWORD', 'data' => 1],
         ]);
-        $policy = $this->dmsPolicy('HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\OneDrive', 'DisableFileSyncNGSC', 0);
+        $pc = $this->domainPc();
+        $policy = $this->dmsPolicy('HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Microsoft\\Windows\\OneDrive', 'DisableFileSyncNGSC', 0, 'active', $pc->id);
         $this->dmsPolicy('HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\System', 'DisableCMD', 1);
         $this->dmsPolicy('HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\OneDrive', 'DisableFileSyncNGSC', 1, 'draft');
 
         $this->actingAs($this->makeSuperAdmin());
         $this->get(route('admin.gpo.show', trim(self::LAB_GPO, '{}')))->assertOk()
             ->assertSee('data-gpo-conflict="different_value"', false)
-            ->assertSee('data-gpo-conflict="hive_mismatch"', false);
+            ->assertSee('data-gpo-conflict="hive_mismatch"', false)
+            ->assertSee('data-conflict-scope="overlap"', false)
+            ->assertSee('data-conflict-scope="user"', false);
         $this->get(route('admin.policies.show', $policy->id))->assertOk()->assertSee('data-policy-gpo-conflicts', false);
         $this->get(route('admin.gpo.index'))->assertOk()->assertSee('2 conflict(s)');
+    }
+
+    public function test_a_conflict_on_pcs_the_gpo_does_not_reach_is_not_counted(): void
+    {
+        $this->cacheGpo([['keyname' => 'Software\\Policies\\Microsoft\\Windows\\OneDrive', 'valuename' => 'DisableFileSyncNGSC', 'class' => 'MACHINE', 'type' => 'REG_DWORD', 'data' => 1]]);
+        $elsewhere = $this->makeDevice(['hostname' => 'OFFICE-PC9']);
+        $policy = $this->dmsPolicy('HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\OneDrive', 'DisableFileSyncNGSC', 0, 'active', $elsewhere->id);
+        $conflicts = app(\App\Services\GroupPolicy\GpoConflictDetector::class)->forPolicy($policy->id);
+        $this->assertSame('no_overlap', $conflicts[0]['scope']);
+        $this->assertSame([], app(\App\Services\GroupPolicy\GpoConflictDetector::class)->countsByGpo());
+        $this->actingAs($this->makeSuperAdmin());
+        $this->get(route('admin.policies.show', $policy->id))->assertOk()->assertSee('data-conflict-scope="no_overlap"', false);
+    }
+
+    public function test_two_dms_policies_that_set_a_value_differently_on_the_same_pcs_are_shown(): void
+    {
+        $pc = $this->domainPc();
+        $a = $this->dmsPolicy('HKLM\\SOFTWARE\\Policies\\Lab', 'Wallpaper', 1, 'active', $pc->id);
+        $b = $this->dmsPolicy('HKEY_LOCAL_MACHINE\\SOFTWARE\\Policies\\Lab', 'Wallpaper', 2, 'active', $pc->id);
+        $this->dmsPolicy('HKLM\\SOFTWARE\\Policies\\Lab', 'Wallpaper', 1, 'active', $pc->id); // agrees with $a
+        $c = app(\App\Services\Policies\PolicyConflictDetector::class)->forPolicy($a->id);
+        $this->assertCount(1, $c);
+        $this->assertSame($b->id, $c[0]['other_policy_id']);
+        $this->assertSame(1, $c[0]['overlap']);
+        $this->actingAs($this->makeSuperAdmin());
+        $this->get(route('admin.policies.show', $a->id))->assertOk()->assertSee('data-dms-conflict="overlap"', false);
     }
 }

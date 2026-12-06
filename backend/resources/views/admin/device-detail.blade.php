@@ -507,6 +507,16 @@
                     <div class="device-detail-list-card rounded-xl border border-slate-200 p-3 text-xs bg-slate-50/60">
                         <p>Status: <span class="font-medium">{{ $row->status }}</span> | Checked: {{ $row->checked_at }}</p>
                         <p class="font-mono break-all">Check: {{ $row->compliance_check_id }}</p>
+                        @if (($row->details['source'] ?? null) === 'drift_monitor')
+                            <p class="mt-1" data-drift-report>Drift check on the PC:
+                                {{ count($row->details['repaired'] ?? []) }} setting(s) set back,
+                                {{ count($row->details['still_drifted'] ?? []) }} still different,
+                                {{ count($row->details['conflicts'] ?? []) }} in conflict with another policy.
+                                @if (! empty($row->details['error']))<span class="text-rose-700">The stored policy was refused: <code>{{ $row->details['error_code'] ?? '' }}</code></span>@endif</p>
+                            @foreach (array_merge($row->details['still_drifted'] ?? [], $row->details['conflicts'] ?? []) as $d)
+                                <p class="text-slate-600"><code>{{ $d['type'] ?? '' }}</code> <span translate="no">{{ $d['message'] ?? '' }}</span></p>
+                            @endforeach
+                        @endif
                     </div>
                 @empty
                     <p class="device-detail-empty text-sm text-slate-500">No compliance records.</p>

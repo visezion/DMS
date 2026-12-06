@@ -39,6 +39,7 @@
                                 @else DMS policy sets the same value under {{ \Illuminate\Support\Str::before($c['dms_path'], '\\') }} ({{ $c['dms_value'] }}), the GPO under {{ \Illuminate\Support\Str::before($c['gpo_path'], '\\') }} ({{ $c['gpo_value'] }})
                                 @endif
                                 <a class="underline" href="{{ route('admin.policies.show', $c['policy_id']) }}">{{ $c['policy_name'] }}</a> ({{ $c['assignments'] }} assignment(s))
+                                @if ($c['kind'] !== 'same_value') @include('admin.group-policy.partials.conflict-scope', ['c' => $c]) @endif
                             </li>
                         @endforeach
                     </ul>

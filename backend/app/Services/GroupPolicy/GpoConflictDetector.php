@@ -11,12 +11,24 @@ use Illuminate\Support\Facades\DB;
  * Finds registry values that both a DMS policy and a GPO set. Windows reapplies Group Policy about every 90 minutes and at
  * every start, so two different values keep overwriting each other. Uses the GPO settings DMS last read (gpo_settings) and
  * the rules of ACTIVE DMS policy versions (registry rules, baseline registry values and baseline remediation rules).
+ *
+ * Each conflict says whether it is real now (scope): overlap = the GPO reaches computers the DMS policy is assigned to (how many);
+ * no_overlap = they set the same value but on different PCs today; user = a user-side (HKCU) setting, which follows the OU of the
+ * person, so the PCs cannot tell; unknown = the domain could not be read.
  */
 class GpoConflictDetector
 {
     public const SAME_VALUE = 'same_value';
     public const DIFFERENT_VALUE = 'different_value';
     public const HIVE_MISMATCH = 'hive_mismatch';
+    public const SCOPE_OVERLAP = 'overlap';
+    public const SCOPE_NONE = 'no_overlap';
+    public const SCOPE_USER = 'user';
+    public const SCOPE_UNKNOWN = 'unknown';
+
+    public function __construct(private readonly ?GpoScope $gpoScope = null, private readonly ?\App\Services\Policies\PolicyScope $policyScope = null)
+    {
+    }
 
     /** @return list<array<string,mixed>> */
     public function forGpo(string $guid): array
@@ -51,7 +63,7 @@ class GpoConflictDetector
         }
         $out = [];
         foreach (GpoSettingsCache::query()->get(['gpo_guid', 'entries']) as $cache) {
-            $n = count(array_filter($this->compare([$cache->gpo_guid => $cache->entries], $dms), fn ($c) => $c['kind'] !== self::SAME_VALUE));
+            $n = count(array_filter($this->compare([$cache->gpo_guid => $cache->entries], $dms), fn ($c) => $c['kind'] !== self::SAME_VALUE && $c['scope'] !== self::SCOPE_NONE));
             if ($n > 0) {
                 $out[$cache->gpo_guid] = $n;
             }
@@ -94,12 +106,31 @@ class GpoConflictDetector
                         'name' => $entry->valuename,
                         'gpo_value' => is_array($entry->data) ? json_encode($entry->data) : (string) $entry->data,
                         'dms_value' => $value['ensure'] === 'absent' ? '(deleted by DMS)' : (string) $value['value'],
-                    ];
+                    ] + $this->scopeOf($guid, $value['policy_id'], $entry->hive());
                 }
             }
         }
 
         return $out;
+    }
+
+    /**
+     * Whether the GPO and the DMS policy reach the same computers now.
+     *
+     * @return array{scope:string,overlap:int}
+     */
+    private function scopeOf(string $guid, string $policyId, string $hive): array
+    {
+        if (strtoupper($hive) === 'HKCU' || strtoupper($hive) === 'HKEY_CURRENT_USER') {
+            return ['scope' => self::SCOPE_USER, 'overlap' => 0];
+        }
+        $gpoComputers = ($this->gpoScope ?? app(GpoScope::class))->computers($guid);
+        if ($gpoComputers === null) {
+            return ['scope' => self::SCOPE_UNKNOWN, 'overlap' => 0];
+        }
+        $overlap = count(array_intersect_key($gpoComputers, ($this->policyScope ?? app(\App\Services\Policies\PolicyScope::class))->hostnames($policyId)));
+
+        return ['scope' => $overlap > 0 ? self::SCOPE_OVERLAP : self::SCOPE_NONE, 'overlap' => $overlap];
     }
 
     /**

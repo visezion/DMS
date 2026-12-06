@@ -7,7 +7,7 @@
             <ul class="mt-2 list-disc pl-5 text-sm">
                 @foreach ($gpoConflicts as $c)
                     <li><code>{{ $c['dms_path'] }}\{{ $c['name'] }}</code>: DMS {{ $c['dms_value'] }}, GPO {{ $c['gpo_value'] }}@if ($c['kind'] === 'hive_mismatch') (the GPO sets it under {{ \Illuminate\Support\Str::before($c['gpo_path'], '\\') }})@endif,
-                        <a class="underline" href="{{ route('admin.gpo.show', trim($c['gpo_guid'], '{}')) }}">open the GPO</a></li>
+                        <a class="underline" href="{{ route('admin.gpo.show', trim($c['gpo_guid'], '{}')) }}">open the GPO</a> @include('admin.group-policy.partials.conflict-scope', ['c' => $c])</li>
                 @endforeach
             </ul>
         </x-ui.alert>
