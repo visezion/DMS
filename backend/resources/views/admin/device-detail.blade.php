@@ -512,6 +512,7 @@
                                 {{ count($row->details['repaired'] ?? []) }} setting(s) set back,
                                 {{ count($row->details['still_drifted'] ?? []) }} still different,
                                 {{ count($row->details['conflicts'] ?? []) }} in conflict with another policy.
+                                @if (! empty($row->details['overridden'])){{ count($row->details['overridden']) }} left to a policy with a higher priority.@endif
                                 @if (! empty($row->details['error']))<span class="text-rose-700">The stored policy was refused: <code>{{ $row->details['error_code'] ?? '' }}</code></span>@endif</p>
                             @foreach (array_merge($row->details['still_drifted'] ?? [], $row->details['conflicts'] ?? []) as $d)
                                 <p class="text-slate-600"><code>{{ $d['type'] ?? '' }}</code> <span translate="no">{{ $d['message'] ?? '' }}</span></p>

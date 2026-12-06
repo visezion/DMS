@@ -54,6 +54,34 @@ public sealed class PolicyEnforcementStore(string directory)
 
     public string PathFor(string policyVersionId) => Path.Combine(Directory, policyVersionId + ".json");
 
+    /// <summary>
+    /// The stored policies whose signed copy still verifies (signature, payload hash, device, age), with their priority and rules, for
+    /// <see cref="PolicyPrecedence"/>. Copies that do not verify are left out.
+    /// </summary>
+    public IReadOnlyList<PolicyPrecedence.Entry> VerifiedEntries(Transport.CommandEnvelopeVerifier verifier, string deviceId, TimeSpan maxAge)
+    {
+        var entries = new List<PolicyPrecedence.Entry>();
+        foreach (string id in List())
+        {
+            SignedStateReadResult read = SignedStateFile.Read(PathFor(id), verifier, deviceId, maxAge);
+            if (read.Ok && read.Command is { } command && string.Equals(command.Envelope.Type, "apply_policy", StringComparison.Ordinal)
+                && PolicyPrecedence.TryRules(command.Envelope.Payload, out JsonElement rules))
+            {
+                entries.Add(new PolicyPrecedence.Entry(id, PolicyPrecedence.PriorityOf(command.Envelope.Payload), rules));
+            }
+        }
+
+        return entries;
+    }
+
+    /// <summary><see cref="VerifiedEntries(Transport.CommandEnvelopeVerifier, string, TimeSpan)"/> with the agent's current trusted keys and device id.</summary>
+    public IReadOnlyList<PolicyPrecedence.Entry> VerifiedEntries()
+    {
+        var verifier = new Transport.CommandEnvelopeVerifier(new Security.ReplayProtector());
+        verifier.UpdateKeys(SignedStateFile.TrustedCommandKeys());
+        return VerifiedEntries(verifier, SignedStateFile.ResolveEnrolledDeviceId() ?? string.Empty, PolicyDriftOptions.FromEnvironment().MaxAge);
+    }
+
     /// <summary>The policy version id and whether this is a removal, from an apply_policy payload.</summary>
     public static (string? VersionId, bool Cleanup) Describe(IReadOnlyDictionary<string, object?> payload)
     {

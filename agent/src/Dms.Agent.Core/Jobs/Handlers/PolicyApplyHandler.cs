@@ -64,6 +64,12 @@ public sealed class PolicyApplyHandler : IJobHandler
     /// </summary>
     public Policies.PolicyEnforcementStore? EnforcementStore { get; init; }
 
+    /// <summary>
+    /// The other DMS policies this device keeps (verified signed copies), so a rule another policy with a higher priority wins over is
+    /// left alone (<see cref="Policies.PolicyPrecedence"/>). Null: every rule runs as written.
+    /// </summary>
+    public Func<IReadOnlyList<Policies.PolicyPrecedence.Entry>>? StoredPolicies { get; init; }
+
     /// <summary>The outcome of running the rules of one policy.</summary>
     public sealed record PolicyRunOutcome(List<Dictionary<string, object?>> Results, bool HasNonCompliant, bool HasRetryableFailure);
 
@@ -80,9 +86,22 @@ public sealed class PolicyApplyHandler : IJobHandler
             return ("failed", 1, new { error = "rules must be an array" });
         }
 
-        PolicyRunOutcome outcome = await RunRulesAsync(rulesElement, null, cancellationToken);
+        Dictionary<int, Policies.PolicyPrecedence.Entry> overridden = OverriddenRules(envelope, rulesElement);
+        PolicyRunOutcome outcome = await RunRulesAsync(rulesElement, overridden.Count == 0 ? null : (index, _, ruleEnforce) => overridden.ContainsKey(index) ? null : ruleEnforce, cancellationToken);
         KeepForDriftChecks(envelope);
         var results = outcome.Results;
+        foreach (var (index, winner) in overridden.OrderBy(o => o.Key))
+        {
+            results.Add(new Dictionary<string, object?>
+            {
+                ["index"] = index,
+                ["type"] = "registry",
+                ["enforce"] = false,
+                ["compliant"] = true,
+                ["overridden_by"] = winner.VersionId,
+                ["message"] = $"not applied: policy version {winner.VersionId} has a higher priority ({winner.Priority}) and sets this value differently",
+            });
+        }
 
         if (outcome.HasRetryableFailure)
         {
@@ -100,6 +119,42 @@ public sealed class PolicyApplyHandler : IJobHandler
             compliance_status = outcome.HasNonCompliant ? "non_compliant" : "compliant",
             rules = results,
         });
+    }
+
+    /// <summary>The registry rules of this policy that a stored policy with a higher priority wins over (none for a cleanup).</summary>
+    private Dictionary<int, Policies.PolicyPrecedence.Entry> OverriddenRules(CommandEnvelopeDto envelope, JsonElement rules)
+    {
+        var overridden = new Dictionary<int, Policies.PolicyPrecedence.Entry>();
+        var (versionId, cleanup) = Policies.PolicyEnforcementStore.Describe(envelope.Payload);
+        if (StoredPolicies is null || versionId is null || cleanup)
+        {
+            return overridden;
+        }
+
+        IReadOnlyList<Policies.PolicyPrecedence.Entry> others;
+        try
+        {
+            others = StoredPolicies();
+        }
+        catch (Exception)
+        {
+            return overridden; // unknown: run as written, the drift monitor resolves it later
+        }
+
+        var self = new Policies.PolicyPrecedence.Entry(versionId, Policies.PolicyPrecedence.PriorityOf(envelope.Payload), rules);
+        Policies.PolicyPrecedence.Resolution resolution = Policies.PolicyPrecedence.Resolve(
+            others.Where(o => !string.Equals(o.VersionId, versionId, StringComparison.OrdinalIgnoreCase)).Append(self));
+        int index = -1;
+        foreach (JsonElement rule in rules.EnumerateArray())
+        {
+            index++;
+            if (Policies.PolicyPrecedence.RegistryTarget(rule) is { } target && resolution.WinnerOver(versionId, target.Key) is { } winner)
+            {
+                overridden[index] = winner;
+            }
+        }
+
+        return overridden;
     }
 
     /// <summary>

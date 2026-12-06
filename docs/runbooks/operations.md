@@ -386,6 +386,9 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - Text in code blocks, commands, file names and form values stays English on purpose. Error messages shown after an action are in `messages.php`.
 - No restart is needed: the dictionaries are reloaded when a file changes (with OPcache, after its revalidation interval).
 
+## Two DMS policies fight over a value
+The policy page warns when another DMS policy sets the same registry value differently and says which one wins. Give the policy that should win a higher priority (policy page, 0-1000): it is sent to its PCs again and from then on the lower one leaves the value alone, also during drift checks (agent 1.9.0). Equal priorities stay a conflict: the device page shows it under the drift check and the value is not set back.
+
 ## Dynamic device groups (OU targeting)
 - A PC does not join its OU group: check that the directory sync links its computer account to the device (Directory, Computers: the device column) and that the OU path matches the rule (`within /Campus/Lab 1` also covers sub-OUs). Press Update members now on the group page.
 - "The rule would take N of M devices out of the group at once": usually a failed or partial directory sync. Fix the sync first; if the change is real, update past the safety limit (type SYNC). Leaving queues the removal profiles of the group policies.

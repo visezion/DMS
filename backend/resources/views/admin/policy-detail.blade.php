@@ -15,6 +15,7 @@
         <x-ui.stat label="Category" :value="$policy->category" icon="layers" />
         <x-ui.stat label="Status" :value="$policy->status" icon="circle-check" />
         <x-ui.stat label="Versions" :value="$versions->count()" icon="clock" />
+        <x-ui.stat label="Priority" :value="(int) ($policy->priority ?? 50)" icon="sliders-horizontal" />
     </section>
 
     <div class="grid gap-4 lg:grid-cols-5">
@@ -40,6 +41,9 @@
                         <option value="{{ $cat }}" @selected($policy->category === $cat)>{{ $cat }}</option>
                     @endforeach
                 </select>
+                <label class="text-xs text-slate-500" for="policy-priority">Priority (0-1000)</label>
+                <input id="policy-priority" name="priority" type="number" min="0" max="1000" value="{{ (int) ($policy->priority ?? 50) }}" class="rounded border border-slate-300 px-3 py-2" data-policy-priority/>
+                <p class="text-xs text-slate-500">When two DMS policies on the same PC set a registry value differently, the one with the higher priority wins and the other one leaves that value alone. Equal priorities are reported as a conflict. Default 50.</p>
                 <label class="text-xs text-slate-500">Status</label>
                 <select name="status" class="rounded border border-slate-300 px-3 py-2">
                     <option value="draft" @selected($policy->status === 'draft')>draft</option>

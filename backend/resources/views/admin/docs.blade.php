@@ -84,6 +84,7 @@
                 'works' => [
                     'A policy contains one or more typed rules such as registry, firewall, local_group, command, DNS, or network_adapter.',
                     'Admins assign a specific policy version to a device or group so changes are explicit and auditable.',
+                    'Two DMS policies that set the same registry value differently: the one with the higher priority wins on the PC (the other one leaves the value alone, also during drift checks). With equal priorities the value is reported as a conflict and not set back.',
                     'When a policy is removed, the platform can queue cleanup logic so Windows returns to its default or previous state where supported.',
                     'Rules that can run a free-form command as SYSTEM (command rules, scheduled task commands, script steps, removal commands) are privileged. Only people with the policies.privileged_execute permission can write them, and a second person with that permission must approve the exact content before it is sent to any device. Built-in presets with unchanged command text are vetted and need no approval.',
                     'An approval is bound to the exact version content (any edit cancels it), expires if the version is not sent within the configured days (default 7), records a reason, and is refused for the author or last editor. Privileged versions have a device limit unless the wide scope is confirmed, and the same permission can cancel every queued job of a version in an emergency.',

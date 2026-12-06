@@ -113,6 +113,8 @@ class PolicyDispatchService
             'priority' => 100,
             'payload' => [
                 'policy_version_id' => $policyVersion->id,
+                // Which policy wins when two set the same value on a PC (agent PolicyPrecedence; higher wins).
+                'policy_priority' => self::priorityOf($policyVersion),
                 'rules' => $rules,
             ],
             'target_type' => $targetType,
@@ -140,6 +142,14 @@ class PolicyDispatchService
         }
 
         $privileged->recordDispatch($policyVersion, $targetType, $targetId, $createdBy, (string) $job->id);
+    }
+
+    /** The priority of the version's policy (0-1000, default 50). */
+    public static function priorityOf(PolicyVersion $version): int
+    {
+        $priority = \DB::table('policies')->where('id', $version->policy_id)->value('priority');
+
+        return $priority === null ? 50 : max(0, min(1000, (int) $priority));
     }
 
     private function normalizePolicyRuleForDispatch(PolicyRule $rule): array

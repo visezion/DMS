@@ -151,9 +151,12 @@ public sealed class PolicyDriftMonitor
             verified.Add((id, SignedStateFile.Read(_store.PathFor(id), _verifier, deviceId, _options.MaxAge)));
         }
 
-        // Two policies that set the same registry value differently would undo each other at every run: such values are reported as
-        // conflicts and never repaired, until one of the policies is changed or removed on the server.
-        ISet<string> conflicting = ConflictingRegistryTargets(verified.Where(v => v.Read.Ok && v.Read.Command is not null).Select(v => v.Read.Command!));
+        // Two policies that set the same registry value differently would undo each other at every run. The one with the higher priority
+        // wins and the other's rule is left alone; when the highest-priority policies disagree the value is a conflict and never repaired,
+        // until one of the policies is changed or removed on the server (PolicyPrecedence).
+        PolicyPrecedence.Resolution precedence = PolicyPrecedence.Resolve(verified
+            .Where(v => v.Read.Ok && v.Read.Command is not null && TryRules(v.Read.Command, out _))
+            .Select(v => new PolicyPrecedence.Entry(v.Id, PolicyPrecedence.PriorityOf(v.Read.Command!.Envelope.Payload), Rules(v.Read.Command!))));
 
         foreach (var (id, read) in verified)
         {
@@ -181,7 +184,7 @@ public sealed class PolicyDriftMonitor
             }
 
             checkedPolicies++;
-            var (status, details, driftCount, repairCount) = await CheckPolicyAsync(read.Command, rules, conflicting, cancellationToken);
+            var (status, details, driftCount, repairCount) = await CheckPolicyAsync(id, read.Command, rules, precedence, cancellationToken);
             drifted += driftCount;
             repaired += repairCount;
             if (repairCount > 0 || driftCount > 0)
@@ -223,7 +226,7 @@ public sealed class PolicyDriftMonitor
         };
     }
 
-    private async Task<(string Status, Dictionary<string, object?> Details, int Drifted, int Repaired)> CheckPolicyAsync(SignedCommandDto command, JsonElement rules, ISet<string> conflicting, CancellationToken cancellationToken)
+    private async Task<(string Status, Dictionary<string, object?> Details, int Drifted, int Repaired)> CheckPolicyAsync(string versionId, SignedCommandDto command, JsonElement rules, PolicyPrecedence.Resolution precedence, CancellationToken cancellationToken)
     {
         SignedCommandDto? previous = SignedCommandContext.Current;
         SignedCommandContext.Current = command;
@@ -231,20 +234,29 @@ public sealed class PolicyDriftMonitor
         {
             var enforced = new Dictionary<int, bool>();
             var conflicted = new HashSet<int>();
+            var overridden = new Dictionary<int, PolicyPrecedence.Entry>();
             int position = -1;
             foreach (JsonElement rule in rules.EnumerateArray())
             {
                 position++;
-                if (RegistryTarget(rule) is { } target && conflicting.Contains(target.Key))
+                if (PolicyPrecedence.RegistryTarget(rule) is { } target)
                 {
-                    conflicted.Add(position);
+                    if (precedence.Conflicting.Contains(target.Key))
+                    {
+                        conflicted.Add(position);
+                    }
+                    else if (precedence.WinnerOver(versionId, target.Key) is { } winner)
+                    {
+                        overridden[position] = winner;
+                    }
                 }
             }
 
+            // A rule another policy wins over is not checked: the device follows the winner.
             PolicyApplyHandler.PolicyRunOutcome check = await _handler.RunRulesAsync(rules, (index, type, ruleEnforce) =>
             {
                 enforced[index] = ruleEnforce;
-                return CheckedTypes.Contains(type) ? false : null;
+                return CheckedTypes.Contains(type) && !overridden.ContainsKey(index) ? false : null;
             }, cancellationToken);
 
             var driftedRows = check.Results.Where(r => r["compliant"] is false).ToList();
@@ -273,6 +285,10 @@ public sealed class PolicyDriftMonitor
                 ["repaired"] = repairedRows.Select(Summary).ToList(),
                 ["still_drifted"] = stillDrifted.Select(Summary).ToList(),
                 ["conflicts"] = driftedRows.Where(r => r["index"] is int i && conflicted.Contains(i)).Select(Summary).ToList(),
+                ["overridden"] = overridden.OrderBy(o => o.Key).Select(o => new Dictionary<string, object?>
+                {
+                    ["index"] = o.Key, ["by_policy_version_id"] = o.Value.VersionId, ["by_priority"] = o.Value.Priority,
+                }).ToList(),
             };
 
             return (compliant ? "compliant" : "non_compliant", details, driftedRows.Count, repairedRows.Count);
@@ -281,61 +297,6 @@ public sealed class PolicyDriftMonitor
         {
             SignedCommandContext.Current = previous;
         }
-    }
-
-    /// <summary>Registry targets (hive, key, value name) that two or more stored policies set to different values or presence.</summary>
-    private static ISet<string> ConflictingRegistryTargets(IEnumerable<SignedCommandDto> commands)
-    {
-        var wanted = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
-        foreach (SignedCommandDto command in commands)
-        {
-            if (!TryRules(command, out JsonElement rules))
-            {
-                continue;
-            }
-
-            foreach (JsonElement rule in rules.EnumerateArray())
-            {
-                if (RegistryTarget(rule) is { } target)
-                {
-                    if (!wanted.TryGetValue(target.Key, out HashSet<string>? values))
-                    {
-                        wanted[target.Key] = values = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                    }
-
-                    values.Add(target.Value);
-                }
-            }
-        }
-
-        return new HashSet<string>(wanted.Where(w => w.Value.Count > 1).Select(w => w.Key), StringComparer.Ordinal);
-    }
-
-    /// <summary>An enforced registry rule's target ("HKLM\key|name", lower case) and wanted state ("present:value" or "absent").</summary>
-    private static (string Key, string Value)? RegistryTarget(JsonElement rule)
-    {
-        if (rule.ValueKind != JsonValueKind.Object
-            || !rule.TryGetProperty("type", out JsonElement type) || !string.Equals(type.GetString(), "registry", StringComparison.OrdinalIgnoreCase)
-            || (rule.TryGetProperty("enforce", out JsonElement enforce) && enforce.ValueKind == JsonValueKind.False)
-            || !rule.TryGetProperty("config", out JsonElement config) || config.ValueKind != JsonValueKind.Object)
-        {
-            return null;
-        }
-
-        string path = config.TryGetProperty("path", out JsonElement p) ? (p.GetString() ?? string.Empty) : string.Empty;
-        string name = config.TryGetProperty("name", out JsonElement n) ? (n.GetString() ?? string.Empty) : string.Empty;
-        if (path.Length == 0 || name.Length == 0)
-        {
-            return null;
-        }
-
-        path = path.Replace('/', '\\').Trim().TrimEnd('\\')
-            .Replace("HKEY_LOCAL_MACHINE\\", "HKLM\\", StringComparison.OrdinalIgnoreCase)
-            .Replace("HKEY_CURRENT_USER\\", "HKCU\\", StringComparison.OrdinalIgnoreCase);
-        bool absent = config.TryGetProperty("ensure", out JsonElement e) && string.Equals(e.GetString(), "absent", StringComparison.OrdinalIgnoreCase);
-        string value = absent ? "absent" : "present:" + (config.TryGetProperty("value", out JsonElement v) ? v.ToString() : string.Empty);
-
-        return ((path + "|" + name).ToLowerInvariant(), value);
     }
 
     private static Dictionary<string, object?> Summary(Dictionary<string, object?> row) => new()
@@ -356,15 +317,7 @@ public sealed class PolicyDriftMonitor
         reports.Add(new PolicyComplianceResult(id, status, details, DateTimeOffset.UtcNow));
     }
 
-    private static bool TryRules(SignedCommandDto command, out JsonElement rules)
-    {
-        rules = default;
-        if (!command.Envelope.Payload.TryGetValue("rules", out object? raw) || raw is null)
-        {
-            return false;
-        }
+    private static bool TryRules(SignedCommandDto command, out JsonElement rules) => PolicyPrecedence.TryRules(command.Envelope.Payload, out rules);
 
-        rules = raw is JsonElement element ? element.Clone() : JsonSerializer.SerializeToElement(raw);
-        return rules.ValueKind == JsonValueKind.Array;
-    }
+    private static JsonElement Rules(SignedCommandDto command) => TryRules(command, out JsonElement rules) ? rules : default;
 }

@@ -119,7 +119,9 @@ class PolicyController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
+            'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
+        $data['priority'] = (int) ($data['priority'] ?? 50);
 
         $policy = Policy::query()->create([
             'id' => (string) Str::uuid(),
@@ -138,20 +140,45 @@ class PolicyController extends Controller
             'slug' => ['required', 'string', 'max:255'],
             'category' => ['required', 'string', 'max:100'],
             'status' => ['nullable', 'in:draft,active,retired'],
+            'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
 
         $policy = Policy::query()->findOrFail($policyId);
         $before = $policy->toArray();
+        $priority = array_key_exists('priority', $data) && $data['priority'] !== null ? (int) $data['priority'] : (int) ($policy->priority ?? 50);
+        $priorityChanged = $priority !== (int) ($policy->priority ?? 50);
         $policy->update([
             'name' => $data['name'],
             'slug' => $data['slug'],
             'category' => $data['category'],
             'status' => $data['status'] ?? $policy->status,
+            'priority' => $priority,
         ]);
 
         $auditLogger->log('policy.update.web', 'policy', $policy->id, $before, $policy->toArray(), $request->user()?->id);
 
-        return back()->with('status', 'Policy updated.');
+        // The PCs only learn the new priority from a new signed copy of the policy: send its active versions again.
+        $requeued = $priorityChanged ? $this->requeueActiveAssignments($policy, $request->user()?->id) : 0;
+
+        return back()->with('status', $priorityChanged ? 'Policy updated. The new priority was sent to '.$requeued.' assignment(s).' : 'Policy updated.');
+    }
+
+    /** Queues the active versions of the policy again for every assignment (a refused privileged version is skipped). */
+    private function requeueActiveAssignments(Policy $policy, ?int $userId): int
+    {
+        $versionIds = PolicyVersion::query()->where('policy_id', $policy->id)->where('status', 'active')->pluck('id');
+        $queued = 0;
+        foreach (\DB::table('policy_assignments')->whereIn('policy_version_id', $versionIds)->get() as $assignment) {
+            $version = PolicyVersion::query()->find($assignment->policy_version_id);
+            try {
+                app(PolicyDispatchService::class)->queueApplyPolicyJob($version, (string) $assignment->target_type, (string) $assignment->target_id, $userId, true);
+                $queued++;
+            } catch (\App\Exceptions\PrivilegedExecutionException) {
+                // Not approved: it keeps its earlier copy until it is approved and sent again.
+            }
+        }
+
+        return $queued;
     }
 
     public function deletePolicy(Request $request, string $policyId, AuditLogger $auditLogger): RedirectResponse

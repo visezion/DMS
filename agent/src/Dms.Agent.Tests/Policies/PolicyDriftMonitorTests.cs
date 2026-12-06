@@ -73,6 +73,28 @@ public sealed class PolicyDriftMonitorTests : IDisposable
     private SignedCommandDto PolicyCommand(string versionId, object[] rules, DateTimeOffset? issuedAt = null) =>
         _fixtures.Sign("apply_policy", JsonSerializer.Serialize(new { policy_version_id = versionId, rules }), issuedAt);
 
+    private SignedCommandDto PolicyCommand(string versionId, int priority, object[] rules) =>
+        _fixtures.Sign("apply_policy", JsonSerializer.Serialize(new { policy_version_id = versionId, policy_priority = priority, rules }));
+
+    /// <summary>Applies like the agent's job processor: the handler knows the other stored policies (verified) for priorities.</summary>
+    private async Task<(string Status, int ExitCode, object? Result)> ApplyWithPrecedenceAsync(SignedCommandDto command)
+    {
+        var handler = new PolicyApplyHandler
+        {
+            EnforcementStore = _store,
+            StoredPolicies = () => _store.VerifiedEntries(_fixtures.NewVerifier(), _fixtures.DeviceId, TimeSpan.FromDays(180)),
+        };
+        SignedCommandContext.Current = command;
+        try
+        {
+            return await handler.ExecuteAsync(command.Envelope, CancellationToken.None);
+        }
+        finally
+        {
+            SignedCommandContext.Current = null;
+        }
+    }
+
     /// <summary>Applies the policy through the job handler, as the job processor does, so the store keeps it.</summary>
     private async Task<(string Status, int ExitCode, object? Result)> ApplyAsync(SignedCommandDto command)
     {
@@ -239,6 +261,70 @@ public sealed class PolicyDriftMonitorTests : IDisposable
         PolicyComplianceResult reportA = _api.Reports.Single(r => r.PolicyVersionId == a);
         Assert.Single((IEnumerable<object>)reportA.Details["conflicts"]!);
         Assert.Equal("non_compliant", reportA.Status);
+    }
+
+    [Fact]
+    public async Task The_policy_with_the_higher_priority_wins_at_apply_and_in_drift_checks()
+    {
+        string high = Guid.NewGuid().ToString();
+        string low = Guid.NewGuid().ToString();
+        await ApplyWithPrecedenceAsync(PolicyCommand(high, 80, [RegistryRule("Wallpaper", 1)]));
+        var lowResult = await ApplyWithPrecedenceAsync(PolicyCommand(low, 20, [RegistryRule("Wallpaper", 2), RegistryRule("OnlyLow", 7)]));
+        Assert.Equal(1, ReadValue("Wallpaper")); // the lower priority did not overwrite it
+        Assert.Equal(7, ReadValue("OnlyLow"));
+        Assert.Equal("success", lowResult.Status);
+        string json = JsonSerializer.Serialize(lowResult.Result);
+        Assert.Contains("\"overridden_by\":\"" + high + "\"", json);
+
+        // Someone changes the value: the drift check sets the winner's value back, the loser reports the rule as overridden.
+        SetValue("Wallpaper", 3);
+        _api.Assigned = [high, low];
+        var run = await Monitor().RunOnceAsync(CancellationToken.None, force: true);
+        Assert.Equal(1, ReadValue("Wallpaper"));
+        Assert.Equal(1, run["repaired_rules"]);
+        PolicyComplianceResult lowReport = _api.Reports.Single(r => r.PolicyVersionId == low);
+        Assert.Equal("compliant", lowReport.Status);
+        Assert.Single((IEnumerable<object>)lowReport.Details["overridden"]!);
+        Assert.Empty((IEnumerable<object>)lowReport.Details["conflicts"]!);
+    }
+
+    [Fact]
+    public async Task A_higher_priority_policy_applied_later_overwrites_the_lower_one()
+    {
+        string low = Guid.NewGuid().ToString();
+        string high = Guid.NewGuid().ToString();
+        await ApplyWithPrecedenceAsync(PolicyCommand(low, 10, [RegistryRule("Wallpaper", 2)]));
+        await ApplyWithPrecedenceAsync(PolicyCommand(high, 90, [RegistryRule("Wallpaper", 1)]));
+        Assert.Equal(1, ReadValue("Wallpaper"));
+
+        _api.Assigned = [high, low];
+        await Monitor().RunOnceAsync(CancellationToken.None, force: true);
+        Assert.Equal(1, ReadValue("Wallpaper")); // the drift check does not flip it back to the lower priority
+    }
+
+    [Fact]
+    public void Precedence_resolution_rules()
+    {
+        JsonElement Rules(params (string Name, int Value)[] values) => JsonSerializer.SerializeToElement(values.Select(v => RegistryRule(v.Name, v.Value)).ToArray());
+        string a = Guid.NewGuid().ToString(), b = Guid.NewGuid().ToString(), c = Guid.NewGuid().ToString();
+
+        // Same priority, different values: a conflict, no winner.
+        var tie = PolicyPrecedence.Resolve([new(a, 50, Rules(("V", 1))), new(b, 50, Rules(("V", 2)))]);
+        Assert.Single(tie.Conflicting);
+        Assert.Null(tie.WinnerOver(a, tie.Conflicting.Single()));
+
+        // Two leaders agree, a lower one disagrees: the lower one is overridden, the agreeing ones are not.
+        var resolved = PolicyPrecedence.Resolve([new(a, 70, Rules(("V", 1))), new(b, 70, Rules(("V", 1))), new(c, 10, Rules(("V", 2)))]);
+        Assert.Empty(resolved.Conflicting);
+        string key = ("hkcu\\" + _testKey + "|v").ToLowerInvariant();
+        Assert.NotNull(resolved.WinnerOver(c, key));
+        Assert.Null(resolved.WinnerOver(a, key));
+
+        // Priority from the payload: missing or invalid is the default, values are clamped.
+        Assert.Equal(PolicyPrecedence.Default, PolicyPrecedence.PriorityOf(new Dictionary<string, object?>()));
+        Assert.Equal(PolicyPrecedence.Default, PolicyPrecedence.PriorityOf(new Dictionary<string, object?> { ["policy_priority"] = "high" }));
+        Assert.Equal(PolicyPrecedence.Max, PolicyPrecedence.PriorityOf(new Dictionary<string, object?> { ["policy_priority"] = 5000 }));
+        Assert.Equal(0, PolicyPrecedence.PriorityOf(new Dictionary<string, object?> { ["policy_priority"] = JsonSerializer.SerializeToElement(-3) }));
     }
 
     [Fact]

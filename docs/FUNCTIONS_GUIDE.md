@@ -131,7 +131,7 @@ Source: `backend/routes/web.php`
 - `POST /admin/policies/categories` -> create category
 - `PATCH /admin/policies/categories` -> update category
 - `DELETE /admin/policies/categories` -> delete category
-- `PATCH /admin/policies/{policyId}` -> update policy
+- `PATCH /admin/policies/{policyId}` -> update policy (`priority` 0-1000, default 50: when two DMS policies on one PC set the same registry value differently the higher priority wins; the agent's `PolicyPrecedence` leaves the losing rule alone at apply time and in drift checks, equal priorities stay a reported conflict). A changed priority queues the policy's active versions again for every assignment, because the PCs learn it from the signed `apply_policy` payload (`policy_priority`).
 - `DELETE /admin/policies/{policyId}` -> delete policy
 - `POST /admin/policies/{policyId}/versions` -> create policy version
 - `PATCH /admin/policies/{policyId}/versions/{versionId}` -> update policy version

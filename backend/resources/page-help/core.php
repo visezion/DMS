@@ -352,6 +352,7 @@ return [
         'purpose' => 'One policy. Edit its settings, publish new versions and assign versions to devices or groups.',
         'actions' => [
             'Save Policy Changes updates the name and other policy settings.',
+            'Priority: when two DMS policies on one PC set the same registry value differently, the higher priority wins. Changing it sends the policy to its PCs again.',
             'Publish New Version creates a version. Choose a catalog preset (Use Preset or Apply Catalog) or write the apply and remove rules by hand with custom mode.',
             'Assignment Target Type and Target let you assign the version right away. Tick "Assign now and queue apply_policy job" to send it to the device.',
             'Built-in helpers cover Windows DNS server, NTP and timezone, WSUS source and update window, Windows IP assignment, reboot limits, exclusions and a scheduled task builder.',

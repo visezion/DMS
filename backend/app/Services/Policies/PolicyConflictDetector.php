@@ -5,8 +5,9 @@ namespace App\Services\Policies;
 use App\Services\GroupPolicy\GpoConflictDetector;
 
 /**
- * Registry values that two DMS policies set differently. When both reach the same PC, the one applied last wins and the drift
- * check on the PC reports the value as a conflict instead of flipping it back. Uses the registry values of active versions (the
+ * Registry values that two DMS policies set differently. When both reach the same PC, the policy with the higher priority wins
+ * (agent PolicyPrecedence); with equal priorities the one applied last wins and the drift check on the PC reports the value as a
+ * conflict instead of flipping it back. Uses the registry values of active versions (the
  * same reading as the Group Policy conflict check) and the devices each policy reaches now.
  */
 class PolicyConflictDetector
@@ -16,7 +17,8 @@ class PolicyConflictDetector
     }
 
     /**
-     * @return list<array{other_policy_id:string,other_policy_name:string,path:string,name:string,value:string,other_value:string,overlap:int}>
+     * @return list<array{other_policy_id:string,other_policy_name:string,path:string,name:string,value:string,other_value:string,overlap:int,winner:string}>
+     *   winner: 'this', 'other' or 'none' (equal priorities)
      */
     public function forPolicy(string $policyId): array
     {
@@ -31,6 +33,8 @@ class PolicyConflictDetector
                 $others[$v['sig']['full']][] = $v;
             }
         }
+        $priorities = \Illuminate\Support\Facades\DB::table('policies')->pluck('priority', 'id')->map(fn ($p) => $p === null ? 50 : (int) $p);
+        $mineP = $priorities[$policyId] ?? 50;
         $out = [];
         $seen = [];
         foreach ($mine as $value) {
@@ -49,6 +53,9 @@ class PolicyConflictDetector
                     'value' => $value['ensure'] === 'absent' ? '(deleted)' : (string) $value['value'],
                     'other_value' => $other['ensure'] === 'absent' ? '(deleted)' : (string) $other['value'],
                     'overlap' => $this->scope->overlap($policyId, $other['policy_id']),
+                    'priority' => $mineP,
+                    'other_priority' => $otherP = ($priorities[$other['policy_id']] ?? 50),
+                    'winner' => $mineP === $otherP ? 'none' : ($mineP > $otherP ? 'this' : 'other'),
                 ];
             }
         }

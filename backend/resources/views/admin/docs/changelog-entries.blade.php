@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-policy-priority">
+            <p class="font-medium text-slate-900">Priority between DMS policies: the higher priority wins a conflicting value.</p>
+            <p>- Every DMS policy has a priority (0-1000, default 50, on the policy page). When two policies on one PC set the same registry value differently, the agent keeps the value of the higher priority: the other policy does not apply it and the drift check does not set it back. Equal priorities are still reported as a conflict. Changing the priority sends the policy to its PCs again.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-dynamic-groups">
             <p class="font-medium text-slate-900">Dynamic device groups: target DMS policies by OU.</p>
             <p>- On a group page, Membership can now be Dynamic: PCs join and leave by a rule, such as every PC whose computer account is in or below an OU (from the directory sync), or by host name or operating system. New PCs of the OU get the group policies and packages by themselves; PCs that move away leave and their policies are removed. Updated every 15 minutes and after each directory sync; a change that would take most members out at once waits for a confirmation.</p>

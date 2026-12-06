@@ -187,7 +187,7 @@ public sealed class JobProcessor
             new Handlers.ExeUninstallHandler(),
             new Handlers.ArchiveUninstallHandler(),
             new Handlers.SoftwareInventoryReconcileHandler(),
-            new Handlers.PolicyApplyHandler(new EngineWorkstationProtectionRule(_runtime), _signatureBypassActive, null, null) { EnforcementStore = options.PolicyStore },
+            new Handlers.PolicyApplyHandler(new EngineWorkstationProtectionRule(_runtime), _signatureBypassActive, null, null) { EnforcementStore = options.PolicyStore, StoredPolicies = options.PolicyStore is { } kept ? kept.VerifiedEntries : null },
             new Dms.Agent.Core.Lockdown.AppControlRevertToAuditHandler(Dms.Agent.Core.Lockdown.AppControlRuleHolder.Instance),
             new Dms.Agent.Core.Lockdown.AppControlRemoveHandler(Dms.Agent.Core.Lockdown.AppControlRuleHolder.Instance),
             new Dms.Agent.Core.Lockdown.AppControlReportHandler(Dms.Agent.Core.Lockdown.AppControlRuleHolder.Instance),
