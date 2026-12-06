@@ -21,6 +21,19 @@ interface SambaDirectoryAdmin
      */
     public function ensureAccount(string $sam, string $ouDn, string $description, #[\SensitiveParameter] string $password): array;
 
+    /** Creates a global security group when it is missing. Returns true when it was created. */
+    public function ensureGroup(string $dn, string $sam, string $description): bool;
+
+    /** The schemaIDGUID of an attribute (by lDAPDisplayName) as 8-4-4-4-12 text, or null when the schema has no such attribute. */
+    public function schemaGuid(string $attribute): ?string;
+
+    /**
+     * DNs of the user accounts below the OU (subtree).
+     *
+     * @return list<string>
+     */
+    public function usersIn(string $ouDn): array;
+
     /** Adds the member to the group (by sAMAccountName); nothing happens when it is already a member. */
     public function addToGroup(string $groupSam, string $memberDn): void;
 

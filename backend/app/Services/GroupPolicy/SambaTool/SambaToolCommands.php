@@ -144,10 +144,50 @@ final class SambaToolCommands
         return new SambaToolInvocation('set', ['--objectdn='.self::dn($dn, $baseDn), '--sddl='.$sddl], [], null, null, ['dsacl']);
     }
 
-    /** Domain password rules that leave every password decision to OpenLDAP (Windows sign-in aligns AD passwords to it). */
-    public static function passwordSettingsDeferToOpenLdap(): SambaToolInvocation
+    /** Removes access rules DMS granted earlier (samba-tool 4.17+). Same checks as dsaclSet. */
+    public static function dsaclDelete(string $dn, string $baseDn, string $sddl): SambaToolInvocation
     {
-        return new SambaToolInvocation('set', ['--complexity=off', '--history-length=0', '--min-pwd-age=0', '--max-pwd-age=0', '--min-pwd-length=1'], [], null, null, ['domain', 'passwordsettings']);
+        $set = self::dsaclSet($dn, $baseDn, $sddl);
+
+        return new SambaToolInvocation('delete', $set->options, [], null, null, ['dsacl']);
+    }
+
+    /**
+     * The fine-grained password policy for people who sign in with DMS: their AD password is a copy of the OpenLDAP one, which
+     * OpenLDAP's own policy already checked, so complexity, history and age are off for them only. The domain-wide rules stay as
+     * they are. AD lockout stays on (10 attempts) against guessing straight at the domain controller.
+     *
+     * @return list<string>
+     */
+    public static function psoOptions(): array
+    {
+        return ['--complexity=off', '--history-length=0', '--min-pwd-length=1', '--min-pwd-age=0', '--max-pwd-age=0',
+            '--account-lockout-threshold=10', '--account-lockout-duration=30', '--reset-account-lockout-after=30'];
+    }
+
+    public static function psoCreate(string $name, int $precedence): SambaToolInvocation
+    {
+        return new SambaToolInvocation('create', self::psoOptions(), [self::name($name), (string) max(1, $precedence)], null, null, ['domain', 'passwordsettings', 'pso']);
+    }
+
+    public static function psoSet(string $name): SambaToolInvocation
+    {
+        return new SambaToolInvocation('set', self::psoOptions(), [self::name($name)], null, null, ['domain', 'passwordsettings', 'pso']);
+    }
+
+    /** Applies the PSO to a group (by its sAMAccountName). */
+    public static function psoApply(string $name, string $groupSam): SambaToolInvocation
+    {
+        return new SambaToolInvocation('apply', [], [self::name($name), self::name($groupSam)], null, null, ['domain', 'passwordsettings', 'pso']);
+    }
+
+    /**
+     * Samba's default domain password rules (complexity, history 24, length 7, minimum age 1 day), to undo the domain-wide relaxation
+     * older DMS versions made. The maximum age is left alone so no existing password expires because of this.
+     */
+    public static function passwordSettingsDefaults(): SambaToolInvocation
+    {
+        return new SambaToolInvocation('set', ['--complexity=on', '--history-length=24', '--min-pwd-length=7', '--min-pwd-age=1'], [], null, null, ['domain', 'passwordsettings']);
     }
 
     /** The GUID printed by "samba-tool gpo create" ("GPO 'x' created as {GUID}"), or null. */

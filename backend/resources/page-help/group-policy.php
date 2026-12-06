@@ -84,6 +84,8 @@ return [
         'know' => [
             'Samba writes Group Policy files (SYSVOL) correctly only for the built-in Administrator, so DMS keeps that login, encrypted and never shown, for Group Policy. Every change is audited. Without Group Policy ticked, the password is used once and not kept.',
             'Running the setup again repairs the rights and gives the Windows sign-in account a new password.',
+            'Least privilege: the Windows sign-in account may only create users, reset their passwords and write userAccountControl and the marker in the managed OU; the account lifecycle account may only disable, enable and move them. Running the setup removes the full control older versions granted (needs Samba 4.17 or later, otherwise it says what to remove by hand).',
+            'The password policy for people who sign in with DMS is a fine-grained policy on their group, so the domain\'s own password rules stay as they are. Restore the domain\'s default password rules if an older DMS version relaxed them.',
         ],
         'related' => [['All GPOs', 'admin.gpo.index'], ['Integrations', 'admin.integrations.index']],
     ],

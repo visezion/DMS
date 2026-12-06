@@ -20,6 +20,7 @@ final class FakeSambaDirectoryAdmin implements SambaDirectoryAdmin
         self::$failOpen = null;
         self::$accounts = [];
         self::$nextRid = 1105;
+        self::$users = [];
     }
 
     public function open(string $adminUser, #[\SensitiveParameter] string $adminPassword): void
@@ -44,6 +45,30 @@ final class FakeSambaDirectoryAdmin implements SambaDirectoryAdmin
         self::$accounts[$sam] ??= 'CN='.$sam.','.$ouDn;
 
         return ['dn' => self::$accounts[$sam], 'sid' => 'S-1-5-21-1778993832-1908058300-2445660630-'.self::$nextRid++, 'created' => $created];
+    }
+
+    /** DNs usersIn() returns for any OU. */
+    public static array $users = [];
+
+    public function ensureGroup(string $dn, string $sam, string $description): bool
+    {
+        self::$calls[] = ['ensureGroup', $dn, $sam];
+
+        return true;
+    }
+
+    public function schemaGuid(string $attribute): ?string
+    {
+        self::$calls[] = ['schemaGuid', $attribute];
+
+        return strcasecmp($attribute, 'adminDescription') === 0 ? 'bf967919-0de6-11d0-a285-00aa003049e2' : null;
+    }
+
+    public function usersIn(string $ouDn): array
+    {
+        self::$calls[] = ['usersIn', $ouDn];
+
+        return self::$users;
     }
 
     public function addToGroup(string $groupSam, string $memberDn): void

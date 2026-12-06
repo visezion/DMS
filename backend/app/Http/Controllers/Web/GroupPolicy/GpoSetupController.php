@@ -34,6 +34,8 @@ class GpoSetupController extends Controller
             'pinned' => trim((string) $context?->config('ssh_host_key_sha256')),
             'presented' => session('gpo_presented_key'),
             'signinAccount' => trim((string) $context?->config('bind_dn')),
+            'syncAccount' => trim((string) $context?->config('sync_bind_dn')),
+            'policyGroup' => trim((string) $context?->config('password_policy_group_dn')),
             'gpoAccount' => trim((string) $context?->config('gpo_admin_user')),
             'managedOu' => trim((string) $context?->config('managed_ou')),
             'version' => $this->availability->toolVersion(),
@@ -70,13 +72,19 @@ class GpoSetupController extends Controller
             'signin' => ['nullable', 'in:1'],
             'gpo' => ['nullable', 'in:1'],
             'password_policy' => ['nullable', 'in:1'],
+            'lifecycle' => ['nullable', 'in:1'],
+            'restore_password_rules' => ['nullable', 'in:1'],
         ]);
-        if (empty($data['signin']) && empty($data['gpo']) && empty($data['password_policy'])) {
+        $parts = [];
+        foreach (['signin', 'lifecycle', 'gpo', 'password_policy', 'restore_password_rules'] as $part) {
+            $parts[$part] = ! empty($data[$part]);
+        }
+        if (array_filter($parts) === []) {
             return back()->withErrors(['gpo' => 'Choose at least one thing to set up.']);
         }
 
-        return $this->attempt(function () use ($data, $request) {
-            $log = $this->setup->run($data['admin_user'], $data['admin_password'], ['signin' => ! empty($data['signin']), 'gpo' => ! empty($data['gpo']), 'password_policy' => ! empty($data['password_policy'])], $request->user()?->id);
+        return $this->attempt(function () use ($data, $parts, $request) {
+            $log = $this->setup->run($data['admin_user'], $data['admin_password'], $parts, $request->user()?->id);
             $ok = collect($log)->every(fn ($s) => $s['ok']);
 
             return back()->with('gpo_setup_log', $log)->with($ok ? 'status' : 'warning', $ok ? 'Setup finished. The administrator password was not stored.' : 'Setup stopped at a failed step (see below). Fix it and run it again; finished steps are repeated safely.');

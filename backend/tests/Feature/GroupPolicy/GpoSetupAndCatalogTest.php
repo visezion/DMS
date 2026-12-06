@@ -62,19 +62,71 @@ class GpoSetupAndCatalogTest extends TestCase
         $this->assertContains(['account', 'dms-signin', 'OU=DMS Service Accounts,'.self::BASE, 32], FakeSambaDirectoryAdmin::$calls);
 
         // Delegation and password rules ran with samba-tool as the administrator.
-        $dsacl = array_values(array_filter(FakeSambaToolRunner::$calls, fn ($c) => $c['sub'] === 'set' && in_array('--objectdn=OU=DMS Users,'.self::BASE, $c['options'], true)));
-        $this->assertCount(2, $dsacl);
+        $dsacl = array_values(array_filter(FakeSambaToolRunner::$calls, fn ($c) => $c['prefix'] === ['dsacl'] && $c['sub'] === 'set' && in_array('--objectdn=OU=DMS Users,'.self::BASE, $c['options'], true)));
+        $this->assertCount(4, $dsacl, 'create users, reset password, userAccountControl, marker; never full control');
         $this->assertSame('Administrator', $dsacl[0]['target']['user']);
-        $this->assertContains('--complexity=off', collect(FakeSambaToolRunner::$calls)->last()['options']);
+        $sddl = implode(' ', array_map(fn ($c) => $c['options'][1], $dsacl));
+        $this->assertStringNotContainsString(';GA;', $sddl);
+        $this->assertStringContainsString(';CR;00299570-246d-11d0-a768-00aa006e0529;', $sddl);
+        $this->assertStringContainsString(';WP;bf967919-0de6-11d0-a285-00aa003049e2;', $sddl, 'the marker attribute (adminDescription) from the schema');
+        // The full control older versions granted is removed.
+        $deleted = array_values(array_filter(FakeSambaToolRunner::$calls, fn ($c) => $c['prefix'] === ['dsacl'] && $c['sub'] === 'delete'));
+        $this->assertStringContainsString(';GA;', $deleted[0]['options'][1]);
+        // Password rules: a fine-grained policy for the DMS group only; the domain-wide settings are not touched.
+        $pso = collect(FakeSambaToolRunner::$calls)->first(fn ($c) => $c['prefix'] === ['domain', 'passwordsettings', 'pso'] && $c['sub'] === 'create');
+        $this->assertContains('--complexity=off', $pso['options']);
+        $this->assertContains('--account-lockout-threshold=10', $pso['options']);
+        $this->assertSame(['DMS OpenLDAP users', '10'], $pso['positionals']);
+        $this->assertNotNull(collect(FakeSambaToolRunner::$calls)->first(fn ($c) => $c['sub'] === 'apply' && $c['positionals'] === ['DMS OpenLDAP users', 'dms-password-policy']));
+        $this->assertNull(collect(FakeSambaToolRunner::$calls)->first(fn ($c) => $c['prefix'] === ['domain', 'passwordsettings']), 'domain-wide rules unchanged');
+        $this->assertContains(['ensureGroup', 'CN=DMS OpenLDAP Password Policy,OU=DMS Service Accounts,'.self::BASE, 'dms-password-policy'], FakeSambaDirectoryAdmin::$calls);
         $context = app(ConnectorManager::class)->context($instance->fresh());
         $this->assertSame('Administrator', $context->config('gpo_admin_user'));
         $this->assertSame(self::ADMIN_PASSWORD, (string) $context->secret('gpo_admin_password'));
         $this->assertSame('CN=dms-signin,OU=DMS Service Accounts,'.self::BASE, $context->config('bind_dn'));
         $this->assertSame(32, strlen((string) $context->secret('bind_password')));
+        $this->assertSame('CN=DMS OpenLDAP Password Policy,OU=DMS Service Accounts,'.self::BASE, $context->config('password_policy_group_dn'));
         // Stored encrypted (the raw column never holds it), and never in the audit log.
         $this->assertStringNotContainsString(self::ADMIN_PASSWORD, json_encode($instance->fresh()->getAttributes()));
         $this->assertStringNotContainsString(self::ADMIN_PASSWORD, json_encode(AuditLog::query()->get()->toArray()));
         $this->assertTrue(app(GroupPolicyAvailability::class)->management()->available);
+    }
+
+    public function test_the_lifecycle_account_and_restoring_domain_password_rules(): void
+    {
+        $instance = $this->sambaConnection(withAdmin: false);
+        FakeSambaDirectoryAdmin::$users = ['CN=alice,OU=DMS Users,'.self::BASE];
+        $this->actingAs($this->makeSuperAdmin());
+        $this->post(route('admin.gpo.setup.run'), ['admin_user' => 'Administrator', 'admin_password' => self::ADMIN_PASSWORD, 'lifecycle' => '1', 'password_policy' => '1', 'restore_password_rules' => '1'])
+            ->assertRedirect()->assertSessionHas('status');
+
+        $this->assertContains(['account', 'dms-sync', 'OU=DMS Service Accounts,'.self::BASE, 32], FakeSambaDirectoryAdmin::$calls);
+        $sddl = collect(FakeSambaToolRunner::$calls)->filter(fn ($c) => $c['prefix'] === ['dsacl'] && $c['sub'] === 'set' && in_array('--objectdn=OU=DMS Users,'.self::BASE, $c['options'], true))
+            ->map(fn ($c) => $c['options'][1])->implode(' ');
+        $this->assertStringContainsString(';WP;bf967a68-0de6-11d0-a285-00aa003049e2;', $sddl, 'userAccountControl');
+        $this->assertStringNotContainsString('00299570-246d-11d0-a768-00aa006e0529', $sddl, 'the lifecycle account cannot reset passwords');
+        $this->assertStringNotContainsString(';GA;', $sddl);
+        // People who signed in before join the password policy group; the sign-in account may add new ones.
+        $this->assertContains(['group', 'dms-password-policy', 'CN=alice,OU=DMS Users,'.self::BASE], FakeSambaDirectoryAdmin::$calls);
+        $this->assertNotNull(collect(FakeSambaToolRunner::$calls)->first(fn ($c) => $c['sub'] === 'set' && in_array('--objectdn=CN=DMS OpenLDAP Password Policy,OU=DMS Service Accounts,'.self::BASE, $c['options'], true)));
+        $defaults = collect(FakeSambaToolRunner::$calls)->first(fn ($c) => $c['prefix'] === ['domain', 'passwordsettings']);
+        $this->assertSame(['--complexity=on', '--history-length=24', '--min-pwd-length=7', '--min-pwd-age=1'], $defaults['options']);
+        $context = app(ConnectorManager::class)->context($instance->fresh());
+        $this->assertSame('CN=dms-sync,OU=DMS Service Accounts,'.self::BASE, $context->config('sync_bind_dn'));
+        $this->assertSame(32, strlen((string) $context->secret('sync_bind_password')));
+    }
+
+    public function test_an_existing_policy_is_updated_and_a_missing_dsacl_delete_is_reported_not_fatal(): void
+    {
+        $this->sambaConnection(withAdmin: false);
+        FakeSambaToolRunner::$fail['delete'] = 'Unknown command "delete"';
+        FakeSambaToolRunner::$fail['create'] = 'PSO "DMS OpenLDAP users" already exists';
+        $this->actingAs($this->makeSuperAdmin());
+        $this->post(route('admin.gpo.setup.run'), ['admin_user' => 'Administrator', 'admin_password' => self::ADMIN_PASSWORD, 'signin' => '1', 'password_policy' => '1'])
+            ->assertSessionHas('status');
+        $log = collect(session('gpo_setup_log'));
+        $this->assertStringContainsString('by hand', $log->firstWhere('step', 'Remove the full control older DMS versions granted')['detail']);
+        $this->assertNotNull(collect(FakeSambaToolRunner::$calls)->first(fn ($c) => $c['prefix'] === ['domain', 'passwordsettings', 'pso'] && $c['sub'] === 'set'));
     }
 
     public function test_group_policy_needs_the_built_in_administrator(): void

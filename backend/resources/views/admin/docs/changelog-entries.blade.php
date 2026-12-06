@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-samba-least-privilege">
+            <p class="font-medium text-slate-900">Samba AD: least-privilege accounts and a password policy that leaves the domain rules alone.</p>
+            <p>- The Windows sign-in account no longer has full control over users in the managed OU: it may create users, reset their passwords and write two attributes. A separate account lifecycle account disables, enables and moves accounts and cannot set passwords. Running the automatic setup again removes the old full control.</p>
+            <p>- "Let OpenLDAP own the password rules" relaxed the whole domain; it is replaced by a fine-grained password policy for the group of people who sign in with DMS (lockout stays on). A new option restores the domain's default password rules.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-account-lifecycle">
             <p class="font-medium text-slate-900">Windows sign-in: leavers lose their Windows account (account lifecycle).</p>
             <p>- New Account lifecycle page under Windows sign-in. When a person is disabled, suspended or deleted in OpenLDAP, DMS disables their Samba AD account, so the normal Windows sign-in, Remote Desktop and file shares stop working too; the account is enabled again when the person is active again. It starts as a preview; choose Make the changes to turn it on.</p>

@@ -89,6 +89,46 @@ final class PhpLdapSambaDirectoryAdmin implements SambaDirectoryAdmin
         return ['dn' => $dn, 'sid' => $this->sid($dn), 'created' => $created];
     }
 
+    public function ensureGroup(string $dn, string $sam, string $description): bool
+    {
+        if ($this->exists($dn)) {
+            return false;
+        }
+        $cn = preg_match('/^CN=((?:\\\\.|[^,])+)/i', $dn, $m) === 1 ? stripslashes($m[1]) : throw new RuntimeException('Not a group DN: '.$dn);
+        // groupType: GLOBAL_GROUP | SECURITY_ENABLED
+        if (! @ldap_add($this->link, $dn, ['objectClass' => ['top', 'group'], 'cn' => $cn, 'sAMAccountName' => $sam, 'groupType' => '-2147483646', 'description' => $description])) {
+            throw new RuntimeException('Could not create the group '.$dn.': '.ldap_error($this->link));
+        }
+
+        return true;
+    }
+
+    public function schemaGuid(string $attribute): ?string
+    {
+        $root = @ldap_read($this->link, '', '(objectClass=*)', ['schemaNamingContext']);
+        $e = $root === false ? false : ldap_first_entry($this->link, $root);
+        $schema = $e === false ? false : @ldap_get_values($this->link, $e, 'schemaNamingContext');
+        if (! is_array($schema) || ! isset($schema[0])) {
+            return null;
+        }
+        $r = @ldap_search($this->link, (string) $schema[0], '(lDAPDisplayName='.ldap_escape($attribute, '', LDAP_ESCAPE_FILTER).')', ['schemaIDGUID'], 0, 1);
+        $e = $r === false ? false : ldap_first_entry($this->link, $r);
+        $guid = $e === false ? false : @ldap_get_values_len($this->link, $e, 'schemaIDGUID');
+
+        return is_array($guid) && isset($guid[0]) ? \App\Services\Identity\Lifecycle\PhpLdapAdAccountDirectory::guidToString($guid[0]) : null;
+    }
+
+    public function usersIn(string $ouDn): array
+    {
+        $r = @ldap_search($this->link, $ouDn, '(&(objectCategory=person)(objectClass=user))', ['1.1']);
+        $out = [];
+        for ($e = $r === false ? false : ldap_first_entry($this->link, $r); $e !== false; $e = ldap_next_entry($this->link, $e)) {
+            $out[] = (string) ldap_get_dn($this->link, $e);
+        }
+
+        return $out;
+    }
+
     public function addToGroup(string $groupSam, string $memberDn): void
     {
         $group = $this->findDn('(&(objectClass=group)(sAMAccountName='.ldap_escape($groupSam, '', LDAP_ESCAPE_FILTER).'))')
