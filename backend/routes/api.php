@@ -72,7 +72,8 @@ Route::prefix('v1')->group(function () {
     // (the config includes directory account secrets); the package download is authorised by the relative signed URL of the install job.
     Route::middleware(['throttle:identity-service-api', 'identity.service'])->prefix('identity')->group(function () {
         Route::get('/service/config', [\App\Http\Controllers\Api\V1\Identity\ServiceController::class, 'config']);
-        Route::post('/service/health', [\App\Http\Controllers\Api\V1\Identity\ServiceController::class, 'health']);
+        Route::post('/service/register-key', [\App\Http\Controllers\Api\V1\Identity\ServiceController::class, 'registerKey'])->name('identity.service.register-key');
+        Route::post('/service/health',[\App\Http\Controllers\Api\V1\Identity\ServiceController::class, 'health']);
         Route::post('/logon-events', [\App\Http\Controllers\Api\V1\Identity\LogonEventController::class, 'store']);
     });
     Route::get('/identity/logon-packages/{packageId}/download', [\App\Http\Controllers\Api\V1\Identity\ServiceController::class, 'download'])

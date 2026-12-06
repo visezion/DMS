@@ -18,6 +18,10 @@ Environment=AuthService__Server__TlsCertificatePath=/var/www/dms/shared/storage/
 Environment=AuthService__Server__TlsKeyPath=/var/www/dms/shared/storage/app/pki/deploy/privkey.pem
 Environment=AuthService__Backend__BaseUrl=http://127.0.0.1:8000
 Environment=AuthService__Backend__TokenFile=/var/www/dms/shared/storage/app/identity/service.token
+# The service creates its own key pair here at first start (sealed secret delivery); only this account can read it.
+Environment=AuthService__Backend__KeyFile=/var/lib/dms-auth-service/service-key.dat
+StateDirectory=dms-auth-service
+StateDirectoryMode=0700
 Restart=always
 RestartSec=5
 # A configuration error exits with 78; do not restart-loop on it forever.

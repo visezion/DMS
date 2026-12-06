@@ -53,8 +53,17 @@ public sealed class BackendOptions
     /// <summary>File holding the local service token, for example <c>storage/app/identity/service.token</c>. Created by the backend; read, never written, by this service.</summary>
     public string TokenFile { get; set; } = "";
 
-    /// <summary>Optional PEM file with the CA for an https loopback URL. Empty means the operating system trust store.</summary>
+    /// <summary>Optional PEM file with the CA for an https loopback URL. Empty means the operating system trust store. Certificate and host-name validation are always on.</summary>
     public string? CaPemPath { get; set; }
+
+    /// <summary>
+    /// File for the service's own key pair (sealed secret delivery). Empty means the default: <c>%ProgramData%\DMS\AuthService\service-key.dat</c> on Windows,
+    /// <c>/var/lib/dms-auth-service/service-key.dat</c> elsewhere. Created on first start with restricted permissions; never copy or share it.
+    /// </summary>
+    public string? KeyFile { get; set; }
+
+    /// <summary>Refuse a configuration whose secrets arrive unsealed. Leave off while the backend may still be an older version; turn on once both sides are updated.</summary>
+    public bool RequireSealed { get; set; }
 
     public int ConfigPollSeconds { get; set; } = 60;
     public int HealthIntervalSeconds { get; set; } = 60;

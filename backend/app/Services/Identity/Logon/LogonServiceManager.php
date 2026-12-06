@@ -20,7 +20,8 @@ use Illuminate\Support\Str;
  * loopback with a local service token. Enabling creates the service row and a token; the plain token is written once to a
  * restricted file on the server (storage/app/identity/service[-tenant].token) and only its SHA-256 is stored in the database.
  * The configuration the service pulls includes the directory account secrets, decrypted from Integrations; they are never
- * logged, audited, shown or returned anywhere else.
+ * logged, audited, shown or returned anywhere else, and they leave this class only inside a SealedSecrets envelope encrypted to the
+ * public key the service registered (the legacy unsealed form is served only while "allow legacy unsealed delivery" is on).
  */
 class LogonServiceManager
 {
@@ -70,7 +71,7 @@ class LogonServiceManager
             $service->refresh();
         }
         if (! $wasEnabled) {
-            $service->forceFill(['status' => IdentityLogonService::ENABLED, 'updated_by' => $actorId])->save();
+            $service->forceFill(['status' => IdentityLogonService::ENABLED, 'revoked_at' => null, 'updated_by' => $actorId])->save();
             $this->audit->log('identity.logon.service.enabled', 'identity_logon_service', $service->id, ['status' => 'disabled'], ['status' => 'enabled'], $actorId);
         }
 
@@ -83,7 +84,7 @@ class LogonServiceManager
         if (! $service || $service->status === IdentityLogonService::DISABLED) {
             return;
         }
-        $service->forceFill(['status' => IdentityLogonService::DISABLED, 'token_hash' => null, 'updated_by' => $actorId])->save();
+        $service->forceFill(['status' => IdentityLogonService::DISABLED, 'token_hash' => null, 'prev_token_hash' => null, 'prev_token_until' => null, 'updated_by' => $actorId])->save();
         $path = $this->tokenPath();
         if (is_file($path)) {
             @unlink($path);
@@ -91,8 +92,11 @@ class LogonServiceManager
         $this->audit->log('identity.logon.service.disabled', 'identity_logon_service', $service->id, ['status' => 'enabled'], ['status' => 'disabled'], $actorId);
     }
 
-    /** Creates a new token (the old one stops working at once) and writes it to the token file. The token itself is never returned. */
-    public function rotate(IdentityLogonService $service, ?int $actorId, bool $audit = true): void
+    /**
+     * Creates a new token and writes it to the token file. The token itself is never returned. With $graceSeconds > 0 the previous
+     * token keeps working for that long, so the running service (which re-reads the file on every call) never sees a gap.
+     */
+    public function rotate(IdentityLogonService $service, ?int $actorId, bool $audit = true, int $graceSeconds = 0): void
     {
         $token = self::TOKEN_PREFIX.Str::random(64);
         $path = $this->tokenPath();
@@ -108,11 +112,131 @@ class LogonServiceManager
             umask($oldUmask);
         }
         @chmod($path, 0600);
-        $service->forceFill(['token_hash' => self::hash($token), 'token_rotated_at' => now(), 'updated_by' => $actorId])->save();
+        $grace = $graceSeconds > 0 && $service->token_hash !== null;
+        $service->forceFill([
+            'prev_token_hash' => $grace ? $service->token_hash : null, 'prev_token_until' => $grace ? now()->addSeconds($graceSeconds) : null,
+            'token_hash' => self::hash($token), 'token_rotated_at' => now(), 'updated_by' => $actorId,
+        ])->save();
         unset($token);
         if ($audit) {
-            $this->audit->log('identity.logon.service.token_rotated', 'identity_logon_service', $service->id, null, ['token_file' => basename($path)], $actorId);
+            $this->audit->log('identity.logon.service.token_rotated', 'identity_logon_service', $service->id, null, ['token_file' => basename($path), 'grace_seconds' => $grace ? $graceSeconds : 0], $actorId);
         }
+    }
+
+    // ---- sealed delivery: keys, revocation, legacy switch ------------------------------------------------
+
+    /** How long the previous token or key keeps working after a rotation, so the running service can pick up the new one. */
+    public static function graceSeconds(): int
+    {
+        return max(60, (int) config('dms.identity_rotation_grace_seconds', 600));
+    }
+
+    /** SubjectPublicKeyInfo DER of the registered key whose id is given (the previous key only inside its grace window), or null. */
+    public function publicKeyFor(IdentityLogonService $service, string $keyId): ?string
+    {
+        $b64 = null;
+        if ($service->key_id !== null && hash_equals($service->key_id, $keyId)) {
+            $b64 = $service->public_key;
+        } elseif ($service->prev_key_id !== null && hash_equals($service->prev_key_id, $keyId) && $service->prev_key_until?->isFuture()) {
+            $b64 = $service->prev_public_key;
+        }
+        $der = is_string($b64) ? base64_decode($b64, true) : false;
+
+        return $der === false || $der === '' ? null : $der;
+    }
+
+    /** True while the service may register a key: none is registered yet, or an administrator opened a key rotation window. */
+    public function keyRegistrationOpen(IdentityLogonService $service): bool
+    {
+        return $service->key_id === null || (bool) $service->key_rotation_until?->isFuture();
+    }
+
+    /**
+     * The service registers its public key. First registration, a registration inside an administrator-opened rotation window,
+     * and a repeat of the already registered key are accepted; anything else is refused (a leaked token alone cannot replace the key).
+     *
+     * @return 'registered'|'unchanged'|'refused'
+     */
+    public function registerKey(IdentityLogonService $service, string $spkiDer): string
+    {
+        $kid = SealedSecrets::keyId($spkiDer);
+        if ($service->key_id !== null && hash_equals($service->key_id, $kid)) {
+            return 'unchanged';
+        }
+        if (! $this->keyRegistrationOpen($service)) {
+            return 'refused';
+        }
+        $rotating = $service->key_id !== null;
+        $service->forceFill([
+            'prev_public_key' => $rotating ? $service->public_key : null, 'prev_key_id' => $rotating ? $service->key_id : null,
+            'prev_key_until' => $rotating ? now()->addSeconds(self::graceSeconds()) : null,
+            'public_key' => base64_encode($spkiDer), 'key_id' => $kid, 'key_registered_at' => now(),
+            'key_confirmed_at' => null, 'key_confirmed_by' => null, 'key_rotation_until' => null,
+        ])->save();
+        $this->audit->log($rotating ? 'identity.logon.service.key_rotated' : 'identity.logon.service.key_registered', 'identity_logon_service', $service->id, null, ['key_id' => $kid], null);
+
+        return 'registered';
+    }
+
+    /** An administrator opens a window in which the service registers a fresh key (it learns about it from its next config call). */
+    public function openKeyRotation(IdentityLogonService $service, ?int $actorId): void
+    {
+        $service->forceFill(['key_rotation_until' => now()->addSeconds(max(900, self::graceSeconds())), 'updated_by' => $actorId])->save();
+        $this->audit->log('identity.logon.service.key_rotation_opened', 'identity_logon_service', $service->id, null, ['key_id' => $service->key_id, 'grace_seconds' => self::graceSeconds()], $actorId);
+    }
+
+    public function confirmKey(IdentityLogonService $service, ?int $actorId): void
+    {
+        if ($service->key_id === null) {
+            return;
+        }
+        $service->forceFill(['key_confirmed_at' => now(), 'key_confirmed_by' => $actorId])->save();
+        $this->audit->log('identity.logon.service.key_confirmed', 'identity_logon_service', $service->id, null, ['key_id' => $service->key_id], $actorId);
+    }
+
+    /** Stops delivery at once: token (current and previous) and keys are wiped, the token file is removed. Turning the service on again starts a fresh enrolment. */
+    public function revoke(IdentityLogonService $service, ?int $actorId): void
+    {
+        $before = ['status' => $service->status, 'key_id' => $service->key_id];
+        $service->forceFill([
+            'status' => IdentityLogonService::DISABLED, 'token_hash' => null, 'prev_token_hash' => null, 'prev_token_until' => null,
+            'public_key' => null, 'key_id' => null, 'prev_public_key' => null, 'prev_key_id' => null, 'prev_key_until' => null, 'key_rotation_until' => null,
+            'key_registered_at' => null, 'key_confirmed_at' => null, 'key_confirmed_by' => null, 'revoked_at' => now(), 'updated_by' => $actorId,
+        ])->save();
+        $path = $this->tokenPath();
+        if (is_file($path)) {
+            @unlink($path);
+        }
+        $this->audit->log('identity.logon.service.revoked', 'identity_logon_service', $service->id, $before, ['status' => 'disabled', 'revoked' => true], $actorId);
+    }
+
+    public function setAllowLegacy(IdentityLogonService $service, bool $allow, ?int $actorId): void
+    {
+        if ($service->allow_legacy_unsealed === $allow) {
+            return;
+        }
+        $service->forceFill(['allow_legacy_unsealed' => $allow, 'updated_by' => $actorId])->save();
+        $this->audit->log('identity.logon.service.legacy_delivery', 'identity_logon_service', $service->id, ['allow_legacy_unsealed' => ! $allow], ['allow_legacy_unsealed' => $allow], $actorId);
+    }
+
+    /**
+     * Splits the service configuration into what may travel in clear and the secret fields (dotted path => plaintext).
+     *
+     * @param  array<string,mixed>  $config
+     * @return array{0:array<string,mixed>,1:array<string,string>}
+     */
+    public function splitSecrets(array $config): array
+    {
+        $secrets = [];
+        foreach (SealedSecrets::SECRET_FIELDS as $path) {
+            [$group, $key] = explode('.', $path, 2);
+            if (isset($config[$group]) && is_array($config[$group]) && array_key_exists($key, $config[$group])) {
+                $secrets[$path] = (string) $config[$group][$key];
+                unset($config[$group][$key]);
+            }
+        }
+
+        return [$config, $secrets];
     }
 
     /** Finds the enabled service of a bearer token (platform lookup; the caller then sets that organisation's context). */
@@ -122,8 +246,12 @@ class LogonServiceManager
             return null;
         }
 
+        $hash = self::hash($token);
+
         return Tenancy::runAsPlatform(fn () => IdentityLogonService::query()
-            ->where('token_hash', self::hash($token))->where('status', IdentityLogonService::ENABLED)->first());
+            ->where('status', IdentityLogonService::ENABLED)->whereNull('revoked_at')
+            ->where(fn ($q) => $q->where('token_hash', $hash)->orWhere(fn ($q2) => $q2->where('prev_token_hash', $hash)->where('prev_token_until', '>', now())))
+            ->first());
     }
 
     public function touch(IdentityLogonService $service): void

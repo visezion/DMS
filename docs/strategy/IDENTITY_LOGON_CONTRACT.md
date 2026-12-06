@@ -83,6 +83,14 @@ The DMS Authentication Service is **part of the DMS server**, not a separate ser
 - `POST /api/v1/identity/logon-events` → batch of `{ at, request_id, username, computer, device_id, op, result, reason, latency_ms, timings_ms, bridge_id }` (no secrets; username is personal data → retention setting).
 - `POST /api/v1/identity/bridges/health` → `{ at, version, ldap:[{host, ok, ms}], dcs:[{host, ok, ms, replication_ok?}] }`.
 
+### 4.1 Sealed delivery of the service configuration (hardening, 2026-12-13)
+
+The service's configuration pull (`GET /api/v1/identity/service/config`) no longer returns the directory account passwords in clear text. The backend seals `openldap.search_password` and `samba.reset_password` to the public key the service registered (`POST /api/v1/identity/service/register-key`), and every request is authenticated by the bearer token **and** an ECDSA signature with that key (timestamp within 5 minutes, one-time nonce). Plain HTTP on loopback is acceptable only because the payload is sealed. Full protocol (message formats, key storage, AAD, rotation, revocation, legacy compatibility): `identity/auth-service/README.md`, section "Sealed secret delivery".
+
+- Algorithms (built-in crypto only): ECDH P-256, HKDF-SHA256, AES-256-GCM; AAD binds service id, settings version, field name, key id and the request nonce.
+- Dashboard: Windows sign-in service page, Sealed secret delivery: key fingerprint and confirmation, create a new token (old one valid for a 10 minute grace window), rotate the key, revoke delivery, and the switch "Allow legacy unsealed delivery" (ON for pre-existing installs, OFF for new ones; warning while ON).
+- Audit actions: `identity.logon.service.token_rotated`, `.key_rotation_opened`, `.key_registered`, `.key_rotated`, `.key_confirmed`, `.revoked`, `.legacy_delivery`. They carry key fingerprints only.
+
 ## 5. Agent ↔ backend (signed command envelopes, existing mechanism)
 
 New job types (signed like every command):

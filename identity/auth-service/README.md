@@ -50,6 +50,9 @@ The local `appsettings.json` / environment only says where to listen and how to 
 | `Server:RequestTimeoutMs` | Upper bound for one whole verification | 15000 |
 | `Backend:BaseUrl` | Backend address. **Must be loopback** (`127.0.0.1`, `::1`, `localhost`); anything else stops the service at start-up | `http://127.0.0.1:8000` |
 | `Backend:TokenFile` | File with the local service token, created by the backend (for example `storage/app/identity/service.token`). Read, never written | none (required) |
+| `Backend:KeyFile` | The service's own key pair for sealed secret delivery (created at first start, restricted permissions, never copy it) | `%ProgramData%\DMS\AuthService\service-key.dat` / `/var/lib/dms-auth-service/service-key.dat` |
+| `Backend:RequireSealed` | Refuse a configuration whose secrets are not sealed (turn on once backend and service are both updated) | `false` |
+| `Backend:CaPemPath` | CA for an `https` backend URL (certificate and host-name validation always on) | OS trust store |
 | `Backend:ConfigPollSeconds` | How often to ask for changed settings (ETag / If-None-Match) | 60 |
 | `Backend:HealthIntervalSeconds` | Health probe and report interval | 60 |
 | `Backend:EventBatchSize`, `EventQueueCapacity`, `EventFlushSeconds` | Event batching; the in-memory queue drops the **oldest** events when full | 100 / 5000 / 5 |
@@ -81,6 +84,47 @@ Config response shape the service expects (snake_case; every field optional; a w
 ```
 
 Events and health go to `POST /api/v1/identity/logon-events` (body `{ "events": [ {at, request_id, username, computer, device_id, op, result, reason, latency_ms, timings_ms, bridge_id} ] }`) and `POST /api/v1/identity/service/health` (body `{ at, version, ldap:[{host, ok, ms}], dcs:[{host, ok, ms, replication_ok}] }`) with the same token. The service waits and retries if the token file does not exist yet.
+
+## Sealed secret delivery (protocol `DMS-SEALED-V1`)
+
+The configuration the service pulls contains the OpenLDAP search password and the Samba `dms-signin` password. They never travel in clear text. Plain HTTP on loopback is acceptable **only because the secret fields are sealed**; the non-secret settings stay plain.
+
+**Key pair.** At its first start the service creates a long-lived ECDH/ECDSA P-256 key pair and saves it in `Backend:KeyFile` (default `%ProgramData%\DMS\AuthService\service-key.dat` on Windows, `/var/lib/dms-auth-service/service-key.dat` elsewhere).
+- Windows: the file is encrypted with DPAPI (`CRYPTPROTECT_LOCAL_MACHINE`) and created with an ACL that grants only SYSTEM and the account the service runs as (inheritance removed, applied at creation).
+- Linux: directory mode 0700, file mode 0600, set at creation. A wider mode found later is tightened with a warning.
+- The private key never leaves the machine. The service logs its fingerprint at start (`Sealed delivery key <sha256 hex>`).
+
+**Enrolment (trust on first use, confirmed by the administrator).** The service posts its public key (base64 SubjectPublicKeyInfo DER) to `POST /api/v1/identity/service/register-key` with the bootstrap bearer token; the request is signed with the new key (proof of possession). The backend accepts the first registration, an identical repeat, and a different key only while an administrator has opened a key rotation window. Anything else gets HTTP 409 `key_already_registered`, so a leaked token alone cannot replace the key. The dashboard (Windows sign-in service, Sealed secret delivery) shows the fingerprint; the administrator compares it with the service log and presses Confirm fingerprint (recorded, not required for delivery).
+
+**Request signature.** Once a key is registered, every call to `/api/v1/identity/...` needs:
+- `Authorization: Bearer <token>`;
+- `X-Dms-Key-Id`: SHA-256 hex of the public key DER; `X-Dms-Timestamp`: unix seconds; `X-Dms-Nonce`: 16 to 64 characters of `A-Za-z0-9_-` (the client uses 24 random base64url characters);
+- `X-Dms-Signature`: base64 of the DER ECDSA P-256 / SHA-256 signature over `DMS-SVC-REQ-V1 \n METHOD \n request-URI-with-query \n timestamp \n nonce \n sha256hex(body) \n key-id` (newline separated, no spaces).
+
+Replay protection: a timestamp more than 5 minutes from the backend's clock is refused (`stale_timestamp`); a nonce already seen for this service within 700 seconds is refused (`replayed_nonce`; the cache is only written after a valid signature); a missing signature is `signature_required`, a wrong one `bad_signature`, an unknown key id `unknown_key`. A service without a registered key may still post health and events with its token, but gets no configuration unless legacy delivery is on (below).
+
+**Sealed answer.** `GET /api/v1/identity/service/config` returns the plain settings plus `service_id`, `key_rotation` and a `sealed` object: `{ v:1, alg:"ECDH-P256+HKDF-SHA256+A256GCM", kid, epk, salt, version, fields:{ "openldap.search_password": b64, "samba.reset_password": b64 } }`.
+- The backend creates a fresh ephemeral P-256 key per answer; `epk` is its public key (base64 SPKI DER).
+- Shared secret: raw ECDH x coordinate (32 bytes). Key: HKDF-SHA256, salt = 32 random bytes (`salt`), info = `DMS-SEALED-V1 aes-256-gcm kid:<key id>`, 32 bytes.
+- Each field: AES-256-GCM, random 12 byte nonce, 16 byte tag; wire value = base64(nonce || ciphertext || tag).
+- AAD per field (UTF-8, newline separated): `DMS-SEALED-V1`, `service:<service id>`, `version:<settings version>`, `field:<field name>`, `kid:<key id>`, `nonce:<X-Dms-Nonce of the request being answered>`. A ciphertext therefore cannot be moved to another field, version, service or key, nor replayed to answer a later request.
+- `version` is a keyed (HMAC-SHA256 with the application key) digest of the whole plaintext configuration; it is also the `ETag`. An unchanged configuration answers `304` with no secrets. The service pins its own `service_id` from the registration answer and uses that, not the one in the response, for the AAD.
+- Any failure to open (wrong key, tampered data, AAD mismatch) is one generic error; the service logs a warning with no detail and keeps its previous settings.
+- Built-in crypto only: PHP `openssl_pkey_derive` / `hash_hkdf` / `openssl_encrypt`, .NET `ECDiffieHellman` / `HKDF` / `AesGcm`. A shared test vector (`identity/auth-service/src/Dms.Identity.AuthService.Tests/TestVectors/sealed-v1.json`) holds a fixed key pair, a PHP-produced and a .NET-produced envelope and signature; both test suites open the other's envelope and reproduce it byte for byte.
+
+**Token and key rotation, revocation.**
+- Create a new token: the new token is written to the token file; the previous one keeps working for the grace window (`dms.identity_rotation_grace_seconds`, default 600, minimum 60). The service re-reads the file on every call, so it never sees a gap.
+- Rotate the key: the dashboard opens a window; the next config answer carries `key_rotation: true`; the service saves a new key, registers it (signed with the new key) and switches. The old key keeps working (and answers are sealed to whichever key signed the request) for the grace window.
+- Revoke delivery: the token (current and previous), the registered keys and the token file are wiped at once and the service is disabled; turning it on again is a fresh enrolment.
+- All of these are audited (`identity.logon.service.token_rotated`, `key_rotation_opened`, `key_registered`, `key_rotated`, `key_confirmed`, `revoked`, `legacy_delivery`) with key fingerprints only, never a secret or a token.
+
+**Compatibility.**
+- New backend, old service (no key): the configuration is served in the old unsealed form only while **Allow legacy unsealed delivery** is on (per service; default ON for services that existed when this was installed, OFF for new installs). The dashboard shows a warning while it is on and when the unsealed form was last served; the backend logs a warning at most once an hour. Once a key is registered the unsealed form is never served again, even with the switch on.
+- New service, old backend: registration returns 404/405, the service logs a warning and falls back to the old bearer-only exchange (re-checked every 10 minutes). `Backend:RequireSealed: true` turns that fallback, and an unsealed answer from a new backend, into a refusal.
+
+**Transport.** `Backend:BaseUrl` must stay a loopback address (`Security/LoopbackGuard.cs` in the service, the loopback and no-proxy-header check in `VerifyIdentityService` in the backend). If the URL is `https`, the connection uses normal certificate and host-name validation against the operating system trust store, or against `Backend:CaPemPath` when set; validation is never disabled.
+
+**Hygiene.** No secret reaches a log, an audit record, an exception text or an API error body on either side: error bodies carry only a reason code, the service never logs response bodies, key material and plaintext buffers are zeroed after use (`CryptographicOperations.ZeroMemory`) where the platform allows.
 
 ## Endpoints
 

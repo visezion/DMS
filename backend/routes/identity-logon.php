@@ -20,6 +20,9 @@ Route::middleware('auth')->prefix('admin/identity/logon')->name('admin.identity.
     Route::middleware('permission:identity.logon.manage')->group(function () {
         Route::post('/settings', [LogonSettingsController::class, 'update'])->name('settings.update');
         Route::post('/service/rotate', [LogonServiceController::class, 'rotate'])->middleware('throttle:5,1')->name('service.rotate');
+        Route::post('/service/revoke', [LogonServiceController::class, 'revoke'])->middleware('throttle:5,1')->name('service.revoke');
+        Route::post('/service/key/confirm', [LogonServiceController::class, 'confirmKey'])->middleware('throttle:10,1')->name('service.key.confirm');
+        Route::post('/service/legacy', [LogonServiceController::class, 'legacy'])->middleware('throttle:10,1')->name('service.legacy');
         Route::post('/service/packages', [LogonServiceController::class, 'uploadPackage'])->middleware('throttle:10,1')->name('service.packages.store');
         Route::post('/service/deploy', [LogonServiceController::class, 'deploy'])->middleware('throttle:20,1')->name('service.deploy');
     });

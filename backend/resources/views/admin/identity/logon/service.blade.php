@@ -35,10 +35,44 @@
             @endif
         </x-ui.card>
 
+        @if ($svc?->allow_legacy_unsealed)
+            <x-ui.alert tone="warning" data-legacy-warning>
+                <p><strong>Legacy unsealed delivery is on.</strong> A sign-in service that has not registered a key still receives the directory account passwords in clear text over this server's loopback address. Update the service, wait until it shows a registered key below, then switch this off.@if ($svc->legacy_last_served_at) <span>The unsealed form was last served</span> <span>{{ $svc->legacy_last_served_at->diffForHumans() }}</span>.@endif</p>
+            </x-ui.alert>
+        @endif
+
         @if ($canManage)
             <x-ui.card title="Service token" description="The service on this server reads its local token from a file. The token is never shown.">
                 <p class="text-sm">Token file: <code>{{ $tokenFile }}</code></p>
-                <form method="POST" action="{{ route('admin.identity.logon.service.rotate') }}" class="mt-2">@csrf<x-ui.button type="submit" size="sm" :disabled="! $enabled">Create a new token</x-ui.button></form>
+                <form method="POST" action="{{ route('admin.identity.logon.service.rotate') }}" class="mt-2">@csrf<input type="hidden" name="what" value="token"><x-ui.button type="submit" size="sm" :disabled="! $enabled">Create a new token</x-ui.button></form>
+                <p class="text-xs mt-2">The running service picks up the new token by itself. The old token keeps working for <span>{{ $grace }}</span> minutes so nothing is interrupted.</p>
+            </x-ui.card>
+
+            <x-ui.card title="Sealed secret delivery" description="The directory account passwords reach the service encrypted to a key that only the service holds." data-sealed-card>
+                @if ($svc?->key_id)
+                    <p class="text-sm">Registered key fingerprint (SHA-256): <code data-key-fingerprint>{{ $keyFingerprint }}</code>
+                        <x-ui.badge :tone="$svc->key_confirmed_at ? 'success' : 'warning'" :label="$svc->key_confirmed_at ? 'Fingerprint confirmed' : 'Not confirmed yet'" /></p>
+                    <p class="text-xs mt-1"><span>Registered</span> <span>{{ $svc->key_registered_at?->diffForHumans() }}</span>. @if ($svc->sealed_last_served_at)<span>Sealed settings last delivered</span> <span>{{ $svc->sealed_last_served_at->diffForHumans() }}</span>. @endif @if ($svc->key_rotation_until?->isFuture())<span>A key rotation is waiting for the service until</span> <span>{{ $svc->key_rotation_until->format('H:i') }}</span>.@endif</p>
+                    <p class="text-xs mt-1">Compare the fingerprint with the one in the service log on the server (line "Sealed delivery key"), then confirm it.</p>
+                @else
+                    <p class="text-sm">The service has not registered a key yet. It does this by itself the first time it starts with this version.</p>
+                @endif
+                <div class="flex flex-wrap gap-2 mt-3">
+                    @if ($svc?->key_id && ! $svc->key_confirmed_at)
+                        <form method="POST" action="{{ route('admin.identity.logon.service.key.confirm') }}">@csrf<x-ui.button type="submit" size="sm" variant="primary">Confirm fingerprint</x-ui.button></form>
+                    @endif
+                    <form method="POST" action="{{ route('admin.identity.logon.service.rotate') }}">@csrf<input type="hidden" name="what" value="key"><x-ui.button type="submit" size="sm" :disabled="! $enabled">Rotate the key</x-ui.button></form>
+                    <form method="POST" action="{{ route('admin.identity.logon.service.rotate') }}">@csrf<input type="hidden" name="what" value="both"><x-ui.button type="submit" size="sm" :disabled="! $enabled">Rotate token and key</x-ui.button></form>
+                    <form method="POST" action="{{ route('admin.identity.logon.service.revoke') }}" onsubmit="return confirm('Stop delivering settings to the sign-in service now?')">@csrf<x-ui.button type="submit" size="sm" variant="danger" :disabled="! $svc">Revoke delivery</x-ui.button></form>
+                </div>
+                @if ($svc)
+                    <form method="POST" action="{{ route('admin.identity.logon.service.legacy') }}" class="mt-3 flex items-center gap-2" data-legacy-form>@csrf
+                        <input type="hidden" name="allow" value="{{ $svc->allow_legacy_unsealed ? 0 : 1 }}">
+                        <span class="text-sm">Allow legacy unsealed delivery: <strong>{{ $svc->allow_legacy_unsealed ? 'On' : 'Off' }}</strong></span>
+                        <x-ui.button type="submit" size="sm">{{ $svc->allow_legacy_unsealed ? 'Switch off' : 'Switch on' }}</x-ui.button>
+                    </form>
+                    <p class="text-xs mt-1">On lets an old service that cannot register a key keep working; it then receives the passwords unsealed. New installs start with it off.</p>
+                @endif
             </x-ui.card>
 
             <x-ui.card title="Package for computers" description="The Windows files (sign-in tile and service) that the agent installs. The fingerprint is computed here.">

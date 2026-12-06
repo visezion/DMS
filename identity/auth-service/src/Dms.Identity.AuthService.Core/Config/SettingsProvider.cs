@@ -17,6 +17,15 @@ public sealed class RemoteConfig
     [JsonPropertyName("revoked_serials")] public List<string>? RevokedSerials { get; set; }
     [JsonPropertyName("ca_pem")] public string? CaPem { get; set; }
 
+    /// <summary>Backend's id of this service (sealed deliveries only).</summary>
+    [JsonPropertyName("service_id")] public string? ServiceId { get; set; }
+
+    /// <summary>True while an administrator has asked for a key rotation: the service creates a new key and registers it.</summary>
+    [JsonPropertyName("key_rotation")] public bool? KeyRotation { get; set; }
+
+    /// <summary>The secret fields, encrypted to the service key (see <see cref="Security.SealedSecrets"/>). Absent from a legacy (unsealed) delivery.</summary>
+    [JsonPropertyName("sealed")] public Security.SealedEnvelope? Sealed { get; set; }
+
     public sealed class RemoteOpenLdap
     {
         [JsonPropertyName("hosts")] public List<string>? Hosts { get; set; }

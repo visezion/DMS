@@ -60,10 +60,14 @@ class WindowsSignInTest extends TestCase
         return app(LogonServiceManager::class);
     }
 
-    /** Enables the service and reads the plain token from the token file, as the service on the server would. */
+    /**
+     * Enables the service and reads the plain token from the token file, as the service on the server would. New installs have legacy
+     * unsealed delivery off; these tests exercise the bearer-only channel, so it is switched on here (sealed delivery: SealedSecretDeliveryTest).
+     */
     private function token(): string
     {
         $this->manager()->enable(null);
+        $this->manager()->setAllowLegacy($this->manager()->current(), true, null);
 
         return trim((string) file_get_contents($this->manager()->tokenPath()));
     }
@@ -188,6 +192,7 @@ class WindowsSignInTest extends TestCase
         [$ldap, $samba] = $this->connectors();
         $admin = $this->makeUser(['identity.logon.view', 'identity.logon.manage']);
         $this->actingAs($admin)->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['ldap_connector_id' => $ldap->id, 'samba_connector_id' => $samba->id, 'service_enabled' => '1']))->assertRedirect();
+        $this->manager()->setAllowLegacy($this->manager()->current(), true, null);
         $token = trim((string) file_get_contents($this->manager()->tokenPath()));
         $this->post(route('admin.identity.logon.service.rotate'))->assertRedirect();
         $this->getJson('/api/v1/identity/service/config', $this->auth(trim((string) file_get_contents($this->manager()->tokenPath()))))->assertOk();

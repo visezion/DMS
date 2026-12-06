@@ -1,3 +1,9 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-sealed-secrets">
+            <p class="font-medium text-slate-900">Windows sign-in: sealed secrets, token and key rotation, revoke.</p>
+            <p>- The directory account passwords now reach the sign-in service encrypted to a key only the service holds, and the service signs its requests, so sniffing the local connection or copying the service token no longer reveals them. Needs the updated sign-in service; it registers its key by itself.</p>
+            <p>- On the Windows sign-in service page: create a new token or rotate the key with a 10 minute grace window, confirm the key fingerprint, and revoke delivery at once. All of it is audited, never with a secret.</p>
+            <p>- Installs that already existed keep the switch Allow legacy unsealed delivery on so nothing stops working, and show a warning while it is on. New installs start with it off. Plain HTTP to the local backend is acceptable only because the payload is sealed; HTTPS to the backend is supported with normal certificate checks.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-gpo-organisation">
             <p class="font-medium text-slate-900">Group Policy: the Organisation page.</p>
             <p>- Where they apply is now Organisation: the domain's OU tree with folders, PC and GPO counts and a search, and the open OU on the right with its PCs (managed by DMS, online), its GPO links and every GPO that reaches it in precedence order.</p>

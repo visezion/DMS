@@ -634,6 +634,16 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li>After the restart the agent reports the PC as domain-joined at its next check-in. Now you can install the sign-in tile.</li>
                 </ol>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Note</strong>If Windows says the domain does not exist, the PC cannot find the domain controller. Check that its DNS points to a domain controller.</div></x-ui.alert>
+
+                <h3 id="signin-sealed">Sealed secret delivery, token and key rotation</h3>
+                <p>The sign-in service gets the directory account passwords from DMS only in sealed form. At its first start it creates its own key pair and registers the public key with DMS. From then on DMS encrypts the passwords to that key and every request from the service is signed, so listening on the local connection or holding a copied token is not enough to read the passwords.</p>
+                <ul class="dk-list">
+                    <li>On the Windows sign-in service page, the card Sealed secret delivery shows the key fingerprint. Compare it with the line Sealed delivery key in the service log, then press Confirm fingerprint.</li>
+                    <li>Create a new token, Rotate the key, or Rotate token and key whenever you want. The running service picks the new values up by itself and the old ones keep working for 10 minutes.</li>
+                    <li>Revoke delivery stops everything at once: the token and the key are wiped. Turn the service on again to enrol it with new ones.</li>
+                    <li>Every rotation and revocation is written to the audit log. Passwords and keys never are.</li>
+                </ul>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Legacy unsealed delivery</strong>Installs that existed before this feature have the switch Allow legacy unsealed delivery on, so an old service keeps working, and the page shows a warning while it is on. Update the service, wait until a key is shown, then switch it off. New installs start with it off.</div></x-ui.alert>
             </section>
 
             <section id="guide-group-policy" class="dk-section" data-docs-section>
@@ -1043,6 +1053,7 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <li>If a re-image shows <strong>stalled</strong>, the PC did not come back within 6 hours. Go to the PC: the WinPE logs are in <code>\DMSRecovery\logs</code>, the first-start log in <code>C:\DMSRecovery\logs\bootstrap.log</code>. See the Imaging part of the Operations Runbook below.</li>
                     <li>If a PC made from an image with a sealed agent does not appear, run <code>&amp; 'C:\Program Files\DMS Agent\Dms.Agent.Service.exe' seal-status</code> on it: it says whether it still waits (Windows setup not finished, or the image was not made with sysprep). A refused token (expired, used up, revoked) is in <code>C:\ProgramData\DMS\Diagnostics\last-enrollment-error.txt</code>.</li>
                     <li>If an image upload stops, choose the same file again and press Upload: it continues where the server stopped. A file stuck in "being checked" is finished by <code>php artisan dms:imaging:process</code>.</li>
+                    <li>If the sign-in service log says the backend already has a different key for it, open the Windows sign-in service page and press Rotate the key. The service registers its key again by itself.</li>
                     <li>If Windows sign-in or its health page shows a directory server as not answering while the server itself is fine, check the Authentication Service log. Calls stuck inside the LDAP library are refused after 8 and the service restarts itself after 5 minutes; a manual restart is never required.</li>
                 </ul>
             </section>
