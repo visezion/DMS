@@ -1,11 +1,30 @@
 using System.Text.Json;
 using Dms.Agent.Core.Jobs.Handlers;
+using Dms.Agent.Core.Protocol;
+using Dms.Agent.Core.Security;
+using Dms.Agent.Core.Transport;
 
 namespace Dms.Agent.Core.Runtime;
 
+/// <summary>
+/// Runs remediation commands as SYSTEM. Off unless DMS_AUTONOMOUS_REMEDIATION=true, and even then it only
+/// acts on a rules file that is a server-signed container (command type "autonomous_remediation_rules",
+/// payload.rules), re-verified on every run. A plain local JSON file is refused and never executed.
+/// The backend does not issue that command type yet, so the loop is effectively inert until it does.
+/// </summary>
 public sealed class AutonomousRemediationLoop
 {
     private DateTimeOffset _lastRun = DateTimeOffset.MinValue;
+    private readonly CommandEnvelopeVerifier _verifier;
+    private readonly bool _verifierInjected;
+    private readonly Func<string?> _deviceIdResolver;
+
+    public AutonomousRemediationLoop(CommandEnvelopeVerifier? verifier = null, Func<string?>? deviceIdResolver = null)
+    {
+        _verifierInjected = verifier is not null;
+        _verifier = verifier ?? new CommandEnvelopeVerifier(new ReplayProtector());
+        _deviceIdResolver = deviceIdResolver ?? SignedStateFile.ResolveEnrolledDeviceId;
+    }
 
     public async Task<Dictionary<string, object?>> RunOnceAsync(CancellationToken cancellationToken)
     {
@@ -37,17 +56,37 @@ public sealed class AutonomousRemediationLoop
             return new Dictionary<string, object?> { ["enabled"] = true, ["executed"] = 0, ["rules_file"] = rulesPath, ["skipped"] = "missing_rules_file" };
         }
 
-        JsonDocument doc;
-        try
+        if (!_verifierInjected)
         {
-            doc = JsonDocument.Parse(await File.ReadAllTextAsync(rulesPath, cancellationToken));
-        }
-        catch
-        {
-            return new Dictionary<string, object?> { ["enabled"] = true, ["executed"] = 0, ["rules_file"] = rulesPath, ["skipped"] = "invalid_rules_json" };
+            _verifier.UpdateKeys(SignedStateFile.TrustedCommandKeys());
         }
 
-        if (!doc.RootElement.TryGetProperty("rules", out var rulesNode) || rulesNode.ValueKind != JsonValueKind.Array)
+        SignedStateReadResult read = SignedStateFile.Read(
+            rulesPath,
+            _verifier,
+            _deviceIdResolver() ?? string.Empty,
+            TimeSpan.FromHours(24));
+        if (!read.Ok || read.Command is null)
+        {
+            return new Dictionary<string, object?>
+            {
+                ["enabled"] = true,
+                ["executed"] = 0,
+                ["rules_file"] = rulesPath,
+                ["skipped"] = "refused_unsigned_or_invalid",
+                ["error_code"] = read.ErrorCode,
+                ["error"] = $"remediation rules refused, not executed: {read.Error}",
+            };
+        }
+
+        if (!string.Equals(read.Command.Envelope.Type, "autonomous_remediation_rules", StringComparison.Ordinal)
+            || read.Command.Envelope.Payload.GetValueOrDefault("rules") is not { } rulesObject)
+        {
+            return new Dictionary<string, object?> { ["enabled"] = true, ["executed"] = 0, ["rules_file"] = rulesPath, ["skipped"] = "no_rules" };
+        }
+
+        JsonElement rulesNode = rulesObject is JsonElement element ? element : JsonSerializer.SerializeToElement(rulesObject);
+        if (rulesNode.ValueKind != JsonValueKind.Array)
         {
             return new Dictionary<string, object?> { ["enabled"] = true, ["executed"] = 0, ["rules_file"] = rulesPath, ["skipped"] = "no_rules" };
         }

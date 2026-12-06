@@ -197,4 +197,7 @@ public static class ErrorCodes
     public const string Interrupted = "E_INTERRUPTED";
 
     public const string JobTimeout = "E_JOB_TIMEOUT";
+
+    /// <summary>Persisted privileged content (restore manifest, remediation rules) is not a server-signed container: it is never executed.</summary>
+    public const string Unsigned = "E_UNSIGNED";
 }

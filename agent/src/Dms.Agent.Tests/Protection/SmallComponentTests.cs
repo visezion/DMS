@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Dms.Agent.Core.Jobs.Handlers;
 using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Protection.Maintenance;
@@ -138,14 +139,20 @@ public class RebootRestoreProfileAliasTests
                 },
             });
 
+            // The persistent manifest is only stored together with the server-signed command that carried it (SignedStateFile).
+            Dms.Agent.Core.Security.SignedCommandContext.Current = new SignedCommandDto { Envelope = envelope, Signature = new SignatureDto { Kid = "test", Alg = "Ed25519", Sig = "AAAA" } };
             (string status, int exit, object? result) = await handler.ExecuteAsync(envelope, CancellationToken.None);
+            Dms.Agent.Core.Security.SignedCommandContext.Current = null;
 
             Assert.True(status == "success", JsonSerializer.Serialize(result));
             Assert.Equal(0, exit);
             string manifestPath = Path.Combine(root, "DMS", "Restore", "persistent-restore.json");
-            using JsonDocument manifest = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath));
-            Assert.Equal("full_restore_fast", manifest.RootElement.GetProperty("generated_from_profile").GetString());
-            Assert.True(manifest.RootElement.GetProperty("steps").GetArrayLength() > 0);
+            using JsonDocument stored = JsonDocument.Parse(await File.ReadAllTextAsync(manifestPath));
+            Assert.Equal(profile, stored.RootElement.GetProperty("rule_config").GetProperty("profile").GetString());
+            // At boot the manifest is re-derived from that config.
+            JsonObject manifest = PolicyApplyHandler.BuildRestoreManifest(stored.RootElement.GetProperty("rule_config"), root);
+            Assert.Equal("full_restore_fast", manifest["generated_from_profile"]!.GetValue<string>());
+            Assert.True(manifest["steps"]!.AsArray().Count > 0);
         }
         finally
         {

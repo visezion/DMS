@@ -452,6 +452,23 @@ class DeviceCheckinController extends Controller
             'checkin_id' => ['nullable', 'string', 'max:128'],
         ]);
 
+        // The agent replays results from its durable offline outbox, so the same result can arrive more than once, even at the same time.
+        // The run row is locked for the whole transaction: of two concurrent submissions the second one waits, then finds the idempotency key
+        // of the first in the job events and is acknowledged as a duplicate instead of applying the state transition twice.
+        return DB::transaction(function () use ($request, $auditLogger, $signer, $payload) {
+            JobRun::query()
+                ->where('id', $payload['job_run_id'])
+                ->where('device_id', $payload['device_id'])
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            return $this->applyJobResult($request, $auditLogger, $signer, $payload);
+        });
+    }
+
+    /** @param array<string,mixed> $payload the validated job-result request */
+    private function applyJobResult(Request $request, AuditLogger $auditLogger, CommandEnvelopeSigner $signer, array $payload): JsonResponse
+    {
         $run = JobRun::query()->where('id', $payload['job_run_id'])->where('device_id', $payload['device_id'])->firstOrFail();
         $relayed = $this->relayedContext($request);
         // Idempotent by job_run_id + idempotency_key: the same result delivered twice is applied once. A relayed (possibly very late) result

@@ -3038,36 +3038,24 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
                 : "persistent reboot restore mode cleanup incomplete");
         }
 
-        JsonObject manifest = BuildRestoreManifestFromConfig(config);
-        if (!HasActionableRestoreEntries(manifest))
-        {
-            var generatedManifest = BuildProfileRestoreManifest(config, programData);
-            if (HasActionableRestoreEntries(generatedManifest))
-            {
-                manifest = generatedManifest;
-            }
-        }
+        JsonObject manifest = BuildRestoreManifest(config, programData);
         if (!HasActionableRestoreEntries(manifest))
         {
             return (false, "reboot_restore_mode requires actions (steps/restore_steps/cleanup_paths) or a supported profile");
         }
 
-        manifest["schema"] ??= "dms.restore-manifest.v1";
-        manifest["created_at"] ??= DateTimeOffset.UtcNow.ToString("O");
-        manifest["persistent_mode"] = true;
-        manifest["managed_by"] = "dms.policy.reboot_restore_mode";
-
         if (enforce)
         {
-            Directory.CreateDirectory(restoreRoot);
-            string tempPath = Path.Combine(restoreRoot, $"persistent-restore-{Guid.NewGuid():N}.tmp");
-            string manifestJson = manifest.ToJsonString();
-            await File.WriteAllTextAsync(tempPath, manifestJson, cancellationToken);
-            if (File.Exists(persistentPath))
+            // The startup applier runs this content as SYSTEM, so it is persisted only together with the
+            // server-signed command it came from and re-verified on every boot (see SignedStateFile).
+            SignedCommandDto? signedCommand = SignedCommandContext.Current;
+            if (signedCommand is null)
             {
-                File.Delete(persistentPath);
+                return (false, "persistent restore manifest refused: no server-signed command in context");
             }
-            File.Move(tempPath, persistentPath);
+
+            Directory.CreateDirectory(restoreRoot);
+            SignedStateFile.Write(persistentPath, signedCommand, config);
         }
 
         bool exists = File.Exists(persistentPath);
@@ -3097,6 +3085,37 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
         }
 
         return (true, "persistent reboot restore mode enabled");
+    }
+
+    /// <summary>
+    /// Deterministically derives the restore manifest from a reboot_restore_mode rule config. Shared with
+    /// <see cref="StartupRestoreApplier"/>, which re-derives it from the verified signed payload at boot.
+    /// </summary>
+    internal static JsonObject BuildRestoreManifest(JsonElement config, string programData)
+    {
+        JsonObject manifest = BuildRestoreManifestFromConfig(config);
+        if (!HasActionableRestoreEntries(manifest))
+        {
+            var generatedManifest = BuildProfileRestoreManifest(config, programData);
+            if (HasActionableRestoreEntries(generatedManifest))
+            {
+                manifest = generatedManifest;
+            }
+        }
+
+        manifest["schema"] ??= "dms.restore-manifest.v1";
+        manifest["created_at"] ??= DateTimeOffset.UtcNow.ToString("O");
+        manifest["persistent_mode"] = true;
+        manifest["managed_by"] = "dms.policy.reboot_restore_mode";
+        return manifest;
+    }
+
+    internal static bool HasActionableRestoreEntries(JsonObject manifest)
+    {
+        bool hasCleanupPaths = manifest["cleanup_paths"] is JsonArray cleanupPaths && cleanupPaths.Count > 0;
+        bool hasSteps = manifest["steps"] is JsonArray steps && steps.Count > 0;
+        bool hasRestoreSteps = manifest["restore_steps"] is JsonArray restoreSteps && restoreSteps.Count > 0;
+        return hasCleanupPaths || hasSteps || hasRestoreSteps;
     }
 
     private static JsonObject BuildRestoreManifestFromConfig(JsonElement config)
@@ -3266,14 +3285,6 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
             JsonValueKind.String when bool.TryParse(node.GetString(), out var parsed) => parsed,
             _ => fallback,
         };
-    }
-
-    private static bool HasActionableRestoreEntries(JsonObject manifest)
-    {
-        bool hasCleanupPaths = manifest["cleanup_paths"] is JsonArray cleanupPaths && cleanupPaths.Count > 0;
-        bool hasSteps = manifest["steps"] is JsonArray steps && steps.Count > 0;
-        bool hasRestoreSteps = manifest["restore_steps"] is JsonArray restoreSteps && restoreSteps.Count > 0;
-        return hasCleanupPaths || hasSteps || hasRestoreSteps;
     }
 
     private static void TryDeleteFile(string path)
