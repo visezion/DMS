@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-account-lifecycle">
+            <p class="font-medium text-slate-900">Windows sign-in: leavers lose their Windows account (account lifecycle).</p>
+            <p>- New Account lifecycle page under Windows sign-in. When a person is disabled, suspended or deleted in OpenLDAP, DMS disables their Samba AD account, so the normal Windows sign-in, Remote Desktop and file shares stop working too; the account is enabled again when the person is active again. It starts as a preview; choose Make the changes to turn it on.</p>
+            <p>- Safety: it only acts on a recent, complete OpenLDAP sync, stops when a run would disable too many accounts, never enables an account someone else disabled and never deletes files or profiles. Optional: quarantine OU, orphan accounts, deletion after a number of days, and signing the person out of the computers they used (agent 1.9.0).</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-gpo-organisation">
             <p class="font-medium text-slate-900">Group Policy: the Organisation page.</p>
             <p>- Where they apply is now Organisation: the domain's OU tree with folders, PC and GPO counts and a search, and the open OU on the right with its PCs (managed by DMS, online), its GPO links and every GPO that reaches it in precedence order.</p>

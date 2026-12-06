@@ -22,7 +22,7 @@ public static class UserNotifier
     public const int MaxTitleLength = 120;
     public const int MaxMessageLength = 1000;
 
-    public static NotifyOutcome Notify(IWtsApi wts, string title, string message, int timeoutSeconds)
+    public static NotifyOutcome Notify(IWtsApi wts, string title, string message, int timeoutSeconds, Func<WtsSession, bool>? only = null)
     {
         IReadOnlyList<WtsSession> sessions;
         try
@@ -37,7 +37,7 @@ public static class UserNotifier
         string safeTitle = Clip(title, MaxTitleLength);
         string safeMessage = Clip(message, MaxMessageLength);
         int displayable = 0, delivered = 0, failed = 0;
-        foreach (WtsSession session in sessions.Where(s => s.CanDisplay))
+        foreach (WtsSession session in sessions.Where(s => s.CanDisplay && (only is null || only(s))))
         {
             displayable++;
             bool sent;
@@ -158,6 +158,12 @@ public sealed class PowerActionHandler(ProtectionRuntime runtime) : ProtectionHa
         string? message = payload.GetString("message");
         bool onlyIfNoUsers = payload.GetBool("only_if_no_users") ?? false;
         bool force = payload.GetBool("force") ?? false;
+        // logoff of one person only (account lifecycle). Matched on the user name, with or without the domain.
+        string? user = payload.GetString("user")?.Trim();
+        if (user is { Length: > 0 } && action != "logoff")
+        {
+            throw new PayloadException("'user' is only allowed with logoff.");
+        }
 
         IReadOnlyList<WtsSession>? sessions = null;
         string? enumerationError = null;
@@ -187,7 +193,7 @@ public sealed class PowerActionHandler(ProtectionRuntime runtime) : ProtectionHa
         return action switch
         {
             "restart" or "shutdown" => await RunShutdownAsync(action, delay, Math.Max(delay, RestartPolicy.MinDelaySeconds), message, force, cancellationToken).ConfigureAwait(false),
-            _ => await RunSessionActionAsync(action, delay, message, sessions, enumerationError, cancellationToken).ConfigureAwait(false),
+            _ => await RunSessionActionAsync(action, delay, message, user is { Length: > 0 } ? sessions?.Where(s => IsUser(s, user)).ToArray() : sessions, enumerationError, cancellationToken, user).ConfigureAwait(false),
         };
     }
 
@@ -248,9 +254,13 @@ public sealed class PowerActionHandler(ProtectionRuntime runtime) : ProtectionHa
     }
 
     private async Task<(string Status, int ExitCode, object? Result)> RunSessionActionAsync(
-        string action, int delay, string? message, IReadOnlyList<WtsSession>? sessions, string? enumerationError, CancellationToken cancellationToken)
+        string action, int delay, string? message, IReadOnlyList<WtsSession>? sessions, string? enumerationError, CancellationToken cancellationToken, string? user = null)
     {
         var response = new Dictionary<string, object?> { ["action"] = action, ["delay_seconds"] = delay };
+        if (user is { Length: > 0 })
+        {
+            response["user"] = user;
+        }
         if (sessions is null)
         {
             return await FailAsync(
@@ -271,7 +281,7 @@ public sealed class PowerActionHandler(ProtectionRuntime runtime) : ProtectionHa
             string notice = string.IsNullOrWhiteSpace(message)
                 ? $"DMS: your session will be {(action == "lock" ? "locked" : "signed out")} in {delay} second(s)."
                 : message;
-            UserNotifier.Notify(Runtime.Wts, "DMS", notice, Math.Min(delay, 3600));
+            UserNotifier.Notify(Runtime.Wts, "DMS", notice, Math.Min(delay, 3600), user is { Length: > 0 } ? s => IsUser(s, user) : null);
             ScheduleBackground(async () =>
             {
                 await Runtime.Delay(TimeSpan.FromSeconds(delay), CancellationToken.None).ConfigureAwait(false);
@@ -292,6 +302,16 @@ public sealed class PowerActionHandler(ProtectionRuntime runtime) : ProtectionHa
         response["executed"] = true;
         response["message"] = $"The {action} was applied to {done} of {targets.Length} session(s).";
         return await SuccessAsync(response, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>The session belongs to <paramref name="user"/> (<c>name</c> or <c>DOMAIN\name</c>, case-insensitive).</summary>
+    internal static bool IsUser(WtsSession session, string user)
+    {
+        int slash = user.LastIndexOf('\\');
+        string name = slash >= 0 ? user[(slash + 1)..] : user;
+        string? domain = slash > 0 ? user[..slash] : null;
+        return string.Equals(session.UserName, name, StringComparison.OrdinalIgnoreCase)
+            && (domain is null || string.Equals(session.Domain, domain, StringComparison.OrdinalIgnoreCase));
     }
 
     private (int Done, int Failed) ApplyToSessions(string action, IEnumerable<WtsSession> targets)

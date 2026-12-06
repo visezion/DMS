@@ -3,6 +3,7 @@
         ['Authentication activity', 'admin.identity.logon.activity'],
         ['Service', 'admin.identity.logon.service'],
         ['Settings', 'admin.identity.logon.settings'],
+        ['Account lifecycle', 'admin.identity.logon.lifecycle'],
     ];
     $logonTabItems = [];
     foreach ($tabs as [$label, $route]) {

@@ -331,8 +331,13 @@ class ProtectionCommandValidator
             'message' => ['nullable', 'string', 'max:500'],
             'only_if_no_users' => ['nullable', 'boolean'],
             'force' => ['nullable', 'boolean'],
+            // logoff of one person only (account lifecycle); agents before AdAccountLifecycleService::USER_LOGOFF_MIN_AGENT ignore it.
+            'user' => ['nullable', 'string', 'max:104', 'regex:/^[^\x00-\x1f"\/\[\]:;|=,+*?<>@]+$/'],
         ]);
         $this->failIfInvalid($validator);
+        if (isset($params['user']) && $params['user'] !== '' && $params['action'] !== 'logoff') {
+            throw ProtectionException::validation(['params.user' => ['user is only allowed with the logoff action.']]);
+        }
 
         return [
             'action' => (string) $params['action'],
@@ -340,7 +345,7 @@ class ProtectionCommandValidator
             'message' => (string) ($params['message'] ?? ''),
             'only_if_no_users' => (bool) ($params['only_if_no_users'] ?? false),
             'force' => (bool) ($params['force'] ?? false),
-        ];
+        ] + (isset($params['user']) && $params['user'] !== '' ? ['user' => (string) $params['user']] : []);
     }
 
     /**

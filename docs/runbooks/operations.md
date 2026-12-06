@@ -310,6 +310,13 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - If a host shows `ok: false` while it answers other clients quickly, the LDAP library in the service is stuck. The service refuses new directory calls once 8 are stuck and exits with code 75 after one stays stuck for 5 minutes; systemd (`Restart=always`), Supervisor (`autorestart=unexpected`) and the Windows service (recovery actions plus `sc failureflag 1`, set by `install-windows-service.ps1`) restart it. A Windows service installed before this change needs `sc.exe failureflag DmsAuthService 1` once.
 - If it keeps restarting, check the directory server's TLS (StartTLS or LDAPS certificate, CA) and the network path; the restarts only limit the damage.
 
+## Windows sign-in: a person who left can still sign in to Windows
+- Open Windows sign-in, Account lifecycle. If the mode is "Preview only", DMS only reports; choose "Make the changes" after checking a preview.
+- "Stopped" on the last run: read the reason. The last OpenLDAP sync failed, was stopped by its own safety brake, or is older than "Newest sync it trusts"; fix the sync (Directory, Sync) first. "Would disable or delete N accounts at once": check that the OpenLDAP filter and search base are right; when the change is expected (end of term), run past the safety limit by typing DISABLE.
+- An account in the list with an error such as "Insufficient access rights": the lifecycle account (or the sign-in account) lacks write access to `userAccountControl` or the marker attribute in the managed OU. Run Group Policy, Domain connection, Set up automatically again.
+- The person is shown as disabled in DMS and in AD but still has a session: sign-outs need agent 1.9.0+ and a DMS sign-in in the last 12 hours. Use Log off users on the device. An offline PC accepts cached credentials until it reaches a domain controller.
+- An account disabled by someone in AD is never enabled by DMS ("Left alone"); enable it in AD yourself if that was a mistake.
+
 ## Turkish translation: English text on a Turkish page
 - Find what is missing: `DMS_I18N_REPORT=missing.json php artisan test --filter=TurkishCoverageTest` (lists each phrase and the pages it appears on).
 - Add the phrases to `backend/lang/tr/runtime/manual.php` (English exactly as rendered => Turkish; `#` for numbers). Use proper Turkish letters and the same terms as the rest (cihaz, ajan, ilke, görev, imaj, etki alanı).

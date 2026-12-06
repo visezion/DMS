@@ -64,4 +64,26 @@ return [
         ],
         'related' => [['Authentication activity', 'admin.identity.logon.activity'], ['Windows sign-in service', 'admin.identity.logon.service'], ['Integrations', 'admin.integrations.index']],
     ],
+
+    'admin.identity.logon.lifecycle' => [
+        'purpose' => 'Keeps the Samba AD accounts in line with OpenLDAP. When a person is disabled, suspended or deleted in OpenLDAP, DMS disables their Windows account, so the standard Windows sign-in, Remote Desktop and file shares stop working too, not only the DMS tile.',
+        'actions' => [
+            'Preview now: see which accounts would be disabled or enabled again, without changing anything.',
+            'Choose "Make the changes" to let DMS disable and enable accounts on every run and right after each directory sync.',
+            'Optionally move disabled accounts to a quarantine OU inside the managed OU, disable orphan accounts, or delete accounts long after the person was deleted.',
+            'Run now, or run past the safety limit after typing DISABLE.',
+        ],
+        'sees' => [
+            'The mode, the last run and the last preview with every account they touch and why.',
+            'Every AD account DMS knows, its person, its state and the last error.',
+        ],
+        'know' => [
+            'DMS only touches accounts inside the managed OU. An account someone else disabled is never enabled again.',
+            'Nothing changes when the last OpenLDAP sync failed or is too old, and a run that would disable more than the safety limit stops.',
+            'Files and Windows profiles are never deleted. Deleting accounts is off unless you set a number of days.',
+            'Limits: a computer that is offline can still sign the person in with cached Windows credentials until it reaches a domain controller; Kerberos tickets already issued stay valid until they expire (normally up to 10 hours). Signing the person out of their sessions needs agent 1.9.0 or newer.',
+            'Every change is in the audit log.',
+        ],
+        'related' => [['Windows sign-in settings', 'admin.identity.logon.settings'], ['Directory sync', 'admin.directory.index'], ['Authentication activity', 'admin.identity.logon.activity']],
+    ],
 ];

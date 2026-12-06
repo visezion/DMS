@@ -634,6 +634,15 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li>After the restart the agent reports the PC as domain-joined at its next check-in. Now you can install the sign-in tile.</li>
                 </ol>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Note</strong>If Windows says the domain does not exist, the PC cannot find the domain controller. Check that its DNS points to a domain controller.</div></x-ui.alert>
+                <h3 id="guide-account-lifecycle">When someone leaves: the account lifecycle</h3>
+                <p>The first DMS sign-in creates a Samba AD account with the person's OpenLDAP password. Without the account lifecycle, that account keeps working after the person is disabled or deleted in OpenLDAP, through the normal Windows sign-in, Remote Desktop and file shares. Open <strong>Windows sign-in</strong>, <strong>Account lifecycle</strong>.</p>
+                <ol class="dk-steps">
+                    <li>Make sure the directory sync of the OpenLDAP connection runs (Directory, Sync). The lifecycle only acts on a recent sync that finished without being stopped.</li>
+                    <li>Press <strong>Preview now</strong> and read the list: who would be disabled, who enabled again, which accounts are orphans.</li>
+                    <li>Choose <strong>Make the changes</strong> and save. DMS then runs every 15 minutes (you choose) and right after each sync. The account of a person who is disabled, suspended or deleted in OpenLDAP is disabled in AD; when the person is active again, the account is enabled again.</li>
+                    <li>Optionally sign people out of the computers they used in the last 12 hours (agent 1.9.0 or newer), move disabled accounts to a quarantine OU, or disable orphan accounts after a grace period.</li>
+                </ol>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Limits</strong>A computer that is offline can still sign a person in with cached Windows credentials until it reaches a domain controller, and Kerberos tickets already issued stay valid until they expire (normally up to 10 hours). DMS never deletes files or Windows profiles, never enables an account someone else disabled, and stops when a run would disable more accounts than the safety limit.</div></x-ui.alert>
             </section>
 
             <section id="guide-group-policy" class="dk-section" data-docs-section>

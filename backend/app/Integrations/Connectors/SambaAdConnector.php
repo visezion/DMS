@@ -61,6 +61,8 @@ final class SambaAdConnector implements Connector
                     'ssh_host_key_sha256' => $s('SSH host key fingerprint (SHA-256)', 20, ['maxLength' => 100, 'x-placeholder' => 'SHA256:… or 64 hex characters', 'x-help' => 'On the host: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub. DMS refuses any other host.']),
                     'ssh_private_key' => $s('SSH private key', 21, ['maxLength' => 16000, 'x-secret' => true, 'x-rows' => 8, 'x-help' => 'OpenSSH or PEM private key without a passphrase. Put the matching public key in ~/.ssh/authorized_keys of the SSH user.']),
                     'ssh_password' => $s('SSH password (instead of a key)', 22, ['x-secret' => true]),
+                    'sync_bind_dn' => $s('Account lifecycle account (optional)', 23, ['x-placeholder' => 'CN=dms-sync,OU=DMS Service Accounts,DC=example,DC=org', 'x-help' => 'Used to disable, enable and move people\'s accounts in the managed OU when they change in OpenLDAP. Leave empty and let the automatic setup create it; until then the reset account is used.']),
+                    'sync_bind_password' => $s('Account lifecycle account password', 24, ['x-secret' => true]),
                 ],
             ],
         );

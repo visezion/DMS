@@ -159,6 +159,35 @@ public class PowerActionHandlerTests
     }
 
     [Fact]
+    public async Task Logoff_WithUser_LogsOffOnlyThatPersonsSessions()
+    {
+        using var env = new TestEnv();
+        env.Wts.Sessions.Add(FakeWts.ActiveUser(2, "alice"));
+        env.Wts.Sessions.Add(new WtsSession(3, "Bob", "DMSLAB", WtsConnectState.Disconnected));
+        env.Wts.Sessions.Add(new WtsSession(4, "bob", "OTHERPC", WtsConnectState.Active));
+        var handler = new PowerActionHandler(env.Runtime);
+
+        var byName = await HandlerRun.RunAsync(handler, new { action = "logoff", user = "bob" });
+        Assert.Equal("success", byName.Status);
+        Assert.Equal([3, 4], env.Wts.LoggedOff);
+        Assert.Equal("bob", byName.Result.Str("user"));
+
+        env.Wts.LoggedOff.Clear();
+        var withDomain = await HandlerRun.RunAsync(handler, new { action = "logoff", user = "dmslab\\bob" }, commandId: "logoff-2");
+        Assert.Equal("success", withDomain.Status);
+        Assert.Equal([3], env.Wts.LoggedOff);
+
+        env.Wts.LoggedOff.Clear();
+        var nobody = await HandlerRun.RunAsync(handler, new { action = "logoff", user = "carol" }, commandId: "logoff-3");
+        Assert.Equal("success", nobody.Status);
+        Assert.Empty(env.Wts.LoggedOff); // alice keeps her session
+        Assert.Equal(0, nobody.Result.GetProperty("sessions").GetInt32());
+
+        var notLogoff = await HandlerRun.RunAsync(handler, new { action = "lock", user = "bob" }, commandId: "lock-1");
+        Assert.Equal("failed", notLogoff.Status);
+    }
+
+    [Fact]
     public async Task Lock_DisconnectsTheSessionsThatAreOnScreen()
     {
         using var env = new TestEnv();

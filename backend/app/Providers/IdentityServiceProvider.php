@@ -10,6 +10,8 @@ use App\Models\DmsJob;
 use App\Models\JobRun;
 use App\Services\Identity\IdentityJobs;
 use App\Services\Identity\LapsService;
+use App\Services\Identity\Lifecycle\AdAccountDirectory;
+use App\Services\Identity\Lifecycle\PhpLdapAdAccountDirectory;
 use App\Services\Identity\Logon\LogonJobService;
 use App\Services\Identity\TempAdminService;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -29,6 +31,7 @@ class IdentityServiceProvider extends ServiceProvider
     {
         $this->app->bind(LdapAdapter::class, PhpLdapAdapter::class);
         $this->app->bind(OidcTransport::class, HttpOidcTransport::class);
+        $this->app->bind(AdAccountDirectory::class, PhpLdapAdAccountDirectory::class);
     }
 
     public function boot(): void
