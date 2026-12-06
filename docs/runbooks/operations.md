@@ -386,6 +386,9 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - Text in code blocks, commands, file names and form values stays English on purpose. Error messages shown after an action are in `messages.php`.
 - No restart is needed: the dictionaries are reloaded when a file changes (with OPcache, after its revalidation interval).
 
+## Group Policy: a GPO does not apply to a PC or person it should
+Open the GPO's Filtering tab. Security filtering lists who it applies to: a computer setting needs the computer account in a chosen group, a user setting the person. After changing group membership, the PC needs a restart (computer groups) or the person a new sign-in (user groups) before Windows sees it. A WMI filter that finds nothing makes the PC skip the GPO: run the query on the PC with `Get-CimInstance -Query "..."`. The PC's Group Policy report (Device page, Collect report) says "security filtering" or "WMI filter" as the reason. GPMC may say the SYSVOL permissions differ from the directory after DMS filtered a GPO; Windows does not need them to match, and `samba-tool ntacl sysvolreset` on the DC aligns them.
+
 ## A per-person policy does not reach someone
 Per-person policies (assigned to a directory group or one person) need agent 1.9.0 on the PC, a domain sign-in (local accounts never get them) and a directory person that matches the account: the DMS-managed AD account with that sAMAccountName, or the same user name. The person must be active in DMS. The PC reports who is signed in when it changes (and every 30 minutes); the job then appears on the device page. Check the audit log for `policy.user_scope.delivered` and the device's job list. Only HKCU registry rules can follow people; anything else is refused when you assign it, and again by the agent.
 

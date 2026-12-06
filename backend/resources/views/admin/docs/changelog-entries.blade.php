@@ -1,3 +1,10 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-gpo-filters">
+            <p class="font-medium text-slate-900">Group Policy: security filtering, WMI filters, ADMX templates, import and export.</p>
+            <p>- Filtering tab on every GPO: choose the security groups it applies to (instead of Authenticated Users) and a WMI filter. Computers always keep read access, so nothing breaks for them.</p>
+            <p>- New WMI filters page: create filters such as "Windows 11 only" with WQL queries; a filter in use cannot be deleted.</p>
+            <p>- Settings list: import Administrative Templates (ADMX with ADML). Their settings appear in every GPO, grouped by the template categories.</p>
+            <p>- Export a GPO as a DMS file and import it as a new GPO (also in another DMS), or import the Registry.pol of a Windows GPMC backup.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-policy-targeting">
             <p class="font-medium text-slate-900">DMS policies for OUs and people.</p>
             <p>- A policy version can be assigned to an OU: it reaches every PC whose computer account is in that OU or below it, also PCs that move there later (DMS keeps a dynamic group for the OU).</p>

@@ -5,7 +5,7 @@
         $guidUrl = trim((string) $guid, '{}');
         $tabUrl = fn (string $t) => route('admin.gpo.show', $guidUrl).'?tab='.$t;
         $tabs = [];
-        foreach (['settings' => 'Settings', 'links' => 'Links ('.count($links).')', 'status' => 'Status and name', 'history' => 'History', 'pcs' => 'PCs ('.$reports->pluck('device_id')->unique()->count().')'] as $key => $label) {
+        foreach (['settings' => 'Settings', 'links' => 'Links ('.count($links).')', 'status' => 'Status and name', 'filtering' => 'Filtering', 'history' => 'History', 'pcs' => 'PCs ('.$reports->pluck('device_id')->unique()->count().')'] as $key => $label) {
             $tabs[] = ['label' => $label, 'url' => $tabUrl($key), 'active' => $tab === $key];
         }
         $reasonLabels = ['security' => 'Not allowed for this computer or user (security filtering)', 'wmi_filter' => 'WMI filter did not match', 'disabled_gpo' => 'This part of the GPO is turned off', 'disabled_link' => 'Link turned off', 'inaccessible' => 'Could not be read (SYSVOL or permissions)', 'empty' => 'No settings for this part'];
@@ -70,21 +70,28 @@
                         @php $items = array_values(array_filter($catalog, fn ($e) => $e['category'] === $catKey)); @endphp
                         @continue($items === [])
                         <x-ui.card :title="$catLabel">
+                            @if ($catKey === 'admx')
+                                {{-- Imported templates can hold hundreds of settings: one folding section per template category, open when one of its settings is set. --}}
+                                <div class="space-y-2" data-gpo-admx>
+                                    @foreach (collect($items)->groupBy('group')->sortKeys() as $groupName => $groupItems)
+                                        @php $configured = $groupItems->filter(fn ($i) => (string) old('catalog.'.$i['key'], $catalogValues[$i['key']] ?? '') !== '')->count(); @endphp
+                                        <details class="rounded-lg border border-slate-200 p-3" @if ($configured > 0) open @endif>
+                                            <summary class="cursor-pointer text-sm font-medium"><span translate="no">{{ $groupName }}</span> ({{ $groupItems->count() }} settings, {{ $configured }} set)</summary>
+                                            <div class="mt-3 grid gap-4 md:grid-cols-2">
+                                                @foreach ($groupItems as $item)
+                                                    @include('admin.group-policy.partials.catalog-field', ['item' => $item])
+                                                @endforeach
+                                            </div>
+                                        </details>
+                                    @endforeach
+                                </div>
+                            @else
                             <div class="grid gap-4 md:grid-cols-2">
                                 @foreach ($items as $item)
-                                    @php $current = old('catalog.'.$item['key'], $catalogValues[$item['key']] ?? ''); @endphp
-                                    <x-ui.field :label="$item['label'].' ('.($item['class'] === 'USER' ? 'User' : 'Computer').')'" :for="'cat-'.$item['key']" :help="$item['help']">
-                                        @if (is_array($item['options']))
-                                            <select id="cat-{{ $item['key'] }}" name="catalog[{{ $item['key'] }}]" class="ds-select" @disabled(! $editable) data-catalog="{{ $item['key'] }}">
-                                                <option value="">Not configured</option>
-                                                @foreach ($item['options'] as $v => $l)<option value="{{ $v }}" @selected((string) $current === (string) $v)>{{ $l }}</option>@endforeach
-                                            </select>
-                                        @else
-                                            <input id="cat-{{ $item['key'] }}" name="catalog[{{ $item['key'] }}]" class="ds-input" value="{{ $current }}" placeholder="Not configured" @disabled(! $editable) data-catalog="{{ $item['key'] }}" @if ($item['max_length']) maxlength="{{ $item['max_length'] }}" @endif>
-                                        @endif
-                                    </x-ui.field>
+                                    @include('admin.group-policy.partials.catalog-field', ['item' => $item])
                                 @endforeach
                             </div>
+                            @endif
                         </x-ui.card>
                     @endforeach
 
@@ -218,6 +225,9 @@
                 </dl>
             </x-ui.card>
             @if ($canWrite)
+                <x-ui.card title="Export" icon="download" description="Download this GPO as a DMS file: its registry settings, which parts are on, its WMI filter and its security filtering (group names). Import it here or in another DMS. Links are not exported." data-gpo-export>
+                    <x-ui.button :href="route('admin.gpo.export', $guidUrl)" icon="download">Download export file</x-ui.button>
+                </x-ui.card>
                 <x-ui.card title="Copy" icon="copy" description="A new GPO with the registry settings of this one, not linked anywhere yet. Security settings, scripts and other parts DMS does not write are not copied." data-gpo-copy>
                     <form method="POST" action="{{ route('admin.gpo.copy', $guidUrl) }}" class="flex flex-wrap items-end gap-3">@csrf
                         <x-ui.field label="Name of the copy" for="gpo-copy"><input id="gpo-copy" class="ds-input" name="name" required maxlength="200"></x-ui.field>
@@ -239,6 +249,10 @@
                     </form>
                 </x-ui.card>
             @endif
+        @endif
+
+        @if ($tab === 'filtering' && $gpo)
+            @include('admin.group-policy.partials.filtering')
         @endif
 
         @if ($tab === 'history')

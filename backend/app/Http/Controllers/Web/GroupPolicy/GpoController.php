@@ -74,6 +74,23 @@ class GpoController extends Controller
                 $other[] = $entry;
             }
         }
+        $tab = in_array($request->query('tab'), ['settings', 'links', 'status', 'filtering', 'history', 'pcs'], true) ? $request->query('tab') : 'settings';
+        $filtering = null;
+        $filteringError = null;
+        if ($tab === 'filtering' && $gpo !== null && $this->availability->management()->available) {
+            // Read live from the domain controller (samba-tool dsacl get), only on this tab.
+            try {
+                $filters = app(\App\Services\GroupPolicy\GpoFilters::class);
+                $filtering = [
+                    'security' => $filters->securityFilter((string) $guid),
+                    'groups' => array_values(array_filter($this->reader->securityGroups(), fn ($g) => ! $g['builtin'])),
+                    'wmi' => $this->reader->wmiFilters(),
+                    'wmi_current' => $filters->wmiFilterOf((string) $guid),
+                ];
+            } catch (Throwable $e) {
+                $filteringError = 'Could not read the filtering of this GPO from the domain controller: '.$e->getMessage();
+            }
+        }
         $reports = GpoDeviceReportGpo::query()->where('gpo_guid', $guid)->orderBy('state')->get();
         $deviceNames = Device::query()->whereIn('id', $reports->pluck('device_id')->unique()->all())->pluck('hostname', 'id');
 
@@ -81,7 +98,9 @@ class GpoController extends Controller
             'guid' => $guid,
             'gpo' => $gpo,
             'readError' => $readError,
-            'tab' => in_array($request->query('tab'), ['settings', 'links', 'status', 'history', 'pcs'], true) ? $request->query('tab') : 'settings',
+            'tab' => $tab,
+            'filtering' => $filtering,
+            'filteringError' => $filteringError,
             'links' => (array) $links,
             'containers' => (array) $containers,
             'cache' => $cache,

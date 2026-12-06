@@ -126,10 +126,75 @@ class GpoDirectoryReader
         });
     }
 
+    /**
+     * Security groups of the domain (for security filtering), sorted by name: name, SID, DN, and whether it is a built-in group
+     * (BUILTIN\..., SID S-1-5-32-...), which DMS does not offer as a filter.
+     *
+     * @return list<array{name:string,sid:string,dn:string,builtin:bool}>
+     */
+    public function securityGroups(bool $fresh = false): array
+    {
+        return $this->cached('security_groups', $fresh, function (string $base): array {
+            $out = [];
+            foreach ($this->ldap->search($base, '(&(objectClass=group)(groupType:1.2.840.113556.1.4.803:=2147483648))', ['samaccountname', 'objectsid'], 'sub') as $e) {
+                $sid = GpoRules::sidFromHex(self::first($e, 'objectsid'));
+                $name = self::first($e, 'samaccountname');
+                if ($sid === null || $name === '') {
+                    continue;
+                }
+                $out[] = ['name' => $name, 'sid' => $sid, 'dn' => (string) ($e['dn'] ?? ''), 'builtin' => ! str_starts_with($sid, 'S-1-5-21-')];
+            }
+            usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+
+            return $out;
+        });
+    }
+
+    /**
+     * WMI filters (msWMI-Som under CN=SOM,CN=WMIPolicy,CN=System), sorted by name.
+     *
+     * @return list<array{id:string,dn:string,name:string,description:string,queries:list<array{namespace:string,query:string}>,author:string,changed:string}>
+     */
+    public function wmiFilters(bool $fresh = false): array
+    {
+        return $this->cached('wmi_filters', $fresh, function (string $base): array {
+            $out = [];
+            foreach ($this->ldap->search('CN=SOM,CN=WMIPolicy,CN=System,'.$base, '(objectClass=msWMI-Som)', ['mswmi-id', 'mswmi-name', 'mswmi-parm1', 'mswmi-parm2', 'mswmi-author', 'mswmi-changedate'], 'one') as $e) {
+                $id = GpoRules::normalizeGuid(self::first($e, 'mswmi-id') ?: self::rdnValue((string) ($e['dn'] ?? '')));
+                if ($id === null) {
+                    continue;
+                }
+                $out[] = [
+                    'id' => $id, 'dn' => (string) ($e['dn'] ?? ''), 'name' => self::first($e, 'mswmi-name') ?: $id, 'description' => self::first($e, 'mswmi-parm1'),
+                    'queries' => GpoWmiFilterFormat::parse(self::first($e, 'mswmi-parm2')), 'author' => self::first($e, 'mswmi-author'), 'changed' => self::first($e, 'mswmi-changedate'),
+                ];
+            }
+            usort($out, fn ($a, $b) => strcasecmp($a['name'], $b['name']));
+
+            return $out;
+        });
+    }
+
+    /** gPCWQLFilter of every GPO (GUID => the filter value, "[domain;{id};0]"); GPOs without a filter are left out. @return array<string,string> */
+    public function wmiLinks(bool $fresh = false): array
+    {
+        return $this->cached('wmi_links', $fresh, function (string $base): array {
+            $out = [];
+            foreach ($this->ldap->search('CN=Policies,CN=System,'.$base, '(&(objectClass=groupPolicyContainer)(gPCWQLFilter=*))', ['cn', 'gpcwqlfilter'], 'one') as $e) {
+                $guid = GpoRules::normalizeGuid(self::first($e, 'cn'));
+                if ($guid !== null && self::first($e, 'gpcwqlfilter') !== '') {
+                    $out[$guid] = self::first($e, 'gpcwqlfilter');
+                }
+            }
+
+            return $out;
+        });
+    }
+
     public function forget(): void
     {
         $id = $this->availability->instance()?->id;
-        foreach (['gpos', 'containers', 'computers'] as $kind) {
+        foreach (['gpos', 'containers', 'computers', 'security_groups', 'wmi_filters', 'wmi_links'] as $kind) {
             Cache::forget('gpo.directory.'.$id.'.'.$kind);
         }
     }

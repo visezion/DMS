@@ -11,7 +11,9 @@ use RuntimeException;
  */
 final class PhpLdapGpoWriter implements GpoLdapWriter
 {
-    private const ATTRIBUTES = ['displayname', 'flags', 'gplink'];
+    private const ATTRIBUTES = ['displayname', 'flags', 'gplink', 'gpcwqlfilter'];
+
+    private const WMI_ATTRIBUTES = ['objectclass', 'mswmi-id', 'mswmi-name', 'mswmi-parm1', 'mswmi-parm2', 'mswmi-author', 'mswmi-changedate', 'mswmi-creationdate', 'instancetype', 'showinadvancedviewonly'];
 
     public function __construct(private readonly GroupPolicyAvailability $availability)
     {
@@ -20,7 +22,7 @@ final class PhpLdapGpoWriter implements GpoLdapWriter
     public function replace(string $dn, string $attribute, ?string $oldValue, ?string $newValue): void
     {
         if (! in_array(strtolower($attribute), self::ATTRIBUTES, true)) {
-            throw new RuntimeException('DMS only changes the name, the status and the links of Group Policy objects.');
+            throw new RuntimeException('DMS only changes the name, the status, the links and the WMI filter of Group Policy objects.');
         }
         $link = $this->connect();
         try {
@@ -71,6 +73,48 @@ final class PhpLdapGpoWriter implements GpoLdapWriter
         }
         if (! @ldap_delete($link, $dn)) {
             throw new RuntimeException('The domain controller refused to remove '.$dn.': '.ldap_error($link));
+        }
+    }
+
+    public function addWmiFilter(string $dn, array $attributes): void
+    {
+        $this->assertWmiDn($dn);
+        $entry = [];
+        foreach ($attributes as $name => $value) {
+            if (! in_array(strtolower($name), self::WMI_ATTRIBUTES, true) || ! is_string($value) || $value === '' || strlen($value) > 8000) {
+                throw new RuntimeException('DMS refused a WMI filter attribute it did not build.');
+            }
+            $entry[$name] = $value;
+        }
+        $link = $this->connect();
+        try {
+            if (! @ldap_add($link, $dn, $entry)) {
+                throw new RuntimeException('The domain controller refused the WMI filter: '.ldap_error($link));
+            }
+        } finally {
+            @ldap_unbind($link);
+        }
+    }
+
+    public function deleteWmiFilter(string $dn): void
+    {
+        $this->assertWmiDn($dn);
+        $link = $this->connect();
+        try {
+            if (! @ldap_delete($link, $dn)) {
+                throw new RuntimeException('The domain controller refused to remove the WMI filter: '.ldap_error($link));
+            }
+        } finally {
+            @ldap_unbind($link);
+        }
+    }
+
+    private function assertWmiDn(string $dn): void
+    {
+        $base = GpoRules::squash($this->availability->baseDn());
+        if ($base === '' || preg_match('/^CN=(\{[0-9A-F-]{36}\}),CN=SOM,CN=WMIPolicy,CN=System,(.+)$/i', GpoRules::squash($dn), $m) !== 1
+            || strcasecmp($m[2], $base) !== 0 || GpoRules::normalizeGuid($m[1]) === null) {
+            throw new RuntimeException('DMS only adds and removes WMI filters.');
         }
     }
 

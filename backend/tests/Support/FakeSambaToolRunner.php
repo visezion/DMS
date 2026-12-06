@@ -21,9 +21,14 @@ final class FakeSambaToolRunner implements SambaToolRunner
     public static array $settings = [];
     public static ?string $version = 'Version 4.19.5-Ubuntu';
     public static ?string $versionError = null;
+    /** Access rules (SDDL) "dsacl get" prints, by lower-case DN; dsacl set/delete change them like the DC. Unknown DNs get DEFAULT_ACL. */
+    public static array $acl = [];
+
+    public const DEFAULT_ACL = 'O:DAG:DAD:P(A;CI;CCDCLCSWRPWPDTLOSDRCWDWO;;;DA)(A;CI;CCDCLCSWRPWPDTLOSDRCWDWO;;;SY)(A;CI;LCRPLORC;;;AU)(OA;CI;CR;edacfd8f-ffb3-11d1-b41d-00a0c968f939;;AU)(A;CI;LCRPLORC;;;ED)S:AI';
 
     public static function reset(): void
     {
+        self::$acl = [];
         self::$calls = [];
         self::$stdout = [];
         self::$fail = [];
@@ -49,6 +54,28 @@ final class FakeSambaToolRunner implements SambaToolRunner
             throw new SambaToolException(self::$fail[$invocation->sub]);
         }
         $guid = $invocation->positionals[0] ?? '';
+        if (($invocation->prefix[0] ?? '') === 'dsacl' && in_array($invocation->sub, ['get', 'set', 'delete'], true)) {
+            $dn = '';
+            $sddl = '';
+            foreach ($invocation->options as $option) {
+                $dn = str_starts_with($option, '--objectdn=') ? substr($option, 11) : $dn;
+                $sddl = str_starts_with($option, '--sddl=') ? substr($option, 7) : $sddl;
+            }
+            $key = strtolower($dn);
+            $current = self::$acl[$key] ?? self::DEFAULT_ACL;
+            if ($invocation->sub === 'get') {
+                return new SambaToolResult(0, "descriptor for {$dn}:\n{$current}\n", '', 5);
+            }
+            preg_match_all('/\([^)]*\)/', $sddl, $aces);
+            foreach ($aces[0] as $ace) {
+                $current = $invocation->sub === 'set'
+                    ? (str_contains($current, $ace) ? $current : str_replace('S:', $ace.'S:', $current))
+                    : str_replace($ace, '', $current);
+            }
+            self::$acl[$key] = $current;
+
+            return new SambaToolResult(0, '', '', 5);
+        }
         switch ($invocation->sub) {
             case 'show':
                 return new SambaToolResult(0, "GPO          : {$guid}\ndisplay name : Test\nversion      : 0\nflags        : NONE\nACL          : <hidden>\nPolicies     :\n".json_encode(array_values(self::$settings[$guid] ?? []), JSON_PRETTY_PRINT)."\n", '', 5);

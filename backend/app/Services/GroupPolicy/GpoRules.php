@@ -48,6 +48,29 @@ final class GpoRules
         return strcasecmp(self::squash($dn), self::squash($baseDn)) === 0;
     }
 
+    /** A binary SID given as hex (how the LDAP adapter returns objectSid) as text, S-1-5-21-…; null when it is not a SID. */
+    public static function sidFromHex(string $hex): ?string
+    {
+        $bin = ctype_xdigit($hex) && strlen($hex) % 2 === 0 ? (string) hex2bin($hex) : '';
+        if (strlen($bin) < 8 || ord($bin[0]) !== 1) {
+            return null;
+        }
+        $count = ord($bin[1]);
+        if ($count > 15 || strlen($bin) !== 8 + 4 * $count) {
+            return null;
+        }
+        $authority = 0;
+        for ($i = 2; $i < 8; $i++) {
+            $authority = ($authority << 8) | ord($bin[$i]);
+        }
+        $sid = 'S-1-'.$authority;
+        for ($i = 0; $i < $count; $i++) {
+            $sid .= '-'.unpack('V', substr($bin, 8 + 4 * $i, 4))[1];
+        }
+
+        return $sid;
+    }
+
     /** DN compared without spaces around separators. */
     public static function squash(string $dn): string
     {

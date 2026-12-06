@@ -24,6 +24,8 @@ return [
             'Settings: choose values from the list, or add a registry setting by key; Save sends only the differences.',
             'Links: link to the domain or an OU, enforce, turn a link off, change the order or unlink.',
             'Status and name: turn the computer or user part off, rename, or delete (DMS keeps a backup first).',
+            'Filtering: who the GPO applies to inside the OUs it is linked to (security groups, or Authenticated Users) and its WMI filter.',
+            'Export downloads the GPO as a DMS file; Import (on the list) makes a new GPO from such a file or from a Registry.pol of a GPMC backup.',
             'PCs: see which PCs applied the GPO and why others did not.',
         ],
         'sees' => [
@@ -65,11 +67,24 @@ return [
         'actions' => [
             'Add a setting: a label, User or Computer, the registry key and value name, the type, and optionally the allowed values or a number range.',
             'Edit or delete your own settings. GPOs that already set a value keep it.',
+            'Administrative Templates: import an ADMX file with its ADML file to add its settings to every GPO editor. Remove a template again as a whole.',
         ],
         'sees' => ['Your own settings, and every built-in setting with its registry value.'],
         'know' => [
             'Use the value an Administrative Template (ADMX) writes. Keys under Software\\Policies are removed again when a GPO stops applying; others stay on the PC.',
             'A registry value can be in the list only once.',
+        ],
+        'related' => [['All GPOs', 'admin.gpo.index'], ['Group Policy history', 'admin.gpo.history']],
+    ],
+
+    'admin.gpo.wmi' => [
+        'purpose' => 'WMI filters of the domain: queries each PC runs to decide whether a GPO applies to it.',
+        'actions' => [
+            'WMI filters: queries such as Windows 11 only. Create them here and link one to a GPO on the GPO page (Filtering). The PC skips the GPO when the query finds nothing.',
+        ],
+        'sees' => ['Every WMI filter with its queries and the GPOs that use it.'],
+        'know' => [
+            'A filter that GPOs still use cannot be deleted. Test a query on a PC first with Get-CimInstance -Query.',
         ],
         'related' => [['All GPOs', 'admin.gpo.index'], ['Group Policy history', 'admin.gpo.history']],
     ],

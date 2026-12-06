@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Web\GroupPolicy;
 use App\Services\GroupPolicy\GroupPolicyAvailability;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 use RuntimeException;
 
 /** Shared by the Group Policy pages: what every page shows about management, and refused changes back on the page (never a 500). */
@@ -29,7 +30,7 @@ trait HandlesGpoErrors
     {
         try {
             return $fn();
-        } catch (RuntimeException $e) {
+        } catch (RuntimeException|InvalidArgumentException $e) {
             return back()->withInput()->withErrors(['gpo' => $e->getMessage()]);
         }
     }

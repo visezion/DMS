@@ -475,7 +475,8 @@ class GpoService
     }
 
     /** @return list<GpoRegistryEntry> */
-    private function show(string $guid): array
+    /** @return list<GpoRegistryEntry> the GPO's registry settings, read now */
+    public function show(string $guid): array
     {
         $result = $this->runner->run($this->availability->target(), SambaToolCommands::show($guid));
 
@@ -494,7 +495,7 @@ class GpoService
         );
     }
 
-    private function editableGpo(string $guid): GpoRecord
+    public function editableGpo(string $guid): GpoRecord
     {
         $this->requireManagement();
         $gpo = $this->reader->gpo($guid, true) ?? throw new RuntimeException('That GPO was not found in the directory.');
@@ -532,7 +533,8 @@ class GpoService
         });
     }
 
-    private function record(string $action, string $targetType, ?string $guid, ?string $dn, ?string $name, ?int $actor, Closure $before, Closure $run): GpoChange
+    /** One recorded change (lock, history row, audit); also used by GpoFilters and GpoTransfer. */
+    public function record(string $action, string $targetType, ?string $guid, ?string $dn, ?string $name, ?int $actor, Closure $before, Closure $run): GpoChange
     {
         $this->requireManagement();
         $instance = $this->availability->instance() ?? throw new GpoUnavailableException(GpoCapability::unavailable(GpoCapability::MODULE_OFF)->message);

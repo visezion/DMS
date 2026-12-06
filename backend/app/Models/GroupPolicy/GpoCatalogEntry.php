@@ -7,7 +7,7 @@ use App\Services\GroupPolicy\GpoSettingsCatalog;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
-/** A Group Policy setting the organisation added to the editor's list (shown under "Your own settings"). */
+/** A Group Policy setting the organisation added to the editor's list ("Your own settings"), or imported from an ADMX template. */
 class GpoCatalogEntry extends Model
 {
     use BelongsToTenant;
@@ -29,6 +29,9 @@ class GpoCatalogEntry extends Model
         $options = is_array($this->options) && $this->options !== [] ? $this->options : null;
         $range = $this->range_min !== null && $this->range_max !== null ? [$this->range_min, $this->range_max] : null;
 
-        return GpoSettingsCatalog::e('custom_'.$this->id, $this->label, 'custom', $this->class, $this->keyname, $this->valuename, $this->type, $options, $this->help, in_array($this->type, ['REG_SZ', 'REG_EXPAND_SZ'], true) ? 2048 : null, null, $range, true);
+        $imported = str_starts_with((string) $this->source, 'admx:');
+
+        return GpoSettingsCatalog::e('custom_'.$this->id, $this->label, $imported ? 'admx' : 'custom', $this->class, $this->keyname, $this->valuename, $this->type, $options, $this->help, in_array($this->type, ['REG_SZ', 'REG_EXPAND_SZ'], true) ? 2048 : null, null, $range, true)
+            + ['group' => $imported ? ((string) $this->category ?: substr((string) $this->source, 5)) : null];
     }
 }

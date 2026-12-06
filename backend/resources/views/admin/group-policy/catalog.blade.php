@@ -33,6 +33,26 @@
             @endif
         </x-ui.card>
 
+        <x-ui.card title="Administrative Templates (ADMX)" icon="upload" description="Import an ADMX file with its ADML language file (for example from the Windows, Microsoft Edge, Google Chrome or Office template download). Its settings appear in every GPO under Imported Administrative Templates, grouped by the template's categories. Settings with lists or several values are skipped. The files are read only; nothing is copied to the domain." data-gpo-admx-templates>
+            @if ($templates !== [])
+                <ul class="mb-3 space-y-1 text-sm">
+                    @foreach ($templates as $source => $count)
+                        <li class="flex items-center gap-3"><code translate="no">{{ substr($source, 5) }}</code> {{ $count }} settings
+                            @if ($canManage)<form method="POST" action="{{ route('admin.gpo.catalog.admx.destroy') }}" class="inline" onsubmit="return confirm('Remove this template from the list?')">@csrf<input type="hidden" name="source" value="{{ $source }}"><button type="submit" class="text-xs underline">Remove from the list</button></form>@endif</li>
+                    @endforeach
+                </ul>
+            @else
+                <p class="mb-3 text-sm text-slate-500">No templates imported yet.</p>
+            @endif
+            @if ($canManage)
+                <form method="POST" action="{{ route('admin.gpo.catalog.admx') }}" enctype="multipart/form-data" class="flex flex-wrap items-end gap-3">@csrf
+                    <x-ui.field label="ADMX file" for="admx-file"><input id="admx-file" type="file" name="admx" accept=".admx" required class="ds-input"></x-ui.field>
+                    <x-ui.field label="ADML file (en-US)" for="adml-file"><input id="adml-file" type="file" name="adml" accept=".adml" class="ds-input"></x-ui.field>
+                    <x-ui.button type="submit" icon="upload">Import template</x-ui.button>
+                </form>
+            @endif
+        </x-ui.card>
+
         @if ($canManage)
             <x-ui.card :title="$form ? 'Edit &quot;'.$form->label.'&quot;' : 'Add a setting'" icon="plus" description="Use the registry value the Administrative Template (ADMX) writes; keys under Software\Policies are removed again when a GPO stops applying.">
                 <form method="POST" action="{{ $form ? route('admin.gpo.catalog.update', $form->id) : route('admin.gpo.catalog.store') }}" class="grid gap-3 md:grid-cols-2" data-gpo-catalog-form>@csrf

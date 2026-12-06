@@ -52,6 +52,16 @@
                     <x-ui.button type="submit" variant="primary" icon="plus">Create</x-ui.button>
                 </form>
             </x-ui.card>
+            <x-ui.card title="Import a Group Policy object" icon="upload" description="A new GPO from a DMS export file, or from the Registry.pol file of a Windows GPMC backup (DomainSysvol\GPO\Machine or \User). It is not linked anywhere until you link it. Settings DMS cannot write are skipped and counted." data-gpo-import>
+                <form method="POST" action="{{ route('admin.gpo.import') }}" enctype="multipart/form-data" class="grid gap-3 md:grid-cols-2">@csrf
+                    <x-ui.field label="Name of the new GPO" for="gpo-import-name"><input id="gpo-import-name" class="ds-input" name="name" required maxlength="200"></x-ui.field>
+                    <x-ui.field label="File" for="gpo-import-file"><input id="gpo-import-file" type="file" name="file" required class="ds-input"></x-ui.field>
+                    <x-ui.field label="Kind of file" for="gpo-import-kind"><select id="gpo-import-kind" name="kind" class="ds-select"><option value="dms">DMS export (.dms-gpo.json)</option><option value="registry_pol">Registry.pol from a GPMC backup</option></select></x-ui.field>
+                    <x-ui.field label="Registry.pol holds" for="gpo-import-class"><select id="gpo-import-class" name="class" class="ds-select"><option value="MACHINE">Computer settings (Machine folder)</option><option value="USER">User settings (User folder)</option></select></x-ui.field>
+                    <label class="flex items-center gap-2 text-sm md:col-span-2"><input type="checkbox" name="with_filters" value="1"> Also apply the security filtering and WMI filter of a DMS export (only groups and filters this domain has; a missing WMI filter is created)</label>
+                    <div class="md:col-span-2"><x-ui.button type="submit" icon="upload">Import</x-ui.button></div>
+                </form>
+            </x-ui.card>
         @endif
     </div>
 </x-admin-layout>

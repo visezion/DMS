@@ -25,6 +25,7 @@ final class GpoSettingsCatalog
         'network' => 'Network and printers',
         'browsers' => 'Web browsers (Edge, Chrome)',
         'privacy' => 'Privacy and built-in apps',
+        'admx' => 'Imported Administrative Templates (ADMX)',
         'custom' => 'Your own settings',
     ];
 

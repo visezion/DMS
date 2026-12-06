@@ -144,6 +144,27 @@ final class SambaToolCommands
         return new SambaToolInvocation('set', ['--objectdn='.self::dn($dn, $baseDn), '--sddl='.$sddl], [], null, null, ['dsacl']);
     }
 
+    /** Prints the access rules (SDDL) of a directory object. */
+    public static function dsaclGet(string $dn, string $baseDn): SambaToolInvocation
+    {
+        return new SambaToolInvocation('get', ['--objectdn='.self::dn($dn, $baseDn)], [], null, null, ['dsacl']);
+    }
+
+    /**
+     * Security filtering of a GPO: adds ("set") or removes ("delete") the read and "Apply Group Policy" rules of one trustee on the
+     * GPO's directory object. Only these two rule shapes, for Authenticated Users (AU) or a domain SID, on a GPO object, pass.
+     */
+    public static function gpoFilterAcl(string $sub, string $dn, string $baseDn, string $sddl): SambaToolInvocation
+    {
+        $ace = '\((A;CI;LCRPLORC;;|OA;CI;CR;edacfd8f-ffb3-11d1-b41d-00a0c968f939;);(AU|S-1-5-21(-\d+){4})\)';
+        if (! in_array($sub, ['set', 'delete'], true) || preg_match('/^('.$ace.')+$/i', $sddl) !== 1
+            || preg_match('/^CN=\{[0-9A-F-]{36}\},CN=Policies,CN=System,/i', GpoRules::squash($dn)) !== 1) {
+            throw new SambaToolException('DMS refused an access rule it did not build.');
+        }
+
+        return new SambaToolInvocation($sub, ['--objectdn='.self::dn($dn, $baseDn), '--sddl='.$sddl], [], null, null, ['dsacl']);
+    }
+
     /** Removes access rules DMS granted earlier (samba-tool 4.17+). Same checks as dsaclSet. */
     public static function dsaclDelete(string $dn, string $baseDn, string $sddl): SambaToolInvocation
     {

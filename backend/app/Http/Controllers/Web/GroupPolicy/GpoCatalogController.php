@@ -22,7 +22,8 @@ class GpoCatalogController extends Controller
         return view('admin.group-policy.catalog', [
             'builtIn' => GpoSettingsCatalog::all(),
             'categories' => GpoSettingsCatalog::CATEGORIES,
-            'custom' => GpoCatalogEntry::query()->orderBy('label')->get(),
+            'custom' => GpoCatalogEntry::query()->where(fn ($q) => $q->whereNull('source')->orWhere('source', 'not like', 'admx:%'))->orderBy('label')->get(),
+            'templates' => \App\Services\GroupPolicy\AdmxImporter::templates(),
             'editing' => $request->query('edit') ? GpoCatalogEntry::query()->find($request->query('edit')) : null,
         ] + $this->common($request));
     }

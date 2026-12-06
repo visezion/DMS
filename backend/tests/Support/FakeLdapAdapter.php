@@ -11,7 +11,7 @@ use App\Integrations\Connectors\Ldap\LdapException;
 final class FakeLdapAdapter implements LdapAdapter
 {
     /** @var array{users:array<int,array<string,mixed>>,groups:array<int,array<string,mixed>>,computers:array<int,array<string,mixed>>,gpos:array<int,array<string,mixed>>,ous:array<int,array<string,mixed>>} */
-    public static array $entries = ['users' => [], 'groups' => [], 'computers' => [], 'gpos' => [], 'ous' => []];
+    public static array $entries = ['users' => [], 'groups' => [], 'computers' => [], 'gpos' => [], 'ous' => [], 'wmi' => []];
     /** Entries returned for a base-scope read of exactly that DN (lower-case key); other base reads return just the DN. */
     public static array $baseEntries = [];
     /** @var array<int,array<string,mixed>> */
@@ -22,7 +22,7 @@ final class FakeLdapAdapter implements LdapAdapter
 
     public static function reset(): void
     {
-        self::$entries = ['users' => [], 'groups' => [], 'computers' => [], 'gpos' => [], 'ous' => []];
+        self::$entries = ['users' => [], 'groups' => [], 'computers' => [], 'gpos' => [], 'ous' => [], 'wmi' => []];
         self::$baseEntries = [];
         self::$opened = [];
         self::$searches = [];
@@ -62,6 +62,7 @@ final class FakeLdapAdapter implements LdapAdapter
         // Group Policy filters first: "groupPolicyContainer" also contains "group".
         $key = match (true) {
             str_contains($filter, 'groupPolicyContainer') => 'gpos',
+            str_contains($filter, 'msWMI-Som') => 'wmi',
             str_contains($filter, 'organizationalUnit') => 'ous',
             str_contains($filter, 'computer') => 'computers',
             str_contains($filter, 'group') => 'groups',

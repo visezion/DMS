@@ -3,6 +3,7 @@
 use App\Http\Controllers\Web\GroupPolicy\GpoActivityController;
 use App\Http\Controllers\Web\GroupPolicy\GpoCatalogController;
 use App\Http\Controllers\Web\GroupPolicy\GpoController;
+use App\Http\Controllers\Web\GroupPolicy\GpoFilterController;
 use App\Http\Controllers\Web\GroupPolicy\GpoLinkController;
 use App\Http\Controllers\Web\GroupPolicy\GpoSetupController;
 use Illuminate\Support\Facades\Route;
@@ -20,6 +21,7 @@ Route::middleware(['auth', 'module.gpo'])->prefix('admin/group-policy')->name('a
         Route::get('/containers', [GpoLinkController::class, 'containers'])->name('containers');
         Route::get('/history', [GpoActivityController::class, 'history'])->name('history');
         Route::get('/settings-list', [GpoCatalogController::class, 'index'])->name('catalog');
+        Route::get('/wmi-filters', [GpoFilterController::class, 'wmiIndex'])->name('wmi');
         Route::get('/gpos/{guid}', [GpoController::class, 'show'])->where('guid', $guid)->name('show');
         Route::get('/devices/{deviceId}', [GpoActivityController::class, 'device'])->whereUuid('deviceId')->name('device');
     });
@@ -29,6 +31,14 @@ Route::middleware(['auth', 'module.gpo'])->prefix('admin/group-policy')->name('a
         Route::post('/gpos/{guid}/delete', [GpoController::class, 'destroy'])->where('guid', $guid)->name('destroy');
         Route::post('/gpos/{guid}/rename', [GpoController::class, 'rename'])->where('guid', $guid)->name('rename');
         Route::post('/gpos/{guid}/copy', [GpoController::class, 'copy'])->where('guid', $guid)->name('copy');
+        Route::post('/gpos/{guid}/security-filter', [GpoFilterController::class, 'securityFilter'])->where('guid', $guid)->name('security-filter');
+        Route::post('/gpos/{guid}/wmi-filter', [GpoFilterController::class, 'wmiLink'])->where('guid', $guid)->name('wmi-link');
+        Route::get('/gpos/{guid}/export', [GpoFilterController::class, 'export'])->where('guid', $guid)->name('export');
+        Route::post('/import', [GpoFilterController::class, 'import'])->name('import');
+        Route::post('/wmi-filters', [GpoFilterController::class, 'wmiStore'])->name('wmi.store');
+        Route::post('/wmi-filters/{id}/delete', [GpoFilterController::class, 'wmiDestroy'])->where('id', $guid)->name('wmi.destroy');
+        Route::post('/settings-list/admx', [GpoFilterController::class, 'admxImport'])->name('catalog.admx');
+        Route::post('/settings-list/admx/delete', [GpoFilterController::class, 'admxRemove'])->name('catalog.admx.destroy');
         Route::post('/gpos/{guid}/status', [GpoController::class, 'status'])->where('guid', $guid)->name('status');
         Route::post('/gpos/{guid}/settings', [GpoController::class, 'settings'])->where('guid', $guid)->name('settings');
         Route::post('/gpos/{guid}/settings/read', [GpoController::class, 'readSettings'])->where('guid', $guid)->name('settings.read');

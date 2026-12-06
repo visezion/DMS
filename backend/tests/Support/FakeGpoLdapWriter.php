@@ -37,6 +37,21 @@ final class FakeGpoLdapWriter implements GpoLdapWriter
         FakeLdapAdapter::$entries['gpos'] = array_values(array_filter(FakeLdapAdapter::$entries['gpos'], fn ($e) => strcasecmp($e['dn'], $dn) !== 0));
     }
 
+    public function addWmiFilter(string $dn, array $attributes): void
+    {
+        self::$writes[] = ['dn' => $dn, 'attribute' => '(add)', 'old' => null, 'new' => json_encode($attributes)];
+        if (self::$fail !== null) {
+            throw new RuntimeException(self::$fail);
+        }
+        FakeLdapAdapter::$entries['wmi'][] = FakeLdapAdapter::entry($dn, $attributes);
+    }
+
+    public function deleteWmiFilter(string $dn): void
+    {
+        self::$writes[] = ['dn' => $dn, 'attribute' => '(delete)', 'old' => null, 'new' => null];
+        FakeLdapAdapter::$entries['wmi'] = array_values(array_filter(FakeLdapAdapter::$entries['wmi'], fn ($e) => strcasecmp($e['dn'], $dn) !== 0));
+    }
+
     public function replace(string $dn, string $attribute, ?string $oldValue, ?string $newValue): void
     {
         self::$writes[] = ['dn' => $dn, 'attribute' => $attribute, 'old' => $oldValue, 'new' => $newValue];
