@@ -136,6 +136,20 @@ Source: `backend/routes/web.php`
 - `DELETE /admin/policies/{policyId}/versions/{versionId}` -> delete policy version
 - `POST /admin/policies/{policyId}/versions/{versionId}/assignments` -> assign policy version
 - `DELETE /admin/policies/{policyId}/versions/{versionId}/assignments/{assignmentId}` -> remove policy assignment
+- `POST /admin/policies/{policyId}/versions/{versionId}/privileged/request` -> ask for a second person's approval of a privileged version (`policies.write`, reason required)
+- `POST /admin/policies/{policyId}/versions/{versionId}/privileged/approve` -> approve the exact content (`policies.privileged_execute`; never the author, last editor or requester; reason required)
+- `POST /admin/policies/{policyId}/versions/{versionId}/privileged/reject` -> reject it (`policies.privileged_execute`, reason required)
+- `POST /admin/policies/{policyId}/versions/{versionId}/privileged/cancel` -> emergency cancel: cancel every queued or undelivered `apply_policy` job of the version and revoke its approval (`policies.privileged_execute`, reason required)
+
+Privileged execution (commands run as SYSTEM):
+- A policy version is **privileged** when any apply or removal rule can run a free-form command: `command`, `scheduled_task` with a command, script or process steps and `reboot_command` of `reboot_restore_mode`/`uwf`, anything nested in a `baseline_profile`, or an unknown rule type carrying `command`/`script`. It is **vetted** when every command text is exactly one DMS ships in the catalog (SHA-256 of the normalized text; an edit makes it privileged). Everything else is **standard**.
+- Writing or editing privileged rules (pages, API, catalog presets) needs the `policies.privileged_execute` permission. Ordinary policy admins still use vetted presets and every non-command rule type.
+- A privileged version is sent to devices (assign, reconcile, re-run, removal, Jobs page, API) only while a second person's approval of its exact content is valid. The approval is stored in `approval_requests` (`request_type = policy_privileged_exec`) with a SHA-256 of the apply and removal rules, a reason, and an expiry (`DMS_POLICY_PRIVILEGED_APPROVAL_DAYS`, default 7, counted until the first dispatch). The approver is never the author, the last editor or the requester (`DMS_POLICY_PRIVILEGED_REQUIRE_SECOND_PERSON`).
+- A privileged version may not be assigned to more devices than `DMS_POLICY_PRIVILEGED_MAX_DEVICES` (default 25) unless "I confirm this wide scope" is ticked.
+- Command text is limited to 15000 characters, may not hold NUL or control characters, and a `command` rule has a time limit (30 to 3600 seconds, default 10 minutes on the agent; the process tree is killed when it passes).
+- Command text on pages, in audit rows and in stored job results is masked (`-Password x`, `password=`, `/p:`, `ConvertTo-SecureString '...'`, bearer tokens, URL credentials). The signed job payload keeps the real command.
+- Audit actions: `policy.privileged.classification_changed`, `.approval_requested`, `.approved`, `.rejected`, `.approval_refused`, `.approval_invalidated`, `.approval_expired`, `.dispatch`, `.dispatch_blocked`, `.cancelled`, `.write_denied`.
+- Upgrade: versions already assigned or sent before this release keep working through a grandfathered approval (until they are edited); versions never used need an approval for their first dispatch.
 
 Supported policy rule types in current controller validation:
 - `firewall`

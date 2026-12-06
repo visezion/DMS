@@ -92,6 +92,10 @@ class JobAdminController extends Controller
         if ((string) $payload['job_type'] === 'apply_policy' && ($lockdownError = \App\Services\Lockdown\LockdownRules::firstErrorInPayload($payload['payload'])) !== null) {
             throw ProtectionException::rule('lockdown_rule_invalid', $lockdownError, 422);
         }
+        if ((string) $payload['job_type'] === 'apply_policy') {
+            // Rules that run commands as SYSTEM are only queued from an approved policy version (two-person approval).
+            app(\App\Services\Policies\PrivilegedExecutionService::class)->assertPayloadAllowed(is_array($payload['payload']) ? $payload['payload'] : [], $request->user()?->id);
+        }
 
         if ((string) $payload['job_type'] === 'uninstall_agent') {
             // Server-side confirmation fields win over anything the caller put in the payload (no forged approver or TTL).

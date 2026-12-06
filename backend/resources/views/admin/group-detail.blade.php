@@ -239,6 +239,10 @@
                     <input type="checkbox" name="queue_now" value="1" checked>
                     Queue apply policy now
                 </label>
+                <label class="flex items-center gap-2 text-xs text-slate-700" title="A privileged policy (runs commands as SYSTEM) is limited in how many devices it reaches unless you confirm.">
+                    <input type="checkbox" name="confirm_wide_scope" value="1">
+                    Confirm wide scope for a privileged policy
+                </label>
                 <button class="rounded bg-skyline text-white px-3 py-1.5 text-xs">Add Policy</button>
             </form>
             <div class="max-h-80 overflow-auto space-y-2 pr-1">

@@ -12,7 +12,9 @@ use App\Services\AuditLogger;
 use App\Services\Policies\PolicyCatalogService;
 use App\Services\Policies\PolicyDispatchService;
 use App\Services\Policies\PolicyRemovalRuleBuilder;
+use App\Services\Policies\PolicyCommandRedactor;
 use App\Services\Policies\PolicyRuleValidator;
+use App\Services\Policies\PrivilegedExecutionService;
 use App\Support\Admin\AuthorizesAdminAccess;
 use App\Support\Admin\ReadsControlPlaneSettings;
 use Illuminate\Http\RedirectResponse;
@@ -31,15 +33,20 @@ class PolicyController extends Controller
 
         $policies = Policy::query()->latest('updated_at')->paginate(20);
         $policyIds = $policies->pluck('id');
-        $policyCatalog = app(PolicyCatalogService::class)->policyCatalog();
+        $policyCatalog = PolicyCommandRedactor::redactDeep(app(PolicyCatalogService::class)->policyCatalog());
         $versions = PolicyVersion::query()
             ->whereIn('policy_id', $policyIds)
             ->orderByDesc('version_number')
             ->orderByDesc('created_at')
             ->get();
         $isSuperAdmin = $this->isSuperAdminUser(auth()->user());
+        // Lazy classification: versions created before privileged execution existed (or by another path) are classified when first listed.
+        $privileged = app(PrivilegedExecutionService::class);
+        $versions->whereNull('execution_class')->each(fn (PolicyVersion $version) => $privileged->syncClassification($version, auth()->id()));
+        $privilegedPolicyIds = PolicyVersion::query()->whereIn('policy_id', $policyIds)->where('execution_class', 'privileged')->pluck('policy_id')->unique()->flip()->all();
 
         return view('admin.policies', [
+            'privilegedPolicyIds' => $privilegedPolicyIds,
             'policies' => $policies,
             'versionsByPolicy' => $versions->groupBy('policy_id'),
             'policyCatalog' => $policyCatalog,
@@ -55,7 +62,7 @@ class PolicyController extends Controller
         app(PolicyRemovalRuleBuilder::class)->backfillPolicyRemovalProfiles(auth()->id());
 
         $policy = Policy::query()->findOrFail($policyId);
-        $policyCatalog = app(PolicyCatalogService::class)->policyCatalog();
+        $policyCatalog = PolicyCommandRedactor::redactDeep(app(PolicyCatalogService::class)->policyCatalog());
         $versions = PolicyVersion::query()
             ->where('policy_id', $policy->id)
             ->orderByDesc('version_number')
@@ -80,8 +87,16 @@ class PolicyController extends Controller
             ->filter(fn ($row) => is_array($row) && isset($row['policy_version_id']))
             ->keyBy(fn ($row) => (string) $row['policy_version_id']);
         $nextVersion = ((int) $versions->max('version_number')) + 1;
+        $privileged = app(PrivilegedExecutionService::class);
+        $privileged->expireStale();
+        $versions->whereNull('execution_class')->each(fn (PolicyVersion $version) => $privileged->syncClassification($version, auth()->id()));
+        $privilegedByVersion = $versions->mapWithKeys(fn (PolicyVersion $version) => [$version->id => $privileged->describe($version)])->all();
 
         return view('admin.policy-detail', [
+            'privilegedByVersion' => $privilegedByVersion,
+            'canPrivileged' => $privileged->userMayExecutePrivileged(auth()->user()),
+            'privilegedMaxDevices' => $privileged->maxDevices(),
+            'privilegedApprovalDays' => $privileged->ttlDays(),
             'policy' => $policy,
             'versions' => $versions,
             'rulesByVersion' => $rules->groupBy('policy_version_id'),
@@ -221,6 +236,14 @@ class PolicyController extends Controller
             return back()->withErrors(['policy_version' => $removeError])->withInput();
         }
 
+        // Rules that run commands as SYSTEM need the policies.privileged_execute permission (built-in presets and other rule types do not).
+        $privileged = app(PrivilegedExecutionService::class);
+        $applyRules = [['type' => $ruleType, 'config' => $ruleConfig, 'enforce' => true]];
+        $privileged->assertMayAuthor($request->user(), $applyRules, $removeRules);
+        $isPrivileged = $privileged->analyzeRules($applyRules, $removeRules)['class'] === 'privileged';
+        // A new privileged version has no approval yet, so it cannot be assigned or sent now: it is saved and approval is requested.
+        $assignNow = $assignNow && ! $isPrivileged;
+
         $policyVersion = PolicyVersion::query()->create([
             'id' => (string) Str::uuid(),
             'policy_id' => $policyId,
@@ -239,6 +262,8 @@ class PolicyController extends Controller
             'enforce' => true,
         ]);
         app(PolicyRemovalRuleBuilder::class)->upsertPolicyRemovalProfile($policyVersion->id, $ruleType, $ruleConfig, $request->user()?->id, $removeRules);
+        $privileged->noteEdited($policyVersion, $request->user()?->id);
+        $approvalOpened = $this->openApprovalIfNeeded($privileged, $policyVersion, $request, 'Opened automatically when the version was saved.');
 
         if ($assignNow) {
             app(PolicyDispatchService::class)->createPolicyAssignment($policyVersion->id, (string) $data['target_type'], (string) $data['target_id']);
@@ -250,6 +275,10 @@ class PolicyController extends Controller
             'policy_name' => $policy->name,
             'assigned_on_create' => $assignNow,
         ], $request->user()?->id);
+
+        if ($approvalOpened) {
+            return back()->with('status', 'Policy version published. It runs commands as SYSTEM, so a second person with the privileged execution permission must approve it before it can be assigned or sent to devices.');
+        }
 
         return back()->with('status', $assignNow ? 'Policy version published, assigned, and queued.' : 'Policy version published.');
     }
@@ -302,16 +331,14 @@ class PolicyController extends Controller
         }
 
         $before = $policyVersion->toArray();
-        $policyVersion->update([
-            'version_number' => (int) $data['version_number'],
-            'status' => $data['status'],
-            'published_at' => $data['status'] === 'active' ? ($policyVersion->published_at ?? now()) : $policyVersion->published_at,
-        ]);
 
         [$ruleType, $ruleConfig, $resolveError] = $this->resolveApplyRuleFromRequestData($data);
         if ($resolveError !== null) {
             return back()->withErrors(['policy_version_update' => $resolveError])->withInput();
         }
+        // The page shows commands with secrets masked: an unchanged masked value keeps the stored text.
+        $storedRule = PolicyRule::query()->where('policy_version_id', $policyVersion->id)->orderBy('order_index')->first();
+        $ruleConfig = PolicyCommandRedactor::restoreMasked($ruleConfig, is_array($storedRule?->rule_config) ? $storedRule->rule_config : []);
 
         $ruleValidationError = app(PolicyRuleValidator::class)->validateRuleConfig($ruleType, $ruleConfig);
         if ($ruleValidationError !== null) {
@@ -321,6 +348,18 @@ class PolicyController extends Controller
         if ($removeError !== null) {
             return back()->withErrors(['policy_version_update' => $removeError])->withInput();
         }
+        $storedRemoval = collect($this->settingArray('policies.removal_profiles', []))->first(fn ($row) => is_array($row) && (string) ($row['policy_version_id'] ?? '') === (string) $policyVersion->id);
+        $removeRules = PolicyCommandRedactor::restoreMasked($removeRules, is_array($storedRemoval['rules'] ?? null) ? $storedRemoval['rules'] : []);
+
+        // Editing a privileged version, or making one privileged, needs the policies.privileged_execute permission.
+        $privileged = app(PrivilegedExecutionService::class);
+        $privileged->assertMayAuthor($request->user(), [['type' => $ruleType, 'config' => $ruleConfig, 'enforce' => (bool) ($data['enforce'] ?? true)]], $removeRules, $policyVersion);
+
+        $policyVersion->update([
+            'version_number' => (int) $data['version_number'],
+            'status' => $data['status'],
+            'published_at' => $data['status'] === 'active' ? ($policyVersion->published_at ?? now()) : $policyVersion->published_at,
+        ]);
 
         $rule = PolicyRule::query()->where('policy_version_id', $policyVersion->id)->orderBy('order_index')->first();
         if (! $rule) {
@@ -340,14 +379,21 @@ class PolicyController extends Controller
             ]);
         }
         app(PolicyRemovalRuleBuilder::class)->upsertPolicyRemovalProfile($policyVersion->id, $ruleType, $ruleConfig, $request->user()?->id, $removeRules);
+        // The edit changes the content hash: an earlier approval no longer applies. Record the editor (an approver can never be that person).
+        $privileged->noteEdited($policyVersion, $request->user()?->id);
+        $approvalOpened = $this->openApprovalIfNeeded($privileged, $policyVersion, $request, 'Opened automatically when the version was edited.');
 
         $auditLogger->log('policy.version.update.web', 'policy_version', $policyVersion->id, $before, [
             ...$policyVersion->toArray(),
             'rule_type' => $rule->rule_type,
             'enforce' => (bool) $rule->enforce,
+            // Command text never goes to the audit log in clear: it is shown with secrets masked.
+            'commands' => $privileged->summaries($privileged->analyze($policyVersion)['commands']),
         ], $request->user()?->id);
 
-        return back()->with('status', 'Policy version updated.');
+        return back()->with('status', $approvalOpened
+            ? 'Policy version updated. It runs commands as SYSTEM, so a second person must approve the new content before it is sent to devices.'
+            : 'Policy version updated.');
     }
 
     public function deletePolicyVersion(Request $request, string $policyId, string $versionId, AuditLogger $auditLogger): RedirectResponse
@@ -379,13 +425,19 @@ class PolicyController extends Controller
             'target_type' => ['required', 'in:device,group'],
             'target_id' => ['required', 'uuid'],
             'queue_job' => ['nullable', 'boolean'],
+            'confirm_wide_scope' => ['nullable', 'boolean'],
         ]);
 
         $policyVersion = PolicyVersion::query()->where('id', $versionId)->where('policy_id', $policyId)->firstOrFail();
-        $created = app(PolicyDispatchService::class)->createPolicyAssignment($policyVersion->id, $data['target_type'], $data['target_id']);
         $queueJob = (bool) ($data['queue_job'] ?? true);
+        $confirmed = (bool) ($data['confirm_wide_scope'] ?? false);
         if ($queueJob) {
-            app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, $data['target_type'], $data['target_id'], $request->user()?->id);
+            // Refused before the assignment exists: a privileged version needs a second person's approval and a confirmed scope.
+            app(PrivilegedExecutionService::class)->assertDispatchable($policyVersion, $data['target_type'], $data['target_id'], $request->user()?->id, $confirmed);
+        }
+        $created = app(PolicyDispatchService::class)->createPolicyAssignment($policyVersion->id, $data['target_type'], $data['target_id']);
+        if ($queueJob) {
+            app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, $data['target_type'], $data['target_id'], $request->user()?->id, $confirmed);
         }
 
         $auditLogger->log('policy.assignment.create.web', 'policy_assignment', $policyVersion->id, null, [
@@ -439,6 +491,18 @@ class PolicyController extends Controller
         }
 
         return back()->with('status', $status);
+    }
+
+    /** Opens the second-person approval request for a privileged version that has none waiting or granted. */
+    private function openApprovalIfNeeded(PrivilegedExecutionService $privileged, PolicyVersion $version, Request $request, string $reason): bool
+    {
+        $state = $privileged->state($version);
+        if (! $state['privileged'] || in_array($state['status'], [PrivilegedExecutionService::PENDING, PrivilegedExecutionService::APPROVED], true)) {
+            return false;
+        }
+        $privileged->requestApproval($version, $request->user(), $reason);
+
+        return true;
     }
 
     private function resolveApplyRuleFromRequestData(array $data): array

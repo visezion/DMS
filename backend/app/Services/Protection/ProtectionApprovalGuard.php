@@ -24,6 +24,10 @@ final class ProtectionApprovalGuard
         if ($approval->request_type === 'automation_run') {
             abort(409, 'Workflow approvals must be decided from the Automation pages.');
         }
+        // Privileged policy approvals (rules that run commands as SYSTEM) bind to a content hash and need a second, permitted person.
+        if ($approval->request_type === 'policy_privileged_exec') {
+            abort(409, 'Privileged policy approvals must be decided from the policy page (permission policies.privileged_execute).');
+        }
         if (in_array($approval->request_type, self::REQUEST_TYPES, true)) {
             abort(409, 'Protection approvals must be decided through /api/v1/protection/approvals/'.$approval->id.'/approve or /reject.');
         }

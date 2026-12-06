@@ -414,7 +414,7 @@ class PolicyRuleValidator
             }
         }
 
-        return null;
+        return app(PolicyCommandClassifier::class)->parameterError([['type' => 'command', 'config' => $config]]);
     }
 
     private function validateRegistryRuleConfig(array $config): ?string

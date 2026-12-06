@@ -56,7 +56,7 @@
                 @foreach($rulePresetJson as $presetType => $presetConfig)
                     <div class="policy-subtle rounded-lg p-2">
                         <p class="font-semibold text-slate-800">{{ $presetType }}</p>
-                        <p class="font-mono text-[11px] break-all mt-1">{{ json_encode($presetConfig, JSON_UNESCAPED_SLASHES) }}</p>
+                        <p class="font-mono text-[11px] break-all mt-1">{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($presetConfig), JSON_UNESCAPED_SLASHES) }}</p>
                     </div>
                 @endforeach
             </div>
@@ -575,10 +575,10 @@ C:\ProgramData\DMS\Uwf</textarea>
                 $removeRuleType = strtolower((string) ($removeRule['type'] ?? ''));
                 $removeRuleConfig = is_array($removeRule['config'] ?? null) ? $removeRule['config'] : null;
                 $removeModeDefault = $removeRuleType === 'command' ? 'command' : ($removeRuleConfig ? 'json' : 'auto');
-                $removeRuleJsonDefault = $removeRuleConfig ? json_encode($removeRuleConfig, JSON_UNESCAPED_SLASHES) : '';
-                $removeCommandDefault = $removeRuleType === 'command' ? (string) ($removeRuleConfig['command'] ?? '') : '';
+                $removeRuleJsonDefault = $removeRuleConfig ? json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($removeRuleConfig), JSON_UNESCAPED_SLASHES) : '';
+                $removeCommandDefault = $removeRuleType === 'command' ? \App\Services\Policies\PolicyCommandRedactor::redact((string) ($removeRuleConfig['command'] ?? '')) : '';
                 $applyModeDefault = ($rule && ($rule->rule_type ?? '') === 'command') ? 'command' : 'json';
-                $applyCommandDefault = ($applyModeDefault === 'command' && is_array($rule->rule_config ?? null)) ? (string) (($rule->rule_config ?? [])['command'] ?? '') : '';
+                $applyCommandDefault = ($applyModeDefault === 'command' && is_array($rule->rule_config ?? null)) ? \App\Services\Policies\PolicyCommandRedactor::redact((string) (($rule->rule_config ?? [])['command'] ?? '')) : '';
                 $applyRunAsDefault = ($applyModeDefault === 'command' && is_array($rule->rule_config ?? null))
                     ? (string) (($rule->rule_config ?? [])['run_as'] ?? 'default')
                     : 'default';
@@ -634,12 +634,24 @@ C:\ProgramData\DMS\Uwf</textarea>
                             <p class="font-semibold text-sm">v{{ $version->version_number }}</p>
                             <span class="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700">{{ $version->status }}</span>
                             <span class="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700">{{ $assignments->count() }} assignments</span>
+                            @php
+                                $priv = $privilegedByVersion[$version->id] ?? ['class' => 'standard'];
+                                $privIsPrivileged = ! empty($priv['privileged']);
+                                $privIsVetted = ($priv['class'] ?? '') === 'vetted';
+                            @endphp
+                            @if($privIsPrivileged)
+                                <span class="rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-950">Privileged (runs as SYSTEM)</span>
+                                <span class="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700"><span>Approval:</span> <span>{{ \App\Services\Policies\PrivilegedExecutionService::statusLabel($priv['status']) }}</span></span>
+                            @elseif($privIsVetted)
+                                <span class="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[11px] text-emerald-900">Vetted preset</span>
+                            @endif
                         </div>
                         <span class="text-xs text-slate-500 group-open:hidden">Expand</span>
                         <span class="text-xs text-slate-500 hidden group-open:inline">Collapse</span>
                     </summary>
 
                     <div class="mt-3 space-y-3">
+                        @include('admin.partials.privileged-execution', ['policy' => $policy, 'version' => $version, 'priv' => $privilegedByVersion[$version->id] ?? ['class' => 'standard'], 'canPrivileged' => $canPrivileged, 'maxDevices' => $privilegedMaxDevices, 'days' => $privilegedApprovalDays])
                         <div class="flex justify-end">
                             <form method="POST" action="{{ route('admin.policies.versions.delete', [$policy->id, $version->id]) }}" onsubmit="return confirm('Delete this version and all assignments?')">
                                 @csrf
@@ -691,7 +703,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                     <p class="md:col-span-2 text-[11px] text-slate-500">Auto mode fills apply + remove details. Enable custom to edit manually.</p>
                     <p class="md:col-span-2 text-xs text-slate-600 catalog-info-hint hidden"></p>
                     <label class="md:col-span-2 text-xs text-slate-500">Apply JSON</label>
-                    <textarea name="rule_json" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 rule-json-input apply-json-field" required>{{ json_encode($rule->rule_config ?? ['required' => true], JSON_UNESCAPED_SLASHES) }}</textarea>
+                    <textarea name="rule_json" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 rule-json-input apply-json-field" required>{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($rule->rule_config ?? ['required' => true]), JSON_UNESCAPED_SLASHES) }}</textarea>
                     <div class="md:col-span-2 space-y-3 rounded-xl border p-4 apply-dns-field hidden dns-shell">
                         <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                             <div>
@@ -1157,6 +1169,12 @@ C:\ProgramData\DMS\Uwf</textarea>
                             <input type="checkbox" name="queue_job" value="1" checked />
                             queue job now
                         </label>
+                        @if($privIsPrivileged)
+                            <label class="text-xs flex items-center gap-2 md:col-span-3 rounded border border-amber-200 bg-amber-50 p-2">
+                                <input type="checkbox" name="confirm_wide_scope" value="1" />
+                                I confirm this wide scope (a privileged version is limited to {{ $privilegedMaxDevices }} devices unless confirmed)
+                            </label>
+                        @endif
                         <button class="rounded bg-skyline text-white px-2 py-1 text-xs md:col-span-3">Add Assignment</button>
                     </form>
                 </div>

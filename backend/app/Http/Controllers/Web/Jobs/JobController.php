@@ -14,6 +14,7 @@ use App\Models\Policy;
 use App\Services\AuditLogger;
 use App\Services\Devices\AgentUninstallAuthorization;
 use App\Services\Policies\PolicyDispatchService;
+use App\Services\Policies\PrivilegedExecutionService;
 use App\Support\Admin\ReadsControlPlaneSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -46,6 +47,11 @@ class JobController extends Controller
         int $priority,
         ?int $createdBy
     ): DmsJob {
+        // A re-run is a new dispatch: rules that run commands as SYSTEM are sent again only while their policy version is approved.
+        if ((string) $source->job_type === 'apply_policy' && is_array($source->payload)) {
+            app(PrivilegedExecutionService::class)->assertPayloadAllowed($source->payload, $createdBy);
+        }
+
         $job = DmsJob::query()->create([
             'id' => (string) Str::uuid(),
             'job_type' => (string) $source->job_type,
@@ -154,6 +160,10 @@ class JobController extends Controller
         $payload = json_decode($data['payload_json'], true, 512, JSON_THROW_ON_ERROR);
         if ($data['job_type'] === 'apply_policy' && ($lockdownError = \App\Services\Lockdown\LockdownRules::firstErrorInPayload($payload)) !== null) {
             return back()->withErrors(['job' => $lockdownError])->withInput();
+        }
+        if ($data['job_type'] === 'apply_policy' && is_array($payload)) {
+            // Raw payloads cannot carry commands that no second person approved (they must come from an approved policy version).
+            app(PrivilegedExecutionService::class)->assertPayloadAllowed($payload, $request->user()?->id);
         }
         if (! $this->targetExistsInTenant((string) $data['target_type'], (string) $data['target_id'])) {
             return back()

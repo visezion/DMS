@@ -2,7 +2,7 @@
     @php
         $catalogItems = collect($policyCatalog ?? [])->map(function ($item) {
             $isCustom = (($item['source'] ?? 'default') === 'custom');
-            $ruleJsonPretty = json_encode(($item['rule_json'] ?? []), JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+            $ruleJsonPretty = json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($item['rule_json'] ?? []), JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
             $removeRules = is_array($item['remove_rules'] ?? null) ? $item['remove_rules'] : [];
             $removeMode = (string) ($item['remove_mode'] ?? ($removeRules !== [] ? 'json' : 'auto'));
             $removeFirst = is_array($removeRules[0] ?? null) ? $removeRules[0] : [];

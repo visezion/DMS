@@ -19,6 +19,7 @@ use App\Http\Controllers\Web\Notes\NoteController;
 use App\Http\Controllers\Web\Packages\PackageController;
 use App\Http\Controllers\Web\Policies\PolicyCatalogController;
 use App\Http\Controllers\Web\Policies\PolicyController;
+use App\Http\Controllers\Web\Policies\PrivilegedExecutionController;
 use App\Http\Controllers\Web\Profile\ProfileController;
 use App\Http\Controllers\Web\Saas\TenantController;
 use App\Http\Controllers\Web\Security\HardeningController;
@@ -123,6 +124,10 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     Route::delete('/policies/{policyId}/versions/{versionId}', [PolicyController::class, 'deletePolicyVersion'])->middleware('permission:policies.write')->name('policies.versions.delete');
     Route::post('/policies/{policyId}/versions/{versionId}/assignments', [PolicyController::class, 'assignPolicyVersion'])->middleware('permission:policies.write')->name('policies.versions.assignments.create');
     Route::delete('/policies/{policyId}/versions/{versionId}/assignments/{assignmentId}', [PolicyController::class, 'deletePolicyAssignment'])->middleware('permission:policies.write')->name('policies.versions.assignments.delete');
+    Route::post('/policies/{policyId}/versions/{versionId}/privileged/request', [PrivilegedExecutionController::class, 'request'])->middleware('permission:policies.write')->name('policies.versions.privileged.request');
+    Route::post('/policies/{policyId}/versions/{versionId}/privileged/approve', [PrivilegedExecutionController::class, 'approve'])->middleware('permission:policies.privileged_execute')->name('policies.versions.privileged.approve');
+    Route::post('/policies/{policyId}/versions/{versionId}/privileged/reject', [PrivilegedExecutionController::class, 'reject'])->middleware('permission:policies.privileged_execute')->name('policies.versions.privileged.reject');
+    Route::post('/policies/{policyId}/versions/{versionId}/privileged/cancel', [PrivilegedExecutionController::class, 'cancel'])->middleware('permission:policies.privileged_execute')->name('policies.versions.privileged.cancel');
 
     Route::get('/jobs', [JobController::class, 'jobs'])->middleware('permission:jobs.read')->name('jobs');
     Route::get('/jobs/{jobId}', [JobController::class, 'jobDetail'])->middleware('permission:jobs.read')->name('jobs.show');

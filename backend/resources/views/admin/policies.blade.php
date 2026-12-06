@@ -107,6 +107,9 @@
                             <x-ui.badge :tone="$statusTone" :label="$policy->status" />
                             <span class="policy-pill rounded-full px-2 py-1 text-slate-700">{{ $policy->category }}</span>
                             <span class="policy-pill rounded-full px-2 py-1 text-slate-700">{{ $versions->count() }} versions</span>
+                            @if(isset($privilegedPolicyIds[$policy->id]))
+                                <span class="rounded-full border border-amber-400 bg-amber-100 px-2 py-1 font-semibold text-amber-950">Privileged (runs as SYSTEM)</span>
+                            @endif
                         </div>
 
                         <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">

@@ -1693,6 +1693,26 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
         return (present, present ? "scheduled task present" : "scheduled task missing");
     }
 
+    /// <summary>Time limit applied to every <c>command</c> rule that does not set <c>timeout_seconds</c>.</summary>
+    internal const int DefaultCommandTimeoutSeconds = 600;
+
+    /// <summary>
+    /// The time limit of a <c>command</c> rule: <c>timeout_seconds</c> from the rule (kept between 30 and 3600), otherwise
+    /// <see cref="DefaultCommandTimeoutSeconds"/>. A command never runs without a limit; when it passes, the process tree is killed.
+    /// </summary>
+    internal static int ResolveCommandTimeoutSeconds(JsonElement config)
+    {
+        if (config.ValueKind == JsonValueKind.Object
+            && config.TryGetProperty("timeout_seconds", out var timeoutNode)
+            && timeoutNode.ValueKind == JsonValueKind.Number
+            && timeoutNode.TryGetInt32(out int parsedTimeout))
+        {
+            return Math.Clamp(parsedTimeout, 30, 3600);
+        }
+
+        return DefaultCommandTimeoutSeconds;
+    }
+
     private static async Task<(bool Compliant, string Message)> ApplyCommandAsync(JsonElement config, bool enforce, CancellationToken cancellationToken)
     {
         string command = config.TryGetProperty("command", out var commandNode) ? commandNode.GetString() ?? string.Empty : string.Empty;
@@ -1709,13 +1729,8 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
             return (false, "command: run_as must be one of default|elevated|system");
         }
 
-        int timeoutSeconds = 300;
-        if (config.TryGetProperty("timeout_seconds", out var timeoutNode)
-            && timeoutNode.ValueKind == JsonValueKind.Number
-            && timeoutNode.TryGetInt32(out int parsedTimeout))
-        {
-            timeoutSeconds = Math.Clamp(parsedTimeout, 30, 3600);
-        }
+        int timeoutSeconds = ResolveCommandTimeoutSeconds(config);
+        var commandTimeout = TimeSpan.FromSeconds(timeoutSeconds);
 
         if (!enforce)
         {
@@ -1733,7 +1748,7 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
             {
                 if (IsLocalSystemIdentity())
                 {
-                    var directSystemRun = await ProcessRunner.RunPolicyCommandAsync(command, cancellationToken);
+                    var directSystemRun = await ProcessRunner.RunPolicyCommandAsync(command, cancellationToken, commandTimeout);
                     bool directOk = directSystemRun.ExitCode is 0 or 3010;
                     if (directOk)
                     {
@@ -1765,7 +1780,7 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
             }
         }
 
-        var run = await ProcessRunner.RunPolicyCommandAsync(command, cancellationToken);
+        var run = await ProcessRunner.RunPolicyCommandAsync(command, cancellationToken, commandTimeout);
         bool ok = run.ExitCode is 0 or 3010;
         if (ok)
         {
@@ -1848,7 +1863,17 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
             }
 
             string timeoutStdOut = File.Exists(stdoutPath) ? await File.ReadAllTextAsync(stdoutPath, cancellationToken) : string.Empty;
-            return (1, timeoutStdOut, $"system command timed out after {timeoutSeconds} seconds");
+            try
+            {
+                // Ending the task stops its process tree; a task that is only deleted would leave it running.
+                await ProcessRunner.RunAsync("schtasks", $"/End /TN \"{taskName}\"", CancellationToken.None);
+            }
+            catch
+            {
+                // Best-effort stop.
+            }
+
+            return (ProcessRunner.PolicyCommandTimedOutExitCode, timeoutStdOut, $"system command timed out after {timeoutSeconds} seconds and was stopped");
         }
         finally
         {

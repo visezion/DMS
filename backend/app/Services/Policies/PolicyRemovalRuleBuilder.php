@@ -2,6 +2,7 @@
 
 namespace App\Services\Policies;
 
+use App\Exceptions\PrivilegedExecutionException;
 use App\Models\DmsJob;
 use App\Models\JobRun;
 use App\Models\PolicyRule;
@@ -16,6 +17,14 @@ class PolicyRemovalRuleBuilder
     {
         $cleanupRules = $this->buildPolicyRemovalRulesForDevice($deviceId, $removedPolicyVersionId);
         if ($cleanupRules === []) {
+            return 0;
+        }
+
+        // Removal rules can hold commands too: they are sent only when the version they belong to is approved (privileged execution).
+        $privileged = app(PrivilegedExecutionService::class);
+        try {
+            $privileged->assertPayloadAllowed(['policy_version_id' => $removedPolicyVersionId, 'rules' => $cleanupRules], $createdBy);
+        } catch (PrivilegedExecutionException) {
             return 0;
         }
 
@@ -41,6 +50,11 @@ class PolicyRemovalRuleBuilder
             'status' => 'pending',
             'next_retry_at' => null,
         ]);
+
+        $version = \App\Models\PolicyVersion::query()->find($removedPolicyVersionId);
+        if ($version !== null) {
+            $privileged->recordDispatch($version, 'device', $deviceId, $createdBy, (string) $job->id, true);
+        }
 
         return 1;
     }
@@ -523,7 +537,7 @@ class PolicyRemovalRuleBuilder
         return strtolower(trim((string) ($config['ensure'] ?? 'present'))) === 'absent';
     }
 
-    private function buildUwfRemovalCommandRule(): array
+    public function buildUwfRemovalCommandRule(): array
     {
         return [
             'type' => 'command',
@@ -539,6 +553,29 @@ class PolicyRemovalRuleBuilder
     private function isLocalGroupMarkedAbsent(array $config): bool
     {
         return strtolower(trim((string) ($config['ensure'] ?? 'present'))) === 'absent';
+    }
+
+    /**
+     * What removing a version can run on a device: the removal rules stored for it plus the ones DMS derives from its apply rules,
+     * without duplicates. The privileged-execution approval hash includes this, and it does not change when a missing
+     * removal profile is backfilled.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function effectiveRemovalRulesForVersion(string $policyVersionId): array
+    {
+        $all = array_merge($this->policyRemovalRulesForVersion($policyVersionId), $this->deriveRemovalRulesFromPolicyVersion($policyVersionId));
+        $seen = [];
+        $out = [];
+        foreach ($all as $rule) {
+            $key = json_encode($rule, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            if (! isset($seen[$key])) {
+                $seen[$key] = true;
+                $out[] = $rule;
+            }
+        }
+
+        return $out;
     }
 
     private function policyRemovalRulesForVersion(string $policyVersionId): array

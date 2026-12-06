@@ -2,6 +2,7 @@
 
 namespace App\Services\Policies;
 
+use App\Exceptions\PrivilegedExecutionException;
 use App\Models\Device;
 use App\Models\DmsJob;
 use App\Models\JobRun;
@@ -22,10 +23,13 @@ class PolicyDispatchService
                 ->unique()
                 ->values();
             $versions = PolicyVersion::query()->whereIn('id', $policyVersionIds)->get();
+            $queued = 0;
             foreach ($versions as $version) {
-                $this->queueApplyPolicyJob($version, 'group', $targetId, $createdBy);
+                if ($this->queueReconcileJob($version, 'group', $targetId, $createdBy)) {
+                    $queued++;
+                }
             }
-            return $versions->count();
+            return $queued;
         }
 
         if ($targetType === 'device') {
@@ -58,15 +62,42 @@ class PolicyDispatchService
             ->values();
 
         $versions = PolicyVersion::query()->whereIn('id', $policyVersionIds)->get();
+        $queued = 0;
         foreach ($versions as $version) {
-            $this->queueApplyPolicyJob($version, 'device', $deviceId, $createdBy);
+            if ($this->queueReconcileJob($version, 'device', $deviceId, $createdBy)) {
+                $queued++;
+            }
         }
 
-        return $versions->count();
+        return $queued;
     }
 
-    public function queueApplyPolicyJob(PolicyVersion $policyVersion, string $targetType, string $targetId, ?int $createdBy): void
+    /**
+     * Reconcile (existing assignments): a privileged version that is not approved is skipped and the refusal is audited, so one blocked
+     * version never stops the other policies of a device or group. The target was confirmed when the version was assigned.
+     */
+    private function queueReconcileJob(PolicyVersion $version, string $targetType, string $targetId, ?int $createdBy): bool
     {
+        try {
+            $this->queueApplyPolicyJob($version, $targetType, $targetId, $createdBy, true);
+        } catch (PrivilegedExecutionException) {
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * Queues an apply_policy job for a policy version. A version that can run a command as SYSTEM (see PolicyCommandClassifier) is
+     * only queued when a second person approved its exact content; otherwise PrivilegedExecutionException is thrown and nothing is queued.
+     *
+     * @param  bool  $scopeConfirmed  a wide target (more devices than policies.privileged.max_devices) was confirmed by the person
+     */
+    public function queueApplyPolicyJob(PolicyVersion $policyVersion, string $targetType, string $targetId, ?int $createdBy, bool $scopeConfirmed = false): void
+    {
+        $privileged = app(PrivilegedExecutionService::class);
+        $privileged->assertDispatchable($policyVersion, $targetType, $targetId, $createdBy, $scopeConfirmed);
+
         $rules = PolicyRule::query()
             ->where('policy_version_id', $policyVersion->id)
             ->orderBy('order_index')
@@ -107,6 +138,8 @@ class PolicyDispatchService
                 ]);
             }
         }
+
+        $privileged->recordDispatch($policyVersion, $targetType, $targetId, $createdBy, (string) $job->id);
     }
 
     private function normalizePolicyRuleForDispatch(PolicyRule $rule): array

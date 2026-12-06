@@ -238,6 +238,10 @@ class DeviceCheckinController extends Controller
             if (! $job) {
                 return null;
             }
+            // Last line of defence for privileged policies: a run whose commands are no longer approved (cancelled, edited, expired) is not handed out.
+            if ($job->job_type === 'apply_policy' && app(\App\Services\Policies\PrivilegedExecutionService::class)->blockDelivery($job, $run)) {
+                return null;
+            }
             $stats = $dispatchCounts->get($run->id);
             if ($stats !== null && (int) $stats->aggregate >= $maxDispatches && ! $deviceBusy
                 && \Illuminate\Support\Carbon::parse($stats->first_at, 'UTC')->lte(now()->subMinutes($commandTtlMinutes))
@@ -509,6 +513,10 @@ class DeviceCheckinController extends Controller
             && ! $this->isPolicyTransportVerificationFailure($resultPayload)
         ) {
             [$status, $resultPayload, $exitCode] = $this->normalizeApplyPolicyUwfCompatibilityResult($status, $resultPayload, $exitCode);
+        }
+        if ($job && $job->job_type === 'apply_policy' && is_array($resultPayload)) {
+            // A rule result can echo the command line (and a secret in it): keep it masked in stored results, pages and audit.
+            $resultPayload = \App\Services\Policies\PolicyCommandRedactor::redactDeep($resultPayload);
         }
         $lastError = is_array($resultPayload) ? (string) ($resultPayload['error'] ?? '') : '';
         // A device whose protection state forbids a job (uninstall_agent / protection_engine_install on a protected device)

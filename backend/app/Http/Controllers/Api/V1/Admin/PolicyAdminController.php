@@ -8,6 +8,7 @@ use App\Models\Policy;
 use App\Models\PolicyRule;
 use App\Models\PolicyVersion;
 use App\Services\AuditLogger;
+use App\Services\Policies\PrivilegedExecutionService;
 use App\Services\Protection\WorkstationProtectionRuleValidator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -71,6 +72,14 @@ class PolicyAdminController extends Controller
             throw ProtectionException::validation($lockdownErrors, 'The application control or device control rule is invalid.');
         }
 
+        // Rules that run commands as SYSTEM need policies.privileged_execute; the new version is sent only after a second person approves it.
+        $privileged = app(PrivilegedExecutionService::class);
+        $applyRules = array_map(
+            fn ($rule) => ['type' => (string) ($rule['type'] ?? ''), 'config' => is_array($rule['config'] ?? null) ? $rule['config'] : [], 'enforce' => ($rule['mode'] ?? 'enforce') !== 'audit'],
+            array_values(array_filter($payload['rules'], 'is_array'))
+        );
+        $privileged->assertMayAuthor($request->user(), $applyRules, []);
+
         $version = PolicyVersion::query()->create([
             'id' => (string) Str::uuid(),
             'policy_id' => $policyId,
@@ -91,7 +100,12 @@ class PolicyAdminController extends Controller
             ]);
         }
 
-        $auditLogger->log('policy.version.create', 'policy_version', $version->id, null, $version->toArray(), $request->user()?->id);
-        return response()->json($version, 201);
+        $analysis = $privileged->noteEdited($version, $request->user()?->id);
+        if ($analysis['class'] === 'privileged') {
+            $privileged->requestApproval($version, $request->user(), 'Opened automatically when the version was created through the API.');
+        }
+
+        $auditLogger->log('policy.version.create', 'policy_version', $version->id, null, [...$version->toArray(), 'commands' => $privileged->summaries($analysis['commands'])], $request->user()?->id);
+        return response()->json($version->refresh(), 201);
     }
 }
