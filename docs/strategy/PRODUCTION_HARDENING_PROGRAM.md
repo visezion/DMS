@@ -38,16 +38,17 @@ Status words:
 | F22 | GPO copy / import / export, security filtering, WMI filters, ADMX | Partial | Copy built (`GpoService::copy`: new unlinked GPO with the registry settings DMS edits). Not built: security filtering (needs nTSecurityDescriptor and SYSVOL ACL edits that samba-tool 4.19 does not offer safely), WMI filters, ADMX import, export/import of GPO backups (an uploaded backup would be written to SYSVOL as the root-mapped Administrator) | `GpoManagementTest` |
 | F19 | Per-user session revocation | Awaiting lab | `power_action` logoff with `user` (agent 1.9.0+), queued by the lifecycle for DMS sign-ins in the last 12 hours | `AccountLifecycleTest`, agent `PowerActionHandlerTests` |
 
-## Automated test totals on the branch (64e2f39 + agent integrity merge)
+## Automated test totals on the branch (9626ba0e)
 
-- Backend: 2005 passed, 4 skipped (full suite, before the agent-integrity merge); after that merge the affected areas: 1057 passed.
-- Agent: 1412 passed. Authentication Service: 203 passed. Logon service: 125 passed.
+- Backend: 2051 passed, 4 skipped, 0 failed (full suite at f1c5fbc4); the GPO copy commit added 1 test, Group Policy and Turkish suites re-run green.
+- Agent: 1428 passed (Dms.Agent.Service builds self-contained win-x64). Authentication Service: 203 passed. Logon service: 125 passed (both unchanged since Phase 1).
 - Not covered by automation: C++ credential provider (no MSVC on the build PC; unchanged).
 
 ## Open follow-ups from Phase 1
 
 - Existing installs that saved sign-in mode `native` keep it (warning shown); no migration flips it to `deny` without a decision.
-- Agent version must be released as 1.9.0 for per-user logoff (`AdAccountLifecycleService::USER_LOGOFF_MIN_AGENT`).
+- Agent version must be released as 1.9.0 for per-user logoff (`AdAccountLifecycleService::USER_LOGOFF_MIN_AGENT`), drift checks and per-user HKCU rules.
+- The automatic Samba setup must be run again on each domain (Account lifecycle account ticked) before role rules can create groups; that changes ACLs on the domain and needs an administrator's go-ahead.
 
 ## Measured numbers
 
@@ -63,3 +64,10 @@ Status words:
 - Offline grace store under SYSTEM on a real PC; local-account emergency sign-in in `deny`.
 - Multi-DC alignment with a second DC.
 - Sealed delivery between the real service and backend (HTTPS check skipped on the dev PC because Norton intercepts TLS).
+- Role rules on Samba 4.19: OU creation and moves inside the managed OU by `dms-sync`, group creation and `member` writes on `OU=DMS Groups` with only the new ACEs; a per-role user GPO applying after the move.
+- OpenLDAP group types and ppolicy lock against the university OpenLDAP (attribute names and lock values as configured there).
+- Command-job approval end to end with a real agent that has run_command enabled.
+- Group Policy unlock per session: one LDAP bind with the Administrator password, then a GPO change via samba-tool over SSH.
+- Drift checks on a real PC as SYSTEM: a registry setting changed by a user set back within the interval; HKCU rule reaching a signed-in student's hive; no flip between two conflicting policies.
+- Dynamic device groups driven by the real directory sync (computer accounts linked to devices).
+- Prometheus scrape through the production reverse proxy.
