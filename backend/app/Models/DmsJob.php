@@ -19,6 +19,10 @@ class DmsJob extends Model
     public $incrementing = false;
     protected $keyType = 'string';
 
+    /** Status of a job held for a second person's approval, and the job types that are always held. */
+    public const HELD_STATUS = 'awaiting_approval';
+    public const HELD_JOB_TYPES = ['run_command'];
+
     /**
      * Raw command jobs (run_command) are held for a second person's approval whatever creates them; see
      * App\Services\Jobs\PrivilegedJobApproval. Check-in never hands out a held job.
@@ -26,8 +30,8 @@ class DmsJob extends Model
     protected static function booted(): void
     {
         static::creating(function (DmsJob $job): void {
-            if (\App\Services\Jobs\PrivilegedJobApproval::requires((string) $job->job_type) && in_array($job->status ?? 'queued', ['queued', 'pending', null], true)) {
-                $job->status = \App\Services\Jobs\PrivilegedJobApproval::STATUS;
+            if (in_array((string) $job->job_type, self::HELD_JOB_TYPES, true) && in_array($job->status ?? 'queued', ['queued', 'pending', null], true)) {
+                $job->status = self::HELD_STATUS;
             }
         });
     }

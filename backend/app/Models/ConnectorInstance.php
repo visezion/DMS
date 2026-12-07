@@ -25,6 +25,12 @@ class ConnectorInstance extends Model
     protected $keyType = 'string';
     protected $hidden = ['secrets'];
 
+    /** The oldest enabled instance of a connector, e.g. the Samba AD connection Group Policy works on. */
+    public static function firstEnabled(string $connector): ?self
+    {
+        return static::query()->where('connector', $connector)->where('enabled', true)->orderBy('created_at')->first();
+    }
+
     protected function casts(): array
     {
         return [

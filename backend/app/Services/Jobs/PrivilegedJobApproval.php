@@ -26,8 +26,8 @@ use RuntimeException;
 class PrivilegedJobApproval
 {
     public const REQUEST_TYPE = 'job_privileged_exec';
-    public const STATUS = 'awaiting_approval';
-    public const JOB_TYPES = ['run_command'];
+    public const STATUS = DmsJob::HELD_STATUS;
+    public const JOB_TYPES = DmsJob::HELD_JOB_TYPES;
 
     public function __construct(private readonly AuditLogger $audit)
     {
