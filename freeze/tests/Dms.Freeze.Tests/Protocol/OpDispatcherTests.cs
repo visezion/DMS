@@ -882,8 +882,23 @@ public class OpDispatcherFailureTests
             release.Set();
         }
 
-        // Once released, the engine is usable again (the stuck work finished and released its lock).
-        WireAssert.Ok(await f.CallAsync("commit_file", new { path = @"C:\Data\report.txt" }));
+        // Once released, the engine is usable again: the stuck work finishes and releases its lock. That takes a moment
+        // after release.Set() (more on a busy CI runner), so retry for a while instead of racing it.
+        JsonElement after;
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        do
+        {
+            after = await f.CallAsync("commit_file", new { path = @"C:\Data\report.txt" });
+            if (after.GetProperty("ok").GetBoolean())
+            {
+                break;
+            }
+
+            await Task.Delay(50);
+        }
+        while (DateTime.UtcNow < deadline);
+
+        WireAssert.Ok(after);
     }
 
     [Fact]
