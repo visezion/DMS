@@ -10,11 +10,14 @@ On a fresh server, as a sudo user:
 curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
-It shows each step with a tick, asks for the server address and a confirmation, and installs **the newest stable release**
+In a terminal it opens a full-screen menu (Install, Upgrade, Configure Integrations, Manage Services, Backup & Restore,
+System Diagnostics, Repair, Uninstall). Install asks for the server address and a confirmation, shows a progress screen and
+installs **the newest stable release**
 (a tag `vX.Y.Z`; never a pre-release or a branch unless you ask). Step-by-step guide for a test and a live server:
 [`UBUNTU_GO_LIVE.md`](UBUNTU_GO_LIVE.md). Versions and releases: [`docs/RELEASING.md`](../docs/RELEASING.md).
 
-For scripts, give the answers: `... | sudo bash -s -- --url https://dms.example.org --yes`. Options: `--ref latest|vX.Y.Z|<branch>`
+Later, open the same menu with `sudo dms-setup` (or `sudo dmsctl menu`); `--demo` shows the screens without changing anything.
+For scripts, give the answers: `... | sudo bash -s -- --url https://dms.example.org --yes` (plain text, no questions). Options: `--ref latest|vX.Y.Z|<branch>`
 (default `latest`; branches only on test servers), `--dir /opt/dms`, `--port 80`, `--with-identity` (also start the Windows sign-in
 Authentication Service), `--auth-port 9443`, `--repo URL`, `--yes` (no questions).
 

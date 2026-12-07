@@ -23,6 +23,9 @@ has passed and the items under "Not tested yet" below have been tested on real m
 - Workstation protection (DMS Freeze; Native Protection is experimental), imaging, backups, internal PKI, setup wizard.
 - Dashboard in English and Turkish.
 - Ubuntu install and operations through `deploy/scripts/install.sh` and `dmsctl` (Docker), guide in `deploy/UBUNTU_GO_LIVE.md`.
+  The installer is a full-screen menu (install, upgrade, integrations, services, backup and restore, diagnostics, repair,
+  uninstall) with a progress screen; `sudo dms-setup` opens it again later. New `dmsctl` commands: `version`, `start`,
+  `stop`, `restart`, `logs`, `doctor`, `uninstall` (keeps all data unless `--purge --confirm <host name>`), `menu`.
 
 ### Changed
 

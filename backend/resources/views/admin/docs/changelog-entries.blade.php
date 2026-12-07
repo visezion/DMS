@@ -2,6 +2,7 @@
             <p class="font-medium text-slate-900">Versions and releases; guided installer; Laravel 12 and security updates.</p>
             <p>- DMS now has versions (first: 0.9.0, for a pilot). A release is published on GitHub only after every test and check passed; servers install stable releases only.</p>
             <p>- The Ubuntu installer checks the server, installs every dependency, asks for the server address and shows each step. New commands: dmsctl version and dmsctl upgrade (newest stable release, no downgrades).</p>
+            <p>- The installer is a full-screen menu with a progress screen (install, upgrade, integrations, services, backup and restore, diagnostics, repair, uninstall); sudo dms-setup opens it again.</p>
             <p>- Laravel 12 and updated libraries: no known security advisory left in the server dependencies.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-deps-2026-12">

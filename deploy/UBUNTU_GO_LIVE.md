@@ -77,8 +77,9 @@ Take a VM snapshot now ("clean Ubuntu").
 curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
-The installer shows each step with a tick and asks two questions: the server address (type `https://dms.<your-domain>`)
-and whether to start Windows sign-in now (you can add it later). Then it:
+In a terminal it opens a full-screen menu (arrow keys, Enter, Esc). Choose **Install DMS Server**. It asks two questions,
+the server address (type `https://dms.<your-domain>`) and whether to start Windows sign-in now (you can add it later),
+shows a summary to confirm, and then a progress screen with every step. It:
 
 1. checks memory, disk, port 80, the clock and internet access, and stops with a clear message if something is missing;
 2. installs every dependency it needs, including Docker from Docker's official repository;
@@ -98,6 +99,12 @@ sudo dmsctl version     # installed version and the newest stable release
 ```
 
 Lost the token or it expired: `sudo dmsctl setup-token`.
+
+The same menu is there for everything later: `sudo dms-setup` (upgrade, HTTPS and Windows sign-in, start/stop/restart and
+logs, backup and restore, diagnostics, repair, uninstall). Every command also works directly with `sudo dmsctl ...`. For a
+script or a server without a full terminal, add the answers and it runs in plain text:
+`... | sudo bash -s -- --url https://dms.<your-domain> --yes`. To see the screens without installing anything:
+`bash install.sh --demo`.
 
 ### A3. Setup wizard
 

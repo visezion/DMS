@@ -31,6 +31,11 @@ return [
     'an organisation can let GitHub install each stable release on its server after a person approves it (' => 'bir kuruluş, her kararlı sürümün bir kişi onayladıktan sonra GitHub tarafından sunucusuna yüklenmesini sağlayabilir (',
     '). It is off until configured.' => '). Yapılandırılana kadar kapalıdır.',
 
+    // Full-screen installer menu
+    'In a terminal the installer is a full-screen menu: install, upgrade, HTTPS and Windows sign-in, services and logs, backup and restore, diagnostics, repair and uninstall, with a progress screen for every step. Open it again later with' => 'Terminalde yükleyici tam ekran bir menüdür: kurulum, yükseltme, HTTPS ve Windows oturum açma, hizmetler ve günlükler, yedekleme ve geri yükleme, tanılama, onarım ve kaldırma; her adım için bir ilerleme ekranı vardır. Daha sonra yeniden açmak için:',
+    '. Uninstall keeps all data unless you type the server\'s name to delete everything.' => '. Kaldırma, her şeyi silmek için sunucunun adını yazmadığınız sürece tüm verileri korur.',
+    '- The installer is a full-screen menu with a progress screen (install, upgrade, integrations, services, backup and restore, diagnostics, repair, uninstall); sudo dms-setup opens it again.' => '- Yükleyici, ilerleme ekranı olan tam ekran bir menüdür (kurulum, yükseltme, tümleştirmeler, hizmetler, yedekleme ve geri yükleme, tanılama, onarım, kaldırma); sudo dms-setup onu yeniden açar.',
+
     // Classroom timetable: the time zone is shown next to it, untranslated
     'Starts' => 'Başlangıç',
     // Changelog

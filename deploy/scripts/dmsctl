@@ -10,6 +10,8 @@
 #   dmsctl upgrade [--version vX.Y.Z|latest] [--allow-downgrade]   install a stable release: dump, build, migrate, health check, rollback on failure
 #   dmsctl upgrade --branch main | --no-pull     (testing only) follow a branch / build the checkout as it is
 #   dmsctl version                   installed version and the newest stable release
+#   dmsctl start|stop|restart [svc]  dmsctl logs [svc] [--lines N]   dmsctl doctor   dmsctl menu (full-screen menu)
+#   dmsctl uninstall [--purge --confirm <host name>]   remove the containers; --purge also deletes all DMS data
 # Documentation: docs/strategy/SETUP_AND_PKI.md, docs/RELEASING.md and deploy/README.md. Needs: docker (with compose plugin), openssl, tar, curl.
 set -Eeuo pipefail
 
@@ -547,7 +549,76 @@ cmd_upgrade() {
 
 cmd_exec() { need "$DOCKER_BIN"; compose exec app "$@"; }
 
-usage() { sed -n '2,13p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
+# Service names come from the compose file; anything else is refused before it reaches docker.
+service_arg() { [[ -z "${1:-}" || "$1" =~ ^[a-z][a-z0-9-]*$ ]] || fail "Unknown service name: $1"; }
+
+cmd_services() { # cmd_services start|stop|restart [service]
+  need "$DOCKER_BIN"; service_arg "${2:-}"
+  case "$1" in
+    start) compose up -d --no-build ${2:+"$2"} ;;
+    stop) compose stop ${2:+"$2"} ;;
+    restart) compose restart ${2:+"$2"} ;;
+  esac
+  compose ps
+}
+
+cmd_logs() { # cmd_logs [service] [--lines N]
+  local svc="" lines=200
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --lines) lines="${2:?--lines needs a number}"; shift 2 ;;
+      *) svc="$1"; shift ;;
+    esac
+  done
+  [[ "$lines" =~ ^[0-9]+$ ]] || fail "--lines must be a number."
+  need "$DOCKER_BIN"; service_arg "$svc"
+  compose logs --no-color --tail="$lines" ${svc:+"$svc"}
+}
+
+cmd_doctor() { # read-only checks of the host and the deployment; exit 1 when something needs attention
+  local problems=0 mem_mb disk_gb
+  check() { if eval "$2"; then printf '  %s✓%s %s\n' "$C_OK" "$C_OFF" "$1"; else printf '  %s✗%s %s\n' "$C_ERR" "$C_OFF" "$1${3:+  ($3)}"; problems=$((problems + 1)); fi; }
+  mem_mb="$(awk '/^MemTotal:/ {print int($2 / 1024)}' /proc/meminfo 2>/dev/null || echo 0)"
+  disk_gb="$(df -Pk "$SHARED_DIR" 2>/dev/null | awk 'NR == 2 {print int($4 / 1048576)}')"
+  printf 'DMS %s in %s\n' "$(installed_version)" "$APP_BASE"
+  check "Docker is running" "$DOCKER_BIN info >/dev/null 2>&1" "systemctl status docker"
+  check "Memory: ${mem_mb} MB" "(( mem_mb >= 3800 ))" "4 GB or more recommended"
+  check "Free disk on $SHARED_DIR: ${disk_gb:-?} GB" "(( ${disk_gb:-0} >= 10 ))" "free some space"
+  check "Clock synchronised" "[[ \"\$(timedatectl show -p NTPSynchronized --value 2>/dev/null)\" == yes ]]" "timedatectl set-ntp true"
+  check "Settings files present" "[[ -f \"$LARAVEL_ENV\" && -f \"$DOCKER_ENV\" ]]" "run the installer"
+  check "All containers running" "[[ -n \"\$(compose ps -q 2>/dev/null)\" ]] && ! compose ps --format '{{.State}}' 2>/dev/null | grep -qv running" "dmsctl status"
+  check "Dashboard answers (HTTP health)" "http_health" "dmsctl logs app"
+  check "HTTPS certificate in place" "tls_files_present" "dmsctl enable-tls after the setup wizard"
+  check "A backup exists" "ls -1 \"$BACKUP_DIR\"/dms-backup-* >/dev/null 2>&1" "dmsctl backup"
+  return $(( problems > 0 ))
+}
+
+cmd_uninstall() { # keeps all data unless --purge; --purge also needs --confirm <this host's name>
+  local purge=0 confirm=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --purge) purge=1; shift ;;
+      --confirm) confirm="${2:?--confirm needs the host name}"; shift 2 ;;
+      *) fail "Unknown option for uninstall: $1" ;;
+    esac
+  done
+  need "$DOCKER_BIN"
+  if [[ "$purge" -eq 1 ]]; then
+    [[ "$confirm" == "$(hostname)" ]] || fail "Deleting all DMS data needs --confirm $(hostname). Make a backup first (dmsctl backup) and copy it off this server."
+    [[ "$APP_BASE" == /?*/?* && -d "$APP_BASE/shared" ]] || fail "Refusing to delete '$APP_BASE' (not a DMS install base)."
+    log "Removing the containers, the database volume and $APP_BASE (all DMS data on this server)"
+    compose down --volumes --remove-orphans || true
+    rm -f /usr/local/bin/dmsctl /usr/local/bin/dms-setup
+    rm -rf --one-file-system -- "$APP_BASE"
+    log "DMS was removed. Docker itself stays installed."
+  else
+    log "Stopping and removing the DMS containers. The database volume and $APP_BASE stay, so installing again brings everything back."
+    compose down --remove-orphans
+    log "Done. Start again with: dmsctl services start   (or run the installer)."
+  fi
+}
+
+usage() { sed -n '2,15p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
 
 main() {
   local cmd="${1:-help}"
@@ -563,6 +634,13 @@ main() {
     restore) cmd_restore "$@" ;;
     upgrade) cmd_upgrade "$@" ;;
     version) cmd_version ;;
+    start | stop | restart) cmd_services "$cmd" "$@" ;;
+    logs) cmd_logs "$@" ;;
+    doctor) cmd_doctor ;;
+    uninstall) cmd_uninstall "$@" ;;
+    menu)
+      [[ -x "$REPO_DIR/deploy/scripts/install.sh" || -f "$REPO_DIR/deploy/scripts/install.sh" ]] || fail "install.sh not found."
+      exec bash "$REPO_DIR/deploy/scripts/install.sh" --menu ;;
     exec) cmd_exec "$@" ;;
     help | -h | --help) usage ;;
     *) usage; fail "Unknown command: $cmd" ;;
