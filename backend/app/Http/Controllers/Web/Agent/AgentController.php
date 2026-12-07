@@ -49,10 +49,10 @@ class AgentController extends Controller
             return back()->with('status', 'Agent backend server is already running.');
         }
 
-        $configuredWorkdir = trim((string) env('AGENT_BACKEND_WORKDIR', ''));
+        $configuredWorkdir = trim((string) config('dms.agent_backend.workdir', ''));
         $wrapperStart = $this->defaultAgentBackendWrapperStartCommand();
         $defaultStartCommand = $wrapperStart ?? $this->defaultAgentBackendStartCommand();
-        $command = trim((string) env('AGENT_BACKEND_START_COMMAND', $defaultStartCommand));
+        $command = trim((string) (trim((string) config('dms.agent_backend.start_command', '')) ?: $defaultStartCommand));
         if ($command === '') {
             $command = $defaultStartCommand;
         }
@@ -363,8 +363,8 @@ class AgentController extends Controller
 
     private function agentBackendStatusData(): array
     {
-        $host = (string) env('AGENT_BACKEND_HOST', '127.0.0.1');
-        $port = (int) env('AGENT_BACKEND_PORT', 8000);
+        $host = (string) config('dms.agent_backend.host', '127.0.0.1');
+        $port = (int) config('dms.agent_backend.port', 8000);
         $workdir = $this->resolveAgentBackendWorkdir();
         $wrapperAvailable = $this->defaultAgentBackendWrapperStartCommand() !== null;
 
@@ -391,8 +391,8 @@ class AgentController extends Controller
             'host' => $host,
             'port' => $port,
             'workdir' => $workdir,
-            'start_command' => (string) (trim((string) env('AGENT_BACKEND_START_COMMAND', '')) !== ''
-                ? trim((string) env('AGENT_BACKEND_START_COMMAND', ''))
+            'start_command' => (string) (trim((string) config('dms.agent_backend.start_command', '')) !== ''
+                ? trim((string) config('dms.agent_backend.start_command', ''))
                 : ($this->defaultAgentBackendWrapperStartCommand() ?? $this->defaultAgentBackendStartCommand())),
             'checked_at' => now()->toIso8601String(),
             'error' => $error,
@@ -401,7 +401,7 @@ class AgentController extends Controller
 
     private function resolveAgentBackendWorkdir(): ?string
     {
-        $configured = trim((string) env('AGENT_BACKEND_WORKDIR', ''));
+        $configured = trim((string) config('dms.agent_backend.workdir', ''));
         foreach ($this->agentBackendWorkdirCandidates($configured) as $candidate) {
             $resolved = realpath($candidate);
             $path = $resolved !== false ? $resolved : $candidate;

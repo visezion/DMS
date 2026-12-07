@@ -301,6 +301,8 @@ Service startup behavior:
 
 ## Docker Troubleshooting
 
+- Every page answers 500 and the brand shows "DMS" after `php artisan config:clear`
+  - `shared/.env` is mode 600 (root only), so the app runs from the configuration cache. Rebuild it: `sudo dmsctl exec php artisan config:cache`. Never clear it on a Docker install; after editing `.env`, run `sudo dmsctl restart` (it re-caches) or `dmsctl upgrade --no-pull`.
 - `Bind for 0.0.0.0:8080 failed: port is already allocated`
   - Ensure `/opt/dms/shared/docker.env` has `APP_PORT=80` (for Apache proxy `8123 -> 80`), then rerun deploy.
 - Health check says `http://localhost/up` failed while app is up on custom port

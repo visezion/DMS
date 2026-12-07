@@ -1512,7 +1512,7 @@ class DeviceCheckinController extends Controller
 
     private function signatureCompatModes(): \Illuminate\Support\Collection
     {
-        $configured = collect(explode(',', (string) env('DMS_SIGNATURE_COMPAT_MODES', 'wire_digest,digest,canonical')))
+        $configured = collect(explode(',', (string) config('dms.signature_compat_modes', 'wire_digest,digest,canonical')))
             ->map(fn ($m) => strtolower(trim((string) $m)))
             ->filter(fn ($m) => in_array($m, ['digest', 'canonical', 'wire_digest', 'wire'], true))
             ->values();

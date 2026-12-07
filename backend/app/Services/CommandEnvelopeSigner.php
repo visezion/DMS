@@ -90,7 +90,7 @@ class CommandEnvelopeSigner
         $publicKey = sodium_crypto_sign_publickey_from_secretkey($secretKey);
         $this->syncPublicKeyMetadata($key, $publicKey);
 
-        $mode = strtolower((string) ($modeOverride ?? env('DMS_SIGNATURE_MODE', 'digest')));
+        $mode = strtolower((string) ($modeOverride ?? config('dms.signature_mode', 'digest')));
         $message = $this->signingMessageForMode($envelope, $mode);
         $signature = sodium_crypto_sign_detached($message, $secretKey);
         if (! sodium_crypto_sign_verify_detached($signature, $message, $publicKey)) {

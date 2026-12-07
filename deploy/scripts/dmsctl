@@ -560,6 +560,10 @@ cmd_services() { # cmd_services start|stop|restart [service]
     stop) compose stop ${2:+"$2"} ;;
     restart) compose restart ${2:+"$2"} ;;
   esac
+  # .env is root-only (mode 600): the app runs from the configuration cache, rebuilt here so edits to .env take effect.
+  if [[ "$1" != stop ]] && wait_healthy 20; then
+    artisan config:cache --no-interaction >/dev/null || warn "Could not rebuild the configuration cache: dmsctl exec php artisan config:cache"
+  fi
   compose ps
 }
 

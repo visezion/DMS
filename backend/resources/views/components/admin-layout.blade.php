@@ -123,7 +123,7 @@
             $topbarUserAvatar = null;
         }
     }
-    $topbarMetricsTtlSeconds = max(15, min(300, (int) env('ADMIN_LAYOUT_METRICS_TTL_SECONDS', 45)));
+    $topbarMetricsTtlSeconds = max(15, min(300, (int) config('dms.layout_metrics_ttl_seconds', 45)));
     // Tenant-scoped counters only exist inside a resolved tenant context (a platform user who has not selected an
     // organisation sees none); the cache key follows the resolved context, never the session alone.
     $topbarTenantContext = app(\App\Support\TenantContext::class);
@@ -357,13 +357,13 @@
             $queueRunning = $runtimeHeartbeatIsFresh('queue-heartbeat') || $processExistsByPattern('artisan queue:work');
             $schedulerRunning = $runtimeHeartbeatIsFresh('scheduler-heartbeat') || $processExistsByPattern('artisan schedule:work');
 
-            $agentBackendWorkdir = trim((string) env('AGENT_BACKEND_WORKDIR', ''));
+            $agentBackendWorkdir = trim((string) config('dms.agent_backend.workdir', ''));
             if ($agentBackendWorkdir === '') {
                 $agentBackendWorkdir = base_path('agent-backend');
             }
             $agentBackendConfigured = is_dir($agentBackendWorkdir);
-            $agentBackendHost = (string) env('AGENT_BACKEND_HOST', '127.0.0.1');
-            $agentBackendPort = (int) env('AGENT_BACKEND_PORT', 8000);
+            $agentBackendHost = (string) config('dms.agent_backend.host', '127.0.0.1');
+            $agentBackendPort = (int) config('dms.agent_backend.port', 8000);
             $agentBackendRunning = false;
             $agentBackendError = null;
 
