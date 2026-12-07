@@ -10,6 +10,12 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+### Changed
+
+- README rewritten for organisations: install in about 15 minutes, everything DMS does, and what each integration (OpenLDAP,
+  Samba AD, Active Directory, Keycloak and other OpenID Connect providers, MeshCentral, Guacamole, RustDesk, NetBox, LibreNMS,
+  Zabbix, SNMP, Prometheus, SMTP, syslog, webhooks, S3, SFTP, local AI) adds, with a typical school or university setup.
+
 ## [0.9.0] - 2026-12-07
 
 First versioned release, for a **pilot** (a few lab rooms), not yet for a whole campus. Version 1.0.0 follows when the pilot

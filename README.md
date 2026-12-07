@@ -1,239 +1,344 @@
-# DMS: self-hosted IT management platform
+# DMS: self-hosted device management for Windows fleets
 
-DMS is a **self-hosted, organisation-independent IT management platform** for Windows fleets. One dashboard covers endpoint
-management, reboot-to-restore protection, application lockdown, software and patch deployment, identity, remote support,
-classroom labs, network visibility, assets and helpdesk, automation and backup.
+[![Backend](https://github.com/visezion/DMS/actions/workflows/backend.yml/badge.svg?branch=main)](https://github.com/visezion/DMS/actions/workflows/backend.yml)
+[![Agent and engine](https://github.com/visezion/DMS/actions/workflows/agent-engine.yml/badge.svg?branch=main)](https://github.com/visezion/DMS/actions/workflows/agent-engine.yml)
+[![Licences](https://github.com/visezion/DMS/actions/workflows/licences.yml/badge.svg?branch=main)](https://github.com/visezion/DMS/actions/workflows/licences.yml)
 
-It started as a university computer-lab tool. The goal now is a platform that any school, business or public organisation can
-run on its own infrastructure, with **no mandatory third-party payments**:
-- no paid licences, subscriptions or per-device fees;
-- no purchased TLS or code-signing certificates;
-- no paid cloud or AI services.
+DMS manages Windows PCs from one web dashboard that you host yourself: inventory, software and patches, policies, reboot-to-restore
+protection, application control, Windows sign-in with the accounts you already have, Group Policy, imaging, remote support,
+classrooms, network, assets and helpdesk, automation and backups.
 
-> **Status: experimental, not production-ready.** Most modules are implemented and covered by automated tests. Only parts have been
-> verified on real Windows, on a single lab VM (Windows 11 Pro, Secure Boot ON, Memory Integrity ON). Physical-hardware pilots,
-> load tests and real-server verification of several connectors are still open. See [Project status](#project-status) and
-> [`docs/strategy/DMS_STRATEGIC_ASSESSMENT.md`](docs/strategy/DMS_STRATEGIC_ASSESSMENT.md).
+It is built for schools, universities, businesses and public organisations that want to run their own IT management **without paying
+anyone**:
+
+- no licences, subscriptions or per-device fees;
+- no purchased certificates (DMS has its own certificate authority);
+- no required cloud service (AI is optional and can run locally);
+- it works with what you already run: **OpenLDAP, Samba AD, Active Directory, Keycloak, MeshCentral, NetBox, Zabbix, S3 storage** and
+  more ([integrations](#works-with-what-you-already-have)).
+
+> **Current release: 0.9.0, a pilot release.** Core features are tested automatically and have been run against a real Samba AD
+> domain controller, an OpenLDAP server, a virtual PC and a physical PC. Start with a pilot of a few PCs. Version 1.0.0 follows when
+> the pilot has passed. Details: [Project status](#project-status).
 
 ---
 
 ## Contents
 
+- [Install in about 15 minutes](#install-in-about-15-minutes)
 - [What DMS does](#what-dms-does)
-- [Design principles](#design-principles)
-- [Architecture](#architecture)
-- [Repository layout](#repository-layout)
-- [DMS Freeze: reboot-to-restore](#dms-freeze-reboot-to-restore)
-- [Security model](#security-model)
-- [Getting started](#getting-started)
-- [Operator commands](#operator-commands)
-- [Testing and CI](#testing-and-ci)
+- [Works with what you already have](#works-with-what-you-already-have)
+- [A typical school or university setup](#a-typical-school-or-university-setup)
+- [Security](#security)
+- [Versions, upgrades and deploying from GitHub](#versions-upgrades-and-deploying-from-github)
 - [Project status](#project-status)
 - [Known limits](#known-limits)
-- [Documentation map](#documentation-map)
-- [Licences and third-party software](#licences-and-third-party-software)
+- [For developers](#for-developers)
+- [Documentation](#documentation)
+- [Licences](#licences)
 
 ---
 
-## What DMS does
+## Install in about 15 minutes
 
-| Area | What you can do | Where |
+### What you need
+
+| | Minimum | Recommended for a pilot |
 |---|---|---|
-| **Devices and inventory** | Enrol Windows PCs with a signed agent; hardware and software inventory (delta updates); groups; device health and presence; agent updates with automatic rollback | Devices |
-| **Workstation protection (DMS Freeze)** | Reboot-to-restore for C:. Every restart returns the PC to an approved baseline. Freeze/thaw, scheduled maintenance windows, baseline versions, recovery boot, re-image recovery (preview) | Workstation Protection |
-| **Application control and device control** | Windows App Control for Business policies: audit first, then enforce with a second person's approval; "allow this app" from audit results; one-click kill switch; USB / device-installation restrictions | Security → Application control |
-| **Software and patches** | Package catalogue (winget, MSI, EXE, archives) with mandatory SHA-256 and signed packages; policy engine (12+ rule types); Windows Update for Business policies, update scans, rings and approvals; **patch runs that thaw protected PCs, install, verify and refreeze** | Software and updates |
-| **Identity and access** | Directory (OUs, people, groups, computers); LDAP / Active Directory sync; console SSO (OIDC); passkeys and security keys (WebAuthn); TOTP and recovery codes; local admin password rotation (LAPS-like, sealed escrow); temporary admin rights with approval | People and support → Directory |
-| **Remote support** | MeshCentral and Apache Guacamole connectors (RustDesk as bring-your-own-server); consent prompts on the user's screen; single-use session links; full audit | People and support → Remote support |
-| **Classrooms and labs** | Rooms and timetable; lab profiles applied and reverted automatically per class (website lists, app lists, USB, exam mode); teacher console (lock with message, messages, sign-out, restart, end class); usage reports | Classrooms and network |
-| **Network** | Agent-based discovery (interfaces, ARP, opt-in subnet sweep); SNMP v2c/v3 polling incl. LLDP and MAC-to-switch-port; IPAM-lite; unknown-device list; cross-subnet Wake-on-LAN; NetBox, LibreNMS and Zabbix connectors | Classrooms and network |
-| **Assets and helpdesk** | Asset register fed by inventory, lifecycle history, barcode labels, licence compliance, replacement planning; tickets with SLAs, knowledge base, change approvals, automatic incident tickets from critical events, self-service request form | Devices / People and support |
-| **Automation and AI** | Workflow engine (schedules, events, conditions, approvals, retries, blast-radius limits); templates such as protected maintenance, self-heal and offline alerts; optional **local** AI (Ollama, llama.cpp or any OpenAI-compatible endpoint) that only **proposes**, while a person approves | Automation |
-| **Integrations** | Connector framework with UI-generated settings, write-only secrets, health checks and a delivery outbox: SMTP, signed webhooks, syslog, LDAP, OIDC, MeshCentral, Guacamole, NetBox, backup targets, LLM providers | Settings → Integrations |
-| **Backup and recovery** | Encrypted DMS server backups (the server holds only a public key); integrity checks; automatic restore drills; local, S3 or SFTP destinations; configuration history with rollback; optional endpoint file backup (restic) | Settings → Backup and recovery |
-| **Branch offices** | Agent Gateway / relay: pass-through relay with store-and-forward when the main server is unreachable, a hash-verified download cache, agent failover | Devices → Branch relays |
-| **Platform** | First-run setup wizard; internal certificate authority (server TLS + device mTLS); fail-closed multi-tenancy (one install can host several organisations); role-based access; audit log; branding on every page; Settings hub and Ctrl+K quick search | Settings |
+| Server | Ubuntu 22.04/24.04 or Debian 12, 64-bit (a VM is fine) | Ubuntu 24.04 LTS |
+| CPU / memory | 2 CPU, 2 GB | 4 CPU, 8 GB |
+| Disk | 15 GB free | 100 GB (images, backups) |
+| Network | A fixed address; ports 80 and 443 open to the PCs | A DNS name such as `dms.your-org.example` |
+| PCs | Windows 10/11 (Pro, Education or Enterprise) | |
 
----
+Windows Server is supported too (native, no Docker): see [`deploy/windows/README.md`](deploy/windows/README.md).
 
-## Design principles
-
-These come from the owner's product brief and drive every decision:
-
-1. **Zero mandatory cost.** Anything DMS needs must be usable without paying a third party. Optional integrations, such as WSUS or
-   commercial identity providers, stay optional. GPL/AGPL components run only as separate, customer-installed services, never linked
-   into DMS.
-2. **Organisation-independent.** No hardcoded IPs, domains, LDAP servers or names. Everything is configured in the dashboard or the
-   setup wizard.
-3. **Security first.** A compromised management server compromises the organisation, so the defaults are:
-   - signed commands, signed device requests, root-pinned trust and signed packages;
-   - MFA and approvals for dangerous actions;
-   - fail-closed tenancy and a tamper-evident audit log.
-4. **Never weaken Windows security.** Secure Boot, Memory Integrity (HVCI) and driver signing stay on. DMS ships **no kernel
-   driver** in production.
-5. **Honesty.** No fake dashboards or simulated success. Nothing is called production-ready without evidence. AI never acts on its
-   own.
-
----
-
-## Architecture
-
-```text
-            Administrators (browser: password + MFA / passkey, optional SSO)
-                                   │ HTTPS
-                       ┌───────────▼────────────┐
-                       │  Reverse proxy (nginx)  │  internal CA or your own certificate
-                       └───────┬───────────┬─────┘
-             admin UI / API    │           │  agent traffic (signed, optional mTLS)
-        ┌──────────────────────▼──┐     ┌──▼──────────────────────┐      branch / offline site
-        │  DMS core (Laravel 11)   │◄────┤ Agent Gateway (.NET 8)  │◄───── relay: store & forward,
-        │  modular monolith        │     │ (optional, stateless)    │       hash-verified cache
-        │  web + API, queue        │     └──────────────────────────┘
-        │  workers, scheduler      │
-        └──┬─────────┬─────────┬───┘
-           │         │         │
-     PostgreSQL   Valkey    File / object storage        Optional, customer-installed services:
-     (SQLite      (queue,   (packages, releases,         Samba AD, Keycloak, MeshCentral, Guacamole,
-      for dev)    cache)     backups)                    NetBox, LibreNMS, Ollama, restic, …
-                                   ▲
-                                   │ HTTPS polling with Ed25519-signed requests;
-                                   │ commands Ed25519-signed by the server
-                  ┌────────────────┴─────────────────┐
-                  │  Windows agent (.NET 8 service)   │  inventory, jobs, policies, patching,
-                  │  + DMS Freeze engine               │  lockdown, classroom, remote consent,
-                  └────────────────────────────────────┘  identity (LAPS/JIT), backup
-```
-
-- **Backend:** Laravel 11 / PHP 8.2+. A modular monolith, with area controllers and domain services enforced by deptrac layers. The
-  former 10,000-line admin controller has been split.
-- **Agent:** .NET 8 Windows service written in C#. It avoids PowerShell so it keeps working under App Control "enforce", which puts
-  PowerShell into Constrained Language Mode. Updates are applied by a C# updater with automatic rollback.
-- **DMS Freeze engine:** .NET 8 service and console (`dmsfreeze`) that implements the protection providers.
-- **Agent Gateway:** .NET 8, cross-platform (Windows or Linux), with no signing keys. It can delay traffic but never forge commands
-  or device requests.
-- **Database:** PostgreSQL 16 in production (row-level security available); SQLite for development and tests. Valkey (BSD) is used
-  instead of Redis because of Redis 7.4+ licence terms.
-
----
-
-## Repository layout
-
-| Folder | Contents |
-|---|---|
-| [`backend/`](backend/) | Laravel application: admin dashboard, REST API, device API, all modules, tests (about 1,700) |
-| [`agent/`](agent/) | Windows agent (`Dms.Agent.Service`, `Dms.Agent.Core`), C# updater, classroom session helper, GUI installer, tests (about 1,190) |
-| [`freeze/`](freeze/) | DMS Freeze protection engine, console, docs; the kernel-driver research is kept separately on branch `feature/dms-freeze-kernel-driver` |
-| [`gateway/`](gateway/) | Agent Gateway / branch relay (Windows/Linux, Docker image, systemd unit) |
-| [`deploy/`](deploy/) | Docker Compose (PostgreSQL + Valkey + nginx), `dmsctl` install/backup/restore/upgrade tool, TLS examples |
-| [`docs/`](docs/) | Architecture, strategy and research, module designs, runbooks |
-| [`.github/workflows/`](.github/workflows/) | CI: backend tests, agent/engine/gateway tests, licence check, release build |
-
----
-
-## DMS Freeze: reboot-to-restore
-
-DMS Freeze makes a lab PC come back clean after every restart, like Deep Freeze, without a custom kernel driver and without buying a
-code-signing certificate.
-
-| Provider | How it works | Status |
-|---|---|---|
-| **DMS Native Protection (`vhdx`)**, primary | Windows boots natively from a baseline VHDX through a per-boot differencing disk. Microsoft-signed bootmgr/winload/vhdmp only. Maintenance boots a thaw disk; refreeze turns it into a new baseline version | **Lab-verified on one VM** (see below) |
-| Re-image recovery (`recovery`) | One-time WinPE boot re-applies a baseline image; covers BitLocker PCs and unbootable machines | Preview (designed and simulated, not lab-run) |
-| UWF | Windows Unified Write Filter | Optional; Enterprise/Education only; not promoted |
-| Kernel filter driver | Research only; needs an EV certificate and Microsoft signing to load with Secure Boot/HVCI | Not used in production |
-
-**Verified on the lab VM (Windows 11 Pro, Secure Boot ON, Memory Integrity running):**
-- restore of files, registry and System32 after a restart;
-- a hard power-off;
-- thaw → install → refreeze into new baseline versions;
-- hands-off refreeze across engine versions;
-- hidden boot menu and locked state folder for students;
-- host-space guard;
-- the hardened agent upgrading inside a maintenance window.
-
-Full evidence log: [`freeze/docs/native-protection/PRODUCTION_READINESS_REPORT.md`](freeze/docs/native-protection/PRODUCTION_READINESS_REPORT.md).
-
-**Trade-offs (disclosed):**
-- BitLocker cannot protect the host volume with native VHDX boot (a Microsoft limitation); use the re-image provider for BitLocker PCs.
-- Hibernation is unsupported.
-- A local administrator or someone with physical access can tamper. DMS detects, repairs and alerts. It does not claim to be
-  tamper-proof. **Students should not be local administrators.**
-
----
-
-## Security model
-
-- **Commands:** every job sent to a PC is an Ed25519-signed envelope with an expiry and replay protection.
-- **Trust root:** the agent pins an offline-style root key (`dms:trust-root`). Command keysets, key rotations and packages are
-  signed by it, so a hijacked connection cannot inject commands.
-- **Device identity:** each PC signs every request with its own key, stored encrypted with Windows DPAPI on the device. Strict
-  mode (`dms:device-auth required`) rejects anything unsigned. Optional mTLS uses device certificates from the internal CA.
-- **Downloads:** a SHA-256 is mandatory, downloads only come from the server's origin (or origins the signed policy allows), and the
-  package signature is verified. `run_command` is off unless a signed agent policy enables it.
-- **Administrators:**
-  - MFA (TOTP, passkeys or security keys, recovery codes);
-  - expiring API tokens with scopes;
-  - no default accounts (`dms:setup` or the setup wizard);
-  - `platform.admin` is separated from tenant administrators;
-  - second-person approval for dangerous actions such as enforcing lockdown, installing protection, revealing local admin
-    passwords, granting temporary admin rights or running patch windows on protected PCs.
-- **AI guardrails:** AI and automation may suggest, but they can never enforce, approve, restart, lock or run commands.
-- **Data:**
-  - secrets are encrypted at rest and write-only in the UI;
-  - fail-closed tenant isolation;
-  - hash-chained audit log;
-  - backups encrypted to a key the server does not hold.
-- **Certificates:** the built-in internal CA gives free HTTPS and agent mTLS. Install its root on managed PCs through enrolment or
-  Group Policy. Browsers on unmanaged PCs will warn.
-
-Details: [`docs/strategy/SECURITY_REMEDIATION.md`](docs/strategy/SECURITY_REMEDIATION.md),
-[`docs/strategy/AGENT_HARDENING.md`](docs/strategy/AGENT_HARDENING.md),
-[`docs/strategy/SETUP_AND_PKI.md`](docs/strategy/SETUP_AND_PKI.md).
-
----
-
-## Getting started
-
-### Install
-
-On a fresh Ubuntu 22.04/24.04 or Debian 12 server, one command checks the server, installs Docker and every other
-dependency, installs **the newest stable release**, and prints a one-time setup token. It asks for the server address:
+### 1. Run the installer
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
-Then open `http://<server>/setup`, enter the token and finish the wizard (organisation, first admin with MFA, server
-address, certificates), and run `sudo dmsctl enable-tls`. Everyday use:
+A full-screen menu opens. Choose **Install DMS Server**:
+
+```text
+  ┌────────────────────────────────────────────────────────────────┐
+  │                  ██████╗ ███╗   ███╗███████╗                   │
+  │                  ██╔══██╗████╗ ████║██╔════╝                   │
+  │                  ██║  ██║██╔████╔██║███████╗                   │
+  │                  ██║  ██║██║╚██╔╝██║╚════██║                   │
+  │                  ██████╔╝██║ ╚═╝ ██║███████║                   │
+  │                  ╚═════╝ ╚═╝     ╚═╝╚══════╝                   │
+  │                    DEVICE MANAGEMENT SYSTEM                    │
+  │                    Ubuntu Server Installer                     │
+  ├────────────────────────────────────────────────────────────────┤
+  │  ❯ Install DMS Server                                          │
+  │    Upgrade DMS                                                 │
+  │    Configure Integrations                                      │
+  │    Manage Services                                             │
+  │    Backup & Restore                                            │
+  │    System Diagnostics                                          │
+  │    Repair Installation                                         │
+  │    Uninstall DMS                                               │
+  │    Exit                                                        │
+  ├────────────────────────────────────────────────────────────────┤
+  │  ↑↓ Navigate    ENTER Select    ESC Back    Q Quit             │
+  └────────────────────────────────────────────────────────────────┘
+```
+
+It checks the server (memory, disk, ports, clock, internet) and asks for the address people and PCs will use. Then it installs
+everything it needs, Docker included, and shows a progress screen. It installs **the newest stable release** and shows a
+**one-time setup token**. There is no default account or password.
+
+For scripts, give the answers instead: `... | sudo bash -s -- --url https://dms.your-org.example --yes`. To preview the screens
+without installing anything: `bash install.sh --demo`.
+
+### 2. Finish the setup wizard
+
+Open `http://<server>/setup` in a browser and enter the token. The wizard creates:
+
+1. your organisation (name, time zone);
+2. the first administrator, with a password and an authenticator app (MFA);
+3. the server address;
+4. the certificates. Choose **internal CA**: DMS becomes its own free certificate authority.
+
+### 3. Turn on HTTPS
 
 ```bash
+sudo dmsctl enable-tls
+```
+
+Install the DMS root certificate on your PC (Settings → Certificates & trust shows how and its fingerprint). Push it to the lab PCs
+with Group Policy once the domain connection works.
+
+### 4. Add your first PCs
+
+In the dashboard, open **Devices → Enroll devices** and build the agent installer. Install it on two or three PCs. They appear under
+**Devices** within a minute.
+
+### 5. Connect your directory (optional)
+
+Under **Settings → Integrations**, add OpenLDAP, Active Directory or Samba AD. See
+[what each integration adds](#works-with-what-you-already-have).
+
+### Everyday commands
+
+```bash
+sudo dms-setup          # the full-screen menu again: upgrade, HTTPS, services, logs, backup, restore, repair
 sudo dmsctl status      # health, certificates, latest backup
 sudo dmsctl version     # installed version and the newest stable release
 sudo dmsctl upgrade     # newest stable release: database dump, build, migrate, health check, rollback on failure
-sudo dmsctl backup      # encrypted backup (store it off the server)
+sudo dmsctl backup      # encrypted backup (copy it off the server)
+sudo dmsctl doctor      # read-only checks of the server and the installation
 ```
 
-Step-by-step guide for a test server and a live server: [`deploy/UBUNTU_GO_LIVE.md`](deploy/UBUNTU_GO_LIVE.md). Options,
-ports and the Windows Server route: [`deploy/README.md`](deploy/README.md#install-on-a-new-server). Versions, releases and
-deploying from GitHub with an approval step: [`docs/RELEASING.md`](docs/RELEASING.md); changes per version:
-[`CHANGELOG.md`](CHANGELOG.md). The Linux install path has not yet been run on a real server: try it on a test server first.
-### Development (Windows or Linux)
+The full step-by-step guide covers a test server first, then the live server, backups, restore drills and a pilot:
+[`deploy/UBUNTU_GO_LIVE.md`](deploy/UBUNTU_GO_LIVE.md).
 
-**Backend** (PHP 8.2+, Composer, Node for front-end assets):
+---
+
+## What DMS does
+
+| Area | What you can do |
+|---|---|
+| **Devices and inventory** | Enrol Windows PCs with a signed agent. Hardware and software inventory, groups, health and presence. Agent updates through DMS with automatic rollback |
+| **Policies** | Settings, software, services, scheduled tasks and registry values per group, OU or person. Priority when two policies disagree, and automatic repair when someone changes a value outside DMS |
+| **Software and patches** | Package catalogue (winget, MSI, EXE) with mandatory SHA-256. Windows Update rings and approvals. Patch runs that thaw protected PCs, install, verify and freeze them again |
+| **Workstation protection (DMS Freeze)** | Reboot-to-restore: every restart returns the PC to an approved state. Maintenance windows, baseline versions, recovery. No kernel driver, Secure Boot stays on |
+| **Application and device control** | Windows App Control for Business: audit first, then enforce with a second person's approval. "Allow this app" from audit results, a one-click kill switch, USB restrictions |
+| **Windows sign-in** | People sign in to domain PCs with their existing OpenLDAP user name and password. Accounts are created at the first sign-in and placed in an OU and groups per role. People who leave lose access automatically. [Details](#openldap--samba-ad-sign-in-to-windows-with-the-accounts-you-already-have) |
+| **Group Policy** | Manage Samba AD Group Policy from the dashboard: GPOs, settings, links, security filtering, WMI filters, ADMX templates, import and export, which GPOs reach each PC, conflicts with DMS policies |
+| **Imaging** | A library of Windows images. Re-image enrolled PCs from the dashboard, capture a reference PC, driver packs, USB kits for new or broken PCs |
+| **Identity and access** | Directory of people, groups, OUs and computers. Single sign-on to the console (OpenID Connect), passkeys and security keys, MFA. Local admin password rotation with sealed escrow, temporary admin rights with approval |
+| **Remote support** | Remote desktop, terminal and files through MeshCentral, Apache Guacamole or your own RustDesk server. Consent prompts on the user's screen, single-use links, full audit |
+| **Classrooms and labs** | Rooms and timetables. Lab profiles applied and removed per class: website and app lists, USB, exam mode. Teacher console: lock with a message, sign out, restart, end the class |
+| **Network** | Agent-based discovery, SNMP polling with switch ports, IP address management, unknown devices, Wake-on-LAN across subnets |
+| **Assets and helpdesk** | Asset register fed by inventory, lifecycle and licence compliance. Tickets with SLAs, knowledge base, change approvals, self-service requests |
+| **Automation** | Workflows with schedules, events, conditions, approvals and limits. Optional local AI that only proposes: a person always approves |
+| **Backup and recovery** | Encrypted server backups to a key the server does not hold. Integrity checks and restore drills. Copies to a folder, NAS, S3 or SFTP |
+| **Branch offices** | A relay that keeps working when the main server is unreachable and caches downloads |
+| **Platform** | Setup wizard, internal certificate authority, several organisations in one installation, roles and permissions, tamper-evident audit log, your own branding, English and Turkish |
+
+---
+
+## Works with what you already have
+
+DMS connects to the services an organisation already runs. Each integration is added in **Settings → Integrations** with a form,
+a connection test and a health check; secrets are stored encrypted and never shown again. None of them is required, and DMS never
+bundles them: you keep running and upgrading each service yourself.
+
+### Directory and identity
+
+| You run | What DMS does with it |
+|---|---|
+| **OpenLDAP** (or 389 DS) | Reads people, groups and computers into the DMS directory, including nested groups, administrator locks, expiry dates and extra attributes. Policies and dynamic groups can follow directory groups. DMS only reads; your directory stays the source of truth |
+| **Active Directory** | The same directory sync: people, groups, computers and OUs. Dynamic device groups and policies by OU follow the computer accounts in AD |
+| **Samba AD** | The domain your Windows PCs join. With OpenLDAP it enables Windows sign-in with OpenLDAP passwords (below). DMS also manages its **Group Policy**, places accounts in OUs and groups per role, and closes the accounts of people who leave |
+| **Keycloak, Entra ID, Okta, Google Workspace** (any OpenID Connect provider) | Single sign-on for administrators into the DMS console. Local sign-in with a password and MFA stays available for emergencies |
+
+#### OpenLDAP + Samba AD: sign in to Windows with the accounts you already have
+
+Many schools and universities keep their accounts in OpenLDAP, but Windows needs a domain. DMS connects the two, so **nobody has to
+change their password and you do not migrate accounts**:
+
+1. A person types their OpenLDAP user name and password on a domain-joined PC.
+2. The DMS sign-in service checks the password against OpenLDAP. It creates the person's Samba AD account if needed (restricted rights, in your managed OU) and aligns its password.
+3. Windows signs the person in to the domain as usual: Group Policy, Kerberos and file shares all work.
+
+On top of that:
+
+- **Role rules:** students, lecturers and staff land in their own OU and security groups, decided from OpenLDAP attributes or groups. Link a different user GPO to each role on the same PC.
+- **Account lifecycle:** when a person is locked, expires or is deleted in OpenLDAP, DMS disables their Samba AD account and moves it to a quarantine OU. It can also sign them out of PCs. Unlocking reverses everything. It runs in report-only mode until you switch it on, with limits on how many accounts one run may change.
+- **Group Policy from the dashboard:** create and edit GPOs, link them to OUs, filter by security group or WMI, import ADMX templates, and see which GPOs reach each PC. Nothing is set up by hand on the domain controller: "Set up automatically" creates DMS's own accounts with only the rights they need.
+- **Policies per OU or person:** a DMS policy can target every PC in an OU, or follow a person to every PC they sign in to.
+- **Availability settings:** you decide what happens when DMS cannot be reached: refuse sign-in, or allow cached sign-ins for a limited time.
+
+All of this was run against a real Samba AD domain controller, an OpenLDAP server and a physical PC (see [Project status](#project-status)).
+
+### Remote support
+
+| You run | What DMS does with it |
+|---|---|
+| **MeshCentral** | Technicians open a time-limited remote desktop, terminal or file session from a device page |
+| **Apache Guacamole** | Remote desktop over RDP, SSH or VNC in the browser, without installing anything on the PC |
+| **RustDesk** (your own server) | DMS links each PC to its RustDesk ID and shows technicians what to enter |
+
+### Network and monitoring
+
+| You run | What DMS does with it |
+|---|---|
+| **NetBox** | Prefixes from NetBox become DMS subnets; the subnets and addresses the agents see can be pushed back. DMS never deletes anything in NetBox |
+| **LibreNMS**, **Zabbix** | Up/down status of the devices they monitor, shown next to the DMS network pages (read only) |
+| **SNMP** switches and printers | Polling (v2c/v3) with LLDP neighbours and MAC-to-switch-port, no extra software |
+| **Prometheus** | A `/metrics` endpoint (behind a token) with device, job, queue, backup and sync figures for your dashboards and alerts |
+
+### Alerts, logging and automation
+
+| You run | What DMS does with it |
+|---|---|
+| **Your mail server (SMTP)** | Alert and approval emails |
+| **A SIEM or log collector (syslog)** | Security events in standard syslog (RFC 5424) |
+| **Anything with a webhook** (chat, ticketing, your own scripts) | Each event as signed JSON over HTTPS |
+| **Ollama, llama.cpp, vLLM** or any OpenAI-compatible API | Optional AI that summarises, explains and drafts. It only proposes; people decide. Without it DMS runs rule-based |
+
+### Backups
+
+| You run | What DMS does with it |
+|---|---|
+| **A NAS or mounted share** | Copies of the encrypted server backups |
+| **S3-compatible storage** (MinIO, Ceph, Backblaze B2, Wasabi, AWS S3) | Uploads of the encrypted backups |
+| **An SFTP server** | Uploads of the encrypted backups |
+| **restic** (on the PCs) | Optional file backup of endpoints, with the binary you provide and verify by hash |
+
+---
+
+## A typical school or university setup
+
+```text
+   People (existing OpenLDAP accounts, no password change)
+        │ sign in on a lab PC
+        ▼
+ ┌──────────────┐  checks the password   ┌────────────┐
+ │ Windows PCs  │ ─────────────────────► │  OpenLDAP  │  source of truth for people and groups
+ │  DMS agent   │                        └─────▲──────┘
+ └──────┬───────┘                              │ reads people, groups, locks
+        │ domain sign-in, Group Policy   ┌─────┴──────────────────────────────┐
+        ▼                                │             DMS server              │
+ ┌──────────────┐  accounts, OUs, groups │  dashboard · policies · protection  │
+ │   Samba AD   │ ◄───────────────────── │  sign-in service · Group Policy     │
+ │ (the domain) │  GPOs, lifecycle       │  imaging · backups · audit          │
+ └──────────────┘                        └─────┬──────────────────────────────┘
+                                               │ optional
+                        MeshCentral · NetBox · Zabbix · S3 · SMTP · Keycloak · Ollama
+```
+
+1. Install DMS on an Ubuntu server ([above](#install-in-about-15-minutes)).
+2. Add OpenLDAP as a directory source (read-only bind account).
+3. Add the Samba AD connection and run **Group Policy → Domain connection → Set up automatically** with the domain Administrator login.
+4. Turn on Windows sign-in and install the sign-in package on the lab PCs together with the agent.
+5. Add role rules (for example students → `Students` OU), keep the account lifecycle in report mode for a week, then enforce it.
+6. Protect lab PCs with DMS Freeze, add classroom timetables, and use patch runs in maintenance windows.
+
+---
+
+## Security
+
+A management server can change every PC, so DMS is built to be hard to misuse:
+
+- **Signed everything:** every command to a PC is signed and expires. Each PC signs its requests with its own key. Packages need a SHA-256 and a signature.
+- **Pinned trust:** agents trust only your DMS root key, so a hijacked connection cannot inject commands.
+- **People:** MFA, passkeys and security keys for every administrator, and no default accounts. A second person must approve dangerous actions (enforcing lockdown, revealing passwords, running commands as SYSTEM, temporary admin rights).
+- **Your data stays yours:**
+  - secrets are encrypted at rest and never shown again;
+  - organisations are strictly separated;
+  - the audit log is tamper-evident;
+  - backups are encrypted to a key the server does not hold.
+- **Windows stays secure:** Secure Boot, Memory Integrity and driver signing stay on. DMS ships no kernel driver.
+- **AI never acts on its own:** it can suggest, but never enforce, approve, restart, lock or run commands.
+
+Details: [`SECURITY_REMEDIATION.md`](docs/strategy/SECURITY_REMEDIATION.md), [`AGENT_HARDENING.md`](docs/strategy/AGENT_HARDENING.md),
+[`SETUP_AND_PKI.md`](docs/strategy/SETUP_AND_PKI.md).
+
+---
+
+## Versions, upgrades and deploying from GitHub
+
+- **Versions** follow `MAJOR.MINOR.PATCH` ([`CHANGELOG.md`](CHANGELOG.md)). A **stable release** is a tag `vX.Y.Z`. It is published only after every test, security audit, licence check and build passes on GitHub.
+- **Servers install only stable releases.** `sudo dmsctl upgrade` moves to the newest one: database dump first, automatic rollback if something fails, and no downgrades.
+- **Deploy from GitHub (optional):** an organisation can let GitHub install each new stable release on its server after a person approves it. You need a restricted deploy user, a pinned host key and an approval step. It stays off until you configure it. Setup: [`docs/RELEASING.md`](docs/RELEASING.md).
+
+---
+
+## Project status
+
+**0.9.0 is a pilot release.** *Built* means implemented and covered by automated tests. *Run on real systems* means tested
+against real servers and PCs in a lab (Samba AD 4.19, OpenLDAP, Windows 11 virtual and physical PCs).
+
+| Area | Built | Run on real systems |
+|---|---|---|
+| Devices, inventory, packages, policies (priority, drift repair, OU and per-person targeting) | yes | yes |
+| Windows sign-in with OpenLDAP passwords, account creation, role rules, leaver lifecycle | yes | yes, including a physical PC |
+| Group Policy for Samba AD (GPOs, filtering, WMI, ADMX, import/export) | yes | yes |
+| Agent updates through DMS | yes | yes, virtual and physical PC |
+| DMS Freeze reboot-to-restore | yes | one virtual PC; physical PCs pending |
+| Application control | yes | audit mode on Windows 11 Pro |
+| Load (server) | yes | about 40 requests/s with no errors on a desktop with PostgreSQL; the Linux server is to be measured |
+| Ubuntu installer, backup, restore, upgrade | yes | not yet on a real Ubuntu server: try a test server first |
+| Patch runs, imaging, remote support, classroom, network, helpdesk | yes | not yet |
+| Offline sign-in grace, several domain controllers, two-person approval of command jobs | yes | not yet |
+
+Plan to 1.0.0: a pilot in one lab room (5–10 PCs, 1–2 weeks), the Ubuntu installer on a real server, DMS Freeze and re-imaging on
+physical PCs, and a load test on the Linux server.
+
+---
+
+## Known limits
+
+- **Endpoints are Windows only** (10/11). Linux and macOS agents are not planned for 1.0.
+- **Windows domain sign-in needs Samba AD** (or Active Directory). OpenLDAP on its own cannot sign people in to Windows; DMS uses it as the password source.
+- **BitLocker** cannot be combined with DMS Native Protection on the same volume (a Microsoft limitation). Use the re-image provider for BitLocker PCs.
+- **Local administrators** can bypass most controls on their own PC. DMS detects, repairs and alerts. Keep students and staff out of the Administrators group and use temporary admin rights.
+- **No purchased code-signing certificate:** SmartScreen trusts the agent only on PCs where the DMS root certificate is installed. The Windows files are not code-signed yet.
+- **Browsers** warn on PCs that do not have the DMS root certificate installed. With a public DNS name you can use a public certificate instead (the wizard's public/ACME mode, for example with Caddy and Let's Encrypt: [`deploy/docker/Caddyfile.example`](deploy/docker/Caddyfile.example)).
+
+---
+
+## For developers
+
+### Run from source
 
 ```bash
 cd backend
-cp .env.example .env            # SQLite works out of the box for development
-composer install
+cp .env.example .env            # SQLite works out of the box
+composer install && npm install && npm run build
 php artisan key:generate
 php artisan migrate
 php artisan dms:setup           # creates the first administrator (there is no default password)
 php artisan serve               # http://127.0.0.1:8000/admin/login
+php artisan schedule:work       # maintenance windows, timetables, health checks, backups
 ```
 
-The scheduler (`php artisan schedule:work`) runs maintenance windows, patch runs, classroom timetables, health checks and backups.
-
-**Agent, engine and gateway** (.NET SDK as pinned in `agent/global.json`):
+Agent, engine and gateway (.NET SDK as pinned in `agent/global.json`):
 
 ```bash
 dotnet test agent/Dms.Agent.sln
@@ -241,138 +346,68 @@ dotnet test freeze/Dms.Freeze.sln
 dotnet test gateway/Dms.Gateway.sln
 ```
 
-Build and push an agent release to a PC from the server:
+### Stack
 
-```bash
-php artisan dms:agent:release build 1.7.1
-php artisan dms:agent:release push --device=<host name> --base-url=https://dms.example.org
-```
-
-### First steps in the dashboard
-
-1. **Settings → All settings** (gear icon): set organisation name, branding and integrations.
-2. **Devices → Enroll devices**: create an enrolment token and installer, install the agent on a PC.
-3. **Workstation Protection → Computers → Check this PC**: run the pre-install check for DMS Native Protection. Test it on a spare
-   PC with a full disk backup first.
-4. Press **Ctrl+K** anywhere to jump to any page or setting.
-
----
-
-## Operator commands
-
-| Command | Purpose |
+| Part | Technology |
 |---|---|
-| `dms:setup [--web]` | Create the first administrator, or a one-time token for the web setup wizard |
-| `dms:pki init / status / renew` | Internal certificate authority, server certificate, device certificates |
-| `dms:trust-root init / status / rotate / offer` | Agent trust root that signs keysets and packages |
-| `dms:device-auth status / required / compat` | Device request-signing mode |
-| `dms:agent:release build / push / list` | Build, register and push agent releases |
-| `dms:backup run / verify / drill / keygen` | Encrypted server backups (restore is CLI-only via `dmsctl restore`) |
-| `dms:tenancy:audit [--fix]` | Check that all business rows belong to an organisation |
-| `dms:packages:hash` | Backfill SHA-256 for packages (agents refuse unhashed downloads) |
-| `dms:directory:sync` | Sync LDAP / Active Directory sources |
-| `dms:keys:rotate` | Rotate the command-signing key |
+| Server | Laravel 12 / PHP 8.2+, a modular monolith with enforced module boundaries (Deptrac) |
+| Database, cache | PostgreSQL 16 (SQLite for development and tests), Valkey 8 |
+| Windows agent | .NET 8 service in C#, no PowerShell dependency (keeps working under App Control enforce) |
+| Protection engine | .NET 8 service and console (`dmsfreeze`) |
+| Windows sign-in | C++ credential provider, .NET logon service, .NET authentication service |
+| Branch relay | .NET 8, Windows or Linux |
+| Deployment | Docker Compose (nginx, app, queue, scheduler, PostgreSQL, Valkey), `install.sh` and `dmsctl` |
 
-Scheduled ticks (`dms:*:tick`, health, delivery, sweeps) run from `routes/console.php` via the Laravel scheduler.
+### Repository layout
 
----
+| Folder | Contents |
+|---|---|
+| [`backend/`](backend/) | Dashboard, REST and device API, all modules, about 2,000 tests |
+| [`agent/`](agent/) | Windows agent, updater, classroom helper, GUI installer, tests |
+| [`freeze/`](freeze/) | DMS Freeze protection engine, console, docs |
+| [`identity/`](identity/) | Windows sign-in: credential provider, logon service, authentication service, package |
+| [`gateway/`](gateway/) | Branch relay |
+| [`deploy/`](deploy/) | Installer, `dmsctl`, Docker Compose, Windows Server installer, guides |
+| [`docs/`](docs/) | Architecture, module designs, runbooks, release process |
+| [`.github/workflows/`](.github/workflows/) | Tests, security audit, module boundaries, licence check, release, deploy |
 
-## Testing and CI
+### Tests and checks
 
-| Suite | Command | Approximate size |
-|---|---|---|
-| Backend (PHPUnit, in-memory SQLite) | `cd backend && php artisan test` | about 1,700 tests |
-| Windows agent | `dotnet test agent/Dms.Agent.sln` | about 1,190 tests |
-| DMS Freeze engine | `dotnet test freeze/Dms.Freeze.sln` | about 2,000 tests |
-| Agent Gateway | `dotnet test gateway/Dms.Gateway.sln` | about 40 tests |
-
-GitHub Actions run all suites, a `composer audit`, deptrac module boundaries and a **licence check** that fails on GPL/AGPL/SSPL/BUSL
-or unknown licences in production dependencies. That check also generates `THIRD-PARTY-NOTICES.md`. A tag `vX.Y.Z` runs all of
-them again and publishes a GitHub release only when everything passes (see [`docs/RELEASING.md`](docs/RELEASING.md)).
-
-Real Windows behaviour (boot, BCD, VSS, DISM, App Control, WUA, Win32 account APIs) is covered by fakes in CI and by lab experiments
-documented in the strategy and Freeze docs.
+Every pull request runs the backend tests (PHPUnit), `composer audit`, Deptrac module boundaries, the agent and engine tests
+(.NET on Windows), a licence check that fails on GPL/AGPL/SSPL/BUSL or unknown licences in shipped dependencies, and CodeQL.
+Contributions follow the same path: a pull request to `main` with green checks. Releases are cut as described in
+[`docs/RELEASING.md`](docs/RELEASING.md).
 
 ---
 
-## Project status
-
-Rough maturity per area. *Code* means implemented and tested with fakes. *Proven* means verified on real Windows or real services.
-
-| Area | Code | Proven on real systems |
-|---|---|---|
-| Endpoint management, inventory, packages, policies | mature | lab VM |
-| DMS Native Protection (reboot-to-restore) | mature | **one lab VM**; physical PCs pending |
-| Security hardening (signing, trust root, DPAPI keys, MFA) | mature | lab VM (agent 1.7.1) |
-| Application control (App Control for Business) | implemented | audit verified on Win11 Pro; enforce partially |
-| Patch management | implemented | not yet |
-| Identity (directory, LDAP, OIDC, WebAuthn, LAPS, JIT) | implemented | not yet (needs real AD/IdP) |
-| Remote support, classroom, network, assets/helpdesk | v1 implemented | not yet |
-| Automation and local AI | v1 implemented | not yet |
-| Backup and DR, setup wizard, PKI, relay | v1 implemented | not yet (needs a real server) |
-| Multi-tenancy | implemented (fail-closed) | tests only |
-
-**Next milestones:**
-- a physical-PC pilot on owner-approved spare lab machines;
-- a real Linux server install with `dmsctl`;
-- verification against a real AD/OpenLDAP, MeshCentral and Guacamole;
-- optional Samba AD integration for Windows logons with OpenLDAP credentials;
-- load tests (5,000 simulated agents).
-
----
-
-## Known limits
-
-- **Windows only** for endpoints today. Linux/macOS agents are future research.
-- **BitLocker** cannot be used with DMS Native Protection on the host volume (Microsoft limitation). Use the re-image provider for
-  BitLocker PCs.
-- **Local administrators** can bypass most client-side controls. DMS detects, repairs and alerts. Keep students and staff out of
-  the Administrators group and use temporary admin rights instead.
-- **Windows domain logon** needs Active Directory, or Samba AD as a separate service. Plain OpenLDAP cannot sign users in to Windows
-  by itself.
-- **Code signing:** without a purchased certificate, SmartScreen and Smart App Control trust works only on managed PCs where the
-  internal CA root is installed.
-- Several connectors and modules are verified only against simulated services so far (see the status table).
-
----
-
-## Documentation map
+## Documentation
 
 | Topic | Document |
 |---|---|
-| Strategy, decisions, roadmap | [`docs/strategy/DMS_STRATEGIC_ASSESSMENT.md`](docs/strategy/DMS_STRATEGIC_ASSESSMENT.md) |
-| Research (backend, agent, identity, protection, architecture, licences) | [`docs/strategy/research/`](docs/strategy/research/) |
-| Security fixes / agent hardening | [`SECURITY_REMEDIATION.md`](docs/strategy/SECURITY_REMEDIATION.md), [`AGENT_HARDENING.md`](docs/strategy/AGENT_HARDENING.md) |
-| Setup wizard, internal PKI, `dmsctl` | [`SETUP_AND_PKI.md`](docs/strategy/SETUP_AND_PKI.md) |
-| Multi-tenancy | [`TENANCY.md`](docs/strategy/TENANCY.md) |
-| Modules and controllers | [`MODULES.md`](docs/strategy/MODULES.md) |
+| Install a test server and a live server | [`deploy/UBUNTU_GO_LIVE.md`](deploy/UBUNTU_GO_LIVE.md) |
+| Installer options, Docker, Windows Server | [`deploy/README.md`](deploy/README.md), [`deploy/windows/README.md`](deploy/windows/README.md) |
+| Versions, releases, deploying from GitHub | [`docs/RELEASING.md`](docs/RELEASING.md), [`CHANGELOG.md`](CHANGELOG.md) |
+| Daily operations and incidents | [`docs/runbooks/operations.md`](docs/runbooks/operations.md) |
+| Every function, page and API | [`docs/FUNCTIONS_GUIDE.md`](docs/FUNCTIONS_GUIDE.md) |
+| Identity and Windows sign-in | [`IDENTITY.md`](docs/strategy/IDENTITY.md), [`IDENTITY_LOGON_CONTRACT.md`](docs/strategy/IDENTITY_LOGON_CONTRACT.md) |
 | Integrations framework | [`INTEGRATIONS_FRAMEWORK.md`](docs/strategy/INTEGRATIONS_FRAMEWORK.md) |
-| Application control | [`APP_CONTROL_LOCKDOWN.md`](docs/strategy/APP_CONTROL_LOCKDOWN.md) |
-| Identity | [`IDENTITY.md`](docs/strategy/IDENTITY.md) |
-| Patch management | [`PATCH_MANAGEMENT.md`](docs/strategy/PATCH_MANAGEMENT.md) |
-| Remote support / classroom / network | [`REMOTE_SUPPORT.md`](docs/strategy/REMOTE_SUPPORT.md), [`CLASSROOM.md`](docs/strategy/CLASSROOM.md), [`NETWORK.md`](docs/strategy/NETWORK.md) |
-| Assets and helpdesk | [`ASSETS_AND_HELPDESK.md`](docs/strategy/ASSETS_AND_HELPDESK.md) |
-| Automation and AI | [`AUTOMATION_AND_AI.md`](docs/strategy/AUTOMATION_AND_AI.md) |
+| Setup wizard, certificates, `dmsctl` | [`SETUP_AND_PKI.md`](docs/strategy/SETUP_AND_PKI.md) |
 | Backup and disaster recovery | [`BACKUP_AND_DR.md`](docs/strategy/BACKUP_AND_DR.md) |
-| Agent Gateway / relays | [`AGENT_GATEWAY.md`](docs/strategy/AGENT_GATEWAY.md) |
-| Dashboard design system and branding | [`DESIGN_SYSTEM.md`](docs/strategy/DESIGN_SYSTEM.md) |
-| DMS Freeze (protection engine) | [`freeze/docs/`](freeze/docs/), especially [`native-protection/`](freeze/docs/native-protection/) |
-| Deployment | [`deploy/README.md`](deploy/README.md) |
-| Functions guide (admin reference) | [`docs/FUNCTIONS_GUIDE.md`](docs/FUNCTIONS_GUIDE.md) |
+| Application control, patching, remote support, classroom, network | [`APP_CONTROL_LOCKDOWN.md`](docs/strategy/APP_CONTROL_LOCKDOWN.md), [`PATCH_MANAGEMENT.md`](docs/strategy/PATCH_MANAGEMENT.md), [`REMOTE_SUPPORT.md`](docs/strategy/REMOTE_SUPPORT.md), [`CLASSROOM.md`](docs/strategy/CLASSROOM.md), [`NETWORK.md`](docs/strategy/NETWORK.md) |
+| DMS Freeze | [`freeze/docs/`](freeze/docs/), especially [`native-protection/`](freeze/docs/native-protection/) |
+| Architecture and strategy | [`docs/architecture/architecture.md`](docs/architecture/architecture.md), [`DMS_STRATEGIC_ASSESSMENT.md`](docs/strategy/DMS_STRATEGIC_ASSESSMENT.md) |
 
-The dashboard also has built-in documentation and an update log at `/admin/docs`.
+The dashboard has the same guides built in (English and Turkish) at `/admin/docs`, with a help panel on every page.
 
 ---
 
-## Licences and third-party software
+## Licences
 
-- DMS code is owned by the project owner. **A licence for DMS itself has not been published yet.**
-- DMS ships only permissively licensed dependencies (MIT, BSD, Apache-2.0, ISC, MPL as files). The CI licence check enforces this
-  and generates [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md). Icons are Lucide (ISC).
-- **Never bundled:** CIS Benchmarks, Sysmon, nmap/Npcap, WinPE/ADK, AI model weights.
-- **External tools are optional, customer-installed services** that DMS talks to over the network:
-  - Copyleft tools (Samba AD, Zabbix 7+, LibreNMS, FreeRADIUS) only run as separate programs.
-  - Permissive ones (MeshCentral, Apache Guacamole, Keycloak, NetBox, restic, Ollama) are also kept external, so DMS stays small and
-    each tool stays independently upgradable.
-- Verified licence research: [`docs/strategy/research/08-licence-verification.md`](docs/strategy/research/08-licence-verification.md).
-  Nothing here is legal advice; a legal review is recommended before commercial distribution.
+- **A licence for DMS itself has not been published yet.** The code is owned by the project owner.
+- DMS ships only permissively licensed dependencies (MIT, BSD, Apache-2.0, ISC). The licence check in CI enforces this; see
+  [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
+- Services DMS integrates with (Samba AD, OpenLDAP, MeshCentral, Guacamole, Keycloak, NetBox, Zabbix, LibreNMS, Ollama, restic)
+  run as **separate programs you install**. DMS never bundles or links them. It also never bundles WinPE/ADK, CIS Benchmarks,
+  Sysmon, nmap or AI model weights.
+- Licence research: [`docs/strategy/research/08-licence-verification.md`](docs/strategy/research/08-licence-verification.md). This
+  is not legal advice; get a legal review before commercial distribution.
