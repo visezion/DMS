@@ -209,39 +209,76 @@ class AgentTrustContractsTest extends TestCase
 
     // ---- agent policy --------------------------------------------------------------------------
 
-    public function test_enabling_run_command_needs_a_second_person_then_sends_a_signed_job(): void
+    public function test_enabling_run_command_asks_for_the_password_and_applies_at_once_then_sends_a_signed_job(): void
     {
         $device = $this->device();
-        $requester = $this->grantSuperAdmin(User::factory()->create(['tenant_id' => null]));
-        $approver = $this->grantSuperAdmin(User::factory()->create(['tenant_id' => null]));
+        $admin = $this->grantSuperAdmin(User::factory()->create(['tenant_id' => null]));
         $service = app(AgentPolicyService::class);
+        $input = ['run_command_enabled' => true, 'download_origins' => "https://Cdn.Example.com:443\nhttps://dl.example.com:8443"];
 
-        $policy = $service->propose('device', $device->id, ['run_command_enabled' => true, 'download_origins' => "https://Cdn.Example.com:443\nhttps://dl.example.com:8443"], $requester);
-        $this->assertSame('pending', $policy->status);
+        // Wrong or missing password: nothing is stored.
+        foreach (['wrong', null] as $bad) {
+            try {
+                $service->propose('device', $device->id, $input, $admin, $bad);
+                $this->fail('a wrong password must be refused');
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                $this->assertArrayHasKey('confirm_password', $e->errors());
+            }
+        }
+        $this->assertSame(0, \App\Models\AgentPolicy::query()->count());
+        $this->assertTrue(\App\Models\AuditLog::query()->where('action', 'agent_policy.run_command.denied')->exists());
+
+        $policy = $service->propose('device', $device->id, $input, $admin, 'password');
+        $this->assertSame('active', $policy->status, 'the right password applies it at once');
+        $this->assertSame($admin->id, (int) $policy->decided_by);
+        $this->assertTrue(\App\Models\AuditLog::query()->where('action', 'agent_policy.run_command.confirmed')->exists());
         $this->assertSame(0, DmsJob::query()->where('job_type', 'set_agent_policy')->count());
 
-        try {
-            $service->approve($policy, $requester);
-            $this->fail('requester must not approve');
-        } catch (\InvalidArgumentException) {
-        }
-
-        $approved = $service->approve($policy, $approver);
-        $first = $service->publish($approved, $approver);
+        $first = $service->publish($policy, $admin);
         $job = DmsJob::query()->where('job_type', 'set_agent_policy')->firstOrFail();
         $this->assertSame('dms.agent-policy.v1', $job->payload['schema']);
         $this->assertTrue($job->payload['run_command']['enabled']);
         $this->assertSame(['https://cdn.example.com', 'https://dl.example.com:8443'], $job->payload['download_origins']);
         $this->assertSame($first['revision'], $job->payload['version']);
 
-        $second = $service->publish($approved, $approver);
+        $second = $service->publish($policy, $admin);
         $this->assertGreaterThan($first['revision'], $second['revision']);
 
-        // Disabling needs no approval and is active at once; invalid input is rejected.
-        $off = $service->propose('device', $device->id, ['run_command_enabled' => false], $requester);
+        // Disabling needs no password and is active at once; invalid input is rejected.
+        $off = $service->propose('device', $device->id, ['run_command_enabled' => false], $admin);
         $this->assertSame('active', $off->status);
         $this->expectException(\InvalidArgumentException::class);
-        $service->propose('device', $device->id, ['download_origins' => 'http://plain.example.com'], $requester);
+        $service->propose('device', $device->id, ['download_origins' => 'http://plain.example.com'], $admin);
+    }
+
+    public function test_a_run_command_form_without_the_right_password_changes_nothing_and_with_it_sends(): void
+    {
+        $device = $this->device();
+        $admin = $this->grantSuperAdmin(User::factory()->create(['tenant_id' => null]));
+        $form = ['scope_type' => 'device', 'scope_id' => $device->id, 'run_command_enabled' => 1];
+
+        $this->actingAs($admin)->post(route('admin.agent-policies.store'), $form + ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->actingAs($admin)->post(route('admin.agent-policies.store'), $form)->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, \App\Models\AgentPolicy::query()->count());
+        $this->assertSame(0, DmsJob::query()->where('job_type', 'set_agent_policy')->count());
+
+        $this->actingAs($admin)->post(route('admin.agent-policies.store'), $form + ['confirm_password' => 'password'])->assertSessionHasNoErrors();
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'set_agent_policy')->count());
+    }
+
+    public function test_a_pending_agent_policy_from_before_is_confirmed_by_its_requester_with_the_password(): void
+    {
+        $device = $this->device();
+        $admin = $this->grantSuperAdmin(User::factory()->create(['tenant_id' => null]));
+        $service = app(AgentPolicyService::class);
+        $pending = \App\Models\AgentPolicy::query()->create(['id' => (string) Str::uuid(), 'scope_type' => 'device', 'scope_id' => $device->id,
+            'settings' => $service->normalize(['run_command_enabled' => true]), 'status' => 'pending', 'requires_approval' => true, 'requested_by' => $admin->id]);
+
+        $this->actingAs($admin)->post(route('admin.agent-policies.approve', $pending->id), ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('pending', $pending->fresh()->status);
+        $this->actingAs($admin)->post(route('admin.agent-policies.approve', $pending->id), ['confirm_password' => 'password'])->assertSessionHasNoErrors();
+        $this->assertSame('active', $pending->fresh()->status);
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'set_agent_policy')->count());
     }
 
     public function test_policy_form_route_is_guarded_by_jobs_write_and_signature_requires_a_root(): void

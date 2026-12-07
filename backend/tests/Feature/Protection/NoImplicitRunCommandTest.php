@@ -112,6 +112,7 @@ class NoImplicitRunCommandTest extends TestCase
             'target_id' => $off->id,
             'payload_json' => json_encode(['script' => 'whoami']),
             'approval_reason' => 'Check who the agent runs as',
+            'confirm_password' => 'password',
         ])->assertSessionHas('warning');
 
         $on = $this->makeDevice(['tags' => ['agent_security' => ['run_command_enabled' => true]]]);
@@ -121,6 +122,7 @@ class NoImplicitRunCommandTest extends TestCase
             'target_id' => $on->id,
             'payload_json' => json_encode(['script' => 'whoami']),
             'approval_reason' => 'Check who the agent runs as',
+            'confirm_password' => 'password',
         ])->assertSessionMissing('warning');
     }
 }

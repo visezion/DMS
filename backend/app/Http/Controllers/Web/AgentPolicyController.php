@@ -7,13 +7,14 @@ use App\Models\AgentPolicy;
 use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Services\AgentPolicy\AgentPolicyService;
+use App\Services\Security\ActionConfirmation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 
 /**
  * Minimal admin surface for the signed `set_agent_policy` job (forms on the device and group pages).
- * Routes: jobs.write to propose/send; remediation.approve (and a different person) to approve enabling run_command.
+ * Routes: jobs.write to propose/send; remediation.approve to confirm a definition that is still pending. Enabling or widening run_command asks for the admin's own password.
  */
 class AgentPolicyController extends Controller
 {
@@ -28,6 +29,7 @@ class AgentPolicyController extends Controller
             'require_package_signature' => ['nullable', 'boolean'],
             'inventory_full_interval_minutes' => ['nullable', 'integer'],
             'inventory_collect_interval_seconds' => ['nullable', 'integer'],
+            'confirm_password' => ['nullable', 'string', 'max:255'],
         ]);
 
         if ($data['scope_type'] === 'device') {
@@ -44,13 +46,13 @@ class AgentPolicyController extends Controller
                 'require_package_signature' => $request->boolean('require_package_signature'),
                 'inventory_full_interval_minutes' => $data['inventory_full_interval_minutes'] ?? null,
                 'inventory_collect_interval_seconds' => $data['inventory_collect_interval_seconds'] ?? null,
-            ], $request->user());
+            ], $request->user(), $request->input('confirm_password'));
         } catch (InvalidArgumentException $exception) {
             return back()->withErrors(['agent_policy' => $exception->getMessage()])->withInput();
         }
 
         if ($policy->status === 'pending') {
-            return back()->with('status', 'Policy saved but NOT sent: enabling run_command needs approval by a second person (remediation.approve).');
+            return back()->with('status', 'Policy saved but NOT sent: it is waiting for confirmation with a password.');
         }
 
         $result = $service->publish($policy, $request->user());
@@ -60,15 +62,16 @@ class AgentPolicyController extends Controller
 
     public function approve(Request $request, string $policyId, AgentPolicyService $service): RedirectResponse
     {
+        $request->validate(ActionConfirmation::rule());
         $policy = AgentPolicy::query()->findOrFail($policyId);
         try {
-            $policy = $service->approve($policy, $request->user(), $request->input('note'));
+            $policy = $service->approve($policy, $request->user(), $request->input('note'), $request->input('confirm_password'));
             $result = $service->publish($policy, $request->user());
         } catch (InvalidArgumentException $exception) {
             return back()->withErrors(['agent_policy' => $exception->getMessage()]);
         }
 
-        return back()->with('status', "Agent policy approved and sent to {$result['jobs']} device(s).");
+        return back()->with('status', "Agent policy confirmed and sent to {$result['jobs']} device(s).");
     }
 
     public function reject(Request $request, string $policyId, AgentPolicyService $service): RedirectResponse

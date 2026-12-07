@@ -110,8 +110,7 @@ class PrivilegedPolicyExecutionTest extends TestCase
     private function approvedVersion(User $author, ?User $approver = null, ?array $config = null): PolicyVersion
     {
         $version = $this->version($author, 'command', $config);
-        $this->service()->requestApproval($version, $author, 'Needed for the lab image');
-        $this->service()->approve($version, $approver ?? $this->author('Approver '.Str::random(3)), 'Reviewed the command');
+        $this->service()->confirmAndApprove($version, $approver ?? $author, 'Needed for the lab image', 'password');
 
         return $version->refresh();
     }
@@ -258,37 +257,58 @@ class PrivilegedPolicyExecutionTest extends TestCase
         $this->service()->requestApproval($version, $author, 'Needed');
         $plain = $this->plain();
         $this->actingAs($plain);
-        foreach (['approve', 'reject', 'cancel'] as $action) {
-            $this->post(route('admin.policies.versions.privileged.'.$action, [$version->policy_id, $version->id]), ['reason' => 'because I say so'])->assertForbidden();
+        foreach (['request', 'approve', 'reject', 'cancel'] as $action) {
+            $this->post(route('admin.policies.versions.privileged.'.$action, [$version->policy_id, $version->id]), ['reason' => 'because I say so', 'confirm_password' => 'password'])->assertForbidden();
         }
-        $this->expectRefusal('privileged_permission_required', fn () => $this->service()->approve($version, $plain, 'because I say so'));
+        $this->expectRefusal('privileged_permission_required', fn () => $this->service()->approve($version, $plain, 'because I say so', 'password'));
+        $this->expectRefusal('privileged_permission_required', fn () => $this->service()->confirmAndApprove($version, $plain, 'because I say so', 'password'));
         $this->assertSame('pending', ApprovalRequest::query()->where('request_ref_id', $version->id)->value('status'));
     }
 
-    // ---------------------------------------------------------------- two-person approval
+    // ---------------------------------------------------------------- password confirmation
 
-    public function test_author_cannot_approve_own_version_and_last_editor_cannot_either(): void
+    public function test_the_author_confirms_with_their_password_and_the_version_is_dispatchable_at_once(): void
+    {
+        $author = $this->author('Alice');
+        $version = $this->version($author);
+        $device = $this->device();
+        $this->expectRefusal('approval_required', fn () => app(PolicyDispatchService::class)->queueApplyPolicyJob($version, 'device', $device->id, $author->id));
+
+        $url = route('admin.policies.versions.privileged.request', [$version->policy_id, $version->id]);
+        // Wrong or missing password: nothing changes.
+        $this->actingAs($author)->post($url, ['reason' => 'Needed for labs', 'confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->actingAs($author)->post($url, ['reason' => 'Needed for labs'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, ApprovalRequest::query()->where('request_ref_id', $version->id)->count());
+        $this->assertSame('needs_request', $this->service()->state($version->refresh())['status']);
+        $this->assertSame(1, $this->audited('policy.privileged.denied'));
+
+        $this->actingAs($author)->post($url, ['reason' => 'Needed for labs', 'confirm_password' => 'password'])->assertSessionHasNoErrors();
+        $row = ApprovalRequest::query()->where('request_ref_id', $version->id)->firstOrFail();
+        $this->assertSame('approved', $row->status);
+        $this->assertSame($author->id, (int) $row->decided_by);
+        $this->assertSame('approved', $this->service()->state($version->refresh())['status']);
+        $this->assertSame(1, $this->audited('policy.privileged.confirmed'));
+        $this->assertSame(1, $this->audited('policy.privileged.approved'));
+        app(PolicyDispatchService::class)->queueApplyPolicyJob($version, 'device', $device->id, $author->id);
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'apply_policy')->count());
+    }
+
+    public function test_an_open_request_can_be_approved_by_its_requester_with_the_password(): void
     {
         $author = $this->author('Alice');
         $version = $this->version($author);
         $this->service()->requestApproval($version, $author, 'Needed for labs');
+        $url = route('admin.policies.versions.privileged.approve', [$version->policy_id, $version->id]);
 
-        $this->actingAs($author)->post(route('admin.policies.versions.privileged.approve', [$version->policy_id, $version->id]), ['reason' => 'looks fine to me'])
-            ->assertSessionHasErrors('privileged_execution');
-        $this->assertSame(1, $this->audited('policy.privileged.approval_refused'));
+        $this->actingAs($author)->post($url, ['reason' => 'looks fine to me', 'confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->actingAs($author)->post($url, ['reason' => 'looks fine to me'])->assertSessionHasErrors('confirm_password');
         $this->assertSame('pending', ApprovalRequest::query()->where('request_ref_id', $version->id)->value('status'));
+        $this->expectRefusal('privileged_permission_required', fn () => $this->service()->approve($version, $this->plain(), 'looks fine to me', 'password'));
 
-        // A second person edits it: now the editor is barred too, and so is the author.
-        $editor = $this->author('Bob');
-        $version->forceFill(['last_edited_by' => $editor->id])->saveQuietly();
-        $this->expectRefusal('same_person', fn () => $this->service()->approve($version->refresh(), $editor, 'reviewed it fully'));
-        $this->expectRefusal('same_person', fn () => $this->service()->approve($version->refresh(), $author, 'reviewed it fully'));
-
-        $third = $this->author('Carol');
-        $this->actingAs($third)->post(route('admin.policies.versions.privileged.approve', [$version->policy_id, $version->id]), ['reason' => 'reviewed the command text'])
-            ->assertSessionHasNoErrors();
+        $this->actingAs($author)->post($url, ['reason' => 'looks fine to me', 'confirm_password' => 'password'])->assertSessionHasNoErrors();
         $this->assertSame('approved', $this->service()->state($version->refresh())['status']);
         $this->assertSame(1, $this->audited('policy.privileged.approved'));
+        $this->assertSame(0, $this->audited('policy.privileged.approval_refused'));
     }
 
     public function test_a_reason_is_required_and_stored_with_the_decision(): void
@@ -296,13 +316,11 @@ class PrivilegedPolicyExecutionTest extends TestCase
         $author = $this->author();
         $version = $this->version($author);
         $this->expectRefusal('reason_required', fn () => $this->service()->requestApproval($version, $author, ' '));
-        $this->service()->requestApproval($version, $author, 'Needed for labs');
-        $approver = $this->author('Approver');
-        $this->expectRefusal('reason_required', fn () => $this->service()->approve($version, $approver, 'ok'));
-        $this->service()->approve($version, $approver, 'Reviewed with the lab owner');
+        $this->expectRefusal('reason_required', fn () => $this->service()->confirmAndApprove($version, $author, 'ok', 'password'));
+        $this->service()->confirmAndApprove($version, $author, 'Reviewed with the lab owner', 'password');
         $row = ApprovalRequest::query()->where('request_ref_id', $version->id)->firstOrFail();
         $this->assertSame('Reviewed with the lab owner', $row->decision_note);
-        $this->assertSame($approver->id, (int) $row->decided_by);
+        $this->assertSame($author->id, (int) $row->decided_by);
     }
 
     public function test_rejection_blocks_dispatch_and_is_audited(): void
@@ -310,7 +328,7 @@ class PrivilegedPolicyExecutionTest extends TestCase
         $author = $this->author();
         $version = $this->version($author);
         $this->service()->requestApproval($version, $author, 'Needed for labs');
-        $this->service()->reject($version, $this->author('Reviewer'), 'The command is too broad');
+        $this->service()->reject($version, $author, 'The command is too broad');
         $this->assertSame('rejected', $this->service()->state($version->refresh())['status']);
         $this->assertSame(1, $this->audited('policy.privileged.rejected'));
         $this->expectRefusal('approval_required', fn () => app(PolicyDispatchService::class)->queueApplyPolicyJob($version, 'device', $this->device()->id, $author->id));

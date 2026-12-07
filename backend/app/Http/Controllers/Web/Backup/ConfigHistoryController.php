@@ -57,7 +57,9 @@ class ConfigHistoryController extends Controller
         abort_unless($user->hasPermission('config.history.rollback'), 403, 'Forbidden');
         $target = ConfigVersion::query()->findOrFail($id);
         try {
-            $r = $this->versions->rollback($target, $user);
+            $r = $this->versions->rollback($target, $user, $request->input('confirm_password'));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withErrors($e->errors());
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['rollback' => $e->getMessage()]);
         } catch (Throwable $e) {

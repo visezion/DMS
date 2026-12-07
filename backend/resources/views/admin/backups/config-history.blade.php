@@ -31,7 +31,7 @@
                                 <td class="whitespace-nowrap">
                                     <a href="{{ route('admin.config-history.index', ['type' => $type, 'entity' => $entity, 'from' => max(1, $v->version - 1), 'to' => $v->version]) }}">Diff to previous</a>
                                     @if ($canRollback && ! $loop->first)
-                                        <form method="post" action="{{ route('admin.config-history.rollback', ['id' => $v->id]) }}" class="inline" onsubmit="return confirm('Create a new version from this one?')">@csrf<x-ui.button size="sm" type="submit" data-rollback>Roll back to this version</x-ui.button></form>
+                                        <form method="post" action="{{ route('admin.config-history.rollback', ['id' => $v->id]) }}" class="inline" onsubmit="return confirm('Create a new version from this one?')">@csrf @if ($v->entity_type === 'agent_policy')<input type="password" name="confirm_password" autocomplete="current-password" placeholder="Your password (needed to widen run_command)" aria-label="Confirm with your password" class="ds-input text-xs">@endif<x-ui.button size="sm" type="submit" data-rollback>Roll back to this version</x-ui.button></form>
                                     @endif
                                 </td></tr>
                         @endforeach

@@ -114,22 +114,26 @@ class ConfigHistoryTest extends TestCase
         $this->assertSame('TOPSECRET-0123456789', $fresh->secrets['signing_secret']);
     }
 
-    public function test_an_agent_policy_rollback_goes_through_the_approval_rule_for_run_command(): void
+    public function test_an_agent_policy_rollback_asks_for_the_password_when_it_widens_run_command_and_applies_at_once(): void
     {
         $device = \App\Models\DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => 'Lab']);
         $actor = $this->makeUser(['config.history.rollback', 'policies.write']);
         $service = app(\App\Services\AgentPolicy\AgentPolicyService::class);
-        $p1 = $service->propose('group', $device->id, ['run_command_enabled' => true, 'run_command_allowlist_sha256' => [str_repeat('a', 64)]], $this->makeUser(['remediation.approve']));
-        $this->assertSame('pending', $p1->status, 'enabling run_command needs a second person');
-        $p1->forceFill(['status' => 'active', 'decided_at' => now()])->save(); // as if approved, so there is an active version to snapshot
+        $p1 = $service->propose('group', $device->id, ['run_command_enabled' => true, 'run_command_allowlist_sha256' => [str_repeat('a', 64)]], $actor, 'password');
+        $this->assertSame('active', $p1->status, 'the right password enables run_command at once');
         $service->propose('group', $device->id, ['run_command_enabled' => false], $actor);
 
         $old = ConfigVersion::query()->where('entity_type', 'agent_policy')->get()->first(fn ($v) => ($v->snapshot['settings']['run_command_enabled'] ?? false) === true);
         $this->assertNotNull($old);
 
-        $this->actingAs($actor)->post(route('admin.config-history.rollback', ['id' => $old->id]))->assertSessionHas('status');
+        // Wrong or missing password: nothing changes.
+        $this->actingAs($actor)->post(route('admin.config-history.rollback', ['id' => $old->id]), ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->actingAs($actor)->post(route('admin.config-history.rollback', ['id' => $old->id]))->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, AgentPolicy::query()->where('status', 'pending')->count());
+        $this->assertFalse((bool) ($service->activeFor('group', $device->id)->settings['run_command_enabled'] ?? false));
 
-        $pending = AgentPolicy::query()->where('scope_id', $device->id)->where('status', 'pending')->count();
-        $this->assertSame(1, $pending, 'widening run_command again must wait for a second person');
+        $this->actingAs($actor)->post(route('admin.config-history.rollback', ['id' => $old->id]), ['confirm_password' => 'password'])->assertSessionHas('status');
+        $this->assertSame(0, AgentPolicy::query()->where('status', 'pending')->count());
+        $this->assertTrue((bool) $service->activeFor('group', $device->id)->settings['run_command_enabled']);
     }
 }

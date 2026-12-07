@@ -8,6 +8,7 @@ use App\Models\DmsJob;
 use App\Models\JobRun;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Security\ActionConfirmation;
 use App\Services\Trust\TrustRootService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -21,8 +22,9 @@ use InvalidArgumentException;
  * The payload `version` is a global strictly increasing counter (agent_policy_revisions) taken at publish time, so the agent's
  * "never go backwards" rule cannot be tripped by a scope change.
  *
- * Enabling run_command, or widening its allowlist, needs a second person: the definition stays `pending` until a user with
- * remediation.approve (other than the requester) approves it. Nothing is sent before that.
+ * Enabling run_command, or widening its allowlist, asks the acting admin for their own password: with it the definition is
+ * activated at once (audited), without it nothing is stored. A definition that is still `pending` from before stays decidable:
+ * a user with remediation.approve (the requester may do it) approves it with their password. Nothing is sent before that.
  */
 class AgentPolicyService
 {
@@ -74,11 +76,13 @@ class AgentPolicyService
     }
 
     /**
-     * Stores a new definition for a scope. Returns it `active` (and supersedes the previous one) or `pending` when it needs approval.
+     * Stores a new definition for a scope and returns it `active` (superseding the previous one). When it enables or widens
+     * run_command the acting admin must give their own password ($password): a wrong or missing one throws a ValidationException
+     * on confirm_password and nothing is stored. Without a human user such a definition stays `pending` until one admin confirms it.
      *
      * @param  array<string,mixed>  $input
      */
-    public function propose(string $scopeType, string $scopeId, array $input, ?User $user): AgentPolicy
+    public function propose(string $scopeType, string $scopeId, array $input, ?User $user, mixed $password = null, bool $confirmed = false): AgentPolicy
     {
         if (! in_array($scopeType, ['group', 'device'], true)) {
             throw new InvalidArgumentException('Scope must be group or device.');
@@ -86,6 +90,14 @@ class AgentPolicyService
         $settings = $this->normalize($input);
         $previous = $this->activeFor($scopeType, $scopeId);
         $needsApproval = $this->loosensRunCommand($settings, $previous?->settings);
+        if ($needsApproval && $user !== null) {
+            if (! $confirmed) { // $confirmed: the caller already checked the password (outside its own transaction, so a denial stays audited)
+                $this->confirm($user, $password, $scopeType, $scopeId, $input);
+            }
+            $confirmed = true;
+        } else {
+            $confirmed = false;
+        }
 
         $policy = AgentPolicy::query()->create([
             'id' => (string) Str::uuid(),
@@ -99,13 +111,28 @@ class AgentPolicyService
         $this->audit->log('agent_policy.proposed', 'agent_policy', $policy->id, null, ['scope' => "{$scopeType}:{$scopeId}", 'settings' => $settings, 'requires_approval' => $needsApproval], $user?->id);
 
         if (! $needsApproval) {
-            $this->activate($policy, $user, 'no approval needed');
+            $this->activate($policy, $user, 'no confirmation needed');
+        } elseif ($confirmed) {
+            $this->activate($policy, $user, 'confirmed with a password');
         }
 
         return $policy->refresh();
     }
 
-    public function approve(AgentPolicy $policy, User $approver, ?string $note = null): AgentPolicy
+    /** Whether proposing $input for the scope would enable or widen run_command (so the admin's password is needed). */
+    public function needsConfirmation(string $scopeType, string $scopeId, array $input): bool
+    {
+        return $this->loosensRunCommand($this->normalize($input), $this->activeFor($scopeType, $scopeId)?->settings);
+    }
+
+    /** Checks the password for enabling or widening run_command on a scope; throws a ValidationException on confirm_password. */
+    public function confirm(User $user, mixed $password, string $scopeType, string $scopeId, array $input = []): void
+    {
+        app(ActionConfirmation::class)->require($user, $password, 'agent_policy.run_command', 'agent_policy', "{$scopeType}:{$scopeId}");
+    }
+
+    /** Confirms a definition that is still pending (the requester may do it) with the approver's own password. */
+    public function approve(AgentPolicy $policy, User $approver, ?string $note = null, mixed $password = null): AgentPolicy
     {
         if ($policy->status !== 'pending') {
             throw new InvalidArgumentException('Only a pending policy can be approved.');
@@ -113,9 +140,7 @@ class AgentPolicyService
         if (! $approver->hasPermission(self::APPROVAL_PERMISSION)) {
             throw new InvalidArgumentException('Approving needs the '.self::APPROVAL_PERMISSION.' permission.');
         }
-        if ($policy->requested_by !== null && (int) $policy->requested_by === (int) $approver->id) {
-            throw new InvalidArgumentException('A second person must approve: the requester cannot approve their own policy.');
-        }
+        app(ActionConfirmation::class)->require($approver, $password, 'agent_policy.run_command', 'agent_policy', (string) $policy->id);
         $this->activate($policy, $approver, $note);
 
         return $policy->refresh();
