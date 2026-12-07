@@ -41,6 +41,9 @@ return [
     'with a request limit of' => 've istek sınırı:',
     '(php.ini: upload_max_filesize, post_max_size).' => '(php.ini: upload_max_filesize, post_max_size).',
 
+    // Agent backend: no start button any more, the server runs it as a service
+    'The server restarts it by itself. If this stays, check it on the server:' => 'Sunucu onu kendiliğinden yeniden başlatır. Bu uyarı kalırsa sunucuda denetleyin:',
+    'The server runs it as its own service and restarts it by itself. If it stays not running, check it on the server:' => 'Sunucu onu kendi hizmeti olarak çalıştırır ve kendiliğinden yeniden başlatır. Çalışmamaya devam ederse sunucuda denetleyin:',
     // Classroom timetable: the time zone is shown next to it, untranslated
     'Starts' => 'Başlangıç',
     // Changelog

@@ -440,7 +440,7 @@ return [
     'admin.agent' => [
         'purpose' => 'Agent Delivery. Build or upload the Windows agent, choose the active release and push updates to devices.',
         'actions' => [
-            'Start Agent Backend starts the agent API service on the server when it is configured and not running.',
+            'The agent backend runs as its own service on the server and restarts by itself; this page shows whether it answers.',
             'Run Connectivity Test checks from the server that the agent endpoints can be reached.',
             'Build and Register (Auto Build Agent) compiles the agent on this server. Choose version, runtime and whether to activate it after the build.',
             'Upload Release stores an installer file with version, platform and notes.',

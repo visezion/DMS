@@ -276,7 +276,7 @@
                         Reboot Device
                     </button>
                 </form>
-                <form method="POST" action="{{ route('admin.devices.agent.uninstall', $device->id) }}" class="flex flex-wrap items-center gap-2 js-sensitive-action" data-action-label="uninstall" data-action-title="Uninstall Agent" data-action-description="Uninstall DMS agent from this device? This will remove remote management access after completion. It will also uninstall all deployed software and remove all applied policies from this device." data-action-confirm="Confirm Uninstall">
+                <form method="POST" action="{{ route('admin.devices.agent.uninstall', $device->id) }}" class="flex flex-wrap items-center gap-2 js-sensitive-action" data-action-label="uninstall" data-action-title="Uninstall Agent" data-action-description="Uninstall the DMS agent from this device? It removes the agent service, its program folder and its data, so DMS can no longer manage the PC. Software installed through DMS, applied settings and the DMS Freeze engine stay. A protected PC refuses: thaw it first." data-action-confirm="Confirm Uninstall">
                     @csrf
                     <input type="hidden" name="admin_password" value="">
                     <input type="hidden" name="priority" value="90">

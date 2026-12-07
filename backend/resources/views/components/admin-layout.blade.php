@@ -622,11 +622,8 @@
                     <p class="text-sm font-medium text-slate-900">Agent backend server is not running</p>
                     <p class="mt-1 text-xs text-slate-600">Policy/install actions that depend on it may fail.</p>
                     <p id="global-agent-backend-meta" class="mt-2 text-[11px] font-mono text-slate-500">{{ $agentBackendHost }}:{{ $agentBackendPort }}@if($agentBackendError) | {{ $agentBackendError }}@endif</p>
+                    <p class="mt-2 text-xs text-slate-600">The server restarts it by itself. If this stays, check it on the server: <span translate="no" class="font-mono">sudo dmsctl logs agent-backend</span></p>
                     <div class="mt-3 flex flex-wrap gap-2">
-                        <form method="POST" action="{{ route('admin.agent.backend.start') }}">
-                            @csrf
-                            <button class="rounded bg-ink px-3 py-1.5 text-xs font-semibold text-white">Start Agent Backend</button>
-                        </form>
                         <a href="{{ route('admin.agent') }}" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Open Agent Delivery</a>
                     </div>
                 </div>

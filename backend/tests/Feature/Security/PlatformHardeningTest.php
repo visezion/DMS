@@ -105,7 +105,9 @@ class PlatformHardeningTest extends TestCase
         $this->assertFalse($user->fresh()->hasPermission('platform.admin'));
         $this->actingAs($user->fresh())->post(route('admin.ops.rotate-key'), ['confirm_password' => 'x'])->assertForbidden();
         $this->actingAs($user->fresh())->post(route('admin.agent.releases.autobuild'))->assertForbidden();
-        $this->actingAs($user->fresh())->post(route('admin.agent.backend.start'))->assertForbidden();
+        // The web launcher for the agent backend was removed (the server runs it as a service): nobody can start processes from a page.
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.agent.backend.start'));
+        $this->actingAs($user->fresh())->post('/admin/agent/backend/start')->assertNotFound();
         $this->actingAs($user->fresh())->post(route('admin.settings.https-app-url'), ['app_url' => 'https://x.test'])->assertForbidden();
         $this->actingAs($user->fresh())->post(route('admin.settings.environment-posture'), [])->assertForbidden();
     }

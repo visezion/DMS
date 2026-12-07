@@ -962,7 +962,6 @@ return [
     'Stale threshold' => 'Eskime eşiği',
     'Stale threshold:' => 'Eskime eşiği:',
     'Standalone' => 'Bağımsız',
-    'Start Agent Backend' => 'Ajan Arka Ucunu Başlat',
     'Start Fresh' => 'Sıfırdan Başla',
     'Start Managing' => 'Yönetmeye Başla',
     'Start at the top of this list and open the device detail page for investigation.' => 'Bu listenin başından başlayın ve inceleme için cihaz detay sayfasını açın.',

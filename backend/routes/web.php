@@ -160,7 +160,6 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
         Route::post('/agent/releases/generate-json', [AgentReleaseController::class, 'generateAgentInstallerJson'])->name('agent.releases.generate-json');
         Route::post('/agent/push-update', [AgentController::class, 'pushAgentUpdate'])->name('agent.push-update');
         Route::post('/agent/test-connectivity', [AgentController::class, 'testAgentApiConnectivity'])->name('agent.test-connectivity');
-        Route::post('/agent/backend/start', [AgentController::class, 'startAgentBackendServer'])->middleware('permission:platform.admin')->name('agent.backend.start');
         Route::get('/agent/backend/status', [AgentController::class, 'agentBackendServerStatus'])->name('agent.backend.status');
     });
     Route::get('/getting-started', [DocsController::class, 'gettingStarted'])->name('getting-started');

@@ -3576,7 +3576,7 @@ return [
     'Stalled (#)' => 'Takıldı (#)',
     'Standard Windows images for lab PCs' => 'Laboratuvar PC\'leri için standart Windows imajları',
     'Start' => 'Başlat',
-    'Start Agent Backend starts the agent API service on the server when it is configured and not running.' => 'Ajan Arka Ucunu Başlat, yapılandırılmış ancak çalışmayan ajan API hizmetini sunucuda başlatır.',
+    'The agent backend runs as its own service on the server and restarts by itself; this page shows whether it answers.' => 'Ajan arka ucu sunucuda kendi hizmeti olarak çalışır ve kendiliğinden yeniden başlar; bu sayfa yanıt verip vermediğini gösterir.',
     'Start a Windows Update scan and install cycle.' => 'Bir Windows Update tarama ve kurulum döngüsü başlat.',
     'Start date' => 'Başlangıç tarihi',
     'Start from a template' => 'Bir şablondan başlayın',
