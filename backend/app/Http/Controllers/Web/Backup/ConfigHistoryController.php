@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Backup\ConfigVersion;
 use App\Models\User;
 use App\Services\Backup\ConfigVersionService;
+use App\Services\Security\ActionConfirmation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -56,6 +57,10 @@ class ConfigHistoryController extends Controller
         $user = $this->viewer($request);
         abort_unless($user->hasPermission('config.history.rollback'), 403, 'Forbidden');
         $target = ConfigVersion::query()->findOrFail($id);
+        if ($this->versions->isLockdownRestore($target)) {
+            $request->validate(ActionConfirmation::rule());
+            app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'config.rollback.lockdown', $target->entity_type, (string) $target->entity_id);
+        }
         try {
             $r = $this->versions->rollback($target, $user);
         } catch (InvalidArgumentException $e) {

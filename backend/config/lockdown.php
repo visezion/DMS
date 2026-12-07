@@ -1,12 +1,6 @@
 <?php
 
 return [
-    /*
-     | Enforce needs a second person: the person who asks for enforce cannot approve it. Turn off only on a
-     | one-administrator install (the approval is still recorded, with approver_type "human").
-     */
-    'require_second_person' => (bool) env('DMS_LOCKDOWN_REQUIRE_SECOND_PERSON', true),
-
     /* How long a pending enforce approval waits before it expires (hours). */
     'approval_ttl_hours' => 24,
 

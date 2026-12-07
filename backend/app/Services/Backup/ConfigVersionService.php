@@ -26,7 +26,7 @@ use Throwable;
  *
  * Roll back = apply an old snapshot as a NEW change, through the owning module, so its approvals and audit still apply:
  *   policy / protection policy  a new DRAFT version with the old rules (publishing it is the normal Policies flow)
- *   lockdown                    LockdownPolicyService::restoreConfig (enforcing configurations still need a second person)
+ *   lockdown                    LockdownPolicyService::restoreConfig (the controller asks for the admin's password first; an enforcing configuration is approved in the same step, in the admin's name)
  *   agent policy                AgentPolicyService::propose (widening run_command still needs a second person)
  *   integration                 ConnectorManager::update with the old non-secret settings (stored secrets stay as they are)
  */
@@ -196,11 +196,16 @@ class ConfigVersionService
         if (! $rule) {
             throw new InvalidArgumentException('This version has no application-control rule that can be restored.');
         }
-        $r = app(LockdownPolicyService::class)->restoreConfig($policy, (array) $rule['config'], $actor, 'human', 'Rollback to configuration version '.$target->version);
+        app(LockdownPolicyService::class)->restoreConfig($policy, (array) $rule['config'], $actor, 'human', 'Rollback to configuration version '.$target->version, true);
 
-        return $r['status'] === 'applied'
-            ? ['status' => 'applied', 'message' => 'The earlier application-control configuration was published as a new revision.']
-            : ['status' => 'approval_requested', 'message' => 'That configuration enforces, so a second person must approve it first ('.($r['approval']->display_id ?? 'approval').').'];
+        return ['status' => 'applied', 'message' => 'The earlier application-control configuration was published as a new revision.'];
+    }
+
+    /** True when rolling this version back restores an application-control (lockdown) configuration; the controller asks for the password first. */
+    public function isLockdownRestore(ConfigVersion $target): bool
+    {
+        return in_array($target->entity_type, ['policy', 'protection_policy', 'lockdown'], true)
+            && collect((array) (((array) $target->snapshot)['rules'] ?? []))->contains(fn ($r) => ($r['rule_type'] ?? '') === 'app_control');
     }
 
     /** @return array{status:string,message:string} */

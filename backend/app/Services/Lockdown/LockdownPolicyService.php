@@ -104,7 +104,7 @@ class LockdownPolicyService
 
     /**
      * Creates a policy from a catalog preset and assigns it. The enforce preset is refused: enforce is only ever reached
-     * through an audited policy and a second person's approval.
+     * through an audited policy and a confirmed enforce step.
      */
     public function createFromPreset(string $presetKey, string $targetType, string $targetId, User $actor, string $actorType): Policy
     {
@@ -114,7 +114,7 @@ class LockdownPolicyService
             throw new LockdownException('unknown_preset', 'That preset does not exist.');
         }
         if (! empty($preset['requires_approval'])) {
-            throw new LockdownException('enforce_needs_approval', 'Enforce is never created directly. Start with the audit policy, review the apps, then ask to enforce; a second person approves it.');
+            throw new LockdownException('enforce_needs_approval', 'Enforce is never created directly. Start with the audit policy, review the apps, then enforce it with your password.');
         }
         if (! in_array($targetType, ['device', 'group'], true) || ! Str::isUuid($targetId)) {
             throw new LockdownException('invalid_target', 'Choose a PC or a room (group).');
@@ -197,12 +197,12 @@ class LockdownPolicyService
 
     /**
      * Adds a supplemental allow rule. In audit mode it is published at once (nothing is blocked); while the policy
-     * enforces, it becomes an approval request that a second person decides.
+     * enforces, it needs an approval record: with $decideNow (the acting admin confirmed their password) it is decided in their name and published at once.
      *
      * @param  array{kind:string,sha256?:?string,path?:?string,name?:?string}  $app  kind is "hash" or "path"
      * @return array{status:string,approval:?LockdownApproval,version:?PolicyVersion,already:bool}
      */
-    public function allowApp(Policy $policy, array $app, User $actor, string $actorType): array
+    public function allowApp(Policy $policy, array $app, User $actor, string $actorType, bool $decideNow = false): array
     {
         $this->assertHuman($actorType, 'allow_app');
         $current = $this->current($policy) ?? throw new LockdownException('no_policy', 'This policy has no application control rule.');
@@ -246,6 +246,9 @@ class LockdownPolicyService
 
         if (LockdownConfig::mode($config) === 'enforce') {
             $approval = $this->createApproval($policy, $current['version'], $config, 'supplemental_change', $note, null, $actor, $actorType);
+            if ($decideNow) {
+                return ['status' => 'applied', 'approval' => $this->decide($approval, $actor, $actorType, true), 'version' => null, 'already' => false];
+            }
 
             return ['status' => 'approval_requested', 'approval' => $approval, 'version' => null, 'already' => false];
         }
@@ -257,12 +260,12 @@ class LockdownPolicyService
 
     /**
      * Config rollback (docs/strategy/BACKUP_AND_DR.md): puts an earlier configuration back as a NEW revision. A configuration that enforces
-     * still needs a second person's approval, exactly like any other change to an enforcing policy; an audit-mode configuration applies at once.
+     * needs the enforce permission and an approval record (decided at once in the acting admin's name when $decideNow is true); an audit-mode configuration applies at once.
      *
      * @param  array<string,mixed>  $config
      * @return array{status:string,approval:?LockdownApproval,version:?PolicyVersion}
      */
-    public function restoreConfig(Policy $policy, array $config, User $actor, string $actorType, string $note): array
+    public function restoreConfig(Policy $policy, array $config, User $actor, string $actorType, string $note, bool $decideNow = false): array
     {
         $this->assertHuman($actorType, 'restore_config');
         $current = $this->current($policy) ?? throw new LockdownException('no_policy', 'This policy has no application control rule.');
@@ -273,7 +276,12 @@ class LockdownPolicyService
             throw new LockdownException('invalid_config', $error['errors'][0]['message']);
         }
         if (LockdownConfig::mode($config) === 'enforce') {
-            return ['status' => 'approval_requested', 'approval' => $this->createApproval($policy, $current['version'], $config, 'supplemental_change', $note, null, $actor, $actorType), 'version' => null];
+            $approval = $this->createApproval($policy, $current['version'], $config, 'supplemental_change', $note, null, $actor, $actorType);
+            if ($decideNow) {
+                return ['status' => 'applied', 'approval' => $this->decide($approval, $actor, $actorType, true), 'version' => null];
+            }
+
+            return ['status' => 'approval_requested', 'approval' => $approval, 'version' => null];
         }
 
         return ['status' => 'applied', 'approval' => null, 'version' => $this->publish($policy, $config, 'config_rollback', $note, $actor, $actorType, null)];
@@ -284,9 +292,9 @@ class LockdownPolicyService
     // ------------------------------------------------------------------------------------------------
 
     /**
-     * Asks to switch a policy to enforce. Refused unless every device the policy reaches passed the audit gate.
+     * Switches a policy to enforce (the caller has confirmed the admin's password; with $decideNow the approval is decided at once). Refused unless every device the policy reaches passed the audit gate.
      */
-    public function requestEnforce(Policy $policy, User $actor, string $actorType, ?string $reason = null): LockdownApproval
+    public function requestEnforce(Policy $policy, User $actor, string $actorType, ?string $reason = null, bool $decideNow = false): LockdownApproval
     {
         $this->assertHuman($actorType, 'enforce');
         $current = $this->current($policy) ?? throw new LockdownException('no_policy', 'This policy has no application control rule.');
@@ -310,11 +318,13 @@ class LockdownPolicyService
             throw new LockdownException('invalid_config', $valid['errors'][0]['message']);
         }
 
-        return $this->createApproval($policy, $current['version'], $config, 'enforce', 'Switch to enforce', $gate, $actor, $actorType, $reason);
+        $approval = $this->createApproval($policy, $current['version'], $config, 'enforce', 'Switch to enforce', $gate, $actor, $actorType, $reason);
+
+        return $decideNow ? $this->decide($approval, $actor, $actorType, true) : $approval;
     }
 
     /**
-     * A second person approves or rejects. Approving publishes the new version (the approval object is built here, by the server).
+     * The administrator approves or rejects (the requester may decide too; the controller asks for the password). Approving publishes the new version (the approval object is built here, by the server).
      */
     public function decide(LockdownApproval $approval, User $decider, string $actorType, bool $approve): LockdownApproval
     {
@@ -328,9 +338,6 @@ class LockdownPolicyService
         if ($approval->expires_at !== null && $approval->expires_at->lt(now())) {
             $approval->update(['status' => 'expired']);
             throw new LockdownException('expired', 'This request expired. Ask again.');
-        }
-        if ((bool) config('lockdown.require_second_person', true) && $approval->requested_by !== null && (int) $approval->requested_by === (int) $decider->id) {
-            throw new LockdownException('same_person', 'A second person must approve this. You asked for it yourself.');
         }
 
         $policy = Policy::query()->findOrFail($approval->policy_id);

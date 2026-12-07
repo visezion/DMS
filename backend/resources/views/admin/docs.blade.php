@@ -945,7 +945,7 @@ Students
                 <ol class="dk-steps">
                     <li>Put PCs in <strong>learning</strong> mode. The page shows audit progress in hours.</li>
                     <li>Review the programs that would have been blocked and click <strong>Allow this app</strong> (by fingerprint or whole folder).</li>
-                    <li>When the "Ready to enforce" list shows the PCs, enforce with your password. The server refuses to enforce unless every PC audited long enough and DMS itself would not be blocked.</li>
+                    <li>When the "Ready to enforce" list shows the PCs, click <strong>Enforce</strong> and confirm with your own password; it runs at once. The server refuses to enforce unless every PC audited long enough and DMS itself would not be blocked.</li>
                 </ol>
                 <p>"Revert to audit" is one click with no approval. USB presets: Block USB storage and Read-only USB storage. AI and automation cannot enforce, approve or remove rules. Students should not be local administrators.</p>
             </section>

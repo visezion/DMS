@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Route;
 /*
  | Lockdown (application control + device control). Required from routes/web.php.
  | Viewing needs app_control.view. Changes check their own permission (app_control.audit / enforce / killswitch,
- | device_control.edit); enforce additionally needs a second person's approval, decided on these pages.
+ | device_control.edit); enforce (and allowing an app while enforcing) asks the acting admin for their own password and then runs at once.
  | There is deliberately no API route that creates an approval: only a signed-in person can.
  */
 Route::middleware('auth')->prefix('admin/lockdown')->name('admin.lockdown.')->group(function () {

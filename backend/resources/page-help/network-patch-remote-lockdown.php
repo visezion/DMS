@@ -341,8 +341,8 @@ return [
         'purpose' => 'Decide which programs may run on the PCs. DMS first watches without blocking (audit), you approve the apps you need, then you turn blocking on.',
         'actions' => [
             'Allow this app, or Allow its whole folder, for a program the PCs would have blocked. Needs the audit or enforce permission.',
-            'Approve and publish or Reject a request waiting for a second person (needs the enforce permission, and not the person who asked).',
-            'Review and ask opens a policy so you can ask to switch it to enforce.',
+            'Approve and publish (confirm with your password) or Reject an older request that is still waiting (needs the enforce permission).',
+            'Review and enforce opens a policy so you can switch it to enforce.',
             'Click a computer name to open its application control page.',
         ],
         'sees' => [
@@ -353,7 +353,7 @@ return [
             'Computers table: mode, audit progress bar, would be blocked (and blocked), last report, and badges Policy missing, Restart needed or DMS affected.',
         ],
         'know' => [
-            'Enforce needs a second person to approve. Nothing is blocked before then.',
+            'Enforce asks you to confirm with your own password and then runs at once. Nothing is blocked before then.',
             'A local administrator can remove unsigned policies; DMS detects this and re-applies them. Application control does not stop an administrator.',
             'DMS itself needs PowerShell, cmd and reg, so those cannot be blocked.',
         ],
@@ -365,7 +365,7 @@ return [
         'actions' => [
             'Create and send to the PCs: choose a preset and a target (a room/group or one PC). The list shows only presets you may use.',
             'Click a policy to open its page.',
-            'Approve or reject requests waiting for a second person (shown at the top when there are any).',
+            'Approve (confirm with your password) or reject older requests that are still waiting (shown at the top when there are any).',
         ],
         'sees' => [
             'Application control policies with a mode badge, revision, number of allowed apps and how many PCs are ready.',
@@ -373,7 +373,7 @@ return [
         ],
         'know' => [
             'A PC can have only one application control policy.',
-            'Enforce is not in the preset list. You reach it from an audit policy, with a second person approving.',
+            'Enforce is not in the preset list. You reach it from an audit policy, confirmed with your password.',
             'Creating application control policies needs the audit permission; USB rules need the device control permission.',
         ],
         'related' => [['Application control overview', 'admin.lockdown.index']],
@@ -382,9 +382,9 @@ return [
     'admin.lockdown.policies.show' => [
         'purpose' => 'One application control policy: its mode, audit evidence, approvals, and the buttons to go forward or back.',
         'actions' => [
-            'Ask a second person to approve enforce: type ENFORCE to confirm, with an optional reason. Available only in audit mode, when every PC passed and you have the enforce permission.',
+            'Enforce: type ENFORCE and confirm with your password, with an optional reason. It runs at once. Available only in audit mode, when every PC passed and you have the enforce permission.',
             'Back to audit for every PC puts an enforcing policy back to audit at once, with no approval (needs the kill switch permission).',
-            'Approve and publish or Reject a pending request (not the person who asked).',
+            'Approve and publish (confirm with your password) or Reject an older pending request.',
         ],
         'sees' => [
             'Mode badge, revision, required audit hours and the number of allowed apps and folders.',

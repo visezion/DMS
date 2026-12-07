@@ -106,19 +106,21 @@ class LockdownPagesTest extends TestCase
         $this->actingAs($alice);
 
         // The page hides the button, but the route itself refuses too.
-        $this->post(route('admin.lockdown.policies.request-enforce', ['policyId' => $policy->id]), ['confirm' => 'ENFORCE'])
+        $this->post(route('admin.lockdown.policies.request-enforce', ['policyId' => $policy->id]), ['confirm' => 'ENFORCE', 'confirm_password' => 'password'])
             ->assertSessionHas('lockdown_error.code', 'gate_refused');
-        $this->post(route('admin.lockdown.policies.request-enforce', ['policyId' => $policy->id]), ['confirm' => 'yes'])
+        $this->post(route('admin.lockdown.policies.request-enforce', ['policyId' => $policy->id]), ['confirm' => 'yes', 'confirm_password' => 'password'])
             ->assertSessionHasErrors('confirm');
         $this->assertSame(0, LockdownApproval::query()->count());
 
         $this->storeReport($b);
-        $this->post(route('admin.lockdown.policies.request-enforce', ['policyId' => $policy->id]), ['confirm' => 'ENFORCE', 'reason' => 'Monday'])
+        $this->post(route('admin.lockdown.policies.request-enforce', ['policyId' => $policy->id]), ['confirm' => 'ENFORCE', 'confirm_password' => 'password', 'reason' => 'Monday'])
             ->assertSessionHas('status');
-        $this->assertSame(1, LockdownApproval::query()->where('status', 'pending')->count());
+        $this->assertSame(0, LockdownApproval::query()->where('status', 'pending')->count());
+        $this->assertSame(1, LockdownApproval::query()->where('status', 'approved')->count());
+        $this->assertSame('enforce', app(LockdownPolicyService::class)->current($policy)['config']['mode']);
     }
 
-    public function test_a_pending_approval_shows_on_the_pages_and_only_the_other_person_gets_the_buttons(): void
+    public function test_an_older_pending_approval_shows_on_the_pages_with_a_password_field_for_everyone_with_permission(): void
     {
         $alice = $this->lockdownUser();
         $bob = $this->lockdownUser();
@@ -128,12 +130,15 @@ class LockdownPagesTest extends TestCase
 
         $mine = $this->actingAs($alice)->get(route('admin.lockdown.index'))->getContent();
         $this->assertStringContainsString($approval->display_id, $mine);
-        $this->assertStringContainsString('someone else has to approve it', $mine);
-        $this->assertStringNotContainsString('data-approve', $mine);
+        $this->assertStringNotContainsString('someone else has to approve it', $mine);
+        $this->assertStringContainsString('data-approve', $mine);
+        $this->assertStringContainsString('name="confirm_password"', $mine);
 
         $theirs = $this->actingAs($bob)->get(route('admin.lockdown.index'))->getContent();
         $this->assertStringContainsString('data-approve', $theirs);
-        $this->assertStringContainsString('Waiting for a second person', $this->actingAs($bob)->get(route('admin.lockdown.policies'))->getContent());
+        $policies = $this->actingAs($bob)->get(route('admin.lockdown.policies'))->getContent();
+        $this->assertStringContainsString('Waiting for approval', $policies);
+        $this->assertStringNotContainsString('second person', $policies);
     }
 
     public function test_the_device_page_shows_lockdown_and_the_kill_switch_works_in_one_click(): void

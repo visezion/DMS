@@ -56,6 +56,10 @@
                                 @else
                                     <input type="hidden" name="policy_id" value="{{ array_key_first($policyOptions) }}">
                                 @endif
+                                <label class="text-xs text-slate-600">Confirm with your password (only when the policy is enforcing)
+                                    <input type="password" name="confirm_password" autocomplete="current-password" class="pr-field" data-allow-password>
+                                </label>
+                                @error('confirm_password')<p class="w-full text-xs text-red-700">{{ $message }}</p>@enderror
                                 <button type="submit" name="kind" value="hash" class="pr-btn pr-btn-primary pr-btn-sm" @disabled(! $app['can_allow_hash']) data-allow-hash>Allow this app</button>
                                 @if ($app['can_allow_folder'])
                                     <button type="submit" name="kind" value="path" class="pr-btn pr-btn-secondary pr-btn-sm" data-allow-folder>Allow its whole folder</button>
@@ -88,10 +92,10 @@
                 </div>
                 @if ($card['mode'] === 'audit')
                     @if ($card['ready_to_enforce'])
-                        <p class="mt-2 text-sm text-emerald-800">Every PC passed. You can ask to enforce.
-                            <a href="{{ route('admin.lockdown.policies.show', ['policyId' => $card['policy']->id]) }}#enforce" class="font-semibold underline">Review and ask</a></p>
+                        <p class="mt-2 text-sm text-emerald-800">Every PC passed. You can enforce.
+                            <a href="{{ route('admin.lockdown.policies.show', ['policyId' => $card['policy']->id]) }}#enforce" class="font-semibold underline">Review and enforce</a></p>
                     @elseif ($card['pending'])
-                        <p class="mt-2 text-sm text-amber-800">Request {{ $card['pending']->display_id }} is waiting for a second person.</p>
+                        <p class="mt-2 text-sm text-amber-800">Request {{ $card['pending']->display_id }} is waiting for approval.</p>
                     @else
                         <ul class="mt-2 space-y-1 text-xs text-slate-600">
                             @foreach (collect($gate['devices'])->where('ready', false)->take(5) as $d)
