@@ -69,6 +69,59 @@ jobs:
           name: backend-junit
           path: ${{ runner.temp }}/junit.xml
 
+  # The same suite on PostgreSQL 16, the database production uses (SQLite above is faster but more forgiving: a query it
+  # accepts can fail on PostgreSQL). Informational until it is green; then it becomes a required check.
+  test-pgsql:
+    name: Tests (PostgreSQL 16)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: dms_test
+          POSTGRES_USER: dms
+          POSTGRES_PASSWORD: dms-ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U dms -d dms_test" --health-interval 5s --health-timeout 5s --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: "5432"
+      DB_DATABASE: dms_test
+      DB_USERNAME: dms
+      DB_PASSWORD: dms-ci-only
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: mbstring, intl, bcmath, pdo_pgsql, pgsql, zip, fileinfo, ldap, sodium
+          coverage: none
+          tools: composer:v2
+
+      - run: cp .env.example .env
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: php artisan key:generate --ansi
+
+      # phpunit.xml sets sqlite only when DB_CONNECTION is not already set, so the job env above wins.
+      - name: Run test suite on PostgreSQL
+        run: vendor/bin/phpunit --log-junit "$RUNNER_TEMP/junit-pgsql.xml" || true
+
+      - name: Compare with known-failure allow-list
+        run: php ../.github/scripts/check-known-failures.php "$RUNNER_TEMP/junit-pgsql.xml" ../.github/known-backend-failures.txt
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-junit-pgsql
+          path: ${{ runner.temp }}/junit-pgsql.xml
+
   audit:
     name: Composer audit
     runs-on: ubuntu-latest
