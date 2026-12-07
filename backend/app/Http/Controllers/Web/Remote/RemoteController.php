@@ -15,6 +15,7 @@ use App\Services\Remote\RemoteMappingService;
 use App\Services\Remote\RemotePolicyService;
 use App\Services\Remote\RemoteProviders;
 use App\Services\Remote\RemoteSessionService;
+use App\Services\Security\ActionConfirmation;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -66,14 +67,22 @@ class RemoteController extends Controller
     public function store(Request $request, string $deviceId): RedirectResponse
     {
         $device = Device::query()->findOrFail($deviceId);
-        $data = $request->validate(['provider' => ['required', 'string', 'max:24'], 'method' => ['required', 'string', 'max:32'], 'reason' => ['required', 'string', 'max:500']]);
+        $data = $request->validate(['provider' => ['required', 'string', 'max:24'], 'method' => ['required', 'string', 'max:32'], 'reason' => ['required', 'string', 'max:500'], 'confirm_password' => ['nullable', 'string', 'max:255']]);
+        $user = $request->user();
+        // Asked for only when the device's rule requires approval: the technician then approves their own request with their password.
+        $confirm = function () use ($request, $user, $device): void {
+            app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'remote.session.request', 'device', (string) $device->id);
+        };
 
-        return $this->run(fn () => redirect()->route('admin.remote.sessions.show', ['id' => $this->sessions->request(RemoteActor::console($request->user()), $device, $data['provider'], $data['method'], $data['reason'])->id])
+        return $this->run(fn () => redirect()->route('admin.remote.sessions.show', ['id' => $this->sessions->request(RemoteActor::console($user), $device, $data['provider'], $data['method'], $data['reason'], $confirm)->id])
             ->with('status', 'Request recorded. Follow the steps below.'));
     }
 
     public function approve(Request $request, string $id): RedirectResponse
     {
+        $request->validate(ActionConfirmation::rule());
+        app(ActionConfirmation::class)->require($request->user(), $request->input('confirm_password'), 'remote.session.approve', 'remote_session', $id);
+
         return $this->act($id, fn (RemoteSession $s) => $this->sessions->approve(RemoteActor::console($request->user()), $s), 'Approved.');
     }
 

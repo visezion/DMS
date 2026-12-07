@@ -17,7 +17,7 @@
                             @foreach ($modes as $k => $t)<option value="{{ $k }}" @selected(($p->mode ?? 'consent_required') === $k)>{{ $t }}</option>@endforeach
                         </select></label>
                     <label class="text-xs text-slate-600">Minutes allowed<input type="number" name="max_minutes" min="5" max="1440" value="{{ $p->max_minutes ?? 60 }}" class="w-full rounded border border-slate-300 px-2 py-1 text-sm" @disabled(! $can['settings'])></label>
-                    <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" name="require_approval" value="1" @checked($p && $p->require_approval) @disabled(! $can['settings'])> Second person approves</label>
+                    <label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" name="require_approval" value="1" @checked($p && $p->require_approval) @disabled(! $can['settings'])> Technician confirms with their password</label>
                     @if ($can['settings'])
                         <div class="flex gap-2"><button class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm text-white" type="submit">Save</button></div>
                     @endif

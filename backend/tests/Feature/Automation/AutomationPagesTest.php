@@ -133,7 +133,7 @@ class AutomationPagesTest extends TestCase
         $this->get(route('admin.automation.index'))->assertOk()->assertSee($wf->name);
     }
 
-    public function test_approving_a_run_on_the_page_needs_a_different_person_and_the_legacy_approval_endpoint_refuses_it(): void
+    public function test_approving_a_run_on_the_page_needs_your_password_and_the_legacy_approval_endpoint_refuses_it(): void
     {
         app(ActionRegistry::class)->register(new FakeAutomationAction('fake.change', 'change'));
         $starter = $this->makeUser(['automation.view', 'automation.edit', 'automation.run', 'automation.publish']);
@@ -147,16 +147,22 @@ class AutomationPagesTest extends TestCase
         $this->get(route('admin.automation.index'))->assertSee('Waiting for an approval');
         $this->get(route('admin.automation.runs.show', $run->id))->assertSee('Approval needed')->assertSee('Do the thing');
 
-        $this->post(route('admin.automation.runs.decide', [$run->id, 'approve']))->assertSessionHasErrors('automation');
+        // Approving asks for the approver's own password; a wrong or missing one changes nothing.
+        $this->post(route('admin.automation.runs.decide', [$run->id, 'approve']))->assertSessionHasErrors('confirm_password');
+        $this->post(route('admin.automation.runs.decide', [$run->id, 'approve']), ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('awaiting_approval', $run->refresh()->status);
         $this->assertSame(0, FakeAutomationAction::$executed);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'automation.run.approve.denied']);
 
         // The old generic approval endpoints cannot be used to wave a workflow through.
         $approvalId = ApprovalRequest::query()->where('request_ref_id', $run->id)->value('id');
         $this->actingAs($this->makeSuperAdmin())->post(route('admin.intelligence.approvals.approve', $approvalId))->assertStatus(409);
         $this->assertSame('pending', ApprovalRequest::query()->findOrFail($approvalId)->status);
 
-        $this->actingAs($this->makeUser(['automation.view', 'automation.run']))->post(route('admin.automation.runs.decide', [$run->id, 'approve']))->assertSessionHas('status');
+        // The person who started the run may approve it, with their password.
+        $this->post(route('admin.automation.runs.decide', [$run->id, 'approve']), ['confirm_password' => 'password'])->assertSessionHas('status');
         $this->assertSame('succeeded', $run->refresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'automation.run.approve.confirmed']);
         $this->assertSame(1, FakeAutomationAction::$executed);
 
         $this->actingAs($this->makeUser(['automation.view']))->post(route('admin.automation.runs.decide', [$run->id, 'approve']))->assertForbidden();
@@ -167,12 +173,14 @@ class AutomationPagesTest extends TestCase
         $wf = $this->workflowFromTemplate();
         $publisher = $this->makeUser(['automation.view', 'automation.publish']);
         $this->actingAs($publisher)->get(route('admin.automation.workflows.show', $wf->id))->assertDontSee('Mark pre-approved');
-        $this->post(route('admin.automation.workflows.pre-approve', $wf->id), ['on' => 1])->assertSessionHasErrors('automation');
+        $this->post(route('admin.automation.workflows.pre-approve', $wf->id), ['on' => 1, 'confirm_password' => 'password'])->assertSessionHasErrors('automation');
         $this->assertFalse($wf->refresh()->pre_approved);
 
         $admin = $this->makeUser(['automation.view', 'automation.publish', 'platform.admin']);
         $this->actingAs($admin)->get(route('admin.automation.workflows.show', $wf->id))->assertSee('Mark pre-approved');
-        $this->post(route('admin.automation.workflows.pre-approve', $wf->id), ['on' => 1])->assertSessionHas('status');
+        $this->post(route('admin.automation.workflows.pre-approve', $wf->id), ['on' => 1, 'confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertFalse($wf->refresh()->pre_approved);
+        $this->post(route('admin.automation.workflows.pre-approve', $wf->id), ['on' => 1, 'confirm_password' => 'password'])->assertSessionHas('status');
         $this->assertTrue($wf->refresh()->pre_approved);
         $this->get(route('admin.automation.workflows.show', $wf->id))->assertSee('Pre-approved');
     }

@@ -113,8 +113,10 @@ scheduled -> window opens
 Unprotected PC: the same without thawing and refreezing. A PC with an engine but an unknown protection state is skipped and not touched. Devices that are
 offline wait inside the window; when the window closes they are skipped. A PC that already started is always driven to a safe end (its own bounded waits), never abandoned.
 
-Approval: a run that includes protected PCs starts as `awaiting_approval`. A different person than the requester must approve it, with `patch.approve` and
-`protection.operate` (config `patch.require_distinct_approver`, default true).
+Approval: a run that includes protected PCs needs `protection.operate` and one password confirmation. An administrator scheduling it enters their own password on the form; the run is then
+approved at once in their name (audit `patch.run.create.confirmed`, `patch.run.approve`). A run created without a person's confirmation (automation)
+starts as `awaiting_approval` and one administrator with `patch.approve` and `protection.operate` approves it with their password
+(`patch.run.approve.confirmed`); the requester may approve. There is no second-person rule and no config toggle.
 
 ## 6. Failure handling
 

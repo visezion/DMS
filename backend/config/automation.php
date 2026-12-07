@@ -20,8 +20,6 @@ return [
     'lock_seconds' => 600,
     // A changing action on more than this many devices needs an approval step even in a pre-approved workflow.
     'wide_change_devices' => 10,
-    // The person who decides an approval must not be the person who started the run.
-    'require_distinct_approver' => (bool) env('AUTOMATION_REQUIRE_DISTINCT_APPROVER', true),
 
     'ai' => [
         'max_prompt_chars' => 12000,

@@ -212,7 +212,7 @@ return [
             'Status badge: awaiting approval, scheduled, running, needs attention, completed, cancelled or rejected.',
         ],
         'know' => [
-            'A run that includes protected PCs restarts them, so a second person has to approve it before it starts.',
+            'A run that includes protected PCs restarts them, so you confirm it with your password and it is approved at once.',
             'On failure you can keep the PC unfrozen and get an alert (recommended) or freeze it anyway and get an alert.',
         ],
         'related' => [['Updates overview', 'admin.patch.index'], ['Updates to approve', 'admin.patch.updates'], ['Rings', 'admin.patch.rings']],
@@ -221,7 +221,7 @@ return [
     'admin.patch.runs.show' => [
         'purpose' => 'Live progress of one patch run, PC by PC. The page refreshes itself every 30 seconds while the run is open.',
         'actions' => [
-            'Approve this run or Reject it, when it waits for approval. Only a person other than the requester can do this, with the patch approve permission.',
+            'Approve this run (confirm with your password) or Reject it, when it waits for approval. Needs the patch approve and protection operate permissions; the person who scheduled it may approve it.',
             'Cancel the run while it is awaiting approval, scheduled or running (needs the patch run permission).',
             'For a PC that needs attention: Check again, Freeze it as it is (confirmation; needs protection operate permission), or Discard the changes (starts a protection action that needs a reason and an approval).',
             'Open the Timeline of a PC to see each step with time.',
@@ -283,7 +283,7 @@ return [
     'admin.remote.sessions.show' => [
         'purpose' => 'One remote session in detail. Every step is recorded in the audit log.',
         'actions' => [
-            'Approve or Decline a session that waits for a second person. Needs the remote.unattended permission and cannot be done by the person who started it.',
+            'Approve (confirm with your password) or Decline a session that waits for approval. Needs the remote.unattended permission; the person who started it may approve it.',
             'Open session (or Open the session again) creates the connection link in a new tab. Only the technician who started it can do this, with the remote start permission.',
             'Cancel a session that is not open yet, or End session while it is open.',
         ],
@@ -320,7 +320,7 @@ return [
     'admin.remote.rules' => [
         'purpose' => 'Decide when the person at the computer must agree to a remote session. A computer in several groups gets the strictest rule.',
         'actions' => [
-            'Per group (and the Default row): choose the mode, the minutes allowed (5 to 1440) and whether a second person approves, then Save.',
+            'Per group (and the Default row): choose the mode, the minutes allowed (5 to 1440) and whether the technician confirms with their password before the session opens, then Save.',
             'Remove this rule deletes a rule so the row falls back to the default behaviour.',
         ],
         'sees' => [

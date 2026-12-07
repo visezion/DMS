@@ -145,7 +145,7 @@ class HelpdeskTest extends TestCase
         $this->assertNotNull($t->refresh()->first_response_at);
     }
 
-    public function test_change_ticket_needs_independent_approval(): void
+    public function test_change_ticket_needs_an_approval_the_requester_may_give_with_a_password(): void
     {
         $requester = $this->makeUser(['helpdesk.work', 'helpdesk.manage']);
         $approver = $this->makeUser(['helpdesk.work', 'helpdesk.manage']);
@@ -159,13 +159,18 @@ class HelpdeskTest extends TestCase
         } catch (TicketException $e) {
             $this->assertStringContainsString('approval', $e->getMessage());
         }
-        try {
-            $this->svc()->decideChange($t, true, $requester);
-            $this->fail('self approval');
-        } catch (TicketException) {
-        }
-        $this->svc()->decideChange($t, true, $approver, 'ok');
+        // No second-person rule: the requester may approve their own change, but only through the password-confirmed web action.
+        $this->actingAs($requester);
+        $url = route('admin.helpdesk.approval', ['ticketId' => $t->id]);
+        $this->post($url, ['decision' => 'approve', 'confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('pending', $approval->refresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'helpdesk.change.approve.denied']);
+        $this->post($url, ['decision' => 'approve'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('pending', $approval->refresh()->status);
+        $this->post($url, ['decision' => 'approve', 'confirm_password' => 'password', 'note' => 'ok'])->assertSessionHasNoErrors();
         $this->assertSame('approved', $approval->refresh()->status);
+        $this->assertSame($requester->id, (int) $approval->decided_by);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'helpdesk.change.approve.confirmed']);
         $this->svc()->transition($t, 'open', $requester);
         $this->assertSame('open', $t->refresh()->status);
 

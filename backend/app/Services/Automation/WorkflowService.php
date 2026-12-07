@@ -226,7 +226,7 @@ class WorkflowService
         }
     }
 
-    /** A person decides the approval step of a run. Never an AI, never the person who started the run (unless the install allows it). */
+    /** A person decides the approval step of a run (the web layer asks for their password first). Never an AI; the person who started the run may approve it. */
     public function decide(AutomationRun $run, User $actor, bool $approve, ?string $note = null, string $actorType = 'human'): AutomationRun
     {
         $this->assertHuman($actorType, 'decide an approval');
@@ -239,9 +239,6 @@ class WorkflowService
         }
         if ($run->dry_run) {
             throw new AutomationException('dry_run', 'A dry run never needs an approval.');
-        }
-        if (config('automation.require_distinct_approver', true) && $run->started_by !== null && (int) $run->started_by === (int) $actor->id) {
-            throw new AutomationException('distinct_approver_required', 'A different person than the one who started the run must approve it.');
         }
         if ($approval->expires_at && $approval->expires_at->lte(now())) {
             $approval->forceFill(['status' => 'expired'])->save();
