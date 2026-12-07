@@ -172,8 +172,8 @@ and, for the native provider, WinDbg output and the baseline manifests.
 | Docs | Link check; contract and doc consistency review | any | None |
 | VM lab | Manual or on a self-hosted runner with Hyper-V, gated by `DMS_FREEZE_VM_TESTS=1` | Self-hosted | Does not exist |
 
-`.github/workflows/ci-cd.yml` runs the Windows job on pull requests that touch `agent/**` or `freeze/**`, on pushes that touch `backend/**`, `deploy/**` or the workflow, and on manual
-dispatch. The deploy job still needs only the backend tests. Nothing in CI sets `DMS_FREEZE_VM_TESTS`.
+`.github/workflows/agent-engine.yml` runs the Windows job on changes in `agent/**` or `freeze/**`; `release.yml` runs the same tests before it
+builds and publishes a release. Nothing in CI sets `DMS_FREEZE_VM_TESTS`.
 
 ## 8. Automated coverage by test ID
 

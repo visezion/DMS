@@ -148,7 +148,7 @@
                     <div class="rounded-xl border border-slate-200 p-3">
                         <label for="nr-file" class="pr-label">Upload the package</label>
                         <input id="nr-file" type="file" name="artifact" class="block w-full text-sm">
-                        <p class="pr-hint">The server accepts up to {{ $uploadLimits['service_max_mb'] }} MB, but PHP currently allows uploads of {{ in_array($uploadLimits['upload_max_filesize'], ['', '0'], true) ? 'an unknown size' : $uploadLimits['upload_max_filesize'] }} with a request limit of {{ in_array($uploadLimits['post_max_size'], ['', '0'], true) ? 'an unknown size' : $uploadLimits['post_max_size'] }} (php.ini: upload_max_filesize, post_max_size).</p>
+                        <p class="pr-hint">The server accepts up to {{ $uploadLimits['service_max_mb'] }} MB, but PHP currently allows uploads of {!! in_array($uploadLimits['upload_max_filesize'], ['', '0'], true) ? 'an unknown size' : '<span translate="no">'.e($uploadLimits['upload_max_filesize']).'</span>' !!} with a request limit of {!! in_array($uploadLimits['post_max_size'], ['', '0'], true) ? 'an unknown size' : '<span translate="no">'.e($uploadLimits['post_max_size']).'</span>' !!} (php.ini: upload_max_filesize, post_max_size).</p>
                         @error('artifact')<p class="pr-error">{{ $message }}</p>@enderror
                     </div>
                     <div class="rounded-xl border border-slate-200 p-3">

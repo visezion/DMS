@@ -1,0 +1,94 @@
+name: Deploy
+
+# Installs a STABLE release on your DMS server over SSH (`dmsctl upgrade --version vX.Y.Z`: database dump, build,
+# migrate, health check, automatic rollback). It never deploys a branch, a pre-release or an untested commit.
+#
+# Off until you configure it. Repository settings > Secrets and variables > Actions:
+#   DEPLOY_HOST          server name or IP
+#   DEPLOY_USER          SSH user on the server (a dedicated deploy user, see docs/RELEASING.md for the sudo rule)
+#   DEPLOY_SSH_KEY       private key of that user (ed25519)
+#   DEPLOY_KNOWN_HOSTS   the server's host key line(s): run `ssh-keyscan -t ed25519 <server>` from a trusted network and
+#                        compare it with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server
+#   DEPLOY_PORT          optional, default 22
+#   DEPLOY_APP_BASE      optional variable or secret, default /opt/dms
+# Then add an Environment named "production" (Settings > Environments) with required reviewers, so a person approves
+# every deployment. Without the secrets this workflow ends green and does nothing.
+on:
+  # release.yml calls this right after it published a stable release (a release made by the workflow token cannot start
+  # other workflows by itself). Run it by hand to install or re-install a release.
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Stable release tag to install, e.g. v0.9.0"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Is deployment configured?
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.c.outputs.configured }}
+      tag: ${{ steps.c.outputs.tag }}
+    steps:
+      - id: c
+        env:
+          HAS_HOST: ${{ secrets.DEPLOY_HOST != '' && secrets.DEPLOY_USER != '' && secrets.DEPLOY_SSH_KEY != '' && secrets.DEPLOY_KNOWN_HOSTS != '' }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -Eeuo pipefail
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::notice::'$TAG' is not a stable release (vX.Y.Z): nothing is deployed."
+            echo "configured=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [[ "$HAS_HOST" != "true" ]]; then
+            echo "::notice::Deployment is not configured (DEPLOY_HOST, DEPLOY_USER, DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS). Nothing is deployed."
+            echo "configured=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Install ${{ needs.check.outputs.tag }} on the server
+    needs: check
+    if: needs.check.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: SSH key and pinned host key
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -Eeuo pipefail
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+
+      - name: Upgrade
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          APP_BASE: ${{ vars.DEPLOY_APP_BASE || secrets.DEPLOY_APP_BASE || '/opt/dms' }}
+          TAG: ${{ needs.check.outputs.tag }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$APP_BASE" =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo "::error::DEPLOY_APP_BASE must be an absolute path."; exit 1; }
+          ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o BatchMode=yes -p "${DEPLOY_PORT:-22}" \
+            "$DEPLOY_USER@$DEPLOY_HOST" "sudo -n '$APP_BASE/repo/deploy/scripts/dmsctl' upgrade --version '$TAG'"
+
+      - name: Remove the key
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

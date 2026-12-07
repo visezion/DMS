@@ -38,7 +38,7 @@ prev=""
 for a in "$@"; do [ "$prev" = "-A" ] && auth="$a"; prev="$a"; done
 stat -c '%a' "$auth" > "$out.authmode" 2>/dev/null || stat -f '%Lp' "$auth" > "$out.authmode"
 env > "$out.env"
-case "$3" in
+case "$2" in
   fail) echo "bind failed for $(grep password "$auth")" >&2; exit 1 ;;
   create) echo "GPO 'x' created as {AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE}" ;;
 esac

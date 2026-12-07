@@ -26,7 +26,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
-          extensions: mbstring, intl, bcmath, zip
+          extensions: mbstring, intl, bcmath, zip, ldap, sodium, fileinfo
           coverage: none
           tools: composer:v2
       - uses: actions/setup-dotnet@v4
@@ -39,7 +39,7 @@ jobs:
       - name: Restore production dependencies
         shell: bash
         run: |
-          composer install --no-dev --no-scripts --no-interaction --prefer-dist --working-directory=backend
+          composer install --no-dev --no-scripts --no-interaction --prefer-dist --working-dir=backend
           dotnet restore agent/Dms.Agent.sln
           dotnet restore freeze/Dms.Freeze.sln
 

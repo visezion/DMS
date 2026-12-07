@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\ControlPlaneSetting;
+use App\Models\PlatformSetting;
 use Throwable;
 
 /**
@@ -173,7 +174,8 @@ final class Branding
             $stored = [];
         }
         try {
-            $orgName = trim((string) app(\App\Services\Settings\SettingsService::class)->get('org.name'));
+            // Settings > Organization stores the name JSON-encoded in platform_settings (it is never a secret).
+            $orgName = trim((string) json_decode((string) PlatformSetting::query()->find('org.name')?->value, true));
         } catch (Throwable) {
             $orgName = '';
         }

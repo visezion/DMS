@@ -170,11 +170,11 @@ class MultiTenantScopeTest extends TestCase
 
     public function test_role_permission_seeder_creates_platform_super_admin_and_default_tenant(): void
     {
-        putenv('DMS_SEED_TENANT_NAME=Acme Corp');
-        putenv('DMS_SEED_TENANT_SLUG=acme-corp');
-        putenv('DMS_SEED_ADMIN_NAME=Acme Admin');
-        putenv('DMS_SEED_ADMIN_EMAIL=acme-admin@example.com');
-        putenv('DMS_SEED_ADMIN_PASSWORD=admin123');
+        $this->setEnv('DMS_SEED_TENANT_NAME', 'Acme Corp');
+        $this->setEnv('DMS_SEED_TENANT_SLUG', 'acme-corp');
+        $this->setEnv('DMS_SEED_ADMIN_NAME', 'Acme Admin');
+        $this->setEnv('DMS_SEED_ADMIN_EMAIL', 'acme-admin@example.com');
+        $this->setEnv('DMS_SEED_ADMIN_PASSWORD', 'admin123');
 
         try {
             $this->seed(RolePermissionSeeder::class);
@@ -193,11 +193,11 @@ class MultiTenantScopeTest extends TestCase
             $this->assertNull($admin->tenant_id);
             $this->assertTrue($admin->roles()->where('roles.id', $role->id)->exists());
         } finally {
-            putenv('DMS_SEED_TENANT_NAME');
-            putenv('DMS_SEED_TENANT_SLUG');
-            putenv('DMS_SEED_ADMIN_NAME');
-            putenv('DMS_SEED_ADMIN_EMAIL');
-            putenv('DMS_SEED_ADMIN_PASSWORD');
+            $this->setEnv('DMS_SEED_TENANT_NAME', null);
+            $this->setEnv('DMS_SEED_TENANT_SLUG', null);
+            $this->setEnv('DMS_SEED_ADMIN_NAME', null);
+            $this->setEnv('DMS_SEED_ADMIN_EMAIL', null);
+            $this->setEnv('DMS_SEED_ADMIN_PASSWORD', null);
         }
     }
 }

@@ -21,6 +21,10 @@
         <env name="APP_ENV" value="testing"/>
         <env name="DMS_DEVICE_REQUEST_AUTH_MODE" value="compat"/>
         <env name="APP_URL" value="http://localhost"/>
+        <!-- DMS stores times in UTC (the organisation's time zone is a separate setting); tests never follow a developer's .env. -->
+        <env name="APP_TIMEZONE" value="UTC" force="true"/>
+        <!-- No agent backend in tests: the layout's runtime check would otherwise open a network connection on every page. -->
+        <env name="AGENT_BACKEND_WORKDIR" value="/nonexistent-dms-agent-backend" force="true"/>
         <env name="APP_KEY" value="base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

@@ -47,7 +47,9 @@ class BackupService
         }
         $cfg = $this->settings->all();
         $run = BackupRun::query()->create(['status' => 'running', 'trigger' => $trigger, 'started_at' => now(), 'created_by' => $userId]);
-        $stage = $this->settings->directory().DIRECTORY_SEPARATOR.'.staging-'.substr($run->id, 0, 8);
+        // The random end of the id: Laravel 12 ids are UUIDv7, whose first characters are a timestamp shared by runs close together.
+        $suffix = substr(str_replace('-', '', (string) $run->id), -8);
+        $stage = $this->settings->directory().DIRECTORY_SEPARATOR.'.staging-'.$suffix;
         try {
             $recipient = trim((string) $cfg['recipient']);
             if ($recipient === '' || (! BackupCrypto::isValidRecipient($recipient) && ! $this->isAge($recipient))) {
@@ -68,7 +70,7 @@ class BackupService
                 'app' => config('app.name'), 'host' => gethostname() ?: null, 'php' => PHP_VERSION, 'run_id' => $run->id,
                 'database' => ['kind' => $db['kind'], 'file' => 'database/'.$db['file'], 'driver' => $db['driver'], 'tool' => $db['tool'], 'tables' => $db['tables']],
             ]);
-            $name = 'dms-backup-'.gmdate('Ymd\THis\Z').'-'.substr($run->id, 0, 8).($this->isAge($recipient) ? '.age' : '.dmsb');
+            $name = 'dms-backup-'.gmdate('Ymd\THis\Z').'-'.$suffix.($this->isAge($recipient) ? '.age' : '.dmsb');
             $final = $this->settings->directory().DIRECTORY_SEPARATOR.$name;
             $this->encrypt($plain, $final, $recipient);
             @unlink($plain);

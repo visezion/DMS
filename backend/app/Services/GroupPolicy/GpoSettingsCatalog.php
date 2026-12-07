@@ -2,6 +2,8 @@
 
 namespace App\Services\GroupPolicy;
 
+use App\Models\GroupPolicy\GpoCatalogEntry;
+
 /**
  * Common Administrative Template settings with friendly labels, for the GPO editor. Keys and value names are the ones the
  * Windows ADMX templates write (Registry.pol); USER settings apply to whoever signs in, MACHINE settings to the computer.
@@ -179,11 +181,22 @@ final class GpoSettingsCatalog
     public static function withCustom(): array
     {
         $custom = [];
-        foreach (\App\Models\GroupPolicy\GpoCatalogEntry::query()->orderBy('label')->get() as $row) {
-            $custom[] = $row->definition();
+        foreach (GpoCatalogEntry::query()->orderBy('label')->get() as $row) {
+            $custom[] = self::fromEntry($row);
         }
 
         return array_merge(self::all(), $custom);
+    }
+
+    /** An organisation's own or ADMX-imported setting, in the same shape as a built-in catalog entry. */
+    public static function fromEntry(GpoCatalogEntry $row): array
+    {
+        $options = is_array($row->options) && $row->options !== [] ? $row->options : null;
+        $range = $row->range_min !== null && $row->range_max !== null ? [$row->range_min, $row->range_max] : null;
+        $imported = str_starts_with((string) $row->source, 'admx:');
+
+        return self::e('custom_'.$row->id, $row->label, $imported ? 'admx' : 'custom', $row->class, $row->keyname, $row->valuename, $row->type, $options, $row->help, in_array($row->type, ['REG_SZ', 'REG_EXPAND_SZ'], true) ? 2048 : null, null, $range, true)
+            + ['group' => $imported ? ((string) $row->category ?: substr((string) $row->source, 5)) : null];
     }
 
     public static function find(string $key, ?array $catalog = null): ?array

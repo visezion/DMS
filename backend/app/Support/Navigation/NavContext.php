@@ -2,6 +2,7 @@
 
 namespace App\Support\Navigation;
 
+use App\Models\ConnectorInstance;
 use App\Models\ControlPlaneSetting;
 use App\Models\User;
 use Closure;
@@ -126,7 +127,7 @@ final class NavContext
         ]);
 
         // Group Policy exists only while an enabled Samba AD connection exists.
-        $gpo = $this->can(['gpo.view', 'gpo.manage']) && app(\App\Services\GroupPolicy\GroupPolicyAvailability::class)->enabled();
+        $gpo = $this->can(['gpo.view', 'gpo.manage']) && ConnectorInstance::firstEnabled('samba_ad') !== null;
 
         return $this->flags = ['super' => $this->super, 'saas' => $saas, 'intel' => $intel, 'gpo' => $gpo];
     }

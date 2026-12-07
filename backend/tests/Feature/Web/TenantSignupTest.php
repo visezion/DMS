@@ -27,7 +27,7 @@ class TenantSignupTest extends TestCase
 
     public function test_guest_can_sign_up_tenant_and_only_see_own_org_items(): void
     {
-        putenv('DMS_SELF_SIGNUP_ENABLED=true');
+        $this->setEnv('DMS_SELF_SIGNUP_ENABLED', 'true');
 
         try {
             $otherTenant = Tenant::query()->create([
@@ -95,13 +95,13 @@ class TenantSignupTest extends TestCase
             $apiResponse->assertJsonCount(1, 'data');
             $apiResponse->assertJsonPath('data.0.id', $ownDevice->id);
         } finally {
-            putenv('DMS_SELF_SIGNUP_ENABLED');
+            $this->setEnv('DMS_SELF_SIGNUP_ENABLED', null);
         }
     }
 
     public function test_signup_routes_are_blocked_when_disabled(): void
     {
-        putenv('DMS_SELF_SIGNUP_ENABLED=false');
+        $this->setEnv('DMS_SELF_SIGNUP_ENABLED', 'false');
 
         try {
             $this->get(route('admin.signup'))->assertNotFound();
@@ -114,7 +114,7 @@ class TenantSignupTest extends TestCase
                 'password_confirmation' => 'securePass123',
             ])->assertNotFound();
         } finally {
-            putenv('DMS_SELF_SIGNUP_ENABLED');
+            $this->setEnv('DMS_SELF_SIGNUP_ENABLED', null);
         }
     }
 }

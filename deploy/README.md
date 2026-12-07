@@ -4,26 +4,37 @@
 
 ### Ubuntu 22.04/24.04 and Debian 12 (one command)
 
-On a fresh server, as a sudo user (replace the URL with the address your users will type; add `--ref <branch|tag>` for anything other than `main`):
+On a fresh server, as a sudo user:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh \
-  | sudo bash -s -- --url https://dms.example.org
+curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
-Options: `--ref <branch|tag>` (default `main`; use the same ref in the URL, e.g. `.../DMS/feature/dms-freeze-native-protection/deploy/scripts/install.sh` with `--ref feature/dms-freeze-native-protection`), `--dir /opt/dms`, `--port 80`, `--with-identity` (also start the Windows sign-in Authentication Service), `--auth-port 9443`, `--repo URL`.
+In a terminal it opens a full-screen menu (Install, Upgrade, Configure Integrations, Manage Services, Backup & Restore,
+System Diagnostics, Repair, Uninstall). Install asks for the server address and a confirmation, shows a progress screen and
+installs **the newest stable release**
+(a tag `vX.Y.Z`; never a pre-release or a branch unless you ask). Step-by-step guide for a test and a live server:
+[`UBUNTU_GO_LIVE.md`](UBUNTU_GO_LIVE.md). Versions and releases: [`docs/RELEASING.md`](../docs/RELEASING.md).
+
+Later, open the same menu with `sudo dms-setup` (or `sudo dmsctl menu`); `--demo` shows the screens without changing anything.
+For scripts, give the answers: `... | sudo bash -s -- --url https://dms.example.org --yes` (plain text, no questions). Options: `--ref latest|vX.Y.Z|<branch>`
+(default `latest`; branches only on test servers), `--dir /opt/dms`, `--port 80`, `--with-identity` (also start the Windows sign-in
+Authentication Service), `--auth-port 9443`, `--repo URL`, `--yes` (no questions).
 
 What it does (safe to run again; a re-run upgrades the existing install, with a database dump first and automatic rollback):
 
-1. checks the OS (Ubuntu/Debian, amd64 or arm64) and root;
-2. installs `ca-certificates curl git openssl tar gnupg`, and Docker Engine + the compose plugin from Docker's official apt repository if they are missing, and enables the docker service;
-3. clones or updates the repository at the ref into `<dir>/repo` (default `/opt/dms/repo`);
-4. runs `dmsctl install` (random database password and `APP_KEY`, build, start, migrate) or, on a re-run, `dmsctl upgrade`;
-5. prints the URL, the one-time setup token and the next steps. No account and no default password exist: the browser wizard at `/setup` creates the first administrator.
+1. checks the server: OS (Ubuntu/Debian, amd64 or arm64), root, memory, free disk, port 80, clock synchronisation, internet;
+2. asks for the address people and PCs will use, and whether to start Windows sign-in (skipped with `--url`/`--yes` or on an upgrade);
+3. installs `ca-certificates curl git openssl tar gnupg age iproute2`, and Docker Engine + the compose plugin from Docker's official apt repository if they are missing, and enables the docker service;
+4. downloads the newest stable release (or `--ref`) into `<dir>/repo` (default `/opt/dms/repo`);
+5. runs `dmsctl install` (random database password and `APP_KEY`, build, start, migrate) or, on a re-run, `dmsctl upgrade`;
+6. offers to open the ports in `ufw` when it is active, links `/usr/local/bin/dmsctl`, and prints the setup token and the next steps. No account and no default password exist: the browser wizard at `/setup` creates the first administrator.
+
+The full output is in `/var/log/dms-install.log` (root only).
 
 Ports to open in the server firewall: **80** (HTTP, and the redirect to HTTPS), **443** (after `dmsctl enable-tls`), and **9443** only with `--with-identity` (the PCs reach the sign-in service there). Database and cache are never published.
 
-After install: open `http://<server>/setup`, enter the setup token, finish the wizard, then `sudo APP_BASE=/opt/dms /opt/dms/repo/deploy/scripts/dmsctl enable-tls`. Add Windows sign-in later with `dmsctl enable-identity` (details below).
+After install: open `http://<server>/setup`, enter the setup token, finish the wizard, then `sudo dmsctl enable-tls`. Add Windows sign-in later with `sudo dmsctl enable-identity` (details below). Upgrades: `sudo dmsctl version` shows the newest stable release, `sudo dmsctl upgrade` installs it. Deploying from GitHub with an approval step: `docs/RELEASING.md`.
 
 ### Windows Server
 
@@ -60,7 +71,7 @@ This folder provides a practical production deployment flow for the Laravel back
 
 ### Required PHP extensions
 
-`ldap`, `sodium`, `intl`, `mbstring`, `openssl`, `pdo` with the driver of your database (`pdo_mysql`, `pdo_pgsql` or `pdo_sqlite`), `bcmath`, `curl`, `xml`, `zip`.
+`ldap`, `sodium`, `fileinfo`, `intl`, `mbstring`, `openssl`, `pdo` with the driver of your database (`pdo_mysql`, `pdo_pgsql` or `pdo_sqlite`), `bcmath`, `curl`, `xml`, `zip`.
 `ldap` is needed for directory sync (Active Directory, Samba AD, OpenLDAP, 389 DS) and Windows sign-in; `composer install` refuses to run without it (`ext-ldap` in `composer.json`), and `deploy/scripts/smoke-check.sh` checks it.
 
 Ubuntu 22.04/24.04:
@@ -378,14 +389,9 @@ bash deploy/scripts/smoke-check.sh /var/www/dms/current/backend
 
 ## GitHub Actions Integration
 
-This repo includes a CI/CD workflow at `.github/workflows/ci-cd.yml`.
-
-- Pull request to `main`: runs Laravel backend tests.
-- Push to `main`: runs tests, then deploys over SSH.
-  - `DEPLOY_MODE=release` (default): runs `deploy/scripts/deploy.sh`
-  - `DEPLOY_MODE=docker`: runs `deploy/scripts/docker-deploy.sh`
-
-Set these repository secrets in GitHub:
-
-- Required: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`
-- Optional: `DEPLOY_PORT`, `DEPLOY_REPO_DIR`, `DEPLOY_APP_BASE`, `DEPLOY_MODE`, `DEPLOY_GITHUB_REPO`
+Pushes to `main` never deploy. Pull requests and `main` run the checks (Backend, Agent and engine, Licences, CodeQL). A tag
+`vX.Y.Z` runs `.github/workflows/release.yml`, which publishes the GitHub release only after every check passed, and then
+`.github/workflows/deploy.yml` installs that stable release on your server (`dmsctl upgrade --version vX.Y.Z` over SSH,
+with a pinned host key and an approval step). Deployment is off until you add the secrets `DEPLOY_HOST`, `DEPLOY_USER`,
+`DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`. Setup, the restricted sudo rule and the approval environment:
+[`docs/RELEASING.md`](../docs/RELEASING.md). The old push-to-main workflow (`ci-cd.yml`) was removed.

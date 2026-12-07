@@ -245,7 +245,7 @@ class EndpointBackupTest extends TestCase
     {
         $c = new BackupSftpConnector(new SftpClient);
         $ctx = new ConnectorContext('i', null, ['host' => 'sftp.example.org', 'port' => 22, 'username' => 'u', 'host_key_sha256' => str_repeat('a', 64), 'directory' => '/b']);
-        if (class_exists(\phpseclib3\Net\SFTP::class)) {
+        if (class_exists(\phpseclib4\Net\SFTP::class)) {
             $this->markTestSkipped('phpseclib is installed here.');
         }
         $h = $c->health($ctx);

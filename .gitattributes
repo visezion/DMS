@@ -2,3 +2,5 @@
 *.yml text eol=lf
 *.yaml text eol=lf
 *.conf text eol=lf
+# Shell scripts without an extension
+deploy/scripts/dmsctl text eol=lf

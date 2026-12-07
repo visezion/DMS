@@ -33,7 +33,7 @@ class GroupPolicyAvailability
     public function instance(): ?ConnectorInstance
     {
         if (! $this->looked) {
-            $this->instance = ConnectorInstance::query()->where('connector', 'samba_ad')->where('enabled', true)->orderBy('created_at')->first();
+            $this->instance = ConnectorInstance::firstEnabled('samba_ad');
             $this->looked = true;
         }
 
