@@ -10,6 +10,16 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.4] - 2026-12-07
+
+### Fixed
+
+- **"Agent backend server is not running" on every page of a Docker installation**, although the service was running.
+  The page read the service address with `env()`, which returns only the default (`127.0.0.1`) once the configuration
+  is cached, as on every production server; the Docker service is `agent-backend`. The agent backend settings, the agent
+  build folder, self sign-up, the command signature modes and the top bar cache time are now read through config. A
+  test fails whenever application code calls `env()` again. Docker restarts the agent backend by itself
+  (`restart: unless-stopped`); nothing needs to be clicked.
 ## [0.9.3] - 2026-12-07
 
 ### Fixed

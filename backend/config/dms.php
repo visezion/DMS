@@ -6,6 +6,23 @@ return [
     'metrics' => [
         'token' => env('DMS_METRICS_TOKEN', ''),
     ],
+    // The agent backend helper service. Read through config, never env(): a production server caches its configuration
+    // (php artisan config:cache), and env() then returns only the default. Docker runs it as the "agent-backend" service.
+    'agent_backend' => [
+        'host' => env('AGENT_BACKEND_HOST', '127.0.0.1'),
+        'port' => (int) env('AGENT_BACKEND_PORT', 8000),
+        'workdir' => env('AGENT_BACKEND_WORKDIR', ''),
+        'start_command' => env('AGENT_BACKEND_START_COMMAND', ''),
+    ],
+    // Agent builds from the dashboard read the agent sources here (Docker: /var/www/agent).
+    'agent_build_repo_path' => env('AGENT_BUILD_REPO_PATH', ''),
+    // Public sign-up of new organisations (SaaS mode only).
+    'self_signup_enabled' => filter_var(env('DMS_SELF_SIGNUP_ENABLED', false), FILTER_VALIDATE_BOOL),
+    // Command envelope signature format and the formats agents may still answer with.
+    'signature_mode' => env('DMS_SIGNATURE_MODE', 'digest'),
+    'signature_compat_modes' => env('DMS_SIGNATURE_COMPAT_MODES', 'wire_digest,digest,canonical'),
+    // How long the top bar caches its counters, in seconds (15 to 300).
+    'layout_metrics_ttl_seconds' => (int) env('ADMIN_LAYOUT_METRICS_TTL_SECONDS', 45),
     'enforce_mtls' => env('DMS_ENFORCE_MTLS', false),
     'command_signing_required' => env('DMS_COMMAND_SIGNING_REQUIRED', true),
     'checkin_interval_seconds' => (int) env('DMS_CHECKIN_INTERVAL_SECONDS', 60),

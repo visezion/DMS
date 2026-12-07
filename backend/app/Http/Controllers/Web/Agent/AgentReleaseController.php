@@ -335,7 +335,7 @@ class AgentReleaseController extends Controller
 
     private function resolveAgentBuildRepoRoot(): ?string
     {
-        $configured = trim((string) env('AGENT_BUILD_REPO_PATH', ''));
+        $configured = trim((string) config('dms.agent_build_repo_path', ''));
         $candidates = [];
         if ($configured !== '') {
             $candidates[] = $configured;

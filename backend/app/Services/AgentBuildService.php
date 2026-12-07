@@ -177,7 +177,7 @@ class AgentBuildService
      */
     private function agentRepositoryCandidates(): array
     {
-        $configured = trim((string) env('AGENT_BUILD_REPO_PATH', ''));
+        $configured = trim((string) config('dms.agent_build_repo_path', ''));
         $candidates = [];
 
         if ($configured !== '') {

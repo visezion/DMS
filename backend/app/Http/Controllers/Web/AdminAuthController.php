@@ -624,6 +624,6 @@ class AdminAuthController extends Controller
             return false;
         }
 
-        return filter_var((string) env('DMS_SELF_SIGNUP_ENABLED', 'false'), FILTER_VALIDATE_BOOL);
+        return (bool) config('dms.self_signup_enabled', false);
     }
 }
