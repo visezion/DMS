@@ -476,15 +476,27 @@
                 <h3 id="install-server">1. Install the server</h3>
                 <p>Pick the installer for your server. Each one installs everything it needs, starts DMS and prints a one-time setup token. No default account exists: you create the first administrator in the browser.</p>
 
-                <p class="dk-label">Ubuntu or Debian (Docker). Run as a user with sudo. Replace the address with your own.</p>
-                <div class="dk-code"><pre><code>curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash -s -- --url https://dms.example.org</code></pre><button type="button" data-docs-copy>Copy</button></div>
-                <p>Options: <code>--ref</code> (branch or tag), <code>--dir</code>, <code>--port</code>, <code>--with-identity</code> (also start the Windows sign-in service). Open ports 80 and 443 in the firewall, and 9443 only with <code>--with-identity</code>. Running it again upgrades the install, with a database dump first and an automatic rollback. Details: <code>deploy/README.md</code>.</p>
+                <p class="dk-label">Ubuntu or Debian (Docker). Run as a user with sudo. The installer asks for the server address.</p>
+                <div class="dk-code"><pre><code>curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                <p>It checks the server (memory, disk, port 80, clock, internet), installs every dependency including Docker, and installs the newest stable release. For scripts give the answers: <code>sudo bash -s -- --url https://dms.example.org --yes</code>.</p>
+                <p>Options: <code>--ref</code> (<code>latest</code>, a release such as <code>v0.9.0</code>, or a branch on test servers only), <code>--dir</code>, <code>--port</code>, <code>--with-identity</code> (also start the Windows sign-in service). Open ports 80 and 443 in the firewall, and 9443 only with <code>--with-identity</code>. Running it again upgrades the install, with a database dump first and an automatic rollback. Step-by-step guide: <code>deploy/UBUNTU_GO_LIVE.md</code>.</p>
 
                 <p class="dk-label">Windows Server 2019, 2022 or 2025 (native, no Docker). Run in Windows PowerShell as Administrator.</p>
                 <div class="dk-code"><pre><code>&amp; ([scriptblock]::Create((irm https://raw.githubusercontent.com/visezion/DMS/main/deploy/windows/install.ps1))) -Url https://dms.example.org -Ref main</code></pre><button type="button" data-docs-copy>Copy</button></div>
-                <p>Options: <code>-Dir</code> (default <code>C:\DMS</code>), <code>-Port</code>, <code>-Database sqlite|pgsql</code> (use <code>pgsql</code> for production), <code>-WithIdentity</code>, <code>-EnableTls</code> (run it after the setup wizard). Use the same ref in the address and in <code>-Ref</code>. Details: <code>deploy/windows/README.md</code>.</p>
+                <p>Options: <code>-Dir</code> (default <code>C:\DMS</code>), <code>-Port</code>, <code>-Database sqlite|pgsql</code> (use <code>pgsql</code> for production), <code>-WithIdentity</code>, <code>-EnableTls</code> (run it after the setup wizard). Use the same ref in the address and in <code>-Ref</code>; for a live server use a stable release tag such as <code>v0.9.0</code>. Details: <code>deploy/windows/README.md</code>.</p>
 
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Note</strong>When the installer ends, open <code>/setup</code> on the server, enter the one-time setup token and finish the wizard: organization, first administrator with authenticator-app MFA, server address, and certificates. Then sign in at <code>/admin</code>.</div></x-ui.alert>
+
+                <h3 id="versions">Versions and upgrades</h3>
+                <p>DMS is released in versions (MAJOR.MINOR.PATCH, listed in <code>CHANGELOG.md</code>). A server installs only stable releases.</p>
+                <ul>
+                    <li><strong>Stable release:</strong> a tag <code>vX.Y.Z</code> on GitHub, published only after every test and check passed. Pre-releases (<code>v1.0.0-rc.1</code>) and branches are for test servers.</li>
+                    <li><strong>Check:</strong> <code>sudo dmsctl version</code> shows the installed version and the newest stable release.</li>
+                    <li><strong>Upgrade:</strong> <code>sudo dmsctl upgrade</code> installs the newest stable release: database dump, build, migrations, health check, and the previous version back if something fails.</li>
+                    <li><strong>Going back:</strong> downgrades are refused, because database changes are not undone. Restore a backup made with the older version instead.</li>
+                    <li><strong>From GitHub:</strong> an organisation can let GitHub install each stable release on its server after a person approves it (<code>docs/RELEASING.md</code>). It is off until configured.</li>
+                </ul>
+                <p>Try every new release on a test server first, and read its changelog.</p>
 
                 <details class="dk-details">
                     <summary>For developers: run from source</summary>
