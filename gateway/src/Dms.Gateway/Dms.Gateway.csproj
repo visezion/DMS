@@ -10,7 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- All MIT: Microsoft.Data.Sqlite (MIT), BouncyCastle.Cryptography (MIT, Ed25519), Microsoft.Extensions.Hosting.WindowsServices / Systemd (MIT). -->
-    <PackageReference Include="Microsoft.Data.Sqlite" Version="8.0.34" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="8.0.1" />
     <PackageReference Include="Microsoft.Extensions.Hosting.Systemd" Version="8.0.1" />
