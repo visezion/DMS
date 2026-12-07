@@ -212,17 +212,17 @@ mPzR62Uvm/DfIQGzdXznP7Hqkx7xeyCv3swMNPoFXZFNqJJ9oM0LUgE0
 
         // no permission
         $plain = $this->grantTenantPermissions(User::factory()->create(['password' => self::PASSWORD]), ['directory.view']);
-        $this->actingAs($plain)->post('/admin/directory/laps/'.$account->id.'/reveal', ['current_password' => self::PASSWORD, 'reason' => 'x'])->assertForbidden();
+        $this->actingAs($plain)->post('/admin/directory/laps/'.$account->id.'/reveal', ['confirm_password' => self::PASSWORD, 'reason' => 'x'])->assertForbidden();
 
         // wrong password
-        $this->actingAs($admin)->post('/admin/directory/laps/'.$account->id.'/reveal', ['current_password' => 'wrong', 'reason' => 'x'])->assertSessionHasErrors('directory');
+        $this->actingAs($admin)->post('/admin/directory/laps/'.$account->id.'/reveal', ['confirm_password' => 'wrong', 'reason' => 'x'])->assertSessionHasErrors('confirm_password');
         $this->assertNull($account->fresh()->last_revealed_at);
-        $this->assertTrue(AuditLog::query()->where('action', 'laps.reveal_denied')->exists());
+        $this->assertTrue(AuditLog::query()->where('action', 'laps.reveal.denied')->exists());
 
         // no reason
-        $this->actingAs($admin)->post('/admin/directory/laps/'.$account->id.'/reveal', ['current_password' => self::PASSWORD, 'reason' => ''])->assertSessionHasErrors('reason');
+        $this->actingAs($admin)->post('/admin/directory/laps/'.$account->id.'/reveal', ['confirm_password' => self::PASSWORD, 'reason' => ''])->assertSessionHasErrors('reason');
 
-        $r = $this->actingAs($admin)->post('/admin/directory/laps/'.$account->id.'/reveal', ['current_password' => self::PASSWORD, 'reason' => 'Ticket 123: fix printer']);
+        $r = $this->actingAs($admin)->post('/admin/directory/laps/'.$account->id.'/reveal', ['confirm_password' => self::PASSWORD, 'reason' => 'Ticket 123: fix printer']);
         $r->assertOk()->assertSee('Revealed-Pass-42');
         $this->assertStringContainsString('no-store', (string) $r->headers->get('Cache-Control'));
         $account->refresh();
@@ -230,6 +230,7 @@ mPzR62Uvm/DfIQGzdXznP7Hqkx7xeyCv3swMNPoFXZFNqJJ9oM0LUgE0
         $this->assertSame($admin->id, (int) $account->last_revealed_by);
         $this->assertNotNull($account->reveal_rotation_due_at);
 
+        $this->assertTrue(AuditLog::query()->where('action', 'laps.reveal.confirmed')->exists());
         $audit = AuditLog::query()->where('action', 'laps.revealed')->first();
         $this->assertSame($admin->id, (int) $audit->actor_user_id);
         $this->assertSame('Ticket 123: fix printer', $audit->after['reason']);
@@ -267,53 +268,38 @@ mPzR62Uvm/DfIQGzdXznP7Hqkx7xeyCv3swMNPoFXZFNqJJ9oM0LUgE0
         $this->artisan('dms:identity:run-due')->assertSuccessful();
     }
 
-    public function test_reveal_with_approval_policy_needs_a_second_person_and_the_approval_is_single_use(): void
+    public function test_reveal_needs_only_the_admins_own_password_no_second_person_and_no_approval_setting(): void
     {
         [$device, $account] = $this->escrowed();
-        app(IdentitySettings::class)->set('identity.laps.reveal_requires_approval', true);
-        $requester = $this->admin('Requester');
-        $approver = $this->admin('Approver');
+        $admin = $this->admin('Requester');
 
-        try {
-            $this->laps()->reveal($account, $requester, self::PASSWORD, 'need');
-            $this->fail('revealed without approval');
-        } catch (DirectoryException $e) {
-            $this->assertStringContainsString('approve', $e->getMessage());
-        }
-        $approval = $this->laps()->requestReveal($account, $requester, 'Printer is down');
-        try {
-            $this->laps()->decide($approval, $requester, true);
-            $this->fail('self-approval accepted');
-        } catch (DirectoryException) {
-        }
-        try {
-            $this->laps()->reveal($account, $requester, self::PASSWORD, 'need');
-            $this->fail('revealed while pending');
-        } catch (DirectoryException) {
-        }
-
-        $this->laps()->decide($approval, $approver, true);
-        $this->assertSame('Revealed-Pass-42', $this->laps()->reveal($account->fresh(), $requester, self::PASSWORD, 'need'));
-        $this->assertSame('executed', $approval->fresh()->status);
-        $this->expectException(DirectoryException::class); // single use
-        $this->laps()->reveal($account->fresh(), $requester, self::PASSWORD, 'need again');
+        // an old install may still carry the retired setting: it changes nothing
+        \App\Models\ControlPlaneSetting::query()->create(['key' => 'identity.laps.reveal_requires_approval', 'value' => ['value' => true]]);
+        $this->assertSame('Revealed-Pass-42', $this->laps()->reveal($account, $admin, self::PASSWORD, 'need'));
+        $this->assertSame('Revealed-Pass-42', $this->laps()->reveal($account->fresh(), $admin, self::PASSWORD, 'need again'));
+        $this->assertFalse(array_key_exists('identity.laps.reveal_requires_approval', IdentitySettings::DEFAULTS));
+        $this->actingAs($admin)->post('/admin/directory/laps/'.$account->id.'/request-reveal', ['reason' => 'x'])->assertStatus(404);
     }
 
-    public function test_approval_pages_and_the_generic_approval_api_refuse_to_decide_identity_requests(): void
+    public function test_a_reveal_request_that_was_already_pending_is_decided_with_a_password_and_the_requester_may_approve(): void
     {
         [$device, $account] = $this->escrowed();
-        app(IdentitySettings::class)->set('identity.laps.reveal_requires_approval', true);
         $requester = $this->admin('Requester');
-        $approver = $this->admin('Approver');
-        $approval = $this->laps()->requestReveal($account, $requester, 'because');
+        $approval = ApprovalRequest::query()->create([
+            'request_type' => LapsService::APPROVAL_TYPE, 'request_ref_id' => $account->id, 'risk_level' => 'high', 'reason' => 'because',
+            'requested_by' => $requester->id, 'status' => 'pending', 'expires_at' => now()->addHours(4),
+        ]);
 
-        Sanctum::actingAs($approver, ['*']);
+        Sanctum::actingAs($requester, ['*']);
         $this->postJson('/api/v1/admin/approvals/'.$approval->id.'/approve')->assertStatus(409);
         $this->assertSame('pending', $approval->fresh()->status);
 
-        $this->actingAs($requester)->post('/admin/directory/laps/approvals/'.$approval->id, ['decision' => 'approve'])->assertSessionHasErrors('directory');
-        $this->actingAs($approver)->post('/admin/directory/laps/approvals/'.$approval->id, ['decision' => 'approve'])->assertRedirect();
+        $this->actingAs($requester)->post('/admin/directory/laps/approvals/'.$approval->id, ['decision' => 'approve'])->assertSessionHasErrors('confirm_password');
+        $this->actingAs($requester)->post('/admin/directory/laps/approvals/'.$approval->id, ['decision' => 'approve', 'confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('pending', $approval->fresh()->status);
+        $this->actingAs($requester)->post('/admin/directory/laps/approvals/'.$approval->id, ['decision' => 'approve', 'confirm_password' => self::PASSWORD])->assertRedirect()->assertSessionHasNoErrors();
         $this->assertSame('approved', $approval->fresh()->status);
+        $this->assertTrue(AuditLog::query()->where('action', 'laps.decision.confirmed')->exists());
     }
 
     public function test_generic_job_endpoint_cannot_create_identity_jobs(): void
@@ -350,22 +336,16 @@ mPzR62Uvm/DfIQGzdXznP7Hqkx7xeyCv3swMNPoFXZFNqJJ9oM0LUgE0
     {
         $device = $this->device();
         $helpdesk = $this->admin('Helpdesk');
-        $approver = $this->admin('Approver');
 
         $grant = $this->access()->request($device, 'alice', 60, 'Install lab software', 'T-9', $helpdesk);
         $this->assertSame('requested', $grant->status);
         $approval = ApprovalRequest::query()->find($grant->approval_request_id);
         $this->assertSame('local_admin_grant', $approval->request_type);
-        $this->assertSame(0, DmsJob::query()->where('job_type', IdentityJobs::GRANT)->count()); // nothing runs before approval
+        $this->assertSame(0, DmsJob::query()->where('job_type', IdentityJobs::GRANT)->count()); // a request that was only recorded does not run
 
-        try {
-            $this->access()->decide($grant, $helpdesk, true);
-            $this->fail('self approval');
-        } catch (DirectoryException $e) {
-            $this->assertStringContainsString('second person', $e->getMessage());
-        }
-
-        $this->access()->decide($grant, $approver, true);
+        // nobody has to be a "second person": the requester may approve their own request
+        $this->access()->decide($grant, $helpdesk, true);
+        $this->assertSame('approved', $grant->fresh()->status);
         $job = $this->jobFor(IdentityJobs::GRANT, $device->id);
         $this->assertSame(['grant_id' => $grant->id, 'account' => 'alice', 'minutes' => 60, 'reason' => 'Install lab software', 'ticket' => 'T-9'], $job->payload);
 
@@ -466,33 +446,44 @@ mPzR62Uvm/DfIQGzdXznP7Hqkx7xeyCv3swMNPoFXZFNqJJ9oM0LUgE0
     {
         $device = $this->device();
         $a = $this->admin('A');
-        $b = $this->admin('B');
-        $this->actingAs($a)->post('/admin/directory/access', ['device_id' => $device->id, 'account' => 'alice', 'minutes' => 30, 'reason' => 'needs it'])->assertRedirect();
+        $base = ['device_id' => $device->id, 'account' => 'alice', 'minutes' => 30, 'reason' => 'needs it'];
+        // wrong or missing password: nothing is recorded, nothing is queued
+        $this->actingAs($a)->post('/admin/directory/access', $base + ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->actingAs($a)->post('/admin/directory/access', $base)->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, TempAdminGrant::query()->count());
+        $this->assertSame(0, DmsJob::query()->where('job_type', IdentityJobs::GRANT)->count());
+        $this->assertTrue(AuditLog::query()->where('action', 'access.grant.denied')->exists());
+
+        // right password: approved in the admin's name and queued at once
+        $this->actingAs($a)->post('/admin/directory/access', $base + ['confirm_password' => self::PASSWORD])->assertRedirect()->assertSessionHasNoErrors();
         $grant = TempAdminGrant::query()->first();
-        $this->actingAs($a)->get('/admin/directory/access')->assertOk()->assertSee('alice')->assertSee('Someone else has to approve');
-        $this->actingAs($a)->post('/admin/directory/access/'.$grant->id.'/decide', ['decision' => 'approve'])->assertSessionHasErrors('directory');
-        $this->actingAs($b)->post('/admin/directory/access/'.$grant->id.'/decide', ['decision' => 'approve'])->assertRedirect();
         $this->assertSame('approved', $grant->fresh()->status);
+        $this->assertSame($a->id, (int) $grant->decided_by);
+        $this->assertSame(1, DmsJob::query()->where('job_type', IdentityJobs::GRANT)->count());
+        $this->assertTrue(AuditLog::query()->where('action', 'access.grant.confirmed')->exists());
+        $this->assertTrue(AuditLog::query()->where('action', 'access.grant_approved')->exists());
+        $this->actingAs($a)->get('/admin/directory/access')->assertOk()->assertSee('alice')->assertDontSee('Someone else has to approve');
+
+        // a request that was already waiting is decided with a password, by anyone with the permission (also its requester)
+        $pending = $this->access()->request($device, 'bob', 30, 'why', null, $a);
+        $this->actingAs($a)->post('/admin/directory/access/'.$pending->id.'/decide', ['decision' => 'approve'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('requested', $pending->fresh()->status);
+        $this->actingAs($a)->post('/admin/directory/access/'.$pending->id.'/decide', ['decision' => 'approve', 'confirm_password' => self::PASSWORD])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('approved', $pending->fresh()->status);
 
         $viewer = $this->grantTenantPermissions(User::factory()->create(), ['directory.view']);
         $this->actingAs($viewer)->get('/admin/directory/access')->assertOk();
-        $this->actingAs($viewer)->post('/admin/directory/access', ['device_id' => $device->id, 'account' => 'x', 'minutes' => 30, 'reason' => 'r'])->assertForbidden();
-        $this->actingAs($viewer)->post('/admin/directory/access/'.$grant->id.'/decide', ['decision' => 'approve'])->assertForbidden();
+        $this->actingAs($viewer)->post('/admin/directory/access', ['device_id' => $device->id, 'account' => 'x', 'minutes' => 30, 'reason' => 'r', 'confirm_password' => self::PASSWORD])->assertForbidden();
+        $this->actingAs($viewer)->post('/admin/directory/access/'.$grant->id.'/decide', ['decision' => 'approve', 'confirm_password' => self::PASSWORD])->assertForbidden();
     }
 
-    public function test_four_eyes_can_be_relaxed_only_by_a_platform_admin(): void
+    public function test_the_policy_page_has_no_second_person_settings_any_more(): void
     {
-        $tenantAdmin = $this->admin('TenantAdmin');
-        $this->actingAs($tenantAdmin)->post('/admin/directory/sources/policy', ['four_eyes' => '0', 'max_minutes' => 60, 'rotate_after_reveal_minutes' => 10])->assertRedirect();
-        $this->assertTrue(app(IdentitySettings::class)->bool('identity.access.four_eyes'));
+        $admin = $this->admin('TenantAdmin');
+        $this->actingAs($admin)->get('/admin/directory/sources')->assertOk()->assertDontSee('different person')->assertDontSee('second person');
+        $this->actingAs($admin)->post('/admin/directory/sources/policy', ['max_minutes' => 60, 'rotate_after_reveal_minutes' => 10])->assertRedirect();
         $this->assertSame(60, app(IdentitySettings::class)->int('identity.access.max_minutes'));
-
-        $perm = Permission::query()->firstOrCreate(['slug' => 'platform.admin'], ['name' => 'platform.admin']);
-        $role = Role::query()->create(['id' => (string) Str::uuid(), 'slug' => 'platform-admin', 'name' => 'Platform admin', 'tenant_id' => null]);
-        $role->permissions()->attach($perm->id);
-        $platform = $this->admin('Platform');
-        $platform->roles()->attach($role->id);
-        $this->actingAs($platform)->post('/admin/directory/sources/policy', ['max_minutes' => 60, 'rotate_after_reveal_minutes' => 10])->assertRedirect();
-        $this->assertFalse(app(IdentitySettings::class)->bool('identity.access.four_eyes'));
+        $this->assertNull(app(IdentitySettings::class)->get('identity.access.four_eyes'));
+        $this->assertNull(app(IdentitySettings::class)->get('identity.laps.reveal_requires_approval'));
     }
 }

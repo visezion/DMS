@@ -1,0 +1,37 @@
+<?php
+
+// Identity: dangerous actions (LAPS reveal, temporary admin rights, privileged role rules) are confirmed with the acting
+// admin's own password; nobody has to approve them any more.
+return [
+    'A rule that gives administrator rights needs a named directory group or a list of people, and your password when you save it. Changing who it matches or what it gives needs a new password confirmation; until then DMS takes its memberships away.' => 'Yönetici hakları veren bir kural, adı verilmiş bir dizin grubu veya kişi listesi ve kaydederken parolanızı gerektirir. Kimi eşleştirdiğini veya ne verdiğini değiştirmek yeni bir parola onayı gerektirir; o zamana kadar DMS verdiği üyelikleri geri alır.',
+    'Administrator rights need your password' => 'Yönetici hakları parolanızı gerektirir',
+    'Approve or Reject a request that was already waiting (confirm with your password; needs approve permission).' => 'Önceden bekleyen bir isteği Onaylayın veya Reddedin (parolanızla onaylayın; onay izni gerekir).',
+    'Confirm a rule that gives administrator rights with your password (saving it does this for you), or approve one that was already waiting.' => 'Yönetici hakları veren bir kuralı parolanızla onaylayın (kaydetmek bunu sizin yerinize yapar) veya önceden bekleyen birini onaylayın.',
+    'Give someone administrator rights on one computer for a limited time, confirmed with your password and recorded in the audit trail.' => 'Birine tek bir bilgisayarda sınırlı süreyle yönetici hakkı verin; parolanızla onaylanır ve denetim kaydına yazılır.',
+    'Give temporary administrator rights' => 'Geçici yönetici hakkı ver',
+    'Give temporary rights: choose the computer, a directory person or an account name, minutes (5 to 1440), an optional ticket and the reason, confirm with your password, then "Give the rights". They are queued at once.' => 'Geçici hak ver: bilgisayarı, bir dizin kişisini veya hesap adını, dakikayı (5 ile 1440), isteğe bağlı bir talep numarasını ve nedeni seçin, parolanızla onaylayın, sonra "Hakları ver"e basın. Hemen kuyruğa alınır.',
+    'Give the rights' => 'Hakları ver',
+    'Needed when the rule gives administrator rights, and again after every edit of such a rule.' => 'Kural yönetici hakkı verdiğinde gerekir; böyle bir kuralın her düzenlemesinden sonra yeniden gerekir.',
+    'Policy: local password sign-in, longest temporary admin period, and minutes until a shown password is changed.' => 'İlke: yerel parola ile oturum açma, en uzun geçici yönetici süresi ve gösterilen parolanın değiştirilmesine kadar geçen dakika.',
+    'The "allow local password sign-in" setting can only be changed by a platform administrator.' => '"Yerel parola ile oturum açmaya izin ver" ayarını yalnızca platform yöneticisi değiştirebilir.',
+    'The account lifecycle applies the rules: run a preview there first. Rules that give administrator rights take effect after you confirm them with your password; every later edit needs a new confirmation.' => 'Hesap yaşam döngüsü kuralları uygular: önce orada bir önizleme çalıştırın. Yönetici hakları veren kurallar, parolanızla onayladıktan sonra yürürlüğe girer; sonraki her düzenleme yeni bir onay gerektirir.',
+    'The longest allowed period is set on the Sources and sign-in page.' => 'İzin verilen en uzun süre Kaynaklar ve oturum açma sayfasında ayarlanır.',
+    'Tick "This rule gives administrator rights" when a rule\'s group is made a local administrator through Group Policy (groups named with admin, operator, owner, root or sudo are always treated so). Such a rule must require a named directory group or list the people, an attribute alone is refused, and it takes effect when you save it and confirm with your own password. Changing who it matches or what it gives needs a new password confirmation, and DMS takes its memberships away until then.' => 'Bir kuralın grubu Grup İlkesi ile yerel yönetici yapılıyorsa "Bu kural yönetici hakları verir" kutusunu işaretleyin (adında admin, operator, owner, root veya sudo geçen gruplar her zaman böyle ele alınır). Böyle bir kural adı verilmiş bir dizin grubunu istemeli veya kişileri listelemelidir, yalnızca bir öznitelik reddedilir; kaydedip kendi parolanızla onayladığınızda yürürlüğe girer. Kimi eşleştirdiğini veya ne verdiğini değiştirmek yeni bir parola onayı gerektirir ve o zamana kadar DMS üyelikleri geri alır.',
+    'You confirm it with your password (again after every edit), and it must require a named directory group or list the people. Groups whose name contains admin, operator, owner, root or sudo are always treated this way.' => 'Parolanızla onaylarsınız (her düzenlemeden sonra yeniden) ve adı verilmiş bir dizin grubunu istemeli veya kişileri listelemelidir. Adında admin, operator, owner, root veya sudo geçen gruplar her zaman böyle ele alınır.',
+    'Confirm with your password' => 'Parolanızla onaylayın',
+    'Done. The computer applies the rights the next time it checks in.' => 'Tamam. Bilgisayar hakları bir sonraki bağlanışında uygular.',
+    'Rule saved and confirmed with your password. It takes effect at the next account lifecycle run.' => 'Kural kaydedildi ve parolanızla onaylandı. Bir sonraki hesap yaşam döngüsü çalışmasında yürürlüğe girer.',
+    'Confirmed. The rule takes effect at the next account lifecycle run.' => 'Onaylandı. Kural bir sonraki hesap yaşam döngüsü çalışmasında yürürlüğe girer.',
+    'Approved.' => 'Onaylandı.',
+    'Saved. Local sign-in can only be changed by a platform administrator.' => 'Kaydedildi. Yerel oturum açmayı yalnızca platform yöneticisi değiştirebilir.',
+    'Show password: enter a reason and confirm with your password. The password appears once.' => 'Parolayı göster: bir neden yazın ve parolanızla onaylayın. Parola bir kez görünür.',
+    'Messages such as "No password is stored yet" or that your password was not accepted.' => '"Henüz parola saklanmadı" veya parolanızın kabul edilmediği gibi iletiler.',
+    'Confirming with your own password is all it takes; nobody else has to approve.' => 'Yalnızca kendi parolanızla onaylamanız yeterlidir; başka kimsenin onaylaması gerekmez.',
+    'Confirm with your password (needed when the rule gives administrator rights)' => 'Parolanızla onaylayın (kural yönetici hakkı verdiğinde gerekir)',
+    'Not in effect: confirm this rule with your password.' => 'Yürürlükte değil: bu kuralı parolanızla onaylayın.',
+    'Not in effect: waiting for a password confirmation.' => 'Yürürlükte değil: parola onayı bekleniyor.',
+    'There is already a request waiting for a password confirmation.' => 'Parola onayı bekleyen bir istek zaten var.',
+    'This rule needs no confirmation.' => 'Bu kuralın onaya ihtiyacı yok.',
+    'Mark this rule privileged too (it then needs a password confirmation) or use another group.' => 'Bu kuralı da ayrıcalıklı olarak işaretleyin (o zaman parola onayı gerekir) veya başka bir grup kullanın.',
+    'You confirm them with your own password, the computer removes the rights on time by itself, and everything is audited. On a computer protected by DMS Freeze, a restart also takes the rights away.' => 'Kendi parolanızla onaylarsınız, bilgisayar hakları zamanında kendisi kaldırır ve her şey denetlenir. DMS Freeze ile korunan bir bilgisayarda yeniden başlatma da hakları kaldırır.',
+];

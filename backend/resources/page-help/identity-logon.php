@@ -98,7 +98,7 @@ return [
         'actions' => [
             'Add a rule: conditions on directory attributes, the user name or membership of a synced directory group, optional exceptions, a target OU and groups.',
             'Test a person to see what the rules in effect give them.',
-            'Ask a second person to approve a rule that gives administrator rights, or approve one somebody else asked for.',
+            'Confirm a rule that gives administrator rights with your password (saving it does this for you), or approve one that was already waiting.',
             'Preview and run the changes on the Account lifecycle page.',
         ],
         'sees' => [
@@ -109,7 +109,7 @@ return [
             'The first matching rule with a target OU decides the OU; the groups of all matching rules are combined. Exceptions skip a rule for that person.',
             'DMS only moves accounts that sit in the managed OU itself, in an OU a rule targets, or where DMS put them. An account someone moved elsewhere stays and is reported.',
             'Groups live in OU=DMS Groups. DMS removes only the members it added; members added by hand stay. Built-in AD groups such as Domain Admins can never be used.',
-            'A rule that gives administrator rights needs a named directory group or a list of people, and a second person with the approval permission. Changing who it matches or what it gives needs a new approval; until then DMS takes its memberships away.',
+            'A rule that gives administrator rights needs a named directory group or a list of people, and your password when you save it. Changing who it matches or what it gives needs a new password confirmation; until then DMS takes its memberships away.',
             'A new account created at the first DMS sign-in starts in the managed OU and moves to its role OU at the next lifecycle run (every few minutes and after each directory sync). Until then it gets the Group Policy of the managed OU.',
             'Every change of a rule, every decision and every move or membership change is in the audit log.',
         ],

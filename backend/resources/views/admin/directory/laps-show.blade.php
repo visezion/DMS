@@ -17,21 +17,11 @@
         @elseif(! $account->sealed)
             <p class="text-sm text-slate-600">No password is stored yet. The computer sets one the next time it checks in.</p>
         @else
-            @if($approvalRequired && ! $approval)
-                @if($pendingRequest)
-                    <p class="text-sm text-amber-800">Your request is waiting for a second person to approve it.</p>
-                @else
-                    <form method="POST" action="{{ route('admin.directory.laps.request-reveal', $account->id) }}" class="grid gap-2 md:grid-cols-3">@csrf
-                        <p class="text-sm md:col-span-3">A second person has to approve before the password is shown.</p>
-                        <input name="reason" required maxlength="1000" placeholder="Why do you need it?" class="{{ $inputClass }} md:col-span-2"><button class="rounded bg-skyline text-white px-4 py-2 text-sm">Ask for approval</button></form>
-                @endif
-            @else
                 <form method="POST" action="{{ route('admin.directory.laps.reveal', $account->id) }}" class="grid gap-2 md:grid-cols-3">@csrf
                     <input name="reason" required maxlength="1000" placeholder="Why do you need it? (recorded)" value="{{ old('reason') }}" class="{{ $inputClass }}">
-                    <input type="password" name="current_password" required autocomplete="current-password" placeholder="Your console password" class="{{ $inputClass }}">
+                    <x-ui.confirm-password />
                     <button class="rounded bg-skyline text-white px-4 py-2 text-sm">Show password</button>
-                    <p class="text-xs text-slate-600 md:col-span-3">Confirm with your own password. The password is changed again shortly after you have seen it.</p></form>
-            @endif
+                    <p class="text-xs text-slate-600 md:col-span-3">The password is changed again shortly after you have seen it.</p></form>
         @endif
     </div>
 

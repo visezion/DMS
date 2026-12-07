@@ -13,7 +13,7 @@ use App\Services\AuditLogger;
 use Illuminate\Support\Carbon;
 
 /**
- * Temporary administrator rights (just-in-time). Request, second-person approval (ApprovalRequest), an agent job that adds
+ * Temporary administrator rights (just-in-time). Request and approval by the acting admin after a password confirmation (ApprovalRequest, kept for the audit trail), an agent job that adds
  * the account to the local Administrators group for N minutes, agent-enforced expiry, early revoke, full audit.
  *
  * The agent keeps the expiry on disk and removes the account on time even when the server is unreachable or the
@@ -85,9 +85,24 @@ class TempAdminService
             $grant->forceFill(['status' => 'rejected'])->save();
             throw new DirectoryException('This request has expired.');
         }
-        if ($this->settings->bool('identity.access.four_eyes') && (int) $grant->requested_by === (int) $approver->id) {
-            throw new DirectoryException('A second person has to decide: you cannot approve your own request.');
-        }
+
+        return $this->applyDecision($grant, $approval, $approver, $approve, $note);
+    }
+
+    /**
+     * The one-step path: the acting admin has confirmed with their own password, so the request is recorded (audit trail),
+     * approved in their name and the grant job is queued at once. The caller has already checked the password.
+     */
+    public function grantNow(Device $device, string $account, int $minutes, string $reason, ?string $ticket, User $admin, ?string $directoryUserId = null): TempAdminGrant
+    {
+        $grant = $this->request($device, $account, $minutes, $reason, $ticket, $admin, $directoryUserId);
+        $approval = ApprovalRequest::query()->findOrFail($grant->approval_request_id);
+
+        return $this->applyDecision($grant, $approval, $admin, true, null);
+    }
+
+    private function applyDecision(TempAdminGrant $grant, ApprovalRequest $approval, User $approver, bool $approve, ?string $note): TempAdminGrant
+    {
         $approval->update(['status' => $approve ? 'approved' : 'rejected', 'decided_by' => $approver->id, 'decided_at' => now(), 'decision_note' => $note !== null ? mb_substr($note, 0, 500) : null]);
         $grant->forceFill(['decided_by' => $approver->id, 'status' => $approve ? 'approved' : 'rejected'])->save();
         $this->audit->log($approve ? 'access.grant_approved' : 'access.grant_rejected', 'temp_admin_grant', $grant->id, null, ['account' => $grant->account, 'device_id' => $grant->device_id], $approver->id);
