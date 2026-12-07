@@ -67,7 +67,7 @@ final class SshSambaToolRunner implements SambaToolRunner
             }
             $ssh->setTimeout(30);
             $result = new SambaToolResult(
-                (int) $ssh->getExitStatus(),
+                $ssh->getExitStatus() ?? -1,
                 SambaToolScript::scrub($stdout, $target, $dir),
                 SambaToolScript::scrub((string) $ssh->getStdError(), $target, $dir),
                 (int) round((hrtime(true) - $started) / 1e6),
@@ -82,7 +82,10 @@ final class SshSambaToolRunner implements SambaToolRunner
             if ($dir !== null) {
                 $this->removeFolder($target, $ssh, $dir);
             }
-            $ssh->disconnect();
+            try {
+                $ssh->disconnect();
+            } catch (Throwable) {
+            }
         }
     }
 
