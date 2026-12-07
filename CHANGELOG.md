@@ -23,6 +23,8 @@ The release workflow copies the section of a version into its GitHub release, so
 - `dmsctl start` and `restart` (and the menu's service actions) rebuild the configuration cache, so edits to `.env` take
   effect. The guides explain why the cache must not be cleared on a Docker installation (`.env` is readable by root only)
   and how to rebuild it.
+- A protection-engine test raced the end of a released operation on slow machines and stopped the first 0.9.4 build;
+  it now waits for the engine to accept work again.
 ## [0.9.3] - 2026-12-07
 
 ### Fixed
