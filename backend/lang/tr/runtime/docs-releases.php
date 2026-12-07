@@ -36,6 +36,11 @@ return [
     '. Uninstall keeps all data unless you type the server\'s name to delete everything.' => '. Kaldırma, her şeyi silmek için sunucunun adını yazmadığınız sürece tüm verileri korur.',
     '- The installer is a full-screen menu with a progress screen (install, upgrade, integrations, services, backup and restore, diagnostics, repair, uninstall); sudo dms-setup opens it again.' => '- Yükleyici, ilerleme ekranı olan tam ekran bir menüdür (kurulum, yükseltme, tümleştirmeler, hizmetler, yedekleme ve geri yükleme, tanılama, onarım, kaldırma); sudo dms-setup onu yeniden açar.',
 
+    // Release upload limits: the PHP values themselves are marked translate="no"
+    'The server accepts up to # MB, but PHP currently allows uploads of' => 'Sunucu en çok # MB kabul eder, ancak PHP şu anda en fazla şu boyutta yüklemelere izin veriyor:',
+    'with a request limit of' => 've istek sınırı:',
+    '(php.ini: upload_max_filesize, post_max_size).' => '(php.ini: upload_max_filesize, post_max_size).',
+
     // Classroom timetable: the time zone is shown next to it, untranslated
     'Starts' => 'Başlangıç',
     // Changelog

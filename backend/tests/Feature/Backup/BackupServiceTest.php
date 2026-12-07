@@ -135,6 +135,8 @@ class BackupServiceTest extends TestCase
             $r->forceFill(['finished_at' => now()->subDays($daysAgo)])->save();
             $runs[] = $r;
         }
+        // Runs in the same second must not share a file name (UUIDv7 ids start with a timestamp).
+        $this->assertCount(3, array_unique(array_map(fn ($r) => $r->file_name, $runs)));
         $pruned = $service->prune(['keep_last' => 1, 'keep_days' => 30, 'destinations' => []]);
 
         $this->assertSame(2, $pruned);
