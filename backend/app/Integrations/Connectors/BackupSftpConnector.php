@@ -13,7 +13,7 @@ use App\Integrations\Contracts\Outcome;
 use Throwable;
 
 /**
- * Backup target over SFTP. Needs the optional MIT-licensed library phpseclib3 (`composer require phpseclib/phpseclib`), which DMS does not
+ * Backup target over SFTP. Needs the MIT-licensed library phpseclib 4 (`composer require phpseclib/phpseclib`), which DMS does not
  * bundle; without it the connector says so and nothing else is affected. The server host key is pinned by fingerprint.
  */
 final class BackupSftpConnector implements Connector, BackupTarget

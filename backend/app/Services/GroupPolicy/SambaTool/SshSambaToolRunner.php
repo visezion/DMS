@@ -2,8 +2,9 @@
 
 namespace App\Services\GroupPolicy\SambaTool;
 
-use phpseclib3\Crypt\PublicKeyLoader;
-use phpseclib3\Net\SFTP;
+use phpseclib4\Crypt\PublicKeyLoader;
+use phpseclib4\Exception\TimeoutException;
+use phpseclib4\Net\SFTP;
 use Throwable;
 
 /**
@@ -28,11 +29,17 @@ final class SshSambaToolRunner implements SambaToolRunner
                 $dir = null;
                 throw new SambaToolException('The SSH host could not create a private working folder.');
             }
-            if (! $ssh->mkdir($dir.'/state', 0700)) {
+            // phpseclib 4 throws on SFTP failures instead of returning false.
+            try {
+                $ssh->mkdir($dir.'/state', 0700);
+            } catch (Throwable) {
                 throw new SambaToolException('The SSH host could not create a private working folder.');
             }
             foreach (SambaToolScript::files($target, $invocation, $dir, '/') as $name => $content) {
-                if (! $ssh->put($dir.'/'.$name, $content) || ! $ssh->chmod(0600, $dir.'/'.$name)) {
+                try {
+                    $ssh->put($dir.'/'.$name, $content);
+                    $ssh->chmod($dir.'/'.$name, 0600);
+                } catch (Throwable) {
                     throw new SambaToolException('The SSH host refused a private file for samba-tool.');
                 }
             }
@@ -48,12 +55,17 @@ final class SshSambaToolRunner implements SambaToolRunner
                 .implode(' ', array_map([self::class, 'quote'], SambaToolScript::argv($target, $invocation, $dir, '/', $tmpDir)));
             $ssh->setTimeout($target->timeout);
             $started = hrtime(true);
-            $stdout = (string) $ssh->exec($command);
-            $timedOut = $ssh->isTimeout();
-            $ssh->setTimeout(30);
+            // phpseclib 4 either returns early with isTimeout() set or throws; the exit status is then unknown, never success.
+            try {
+                $stdout = (string) $ssh->exec($command);
+                $timedOut = $ssh->isTimeout();
+            } catch (TimeoutException) {
+                $timedOut = true;
+            }
             if ($timedOut) {
                 throw new SambaToolException("samba-tool did not finish within {$target->timeout} seconds.");
             }
+            $ssh->setTimeout(30);
             $result = new SambaToolResult(
                 (int) $ssh->getExitStatus(),
                 SambaToolScript::scrub($stdout, $target, $dir),
@@ -68,13 +80,29 @@ final class SshSambaToolRunner implements SambaToolRunner
             return $result;
         } finally {
             if ($dir !== null) {
-                try {
-                    $ssh->setTimeout(30);
-                    $ssh->exec('rm -rf -- '.self::quote($dir));
-                } catch (Throwable) {
-                }
+                $this->removeFolder($target, $ssh, $dir);
             }
             $ssh->disconnect();
+        }
+    }
+
+    /** The folder holds the authentication file. phpseclib closes the connection on a timeout, so reconnect if needed. */
+    private function removeFolder(SambaToolTarget $target, SFTP $ssh, string $dir): void
+    {
+        $command = 'rm -rf -- '.self::quote($dir);
+        try {
+            $ssh->setTimeout(30);
+            $ssh->exec($command);
+
+            return;
+        } catch (Throwable) {
+        }
+        try {
+            $fresh = $this->connect($target);
+            $fresh->setTimeout(30);
+            $fresh->exec($command);
+            $fresh->disconnect();
+        } catch (Throwable) {
         }
     }
 
@@ -85,7 +113,7 @@ final class SshSambaToolRunner implements SambaToolRunner
             $ssh->setTimeout(20);
             $out = (string) $ssh->exec('env -i PATH='.self::PATH.' '.self::quote($target->toolPath).' --version');
 
-            return $ssh->getExitStatus() === 0 ? SambaToolScript::version($out) : null;
+            return $ssh->getExitStatus() === 0 && ! $ssh->isTimeout() ? SambaToolScript::version($out) : null;
         } finally {
             $ssh->disconnect();
         }
@@ -160,7 +188,12 @@ final class SshSambaToolRunner implements SambaToolRunner
             $ssh->disconnect();
             throw new SambaToolException('The SSH private key of the Group Policy connection could not be read (OpenSSH or PEM format, without a passphrase).');
         }
-        if ($credential === '' || ! $ssh->login($target->sshUser, $credential)) {
+        try {
+            $loggedIn = $credential !== '' && $ssh->login($target->sshUser, $credential);
+        } catch (Throwable) {
+            $loggedIn = false;
+        }
+        if (! $loggedIn) {
             $ssh->disconnect();
             throw new SambaToolException('The SSH host refused the login of '.$target->sshUser.'.');
         }

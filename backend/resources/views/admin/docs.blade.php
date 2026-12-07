@@ -1186,7 +1186,7 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
             {{-- ===================== CHANGELOG (last) ===================== --}}
             <section id="ui-updates" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Changelog</p>
-                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-06</span></h2>
+                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-07</span></h2>
                 <p class="dk-lead">Newest first. Rule: when UI behavior or layout changes, update this section in the same change.</p>
                 <details class="dk-details" data-docs-changelog>
                     <summary>Show all updates</summary>

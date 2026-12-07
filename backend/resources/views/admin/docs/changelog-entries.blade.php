@@ -1,3 +1,9 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-deps-2026-12">
+            <p class="font-medium text-slate-900">Security updates of the server libraries; SSH library phpseclib 4.</p>
+            <p>- Updated the PHP and JavaScript libraries the dashboard uses (Symfony, Guzzle, CommonMark, axios, vite and others) to their current fixed versions.</p>
+            <p>- The SSH and SFTP connection to the domain controller (Group Policy) and the SFTP backup target now use phpseclib 4. Checked against a Samba domain controller: host key pinning, samba-tool runs, SFTP upload, list and delete.</p>
+            <p>- If samba-tool runs longer than the set time limit, DMS reports it as failed and still removes its private working folder on the host.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-lab-round-2">
             <p class="font-medium text-slate-900">Documentation: what has been tested on real systems, load test, user Group Policy timing.</p>
             <p>- New parts in Security and operations: Tested so far (what ran against a real domain controller, OpenLDAP server and PCs) and Load test (how to measure a site's load before a roll-out, with the first figures).</p>
