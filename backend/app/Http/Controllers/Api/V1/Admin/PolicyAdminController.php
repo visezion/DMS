@@ -72,7 +72,7 @@ class PolicyAdminController extends Controller
             throw ProtectionException::validation($lockdownErrors, 'The application control or device control rule is invalid.');
         }
 
-        // Rules that run commands as SYSTEM need policies.privileged_execute; the new version is sent only after a second person approves it.
+        // Rules that run commands as SYSTEM need policies.privileged_execute; the new version is sent only after an admin confirms it with their password.
         $privileged = app(PrivilegedExecutionService::class);
         $applyRules = array_map(
             fn ($rule) => ['type' => (string) ($rule['type'] ?? ''), 'config' => is_array($rule['config'] ?? null) ? $rule['config'] : [], 'enforce' => ($rule['mode'] ?? 'enforce') !== 'audit'],

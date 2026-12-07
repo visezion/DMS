@@ -163,7 +163,7 @@ class JobController extends Controller
             return back()->withErrors(['job' => $lockdownError])->withInput();
         }
         if ($data['job_type'] === 'apply_policy' && is_array($payload)) {
-            // Raw payloads cannot carry commands that no second person approved (they must come from an approved policy version).
+            // Raw payloads cannot carry commands that nobody confirmed (they must come from an approved policy version).
             app(PrivilegedExecutionService::class)->assertPayloadAllowed($payload, $request->user()?->id);
         }
         if (! $this->targetExistsInTenant((string) $data['target_type'], (string) $data['target_id'])) {
@@ -181,7 +181,13 @@ class JobController extends Controller
                 return back()->withErrors(['job' => 'Command jobs run as SYSTEM on the devices. Writing one needs the "policies.privileged_execute" permission.'])->withInput();
             }
             if (mb_strlen($approvalReason) < 5) {
-                return back()->withErrors(['approval_reason' => 'Write a reason (at least 5 characters) for the second person who approves this command.'])->withInput();
+                return back()->withErrors(['approval_reason' => 'Write a reason (at least 5 characters): why this command must run on these devices.'])->withInput();
+            }
+            // Wrong password: nothing is created. (Audited as job.privileged.confirm denied.)
+            try {
+                app(PrivilegedJobApproval::class)->assertConfirmed($request->user(), $request->input('confirm_password'));
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                return back()->withErrors($e->errors())->withInput($request->except('confirm_password'));
             }
 
             $runAs = strtolower(trim((string) ($data['run_as'] ?? ($payload['run_as'] ?? 'default'))));
@@ -252,8 +258,9 @@ class JobController extends Controller
 
         $redirect = back()->with('status', 'Job queued.');
         if ($job->status === PrivilegedJobApproval::STATUS) {
-            app(PrivilegedJobApproval::class)->request($job, $request->user(), $approvalReason);
-            $redirect = redirect()->route('admin.jobs.show', $job->id)->with('status', 'Job saved and held: a second person with the policies.privileged_execute permission must approve it before any device receives it.');
+            // The password was confirmed above, so the held job is released in the admin's name (approval recorded, job queued).
+            app(PrivilegedJobApproval::class)->release($job, $request->user(), $approvalReason);
+            $job->refresh();
         }
         if ($data['job_type'] === 'run_command') {
             // run_command is OFF on agents unless a signed agent policy enables it: say so when the targets report it is off.
@@ -338,36 +345,40 @@ class JobController extends Controller
         return back()->with('status', $cloned->status === PrivilegedJobApproval::STATUS ? $this->rerunMessage($cloned) : 'Run re-queued for this device.');
     }
 
-    /** Asks a second person to approve a held command job (also for jobs a rollback or another feature created). */
+    /** Confirms a held command job (also one a rollback or another feature created) with the admin's own password; it is queued at once. */
     public function requestApproval(Request $request, string $jobId): RedirectResponse
     {
+        $request->validate(\App\Services\Security\ActionConfirmation::rule());
         $job = DmsJob::query()->findOrFail($jobId);
         try {
-            app(PrivilegedJobApproval::class)->request($job, $request->user(), (string) $request->input('reason', ''));
+            app(PrivilegedJobApproval::class)->confirmAndRelease($job, $request->user(), (string) $request->input('reason', ''), $request->input('confirm_password'));
         } catch (\RuntimeException $e) {
             return back()->withErrors(['approval' => $e->getMessage()]);
         }
 
-        return back()->with('status', 'Approval requested. Another person with the policies.privileged_execute permission must decide.');
+        return back()->with('status', 'Confirmed. The devices receive the command at their next check-in.');
     }
 
     public function decideApproval(Request $request, string $jobId): RedirectResponse
     {
         $job = DmsJob::query()->findOrFail($jobId);
         $approve = $request->input('decision') === 'approve';
+        if ($approve) {
+            $request->validate(\App\Services\Security\ActionConfirmation::rule());
+        }
         try {
-            app(PrivilegedJobApproval::class)->decide($job, $request->user(), $approve, (string) $request->input('reason', ''));
+            app(PrivilegedJobApproval::class)->decide($job, $request->user(), $approve, (string) $request->input('reason', ''), $request->input('confirm_password'));
         } catch (\RuntimeException $e) {
             return back()->withErrors(['approval' => $e->getMessage()]);
         }
 
-        return back()->with('status', $approve ? 'Approved. The devices receive the command at their next check-in.' : 'Refused. The job was cancelled.');
+        return back()->with('status', $approve ? 'Confirmed. The devices receive the command at their next check-in.' : 'Refused. The job was cancelled.');
     }
 
     private function rerunMessage(DmsJob $job): string
     {
         return $job->status === PrivilegedJobApproval::STATUS
-            ? 'Copy saved and held: a command job needs a second person\'s approval again (open the new job to ask for it).'
+            ? 'Copy saved and held: a command job must be confirmed with your password again (open the new job to confirm it).'
             : 'Job re-run queued.';
     }
 

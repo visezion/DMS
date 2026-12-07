@@ -210,6 +210,12 @@ final class Branding
         if ($url === '' || preg_match('#^(https?:)?//|^/#i', $url) !== 1) {
             return '';
         }
+        // Images DMS serves itself (/uploads/...) are shown by path. Older versions stored them as full addresses built from
+        // the upload request (http://<ip>/uploads/...), which broke under another host name or https.
+        $path = (string) (parse_url($url, PHP_URL_PATH) ?? '');
+        if (str_starts_with($path, '/uploads/')) {
+            return $path;
+        }
         // Same host, different scheme (http upload URL behind an https front) -> follow the current request scheme.
         try {
             $request = request();

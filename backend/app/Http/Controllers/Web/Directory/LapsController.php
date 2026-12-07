@@ -8,6 +8,7 @@ use App\Models\Identity\LapsAccount;
 use App\Services\Identity\DirectoryException;
 use App\Services\Identity\IdentitySettings;
 use App\Services\Identity\LapsService;
+use App\Services\Security\ActionConfirmation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,9 +46,6 @@ class LapsController extends DirectoryController
         return view('admin.directory.laps-show', [
             'account' => $account, 'device' => Device::query()->find($account->device_id),
             'canReveal' => $user->hasPermission('directory.laps.reveal'), 'canManage' => $user->hasPermission('directory.manage'),
-            'approvalRequired' => $this->settings->bool('identity.laps.reveal_requires_approval'),
-            'approval' => $this->laps->approvalFor($account, $user),
-            'pendingRequest' => ApprovalRequest::query()->where('request_type', LapsService::APPROVAL_TYPE)->where('request_ref_id', $account->id)->where('requested_by', $user->id)->where('status', 'pending')->first(),
             'revealed' => null,
         ]);
     }
@@ -68,28 +66,22 @@ class LapsController extends DirectoryController
         return back()->with('status', 'A new password will be set the next time the computer checks in.');
     }
 
-    public function requestReveal(Request $request, string $id): RedirectResponse
-    {
-        $account = LapsAccount::query()->findOrFail($id);
-        $data = $request->validate(['reason' => ['required', 'string', 'max:1000']]);
-
-        return $this->attempt(fn () => $this->laps->requestReveal($account, $request->user(), $data['reason']), 'Request sent. A second person with approval rights has to approve it.');
-    }
-
     public function decide(Request $request, string $approvalId): RedirectResponse
     {
         $approval = ApprovalRequest::query()->where('request_type', LapsService::APPROVAL_TYPE)->findOrFail($approvalId);
-        $data = $request->validate(['decision' => ['required', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:500']]);
+        $data = $request->validate(['decision' => ['required', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:500']] + ActionConfirmation::rule());
+        app(ActionConfirmation::class)->require($request->user(), $data['confirm_password'], 'laps.decision', 'approval_request', (string) $approval->id);
 
-        return $this->attempt(fn () => $this->laps->decide($approval, $request->user(), $data['decision'] === 'approve', $data['note'] ?? null), $data['decision'] === 'approve' ? 'Approved. The requester has 30 minutes to reveal it.' : 'Rejected.');
+        return $this->attempt(fn () => $this->laps->decide($approval, $request->user(), $data['decision'] === 'approve', $data['note'] ?? null), $data['decision'] === 'approve' ? 'Approved.' : 'Rejected.');
     }
 
     public function reveal(Request $request, string $id): Response|RedirectResponse
     {
         $account = LapsAccount::query()->findOrFail($id);
-        $data = $request->validate(['current_password' => ['required', 'string'], 'reason' => ['required', 'string', 'max:1000']]);
+        $data = $request->validate(['reason' => ['required', 'string', 'max:1000']] + ActionConfirmation::rule());
+        app(ActionConfirmation::class)->require($request->user(), $data['confirm_password'], 'laps.reveal', 'laps_account', (string) $account->id);
         try {
-            $plain = $this->laps->reveal($account, $request->user(), $data['current_password'], $data['reason']);
+            $plain = $this->laps->reveal($account, $request->user(), $data['confirm_password'], $data['reason']);
         } catch (DirectoryException $e) {
             return back()->withErrors(['directory' => $e->getMessage()])->withInput(['reason' => $data['reason']]);
         }
@@ -98,7 +90,6 @@ class LapsController extends DirectoryController
         return response()->view('admin.directory.laps-show', [
             'account' => $account, 'device' => Device::query()->find($account->device_id),
             'canReveal' => true, 'canManage' => $request->user()->hasPermission('directory.manage'),
-            'approvalRequired' => $this->settings->bool('identity.laps.reveal_requires_approval'), 'approval' => null, 'pendingRequest' => null,
             'revealed' => $plain,
         ])->header('Cache-Control', 'no-store, no-cache, must-revalidate, private')->header('Pragma', 'no-cache');
     }

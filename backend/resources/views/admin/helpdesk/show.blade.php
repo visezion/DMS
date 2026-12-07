@@ -33,11 +33,12 @@
                     @if ($approval->status === 'pending' && $can['manage'])
                         <form method="post" action="{{ route('admin.helpdesk.approval', ['ticketId' => $ticket->id]) }}" class="mt-2 flex flex-wrap gap-2">@csrf
                             <input class="pr-field" name="note" maxlength="500" placeholder="Note (optional)">
+                            <x-ui.confirm-password />
                             <button class="pr-btn pr-btn-sm" name="decision" value="approve" type="submit">Approve</button>
-                            <button class="pr-btn pr-btn-secondary pr-btn-sm" name="decision" value="reject" type="submit">Reject</button>
+                            <button class="pr-btn pr-btn-secondary pr-btn-sm" name="decision" value="reject" type="submit" formnovalidate>Reject</button>
                         </form>
                     @elseif ($approval->status === 'pending')
-                        <p class="mt-1">Waiting for a person with helpdesk.manage who is not the requester.</p>
+                        <p class="mt-1">Waiting for a person with helpdesk.manage, who confirms with their password.</p>
                     @endif
                 </div>
             @endif

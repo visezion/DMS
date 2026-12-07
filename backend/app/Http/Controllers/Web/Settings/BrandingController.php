@@ -57,6 +57,7 @@ class BrandingController extends Controller
             $branding['border_radius_px'] = (int) ($data['border_radius_px'] ?? $branding['border_radius_px']);
         }
 
+        // Stored as a path on this server, not url(): it keeps working when DMS is opened by another name or over https.
         $uploads = app(SecureUploadStore::class);
 
         if ($request->boolean('remove_logo')) {
@@ -69,13 +70,13 @@ class BrandingController extends Controller
         if ($request->hasFile('logo')) {
             $logoFile = $request->file('logo');
             if ($logoFile) {
-                $branding['logo_url'] = url($uploads->storeImage($logoFile, 'branding', 'logo', 'logo'));
+                $branding['logo_url'] = $uploads->storeImage($logoFile, 'branding', 'logo', 'logo');
             }
         }
         if ($request->hasFile('favicon')) {
             $faviconFile = $request->file('favicon');
             if ($faviconFile) {
-                $branding['favicon_url'] = url($uploads->storeImage($faviconFile, 'branding', 'favicon', 'favicon'));
+                $branding['favicon_url'] = $uploads->storeImage($faviconFile, 'branding', 'favicon', 'favicon');
             }
         }
 

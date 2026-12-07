@@ -221,7 +221,7 @@ return [
         ],
         'know' => [
             'Needs the remediation.approve permission.',
-            'Protection approvals cannot be decided here. They have their own permission and four-eyes rules and are refused by this page; use the protection area instead.',
+            'Protection approvals cannot be decided here. They have their own permission and password confirmation and are refused by this page; use the protection area instead.',
             'The list shows the latest 40 requests. Approve and Reject act immediately, with no confirmation question.',
             'Workflow approvals from Automation are decided on the run page, not here.',
         ],
@@ -596,7 +596,7 @@ return [
         ],
         'know' => [
             'Needs the automation.view permission to open the page.',
-            'A different person than the one who started the run must decide its approval.',
+            'Approving it asks for your password; the person who started the run may approve it.',
             'Dry runs never change anything: simulated steps are only shown as what would happen.',
         ],
         'related' => [

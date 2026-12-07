@@ -327,7 +327,7 @@ return [
             'Open shows the policy page where you edit it and publish versions.',
             'Delete removes a policy after confirmation.',
             'The Policy Catalog link opens the preset library.',
-            'A policy with the "Privileged (runs as SYSTEM)" badge has a version that can run a free-form command on devices. It cannot be sent to a device until a second person approves it on the policy page.',
+            'A policy with the "Privileged (runs as SYSTEM)" badge has a version that can run a free-form command on devices. It cannot be sent to a device until an administrator with the privileged execution permission confirms it with their own password on the policy page.',
         ],
         'sees' => [
             'The preset library, each with the target it applies to and how it is removed.',
@@ -360,7 +360,7 @@ return [
             'Add Assignment and Remove manage which devices or groups a version applies to.',
             'Add Assignment can target an OU (every PC in it or below, through a group DMS keeps), the people of a directory group or one person. A version for people may only contain per-user (HKCU) registry rules; it reaches them on every managed PC they sign in to.',
             'Delete (top) removes the policy after confirmation.',
-            'A privileged version shows its commands (secrets masked), its approval status and these buttons: Request approval (anyone who can write policies), Approve and Reject (a second person with policies.privileged_execute, never the author or last editor, with a reason), and Cancel queued jobs and revoke approval (emergency stop, policies.privileged_execute).',
+            'A privileged version shows its commands (secrets masked), its approval status and these buttons: Confirm and allow (policies.privileged_execute, with a reason and your own password; the author may do it and the version can be sent at once), Reject, and Cancel queued jobs and revoke approval (emergency stop, policies.privileged_execute).',
             'A privileged version assigned to many devices needs "I confirm this wide scope" on the assignment form.',
         ],
         'sees' => [
@@ -374,7 +374,7 @@ return [
             'Use policies that define both apply and remove steps so you can roll back.',
             'Validate JSON and commands before assigning widely. Start with a pilot group.',
             'Network, DNS and update policies change real machines. A wrong value can cut a device off the network.',
-            'Approval is bound to the exact content: any edit cancels it and a new approval is needed. It expires if the version is not sent within the configured days (default 7).',
+            'The confirmation is bound to the exact content: any edit cancels it and you confirm again. It expires if the version is not sent within the configured days (default 7).',
             'The dashboard, the audit log and the job pages mask passwords and tokens in command text; the device still receives the real command.',
         ],
         'related' => [
@@ -404,7 +404,7 @@ return [
             'A preset is a template only. It does nothing on a device until used in a published policy version.',
             'Check the rule JSON before saving. A bad rule will fail on devices.',
             'Default presets ship with DMS. Changing the catalog affects what is offered, not versions already published.',
-            'A preset whose command text is not exactly the shipped text is privileged: saving it needs the policies.privileged_execute permission, and versions made from it need a second person\'s approval.',
+            'A preset whose command text is not exactly the shipped text is privileged: saving it needs the policies.privileged_execute permission, and versions made from it must be confirmed with your own password before they are sent.',
         ],
         'related' => [
             ['Policies', 'admin.policies'],
@@ -440,7 +440,7 @@ return [
     'admin.agent' => [
         'purpose' => 'Agent Delivery. Build or upload the Windows agent, choose the active release and push updates to devices.',
         'actions' => [
-            'Start Agent Backend starts the agent API service on the server when it is configured and not running.',
+            'The agent backend runs as its own service on the server and restarts by itself; this page shows whether it answers.',
             'Run Connectivity Test checks from the server that the agent endpoints can be reached.',
             'Build and Register (Auto Build Agent) compiles the agent on this server. Choose version, runtime and whether to activate it after the build.',
             'Upload Release stores an installer file with version, platform and notes.',

@@ -17,6 +17,6 @@
         </label>
         <label class="text-xs text-slate-600 md:col-span-2">Description<textarea class="pr-field w-full" name="description" rows="6" maxlength="20000">{{ old('description') }}</textarea></label>
         <div class="md:col-span-2"><button class="pr-btn" type="submit">Create ticket</button> <a class="pr-btn pr-btn-secondary" href="{{ route('admin.helpdesk.index') }}">Cancel</a></div>
-        <p class="text-xs text-slate-500 md:col-span-2">A change ticket also opens an approval request. Work on it can start only after someone other than the requester approves it.</p>
+        <p class="text-xs text-slate-500 md:col-span-2">A change ticket also opens an approval request. Work on it can start only after a person with helpdesk.manage approves it by confirming with their password.</p>
     </form>
 </x-helpdesk.page>

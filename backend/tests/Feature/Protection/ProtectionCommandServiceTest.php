@@ -506,7 +506,39 @@ class ProtectionCommandServiceTest extends TestCase
         return $this->service()->submit(new CommandSubmission(action: 'engine_uninstall', deviceIds: $deviceIds, reason: 'Decommissioning lab', requestedBy: $requestedBy));
     }
 
-    public function test_engine_uninstall_waits_for_approval_and_creates_no_job_until_approved(): void
+    public function test_a_password_confirmed_uninstall_runs_at_once_and_keeps_the_approval_record(): void
+    {
+        $requester = $this->makeUser(['protection.recovery']);
+        $devices = [$this->makeDevice(), $this->makeDevice()];
+
+        $result = $this->service()->submit(new CommandSubmission(
+            action: 'engine_uninstall', deviceIds: [$devices[0]->id, $devices[1]->id], reason: 'Decommissioning lab',
+            requestedBy: $requester->id, confirmedBy: $requester,
+        ));
+
+        $this->assertFalse($result->pendingApproval(), 'the confirmed request is not left waiting');
+        $this->assertSame(['queued'], collect($result->commands)->pluck('status')->unique()->all());
+        $this->assertSame(2, DmsJob::query()->where('job_type', 'protection_engine_uninstall')->count());
+        $approval = ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail();
+        $this->assertSame('approved', $approval->status);
+        $this->assertSame($requester->id, (int) $approval->decided_by, 'approved in the acting admin\'s name');
+        $this->assertTrue(AuditLog::query()->where('action', 'protection.command.approved')->where('actor_user_id', $requester->id)->exists());
+    }
+
+    public function test_an_ai_request_stays_in_the_queue_even_when_a_user_is_passed_as_confirming(): void
+    {
+        $admin = $this->makeUser(['protection.recovery']);
+        $device = $this->makeDevice();
+
+        $result = $this->service()->submit(new CommandSubmission(
+            action: 'engine_uninstall', deviceIds: [$device->id], reason: 'Decommissioning lab', origin: 'ai', confirmedBy: $admin,
+        ));
+
+        $this->assertTrue($result->pendingApproval());
+        $this->assertSame(0, DmsJob::query()->count());
+    }
+
+    public function test_an_unconfirmed_engine_uninstall_waits_for_approval_and_creates_no_job_until_approved(): void
     {
         $requester = $this->makeUser(['protection.recovery']);
         $approver = $this->makeUser(['protection.recovery']);
@@ -610,25 +642,22 @@ class ProtectionCommandServiceTest extends TestCase
         $this->assertSame('expired', ProtectionCommand::query()->where('device_id', $other->id)->firstOrFail()->status);
     }
 
-    public function test_four_eyes_setting_blocks_self_approval(): void
+    public function test_the_requester_may_approve_their_own_pending_request(): void
     {
         $requester = $this->makeUser(['protection.recovery']);
         $device = $this->makeDevice();
         $this->submitUninstall([$device->id], $requester->id);
         $approval = ApprovalRequest::query()->firstOrFail();
 
-        // Default: the existing approval semantics (any permitted user, including the requester).
-        app(ProtectionSettings::class)->update(['require_distinct_approver' => true], null);
+        $this->assertCount(1, $this->service()->approve($approval, $requester));
+        $this->assertSame('approved', $approval->fresh()->status);
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_engine_uninstall')->count());
+    }
 
-        try {
-            $this->service()->approve($approval, $requester);
-            $this->fail('Expected self approval to be blocked');
-        } catch (ProtectionException $e) {
-            $this->assertSame('self_approval_not_allowed', $e->errorCode);
-        }
-
-        $second = $this->makeUser(['protection.recovery']);
-        $this->assertCount(1, $this->service()->approve($approval->fresh(), $second));
+    public function test_the_distinct_approver_setting_no_longer_exists(): void
+    {
+        $this->assertArrayNotHasKey('require_distinct_approver', app(ProtectionSettings::class)->all());
+        $this->assertArrayNotHasKey('require_distinct_approver', ProtectionSettings::apiFields());
     }
 
     public function test_ai_originated_mutations_always_require_human_approval_but_read_only_actions_do_not(): void

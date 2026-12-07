@@ -24,15 +24,16 @@ final class ActionRunner
      * @param  array<string,mixed>  $params  see UiOperations::params()
      * @param  array{expires_in_minutes?:mixed,stagger_seconds?:mixed,public_base_url?:mixed}  $delivery
      * @param  string|null  $groupId  when the request is "every member of this group", the group is the target of the submission
+     * @param  bool  $confirmed  the caller checked the admin's own password (ActionConfirmation): approval-gated actions run at once
      * @return array<string,mixed>  the BatchFlash array
      */
-    public function run(UiOperation $op, array $deviceIds, array $params, ?string $reason, User $user, array $delivery = [], ?string $idempotencyKey = null, ?string $groupId = null): array
+    public function run(UiOperation $op, array $deviceIds, array $params, ?string $reason, User $user, array $delivery = [], ?string $idempotencyKey = null, ?string $groupId = null, bool $confirmed = false): array
     {
         if ($op->key === 'maintenance_cancel') {
             return $this->cancelMaintenance($op, $deviceIds, $reason, $user, $delivery, $idempotencyKey);
         }
 
-        return BatchFlash::from($op, [$this->submit($op, $deviceIds, $params, $reason, $user, $delivery, $idempotencyKey, $groupId)]);
+        return BatchFlash::from($op, [$this->submit($op, $deviceIds, $params, $reason, $user, $delivery, $idempotencyKey, $groupId, $confirmed)]);
     }
 
     /**
@@ -40,7 +41,7 @@ final class ActionRunner
      * @param  array<string,mixed>  $params
      * @param  array<string,mixed>  $delivery
      */
-    private function submit(UiOperation $op, array $deviceIds, array $params, ?string $reason, User $user, array $delivery, ?string $idempotencyKey, ?string $groupId = null): \App\Services\Protection\CommandBatchResult
+    private function submit(UiOperation $op, array $deviceIds, array $params, ?string $reason, User $user, array $delivery, ?string $idempotencyKey, ?string $groupId = null, bool $confirmed = false): \App\Services\Protection\CommandBatchResult
     {
         return $this->commands->submit(new CommandSubmission(
             action: $op->action,
@@ -56,6 +57,7 @@ final class ActionRunner
             publicBaseUrl: is_string($delivery['public_base_url'] ?? null) && trim($delivery['public_base_url']) !== '' ? trim($delivery['public_base_url']) : null,
             waveSize: self::nullableInt($delivery['wave_size'] ?? null),
             waveGapMinutes: self::nullableInt($delivery['wave_gap_minutes'] ?? null),
+            confirmedBy: $confirmed ? $user : null,
         ));
     }
 

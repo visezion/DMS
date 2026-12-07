@@ -15,7 +15,8 @@ use Illuminate\Support\Str;
 /**
  * Creates, approves, rejects and cancels patch runs. The work itself is done by PatchRunEngine.
  *
- * A run that includes protected PCs thaws them, so it waits for a second person's approval (config patch.require_distinct_approver).
+ * A run that includes protected PCs thaws them, so it needs one confirmation with an admin's own password. A person scheduling it confirms
+ * while creating (the run is approved at once); a run created without a confirmation (automation) waits in awaiting_approval for one admin.
  * Only people create or approve runs: AI assistants and automation may recommend, never run.
  */
 class PatchRunService
@@ -26,8 +27,10 @@ class PatchRunService
 
     /**
      * @param  array<string,mixed>  $in  name, ring_id | device_group_id | device_ids[], window_start, window_minutes, on_failure, allow_reboot, max_reboot_cycles, max_concurrency
+     * @param  (callable():void)|null  $confirm  checks the acting admin's password; called only when the run touches protected PCs
+     *                                           (it throws when the password is wrong). Without it such a run waits for approve().
      */
-    public function create(array $in, User $actor, string $actorType): PatchRun
+    public function create(array $in, User $actor, string $actorType, ?callable $confirm = null): PatchRun
     {
         PatchRules::assertHuman($actorType, 'schedule a patch run');
 
@@ -67,18 +70,27 @@ class PatchRunService
         $states = DeviceProtectionState::query()->whereIn('device_id', $devices->pluck('id'))->get()->keyBy('device_id');
         $classes = $devices->mapWithKeys(fn ($d) => [$d->id => PatchEligibility::classify($states->get($d->id))]);
         $touchesProtected = $classes->contains(PatchEligibility::PROTECTED);
+        $approveNow = false;
+        if ($touchesProtected && $confirm !== null) {
+            if (! $actor->hasPermission('protection.operate')) {
+                throw new PatchException('protection_permission_required', 'A run that thaws protected PCs also needs the protection operate permission.');
+            }
+            $confirm();
+            $approveNow = true;
+        }
 
-        return DB::transaction(function () use ($devices, $classes, $touchesProtected, $name, $ring, $groupId, $start, $minutes, $onFailure, $in, $cycles, $concurrency, $actor): PatchRun {
+        return DB::transaction(function () use ($devices, $classes, $touchesProtected, $approveNow, $name, $ring, $groupId, $start, $minutes, $onFailure, $in, $cycles, $concurrency, $actor): PatchRun {
             $run = PatchRun::query()->create([
                 'id' => (string) Str::orderedUuid(),
                 'tenant_id' => $actor->tenant_id,
                 'name' => $name, 'ring_id' => $ring?->id, 'device_group_id' => $groupId,
-                'status' => $touchesProtected ? 'awaiting_approval' : 'scheduled',
+                'status' => $touchesProtected && ! $approveNow ? 'awaiting_approval' : 'scheduled',
                 'window_start' => $start, 'window_end' => $start->copy()->addMinutes($minutes),
                 'on_failure' => $onFailure,
                 'allow_reboot' => (bool) ($in['allow_reboot'] ?? true),
                 'max_reboot_cycles' => $cycles, 'max_concurrency' => $concurrency,
                 'touches_protected' => $touchesProtected, 'requested_by' => $actor->id,
+                'approved_by' => $approveNow ? $actor->id : null, 'approved_at' => $approveNow ? now() : null,
             ]);
             foreach ($devices as $device) {
                 PatchRunDevice::query()->create([
@@ -91,6 +103,9 @@ class PatchRunService
             $this->audit->log('patch.run.create', 'patch_run', $run->id, null, [
                 'name' => $name, 'devices' => $devices->count(), 'touches_protected' => $touchesProtected, 'on_failure' => $onFailure,
             ], $actor->id);
+            if ($approveNow) {
+                $this->audit->log('patch.run.approve', 'patch_run', $run->id, null, ['name' => $name, 'confirmed_with_password' => true], $actor->id);
+            }
 
             return $run;
         });
@@ -101,9 +116,6 @@ class PatchRunService
         PatchRules::assertHuman($actorType, 'approve a patch run');
         if ($run->status !== 'awaiting_approval') {
             throw new PatchException('not_awaiting_approval', 'This run is not waiting for approval.');
-        }
-        if (config('patch.require_distinct_approver', true) && (int) $run->requested_by === (int) $approver->id) {
-            throw new PatchException('distinct_approver_required', 'This run restarts protected PCs, so a different person than the one who scheduled it must approve it.');
         }
         if (! $approver->hasPermission('protection.operate')) {
             throw new PatchException('protection_permission_required', 'Approving a run that thaws protected PCs also needs the protection operate permission.');

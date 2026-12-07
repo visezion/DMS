@@ -15,8 +15,8 @@ use App\Services\Patch\PatchRunService;
  * and waits for it. Nothing of that engine is duplicated here.
  *
  * Patch rules still apply: a person creates the run (the person who started the workflow, else the one who approved it), and a run that
- * thaws protected PCs needs a SECOND person's approval in the Updates module. If the workflow approver is a different person who holds
- * patch.approve and protection.operate, that decision is reused; otherwise the patch run waits in Updates for its own approval.
+ * thaws protected PCs needs one password confirmation in the Updates module. If the workflow approver (who already confirmed with a password)
+ * holds patch.approve and protection.operate, that decision is reused; otherwise the patch run waits in Updates for one administrator.
  * The step finishes "done" with output.ok = false when the run needs attention, so the workflow can branch (for example roll back).
  */
 final class PatchRunAction extends BaseAction
@@ -61,7 +61,7 @@ final class PatchRunAction extends BaseAction
                     'max_reboot_cycles' => (int) $context->param('max_reboot_cycles', 2),
                     'max_concurrency' => (int) $context->param('max_concurrency', 10),
                 ], $actor, 'human');
-                if ($patchRun->status === 'awaiting_approval' && $approver !== null && (int) $approver->id !== (int) $actor->id) {
+                if ($patchRun->status === 'awaiting_approval' && $approver !== null) {
                     try {
                         $service->approve($patchRun, $approver, 'human');
                     } catch (PatchException) {

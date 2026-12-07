@@ -63,7 +63,7 @@
         </dl>
 
         @if ($status === 'pending_approval')
-            <p class="mt-3 text-xs">A person with the permission that decides this request must approve it first, and nothing is sent to the devices before that. Approvals wait 24 hours.
+            <p class="mt-3 text-xs">An admin with the permission that decides this request must confirm it with their password first, and nothing is sent to the devices before that. Approvals wait 24 hours.
                 <a href="{{ route('admin.protection.recovery') }}" class="font-semibold underline">Open the approvals inbox</a>.</p>
         @elseif ($status === 'queued')
             <p class="mt-3 text-xs">Devices receive the command when they next check in (the agent polls about once a minute). Offline devices receive it when they return, until it expires.</p>

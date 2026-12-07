@@ -89,7 +89,7 @@ class PolicyDispatchService
 
     /**
      * Queues an apply_policy job for a policy version. A version that can run a command as SYSTEM (see PolicyCommandClassifier) is
-     * only queued when a second person approved its exact content; otherwise PrivilegedExecutionException is thrown and nothing is queued.
+     * only queued when an admin confirmed its exact content with their password; otherwise PrivilegedExecutionException is thrown and nothing is queued.
      *
      * @param  bool  $scopeConfirmed  a wide target (more devices than policies.privileged.max_devices) was confirmed by the person
      * @param  array<string,mixed>  $extraPayload  only user_scope is taken

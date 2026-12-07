@@ -76,7 +76,7 @@
     @if ($pendingApprovals > 0)
         <section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" data-overview-approvals>
             <p><span class="font-semibold">{{ number_format($pendingApprovals) }} {{ \Illuminate\Support\Str::plural('request', $pendingApprovals) }} waiting for approval.</span>
-                Nothing happens on the PC until a second person approves. <a href="{{ route('admin.protection.recovery') }}#approvals" class="font-semibold underline">Review approvals</a></p>
+                Nothing happens on the PC until an admin confirms with their password. <a href="{{ route('admin.protection.recovery') }}#approvals" class="font-semibold underline">Review approvals</a></p>
         </section>
     @endif
 

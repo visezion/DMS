@@ -113,10 +113,11 @@
                             </div>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-600">Reason for the second person (run_command)</label>
+                            <label class="mb-1 block text-xs font-medium text-slate-600">Reason (run_command)</label>
                             <input name="approval_reason" maxlength="1000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Why this command must run on these devices" data-testid="run-command-reason" />
-                            <p class="mt-1 text-xs text-slate-500">A command job is held until a second person with the policies.privileged_execute permission approves it on the job page. Writing one needs that permission too.</p>
+                            <p class="mt-1 text-xs text-slate-500">A command job runs as SYSTEM. Writing one needs the policies.privileged_execute permission, and you confirm with your own password; it is then queued at once.</p>
                         </div>
+                        <x-ui.confirm-password />
                     </div>
 
                     <div>
@@ -354,6 +355,7 @@
                 if (!jobType || !runCommandOptions) return;
                 const isRunCommand = jobType.value === 'run_command';
                 runCommandOptions.classList.toggle('hidden', !isRunCommand);
+                runCommandOptions.querySelectorAll('input[name=confirm_password]').forEach((el) => { el.disabled = !isRunCommand; });
                 if (!isRunCommand) return;
                 if (runCommandRunAs && !runCommandRunAs.value) runCommandRunAs.value = 'default';
                 if (runCommandTimeout && !runCommandTimeout.value) runCommandTimeout.value = '300';

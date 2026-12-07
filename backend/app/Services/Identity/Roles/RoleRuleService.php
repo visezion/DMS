@@ -22,8 +22,8 @@ use Illuminate\Support\Collection;
  *  - DMS only creates and changes groups in OU=DMS Groups. Built-in AD group names are refused, so a rule can never add anybody
  *    to Domain Admins, Administrators or another built-in group.
  *  - Privileged rules (marked by the administrator, or using a group whose name suggests administrator rights, or a group another
- *    privileged rule uses) take effect only after a second person with identity.roles.approve approved that exact content; any
- *    edit needs a new approval. They must require a named directory group or name the people: an attribute alone (title = admin)
+ *    privileged rule uses) take effect only after the administrator confirmed that exact content with their own password; any
+ *    edit needs a new password confirmation. They must require a named directory group or name the people: an attribute alone (title = admin)
  *    never grants administrator rights.
  */
 class RoleRuleService
@@ -94,7 +94,7 @@ class RoleRuleService
         } else {
             $clash = $this->privilegedGroupsUsedElsewhere($groups, $existing?->id);
             if ($clash !== []) {
-                throw new RoleRuleException('The group '.implode(', ', $clash).' is used by a privileged rule. Mark this rule privileged too (it then needs a second person\'s approval) or use another group.');
+                throw new RoleRuleException('The group '.implode(', ', $clash).' is used by a privileged rule. Mark this rule privileged too (it then needs a password confirmation) or use another group.');
             }
         }
 
@@ -167,7 +167,7 @@ class RoleRuleService
         $latest = ApprovalRequest::query()->where('request_type', self::REQUEST_TYPE)->where('request_ref_id', $rule->id)
             ->where('content_sha256', $rule->content_sha256)->orderByDesc('created_at')->first();
         if ($latest === null || in_array($latest->status, ['invalidated', 'expired'], true)) {
-            return ['status' => 'needs_request', 'approval' => $latest, 'message' => 'Not in effect: a second person must approve this rule. Ask for approval.'];
+            return ['status' => 'needs_request', 'approval' => $latest, 'message' => 'Not in effect: confirm this rule with your password.'];
         }
         if ($latest->status === 'pending') {
             if ($latest->expires_at !== null && $latest->expires_at->isPast()) {
@@ -176,7 +176,7 @@ class RoleRuleService
                 return ['status' => 'needs_request', 'approval' => $latest, 'message' => 'The approval request expired. Ask again.'];
             }
 
-            return ['status' => 'pending', 'approval' => $latest, 'message' => 'Not in effect: waiting for a second person to approve.'];
+            return ['status' => 'pending', 'approval' => $latest, 'message' => 'Not in effect: waiting for a password confirmation.'];
         }
         if ($latest->status === 'approved') {
             return ['status' => 'active', 'approval' => $latest, 'message' => 'In effect, approved.'];
@@ -193,7 +193,7 @@ class RoleRuleService
             throw new RoleRuleException('This rule gives no administrator rights, so it needs no approval.');
         }
         if (in_array($state['status'], ['pending', 'active'], true)) {
-            throw new RoleRuleException($state['status'] === 'pending' ? 'There is already a request waiting for a second person.' : 'This rule is already approved.');
+            throw new RoleRuleException($state['status'] === 'pending' ? 'There is already a request waiting for a password confirmation.' : 'This rule is already approved.');
         }
         $approval = ApprovalRequest::query()->create([
             'request_type' => self::REQUEST_TYPE, 'request_ref_id' => $rule->id, 'risk_level' => 'high', 'reason' => $reason,
@@ -203,6 +203,32 @@ class RoleRuleService
         $this->audit->log('identity.role_rule.approval_requested', 'identity_role_rule', $rule->id, null, ['reason' => $reason] + $this->auditView($rule), $requester->id);
 
         return $approval;
+    }
+
+    /**
+     * One step for the acting admin: records the request (audit trail) and approves it in their name, so the rule takes effect
+     * at once. The caller has already checked the admin's password (ActionConfirmation). Any later edit invalidates it again.
+     */
+    public function approveNow(IdentityRoleRule $rule, User $admin, string $reason = 'Confirmed with the administrator own password'): ApprovalRequest
+    {
+        if (! $admin->hasPermission(self::APPROVE_PERMISSION)) {
+            throw new RoleRuleException('You need the "'.self::APPROVE_PERMISSION.'" permission to put a privileged role rule into effect.');
+        }
+        $state = $this->state($rule);
+        if (! $rule->privileged || $state['status'] === 'active') {
+            throw new RoleRuleException('This rule needs no confirmation.');
+        }
+        if ($state['status'] !== 'pending') {
+            $this->requestApproval($rule, $admin, $reason);
+        }
+        $approval = $this->state($rule)['approval'];
+        if ($approval === null) {
+            throw new RoleRuleException('There is no request waiting for a decision.');
+        }
+        $approval->update(['status' => 'approved', 'decided_by' => $admin->id, 'decided_at' => now(), 'decision_note' => $this->reason($reason), 'expires_at' => null]);
+        $this->audit->log('identity.role_rule.approved', 'identity_role_rule', $rule->id, ['status' => 'pending'], ['status' => 'approved', 'reason' => $reason, 'confirmation' => 'password'] + $this->auditView($rule), $admin->id);
+
+        return $approval->refresh();
     }
 
     public function decide(IdentityRoleRule $rule, User $decider, bool $approve, string $reason): ApprovalRequest
@@ -216,14 +242,6 @@ class RoleRuleService
             throw new RoleRuleException('There is no request waiting for a decision.');
         }
         $approval = $state['approval'];
-        // config policies.privileged.require_second_person: off only on a one-administrator install (the decision is still recorded).
-        foreach ((bool) config('policies.privileged.require_second_person', true) ? [$rule->created_by, $rule->updated_by, $approval->requested_by] : [] as $id) {
-            if ($id !== null && (int) $id === (int) $decider->id) {
-                $this->audit->log('identity.role_rule.approval_refused', 'identity_role_rule', $rule->id, null, ['reason' => 'same_person'], $decider->id);
-
-                throw new RoleRuleException('A second person must decide. You wrote, last changed or requested this rule yourself.');
-            }
-        }
         $approval->update(['status' => $approve ? 'approved' : 'rejected', 'decided_by' => $decider->id, 'decided_at' => now(), 'decision_note' => $reason, 'expires_at' => null]);
         $this->audit->log($approve ? 'identity.role_rule.approved' : 'identity.role_rule.rejected', 'identity_role_rule', $rule->id, ['status' => 'pending'], ['status' => $approval->status, 'reason' => $reason] + $this->auditView($rule), $decider->id);
 

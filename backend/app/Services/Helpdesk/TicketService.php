@@ -262,9 +262,6 @@ class TicketService
         if ($approval === null || $approval->status !== 'pending') {
             throw new TicketException('There is no pending approval on this ticket.');
         }
-        if ($approval->requested_by !== null && (int) $approval->requested_by === (int) $actor->id) {
-            throw new TicketException('A change cannot be approved by the person who requested it.');
-        }
         DB::transaction(function () use ($ticket, $approval, $approve, $actor, $note): void {
             $approval->update(['status' => $approve ? 'approved' : 'rejected', 'decided_by' => $actor->id, 'decided_at' => now(), 'decision_note' => $note]);
             $this->event($ticket, 'approval', 'Change '.($approve ? 'approved' : 'rejected').' by '.$actor->name.($note ? ': '.$note : '.'), ['approval_id' => $approval->id], $actor);

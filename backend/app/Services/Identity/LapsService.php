@@ -104,38 +104,6 @@ class LapsService
         $this->audit->log('laps.rotated', 'laps_account', $account->id, null, ['generation' => $generation, 'verified' => $verifyError === null], null, $run->device_id);
     }
 
-    /**
-     * Whether $user may reveal now; returns the approval to consume when approval is required.
-     */
-    public function approvalFor(LapsAccount $account, User $user): ?ApprovalRequest
-    {
-        return ApprovalRequest::query()
-            ->where('request_type', self::APPROVAL_TYPE)->where('request_ref_id', $account->id)
-            ->where('requested_by', $user->id)->where('status', 'approved')
-            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))
-            ->latest('created_at')->first();
-    }
-
-    public function requestReveal(LapsAccount $account, User $user, string $reason): ApprovalRequest
-    {
-        $reason = trim($reason);
-        if ($reason === '') {
-            throw new DirectoryException('Say why you need the password; it is recorded in the audit log.');
-        }
-        $existing = ApprovalRequest::query()->where('request_type', self::APPROVAL_TYPE)->where('request_ref_id', $account->id)
-            ->where('requested_by', $user->id)->where('status', 'pending')->first();
-        if ($existing) {
-            return $existing;
-        }
-        $approval = ApprovalRequest::query()->create([
-            'request_type' => self::APPROVAL_TYPE, 'request_ref_id' => $account->id, 'risk_level' => 'high', 'reason' => mb_substr($reason, 0, 1000),
-            'requested_by' => $user->id, 'status' => 'pending', 'expires_at' => now()->addHours(4),
-        ]);
-        $this->audit->log('laps.reveal_requested', 'laps_account', $account->id, null, ['approval_id' => $approval->id, 'reason' => $reason], $user->id);
-
-        return $approval;
-    }
-
     public function decide(ApprovalRequest $approval, User $approver, bool $approve, ?string $note = null): ApprovalRequest
     {
         if (! in_array($approval->request_type, [self::APPROVAL_TYPE], true) || $approval->status !== 'pending') {
@@ -144,9 +112,6 @@ class LapsService
         if ($approval->expires_at !== null && $approval->expires_at->isPast()) {
             $approval->update(['status' => 'expired']);
             throw new DirectoryException('This request has expired.');
-        }
-        if ((int) $approval->requested_by === (int) $approver->id) {
-            throw new DirectoryException('A second person has to decide: you cannot approve your own request.');
         }
         $approval->update([
             'status' => $approve ? 'approved' : 'rejected', 'decided_by' => $approver->id, 'decided_at' => now(),
@@ -159,8 +124,7 @@ class LapsService
     }
 
     /**
-     * Reveals the password. Requires directory.laps.reveal, the person's current console password, a reason, and (when the
-     * policy says so) a second person's approval. Schedules an automatic rotation afterwards.
+     * Reveals the password. Requires directory.laps.reveal, the person's current console password and a reason. Schedules an automatic rotation afterwards.
      */
     public function reveal(LapsAccount $account, User $user, string $currentPassword, string $reason): string
     {
@@ -178,21 +142,10 @@ class LapsService
         if (! $account->sealed) {
             throw new DirectoryException('No password has been stored for this account yet.');
         }
-        $approval = null;
-        if ($this->settings->bool('identity.laps.reveal_requires_approval')) {
-            $approval = $this->approvalFor($account, $user);
-            if (! $approval) {
-                $this->audit->log('laps.reveal_denied', 'laps_account', $account->id, null, ['why' => 'approval required'], $user->id);
-                throw new DirectoryException('A second person has to approve this first. Send an approval request.');
-            }
-        }
         try {
             $plain = $this->crypto->open((string) $account->sealed, $account->device_id, $account->account_name);
         } catch (Throwable $e) {
             throw new DirectoryException('The stored password could not be opened: '.$e->getMessage());
-        }
-        if ($approval) {
-            $approval->update(['status' => 'executed']);
         }
         $minutes = max(1, $this->settings->int('identity.laps.rotate_after_reveal_minutes'));
         $account->forceFill([
@@ -201,7 +154,7 @@ class LapsService
         ])->save();
         $this->audit->log('laps.revealed', 'laps_account', $account->id, null, [
             'device_id' => $account->device_id, 'account' => $account->account_name, 'reason' => mb_substr($reason, 0, 500),
-            'approval_id' => $approval?->id, 'rotation_due_in_minutes' => $account->rotate_after_reveal ? $minutes : null,
+            'rotation_due_in_minutes' => $account->rotate_after_reveal ? $minutes : null,
         ], $user->id);
 
         return $plain;

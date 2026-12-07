@@ -296,19 +296,13 @@ class PatchManagementTest extends TestCase
 
     // ---- runs: approval gate --------------------------------------------------------------------------------------
 
-    public function test_a_run_with_protected_pcs_needs_a_different_person_with_the_protection_permission(): void
+    public function test_a_run_with_protected_pcs_needs_one_person_with_the_protection_permission(): void
     {
         [, , $run, $requester, $approver] = $this->scenario();
         $this->assertSame('awaiting_approval', $run->status);
         $this->assertTrue($run->touches_protected);
         $this->assertSame(0, $this->tick()['started']); // not started before approval
 
-        try {
-            app(PatchRunService::class)->approve($run, $requester, 'human');
-            $this->fail('the requester cannot approve');
-        } catch (PatchException $e) {
-            $this->assertSame('distinct_approver_required', $e->errorCode);
-        }
         $noProtection = $this->makeUser(['patch.approve']);
         try {
             app(PatchRunService::class)->approve($run, $noProtection, 'human');
@@ -323,8 +317,43 @@ class PatchManagementTest extends TestCase
             $this->assertSame('human_required', $e->errorCode);
         }
 
-        app(PatchRunService::class)->approve($run, $approver, 'human');
+        // The person who scheduled it may approve it too, once they hold the protection permission (no second person).
+        $selfApprover = $this->makeUser(['patch.view', 'patch.run', 'patch.approve', 'protection.operate']);
+        $run->forceFill(['requested_by' => $selfApprover->id])->save();
+        app(PatchRunService::class)->approve($run, $selfApprover, 'human');
         $this->assertSame('scheduled', $run->fresh()->status);
+        $this->assertSame($selfApprover->id, (int) $run->fresh()->approved_by);
+    }
+
+    public function test_scheduling_a_protected_run_asks_for_your_password_and_is_approved_at_once(): void
+    {
+        [, $ring, , , ] = $this->scenario();
+        $admin = $this->makeUser(['patch.view', 'patch.run', 'patch.approve', 'protection.operate']);
+        $this->actingAs($admin);
+        $before = PatchRun::query()->count();
+
+        $this->post(route('admin.patch.runs.store'), ['target' => 'ring:'.$ring->id, 'confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame($before, PatchRun::query()->count());
+        $this->assertDatabaseHas('audit_logs', ['action' => 'patch.run.create.denied']);
+
+        $this->post(route('admin.patch.runs.store'), ['target' => 'ring:'.$ring->id, 'confirm_password' => 'password'])->assertSessionHasNoErrors();
+        $run = PatchRun::query()->latest('created_at')->latest('id')->firstOrFail();
+        $this->assertSame($before + 1, PatchRun::query()->count());
+        $this->assertSame('scheduled', $run->status);
+        $this->assertSame($admin->id, (int) $run->approved_by);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'patch.run.create.confirmed']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'patch.run.approve', 'entity_id' => $run->id]);
+    }
+
+    public function test_approving_a_waiting_run_needs_the_right_password(): void
+    {
+        [, , $run, $requester] = $this->scenario();
+        $this->actingAs($this->makeUser(['patch.view', 'patch.approve', 'protection.operate']));
+        $this->post(route('admin.patch.runs.approve', ['runId' => $run->id]), ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('awaiting_approval', $run->fresh()->status);
+        $this->post(route('admin.patch.runs.approve', ['runId' => $run->id]), ['confirm_password' => 'password'])->assertSessionHasNoErrors();
+        $this->assertSame('scheduled', $run->fresh()->status);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'patch.run.approve.confirmed']);
     }
 
     public function test_a_run_with_only_unprotected_pcs_needs_no_approval(): void
@@ -565,10 +594,10 @@ class PatchManagementTest extends TestCase
     {
         [$device, , $run, $requester, $approver] = $this->scenario();
         $this->actingAs($requester);
-        $this->get(route('admin.patch.runs.show', ['runId' => $run->id]))->assertOk()->assertSee('has to approve it first', false)->assertDontSee('data-approve-run', false);
+        $this->get(route('admin.patch.runs.show', ['runId' => $run->id]))->assertOk()->assertSee('Confirm with your password to approve it.', false)->assertSee('data-approve-run', false);
         $this->actingAs($approver);
         $this->get(route('admin.patch.runs.show', ['runId' => $run->id]))->assertOk()->assertSee('data-approve-run', false);
-        $this->post(route('admin.patch.runs.approve', ['runId' => $run->id]))->assertRedirect();
+        $this->post(route('admin.patch.runs.approve', ['runId' => $run->id]), ['confirm_password' => 'password'])->assertRedirect();
         $this->assertSame('scheduled', $run->fresh()->status);
 
         $rd = $this->rd($run);

@@ -152,7 +152,7 @@
     @if (! empty($ops))
         <details class="pr-tech rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="more-actions" data-more-actions>
             <summary class="font-semibold text-slate-900">More actions for this PC</summary>
-            <p class="mt-3 text-sm text-slate-600">Everything else you can do, including actions that turn protection off, uninstall software or need a second person's approval. Each one shows a review page first.</p>
+            <p class="mt-3 text-sm text-slate-600">Everything else you can do, including actions that turn protection off, uninstall software or need your password. Each one shows a review page first.</p>
             <form method="POST" action="{{ route('admin.protection.actions.start') }}" id="device-actions" class="mt-3">
                 @include('admin.protection.partials.action-bar', ['formId' => 'device-actions', 'fixedDevice' => $device['id']])
             </form>

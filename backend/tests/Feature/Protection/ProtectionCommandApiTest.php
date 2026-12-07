@@ -361,22 +361,55 @@ class ProtectionCommandApiTest extends TestCase
     // Approval gating through the API
     // ------------------------------------------------------------------------------------------------
 
-    public function test_engine_uninstall_goes_through_the_approval_workflow(): void
+    /** A request that is still pending (an AI request, or one made before the password confirmation replaced the second person). */
+    private function pendingUninstall(\App\Models\Device $device, ?\App\Models\User $requester = null): string
+    {
+        $result = app(\App\Services\Protection\ProtectionCommandService::class)->submit(new \App\Services\Protection\CommandSubmission(
+            action: 'engine_uninstall', deviceIds: [$device->id], reason: 'Retiring lab 3', requestedBy: $requester?->id,
+        ));
+        $this->assertTrue($result->pendingApproval());
+
+        return $result->approval->id;
+    }
+
+    public function test_engine_uninstall_with_the_admins_own_password_runs_at_once(): void
+    {
+        $device = $this->makeDevice();
+        $admin = $this->makeUser(['protection.recovery']);
+
+        $created = $this->postJson('/api/v1/protection/commands', ['action' => 'engine_uninstall', 'reason' => 'Retiring lab 3', 'confirm_password' => 'password', 'targets' => ['device_ids' => [$device->id]]], $this->bearer($admin));
+
+        $created->assertStatus(201);
+        $created->assertJsonPath('status', 'queued');
+        $created->assertJsonPath('approval.status', 'approved');
+        $created->assertJsonPath('commands.0.status', 'queued');
+        $this->assertNotNull($created->json('commands.0.job_id'));
+        $this->assertSame('protection_engine_uninstall', DmsJob::query()->firstOrFail()->job_type);
+        $this->assertSame('Retiring lab 3', DmsJob::query()->firstOrFail()->payload['reason']);
+        $this->assertTrue(\App\Models\AuditLog::query()->where('action', 'protection.engine_uninstall.confirmed')->where('actor_user_id', $admin->id)->exists());
+    }
+
+    public function test_engine_uninstall_without_or_with_a_wrong_password_changes_nothing(): void
+    {
+        $device = $this->makeDevice();
+        $admin = $this->makeUser(['protection.recovery']);
+        $body = ['action' => 'engine_uninstall', 'reason' => 'Retiring lab 3', 'targets' => ['device_ids' => [$device->id]]];
+
+        $this->postJson('/api/v1/protection/commands', $body, $this->bearer($admin))->assertStatus(422)->assertJsonStructure(['errors' => ['confirm_password']]);
+        $this->postJson('/api/v1/protection/commands', $body + ['confirm_password' => 'wrong'], $this->bearer($admin))->assertStatus(422)->assertJsonStructure(['errors' => ['confirm_password']]);
+
+        $this->assertSame(0, ProtectionCommand::query()->count());
+        $this->assertSame(0, ApprovalRequest::query()->count());
+        $this->assertSame(0, DmsJob::query()->count());
+        $this->assertTrue(\App\Models\AuditLog::query()->where('action', 'protection.engine_uninstall.denied')->exists());
+    }
+
+    public function test_a_pending_approval_is_decided_with_the_deciders_own_password(): void
     {
         $device = $this->makeDevice();
         $requester = $this->makeUser(['protection.recovery']);
         $approver = $this->makeUser(['protection.recovery']);
-
-        $created = $this->postJson('/api/v1/protection/commands', ['action' => 'engine_uninstall', 'reason' => 'Retiring lab 3', 'targets' => ['device_ids' => [$device->id]]], $this->bearer($requester));
-
-        $created->assertStatus(202);
-        $created->assertJsonPath('status', 'pending_approval');
-        $created->assertJsonPath('approval.status', 'pending');
-        $created->assertJsonPath('approval.required_permission', 'protection.recovery');
-        $created->assertJsonPath('commands.0.status', 'pending_approval');
-        $this->assertNull($created->json('commands.0.job_id'));
-        $this->assertSame(0, DmsJob::query()->count());
-        $approvalId = $created->json('approval.id');
+        $approvalId = $this->pendingUninstall($device, $requester);
 
         // The generic approval endpoints must not be able to flip it behind the module's back.
         $generic = $this->makeUser(['remediation.approve']);
@@ -384,22 +417,26 @@ class ProtectionCommandApiTest extends TestCase
         $this->assertSame('pending', ApprovalRequest::query()->findOrFail($approvalId)->status);
 
         // A user without the permission cannot decide it.
-        $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", [], $this->bearer($this->makeUser(['protection.operate'])))->assertStatus(403);
+        $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", ['confirm_password' => 'password'], $this->bearer($this->makeUser(['protection.operate'])))->assertStatus(403);
 
-        $approved = $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", ['note' => 'OK'], $this->bearer($approver));
+        // No password or a wrong one: nothing changes.
+        $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", [], $this->bearer($approver))->assertStatus(422)->assertJsonStructure(['errors' => ['confirm_password']]);
+        $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", ['confirm_password' => 'wrong'], $this->bearer($approver))->assertStatus(422);
+        $this->assertSame('pending', ApprovalRequest::query()->findOrFail($approvalId)->status);
+        $this->assertSame(0, DmsJob::query()->count());
+
+        $approved = $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", ['note' => 'OK', 'confirm_password' => 'password'], $this->bearer($approver));
         $approved->assertOk();
         $approved->assertJsonPath('approval.status', 'approved')->assertJsonPath('released', 1)->assertJsonPath('commands.0.status', 'queued');
         $this->assertSame('protection_engine_uninstall', DmsJob::query()->firstOrFail()->job_type);
-        $this->assertSame('Retiring lab 3', DmsJob::query()->firstOrFail()->payload['reason']);
 
-        $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", [], $this->bearer($approver))->assertStatus(409)->assertJsonPath('code', 'approval_already_decided');
+        $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", ['confirm_password' => 'password'], $this->bearer($approver))->assertStatus(409)->assertJsonPath('code', 'approval_already_decided');
     }
 
     public function test_rejecting_an_uninstall_creates_no_job(): void
     {
         $device = $this->makeDevice();
-        $created = $this->postJson('/api/v1/protection/commands', ['action' => 'engine_uninstall', 'reason' => 'Retiring lab 3', 'targets' => ['device_ids' => [$device->id]]], $this->bearer($this->makeUser(['protection.recovery'])));
-        $approvalId = $created->json('approval.id');
+        $approvalId = $this->pendingUninstall($device);
 
         $rejected = $this->postJson("/api/v1/protection/approvals/{$approvalId}/reject", ['note' => 'Not approved'], $this->bearer($this->makeUser(['protection.recovery'])));
 
@@ -418,23 +455,28 @@ class ProtectionCommandApiTest extends TestCase
         $this->assertSame('pending', $unrelated->fresh()->status);
     }
 
-    public function test_the_four_eyes_setting_blocks_self_approval_through_the_api(): void
+    public function test_the_requester_may_approve_their_own_pending_request_through_the_api(): void
     {
         $device = $this->makeDevice();
         $requester = $this->makeUser(['protection.recovery', 'protection.manage']);
-        $this->putJson('/api/v1/protection/settings', ['require_distinct_approver' => true], $this->bearer($requester))->assertOk();
-        $created = $this->postJson('/api/v1/protection/commands', ['action' => 'engine_uninstall', 'reason' => 'Retiring lab 3', 'targets' => ['device_ids' => [$device->id]]], $this->bearer($requester));
-        $approvalId = $created->json('approval.id');
+        $approvalId = $this->pendingUninstall($device, $requester);
 
-        $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", [], $this->bearer($requester))->assertStatus(403)->assertJsonPath('code', 'self_approval_not_allowed');
-        $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", [], $this->bearer($this->makeUser(['protection.recovery'])))->assertOk();
+        $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", ['confirm_password' => 'password'], $this->bearer($requester))->assertOk()->assertJsonPath('approval.status', 'approved');
+    }
+
+    public function test_the_settings_api_no_longer_has_a_distinct_approver_rule(): void
+    {
+        $user = $this->makeUser(['protection.manage', 'protection.view']);
+
+        $this->getJson('/api/v1/protection/settings', $this->bearer($user))->assertOk()->assertJsonMissingPath('require_distinct_approver');
+        $this->putJson('/api/v1/protection/settings', ['require_distinct_approver' => true], $this->bearer($user))->assertOk()->assertJsonMissingPath('require_distinct_approver');
     }
 
     public function test_uninstall_requires_a_reason(): void
     {
         $device = $this->makeDevice();
 
-        $this->postJson('/api/v1/protection/commands', ['action' => 'engine_uninstall', 'targets' => ['device_ids' => [$device->id]]], $this->bearer($this->makeUser(['protection.recovery'])))
+        $this->postJson('/api/v1/protection/commands', ['action' => 'engine_uninstall', 'confirm_password' => 'password', 'targets' => ['device_ids' => [$device->id]]], $this->bearer($this->makeUser(['protection.recovery'])))
             ->assertStatus(422)->assertJsonStructure(['errors' => ['reason']]);
     }
 }

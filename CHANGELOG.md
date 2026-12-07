@@ -10,6 +10,33 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.5] - 2026-12-07
+
+### Changed
+
+- **Dangerous actions are confirmed with your own password; no second person is needed.** Engine uninstall, Native
+  Protection install and uninstall, discarding maintenance changes, emergency recovery codes, commands that run as
+  SYSTEM, privileged policies, agent policies that allow commands, application control enforce, revealing local
+  administrator passwords, temporary administrator rights, role rules that give administrator rights, patch runs that
+  restart protected PCs, automation runs, remote sessions and helpdesk changes now ask the acting admin for their
+  password and run at once. The approval is still recorded in their name, and every confirmation and refused password is
+  in the audit log. Actions proposed by the AI assistant or an automation still wait until an admin confirms them with
+  their password. The settings `protection.approvals.require_distinct_approver` and
+  `DMS_POLICY_PRIVILEGED_REQUIRE_SECOND_PERSON` are gone.
+- The generic approvals page refuses protection approvals; they are decided only in the protection area.
+
+### Removed
+
+- The "Start Agent Backend" button and the `/admin/agent/backend/start` page. The server runs the agent backend as a
+  service and restarts it by itself; the pages point to `sudo dmsctl logs agent-backend` when it is down.
+
+### Fixed
+
+- **Uploaded logos did not show** when the dashboard was opened through another address than the one it was installed
+  with: branding images are now stored and shown as site paths (`/uploads/branding/...`). Email keeps full links.
+- The device page described the agent uninstall wrongly; the text now says what is removed.
+- .NET build caches (`agent/.nuget/`, `.dotnet/`) are no longer tracked by git.
+
 ## [0.9.4] - 2026-12-07
 
 ### Fixed

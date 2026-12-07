@@ -13,7 +13,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * Workstation Protection settings (offline threshold, command expiry, maintenance concurrency, approvals,
+ * Workstation Protection settings (offline threshold, command expiry, maintenance concurrency,
  * recovery limits, artifact base URL) and the local console password.
  */
 class SettingsController extends ProtectionApiController
@@ -29,7 +29,6 @@ class SettingsController extends ProtectionApiController
             'offline_after_minutes' => ['sometimes', 'integer', 'min:1', 'max:1440'],
             'default_command_expiry_minutes' => ['sometimes', 'integer', 'min:5', 'max:10080'],
             'max_maintenance_concurrency' => ['sometimes', 'integer', 'min:1', 'max:500'],
-            'require_distinct_approver' => ['sometimes', 'boolean'],
             'recovery_max_codes_per_device_per_hour' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'event_retention_days' => ['sometimes', 'integer', 'min:7', 'max:3650'],
             'artifact_base_url' => ['sometimes', 'nullable', 'url', 'max:255'],

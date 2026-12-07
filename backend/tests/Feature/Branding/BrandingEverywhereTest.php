@@ -64,8 +64,9 @@ class BrandingEverywhereTest extends TestCase
             $response->assertOk();
             $html = $response->getContent();
             $this->assertBranded($html, $name);
-            $this->assertStringContainsString('src="https://dms.example.test/uploads/branding/logo.png"', $html, "$name shows the logo");
-            $this->assertStringContainsString('href="https://dms.example.test/uploads/branding/favicon.png"', $html, "$name uses the favicon");
+            // Images DMS serves itself are shown by path, whatever host name the page was opened with.
+            $this->assertStringContainsString('src="/uploads/branding/logo.png"', $html, "$name shows the logo");
+            $this->assertStringContainsString('href="/uploads/branding/favicon.png"', $html, "$name uses the favicon");
             $this->assertStringContainsString('--brand-primary-strong:', $html);
         }
     }
@@ -160,7 +161,8 @@ class BrandingEverywhereTest extends TestCase
         $this->assertStringContainsString('Sent by '.self::CUSTOM, $mail['body'], 'plain-text alternative is branded');
         $this->assertStringNotContainsString('<', $mail['body']);
         $this->assertStringContainsString('data-brand-header', $mail['html']);
-        $this->assertStringContainsString('src="https://dms.example.test/uploads/branding/logo.png"', $mail['html']);
+        // An email needs a full address: built from this server's configured address.
+        $this->assertStringContainsString('src="'.url('/uploads/branding/logo.png').'"', $mail['html']);
         $this->assertStringNotContainsString('DMS Admin', $mail['html']);
     }
 

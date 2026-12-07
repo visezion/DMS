@@ -26,8 +26,8 @@ use Throwable;
  *
  * Roll back = apply an old snapshot as a NEW change, through the owning module, so its approvals and audit still apply:
  *   policy / protection policy  a new DRAFT version with the old rules (publishing it is the normal Policies flow)
- *   lockdown                    LockdownPolicyService::restoreConfig (enforcing configurations still need a second person)
- *   agent policy                AgentPolicyService::propose (widening run_command still needs a second person)
+ *   lockdown                    LockdownPolicyService::restoreConfig (the controller asks for the admin's password first; an enforcing configuration is approved in the same step, in the admin's name)
+ *   agent policy                AgentPolicyService::propose (widening run_command asks for the admin's password)
  *   integration                 ConnectorManager::update with the old non-secret settings (stored secrets stay as they are)
  */
 class ConfigVersionService
@@ -141,7 +141,7 @@ class ConfigVersionService
     /**
      * @return array{status:string,message:string,new_version:?ConfigVersion}
      */
-    public function rollback(ConfigVersion $target, User $actor): array
+    public function rollback(ConfigVersion $target, User $actor, mixed $password = null): array
     {
         $required = 'policies.write';
         if ($target->entity_type === 'integration') {
@@ -151,13 +151,22 @@ class ConfigVersionService
             throw new InvalidArgumentException('Rolling back needs the config.history.rollback and '.$required.' permissions.');
         }
         $snap = (array) $target->snapshot;
+        // Agent policy: widening run_command asks for the admin's own password first, outside the transaction (a denial stays audited).
+        $passwordChecked = false;
+        if ($target->entity_type === 'agent_policy') {
+            $agentPolicies = app(AgentPolicyService::class);
+            if ($agentPolicies->needsConfirmation((string) $snap['scope_type'], (string) $snap['scope_id'], (array) $snap['settings'])) {
+                $agentPolicies->confirm($actor, $password, (string) $snap['scope_type'], (string) $snap['scope_id']);
+                $passwordChecked = true;
+            }
+        }
         self::$suppress = true;
         try {
             $result = DB::transaction(fn () => match ($target->entity_type) {
                 'policy', 'protection_policy', 'lockdown' => collect((array) ($snap['rules'] ?? []))->contains(fn ($r) => ($r['rule_type'] ?? '') === 'app_control')
                     ? $this->rollbackLockdown($target, $snap, $actor)
                     : $this->rollbackPolicy($target, $snap, $actor),
-                'agent_policy' => $this->rollbackAgentPolicy($target, $snap, $actor),
+                'agent_policy' => $this->rollbackAgentPolicy($target, $snap, $actor, $password, $passwordChecked),
                 'integration' => $this->rollbackIntegration($target, $snap, $actor),
                 default => throw new InvalidArgumentException('This configuration type cannot be rolled back.'),
             });
@@ -196,21 +205,27 @@ class ConfigVersionService
         if (! $rule) {
             throw new InvalidArgumentException('This version has no application-control rule that can be restored.');
         }
-        $r = app(LockdownPolicyService::class)->restoreConfig($policy, (array) $rule['config'], $actor, 'human', 'Rollback to configuration version '.$target->version);
+        app(LockdownPolicyService::class)->restoreConfig($policy, (array) $rule['config'], $actor, 'human', 'Rollback to configuration version '.$target->version, true);
 
-        return $r['status'] === 'applied'
-            ? ['status' => 'applied', 'message' => 'The earlier application-control configuration was published as a new revision.']
-            : ['status' => 'approval_requested', 'message' => 'That configuration enforces, so a second person must approve it first ('.($r['approval']->display_id ?? 'approval').').'];
+        return ['status' => 'applied', 'message' => 'The earlier application-control configuration was published as a new revision.'];
+    }
+
+    /** True when rolling this version back restores an application-control (lockdown) configuration; the controller asks for the password first. */
+    public function isLockdownRestore(ConfigVersion $target): bool
+    {
+        return in_array($target->entity_type, ['policy', 'protection_policy', 'lockdown'], true)
+            && collect((array) (((array) $target->snapshot)['rules'] ?? []))->contains(fn ($r) => ($r['rule_type'] ?? '') === 'app_control');
     }
 
     /** @return array{status:string,message:string} */
-    private function rollbackAgentPolicy(ConfigVersion $target, array $snap, User $actor): array
+    private function rollbackAgentPolicy(ConfigVersion $target, array $snap, User $actor, mixed $password = null, bool $passwordChecked = false): array
     {
-        $p = app(AgentPolicyService::class)->propose((string) $snap['scope_type'], (string) $snap['scope_id'], (array) $snap['settings'], $actor);
+        // Widening run_command asks for the admin's own password (a wrong one throws a ValidationException before anything changes).
+        $p = app(AgentPolicyService::class)->propose((string) $snap['scope_type'], (string) $snap['scope_id'], (array) $snap['settings'], $actor, $password, $passwordChecked);
 
         return $p->status === 'active'
             ? ['status' => 'applied', 'message' => 'The earlier agent policy was activated as a new definition.']
-            : ['status' => 'approval_requested', 'message' => 'That agent policy widens run_command, so a second person with remediation.approve must approve it first.'];
+            : ['status' => 'approval_requested', 'message' => 'That agent policy is waiting for confirmation with a password.'];
     }
 
     /** @return array{status:string,message:string} */

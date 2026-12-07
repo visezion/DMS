@@ -22,6 +22,7 @@ use App\Services\Patch\PatchApprovalService;
 use App\Services\Patch\PatchRules;
 use App\Services\Patch\PatchRunEngine;
 use App\Services\Patch\PatchRunService;
+use App\Services\Security\ActionConfirmation;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -139,6 +140,7 @@ class PatchController extends Controller
             'window_minutes' => ['nullable', 'integer', 'min:30', 'max:1440'],
             'on_failure' => ['nullable', 'in:keep_maintenance,refreeze_anyway'],
             'max_reboot_cycles' => ['nullable', 'integer', 'min:0', 'max:3'],
+            'confirm_password' => ['nullable', 'string', 'max:255'],
         ]);
         [$kind, $id] = array_pad(explode(':', $data['target'], 2), 2, null);
         $input = $data + ['allow_reboot' => $request->boolean('allow_reboot', true)];
@@ -151,13 +153,17 @@ class PatchController extends Controller
         }
 
         try {
-            $run = $service->create($input, $this->user($request), $this->actorType($request));
+            $user = $this->user($request);
+            $run = $service->create($input, $user, $this->actorType($request), function () use ($request, $user): void {
+                // Only asked for when the run thaws protected PCs; a wrong password creates nothing.
+                app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'patch.run.create', 'patch_run', 'new');
+            });
         } catch (PatchException $e) {
             return back()->with('patch_error', ['message' => $e->getMessage(), 'code' => $e->errorCode]);
         }
 
         return redirect()->route('admin.patch.runs.show', ['runId' => $run->id])->with('status', $run->status === 'awaiting_approval'
-            ? 'Scheduled. This run restarts protected PCs, so a second person has to approve it before it starts.'
+            ? 'Scheduled and approved. It starts when the window opens.'
             : 'Scheduled. It starts when the window opens.');
     }
 
@@ -183,6 +189,8 @@ class PatchController extends Controller
 
     private function doApprove(PatchRunService $service, PatchRun $run, Request $request): string
     {
+        $request->validate(ActionConfirmation::rule());
+        app(ActionConfirmation::class)->require($this->user($request), $request->input('confirm_password'), 'patch.run.approve', 'patch_run', (string) $run->id);
         $service->approve($run, $this->user($request), $this->actorType($request));
 
         return 'Approved. The run starts when its window opens.';

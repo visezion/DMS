@@ -9,18 +9,23 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\Policies\PolicyCommandRedactor;
 use App\Services\Policies\PrivilegedExecutionService;
+use App\Services\Security\ActionConfirmation;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
- * Two-person approval for raw command jobs (run_command): the script runs with the agent's rights (SYSTEM) on every target.
+ * Password-confirmed approval for raw command jobs (run_command): the script runs with the agent's rights (SYSTEM) on every target.
  *
  *  - Every new run_command job, whoever or whatever creates it (Jobs page, API, rollback of a remediation, autonomous response),
- *    starts as "awaiting_approval" (DmsJob model hook) and is never handed to a device in that state.
- *  - Writing one by hand needs policies.privileged_execute; the person states a reason, which opens the request.
- *  - A second person with policies.privileged_execute, who did not create the job or ask for the approval, approves it; the job is
- *    then queued. The approval is bound to a hash of the exact job (type, target, payload), and check-in re-checks it, so a job whose
+ *    starts as "awaiting_approval" (DmsJob model hook, the safety net) and is never handed to a device in that state.
+ *  - An admin with policies.privileged_execute who creates one on the Jobs page (or through the API with confirm_password)
+ *    confirms with their own password: the job is created held and released in the same request (confirmAndRelease/release),
+ *    with an approval record in their name, so it is queued at once and the audit trail stays.
+ *  - Jobs created by automation, AI or the API without confirm_password stay held until one admin with that permission confirms
+ *    with their password (job page or API). No second person is needed; the requester may confirm.
+ *  - The approval is bound to a hash of the exact job (type, target, payload), and check-in re-checks it, so a job whose
  *    content changed after approval is not delivered.
- *  - A request not decided within the time limit expires, and so does the job (housekeeping). A refused job is cancelled.
+ *  - A held job not confirmed within the time limit expires (housekeeping). A refused job is cancelled.
  *  - Every step is audited; the script text in audit rows and on screen is redacted (passwords, tokens).
  */
 class PrivilegedJobApproval
@@ -55,64 +60,97 @@ class PrivilegedJobApproval
     }
 
     /**
-     * Opens the approval request of a held job.
+     * Checks the password of the acting admin for a command job that is about to be created (the job id is not known yet).
+     * A wrong password throws a ValidationException on confirm_password; nothing may be created then.
      */
-    public function request(DmsJob $job, User $requester, string $reason): ApprovalRequest
+    public function assertConfirmed(User $user, mixed $password, string $jobId = 'new'): void
     {
-        $reason = $this->reason($reason);
-        if ($job->status !== self::STATUS) {
-            throw new RuntimeException('This job is not waiting for approval.');
+        if (! $this->mayAuthor($user)) {
+            throw new RuntimeException('You need the "'.PrivilegedExecutionService::PERMISSION.'" permission to approve command jobs.');
         }
-        if (! $this->mayAuthor($requester)) {
-            throw new RuntimeException('You need the "'.PrivilegedExecutionService::PERMISSION.'" permission to ask for approval of a command job.');
-        }
-        $state = $this->state($job);
-        if ($state['status'] === 'pending') {
-            throw new RuntimeException('There is already a request waiting for a second person.');
-        }
-        $approval = ApprovalRequest::query()->create([
-            'request_type' => self::REQUEST_TYPE, 'request_ref_id' => $job->id, 'risk_level' => 'high', 'reason' => $reason,
-            'requested_by' => $requester->id, 'required_role' => PrivilegedExecutionService::PERMISSION, 'status' => 'pending',
-            'expires_at' => now()->addHours($this->ttlHours()), 'content_sha256' => self::contentHash($job),
-        ]);
-        $this->audit->log('job.privileged.approval_requested', 'job', $job->id, null, ['reason' => $reason] + $this->auditView($job), $requester->id);
-
-        return $approval;
+        app(ActionConfirmation::class)->require($user, $password, 'job.privileged', 'job', $jobId);
     }
 
-    public function decide(DmsJob $job, User $decider, bool $approve, string $reason): ApprovalRequest
+    /**
+     * One step: the admin confirms with their own password and the held command job is queued at once. The approval record is
+     * created (or, for an older pending one, decided) in the admin's name, so dispatchable() is true and the audit trail stays.
+     */
+    public function confirmAndRelease(DmsJob $job, User $user, string $reason, mixed $password): ApprovalRequest
+    {
+        if ($job->status !== self::STATUS) {
+            throw new RuntimeException('This job is not waiting for confirmation.');
+        }
+        $this->reason($reason);
+        $this->assertConfirmed($user, $password, (string) $job->id);
+
+        return $this->release($job, $user, $reason);
+    }
+
+    /**
+     * Releases a held job whose password confirmation was already checked (assertConfirmed). The approval is recorded as
+     * approved by $user; a pending request from before is decided instead of duplicated.
+     */
+    public function release(DmsJob $job, User $user, string $reason): ApprovalRequest
+    {
+        $reason = $this->reason($reason);
+        if (! $this->mayAuthor($user)) {
+            throw new RuntimeException('You need the "'.PrivilegedExecutionService::PERMISSION.'" permission to approve command jobs.');
+        }
+
+        return DB::transaction(function () use ($job, $user, $reason): ApprovalRequest {
+            $pending = ApprovalRequest::query()->where('request_type', self::REQUEST_TYPE)->where('request_ref_id', $job->id)->where('status', 'pending')->latest('created_at')->first();
+            $decision = ['status' => 'approved', 'decided_by' => $user->id, 'decided_at' => now(), 'decision_note' => $reason, 'content_sha256' => self::contentHash($job)];
+            if ($pending !== null) {
+                $pending->update($decision);
+                $approval = $pending;
+            } else {
+                $approval = ApprovalRequest::query()->create($decision + [
+                    'request_type' => self::REQUEST_TYPE, 'request_ref_id' => $job->id, 'risk_level' => 'high', 'reason' => $reason,
+                    'requested_by' => $user->id, 'required_role' => PrivilegedExecutionService::PERMISSION,
+                    'expires_at' => now()->addHours($this->ttlHours()),
+                ]);
+            }
+            $job->forceFill(['status' => 'queued'])->save();
+            $this->audit->log('job.privileged.approved', 'job', $job->id, ['status' => self::STATUS], ['status' => 'queued', 'reason' => $reason, 'confirmation' => 'password'] + $this->auditView($job), $user->id);
+
+            return $approval->refresh();
+        });
+    }
+
+    /**
+     * Decides a held job. Approving asks for the admin's own password (the requester may approve); refusing cancels the job.
+     */
+    public function decide(DmsJob $job, User $decider, bool $approve, string $reason, mixed $password = null): ApprovalRequest
     {
         if (! $this->mayAuthor($decider)) {
             throw new RuntimeException('You need the "'.PrivilegedExecutionService::PERMISSION.'" permission to approve or refuse command jobs.');
         }
-        $reason = $this->reason($reason);
-        $state = $this->state($job);
-        if ($state['status'] !== 'pending' || $state['approval'] === null) {
-            throw new RuntimeException('There is no request waiting for a decision.');
-        }
-        $approval = $state['approval'];
-        if (! hash_equals((string) $approval->content_sha256, self::contentHash($job))) {
-            $approval->update(['status' => 'invalidated', 'decided_at' => now(), 'decision_note' => 'The job changed after the request.']);
-            throw new RuntimeException('The job changed after the request; ask again.');
-        }
-        // config policies.privileged.require_second_person: off only on a one-administrator install (the decision is still recorded).
-        foreach ((bool) config('policies.privileged.require_second_person', true) ? [$job->created_by, $approval->requested_by] : [] as $id) {
-            if ($id !== null && (int) $id === (int) $decider->id) {
-                $this->audit->log('job.privileged.approval_refused', 'job', $job->id, null, ['reason' => 'same_person'], $decider->id);
-
-                throw new RuntimeException('A second person must decide. You created this job or asked for its approval yourself.');
-            }
-        }
-        $approval->update(['status' => $approve ? 'approved' : 'rejected', 'decided_by' => $decider->id, 'decided_at' => now(), 'decision_note' => $reason]);
         if ($approve) {
-            $job->forceFill(['status' => 'queued'])->save();
-        } else {
+            return $this->confirmAndRelease($job, $decider, $reason, $password);
+        }
+        $reason = $this->reason($reason);
+        if ($job->status !== self::STATUS) {
+            throw new RuntimeException('This job is not waiting for confirmation.');
+        }
+
+        return DB::transaction(function () use ($job, $decider, $reason): ApprovalRequest {
+            $approval = ApprovalRequest::query()->where('request_type', self::REQUEST_TYPE)->where('request_ref_id', $job->id)->where('status', 'pending')->latest('created_at')->first();
+            $decision = ['status' => 'rejected', 'decided_by' => $decider->id, 'decided_at' => now(), 'decision_note' => $reason];
+            if ($approval !== null) {
+                $approval->update($decision);
+            } else {
+                $approval = ApprovalRequest::query()->create($decision + [
+                    'request_type' => self::REQUEST_TYPE, 'request_ref_id' => $job->id, 'risk_level' => 'high', 'reason' => $reason,
+                    'requested_by' => $decider->id, 'required_role' => PrivilegedExecutionService::PERMISSION,
+                    'expires_at' => now()->addHours($this->ttlHours()), 'content_sha256' => self::contentHash($job),
+                ]);
+            }
             $job->forceFill(['status' => 'cancelled'])->save();
             JobRun::query()->where('job_id', $job->id)->where('status', 'pending')->update(['status' => 'cancelled', 'finished_at' => now()]);
-        }
-        $this->audit->log($approve ? 'job.privileged.approved' : 'job.privileged.rejected', 'job', $job->id, ['status' => self::STATUS], ['status' => $job->status, 'reason' => $reason] + $this->auditView($job), $decider->id);
+            $this->audit->log('job.privileged.rejected', 'job', $job->id, ['status' => self::STATUS], ['status' => 'cancelled', 'reason' => $reason] + $this->auditView($job), $decider->id);
 
-        return $approval->refresh();
+            return $approval->refresh();
+        });
     }
 
     /**

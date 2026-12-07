@@ -127,7 +127,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     Route::post('/policies/{policyId}/versions/{versionId}/assignments', [PolicyController::class, 'assignPolicyVersion'])->middleware('permission:policies.write')->name('policies.versions.assignments.create');
     Route::delete('/policies/{policyId}/versions/{versionId}/assignments/{assignmentId}', [PolicyController::class, 'deletePolicyAssignment'])->middleware('permission:policies.write')->name('policies.versions.assignments.delete');
     Route::delete('/policies/{policyId}/versions/{versionId}/user-assignments/{assignmentId}', [PolicyController::class, 'deleteUserPolicyAssignment'])->middleware('permission:policies.write')->name('policies.versions.user-assignments.delete');
-    Route::post('/policies/{policyId}/versions/{versionId}/privileged/request', [PrivilegedExecutionController::class, 'request'])->middleware('permission:policies.write')->name('policies.versions.privileged.request');
+    Route::post('/policies/{policyId}/versions/{versionId}/privileged/request', [PrivilegedExecutionController::class, 'request'])->middleware(['permission:policies.write', 'permission:policies.privileged_execute'])->name('policies.versions.privileged.request');
     Route::post('/policies/{policyId}/versions/{versionId}/privileged/approve', [PrivilegedExecutionController::class, 'approve'])->middleware('permission:policies.privileged_execute')->name('policies.versions.privileged.approve');
     Route::post('/policies/{policyId}/versions/{versionId}/privileged/reject', [PrivilegedExecutionController::class, 'reject'])->middleware('permission:policies.privileged_execute')->name('policies.versions.privileged.reject');
     Route::post('/policies/{policyId}/versions/{versionId}/privileged/cancel', [PrivilegedExecutionController::class, 'cancel'])->middleware('permission:policies.privileged_execute')->name('policies.versions.privileged.cancel');
@@ -160,7 +160,6 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
         Route::post('/agent/releases/generate-json', [AgentReleaseController::class, 'generateAgentInstallerJson'])->name('agent.releases.generate-json');
         Route::post('/agent/push-update', [AgentController::class, 'pushAgentUpdate'])->name('agent.push-update');
         Route::post('/agent/test-connectivity', [AgentController::class, 'testAgentApiConnectivity'])->name('agent.test-connectivity');
-        Route::post('/agent/backend/start', [AgentController::class, 'startAgentBackendServer'])->middleware('permission:platform.admin')->name('agent.backend.start');
         Route::get('/agent/backend/status', [AgentController::class, 'agentBackendServerStatus'])->name('agent.backend.status');
     });
     Route::get('/getting-started', [DocsController::class, 'gettingStarted'])->name('getting-started');

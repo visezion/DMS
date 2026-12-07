@@ -22,7 +22,7 @@
             <p class="text-sm font-semibold text-slate-800">Remote support</p>
             <a class="text-xs underline" href="{{ route('admin.remote.sessions') }}">All sessions</a>
         </div>
-        <p class="mt-1 text-xs text-slate-600">Rule for this computer: {{ \App\Services\Remote\RemoteRules::MODES[$rmPolicy['mode']] }}@if ($rmPolicy['require_approval']), a second person approves @endif, up to {{ $rmPolicy['max_minutes'] }} minutes.</p>
+        <p class="mt-1 text-xs text-slate-600">Rule for this computer: {{ \App\Services\Remote\RemoteRules::MODES[$rmPolicy['mode']] }}@if ($rmPolicy['require_approval']), you confirm with your password @endif, up to {{ $rmPolicy['max_minutes'] }} minutes.</p>
         @if ($rmAvailable === [])
             <p class="mt-2 text-xs text-slate-600">No remote tool is switched on. DMS does not include one; install MeshCentral or Guacamole yourself and add it under Settings, Integrations.</p>
         @elseif ($rmCanStart)
@@ -35,6 +35,7 @@
                         </select></label>
                     <input type="hidden" name="provider" value="{{ explode('|', array_key_first($rmUsable))[0] }}"><input type="hidden" name="method" value="{{ explode('|', array_key_first($rmUsable))[1] }}">
                     <label class="text-xs text-slate-600 md:col-span-2">Reason (required, shown to the person at the PC and kept in the audit log)<input name="reason" required minlength="5" maxlength="500" class="w-full rounded border border-slate-300 px-2 py-1 text-sm" placeholder="Printer will not install, ticket 1234"></label>
+                    @if ($rmPolicy['require_approval'] && auth()->user()?->hasPermission('remote.unattended'))<x-ui.confirm-password class="md:col-span-3" />@endif
                     <div class="md:col-span-3"><button class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm text-white" type="submit">Remote support</button></div>
                 </form>
             @else

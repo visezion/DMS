@@ -53,14 +53,15 @@
                 <li>{{ LockdownText::ADMIN_NOTE }}</li>
             </ul>
             @if ($pending && $pending->expires_at?->isFuture())
-                <p class="mt-3 font-medium">Request {{ $pending->display_id }} is waiting for a second person.</p>
+                <p class="mt-3 font-medium">Request {{ $pending->display_id }} is waiting for approval (older request). Decide it below.</p>
             @elseif (! $readyToAsk)
                 <p class="mt-3 font-medium">Not available yet: not every PC passed the audit (see above).</p>
             @else
                 <form method="post" action="{{ route('admin.lockdown.policies.request-enforce', ['policyId' => $policy->id]) }}" class="mt-3 space-y-2">@csrf
                     <label class="block text-xs">Why now? (optional)<input type="text" name="reason" maxlength="300" class="pr-field mt-1 w-full"></label>
                     <label class="block text-xs">Type ENFORCE to confirm<input type="text" name="confirm" autocomplete="off" class="pr-field mt-1 w-full max-w-xs" required></label>
-                    <button type="submit" class="pr-btn pr-btn-danger" data-request-enforce>Ask a second person to approve enforce</button>
+                    <x-ui.confirm-password class="max-w-xs" />
+                    <button type="submit" class="pr-btn pr-btn-danger" data-request-enforce>Enforce</button>
                 </form>
             @endif
         </section>

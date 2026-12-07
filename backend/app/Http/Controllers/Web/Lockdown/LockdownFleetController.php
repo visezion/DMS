@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web\Lockdown;
 
 use App\Models\Policy;
 use App\Services\Lockdown\LockdownConfig;
+use App\Services\Security\ActionConfirmation;
 use App\Services\Lockdown\LockdownFleetView;
 use App\Services\Lockdown\LockdownPolicyService;
 use Illuminate\Http\RedirectResponse;
@@ -12,7 +13,7 @@ use Illuminate\Contracts\View\View;
 
 /**
  * Fleet page "Application control": per-device mode and audit progress, apps the fleet would have blocked with the
- * "Allow this app" action, the policies that are ready to enforce, and the approvals waiting for a second person.
+ * "Allow this app" action, the policies that are ready to enforce, and the older approvals still waiting.
  */
 class LockdownFleetController extends LockdownController
 {
@@ -44,20 +45,26 @@ class LockdownFleetController extends LockdownController
 
         $current = $service->current($policy);
         abort_if($current === null, 404);
-        // Adding an app while the policy enforces is an enforce-level change: it needs the enforce permission and a second person's approval.
+        // Adding an app while the policy enforces is an enforce-level change: it needs the enforce permission and the admin's own password.
         $this->abortUnlessCan($request, LockdownConfig::mode($current['config']) === 'enforce' ? 'app_control.enforce' : 'app_control.audit');
 
-        return $this->attempt($request, function () use ($service, $policy, $data, $user, $request): string {
+        $enforcing = LockdownConfig::mode($current['config']) === 'enforce';
+        if ($enforcing) {
+            $request->validate(ActionConfirmation::rule());
+            app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'lockdown.allow_app', 'policy', (string) $policy->id);
+        }
+
+        return $this->attempt($request, function () use ($service, $policy, $data, $user, $request, $enforcing): string {
             $result = $service->allowApp($policy, [
                 'kind' => $data['kind'],
                 'sha256' => $data['sha256'] ?? null,
                 'path' => $data['path'] ?? null,
                 'name' => $data['name'] ?? null,
-            ], $user, $this->actorType($request));
+            ], $user, $this->actorType($request), $enforcing);
 
             return match ($result['status']) {
                 'already_allowed' => 'That app is already allowed.',
-                'approval_requested' => 'Waiting for a second person: this policy is enforcing, so a person who is not you must approve the new app ('.$result['approval']->display_id.').',
+                'applied' => $enforcing ? 'App allowed. The updated policy goes to the PCs at their next check-in ('.$result['approval']->display_id.').' : 'App allowed. The updated policy goes to the PCs at their next check-in; nothing is blocked while the policy audits.',
                 default => 'App allowed. The updated policy goes to the PCs at their next check-in; nothing is blocked while the policy audits.',
             };
         }, 'App allowed.');

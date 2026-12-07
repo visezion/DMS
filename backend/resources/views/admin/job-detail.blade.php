@@ -209,11 +209,11 @@
             <section class="rounded-2xl border {{ $job->status === \App\Services\Jobs\PrivilegedJobApproval::STATUS ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-slate-200 bg-white text-slate-800' }} p-4 text-sm space-y-2" data-job-approval="{{ $approval['status'] }}">
                 <p class="font-semibold">
                     @if ($job->status === \App\Services\Jobs\PrivilegedJobApproval::STATUS)
-                        This command runs as SYSTEM on the devices. It is held until a second person approves it.
+                        This command runs as SYSTEM on the devices. It is held until an administrator confirms it with their password.
                     @elseif ($approval['status'] === 'approved')
-                        Approved by a second person.
+                        Confirmed with the administrator's password.
                     @elseif ($approval['status'] === 'rejected')
-                        Refused by a second person. The job was cancelled.
+                        Refused. The job was cancelled.
                     @else
                         Command job.
                     @endif
@@ -224,23 +224,16 @@
                 @endif
                 <div><p class="text-xs font-medium">Script (passwords and tokens masked)</p><pre class="mt-1 max-h-64 overflow-auto rounded bg-slate-900 p-2 text-xs text-slate-100">{{ $script }}</pre></div>
                 @if ($job->status === \App\Services\Jobs\PrivilegedJobApproval::STATUS && $canPrivileged)
-                    @if ($approval['status'] === 'pending')
-                        <form method="POST" action="{{ route('admin.jobs.approval.decide', $job->id) }}" class="flex flex-wrap items-end gap-2" data-job-decide>
-                            @csrf
-                            <input class="ds-input text-xs" name="reason" required minlength="5" maxlength="1000" placeholder="Your reason">
-                            <x-ui.button size="sm" variant="primary" type="submit" name="decision" value="approve">Approve</x-ui.button>
-                            <x-ui.button size="sm" variant="danger" type="submit" name="decision" value="reject">Refuse</x-ui.button>
-                        </form>
-                        <p class="text-xs">You cannot decide on a job you created or asked about yourself.</p>
-                    @else
-                        <form method="POST" action="{{ route('admin.jobs.approval.request', $job->id) }}" class="flex flex-wrap items-end gap-2" data-job-request>
-                            @csrf
-                            <input class="ds-input text-xs" name="reason" required minlength="5" maxlength="1000" placeholder="Why this command must run on these devices">
-                            <x-ui.button size="sm" type="submit">Ask for approval</x-ui.button>
-                        </form>
-                    @endif
+                    <form method="POST" action="{{ route('admin.jobs.approval.decide', $job->id) }}" class="flex flex-wrap items-end gap-2" data-job-decide>
+                        @csrf
+                        <input class="ds-input text-xs" name="reason" required minlength="5" maxlength="1000" placeholder="Why this command must run on these devices">
+                        <x-ui.confirm-password />
+                        <x-ui.button size="sm" variant="primary" type="submit" name="decision" value="approve">Confirm and run</x-ui.button>
+                        <x-ui.button size="sm" variant="danger" type="submit" name="decision" value="reject" formnovalidate>Refuse</x-ui.button>
+                    </form>
+                    @error('approval')<p class="text-xs text-red-700">{{ $message }}</p>@enderror
                 @elseif ($job->status === \App\Services\Jobs\PrivilegedJobApproval::STATUS)
-                    <p class="text-xs">Only people with the policies.privileged_execute permission can ask for or give this approval.</p>
+                    <p class="text-xs">Only people with the policies.privileged_execute permission can confirm this command.</p>
                 @endif
             </section>
         @endif

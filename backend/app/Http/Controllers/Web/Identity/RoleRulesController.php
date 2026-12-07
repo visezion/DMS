@@ -10,13 +10,14 @@ use App\Models\Identity\DirectoryUser;
 use App\Models\Identity\IdentityRoleRule;
 use App\Services\Identity\Roles\RoleRuleException;
 use App\Services\Identity\Roles\RoleRuleService;
+use App\Services\Security\ActionConfirmation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
  * Windows sign-in > Role rules: which OU and which DMS security groups people get in Samba AD, from OpenLDAP data. The account
- * lifecycle applies them (preview first). Privileged rules need a second person's approval.
+ * lifecycle applies them (preview first). Privileged rules take effect after the administrator confirms with their password.
  */
 class RoleRulesController extends Controller
 {
@@ -58,20 +59,36 @@ class RoleRulesController extends Controller
     public function store(Request $request): RedirectResponse
     {
         try {
+            $data = $this->rules->validate($this->input($request));
+            if ($data['privileged']) {
+                app(ActionConfirmation::class)->require($request->user(), $request->input('confirm_password'), 'identity.role_rule.save', 'identity_role_rule', (string) ($data['name'] ?? ''));
+            }
             $rule = $this->rules->create($this->input($request), $request->user()->id);
+            $approved = $rule->privileged && $request->user()->hasPermission(RoleRuleService::APPROVE_PERMISSION);
+            if ($approved) {
+                $this->rules->approveNow($rule, $request->user());
+            }
         } catch (RoleRuleException $e) {
             return back()->withInput()->withErrors(['rule' => $e->getMessage()]);
         }
 
         return redirect()->route('admin.identity.logon.roles')->with('status', $rule->privileged
-            ? 'Rule saved. It gives administrator rights, so it takes effect only after a second person approves it.'
+            ? ($approved ? 'Rule saved and confirmed with your password. It takes effect at the next account lifecycle run.' : 'Rule saved. Someone with approval rights confirms it with their password before it takes effect.')
             : 'Rule saved. The next account lifecycle run applies it; run a preview to see what changes.');
     }
 
     public function update(Request $request, IdentityRoleRule $rule): RedirectResponse
     {
         try {
-            $this->rules->update($rule, $this->input($request), $request->user()->id);
+            $data = $this->rules->validate($this->input($request), $rule);
+            $needsPassword = $data['privileged'] && ($data['content_sha256'] !== $rule->content_sha256 || $this->rules->state($rule)['status'] !== 'active');
+            if ($needsPassword) {
+                app(ActionConfirmation::class)->require($request->user(), $request->input('confirm_password'), 'identity.role_rule.save', 'identity_role_rule', (string) $rule->id);
+            }
+            $rule = $this->rules->update($rule, $this->input($request), $request->user()->id);
+            if ($needsPassword && $rule->privileged && $request->user()->hasPermission(RoleRuleService::APPROVE_PERMISSION)) {
+                $this->rules->approveNow($rule->refresh(), $request->user());
+            }
         } catch (RoleRuleException $e) {
             return back()->withInput()->withErrors(['rule' => $e->getMessage()]);
         }
@@ -86,20 +103,31 @@ class RoleRulesController extends Controller
         return redirect()->route('admin.identity.logon.roles')->with('status', 'Rule deleted. Group memberships it gave are removed at the next run; the groups and OUs stay.');
     }
 
+    /** A privileged rule that is not in effect (for example one saved before DMS stopped waiting for a second person): confirm it with your password. */
     public function requestApproval(Request $request, IdentityRoleRule $rule): RedirectResponse
     {
+        $request->validate(ActionConfirmation::rule());
+        app(ActionConfirmation::class)->require($request->user(), $request->input('confirm_password'), 'identity.role_rule.confirm', 'identity_role_rule', (string) $rule->id);
         try {
-            $this->rules->requestApproval($rule, $request->user(), (string) $request->input('reason', ''));
+            if ($request->user()->hasPermission(RoleRuleService::APPROVE_PERMISSION)) {
+                $this->rules->approveNow($rule, $request->user(), (string) $request->input('reason', 'Confirmed with the administrator own password'));
+            } else {
+                $this->rules->requestApproval($rule, $request->user(), (string) $request->input('reason', 'Asked after a password confirmation'));
+
+                return back()->with('status', 'Request sent. Someone with approval rights confirms it with their password.');
+            }
         } catch (RoleRuleException $e) {
             return back()->withErrors(['rule' => $e->getMessage()]);
         }
 
-        return back()->with('status', 'Approval requested. Another person with the approval permission must decide.');
+        return back()->with('status', 'Confirmed. The rule takes effect at the next account lifecycle run.');
     }
 
     public function decide(Request $request, IdentityRoleRule $rule): RedirectResponse
     {
+        $request->validate(ActionConfirmation::rule());
         $approve = $request->input('decision') === 'approve';
+        app(ActionConfirmation::class)->require($request->user(), $request->input('confirm_password'), 'identity.role_rule.decision', 'identity_role_rule', (string) $rule->id);
         try {
             $this->rules->decide($rule, $request->user(), $approve, (string) $request->input('reason', ''));
         } catch (RoleRuleException $e) {

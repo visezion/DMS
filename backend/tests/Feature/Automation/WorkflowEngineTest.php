@@ -265,7 +265,7 @@ class WorkflowEngineTest extends TestCase
         $this->assertSame(0, FakeAutomationAction::$executed);
     }
 
-    public function test_the_approval_step_waits_for_a_different_person_and_never_for_an_ai(): void
+    public function test_the_approval_step_waits_for_one_person_who_may_be_the_starter_and_never_for_an_ai(): void
     {
         $wf = $this->workflow([$this->approve(), ['id' => 'c', 'action' => 'fake.change']]);
         $starter = $this->makeUser(['automation.run']);
@@ -277,7 +277,7 @@ class WorkflowEngineTest extends TestCase
         $this->assertSame(0, FakeAutomationAction::$executed);
         $this->assertSame(1, ApprovalRequest::query()->where('request_type', 'automation_run')->where('request_ref_id', $run->id)->where('status', 'pending')->count());
 
-        foreach ([[$starter, 'human', 'distinct_approver_required'], [$approver, 'ai', 'human_required'], [$nobody, 'human', 'permission_required']] as [$who, $type, $code]) {
+        foreach ([[$approver, 'ai', 'human_required'], [$nobody, 'human', 'permission_required']] as [$who, $type, $code]) {
             try {
                 $this->svc->decide($run, $who, true, null, $type);
                 $this->fail('decided');
@@ -287,10 +287,11 @@ class WorkflowEngineTest extends TestCase
         }
         $this->assertSame('awaiting_approval', $run->refresh()->status);
 
-        $this->svc->decide($run, $approver, true, 'ok');
+        // No second-person rule: the person who started the run may approve it.
+        $this->svc->decide($run, $starter, true, 'ok');
         $run->refresh();
         $this->assertSame('succeeded', $run->status);
-        $this->assertSame($approver->id, $run->approved_by);
+        $this->assertSame($starter->id, $run->approved_by);
         $this->assertSame(1, FakeAutomationAction::$executed);
         $this->assertSame(1, AuditLog::query()->where('action', 'automation.approval.approved')->where('entity_id', $run->id)->count());
     }

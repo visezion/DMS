@@ -1,9 +1,11 @@
 # Local installer artifact
 tmp-installer.exe
 
-# Local agent SDK/runtime cache
+# Local agent SDK/runtime cache and NuGet package cache (agent/NuGet.Config: globalPackagesFolder; packages come from nuget.org)
 agent/.dotnet/
 agent/.dotnet-home/
+agent/.nuget/
+/.dotnet/
 
 # Built distributables
 agent/dist/

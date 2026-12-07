@@ -243,7 +243,7 @@ class DeviceCheckinController extends Controller
             if ($job->job_type === 'apply_policy' && app(\App\Services\Policies\PrivilegedExecutionService::class)->blockDelivery($job, $run)) {
                 return null;
             }
-            // The same for raw command jobs: delivered only with a second person's approval of exactly this content.
+            // The same for raw command jobs: delivered only with a password-confirmed approval of exactly this content.
             if (\App\Services\Jobs\PrivilegedJobApproval::requires((string) $job->job_type) && ! app(\App\Services\Jobs\PrivilegedJobApproval::class)->dispatchable($job)) {
                 return null;
             }

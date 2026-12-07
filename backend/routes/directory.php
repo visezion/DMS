@@ -70,7 +70,6 @@ Route::middleware('auth')->group(function () {
             Route::post('/laps/{id}/rotate', [LapsController::class, 'rotate'])->where('id', '[0-9a-f-]{36}')->name('laps.rotate');
         });
 
-        Route::post('/laps/{id}/request-reveal', [LapsController::class, 'requestReveal'])->where('id', '[0-9a-f-]{36}')->middleware('permission:directory.laps.reveal')->name('laps.request-reveal');
         Route::post('/laps/{id}/reveal', [LapsController::class, 'reveal'])->where('id', '[0-9a-f-]{36}')->middleware(['permission:directory.laps.reveal', 'throttle:10,1'])->name('laps.reveal');
         Route::post('/laps/approvals/{approvalId}', [LapsController::class, 'decide'])->where('approvalId', '[0-9a-f-]{36}')->middleware('permission:directory.access.approve')->name('laps.decide');
 

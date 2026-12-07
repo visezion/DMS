@@ -499,8 +499,8 @@ assertions in `NativeDriverPagesTest` (provider options and the "freeze D:" temp
 
 **DMS Native Protection install from the dashboard (2026-11-30, experimental).** Actions `native_preflight`, `native_install`, `native_uninstall`,
 `native_boot_once` in `ProtectionActionCatalog` / `ProtectionCommandValidator` / `ProtectionCommandService` with their jobs (`protection_native_*`,
-`DMS_PROTECTION_API.md` section 4.4): permissions `operate` / `manage`, install and uninstall always approved by a second person (the requester can never
-approve, whatever the distinct-approver setting says), server refusals `preflight_missing|failed|stale`, `native_layout_present`,
+`DMS_PROTECTION_API.md` section 4.4): permissions `operate` / `manage`, install and uninstall always confirmed with the requester's own password (0.9.5; before
+that a second person had to approve), server refusals `preflight_missing|failed|stale`, `native_layout_present`,
 `native_layout_missing`, `native_install_in_progress` (also re-checked when the job is built after the approval), `wave_size` / `wave_gap_minutes`
 staged delivery, typed storage of the pre-flight result and of install progress (`native_install_progress` events and running results) read by
 `NativeInstallFacts`, `GET /devices/{id}` `native`, AI reserved list extended. No migration. Tested by `NativeInstallTest`. Not verified: no engine or agent

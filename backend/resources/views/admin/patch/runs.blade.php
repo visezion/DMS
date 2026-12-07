@@ -3,7 +3,7 @@
     @if ($can['run'])
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-new-run>
             <h3 class="text-lg font-semibold text-slate-900">Schedule a patch run</h3>
-            <p class="mt-1 text-sm text-slate-600">A run that includes protected PCs restarts them, so a second person has to approve it before it starts.</p>
+            <p class="mt-1 text-sm text-slate-600">A run that includes protected PCs restarts them, so you confirm it with your password and it is approved at once.</p>
             <form method="post" action="{{ route('admin.patch.runs.store') }}" class="mt-3 grid gap-3 md:grid-cols-2">
                 @csrf
                 <label class="text-xs text-slate-600">Name<input class="pr-field w-full" name="name" maxlength="120" placeholder="Patch Tuesday, pilot"></label>
@@ -24,6 +24,7 @@
                 </label>
                 <label class="text-xs text-slate-600">Restarts allowed per PC (0 to 3)<input class="pr-field w-full" type="number" name="max_reboot_cycles" value="2" min="0" max="3"></label>
                 <label class="flex items-center gap-2 text-sm text-slate-700 md:col-span-2"><input type="checkbox" name="allow_reboot" value="1" checked> Restart PCs when Windows needs it to finish an update</label>
+                <x-ui.confirm-password class="md:col-span-2" />
                 <div class="md:col-span-2"><button type="submit" class="pr-btn pr-btn-primary pr-btn-sm">Schedule</button></div>
             </form>
         </section>

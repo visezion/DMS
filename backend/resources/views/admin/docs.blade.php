@@ -87,7 +87,7 @@
                     'A policy version can also go to an OU (every PC whose computer account is in it or below, through a dynamic group DMS keeps for the OU) or to people: the people of a directory group or one person. A version for people may only contain per-user (HKCU) registry rules; the agent reports which domain accounts are signed in and writes the settings only into those people\'s profiles, on every managed PC they use.',
                     'Two DMS policies that set the same registry value differently: the one with the higher priority wins on the PC (the other one leaves the value alone, also during drift checks). With equal priorities the value is reported as a conflict and not set back.',
                     'When a policy is removed, the platform can queue cleanup logic so Windows returns to its default or previous state where supported.',
-                    'Rules that can run a free-form command as SYSTEM (command rules, scheduled task commands, script steps, removal commands) are privileged. Only people with the policies.privileged_execute permission can write them, and a second person with that permission must approve the exact content before it is sent to any device. Built-in presets with unchanged command text are vetted and need no approval.',
+                    'Rules that can run a free-form command as SYSTEM (command rules, scheduled task commands, script steps, removal commands) are privileged. Only people with the policies.privileged_execute permission can write them, and the administrator confirms the exact content with their own password before it is sent to any device (no second person is needed). Built-in presets with unchanged command text are vetted and need no approval.',
                     'An approval is bound to the exact version content (any edit cancels it), expires if the version is not sent within the configured days (default 7), records a reason, and is refused for the author or last editor. Privileged versions have a device limit unless the wide scope is confirmed, and the same permission can cancel every queued job of a version in an emergency.',
                     'Passwords and tokens in command text are masked on pages, in the audit log and in job results; the device still receives the real command.',
                 ],
@@ -120,7 +120,7 @@
                     'Every remote operation eventually becomes a job and one or more device runs with statuses such as pending, running, acked, completed, or failed.',
                     'The Jobs page lets admins queue a new job manually, filter the current queue, rerun items, and inspect payload history.',
                     'Jobs are the main place to confirm whether a rollout actually executed on endpoints, not just whether it was assigned in the UI.',
-                    'A run_command job runs its script as SYSTEM, so it is held (awaiting approval) until a second person with the policies.privileged_execute permission approves it on the job page. Writing one needs that permission and a reason. This applies to every command job, also one a rollback or a re-run creates, and a job changed after approval is not delivered. Unanswered requests expire after 24 hours.',
+                    'A run_command job runs its script as SYSTEM, so writing one needs the policies.privileged_execute permission, a reason and your own password; it is then queued at once. A command job that nobody confirmed (a rollback, a re-run, automation, the API without confirm_password) is held (awaiting approval) until one administrator with that permission confirms it with their password on the job page. A job changed after confirmation is not delivered. Unconfirmed jobs expire after 24 hours.',
                 ],
                 'example_title' => 'Example: test a command on one endpoint',
                 'example_steps' => [
@@ -304,10 +304,10 @@
             ['title' => 'Persistent Storage', 'path' => '/admin/protection/persistent-storage', 'permission' => 'protection.view; requests need protection.manage', 'meaning' => 'Persistent spaces devices report (label, drive letter, host volume, size, status). The native driver supports them (up to 8 per volume, 64 MiB to 1 TiB) but creating or deleting one needs the host volume thawed; UWF refuses non-empty lists.'],
             ['title' => 'Maintenance Schedules', 'path' => '/admin/protection/schedules', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Recurring maintenance windows (once, daily, weekly, monthly in a time zone), their run history, blackout periods such as exam weeks, and maintenance started by hand.'],
             ['title' => 'Protection Events', 'path' => '/admin/protection/events', 'permission' => 'protection.view', 'meaning' => 'Events from device engines and from the server (status changes, restarts needed, overlay warnings), with filters and a daily trend.'],
-            ['title' => 'Recovery Management', 'path' => '/admin/protection/recovery', 'permission' => 'protection.view for coverage and approvals; codes, their audit and engine uninstall need protection.recovery', 'meaning' => 'Recovery code responses for people standing at a locked device (shown once), the inbox of approvals for engine uninstalls and emergency recovery, and the audit of issued codes.'],
+            ['title' => 'Recovery Management', 'path' => '/admin/protection/recovery', 'permission' => 'protection.view for coverage and approvals; codes, their audit and engine uninstall need protection.recovery', 'meaning' => 'Recovery code responses for people standing at a locked device (shown once), the inbox of requests waiting for one admin\'s password (for example from the automated assistant), and the audit of issued codes.'],
             ['title' => 'Engine & Driver Releases', 'path' => '/admin/protection/releases', 'permission' => 'protection.view; registering, activating, retiring, deleting and deploying need protection.releases', 'meaning' => 'Engine packages devices install from. A package can bundle the test-signed native kernel driver (driver/driver.json): its version, protocol and signing are shown per release, marked lab only.'],
             ['title' => 'Reports & Analytics', 'path' => '/admin/protection/reports', 'permission' => 'protection.view', 'meaning' => 'Maintenance and command outcomes in a date range, fullest overlays, and the devices that need attention now.'],
-            ['title' => 'Protection Settings', 'path' => '/admin/protection/settings', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Offline threshold, command expiry, maintenance concurrency, approval rules, retention, the artifact base URL, and the local console password.'],
+            ['title' => 'Protection Settings', 'path' => '/admin/protection/settings', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Offline threshold, command expiry, maintenance concurrency, retention, the artifact base URL, and the local console password.'],
             ['title' => 'Native readiness', 'path' => '/admin/protection/readiness', 'permission' => 'protection.view', 'meaning' => 'Ten criteria measured from the records of this installation (PCs converted, freeze and thaw cycles, uninstall and recovery tests, HTTPS, errors) with Met or Not yet and the evidence. DMS never removes the experimental label by itself: a person decides once every criterion holds.'],
         ];
 
@@ -322,7 +322,7 @@
         $protectionSafety = [
             'Everything written to a protected volume is discarded at the next restart. Software, scripts and updates that must last belong in a maintenance window; Job Detail warns when a result says a change will be discarded.',
             'Freeze now, thaw, maintenance, restart, shutdown, log off, engine uninstall and recovery all pass a review step that shows the exact number of devices. Maintenance and engine uninstall also need a reason.',
-            'Engine uninstall and emergency recovery codes need an approval from someone with protection.recovery. Until it is granted, no job exists and no code is released. Tick the Protection Settings option "The person who asks for an uninstall or an emergency recovery code cannot approve their own request" to forbid self-approval.',
+            'Engine uninstall, Native Protection install and uninstall, discarding maintenance changes and emergency recovery codes ask you for your own password. When it is right the action runs at once; a wrong password changes nothing. Both are recorded in the audit log. There is no second-person rule.',
             'A device is shown as Protected only when its engine read back and confirmed protection in the current session. A device that has not checked in recently is Offline whatever it last reported, and a device that never reported is Unknown. The legacy UWF policy compliance is never used for this.',
             'A recovery response is shown once, on the page that answers your request. It is not stored, not logged and not in any URL: do not refresh that page.',
             'The console password is stored only as a salted PBKDF2 hash. Pushing it sends the hash; devices keep the hash they already received until a new one arrives.',
@@ -705,7 +705,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li>A new account created at the first DMS sign-in starts in the managed OU and moves to its role OU at the next lifecycle run.</li>
                     <li>Moves and group changes have their own safety limit (the same numbers as the lifecycle). A rule change that would move many people stops; disabling leavers still goes ahead.</li>
                 </ul>
-                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Administrator rights need two people</strong>Tick "This rule gives administrator rights" when a rule's group is made a local administrator through Group Policy (groups named with admin, operator, owner, root or sudo are always treated so). Such a rule must require a named directory group or list the people, an attribute alone is refused, and it takes effect only after a second person with the <code>identity.roles.approve</code> permission approves it. Changing who it matches or what it gives needs a new approval, and DMS takes its memberships away until then.</div></x-ui.alert>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Administrator rights need a password confirmation</strong>Tick "This rule gives administrator rights" when a rule's group is made a local administrator through Group Policy (groups named with admin, operator, owner, root or sudo are always treated so). Such a rule must require a named directory group or list the people, an attribute alone is refused, and it takes effect only after someone with the <code>identity.roles.approve</code> permission confirms it with their password. Changing who it matches or what it gives needs a new confirmation, and DMS takes its memberships away until then.</div></x-ui.alert>
                 <p>Run the automatic setup again (Group Policy, Domain connection, tick Account lifecycle account) once, so the lifecycle account gets its rights on <code>OU=DMS Groups</code>.</p>
 
                 <h3 id="signin-sealed">Sealed secret delivery, token and key rotation</h3>
@@ -899,7 +899,7 @@ Students
                     <li>Approve or decline each update, for every ring or one ring (pilot, broad, late).</li>
                     <li>Protected PCs are never patched while frozen, because the update would be discarded. A patch run thaws them, installs the approved updates, restarts if needed, checks again and freezes them only when the check passes.</li>
                     <li>If the check fails, the PC stays unfrozen and a <code>patch.failed</code> alert is raised. Choose to check again or freeze it as it is.</li>
-                    <li>A run that restarts protected PCs needs a second person's approval. AI and automation may recommend updates but cannot approve them.</li>
+                    <li>A run that restarts protected PCs needs your password when you schedule it, and is then approved at once; a run made by automation waits for one administrator to confirm with a password. AI and automation may recommend updates but cannot approve them.</li>
                 </ul>
             </section>
 
@@ -909,7 +909,7 @@ Students
                 <p class="dk-lead">Open a time-limited remote session from the Remote support page or a computer's page: write a reason, then pick a method.</p>
                 <ul class="dk-list">
                     <li>MeshCentral (desktop, terminal, files), Guacamole (RDP, SSH or VNC in the browser) or RustDesk on your own server. DMS does not include them: install them yourself, then add them under Settings, Integrations.</li>
-                    <li>Rules per group decide whether the person at the PC is asked, only told, or not asked (lab PCs; needs <code>remote.unattended</code>). A second person can be required to approve.</li>
+                    <li>Rules per group decide whether the person at the PC is asked, only told, or not asked (lab PCs; needs <code>remote.unattended</code>). A rule can require the technician to confirm with their own password before the session opens.</li>
                     <li>Links are created when you click, expire, and are never stored. Every step is in the audit log.</li>
                     <li>AI, automation and API tokens can never start, approve or open a remote session.</li>
                 </ul>
@@ -945,7 +945,7 @@ Students
                 <ol class="dk-steps">
                     <li>Put PCs in <strong>learning</strong> mode. The page shows audit progress in hours.</li>
                     <li>Review the programs that would have been blocked and click <strong>Allow this app</strong> (by fingerprint or whole folder).</li>
-                    <li>When the "Ready to enforce" list shows the PCs, ask a second person to approve. The server refuses to enforce unless every PC audited long enough and DMS itself would not be blocked.</li>
+                    <li>When the "Ready to enforce" list shows the PCs, click <strong>Enforce</strong> and confirm with your own password; it runs at once. The server refuses to enforce unless every PC audited long enough and DMS itself would not be blocked.</li>
                 </ol>
                 <p>"Revert to audit" is one click with no approval. USB presets: Block USB storage and Read-only USB storage. AI and automation cannot enforce, approve or remove rules. Students should not be local administrators.</p>
             </section>
@@ -1119,6 +1119,16 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <div class="dk-tile"><p class="dk-tile-title">Kill switch</p><p>Pause dispatch globally from <code>Settings</code> -&gt; <code>Operations Controls</code>.</p></div>
                 </div>
 
+                <h3 id="confirm-password">Dangerous actions are confirmed with your password</h3>
+                <p>DMS asks for your own password before an action that can change many PCs or reach their administrator rights, and then runs it at once. No second person is needed.</p>
+                <ul>
+                    <li>Uninstalling the protection engine, installing or removing Native Protection, discarding maintenance changes, emergency recovery codes.</li>
+                    <li>Commands that run as SYSTEM, privileged policies and agent policies that allow commands.</li>
+                    <li>Application control in enforce mode, revealing local administrator passwords, temporary administrator rights, role rules that give administrator rights.</li>
+                    <li>Patch runs that restart protected PCs, automation runs that wait for a confirmation, remote sessions that require one, helpdesk changes.</li>
+                </ul>
+                <p>Every confirmation and every refused password is in the audit log. Actions proposed by AI or by an automation still wait until an admin confirms them with their password.</p>
+
                 <h3 id="tested-so-far">Tested so far</h3>
                 <p>What ran against real systems (a Samba AD domain controller, an OpenLDAP server, a virtual PC and a physical PC) on 2026-12-06. Everything else has automated tests only. Treat the first deployment as a pilot on a few PCs.</p>
                 <ul class="dk-list">
@@ -1128,7 +1138,7 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <li>People who leave: an administrator lock in OpenLDAP disabled the domain account, moved it to quarantine and signed the person out of a PC; Kerberos and file shares refused it; unlocking reversed everything.</li>
                     <li>Agent updates through DMS on a virtual and a physical PC.</li>
                 </ul>
-                <p>Not tested yet on real systems: offline grace, several domain controllers, command-job approval by two people, Native Protection and re-imaging on physical PCs, and the load of a large site on the Linux server stack.</p>
+                <p>Not tested yet on real systems: offline grace, several domain controllers, Native Protection and re-imaging on physical PCs, and the load of a large site on the Linux server stack.</p>
 
                 <h3 id="load-test">Load test</h3>
                 <p>Before a large roll-out, run the load test against a staging copy, never against production. It acts like many enrolled agents and signs every request the way the agent does. The steps are in the Operations Runbook below and in tools/loadtest/README.md.</p>

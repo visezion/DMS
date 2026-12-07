@@ -212,7 +212,7 @@ return [
             'Status badge: awaiting approval, scheduled, running, needs attention, completed, cancelled or rejected.',
         ],
         'know' => [
-            'A run that includes protected PCs restarts them, so a second person has to approve it before it starts.',
+            'A run that includes protected PCs restarts them, so you confirm it with your password and it is approved at once.',
             'On failure you can keep the PC unfrozen and get an alert (recommended) or freeze it anyway and get an alert.',
         ],
         'related' => [['Updates overview', 'admin.patch.index'], ['Updates to approve', 'admin.patch.updates'], ['Rings', 'admin.patch.rings']],
@@ -221,7 +221,7 @@ return [
     'admin.patch.runs.show' => [
         'purpose' => 'Live progress of one patch run, PC by PC. The page refreshes itself every 30 seconds while the run is open.',
         'actions' => [
-            'Approve this run or Reject it, when it waits for approval. Only a person other than the requester can do this, with the patch approve permission.',
+            'Approve this run (confirm with your password) or Reject it, when it waits for approval. Needs the patch approve and protection operate permissions; the person who scheduled it may approve it.',
             'Cancel the run while it is awaiting approval, scheduled or running (needs the patch run permission).',
             'For a PC that needs attention: Check again, Freeze it as it is (confirmation; needs protection operate permission), or Discard the changes (starts a protection action that needs a reason and an approval).',
             'Open the Timeline of a PC to see each step with time.',
@@ -283,7 +283,7 @@ return [
     'admin.remote.sessions.show' => [
         'purpose' => 'One remote session in detail. Every step is recorded in the audit log.',
         'actions' => [
-            'Approve or Decline a session that waits for a second person. Needs the remote.unattended permission and cannot be done by the person who started it.',
+            'Approve (confirm with your password) or Decline a session that waits for approval. Needs the remote.unattended permission; the person who started it may approve it.',
             'Open session (or Open the session again) creates the connection link in a new tab. Only the technician who started it can do this, with the remote start permission.',
             'Cancel a session that is not open yet, or End session while it is open.',
         ],
@@ -320,7 +320,7 @@ return [
     'admin.remote.rules' => [
         'purpose' => 'Decide when the person at the computer must agree to a remote session. A computer in several groups gets the strictest rule.',
         'actions' => [
-            'Per group (and the Default row): choose the mode, the minutes allowed (5 to 1440) and whether a second person approves, then Save.',
+            'Per group (and the Default row): choose the mode, the minutes allowed (5 to 1440) and whether the technician confirms with their password before the session opens, then Save.',
             'Remove this rule deletes a rule so the row falls back to the default behaviour.',
         ],
         'sees' => [
@@ -341,8 +341,8 @@ return [
         'purpose' => 'Decide which programs may run on the PCs. DMS first watches without blocking (audit), you approve the apps you need, then you turn blocking on.',
         'actions' => [
             'Allow this app, or Allow its whole folder, for a program the PCs would have blocked. Needs the audit or enforce permission.',
-            'Approve and publish or Reject a request waiting for a second person (needs the enforce permission, and not the person who asked).',
-            'Review and ask opens a policy so you can ask to switch it to enforce.',
+            'Approve and publish (confirm with your password) or Reject an older request that is still waiting (needs the enforce permission).',
+            'Review and enforce opens a policy so you can switch it to enforce.',
             'Click a computer name to open its application control page.',
         ],
         'sees' => [
@@ -353,7 +353,7 @@ return [
             'Computers table: mode, audit progress bar, would be blocked (and blocked), last report, and badges Policy missing, Restart needed or DMS affected.',
         ],
         'know' => [
-            'Enforce needs a second person to approve. Nothing is blocked before then.',
+            'Enforce asks you to confirm with your own password and then runs at once. Nothing is blocked before then.',
             'A local administrator can remove unsigned policies; DMS detects this and re-applies them. Application control does not stop an administrator.',
             'DMS itself needs PowerShell, cmd and reg, so those cannot be blocked.',
         ],
@@ -365,7 +365,7 @@ return [
         'actions' => [
             'Create and send to the PCs: choose a preset and a target (a room/group or one PC). The list shows only presets you may use.',
             'Click a policy to open its page.',
-            'Approve or reject requests waiting for a second person (shown at the top when there are any).',
+            'Approve (confirm with your password) or reject older requests that are still waiting (shown at the top when there are any).',
         ],
         'sees' => [
             'Application control policies with a mode badge, revision, number of allowed apps and how many PCs are ready.',
@@ -373,7 +373,7 @@ return [
         ],
         'know' => [
             'A PC can have only one application control policy.',
-            'Enforce is not in the preset list. You reach it from an audit policy, with a second person approving.',
+            'Enforce is not in the preset list. You reach it from an audit policy, confirmed with your password.',
             'Creating application control policies needs the audit permission; USB rules need the device control permission.',
         ],
         'related' => [['Application control overview', 'admin.lockdown.index']],
@@ -382,9 +382,9 @@ return [
     'admin.lockdown.policies.show' => [
         'purpose' => 'One application control policy: its mode, audit evidence, approvals, and the buttons to go forward or back.',
         'actions' => [
-            'Ask a second person to approve enforce: type ENFORCE to confirm, with an optional reason. Available only in audit mode, when every PC passed and you have the enforce permission.',
+            'Enforce: type ENFORCE and confirm with your password, with an optional reason. It runs at once. Available only in audit mode, when every PC passed and you have the enforce permission.',
             'Back to audit for every PC puts an enforcing policy back to audit at once, with no approval (needs the kill switch permission).',
-            'Approve and publish or Reject a pending request (not the person who asked).',
+            'Approve and publish (confirm with your password) or Reject an older pending request.',
         ],
         'sees' => [
             'Mode badge, revision, required audit hours and the number of allowed apps and folders.',

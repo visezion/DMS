@@ -32,6 +32,7 @@
             @endif
             @if ($can['publish'] && $can['platform'] && $workflow->origin !== 'ai')
                 <form method="post" action="{{ route('admin.automation.workflows.pre-approve', $workflow->id) }}">@csrf<input type="hidden" name="on" value="{{ $workflow->pre_approved ? 0 : 1 }}">
+                    @unless ($workflow->pre_approved)<x-ui.confirm-password />@endunless
                     <x-ui.button type="submit">{{ $workflow->pre_approved ? 'Remove pre-approval' : 'Mark pre-approved' }}</x-ui.button></form>
             @endif
         </div>

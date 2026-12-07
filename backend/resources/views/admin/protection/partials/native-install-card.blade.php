@@ -131,10 +131,10 @@
                 @if (! $native['can_install'] && $native['install_block'] && ! $native['active'])
                     <p class="mt-2 text-sm text-slate-600" data-native-install-block data-block-code="{{ $native['install_block']['code'] }}">{{ $native['install_block']['message'] }}</p>
                 @elseif ($native['can_install'])
-                    <p class="mt-2 text-xs text-slate-500">You review exactly what happens on the next page. An install always needs an approval (by a second person when the protection settings require one).</p>
+                    <p class="mt-2 text-xs text-slate-500">You review exactly what happens on the next page. You confirm an install with your own password; it is sent as soon as you confirm.</p>
                 @endif
             @else
-                <p class="mt-2 text-sm text-slate-600">Installing needs the protection.manage permission and an approval.</p>
+                <p class="mt-2 text-sm text-slate-600">Installing needs the protection.manage permission and your password.</p>
             @endif
         </div>
     @else
@@ -154,7 +154,7 @@
                     </form>
                 @endif
             </div>
-            <p class="mt-2 text-xs text-slate-500">Recovery boot starts the original Windows on the next boot only. Uninstall needs a reason and an approval; the PC then restarts into the recovery system, which removes the protected disk and returns the PC to its original Windows.</p>
+            <p class="mt-2 text-xs text-slate-500">Recovery boot starts the original Windows on the next boot only. Uninstall needs a reason and your password; the PC then restarts into the recovery system, which removes the protected disk and returns the PC to its original Windows.</p>
             @foreach (['boot_once' => 'Recovery boot', 'uninstall' => 'Uninstall'] as $key => $label)
                 @if ($native[$key])
                     <p class="mt-2 text-sm text-slate-700" data-native-last="{{ $key }}">{{ $label }}: <x-protection.badge :tone="$stateTone[$native[$key]['state']] ?? 'slate'">{{ $stateText[$native[$key]['state']] ?? $native[$key]['state'] }}</x-protection.badge>
@@ -174,7 +174,7 @@
                 <x-protection.badge :tone="$tone" data-native-install-state>{{ $stateText[$install['state']] ?? $install['state'] }}</x-protection.badge>
             </div>
             @if ($install['state'] === 'awaiting_approval')
-                <p class="mt-2 text-sm text-slate-700">Nothing has been sent to the PC. Another person with the protection.manage permission has to approve this on the Recovery &amp; Approvals page.
+                <p class="mt-2 text-sm text-slate-700">Nothing has been sent to the PC. An admin with the protection.manage permission has to confirm this with their password on the Recovery &amp; Approvals page.
                     @if ($can['recovery'] || $can['manage'])<a href="{{ route('admin.protection.recovery') }}" class="underline">Open approvals</a>@endif</p>
             @endif
             @if (in_array($install['state'], ['running', 'queued', 'succeeded'], true))

@@ -5,7 +5,7 @@ namespace App\Services\Lockdown;
 /**
  * Validates the `config` of an `app_control` policy rule exactly as the agent does (docs/strategy/APP_CONTROL_LOCKDOWN.md
  * section 3), so a rule the agent would refuse never reaches a device. On top of the agent's checks the server requires,
- * for `mode: enforce`, an approval that it recorded itself: a second person, a human, matching this exact content.
+ * for `mode: enforce`, an approval that it recorded itself: a human, matching this exact content.
  *
  * Errors are `{path, code, message}`; `firstError()` returns a plain sentence for the legacy policy forms.
  */

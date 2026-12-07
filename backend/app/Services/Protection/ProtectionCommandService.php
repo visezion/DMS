@@ -216,6 +216,13 @@ class ProtectionCommandService
             $this->dispatchCommands($toDispatch, $eligible, $scope['delivery']);
         });
 
+        // A human request confirmed with the admin's own password is approved in their name at once (the approval record stays
+        // for the audit trail). AI-originated and unconfirmed requests stay in the queue for one admin to decide.
+        if ($approval !== null && $submission->origin === 'human' && $submission->confirmedBy !== null) {
+            $this->approve($approval, $submission->confirmedBy, "Confirmed with the admin's own password.");
+            $approval = $approval->refresh();
+        }
+
         // Dispatching may have failed some commands (Wake-on-LAN planning); return fresh rows.
         $fresh = ProtectionCommand::query()->whereIn('id', array_map(fn (ProtectionCommand $c) => $c->id, $commands))->get()->keyBy('id');
         $commands = array_values(array_filter(array_map(fn (ProtectionCommand $c) => $fresh->get($c->id), $commands)));
@@ -232,7 +239,7 @@ class ProtectionCommandService
     }
 
     /**
-     * Approves a pending protection batch: the approver must hold the permission the action requires.
+     * Approves a pending protection batch: the approver must hold the permission the action requires (the requester may approve).
      *
      * @return list<ProtectionCommand> commands that were released for dispatch
      */
@@ -1064,10 +1071,6 @@ class ProtectionCommandService
         $required = (string) ($approval->required_role ?: ProtectionActionCatalog::PERM_RECOVERY);
         if (! $approver->hasPermission($required)) {
             throw ProtectionException::forbidden('You need the '.$required.' permission to decide this approval.');
-        }
-
-        if ($this->settings->requireDistinctApprover() && $approval->requested_by !== null && (int) $approval->requested_by === (int) $approver->id) {
-            throw new ProtectionException('The requester cannot approve their own request.', 'self_approval_not_allowed', 403);
         }
     }
 

@@ -27,8 +27,9 @@ use Illuminate\Support\Str;
  * secret, the code nor the full challenge is ever stored or logged: only an HMAC of the challenge and its last
  * three digits are kept in the recovery operation record and the audit entry.
  *
- * `emergency_recovery` codes need a second human decision: the first request creates a pending operation and an
- * approval request, and the code is released only after approval, once, to the person who asked.
+ * `emergency_recovery` codes need the requesting admin's own password (checked by the caller through ActionConfirmation and
+ * passed as $confirmed): the code is issued at once and audited. There is no second-person approval any more; operations
+ * that were left pending by an earlier version can still be decided (approve/reject) and then collected by their requester.
  */
 class RecoveryCodeService
 {
@@ -76,11 +77,11 @@ class RecoveryCodeService
     }
 
     /**
-     * Returns the recovery response, or an approval requirement for gated purposes.
+     * Returns the recovery response. Emergency recovery needs $confirmed (the caller checked the admin's own password).
      *
-     * @return array{status:string,code?:string,operation:ProtectionRecoveryOperation,approval?:ApprovalRequest}
+     * @return array{status:string,code?:string,operation:ProtectionRecoveryOperation}
      */
-    public function respond(Device $device, string $challenge, string $purpose, string $reason, User $actor): array
+    public function respond(Device $device, string $challenge, string $purpose, string $reason, User $actor, bool $confirmed = false): array
     {
         $digits = self::normalizeChallenge($challenge);
         if (! in_array($purpose, ProtectionStatus::RECOVERY_PURPOSES, true)) {
@@ -99,7 +100,11 @@ class RecoveryCodeService
         $hash = $this->challengeHash($digits, $device->id, $purpose);
 
         if (in_array($purpose, self::APPROVAL_PURPOSES, true)) {
-            return $this->gatedResponse($device, $state, $digits, $purpose, $reason, $hash, $actor);
+            if (! $confirmed) {
+                throw ProtectionException::validation(['confirm_password' => ['Confirm with your password to get an emergency recovery code.']]);
+            }
+
+            return $this->confirmedResponse($device, $state, $digits, $purpose, $reason, $hash, $actor);
         }
 
         $this->assertWithinRateLimit($device);
@@ -227,10 +232,11 @@ class RecoveryCodeService
     // ------------------------------------------------------------------------------------------------
 
     /**
-     * @return array{status:string,code?:string,operation:ProtectionRecoveryOperation,approval?:ApprovalRequest}
+     * @return array{status:string,code?:string,operation:ProtectionRecoveryOperation}
      */
-    private function gatedResponse(Device $device, DeviceProtectionState $state, string $digits, string $purpose, string $reason, string $hash, User $actor): array
+    private function confirmedResponse(Device $device, DeviceProtectionState $state, string $digits, string $purpose, string $reason, string $hash, User $actor): array
     {
+        // A request left pending (or approved) by an earlier version for the same challenge is completed by this confirmation.
         $existing = ProtectionRecoveryOperation::query()
             ->where('device_id', $device->id)
             ->where('purpose', $purpose)
@@ -241,51 +247,13 @@ class RecoveryCodeService
             ->latest('created_at')
             ->first();
 
-        if ($existing !== null && $existing->status === ProtectionRecoveryOperation::STATUS_APPROVED) {
-            $this->assertWithinRateLimit($device);
-
-            return $this->issue($device, $state, $digits, $purpose, $reason, $hash, $actor, $existing);
+        if ($existing !== null && $existing->status === ProtectionRecoveryOperation::STATUS_PENDING_APPROVAL) {
+            $existing = $this->approve($existing, $actor, 'Confirmed with the admin\'s own password.');
         }
 
-        if ($existing !== null) {
-            return ['status' => 'approval_required', 'operation' => $existing, 'approval' => ApprovalRequest::query()->findOrFail($existing->approval_request_id)];
-        }
+        $this->assertWithinRateLimit($device);
 
-        $operation = new ProtectionRecoveryOperation([
-            'device_hostname' => $device->hostname,
-            'purpose' => $purpose,
-            'challenge_hash' => $hash,
-            'challenge_last3' => substr($digits, -3),
-            'reason' => $reason,
-            'status' => ProtectionRecoveryOperation::STATUS_PENDING_APPROVAL,
-            'expires_at' => now()->addHours(self::OPERATION_TTL_HOURS),
-        ]);
-        $operation->id = (string) Str::orderedUuid();
-        $operation->tenant_id = $device->tenant_id;
-        $operation->device_id = $device->id;
-        $operation->requested_by = $actor->id;
-
-        $approval = ApprovalRequest::query()->create([
-            'id' => (string) Str::orderedUuid(),
-            'tenant_id' => $device->tenant_id,
-            'request_type' => 'protection_recovery',
-            'request_ref_id' => $operation->id,
-            'risk_level' => 'critical',
-            'reason' => mb_substr(sprintf('Emergency recovery code for %s (challenge ending %s): %s', $device->hostname, $operation->challenge_last3, $reason), 0, 1000),
-            'requested_by' => $actor->id,
-            'required_role' => ProtectionActionCatalog::PERM_RECOVERY,
-            'status' => 'pending',
-            'expires_at' => now()->addHours(self::OPERATION_TTL_HOURS),
-        ]);
-        $operation->approval_request_id = $approval->id;
-        $operation->save();
-
-        $this->audit->log('protection.recovery.requested', 'protection_recovery_operation', $operation->id, null, [
-            'device_id' => $device->id, 'purpose' => $purpose, 'challenge_last3' => $operation->challenge_last3, 'reason' => $reason,
-            'approval_request_id' => $approval->id, 'status' => 'pending_approval',
-        ], $actor->id);
-
-        return ['status' => 'approval_required', 'operation' => $operation, 'approval' => $approval];
+        return $this->issue($device, $state, $digits, $purpose, $reason, $hash, $actor, $existing);
     }
 
     /**
@@ -372,9 +340,6 @@ class RecoveryCodeService
         }
         if (! $approver->hasPermission((string) ($approval->required_role ?: ProtectionActionCatalog::PERM_RECOVERY))) {
             throw ProtectionException::forbidden('You need the protection.recovery permission to decide this request.');
-        }
-        if ($this->settings->requireDistinctApprover() && (int) $operation->requested_by === (int) $approver->id) {
-            throw new ProtectionException('The requester cannot approve their own request.', 'self_approval_not_allowed', 403);
         }
 
         return $approval;

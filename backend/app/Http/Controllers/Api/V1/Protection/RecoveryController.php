@@ -9,6 +9,8 @@ use App\Services\Protection\ProtectionPresenter;
 use App\Services\Protection\ProtectionStatus;
 use App\Services\Protection\Queries\ProtectionRecoveryQuery;
 use App\Services\Protection\RecoveryCodeService;
+use App\Services\Security\ActionConfirmation;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,8 +20,8 @@ use Illuminate\Http\Request;
 class RecoveryController extends ProtectionApiController
 {
     /**
-     * (device, challenge, purpose, reason) -> response code. `emergency_recovery` is approval-gated: the first
-     * call answers 202 with the approval request, and the same call after approval returns the code.
+     * (device, challenge, purpose, reason) -> response code. `emergency_recovery` also needs `confirm_password` (the caller's own
+     * password); the code is then issued at once and the confirmation is audited.
      */
     public function respond(Request $request, RecoveryCodeService $recovery): JsonResponse
     {
@@ -28,20 +30,18 @@ class RecoveryController extends ProtectionApiController
             'challenge' => ['required', 'string', 'max:32'],
             'purpose' => ['required', 'string', 'in:'.implode(',', ProtectionStatus::RECOVERY_PURPOSES)],
             'reason' => ['required', 'string', 'min:5', 'max:500'],
+            'confirm_password' => ['nullable', 'string', 'max:255'],
         ]);
         $user = $this->requirePermission($request, ProtectionActionCatalog::PERM_RECOVERY);
         $device = Device::query()->find($data['device_id']) ?? throw ProtectionException::notFound('Device not found.');
 
-        $result = $recovery->respond($device, $data['challenge'], $data['purpose'], $data['reason'], $user);
-
-        if ($result['status'] === 'approval_required') {
-            return response()->json([
-                'status' => 'approval_required',
-                'message' => 'This purpose needs an approval. Ask an approver to approve the request, then repeat this call to receive the code.',
-                'operation' => ProtectionPresenter::recoveryOperation($result['operation']),
-                'approval' => ProtectionPresenter::approval($result['approval']),
-            ], 202);
+        $confirmed = in_array($data['purpose'], RecoveryCodeService::APPROVAL_PURPOSES, true);
+        if ($confirmed) {
+            Validator::make($request->all(), ActionConfirmation::rule())->validate();
+            app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'protection.recovery.'.$data['purpose'], 'device', $device->id);
         }
+
+        $result = $recovery->respond($device, $data['challenge'], $data['purpose'], $data['reason'], $user, $confirmed);
 
         // The code travels only in this response; it is neither stored nor logged and must not be cached.
         return response()->json([

@@ -68,7 +68,7 @@ A device that says `protected` but is Offline is shown as Offline: the last know
 | `protection.recovery` | Recovery codes, emergency recovery, engine uninstall |
 | `protection.releases` | Engine releases, engine deploy and update |
 
-`super-admin` has all of them. Every change writes an audit entry. Engine uninstall and emergency recovery always need an approval from a user with `protection.recovery`. By default the requester can approve their own request; tick the Protection Settings option "The person who asks for an uninstall or an emergency recovery code cannot approve their own request" (`protection.approvals.require_distinct_approver`, off by default) to force a second person. The review step, Recovery Management and the recovery response page say which of the two applies. Storage formatting and
+`super-admin` has all of them. Every change writes an audit entry. Engine uninstall and emergency recovery need a user with `protection.recovery`, who confirms with their own password; the action then runs at once (since DMS 0.9.5 there is no second person, and the old distinct-approver setting is gone). A request the AI assistant creates still waits until an admin confirms it with their password. Every confirmation and refused password is audited. Storage formatting and
 driver installation would need a human approval too; neither exists in this build.
 
 The AI assistant and the autonomous engine can propose only three protection actions: refresh status and collect diagnostics (both read-only), and re-freeze a device that should be protected
@@ -205,8 +205,8 @@ with a machine-account password change on a pilot device (T-10).
   (Recovery Management or the device page; needs `protection.recovery` and a reason of 5 to 500 characters); you read back the 10-digit response. Purposes: `thaw_next_restart`, `unlock_console_60m`,
   `emergency_recovery`. A code works once, a challenge expires after 24 hours, and five wrong attempts lock code entry for 15 minutes. Verify the caller's identity and the device before reading
   a response; the audit shows who computed it. The response is shown once, on the answer page: do not refresh it, and ask for a new challenge if it is lost.
-- `emergency_recovery` needs an approval: the first request creates an approval (it expires after 24 hours); a user with `protection.recovery` approves it in Recovery Management (by default that can be
-  the requester; tick the Protection Settings option that stops the requester approving their own request to force a second person); the same requester then repeats the request and receives the code. A device gets at most 10 codes an hour by default (Protection Settings).
+- `emergency_recovery` needs your own password in the form (`confirm_password`); with it the code is issued at once and the confirmation is audited. A wrong password issues nothing
+  and is audited too. A device gets at most 10 codes an hour by default (Protection Settings).
 - The server needs the device's recovery key. If it answers `recovery_key_unavailable`, the key has not arrived: the agent withholds it when the server address is plain `http` to another computer
   (use `https`, or set `DMS_ALLOW_INSECURE_RECOVERY_KEY=true` on the agent on a closed network). `recovery_key_unreadable` means the stored key cannot be decrypted (the application key changed).
 - **A new key that the server refuses (`recovery_key_refused`).** The server stores the first key a device delivers. A different key replaces it only when the report arrives in a request that is signed with the

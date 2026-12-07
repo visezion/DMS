@@ -423,34 +423,62 @@ class ProtectionWebActionsTest extends TestCase
         $this->assertTrue(DmsJob::query()->where('job_type', 'protection_engine_install')->firstOrFail()->payload['allow_downgrade']);
     }
 
-    public function test_uninstalling_the_engine_always_waits_for_an_approval_and_creates_no_job_before(): void
+    /** An uninstall that is still pending (an AI request, or one made before passwords replaced the second person). */
+    private function pendingUninstall(Device $device): ApprovalRequest
+    {
+        $result = app(\App\Services\Protection\ProtectionCommandService::class)->submit(new \App\Services\Protection\CommandSubmission(
+            action: 'engine_uninstall', deviceIds: [$device->id], reason: 'Cleanup', requestedBy: $this->operator->id,
+        ));
+        $this->assertTrue($result->pendingApproval());
+
+        return $result->approval;
+    }
+
+    public function test_uninstalling_the_engine_asks_for_the_admins_own_password_and_runs_at_once(): void
     {
         $device = $this->deviceWithState('LAB-PC-001');
         $token = $this->tokenOf($this->start('engine_uninstall', [$device->id]));
 
-        // The page says what the server enforces: self-approval is allowed unless the setting forbids it.
-        $this->get(route('admin.protection.actions.review', $token))->assertOk()
-            ->assertSee('always needs an approval')
-            ->assertSee('The protection settings let you approve your own request.')
-            ->assertDontSee('You cannot approve your own request.');
-        app(\App\Services\Protection\ProtectionSettings::class)->update(['require_distinct_approver' => true], null);
-        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('You cannot approve your own request.');
-        $this->confirm($token, ['reason' => ''])->assertSessionHasErrors('reason');
+        // The page asks for the password and no longer talks about a second person or an approval by someone else.
+        $html = $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('name="confirm_password"', false)->assertSee('confirm it with your own password')->getContent();
+        $this->assertStringNotContainsString('second person', strtolower($html));
+        $this->assertStringNotContainsString('approve your own request', strtolower($html));
+        $this->confirm($token, ['reason' => '', 'confirm_password' => 'password'])->assertSessionHasErrors('reason');
 
-        $this->confirm($token, ['reason' => 'Device is being returned'])->assertSessionHasNoErrors();
+        // Missing or wrong password: nothing is created and nothing is sent.
+        $this->confirm($token, ['reason' => 'Device is being returned'])->assertSessionHasErrors('confirm_password');
+        $this->confirm($token, ['reason' => 'Device is being returned', 'confirm_password' => 'not-my-password'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, ProtectionCommand::query()->count());
+        $this->assertSame(0, ApprovalRequest::query()->count());
+        $this->assertSame(0, DmsJob::query()->count());
+        $this->assertTrue(\App\Models\AuditLog::query()->where('action', 'protection.engine_uninstall.denied')->exists());
+
+        // Right password: the job exists at once, one step.
+        $this->confirm($token, ['reason' => 'Device is being returned', 'confirm_password' => 'password'])->assertSessionHasNoErrors();
         $flash = $this->batchFlash();
-        $this->assertSame('pending_approval', $flash['status']);
-        $this->assertCount(1, $flash['approval_ids']);
-        $this->assertSame('pending_approval', ProtectionCommand::query()->firstOrFail()->status);
-        $this->assertSame(0, DmsJob::query()->where('job_type', 'protection_engine_uninstall')->count(), 'no job may exist before the approval');
-
-        // The approval inbox lists it and the approver can release it.
+        $this->assertSame('queued', $flash['status']);
+        $this->assertSame('queued', ProtectionCommand::query()->firstOrFail()->status);
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_engine_uninstall')->count());
         $approval = ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail();
-        $this->assertSame('protection.recovery', $approval->required_role);
-        $approver = $this->makeUser(['protection.view', 'protection.recovery']);
-        $this->actingAs($approver);
-        $this->get(route('admin.protection.recovery'))->assertOk()->assertSee('Engine uninstall on 1 device')->assertSee('Device is being returned');
-        $this->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'ok'])->assertSessionHasNoErrors();
+        $this->assertSame('approved', $approval->status, 'the approval record stays for the audit trail');
+        $this->assertSame($this->operator->id, (int) $approval->decided_by);
+        $this->assertTrue(\App\Models\AuditLog::query()->where('action', 'protection.engine_uninstall.confirmed')->where('actor_user_id', $this->operator->id)->exists());
+    }
+
+    public function test_a_pending_uninstall_is_approved_with_the_deciders_password_and_the_requester_may_do_it(): void
+    {
+        $device = $this->deviceWithState('LAB-PC-001');
+        $approval = $this->pendingUninstall($device);
+        $this->assertSame(0, DmsJob::query()->where('job_type', 'protection_engine_uninstall')->count());
+
+        $this->get(route('admin.protection.recovery'))->assertOk()->assertSee('Engine uninstall on 1 device')->assertSee('name="confirm_password"', false);
+
+        $this->from(route('admin.protection.recovery'))->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'ok'])->assertSessionHasErrors('confirm_password');
+        $this->from(route('admin.protection.recovery'))->post(route('admin.protection.approvals.approve', $approval->id), ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('pending_approval', ProtectionCommand::query()->firstOrFail()->status);
+
+        // The requester (this operator) approves their own request.
+        $this->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'ok', 'confirm_password' => 'password'])->assertSessionHasNoErrors();
 
         $this->assertSame('queued', ProtectionCommand::query()->firstOrFail()->status);
         $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_engine_uninstall')->count());
@@ -459,8 +487,7 @@ class ProtectionWebActionsTest extends TestCase
     public function test_a_rejected_uninstall_never_becomes_a_job(): void
     {
         $device = $this->deviceWithState('LAB-PC-001');
-        $this->confirm($this->tokenOf($this->start('engine_uninstall', [$device->id])), ['reason' => 'Cleanup']);
-        $approval = ApprovalRequest::query()->firstOrFail();
+        $approval = $this->pendingUninstall($device);
 
         $this->post(route('admin.protection.approvals.reject', $approval->id), ['note' => 'not now'])->assertSessionHasNoErrors();
 
@@ -471,11 +498,10 @@ class ProtectionWebActionsTest extends TestCase
     public function test_approvals_can_only_be_decided_with_the_permission_they_name(): void
     {
         $device = $this->deviceWithState('LAB-PC-001');
-        $this->confirm($this->tokenOf($this->start('engine_uninstall', [$device->id])), ['reason' => 'Cleanup']);
-        $approval = ApprovalRequest::query()->firstOrFail();
+        $approval = $this->pendingUninstall($device);
 
         $this->actingAs($this->makeUser(['protection.view', 'protection.operate', 'protection.manage']));
-        $this->post(route('admin.protection.approvals.approve', $approval->id))->assertForbidden();
+        $this->post(route('admin.protection.approvals.approve', $approval->id), ['confirm_password' => 'password'])->assertForbidden();
         $this->post(route('admin.protection.approvals.reject', $approval->id))->assertForbidden();
         $this->assertSame('pending_approval', ProtectionCommand::query()->firstOrFail()->status);
     }

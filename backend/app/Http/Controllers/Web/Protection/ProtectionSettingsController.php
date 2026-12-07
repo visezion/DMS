@@ -43,7 +43,6 @@ class ProtectionSettingsController extends ProtectionWebController
             'max_maintenance_concurrency' => ['required', 'integer', 'min:1', 'max:500'],
             'recovery_max_codes_per_device_per_hour' => ['required', 'integer', 'min:1', 'max:100'],
             'event_retention_days' => ['required', 'integer', 'min:7', 'max:3650'],
-            'require_distinct_approver' => ['nullable', 'boolean'],
             'artifact_base_url' => ['nullable', 'url', 'max:255'],
         ]);
         if ($validator->fails()) {
@@ -58,7 +57,6 @@ class ProtectionSettingsController extends ProtectionWebController
             'max_maintenance_concurrency' => (int) $data['max_maintenance_concurrency'],
             'recovery_max_codes_per_device_per_hour' => (int) $data['recovery_max_codes_per_device_per_hour'],
             'event_retention_days' => (int) $data['event_retention_days'],
-            'require_distinct_approver' => $request->boolean('require_distinct_approver'),
             'artifact_base_url' => isset($data['artifact_base_url']) && trim((string) $data['artifact_base_url']) !== '' ? (string) $data['artifact_base_url'] : null,
         ], $user->id);
 

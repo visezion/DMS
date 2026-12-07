@@ -85,7 +85,6 @@ return [
     'api_token_ttl_minutes' => (int) env('DMS_API_TOKEN_TTL_MINUTES', 480),
 
     // Web-UI launcher for the Python agent backend (host process). Dev only; blocked in production unless enabled.
-    'allow_backend_launcher' => env('DMS_ALLOW_BACKEND_LAUNCHER', false),
 
     'supported_locales' => [
         'en' => 'English',

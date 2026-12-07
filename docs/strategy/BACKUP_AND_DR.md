@@ -82,8 +82,8 @@ Rollback applies an old snapshot as a **new** change through the owning module, 
 | Type | What roll back does | Approval |
 | --- | --- | --- |
 | policy, protection policy | A new **draft** policy version with the old rules; you publish it from Policies as usual | The normal publishing rules |
-| application control | `LockdownPolicyService::restoreConfig`: a new revision. An audit-mode configuration is published and sent; a configuration that enforces becomes an approval request | Second person for enforce |
-| agent policy | `AgentPolicyService::propose` | Second person with `remediation.approve` when `run_command` is enabled or widened |
+| application control | `LockdownPolicyService::restoreConfig`: a new revision. An audit-mode configuration is published and sent; a configuration that enforces is approved in the same step in the acting admin's name; the admin confirms with their own password first (the app_control.enforce permission is needed to restore an enforcing configuration) | Password confirmation |
+| agent policy | `AgentPolicyService::propose` | The admin's own password when `run_command` is enabled or widened (applies at once) |
 | integration | `ConnectorManager::update` with the old non-secret settings; stored secrets stay as they are; test the connection afterwards | none |
 
 Needs `config.history.rollback` and the module's write permission (`policies.write`, or `settings.manage` for integrations); audited as `config.rollback`; the new state is recorded with source `rollback` and a link to the version it came from. Old versions are never edited. Tenant isolation follows the entity (versions are tenant-scoped rows; a platform policy has a null tenant).

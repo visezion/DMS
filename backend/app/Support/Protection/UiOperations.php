@@ -78,7 +78,7 @@ final class UiOperations
                 'Devices that report no running maintenance are skipped.', 'caution'),
 
             new UiOperation('discard_maintenance', 'Discard maintenance changes', 'discard_maintenance', 'maintenance', true,
-                'Throws away everything changed on the device while it was thawed or in maintenance and goes back to its protected state. Always needs an approval and a reason.',
+                'Throws away everything changed on the device while it was thawed or in maintenance and goes back to its protected state. Needs your password and a reason.',
                 'Every change made since the device was thawed is lost for good: installed software, updates and settings. The device needs a restart to be protected again. Only devices protected by DMS Native Protection (reboot to restore) can do this.',
                 'danger', null, null, ['now', 'if_no_users', 'none']),
 
@@ -111,7 +111,7 @@ final class UiOperations
                 'The engine cannot be installed or upgraded while the current session is protected: the device answers state_conflict. Thaw it first.',
                 'caution', null, 'engine-install'),
             new UiOperation('engine_uninstall', 'Uninstall engine', 'engine_uninstall', 'engine', true,
-                'Removes the protection engine. Always needs an approval before any job is created.',
+                'Removes the protection engine. Needs your password and a reason.',
                 'Removes protection from the devices. The device refuses while a volume is protected in the current or next session.',
                 'danger'),
 
@@ -122,11 +122,11 @@ final class UiOperations
                 'Read-only check on the PC: Windows edition, UEFI and Secure Boot, BitLocker, free disk space, disk health and more. It changes nothing.'),
             new UiOperation('native_install', 'Install DMS Native Protection', 'native_install', 'native', true,
                 'Experimental. Moves Windows into a protected virtual disk (convert this PC, or build it from a Windows image). The original Windows stays on the PC as the recovery system.',
-                'The PC restarts and then boots from the protected disk. Experimental: test on a spare lab PC with a full disk backup first. BitLocker must be off. Always needs an approval from a second person.',
+                'The PC restarts and then boots from the protected disk. Experimental: test on a spare lab PC with a full disk backup first. BitLocker must be off. Needs your password.',
                 'danger', null, 'native-install', ['if_no_users', 'now', 'none']),
             new UiOperation('native_uninstall', 'Uninstall DMS Native Protection', 'native_uninstall', 'native', true,
                 'Removes DMS Native Protection and returns the PC to its original Windows. The PC restarts into the recovery system to do it.',
-                'Everything stored only inside the protected disk since the last baseline is lost. Always needs an approval from a second person.',
+                'Everything stored only inside the protected disk since the last baseline is lost. Needs your password and a reason.',
                 'danger'),
             new UiOperation('native_boot_once', 'Recovery boot (once)', 'native_boot_once', 'native', true,
                 'Starts the original Windows (recovery system) on the next boot only. The following restart returns to the protected disk.',
