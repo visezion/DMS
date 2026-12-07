@@ -255,6 +255,10 @@ Downgrades are refused: database migrations are not reverted, so going back mean
   with `--port 8080` and put your own proxy in front.
 - **A container is not healthy:** look at its logs (table above). The most common causes are a full disk
   (`df -h`) and a wrong value in `/opt/dms/shared/.env`.
+- **Every page shows "Something went wrong" and the brand changed to "DMS" after someone ran `php artisan config:clear`:**
+  the settings file `/opt/dms/shared/.env` is readable by root only, so DMS runs from a settings cache. Rebuild it with
+  `sudo dmsctl exec php artisan config:cache`. Do not clear that cache on a Docker installation; change settings in
+  `/opt/dms/shared/.env` and run `sudo dmsctl restart`, or use the menu (`sudo dms-setup`).
 - **Upgrade failed:** `dmsctl upgrade` already put the previous images back. Migrations are not undone automatically.
   If the database must go back too, see "failed upgrade" in `BACKUP_AND_DR.md`.
 - **The whole server is lost:** new server, `install.sh` with the same version, then `dmsctl restore FILE --yes`. The
