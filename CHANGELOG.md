@@ -10,6 +10,18 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-07
+
+### Fixed
+
+- **Signing in with MFA failed with "Something went wrong" (error 500)** once a code had been used before, which is always
+  the case for the first administrator after the setup wizard. The replay check that refuses a code used twice referred
+  to a variable it did not receive. A new end-to-end test follows the first installation without mocks: the wizard with
+  a real authenticator code and an internal CA, sign-out, password, a real MFA code, the dashboard, and the same code
+  refused a second time.
+- **Upgrading from 0.9.0 showed "Upgrading to ... failed"** although the upgrade worked: the installer ran the old `dmsctl`,
+  which ended every command with exit code 1. The installer now moves the code to the new release itself and lets that
+  release's `dmsctl` do the upgrade; if the upgrade fails, the code goes back to the previous version.
 ## [0.9.2] - 2026-12-07
 
 ### Security

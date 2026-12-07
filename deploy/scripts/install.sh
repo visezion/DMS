@@ -907,8 +907,25 @@ flow_install() {
   summary
 }
 
-flow_upgrade() {
-  FLOW_STEPS=("Checking for a new release" "Upgrading DMS (database dump, build, migrate)" "Performing health checks")
+# Moves the code to a release and lets THAT release's dmsctl do the upgrade (dump, build, migrate, health check, image
+# rollback). An older dmsctl is never trusted with the result: 0.9.0's ended every command with exit code 1. On failure the
+# code goes back to the previous version, matching the images dmsctl restored.
+upgrade_to() { # upgrade_to vX.Y.Z
+  local tag="$1" repo="$DIR/repo" before
+  before="$(git -C "$repo" rev-parse HEAD)"
+  [[ -z "$(git -C "$repo" status --porcelain --untracked-files=no)" ]] || { echo "$repo has local changes (git -C $repo status)."; return 1; }
+  git -C "$repo" fetch --quiet --depth 1 origin "+refs/tags/$tag:refs/tags/$tag" || return 1
+  git -C "$repo" checkout --quiet --detach "refs/tags/$tag" || return 1
+  chmod +x "$repo/deploy/scripts/dmsctl"
+  if APP_BASE="$DIR" "$repo/deploy/scripts/dmsctl" upgrade --no-pull; then
+    return 0
+  fi
+  echo "The upgrade to $tag failed; the code goes back to ${before:0:8} (dmsctl restarted the previous images)."
+  git -C "$repo" checkout --quiet --detach "$before" || true
+  return 1
+}
+
+flow_upgrade() {  FLOW_STEPS=("Checking for a new release" "Upgrading DMS (database dump, build, migrate)" "Performing health checks")
   FLOW_W=(5 85 10)
   prog_start "DMS UPGRADE"
   step
@@ -925,7 +942,7 @@ flow_upgrade() {
   tui_confirm "Upgrade DMS" "Upgrade from $current to $latest?"$'\n\n'"A database dump is made first, and the previous version comes back automatically if something fails. Read the changelog of $latest first, and try it on a test server." \
     || { prog_end; return 0; }
   step
-  RUN_EXPECT=420 run_long "Upgrading to $latest" "$DMSCTL" upgrade --version "$latest"
+  RUN_EXPECT=420 run_long "Upgrading to $latest" upgrade_to "$latest"
   health_check
   prog_end
   tui_message "Upgraded" "DMS $(installed_version) is running."
