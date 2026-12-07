@@ -295,11 +295,14 @@ tui_init() {
   return 0
 }
 
-tui_end() {
-  ((TUI)) || return 0
-  TUI=0
-  printf '\e[?25h\e[?1049l' >&4
-  [[ -n "${TUI_STTY:-}" ]] && stty "$TUI_STTY" <&3 2>/dev/null || true
+tui_end() { # EXIT trap: restores the terminal and keeps the script's exit code
+  local rc=$?
+  if ((TUI)); then
+    TUI=0
+    printf '\e[?25h\e[?1049l' >&4
+    if [[ -n "${TUI_STTY:-}" ]]; then stty "$TUI_STTY" <&3 2>/dev/null || true; fi
+  fi
+  return "$rc"
 }
 
 tui_size() { local s; s="$(stty size <&3 2>/dev/null || echo '24 80')"; TUI_ROWS="${s% *}"; TUI_COLS="${s#* }"; }
@@ -672,7 +675,7 @@ choose_settings() {
   version_txt="$([[ "$REF" == latest ]] && echo 'newest stable release' || echo "$REF")"
   [[ "$REF" == latest || "$REF" =~ $STABLE_TAG_RE ]] || warn "'$REF' is not a stable release. Use branches and pre-releases on test servers only."
   if ((TUI)); then
-    summary="Install DMS ($version_txt) into $DIR"
+    if [[ "$EXISTING" -eq 1 ]]; then summary="Update the existing installation in $DIR to DMS ($version_txt). A database dump is made first; the address and secrets stay."; else summary="Install DMS ($version_txt) into $DIR"; fi
     [[ -n "$URL" ]] && summary+=" for $URL"
     summary+=". Docker and the other packages are installed if missing."
     ((WITH_IDENTITY)) && summary+=" The Windows sign-in service is started too."
@@ -1105,7 +1108,7 @@ menu_run() {
   return 0
 }
 
-menu_main() {  local status latest="" sel
+menu_main() {  local status latest="" sel first_desc=""
   REPO_FROM_INSTALL="$(git -C "$DIR/repo" remote get-url origin 2>/dev/null || true)"
   [[ -n "$REPO_FROM_INSTALL" ]] && REPO="$REPO_FROM_INSTALL"
   latest="$(latest_release)"
@@ -1114,13 +1117,17 @@ menu_main() {  local status latest="" sel
     if installed; then
       status="Installed: DMS $(installed_version) in $DIR"
       [[ -n "$latest" && "v$(installed_version)" != "$latest" ]] && status+="  ·  $latest available"
-      MENU_OFF=" 0 "
+      # Install stays available: on an existing installation it finishes or updates it (newest stable release, then the
+      # dmsctl of that release does the work).
+      MENU_OFF=""
+      first_desc="DMS is installed: run this again to finish or update the installation to the newest stable release (safe)."
     else
       status="Not installed on this server${latest:+  ·  newest release $latest}"
       MENU_OFF=" 1 2 3 4 6 7 "
+      first_desc="Check the server, install every dependency and the newest stable release."
     fi
     MENU_DESC=(
-      "Check the server, install every dependency and the newest stable release."
+      "$first_desc"
       "Install the newest stable release (database dump first, rollback on failure)."
       "HTTPS certificate, Windows sign-in service, setup token."
       "Status, start, stop, restart, logs."
