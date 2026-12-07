@@ -6,7 +6,6 @@ use App\Models\ApprovalRequest;
 use App\Models\AuditLog;
 use App\Models\Device;
 use App\Models\ProtectionRecoveryOperation;
-use App\Services\Protection\ProtectionSettings;
 use App\Services\Protection\RecoveryCodeService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
@@ -191,74 +190,127 @@ class ProtectionWebRecoveryTest extends TestCase
         $this->get(route('admin.protection.devices.show', $device->id))->assertOk()->assertSee('No recovery key is stored for this device');
     }
 
-    public function test_emergency_recovery_needs_an_approval_and_releases_the_code_only_afterwards(): void
+    /** A request left pending by an earlier version (second-person approval), as it sits in a database that was upgraded. */
+    private function legacyPending(Device $device, \App\Models\User $requester): ApprovalRequest
     {
-        $requester = $this->makeUser(['protection.view', 'protection.recovery']);
-        $approver = $this->makeUser(['protection.view', 'protection.recovery']);
-        $this->actingAs($requester);
-        $this->deviceWithKey();
+        $operation = new ProtectionRecoveryOperation([
+            'device_hostname' => $device->hostname, 'purpose' => 'emergency_recovery',
+            'challenge_hash' => hash_hmac('sha256', '123456789|'.$device->id.'|emergency_recovery', (string) config('app.key')),
+            'challenge_last3' => '789', 'reason' => 'Technician locked out of the console', 'status' => ProtectionRecoveryOperation::STATUS_PENDING_APPROVAL,
+            'expires_at' => now()->addHours(24),
+        ]);
+        $operation->id = (string) \Illuminate\Support\Str::orderedUuid();
+        $operation->tenant_id = $device->tenant_id;
+        $operation->device_id = $device->id;
+        $operation->requested_by = $requester->id;
+        $approval = ApprovalRequest::query()->create([
+            'id' => (string) \Illuminate\Support\Str::orderedUuid(), 'tenant_id' => $device->tenant_id, 'request_type' => 'protection_recovery', 'request_ref_id' => $operation->id,
+            'risk_level' => 'critical', 'reason' => 'Emergency recovery code for '.$device->hostname.' (challenge ending 789): test', 'requested_by' => $requester->id,
+            'required_role' => 'protection.recovery', 'status' => 'pending', 'expires_at' => now()->addHours(24),
+        ]);
+        $operation->approval_request_id = $approval->id;
+        $operation->save();
 
-        $first = $this->ask(['purpose' => 'emergency_recovery']);
-        $first->assertOk()->assertSee('This needs an approval before you get a code.')->assertSee('data-recovery-approval-panel', false)
-            ->assertSee('The protection settings let you approve your own request.');
+        return $approval;
+    }
+
+    public function test_emergency_recovery_with_the_admins_own_password_shows_the_code_at_once(): void
+    {
+        $admin = $this->makeUser(['protection.view', 'protection.recovery']);
+        $this->actingAs($admin);
+        $this->deviceWithKey();
         $expected = RecoveryCodeService::compute($this->secret(), '123456789', 'emergency_recovery');
-        $first->assertDontSee($expected);
-        $this->assertSame('pending_approval', ProtectionRecoveryOperation::query()->firstOrFail()->status);
 
-        // The approver sees the request in the inbox and approves it.
-        $this->actingAs($approver);
-        $this->get(route('admin.protection.recovery'))->assertOk()->assertSee('Emergency recovery code for LAB-PC-001')->assertSee('challenge ending 789');
-        $approval = ApprovalRequest::query()->where('request_type', 'protection_recovery')->firstOrFail();
-        $this->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'verified by phone'])->assertSessionHasNoErrors();
-        $this->assertSame('approved', ProtectionRecoveryOperation::query()->firstOrFail()->status);
+        $response = $this->ask(['purpose' => 'emergency_recovery', 'confirm_password' => 'password']);
 
-        // The requester repeats the request and gets the code, once.
-        $this->actingAs($requester);
-        $second = $this->ask(['purpose' => 'emergency_recovery']);
-        $second->assertOk()->assertSee($expected)->assertSee('This response is shown once.');
+        $response->assertOk()->assertSee($expected)->assertSee('This response is shown once.')->assertDontSee('data-recovery-approval-panel', false);
+        $this->assertSame(1, substr_count($response->getContent(), $expected));
         $this->assertSame('issued', ProtectionRecoveryOperation::query()->firstOrFail()->status);
+        $this->assertSame(0, ApprovalRequest::query()->where('request_type', 'protection_recovery')->count());
+        $this->assertTrue(AuditLog::query()->where('action', 'protection.recovery.emergency_recovery.confirmed')->where('actor_user_id', $admin->id)->exists());
         $this->assertStringNotContainsString($expected, json_encode(AuditLog::query()->get()->toArray()));
+        $this->assertStringNotContainsString($expected, json_encode(session()->all()));
     }
 
-    public function test_a_requester_cannot_approve_their_own_emergency_request_when_the_setting_is_on(): void
+    public function test_emergency_recovery_with_a_wrong_or_missing_password_shows_no_code_and_changes_nothing(): void
     {
-        $user = $this->makeUser(['protection.view', 'protection.recovery']);
-        $this->actingAs($user);
+        $this->actingAs($this->makeUser(['protection.view', 'protection.recovery']));
         $this->deviceWithKey();
-        app(ProtectionSettings::class)->update(['require_distinct_approver' => true], $user->id);
+        $expected = RecoveryCodeService::compute($this->secret(), '123456789', 'emergency_recovery');
 
-        $this->ask(['purpose' => 'emergency_recovery'])->assertOk();
-        $approval = ApprovalRequest::query()->where('request_type', 'protection_recovery')->firstOrFail();
+        $wrong = $this->ask(['purpose' => 'emergency_recovery', 'confirm_password' => 'not-my-password']);
+        $wrong->assertRedirect(route('admin.protection.recovery'))->assertSessionHasErrors('confirm_password');
+        $missing = $this->ask(['purpose' => 'emergency_recovery']);
+        $missing->assertRedirect(route('admin.protection.recovery'))->assertSessionHasErrors('confirm_password');
 
-        $this->from(route('admin.protection.recovery'))->post(route('admin.protection.approvals.approve', $approval->id))->assertRedirect(route('admin.protection.recovery'));
-        $this->assertSame('self_approval_not_allowed', session('protection_error')['code']);
-        $this->assertSame('pending_approval', ProtectionRecoveryOperation::query()->firstOrFail()->status);
+        $this->assertSame(0, ProtectionRecoveryOperation::query()->count());
+        $this->assertSame(0, AuditLog::query()->where('action', 'protection.recovery.issued')->count());
+        $this->assertTrue(AuditLog::query()->where('action', 'protection.recovery.emergency_recovery.denied')->exists());
+        $this->get(route('admin.protection.recovery'))->assertOk()->assertDontSee($expected);
     }
 
-    public function test_a_rejected_emergency_request_never_releases_a_code(): void
+    public function test_the_other_purposes_do_not_ask_for_the_password(): void
+    {
+        $this->actingAs($this->makeUser(['protection.view', 'protection.recovery']));
+        $this->deviceWithKey();
+
+        $this->ask()->assertOk()->assertSee(self::VECTOR_CODE);
+    }
+
+    public function test_the_recovery_page_has_a_password_field_and_no_second_person_wording(): void
+    {
+        $this->actingAs($this->makeUser(['protection.view', 'protection.recovery']));
+
+        $html = $this->get(route('admin.protection.recovery'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('name="confirm_password"', $html);
+        $this->assertStringNotContainsString('second person', strtolower($html));
+        $this->assertStringNotContainsString('someone other than the requester', strtolower($html));
+    }
+
+    public function test_a_pending_request_is_approved_with_the_deciders_password_and_the_requester_may_do_it(): void
+    {
+        $requester = $this->makeUser(['protection.view', 'protection.recovery']);
+        $this->actingAs($requester);
+        $approval = $this->legacyPending($this->deviceWithKey(), $requester);
+
+        $this->get(route('admin.protection.recovery'))->assertOk()->assertSee('Emergency recovery code for LAB-PC-001')->assertSee('challenge ending 789')->assertSee('name="confirm_password"', false);
+
+        // No password or a wrong password: nothing changes.
+        $this->from(route('admin.protection.recovery'))->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'verified by phone'])->assertSessionHasErrors('confirm_password');
+        $this->from(route('admin.protection.recovery'))->post(route('admin.protection.approvals.approve', $approval->id), ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('pending_approval', ProtectionRecoveryOperation::query()->firstOrFail()->status);
+
+        // The requester approves their own request (no second-person rule).
+        $this->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'verified by phone', 'confirm_password' => 'password'])->assertSessionHasNoErrors();
+        $this->assertSame('approved', ProtectionRecoveryOperation::query()->firstOrFail()->status);
+        $this->assertTrue(AuditLog::query()->where('action', 'protection.approval.confirmed')->where('actor_user_id', $requester->id)->exists());
+
+        // Repeating the request with the password gives the code.
+        $expected = RecoveryCodeService::compute($this->secret(), '123456789', 'emergency_recovery');
+        $this->ask(['purpose' => 'emergency_recovery', 'confirm_password' => 'password'])->assertOk()->assertSee($expected);
+        $this->assertSame('issued', ProtectionRecoveryOperation::query()->firstOrFail()->status);
+    }
+
+    public function test_a_rejected_pending_request_releases_no_code_by_itself(): void
     {
         $requester = $this->makeUser(['protection.view', 'protection.recovery']);
         $approver = $this->makeUser(['protection.view', 'protection.recovery']);
         $this->actingAs($requester);
-        $this->deviceWithKey();
-        $this->ask(['purpose' => 'emergency_recovery'])->assertOk();
-        $approval = ApprovalRequest::query()->where('request_type', 'protection_recovery')->firstOrFail();
+        $approval = $this->legacyPending($this->deviceWithKey(), $requester);
 
         $this->actingAs($approver);
         $this->post(route('admin.protection.approvals.reject', $approval->id), ['note' => 'not authorised'])->assertSessionHasNoErrors();
 
-        $this->actingAs($requester);
         $this->assertSame('rejected', ProtectionRecoveryOperation::query()->firstOrFail()->status);
-        $again = $this->ask(['purpose' => 'emergency_recovery']);
-        $again->assertOk()->assertDontSee(RecoveryCodeService::compute($this->secret(), '123456789', 'emergency_recovery'));
+        $this->assertSame(0, ProtectionRecoveryOperation::query()->where('status', 'issued')->count());
     }
 
     public function test_viewers_see_the_waiting_approvals_but_not_the_buttons(): void
     {
         $requester = $this->makeUser(['protection.view', 'protection.recovery']);
         $this->actingAs($requester);
-        $this->deviceWithKey();
-        $this->ask(['purpose' => 'emergency_recovery'])->assertOk();
+        $this->legacyPending($this->deviceWithKey(), $requester);
 
         $this->actingAs($this->makeUser(['protection.view']));
         $html = $this->get(route('admin.protection.recovery'))->assertOk()->assertSee('Emergency recovery code for LAB-PC-001')->getContent();
@@ -267,7 +319,7 @@ class ProtectionWebRecoveryTest extends TestCase
 
         $this->actingAs($this->makeUser(['protection.view', 'protection.operate']));
         $approval = ApprovalRequest::query()->firstOrFail();
-        $this->post(route('admin.protection.approvals.approve', $approval->id))->assertForbidden();
+        $this->post(route('admin.protection.approvals.approve', $approval->id), ['confirm_password' => 'password'])->assertForbidden();
     }
 
     public function test_the_recovery_response_route_is_rate_limited(): void

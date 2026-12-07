@@ -13,6 +13,8 @@ use App\Services\Protection\ProtectionSettings;
 use App\Services\Protection\ProtectionStatus;
 use App\Services\Protection\Queries\ProtectionRecoveryQuery;
 use App\Services\Protection\RecoveryCodeService;
+use App\Services\Security\ActionConfirmation;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,7 +35,7 @@ class ProtectionRecoveryController extends ProtectionWebController
     public const PURPOSE_LABELS = [
         'thaw_next_restart' => 'Thaw for the next restart',
         'unlock_console_60m' => 'Unlock the local console for 60 minutes',
-        'emergency_recovery' => 'Emergency recovery (needs approval)',
+        'emergency_recovery' => 'Emergency recovery (needs your password)',
     ];
 
     public function index(Request $request, ProtectionRecoveryQuery $recovery, ProtectionSettings $settings): View
@@ -45,7 +47,6 @@ class ProtectionRecoveryController extends ProtectionWebController
             'approvals' => $this->pendingApprovals($access),
             'groups' => $this->groupOptions(),
             'purposes' => self::PURPOSE_LABELS,
-            'distinctApprover' => $settings->requireDistinctApprover(),
         ];
 
         if ($access->recovery()) {
@@ -74,9 +75,9 @@ class ProtectionRecoveryController extends ProtectionWebController
     }
 
     /**
-     * (device, challenge, purpose, reason) -> response code. Emergency recovery answers "approval required" first.
+     * (device, challenge, purpose, reason) -> response code. Emergency recovery needs the admin's own password and is issued at once.
      */
-    public function respond(Request $request, RecoveryCodeService $recovery, ProtectionSettings $settings): View|Response|RedirectResponse
+    public function respond(Request $request, RecoveryCodeService $recovery): View|Response|RedirectResponse
     {
         $validator = Validator::make($request->all(), [
             'device_id' => ['nullable', 'uuid'],
@@ -84,17 +85,26 @@ class ProtectionRecoveryController extends ProtectionWebController
             'challenge' => ['required', 'string', 'max:32'],
             'purpose' => ['required', Rule::in(ProtectionStatus::RECOVERY_PURPOSES)],
             'reason' => ['required', 'string', 'min:5', 'max:500'],
+            'confirm_password' => ['nullable', 'string', 'max:255'],
         ]);
         if ($validator->fails()) {
             return redirect()->back(302, [], route('admin.protection.recovery'))
                 ->withErrors($validator)
-                ->withInput($request->except(['challenge']));
+                ->withInput($request->except(['challenge', 'confirm_password']));
         }
         $data = $validator->validated();
+        $confirmed = in_array($data['purpose'], RecoveryCodeService::APPROVAL_PURPOSES, true);
 
         try {
             $device = $this->resolveDevice($data['device_id'] ?? null, $data['device'] ?? null);
-            $result = $recovery->respond($device, (string) $data['challenge'], (string) $data['purpose'], (string) $data['reason'], $this->actor($request));
+            if ($confirmed) {
+                app(ActionConfirmation::class)->require($this->actor($request), $request->input('confirm_password'), 'protection.recovery.'.$data['purpose'], 'device', $device->id);
+            }
+            $result = $recovery->respond($device, (string) $data['challenge'], (string) $data['purpose'], (string) $data['reason'], $this->actor($request), $confirmed);
+        } catch (ValidationException $e) {
+            return redirect()->back(302, [], route('admin.protection.recovery'))
+                ->withErrors($e->errors())
+                ->withInput($request->except(['challenge', 'confirm_password']));
         } catch (ProtectionException $e) {
             return $this->failure($request, $e, 'admin.protection.recovery');
         }
@@ -107,7 +117,6 @@ class ProtectionRecoveryController extends ProtectionWebController
             'purposeLabel' => self::PURPOSE_LABELS[$data['purpose']] ?? $data['purpose'],
             'device' => $device,
             'operation' => $result['operation'],
-            'distinctApprover' => $settings->requireDistinctApprover(),
         ]);
 
         // A code must not survive in a browser or proxy cache.

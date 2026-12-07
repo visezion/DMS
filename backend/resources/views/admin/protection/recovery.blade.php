@@ -3,18 +3,18 @@
 
     $opTone = fn (?string $status) => match ($status) { 'issued' => 'emerald', 'approved' => 'sky', 'pending_approval' => 'amber', 'rejected', 'expired' => 'rose', default => 'slate' };
 @endphp
-<x-protection.page title="Recovery codes and approvals" description="Codes and second-person approvals" help="Give a recovery code to someone locked out at a PC, and approve or reject requests that need a second person.">
+<x-protection.page title="Recovery codes and approvals" description="Codes and approvals" help="Give a recovery code to someone locked out at a PC, and decide requests that are waiting for an admin's password.">
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Recovery coverage">
         <x-protection.metric label="Devices with a recovery key" :value="number_format($coverage['devices_with_recovery_key'])" hint="Codes can be produced for these" />
         <x-protection.metric label="Engines installed" :value="number_format($coverage['engines_installed'])" />
         <x-protection.metric label="Installed without a key" :value="number_format($coverage['engines_installed_without_key'])" hint="No code possible until the key arrives" :tone="$coverage['engines_installed_without_key'] > 0 ? 'amber' : 'slate'" />
-        <x-protection.metric label="Approvals waiting" :value="number_format($coverage['pending_approvals'])" hint="Emergency recovery requests" :tone="$coverage['pending_approvals'] > 0 ? 'amber' : 'slate'" />
+        <x-protection.metric label="Approvals waiting" :value="number_format($coverage['pending_approvals'])" hint="Waiting for an admin's password" :tone="$coverage['pending_approvals'] > 0 ? 'amber' : 'slate'" />
         <x-protection.metric label="Codes issued, 24 h" :value="number_format($coverage['issued_last_24h'])" />
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="approvals">
         <h3 class="font-semibold text-slate-900">Approvals waiting for a decision</h3>
-        <p class="mt-1 text-xs text-slate-500">Uninstalling the engine and emergency recovery codes always need an approval{{ $distinctApprover ? ' from someone other than the requester' : '; the protection settings let a requester approve their own request' }}. Until an approval is granted no job exists and no code is released. Approvals expire after 24 hours.</p>
+        <p class="mt-1 text-xs text-slate-500">Requests made by the automated assistant wait here until one admin confirms them with their own password. Until then no job exists. Approvals expire after 24 hours.</p>
         @if (empty($approvals))
             <x-protection.empty title="Nothing is waiting for approval" class="mt-4" />
         @else
@@ -40,6 +40,7 @@
                                     <form method="POST" action="{{ route('admin.protection.approvals.approve', ['approvalId' => $approval['id']]) }}" class="flex flex-wrap items-end gap-2" onsubmit="return confirm('Approve this request?');">
                                         @csrf
                                         <input type="text" name="note" maxlength="500" placeholder="Note (optional)" aria-label="Decision note" class="pr-field w-44">
+                                        <x-ui.confirm-password />
                                         <button class="pr-btn pr-btn-primary pr-btn-sm">Approve</button>
                                     </form>
                                     <form method="POST" action="{{ route('admin.protection.approvals.reject', ['approvalId' => $approval['id']]) }}" onsubmit="return confirm('Reject this request?');">
@@ -62,7 +63,7 @@
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 class="font-semibold text-slate-900">Give someone a recovery code</h3>
                 <p class="mt-1 text-sm text-slate-600">The person at the device reads the 9-digit challenge from its screen. Enter it here with the purpose and a reason; you get the 10-digit response.</p>
-                <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">The response is shown once, on the next page, and is not stored anywhere. Do not refresh that page. Each request is audited with the reason and the last three digits of the challenge only.</p>
+                <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900">An emergency recovery code needs your own password below; the code is shown at once and the confirmation is audited. The response is shown once, on the next page, and is not stored anywhere. Do not refresh that page. Each request is audited with the reason and the last three digits of the challenge only.</p>
                 <form method="POST" action="{{ route('admin.protection.recovery.respond') }}" class="mt-4 space-y-3" autocomplete="off" onsubmit="return confirm('Get a recovery response for 1 device? The 10-digit response is shown once and cannot be shown again.');">
                     @csrf
                     <div>
@@ -88,13 +89,18 @@
                         <input id="rr-reason" type="text" name="reason" value="{{ old('reason') }}" minlength="5" maxlength="500" class="pr-field" required>
                         @error('reason')<p class="pr-error">{{ $message }}</p>@enderror
                     </div>
+                    <div class="space-y-1">
+                        <label for="rr-password" class="block text-xs font-medium text-slate-700">Confirm with your password <span class="font-normal text-slate-500">(needed for emergency recovery)</span></label>
+                        <input id="rr-password" type="password" name="confirm_password" autocomplete="current-password" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                        @error('confirm_password')<p class="text-xs text-red-700">{{ $message }}</p>@enderror
+                    </div>
                     <button type="submit" class="pr-btn pr-btn-primary">Get the response</button>
                 </form>
             </article>
 
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 class="font-semibold text-slate-900">Uninstall the protection engine</h3>
-                <p class="mt-1 text-sm text-slate-600">Removes the engine from the devices you choose. The request always waits for an approval by someone with the recovery permission{{ $distinctApprover ? ' other than you' : '' }}; only after approval are jobs created. A device refuses while a volume is protected in the current or next session: thaw it first.</p>
+                <p class="mt-1 text-sm text-slate-600">Removes the engine from the devices you choose. You confirm it with your own password on the next page and the jobs are created at once. A device refuses while a volume is protected in the current or next session: thaw it first.</p>
                 <form method="POST" action="{{ route('admin.protection.actions.start') }}" class="mt-4 space-y-3">
                     @csrf
                     <input type="hidden" name="op" value="engine_uninstall">

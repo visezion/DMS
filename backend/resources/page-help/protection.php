@@ -15,7 +15,7 @@ return [
             'Protected: the engine confirmed protection is active now, so changes are erased at restart. In maintenance: changes are kept until refreeze.',
             'Needs attention covers PCs that are unprotected, pending restart, in error or unsupported. Offline PCs are counted separately because their protection cannot be confirmed.',
             'A PC that has not checked in recently is always shown as Offline, never as Protected. A PC that never reported is Unknown.',
-            'An amber box shows how many requests are waiting for approval. Nothing happens on the PC until someone approves (a second person when the protection setting requires one).',
+            'An amber box shows how many requests are waiting for approval. Nothing happens on the PC until an admin confirms with their password.',
             'In the details: the status ring and legend per status, installed engine versions with counts, "Differ from active" (PCs not on the active release), overlay warnings, and events per day for 14 days split into info, warning and critical.',
             'Recent commands show the action, the PC, its status badge and a link to the batch it belongs to.',
         ],
@@ -52,7 +52,7 @@ return [
         ],
         'know' => [
             'The action list only contains actions your role may run. Options this engine build refuses are shown greyed out.',
-            'Before anything is sent you see how many PCs are affected and must confirm; some actions also need a reason or a second person\'s approval.',
+            'Before anything is sent you see how many PCs are affected and must confirm; dangerous actions also ask for a reason and your own password.',
             'When you arrive from an Overview task button, a hint at the top explains the next step. "Install" tells you to open the PC first.',
         ],
         'related' => [
@@ -68,7 +68,7 @@ return [
         'actions' => [
             'The status card shows a main button chosen for the state: Start maintenance (protected), Refreeze (maintenance or unprotected), Restart the PC (pending restart), otherwise Refresh status. Secondary buttons include Restart, Cancel maintenance, Discard changes, Collect diagnostics and Wake up (offline). Each goes to a review page.',
             'The override restart button appears when a change is waiting for a restart; it forces the restart.',
-            '"More actions for this PC" holds every other action, including ones that turn protection off, uninstall software or need approval.',
+            '"More actions for this PC" holds every other action, including ones that turn protection off, uninstall software or ask for your password.',
             '"Install DMS Native Protection on this PC" (or Manage, once installed) first checks the PC, then offers the install. Shown only if your role allows it.',
             '"Give a recovery code to someone at this PC": enter the 9-digit number from the PC screen, a purpose and a reason, and you get a 10-digit code. Needs the recovery permission.',
             'Command history lists every command sent to this PC, with Cancel for commands not yet finished. Group badges link to the group page.',
@@ -157,13 +157,12 @@ return [
         'sees' => [
             '"Affected devices": the number of PCs, a description of how they were chosen, and a sample of their names.',
             'A summary of what the action does, with a warning box for risky actions.',
-            'A notice when the action always needs approval, saying who must approve.',
+            'For dangerous actions, a notice and a password field: you confirm with your own password and the action is sent at once.',
             'Notes on which PCs are skipped, such as PCs without the engine installed, PCs already on the chosen version, or PCs that are already awake for Wake-on-LAN.',
         ],
         'know' => [
             'The review link is for one request. If it has expired, start the action again.',
-            'Uninstall and emergency recovery always wait for approval. Until someone with the right permission approves, no job is created.',
-            'Depending on the protection settings, you may or may not be allowed to approve your own request.',
+            'Uninstall asks for your own password. When it is correct the jobs are created at once; a wrong password changes nothing. The confirmation is recorded in the audit log.',
             'A newer mode or configuration command for the same PC replaces an older one that was not delivered yet.',
         ],
         'related' => [
@@ -176,7 +175,7 @@ return [
     'admin.protection.batches.show' => [
         'purpose' => 'Shows everything one request created and what happened to each PC\'s command.',
         'actions' => [
-            'Approve or Reject (with an optional note) when the batch is waiting for approval and you have the required permission.',
+            'Approve (with your own password and an optional note) or Reject when the batch is waiting for a decision and you have the required permission.',
             'Cancel a command that is waiting, queued or sent, if your role allows it. A command the PC already received may still run.',
             'Restart buttons may appear next to a command result that says a restart is still needed.',
             'Click a PC name to open it. "Protected Devices" at the top returns to the list.',
@@ -188,7 +187,7 @@ return [
             'The commands table: PC, status, details (parameters, error code with a hint, message), created time.',
         ],
         'know' => [
-            'While an approval is pending no job exists. It expires after 24 hours.',
+            'While a request waits for a decision no job exists. It expires after 24 hours.',
             'Deciding an approval needs the permission named on the page; without it you only see the state.',
             'Commands have an expiry. A PC that does not pick one up in time never runs it.',
         ],
@@ -227,8 +226,8 @@ return [
         'purpose' => 'Gives a recovery code to someone locked out at a PC, handles requests waiting for approval, and lists issued codes.',
         'actions' => [
             'The recovery code form: enter the PC (hostname or id), the 9-digit challenge shown on its screen, the purpose and a reason. You get a 10-digit response.',
-            'Approve or Reject (with an optional note) requests waiting in "Approvals waiting for a decision", if you have the required permission.',
-            '"Uninstall the protection engine": choose a group, matching PCs or all PCs, then "Review uninstall request". It always waits for approval.',
+            'Approve (with your own password and an optional note) or Reject requests waiting in "Approvals waiting for a decision", if you have the required permission.',
+            '"Uninstall the protection engine": choose a group, matching PCs or all PCs, then "Review uninstall request". You confirm it with your own password.',
             'Filter the audit table by purpose and status.',
         ],
         'sees' => [
@@ -239,7 +238,7 @@ return [
         'know' => [
             'The response code is shown once, on the next page, and is not stored. Do not refresh that page.',
             'A PC with no stored recovery key cannot get a code until its engine delivers the key.',
-            'Uninstall and emergency recovery need approval, and approvals expire after 24 hours. Whether you may approve your own request is set in Protection settings.',
+            'Uninstall and emergency recovery need your own password and run at once. Requests left waiting (for example from the automated assistant) expire after 24 hours.',
             'Giving codes and viewing the audit table need the protection.recovery permission; without it you only see coverage and waiting approvals.',
             'A PC refuses engine uninstall while a drive is protected: thaw it first.',
         ],
@@ -456,7 +455,6 @@ return [
         'purpose' => 'Fleet-wide limits and warning levels for workstation protection, and the local console password that PCs ask for.',
         'actions' => [
             'Set Offline after (minutes), Command expiry, Maintenance at once, Recovery codes per PC per hour, Keep events for (days) and the artifact base URL, then save.',
-            'Tick or untick the rule that the person who requests an uninstall or recovery code cannot approve it.',
             'Set a console password (enter it twice), then save it.',
             '"Push the stored password to devices": choose PCs and "Review push".',
             '"Remove password" deletes the stored hash from the server.',

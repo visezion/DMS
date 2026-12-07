@@ -37,17 +37,5 @@
                 })();
             </script>
         </section>
-    @else
-        <section class="rounded-2xl border border-amber-300 bg-amber-50 p-6 text-amber-950 shadow-sm" data-recovery-approval-panel>
-            <p class="text-sm font-semibold">This needs an approval before you get a code.</p>
-            <p class="mt-1 text-sm">{{ $purposeLabel }} for {{ $device->hostname }} is waiting for approval (status: {{ str_replace('_', ' ', $operation->status) }}). Nothing has been released.</p>
-            <ol class="mt-3 list-decimal space-y-1 pl-5 text-sm">
-                <li>{{ $distinctApprover
-                    ? 'Ask another person who has the protection.recovery permission to open Recovery Management and approve the request.'
-                    : 'Open Recovery Management and approve the request, or ask someone else with the protection.recovery permission to do it. The protection settings let you approve your own request.' }}</li>
-                <li>Then repeat this request (same device, challenge and purpose). You receive the code once, here.</li>
-            </ol>
-            <p class="mt-3 text-xs">The request expires {{ ProtectionFormat::ago($operation->expires_at) ?? 'in 24 hours' }}.</p>
-        </section>
     @endif
 </x-protection.page>

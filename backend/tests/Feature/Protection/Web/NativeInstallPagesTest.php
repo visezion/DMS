@@ -88,9 +88,10 @@ class NativeInstallPagesTest extends TestCase
         return $this->from(route('admin.protection.actions.review', $token))->post(route('admin.protection.actions.confirm', $token), $input);
     }
 
+    /** The written confirmations of an install, plus the admin's own password (the one confirmation that replaced the second person). */
     private function acks(): array
     {
-        return ['ack_backup' => '1', 'ack_bitlocker' => '1', 'ack_experimental' => '1'];
+        return ['ack_backup' => '1', 'ack_bitlocker' => '1', 'ack_experimental' => '1', 'confirm_password' => 'password'];
     }
 
     // ------------------------------------------------------------------------------------------------
@@ -213,7 +214,8 @@ class NativeInstallPagesTest extends TestCase
             ->assertSee('temporary, plus the new disk')
             ->assertSee('The PC restarts and from then on boots from the protected disk.')
             ->assertSee('1 of 1')
-            ->assertSee('The protection settings let you approve your own request.')
+            ->assertSee('confirm it with your own password')
+            ->assertSee('name="confirm_password"', false)
             ->assertSee('name="ack_backup"', false)
             ->assertDontSee('data-native-waves', false);
     }
@@ -231,34 +233,33 @@ class NativeInstallPagesTest extends TestCase
         $this->assertSame(0, ProtectionCommand::query()->where('action', 'native_install')->count());
     }
 
-    public function test_confirming_creates_a_pending_approval_and_the_page_shows_it_then_progress_and_the_outcome(): void
+    public function test_confirming_with_the_password_sends_the_install_at_once_and_the_page_shows_progress_and_the_outcome(): void
     {
-        app(\App\Services\Protection\ProtectionSettings::class)->update(['require_distinct_approver' => true], null);
         $device = $this->pc();
         $this->passing($device);
         $token = $this->token($this->start('native_install', [$device->id], ['mode' => 'convert']));
+        $input = ['mode' => 'convert', 'restart_when' => 'if_no_users', 'restart_delay' => '120', 'restart_message' => 'Installing', 'fixed_vhdx' => '1', 'reason' => 'Lab PC 1'] + $this->acks();
 
-        $this->confirm($token, ['mode' => 'convert', 'restart_when' => 'if_no_users', 'restart_delay' => '120', 'restart_message' => 'Installing', 'fixed_vhdx' => '1', 'reason' => 'Lab PC 1'] + $this->acks())->assertSessionHasNoErrors();
+        // A missing or wrong password sends nothing.
+        $this->confirm($token, array_diff_key($input, ['confirm_password' => 1]))->assertSessionHasErrors('confirm_password');
+        $this->confirm($token, ['confirm_password' => 'not-my-password'] + $input)->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, ProtectionCommand::query()->where('action', 'native_install')->count());
+        $this->assertSame(0, DmsJob::query()->where('job_type', 'protection_native_install')->count());
+
+        $this->confirm($token, $input)->assertSessionHasNoErrors();
 
         $flash = session('protection_batch');
-        $this->assertSame('pending_approval', $flash['status']);
+        $this->assertSame('queued', $flash['status']);
         $command = ProtectionCommand::query()->where('action', 'native_install')->firstOrFail();
-        $this->assertSame('pending_approval', $command->status);
+        $this->assertSame('queued', $command->status);
         $this->assertSame(['mode' => 'convert', 'fixed_vhdx' => true, 'restart' => ['when' => 'if_no_users', 'delay_seconds' => 120, 'message' => 'Installing']], $command->params);
-        $this->assertSame(0, DmsJob::query()->where('job_type', 'protection_native_install')->count());
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_native_install')->count());
+        $this->assertSame('approved', ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail()->status);
+        $this->assertTrue(\App\Models\AuditLog::query()->where('action', 'protection.native_install.confirmed')->where('actor_user_id', $this->manager->id)->exists());
 
         $this->get(route('admin.protection.devices.show', $device->id))->assertOk()
             ->assertSee('data-native-progress', false)
-            ->assertSee('Waiting for approval')
-            ->assertSee('Nothing has been sent to the PC.');
-
-        // The requester cannot approve; a second manager can.
-        $approval = ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail();
-        $this->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'self'])->assertSessionHas('protection_error');
-        $this->assertSame('pending_approval', $command->fresh()->status);
-        $this->actingAs($this->makeUser(['protection.view', 'protection.manage']));
-        $this->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'ok'])->assertSessionHasNoErrors();
-        $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_native_install')->count());
+            ->assertSee('Waiting for the PC to pick the job up');
 
         // Running: progress from the events, shown in the page and on the polling endpoint.
         $command->refresh()->forceFill(['status' => 'running'])->save();
@@ -336,34 +337,42 @@ class NativeInstallPagesTest extends TestCase
         $this->assertSame(['target' => 'service-os', 'command_id' => $command->id], $job->payload);
     }
 
-    public function test_a_single_administrator_approves_their_own_install_when_the_setting_is_off(): void
+    public function test_a_pending_install_is_approved_with_the_requesters_own_password(): void
     {
         $device = $this->pc();
         $this->passing($device);
-        $token = $this->token($this->start('native_install', [$device->id], ['mode' => 'convert']));
-        $this->confirm($token, ['mode' => 'convert', 'restart_when' => 'none', 'reason' => 'Spare lab PC'] + $this->acks())->assertSessionHasNoErrors();
-
+        // Left pending by an earlier version: submitted without the password confirmation.
+        app(\App\Services\Protection\ProtectionCommandService::class)->submit(new \App\Services\Protection\CommandSubmission(
+            action: 'native_install', params: ['mode' => 'convert'], deviceIds: [$device->id], reason: 'Spare lab PC', requestedBy: $this->manager->id,
+        ));
         $command = ProtectionCommand::query()->where('action', 'native_install')->firstOrFail();
         $this->assertSame('pending_approval', $command->status);
+        $this->get(route('admin.protection.devices.show', $device->id))->assertOk()->assertSee('Waiting for approval')->assertSee('Nothing has been sent to the PC.');
         $approval = ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail();
-        $this->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'backup taken'])->assertSessionHasNoErrors()->assertSessionMissing('protection_error');
+
+        $this->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'backup taken'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('pending_approval', $command->fresh()->status);
+        $this->post(route('admin.protection.approvals.approve', $approval->id), ['note' => 'backup taken', 'confirm_password' => 'password'])->assertSessionHasNoErrors()->assertSessionMissing('protection_error');
 
         $this->assertSame('queued', $command->fresh()->status);
         $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_native_install')->count());
     }
 
-    public function test_uninstall_needs_a_reason_and_an_approval(): void
+    public function test_uninstall_needs_a_reason_and_the_admins_password_and_then_runs_at_once(): void
     {
         $device = $this->protectedPc();
         $token = $this->token($this->start('native_uninstall', [$device->id]));
 
-        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('The protection settings let you approve your own request.');
-        $this->confirm($token, ['reason' => ''])->assertSessionHasErrors('reason');
-        $this->confirm($token, ['reason' => 'Returning the PC to class use'])->assertSessionHasNoErrors();
-
-        $this->assertSame('pending_approval', session('protection_batch')['status']);
+        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('confirm it with your own password')->assertSee('name="confirm_password"', false);
+        $this->confirm($token, ['reason' => '', 'confirm_password' => 'password'])->assertSessionHasErrors('reason');
+        $this->confirm($token, ['reason' => 'Returning the PC to class use'])->assertSessionHasErrors('confirm_password');
+        $this->confirm($token, ['reason' => 'Returning the PC to class use', 'confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
         $this->assertSame(0, DmsJob::query()->where('job_type', 'protection_native_uninstall')->count());
-        $this->get(route('admin.protection.devices.show', $device->id))->assertOk()->assertSee('Waiting for approval');
+
+        $this->confirm($token, ['reason' => 'Returning the PC to class use', 'confirm_password' => 'password'])->assertSessionHasNoErrors();
+
+        $this->assertSame('queued', session('protection_batch')['status']);
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_native_uninstall')->count());
     }
 
     public function test_uninstall_and_recovery_boot_are_skipped_on_a_pc_without_the_layout(): void
@@ -438,7 +447,7 @@ class NativeInstallPagesTest extends TestCase
         $this->assertSame(3, $flash['summary']['created']);
         $this->assertSame(1, $flash['summary']['skipped']);
         $this->assertSame('preflight_failed', $flash['skipped'][0]['code']);
-        $this->assertSame(3, ProtectionCommand::query()->where('action', 'native_install')->where('status', 'pending_approval')->count());
+        $this->assertSame(3, ProtectionCommand::query()->where('action', 'native_install')->where('status', 'queued')->count());
         $this->assertSame(['wave_size' => 2, 'wave_gap_minutes' => 45], collect(ProtectionCommand::query()->where('action', 'native_install')->firstOrFail()->target_scope['delivery'])->only(['wave_size', 'wave_gap_minutes'])->all());
     }
 

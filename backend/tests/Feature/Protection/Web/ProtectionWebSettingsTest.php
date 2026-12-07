@@ -32,7 +32,6 @@ class ProtectionWebSettingsTest extends TestCase
             'recovery_max_codes_per_device_per_hour' => 5,
             'event_retention_days' => 180,
             'artifact_base_url' => 'http://dms.school.test',
-            'require_distinct_approver' => 1,
         ], $overrides);
     }
 
@@ -41,7 +40,9 @@ class ProtectionWebSettingsTest extends TestCase
         $this->actingAs($this->makeUser(['protection.view', 'protection.manage']));
         $this->get(route('admin.protection.settings'))->assertOk()
             ->assertSee('name="offline_after_minutes" min="1" max="1440" value="15"', false)
-            ->assertSee('Save settings');
+            ->assertSee('Save settings')
+            ->assertDontSee('require_distinct_approver', false)
+            ->assertDontSee('A second person must approve');
 
         $this->actingAs($this->makeUser(['protection.view']));
         $html = $this->get(route('admin.protection.settings'))->assertOk()->getContent();
@@ -64,16 +65,15 @@ class ProtectionWebSettingsTest extends TestCase
         $this->assertSame(30, $settings->maxMaintenanceConcurrency());
         $this->assertSame(5, $settings->recoveryMaxCodesPerDevicePerHour());
         $this->assertSame(180, $settings->eventRetentionDays());
-        $this->assertTrue($settings->requireDistinctApprover());
+        $this->assertArrayNotHasKey('require_distinct_approver', $settings->all());
         $this->assertSame('http://dms.school.test', $settings->artifactBaseUrl());
         $audit = AuditLog::query()->where('action', 'protection.settings.update')->firstOrFail();
         $this->assertSame($user->id, (int) $audit->actor_user_id);
         $this->assertSame(15, $audit->before['offline_after_minutes']);
         $this->assertSame(20, $audit->after['offline_after_minutes']);
 
-        // An unchecked box means false, and an empty URL clears the setting.
-        $this->post(route('admin.protection.settings.update'), $this->form(['require_distinct_approver' => null, 'artifact_base_url' => '']));
-        $this->assertFalse($settings->requireDistinctApprover());
+        // An empty URL clears the setting; a leftover distinct-approver field from an old form is ignored.
+        $this->post(route('admin.protection.settings.update'), $this->form(['require_distinct_approver' => 1, 'artifact_base_url' => '']));
         $this->assertNull($settings->artifactBaseUrl());
     }
 

@@ -25,7 +25,7 @@
         <p class="mt-1">{{ $op->summary }}</p>
         @if ($op->warning)<p class="mt-2 font-medium">{{ $op->warning }}</p>@endif
         @if ($op->alwaysNeedsApproval())
-            <p class="mt-2 rounded-lg border border-rose-300 bg-white p-2 text-xs text-rose-900">This always needs an approval from someone with the {{ $op->permission() }} permission before any job is created. {{ $distinctApprover ? 'A second person must approve it. You cannot approve your own request.' : 'The protection settings let you approve your own request.' }} Until then nothing is sent.</p>
+            <p class="mt-2 rounded-lg border border-rose-300 bg-white p-2 text-xs text-rose-900">This is a dangerous action: confirm it with your own password below. It is sent as soon as you confirm, and the confirmation is recorded in the audit log.</p>
         @endif
         @if (\App\Services\Protection\ProtectionActionCatalog::definition($op->action)['requires_engine'])
             <p class="mt-2 text-xs opacity-80">Devices that report the engine as not installed are skipped and listed in the result.</p>
@@ -73,6 +73,12 @@
                 </div>
             </details>
         </section>
+
+        @if ($op->alwaysNeedsApproval())
+            <section class="rounded-2xl border border-rose-300 bg-white p-5 shadow-sm">
+                <x-ui.confirm-password />
+            </section>
+        @endif
 
         <div class="flex flex-wrap items-center gap-3">
             <button type="submit" class="pr-btn {{ $confirmClass }}" data-confirm-action>{{ $op->label }} on {{ number_format($count) }} {{ $noun }}</button>

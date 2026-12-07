@@ -32,8 +32,8 @@ final class ProtectionActionCatalog
     public const NATIVE_ACTIONS = [self::NATIVE_PREFLIGHT, self::NATIVE_INSTALL, self::NATIVE_UNINSTALL, self::NATIVE_BOOT_ONCE];
 
     /**
-     * Actions approved as critical risk. Like every approval, a second person is required only when the "distinct approver" setting
-     * is on; a single-administrator install approves its own request (still an explicit, audited step).
+     * Actions approved as critical risk. A human request is confirmed with the admin's own password and runs at once (still an
+     * explicit, audited step); AI-originated requests wait for one admin to confirm them with their password.
      */
     public const CRITICAL_ACTIONS = [self::NATIVE_INSTALL, self::NATIVE_UNINSTALL];
 
