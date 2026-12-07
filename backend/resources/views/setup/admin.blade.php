@@ -6,8 +6,9 @@
         <p class="mono">@foreach ($recoveryCodes as $code){{ $code }}<br>@endforeach</p>
         <form method="GET" action="{{ route('setup.step', ['step' => 'urls']) }}"><button type="submit">I saved them, continue</button></form>
     @elseif ($mfa)
-        <p>Account <strong>{{ $admin->email }}</strong> created. Multi-factor authentication is mandatory: add this key to an authenticator app (Microsoft Authenticator, Google Authenticator, Aegis, 1Password, ...) and type the 6-digit code.</p>
-        <p>Key: <span class="mono">{{ $mfa['secret'] }}</span></p>
+        <p>Account <strong>{{ $admin->email }}</strong> created. Multi-factor authentication is mandatory: scan this QR code with an authenticator app (Microsoft Authenticator, Google Authenticator, Aegis, 1Password, ...) and type the 6-digit code it shows.</p>
+        <div class="qr" style="margin:.8rem 0;padding:.5rem;background:#fff;display:inline-block;border:1px solid #d6dbe1;border-radius:.5rem">{!! \App\Support\QrCode::svg($mfa['uri']) !!}</div>
+        <p>Cannot scan it? Type this key in the app instead: <span class="mono">{{ $mfa['secret'] }}</span></p>
         <p>Or open this link on the phone: <span class="mono">{{ $mfa['uri'] }}</span></p>
         <form method="POST" action="{{ route('setup.admin.mfa') }}" autocomplete="off">
             @csrf

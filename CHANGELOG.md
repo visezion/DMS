@@ -10,6 +10,17 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+### Security
+
+- The Profile page drew the MFA QR code with an online service (api.qrserver.com), sending the account's MFA secret to a
+  third party. QR codes are now drawn on the DMS server (bacon/bacon-qr-code, BSD-2-Clause).
+- The Profile page showed the MFA secret (key, link, QR code) also after MFA was switched on; it is now shown only while
+  MFA is being set up.
+
+### Added
+
+- The setup wizard shows a QR code for the first administrator's authenticator app; the key and the link stay as a fallback.
+
 ## [0.9.1] - 2026-12-07
 
 Fixes the first installation on a real Ubuntu server.

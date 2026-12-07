@@ -31,7 +31,9 @@ class ProfileController extends Controller
         $mfaSecretPlain = null;
         $mfaProvisioningUri = null;
         $mfaSecretCorrupted = false;
-        if (is_string($user->mfa_secret) && trim($user->mfa_secret) !== '') {
+        // The secret (key, link, QR code) is shown only while it is being set up: once MFA is on, showing it would let anyone
+        // with this browser session copy the second factor.
+        if (! $user->mfa_enabled && is_string($user->mfa_secret) && trim($user->mfa_secret) !== '') {
             try {
                 $mfaSecretPlain = Crypt::decryptString($user->mfa_secret);
                 $mfaProvisioningUri = app(TotpService::class)->provisioningUri((string) $user->email, $mfaSecretPlain, 'DMS');

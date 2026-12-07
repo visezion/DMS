@@ -120,7 +120,9 @@ class SetupWizardTest extends TestCase
 
         // MFA is mandatory: later steps stay closed until the code is confirmed
         $this->get(route('setup.step', ['step' => 'urls']))->assertRedirect(route('setup.step', ['step' => 'admin']));
-        $this->get(route('setup.step', ['step' => 'admin']))->assertOk()->assertSee('authenticator');
+        // A QR code to scan, drawn on this server (the otpauth URI holds the secret and never goes to an online QR service)
+        $this->get(route('setup.step', ['step' => 'admin']))->assertOk()->assertSee('authenticator')
+            ->assertSee('<svg role="img" aria-label="QR code"', false)->assertDontSee('qrserver', false);
         $this->post(route('setup.admin.mfa'), ['code' => 'abc'])->assertSessionHasErrors('code');
         $this->post(route('setup.admin.mfa'), ['code' => '123456'])->assertRedirect(route('setup.step', ['step' => 'admin']));
         $this->assertTrue((bool) $admin->fresh()->mfa_enabled);
