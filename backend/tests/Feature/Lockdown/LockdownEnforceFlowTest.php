@@ -17,7 +17,7 @@ use Tests\Support\CreatesProtectionFixtures;
 use Tests\TestCase;
 
 /**
- * Enforce needs a ready audit on every PC and a second person. Refusals are server-side.
+ * Enforce needs a ready audit on every PC and the acting admin's own password. Refusals are server-side.
  */
 class LockdownEnforceFlowTest extends TestCase
 {
@@ -121,7 +121,7 @@ class LockdownEnforceFlowTest extends TestCase
         $this->assertSame('no_devices', $this->refusal(fn () => $this->service()->requestEnforce($policy, $alice, LockdownActor::HUMAN))->errorCode);
     }
 
-    public function test_a_second_person_approves_and_the_published_rule_carries_a_server_built_approval(): void
+    public function test_an_older_pending_request_can_be_approved_by_anyone_with_permission_even_the_requester_and_the_rule_carries_a_server_built_approval(): void
     {
         $alice = $this->lockdownUser();
         $bob = $this->lockdownUser();
@@ -137,9 +137,7 @@ class LockdownEnforceFlowTest extends TestCase
         // Nothing is enforced yet.
         $this->assertSame('audit', $this->service()->current($policy)['config']['mode']);
 
-        // The requester cannot approve their own request.
-        $this->assertSame('same_person', $this->refusal(fn () => $this->service()->decide($approval, $alice, LockdownActor::HUMAN, true))->errorCode);
-
+        // The requester may approve too: there is no second-person rule any more.
         $done = $this->service()->decide($approval, $bob, LockdownActor::HUMAN, true);
         $this->assertSame('approved', $done->status);
         $this->assertSame('human', $done->approver_type);
@@ -169,9 +167,8 @@ class LockdownEnforceFlowTest extends TestCase
         $this->assertStringContainsString('different content', $result['errors'][0]['message']);
     }
 
-    public function test_one_person_installs_can_turn_the_second_person_rule_off_but_stay_recorded(): void
+    public function test_the_requester_can_approve_their_own_request_and_it_stays_recorded(): void
     {
-        config(['lockdown.require_second_person' => false]);
         $alice = $this->lockdownUser();
         [$policy, $devices] = $this->auditPolicyOnGroup($alice, 1);
         $this->storeReport($devices[0]);
@@ -181,6 +178,44 @@ class LockdownEnforceFlowTest extends TestCase
 
         $this->assertSame('enforce', $this->service()->current($policy)['config']['mode']);
         $this->assertSame($alice->email, LockdownApproval::query()->first()->approved_by_label);
+    }
+
+    public function test_enforce_with_the_right_password_publishes_at_once_with_an_approval_by_the_same_admin_and_a_wrong_password_changes_nothing(): void
+    {
+        $alice = $this->lockdownUser();
+        [$policy, $devices] = $this->auditPolicyOnGroup($alice, 1);
+        $this->storeReport($devices[0]);
+        $url = route('admin.lockdown.policies.request-enforce', ['policyId' => $policy->id]);
+        $this->actingAs($alice);
+
+        // Wrong password: refused, nothing created, denial audited.
+        $this->post($url, ['confirm' => 'ENFORCE', 'confirm_password' => 'not-it'])->assertSessionHasErrors('confirm_password');
+        $this->post($url, ['confirm' => 'ENFORCE'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, LockdownApproval::query()->count());
+        $this->assertSame('audit', $this->service()->current($policy)['config']['mode']);
+        $this->assertTrue(AuditLog::query()->where('action', 'lockdown.enforce.denied')->exists());
+
+        // Right password: one step, published at once.
+        $this->post($url, ['confirm' => 'ENFORCE', 'confirm_password' => 'password', 'reason' => 'Monday'])->assertSessionHas('status');
+        $config = $this->service()->current($policy)['config'];
+        $this->assertSame('enforce', $config['mode']);
+        $this->assertTrue(AuditLog::query()->where('action', 'lockdown.enforce.confirmed')->exists());
+        $this->assertTrue(AuditLog::query()->where('action', 'lockdown.approval.approve')->exists());
+
+        // The agent contract: an approval object made by the admin who confirmed, human, fresh, and accepted by the server validator.
+        $approval = LockdownApproval::query()->firstOrFail();
+        $this->assertSame('approved', $approval->status);
+        $this->assertSame($alice->id, $approval->requested_by);
+        $this->assertSame($alice->id, $approval->approved_by);
+        $this->assertSame($approval->display_id, $config['approval']['approval_id']);
+        $this->assertSame($alice->email, $config['approval']['approved_by']);
+        $this->assertSame('human', $config['approval']['approver_type']);
+        $at = \Carbon\Carbon::parse($config['approval']['approved_at_utc']);
+        $this->assertTrue($at->between(now()->subMinutes(2), now()->addMinute()));
+        $this->assertTrue(app(AppControlRuleValidator::class)->validate($config)['valid']);
+        $job = DmsJob::query()->where('job_type', 'apply_policy')->latest('created_at')->get()->first(fn ($j) => ($j->payload['rules'][0]['config']['mode'] ?? null) === 'enforce');
+        $this->assertNotNull($job);
+        $this->assertSame($alice->email, $job->payload['rules'][0]['config']['approval']['approved_by']);
     }
 
     public function test_the_gate_is_checked_again_when_the_approval_is_decided(): void

@@ -36,7 +36,7 @@ final class LockdownCatalog
                 'category' => 'security/application_control',
                 'rule_type' => 'app_control',
                 'rule_json' => ['mode' => 'enforce'] + $baseConfig,
-                'description' => 'Blocks programs that are not Windows, not signed by Microsoft and not approved. Needs a recorded approval by a second person and a finished audit; create it from Application control > Policies, not from here.',
+                'description' => 'Blocks programs that are not Windows, not signed by Microsoft and not approved. Needs a finished audit and your password to confirm; create it from Application control > Policies, not from here.',
                 'applies_to' => 'both',
                 'requires_approval' => true,
                 'remove_mode' => 'json',

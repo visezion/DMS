@@ -31,7 +31,7 @@
                                 <td class="whitespace-nowrap">
                                     <a href="{{ route('admin.config-history.index', ['type' => $type, 'entity' => $entity, 'from' => max(1, $v->version - 1), 'to' => $v->version]) }}">Diff to previous</a>
                                     @if ($canRollback && ! $loop->first)
-                                        <form method="post" action="{{ route('admin.config-history.rollback', ['id' => $v->id]) }}" class="inline" onsubmit="return confirm('Create a new version from this one?')">@csrf<x-ui.button size="sm" type="submit" data-rollback>Roll back to this version</x-ui.button></form>
+                                        <form method="post" action="{{ route('admin.config-history.rollback', ['id' => $v->id]) }}" class="inline" onsubmit="return confirm('Create a new version from this one?')">@csrf @if (app(\App\Services\Backup\ConfigVersionService::class)->isLockdownRestore($v))<input type="password" name="confirm_password" required autocomplete="current-password" placeholder="Confirm with your password" aria-label="Confirm with your password" class="ds-input" data-rollback-password>@endif<x-ui.button size="sm" type="submit" data-rollback>Roll back to this version</x-ui.button></form>
                                     @endif
                                 </td></tr>
                         @endforeach

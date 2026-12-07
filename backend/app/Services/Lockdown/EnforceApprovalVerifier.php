@@ -5,8 +5,7 @@ namespace App\Services\Lockdown;
 use App\Models\Lockdown\LockdownApproval;
 
 /**
- * Checks that the `approval` object of an enforce rule is one this server recorded: approved by a human, by a person who
- * is not the requester (unless the install turned the second-person rule off), for exactly this content, and not too old.
+ * Checks that the `approval` object of an enforce rule is one this server recorded: approved by a human, for exactly this content, and not too old.
  */
 class EnforceApprovalVerifier
 {
@@ -17,7 +16,7 @@ class EnforceApprovalVerifier
     {
         $approval = $config['approval'] ?? null;
         if (! is_array($approval) || trim((string) ($approval['approval_id'] ?? '')) === '') {
-            return 'Enforce mode needs an approval recorded by DMS. Use Application control > Policies > Ask to enforce; a second person approves it.';
+            return 'Enforce mode needs an approval recorded by DMS. Use Application control > Policies > Enforce.';
         }
         if (strtolower((string) ($approval['approver_type'] ?? '')) !== 'human') {
             return 'Only a human approval is accepted for enforce mode (approver_type must be "human").';
@@ -29,9 +28,6 @@ class EnforceApprovalVerifier
         }
         if ($record->approver_type !== 'human' || $record->requested_actor_type !== 'human') {
             return 'The approval was not made by a human, so it cannot enable enforce mode.';
-        }
-        if ((bool) config('lockdown.require_second_person', true) && $record->approved_by !== null && (int) $record->approved_by === (int) $record->requested_by) {
-            return 'The approval was made by the person who asked for it. A second person must approve enforce mode.';
         }
         if (! hash_equals((string) $record->config_sha256, LockdownConfig::hash($config))) {
             return 'The approval was given for different content (files, paths, mode or revision changed). Ask for a new approval.';

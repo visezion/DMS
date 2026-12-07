@@ -5,7 +5,7 @@
     @if ($can['audit'] || $can['device_control'])
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-create-policy>
             <h3 class="text-lg font-semibold text-slate-900">Create a policy</h3>
-            <p class="mt-1 text-sm text-slate-600">Pick what to do and where. A PC can have one application control policy. Enforce is not on this list: you reach it from an audit policy, with a second person's approval.</p>
+            <p class="mt-1 text-sm text-slate-600">Pick what to do and where. A PC can have one application control policy. Enforce is not on this list: you reach it from an audit policy, confirmed with your password.</p>
             <form method="post" action="{{ route('admin.lockdown.policies.store') }}" class="mt-4 grid gap-3 md:grid-cols-3">
                 @csrf
                 <label class="text-sm text-slate-700">What

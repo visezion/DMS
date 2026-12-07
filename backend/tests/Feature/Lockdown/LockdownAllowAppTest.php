@@ -107,7 +107,7 @@ class LockdownAllowAppTest extends TestCase
             ->assertSessionHas('lockdown_error.code', 'no_hash');
     }
 
-    public function test_allowing_an_app_while_enforcing_needs_the_enforce_permission_and_a_second_persons_approval(): void
+    public function test_allowing_an_app_while_enforcing_needs_the_enforce_permission_and_the_admins_own_password(): void
     {
         $alice = $this->lockdownUser();
         $bob = $this->lockdownUser();
@@ -122,14 +122,22 @@ class LockdownAllowAppTest extends TestCase
         $auditor = $this->lockdownUser(['app_control.view', 'app_control.audit']);
         $this->actingAs($auditor)->post(route('admin.lockdown.apps.allow'), ['policy_id' => $policy->id, 'kind' => 'hash', 'sha256' => self::HASH, 'name' => 'labtool.exe'])->assertForbidden();
 
-        // With the enforce permission it becomes a request; the policy does not change until a second person approves.
-        $this->actingAs($alice)->post(route('admin.lockdown.apps.allow'), ['policy_id' => $policy->id, 'kind' => 'hash', 'sha256' => self::HASH, 'name' => 'labtool.exe'])->assertSessionHas('status');
+        // Wrong or missing password: refused and nothing changes.
+        $payload = ['policy_id' => $policy->id, 'kind' => 'hash', 'sha256' => self::HASH, 'name' => 'labtool.exe'];
+        $this->actingAs($alice)->post(route('admin.lockdown.apps.allow'), $payload + ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->actingAs($alice)->post(route('admin.lockdown.apps.allow'), $payload)->assertSessionHasErrors('confirm_password');
         $this->assertSame($before, $service->current($policy)['version']->id);
-        $approval = LockdownApproval::query()->where('kind', 'supplemental_change')->firstOrFail();
-        $this->assertSame('pending', $approval->status);
+        $this->assertSame(0, LockdownApproval::query()->where('kind', 'supplemental_change')->count());
 
-        $this->actingAs($alice)->post(route('admin.lockdown.approvals.approve', ['approvalId' => $approval->id]))->assertSessionHas('lockdown_error.code', 'same_person');
-        $this->actingAs($bob)->post(route('admin.lockdown.approvals.approve', ['approvalId' => $approval->id]))->assertSessionHas('status');
+        // Right password: published at once, approval decided in the admin's own name.
+        $this->actingAs($alice)->post(route('admin.lockdown.apps.allow'), $payload + ['confirm_password' => 'password'])->assertSessionHas('status');
+        $this->assertNotSame($before, $service->current($policy)['version']->id);
+        $approval = LockdownApproval::query()->where('kind', 'supplemental_change')->firstOrFail();
+        $this->assertSame('approved', $approval->status);
+        $this->assertSame($alice->id, $approval->approved_by);
+        $this->assertSame($alice->email, $service->current($policy)['config']['approval']['approved_by']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'lockdown.allow_app.confirmed']);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'lockdown.allow_app.denied']);
 
         $config = $service->current($policy)['config'];
         $this->assertSame('enforce', $config['mode']);

@@ -8,6 +8,7 @@ use App\Models\Lockdown\LockdownApproval;
 use App\Models\Lockdown\LockdownRevision;
 use App\Models\Policy;
 use App\Services\Lockdown\EnforceReadiness;
+use App\Services\Security\ActionConfirmation;
 use App\Services\Lockdown\LockdownCatalog;
 use App\Services\Lockdown\LockdownConfig;
 use App\Services\Lockdown\LockdownException;
@@ -18,7 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Lockdown policies: create from a preset, see the revisions, ask to enforce, decide approvals, go back to audit.
+ * Lockdown policies: create from a preset, see the revisions, enforce with a password, decide older approvals, go back to audit.
  */
 class LockdownPolicyController extends LockdownController
 {
@@ -94,13 +95,15 @@ class LockdownPolicyController extends LockdownController
         $data = $request->validate([
             'reason' => ['nullable', 'string', 'max:300'],
             'confirm' => ['required', 'in:ENFORCE'],
-        ], ['confirm.in' => 'Type ENFORCE to confirm.', 'confirm.required' => 'Type ENFORCE to confirm.']);
+        ] + ActionConfirmation::rule(), ['confirm.in' => 'Type ENFORCE to confirm.', 'confirm.required' => 'Type ENFORCE to confirm.']);
+
+        app(ActionConfirmation::class)->require($user, $data['confirm_password'], 'lockdown.enforce', 'policy', (string) $policy->id);
 
         return $this->attempt($request, function () use ($service, $policy, $data, $user, $request): string {
-            $approval = $service->requestEnforce($policy, $user, $this->actorType($request), $data['reason'] ?? null);
+            $approval = $service->requestEnforce($policy, $user, $this->actorType($request), $data['reason'] ?? null, true);
 
-            return 'Request '.$approval->display_id.' is waiting for a second person to approve it. Nothing is blocked until then.';
-        }, 'Request created.');
+            return 'Enforce is on ('.$approval->display_id.'). The policy was published and the PCs start blocking at their next check-in.';
+        }, 'Enforce is on.');
     }
 
     public function backToAudit(Request $request, string $policyId, LockdownPolicyService $service): RedirectResponse
@@ -129,6 +132,10 @@ class LockdownPolicyController extends LockdownController
     {
         $user = $this->actor($request);
         $approval = LockdownApproval::query()->findOrFail($approvalId);
+        if ($approve) {
+            $request->validate(ActionConfirmation::rule());
+            app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'lockdown.approve', 'lockdown_approval', (string) $approval->id);
+        }
 
         return $this->attempt($request, function () use ($service, $approval, $user, $request, $approve): string {
             $done = $service->decide($approval, $user, $this->actorType($request), $approve);
