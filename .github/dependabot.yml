@@ -1,6 +1,9 @@
 # Dependency updates: one grouped pull request per ecosystem and week for minor and patch versions, so the checks run once
 # on the whole set. Major versions come as separate pull requests (they can need code changes, like phpseclib 3 -> 4).
 # Security updates are still opened as soon as an advisory appears.
+# Major versions that belong to a platform upgrade are ignored here and done on purpose (docs/RELEASING.md, known follow-ups):
+# the .NET runtime packages follow the .NET version of the agent (net8.0), Laravel follows the planned Laravel 13 move.
+# composer.json pins the PHP platform to 8.2, so packages that need a newer PHP are never offered.
 version: 2
 updates:
   - package-ecosystem: composer
@@ -10,6 +13,9 @@ updates:
     groups:
       php-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "laravel/framework"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm
     directory: /backend
@@ -26,6 +32,13 @@ updates:
     groups:
       nuget-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "System.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.NET.Test.Sdk"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: /

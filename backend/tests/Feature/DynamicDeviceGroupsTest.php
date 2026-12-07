@@ -31,7 +31,7 @@ class DynamicDeviceGroupsTest extends TestCase
     {
         parent::setUp();
         $this->group = $this->makeGroup([], 'Lab 1 PCs');
-        $policy = Policy::query()->create(['id' => (string) Str::uuid(), 'name' => 'Lab lockdown', 'slug' => 'lab-'.Str::random(4), 'category' => 'security', 'status' => 'active']);
+        $policy = Policy::query()->create(['id' => (string) Str::uuid(), 'name' => 'Lab lockdown', 'slug' => 'lab-lockdown', 'category' => 'security', 'status' => 'active']);
         $this->version = PolicyVersion::query()->create(['id' => (string) Str::uuid(), 'policy_id' => $policy->id, 'version_number' => 1, 'status' => 'active']);
         PolicyRule::query()->create(['id' => (string) Str::uuid(), 'policy_version_id' => $this->version->id, 'order_index' => 0, 'rule_type' => 'registry',
             'rule_config' => ['path' => 'HKLM\\SOFTWARE\\Policies\\Lab', 'name' => 'Locked', 'type' => 'DWORD', 'value' => 1], 'enforce' => true]);

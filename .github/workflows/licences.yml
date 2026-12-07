@@ -22,17 +22,17 @@ jobs:
     name: Third-party notices and licence policy
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.2"
           extensions: mbstring, intl, bcmath, zip, ldap, sodium, fileinfo
           coverage: none
           tools: composer:v2
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: agent/global.json
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "20"
 
@@ -48,7 +48,7 @@ jobs:
         shell: bash
         run: python .github/scripts/licences.py --out THIRD-PARTY-NOTICES.md
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: third-party-notices

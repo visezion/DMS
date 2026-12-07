@@ -25,9 +25,9 @@ jobs:
     name: Build dms-identity-logon
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "8.0.x"
 
@@ -66,7 +66,7 @@ jobs:
           Get-Content "out/$($zip.Name).sha256"
           "zip=out/$($zip.Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dms-identity-logon-${{ steps.ver.outputs.version || github.run_number }}
           path: out/*

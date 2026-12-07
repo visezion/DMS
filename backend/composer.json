@@ -9,7 +9,7 @@
         "ext-ldap": "*",
         "laravel/framework": "^12.74",
         "laravel/sanctum": "^4.0",
-        "laravel/tinker": "^2.10.1",
+        "laravel/tinker": "^3.2.0",
         "paragonie/sodium_compat": "^2.5",
         "phpseclib/phpseclib": "^4.0.4"
     },
@@ -61,6 +61,9 @@
     },
     "config": {
         "optimize-autoloader": true,
+        "platform": {
+            "php": "8.2.0"
+        },
         "preferred-install": "dist",
         "sort-packages": true,
         "allow-plugins": {
