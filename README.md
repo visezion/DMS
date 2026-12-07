@@ -145,7 +145,7 @@ The full step-by-step guide covers a test server first, then the live server, ba
 | **Policies** | Settings, software, services, scheduled tasks and registry values per group, OU or person. Priority when two policies disagree, and automatic repair when someone changes a value outside DMS |
 | **Software and patches** | Package catalogue (winget, MSI, EXE) with mandatory SHA-256. Windows Update rings and approvals. Patch runs that thaw protected PCs, install, verify and freeze them again |
 | **Workstation protection (DMS Freeze)** | Reboot-to-restore: every restart returns the PC to an approved state. Maintenance windows, baseline versions, recovery. No kernel driver, Secure Boot stays on |
-| **Application and device control** | Windows App Control for Business: audit first, then enforce with a second person's approval. "Allow this app" from audit results, a one-click kill switch, USB restrictions |
+| **Application and device control** | Windows App Control for Business: audit first, then enforce, confirmed with your password. "Allow this app" from audit results, a one-click kill switch, USB restrictions |
 | **Windows sign-in** | People sign in to domain PCs with their existing OpenLDAP user name and password. Accounts are created at the first sign-in and placed in an OU and groups per role. People who leave lose access automatically. [Details](#openldap--samba-ad-sign-in-to-windows-with-the-accounts-you-already-have) |
 | **Group Policy** | Manage Samba AD Group Policy from the dashboard: GPOs, settings, links, security filtering, WMI filters, ADMX templates, import and export, which GPOs reach each PC, conflicts with DMS policies |
 | **Imaging** | A library of Windows images. Re-image enrolled PCs from the dashboard, capture a reference PC, driver packs, USB kits for new or broken PCs |
@@ -267,7 +267,7 @@ A management server can change every PC, so DMS is built to be hard to misuse:
 
 - **Signed everything:** every command to a PC is signed and expires. Each PC signs its requests with its own key. Packages need a SHA-256 and a signature.
 - **Pinned trust:** agents trust only your DMS root key, so a hijacked connection cannot inject commands.
-- **People:** MFA, passkeys and security keys for every administrator, and no default accounts. A second person must approve dangerous actions (enforcing lockdown, revealing passwords, running commands as SYSTEM, temporary admin rights).
+- **People:** MFA, passkeys and security keys for every administrator, and no default accounts. Dangerous actions (enforcing lockdown, revealing passwords, running commands as SYSTEM, temporary admin rights, uninstalling protection) are confirmed with the admin's own password and audited.
 - **Your data stays yours:**
   - secrets are encrypted at rest and never shown again;
   - organisations are strictly separated;
@@ -305,7 +305,7 @@ against real servers and PCs in a lab (Samba AD 4.19, OpenLDAP, Windows 11 virtu
 | Load (server) | yes | about 40 requests/s with no errors on a desktop with PostgreSQL; the Linux server is to be measured |
 | Ubuntu installer, backup, restore, upgrade | yes | not yet on a real Ubuntu server: try a test server first |
 | Patch runs, imaging, remote support, classroom, network, helpdesk | yes | not yet |
-| Offline sign-in grace, several domain controllers, two-person approval of command jobs | yes | not yet |
+| Offline sign-in grace, several domain controllers | yes | not yet |
 
 Plan to 1.0.0: a pilot in one lab room (5–10 PCs, 1–2 weeks), the Ubuntu installer on a real server, DMS Freeze and re-imaging on
 physical PCs, and a load test on the Linux server.
