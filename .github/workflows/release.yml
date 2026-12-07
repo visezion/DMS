@@ -1,25 +1,62 @@
 name: Release
 
-# Builds the Windows agent and the protection engine in CI (never on the production server) and publishes
-# SHA-256 checksums. Trigger: push a tag like v1.7.0, or run manually.
+# Publishes a DMS release. Push a tag vX.Y.Z (stable) or vX.Y.Z-rc.N (pre-release) on a commit of main:
+#   1. checks the tag: it matches VERSION, CHANGELOG.md has a section for it, and the commit is on main;
+#   2. runs every backend check (tests, composer audit, module boundaries) and the agent/engine tests;
+#   3. builds the Windows agent, the protection engine and the Windows sign-in package (never on the production server);
+#   4. only when all of that passed, creates the GitHub release with the changelog section, the files and SHA-256 sums;
+#   5. stable releases only: deploy.yml installs it on your server, if you configured one (off by default).
+# Stable releases are what `install.sh --ref latest`, `dmsctl upgrade` and deploy.yml install. How to cut one: docs/RELEASING.md.
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "Version label for the artifacts (e.g. 1.7.0)"
-        required: true
 
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build:
-    name: Build win-x64 artifacts
+  verify:
+    name: Check the tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      prerelease: ${{ steps.check.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: check
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$TAG" =~ ^v([0-9]+\.[0-9]+\.[0-9]+)(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::Tag '$TAG' must look like v1.2.3 or v1.2.3-rc.1"; exit 1; }
+          version="${TAG#v}"
+          base="${BASH_REMATCH[1]}"
+          file="$(tr -d '[:space:]' < VERSION)"
+          [[ "$file" == "$version" ]] || { echo "::error::VERSION says '$file' but the tag is '$TAG'. Update VERSION and tag again."; exit 1; }
+          grep -qE "^## \[${base//./\\.}\]" CHANGELOG.md || { echo "::error::CHANGELOG.md has no section '## [$base]'."; exit 1; }
+          git fetch --quiet origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::The tagged commit is not on main. Releases are cut from main only."; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$version" == *-* ]]; then echo "prerelease=true" >> "$GITHUB_OUTPUT"; else echo "prerelease=false" >> "$GITHUB_OUTPUT"; fi
+          echo "Release $TAG (pre-release: $([[ "$version" == *-* ]] && echo yes || echo no))"
+
+  backend:
+    name: Backend checks
+    needs: verify
+    uses: ./.github/workflows/backend.yml
+
+  windows:
+    name: Agent and engine (test and build)
+    needs: verify
     runs-on: windows-latest
     env:
-      VERSION: ${{ github.event.inputs.version || github.ref_name }}
+      VERSION: ${{ needs.verify.outputs.version }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -44,20 +81,82 @@ jobs:
       # (see docs/strategy/ internal-PKI plan). Signing material must come from a protected GitHub Environment
       # or an HSM/remote signer, never from files in this repository. Until then artifacts are UNSIGNED.
 
-      - name: Package and checksum
+      - name: Package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path out/agent/* -DestinationPath "dist/dms-agent-$env:VERSION-win-x64.zip"
           Compress-Archive -Path out/engine/* -DestinationPath "dist/dms-freeze-$env:VERSION-win-x64.zip"
-          Get-ChildItem dist -File | ForEach-Object {
-            $h = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower()
-            "$h  $($_.Name)" | Out-File -FilePath (Join-Path dist 'SHA256SUMS.txt') -Append -Encoding ascii
-          }
-          Get-Content dist/SHA256SUMS.txt
 
       - uses: actions/upload-artifact@v4
         with:
-          name: dms-release-${{ env.VERSION }}
+          name: release-windows
           path: dist/*
           if-no-files-found: error
+
+  identity:
+    name: Windows sign-in package
+    needs: verify
+    uses: ./.github/workflows/identity-package.yml
+    with:
+      version: ${{ needs.verify.outputs.version }}
+
+  publish:
+    name: Publish the GitHub release
+    needs: [verify, backend, windows, identity]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - name: Collect files and checksums
+        run: |
+          set -Eeuo pipefail
+          mkdir -p dist
+          find artifacts -type f \( -name '*.zip' -o -name '*.sha256' \) -exec cp {} dist/ \;
+          ls dist/*.zip >/dev/null
+          (cd dist && sha256sum ./*.zip | sed 's# \./# #' > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -Eeuo pipefail
+          base="${VERSION%%-*}"
+          awk -v v="$base" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "---"
+            echo "Install or upgrade on Ubuntu: see deploy/UBUNTU_GO_LIVE.md. Verify downloads against SHA256SUMS.txt."
+            echo "The Windows files are not code-signed yet."
+          } >> notes.md
+          cat notes.md
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.verify.outputs.prerelease }}
+        run: |
+          set -Eeuo pipefail
+          flags=(--verify-tag --title "DMS $TAG" --notes-file notes.md)
+          if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); else flags+=(--latest); fi
+          gh release create "$TAG" "${flags[@]}" dist/*
+
+  deploy:
+    name: Deploy (stable releases, when configured)
+    needs: [verify, publish]
+    if: needs.verify.outputs.prerelease == 'false'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets: inherit

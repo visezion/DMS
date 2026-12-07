@@ -11,7 +11,7 @@ Date: 2026-12-01. Scope: build/test/release automation and Docker deployment. No
 | `workflows/agent-engine.yml` | `windows-latest`; `dotnet test` on `agent/Dms.Agent.sln` and `freeze/Dms.Freeze.sln`. Each restores with its own `NuGet.Config`. The kernel driver (`freeze/driver`) is in neither solution and is not built. |
 | `workflows/licences.yml` | Runs `.github/scripts/licences.py`: generates `THIRD-PARTY-NOTICES.md` (uploaded as an artifact) and fails on GPL/AGPL/SSPL/BUSL/unknown licences in production dependencies. |
 | `workflows/release.yml` | On tag `v*` (or manual): tests, publishes agent service and engine service/console as self-contained win-x64, zips them, writes `SHA256SUMS.txt`, uploads artifacts. Signing is a marked TODO (internal-PKI plan); no secrets in the repo. |
-| `workflows/ci-cd.yml` (existing) | Kept (it contains the SSH deploy job). Its backend test step now uses the same allow-list; its Windows job moved to `agent-engine.yml`. |
+| `workflows/ci-cd.yml` (existing) | Removed on 2026-12-07: it duplicated the backend tests and deployed every push to `main`. Deployment is now `deploy.yml`, called by `release.yml` for stable releases only (docs/RELEASING.md). |
 | `scripts/check-known-failures.php`, `known-backend-failures.txt` | Allow-list comparison (see below). |
 | `scripts/licences.py`, `licence-overrides.json` | Licence generator/policy; overrides file is empty (`{}`). |
 
@@ -87,6 +87,6 @@ CI fails on any new failure, and also when a listed test starts passing, so the 
 - Healthchecks assume `wget` exists in the nginx/alpine images (it does) and that the worker scripts write `storage/runtime/queue-heartbeat` (they do). The `app` check only confirms php-fpm accepts connections.
 - Postgres is not exercised in CI. No Postgres backup/restore job or documentation yet. Valkey has no password (internal network only); add `--requirepass` if the network is shared.
 - `composer audit` may fail on existing advisories once it first runs; triage rather than disabling.
-- `ci-cd.yml` deploy job still SSHes to the server and runs `docker-deploy.sh`; it does not wait on the new workflows (separate workflow files). Make them required checks via branch protection.
+- Deployment runs only from `release.yml` after every check passed on the tagged commit (`deploy.yml`, approval environment `production`). Make the backend, licence and agent checks required for `main` via branch protection (docs/RELEASING.md).
 - Dependabot/Renovate, SBOM (CycloneDX) and secret scanning are not set up.
 - GitHub repository settings required: see the report (branch protection with required checks "Backend / Tests", "Backend / Composer audit", "Agent and engine / dotnet test", "Licences / ...", and Actions enabled with read-only default token).

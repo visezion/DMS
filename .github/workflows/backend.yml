@@ -13,6 +13,8 @@ on:
       - backend/**
       - .github/workflows/backend.yml
   workflow_dispatch:
+  # release.yml runs the same checks on the tagged commit before it publishes anything.
+  workflow_call:
 
 permissions:
   contents: read

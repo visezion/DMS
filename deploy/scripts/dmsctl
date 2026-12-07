@@ -7,12 +7,22 @@
 #   dmsctl restore FILE --verify     decrypt and check an archive WITHOUT touching the running system
 #                                    (FILE may also be an in-app backup, dms-backup-*.dmsb; needs DMS_BACKUP_KEY_FILE, see docs/strategy/BACKUP_AND_DR.md)
 #   dmsctl restore FILE --yes        restore into this deployment (stops the app, replaces DB and keys)
-#   dmsctl upgrade [--branch main] [--no-pull]   pre-upgrade dump, pull, build, migrate, health check, rollback on failure
-# Documentation: docs/strategy/SETUP_AND_PKI.md and deploy/README.md. Needs: docker (with compose plugin), openssl, tar, curl.
+#   dmsctl upgrade [--version vX.Y.Z|latest] [--allow-downgrade]   install a stable release: dump, build, migrate, health check, rollback on failure
+#   dmsctl upgrade --branch main | --no-pull     (testing only) follow a branch / build the checkout as it is
+#   dmsctl version                   installed version and the newest stable release
+# Documentation: docs/strategy/SETUP_AND_PKI.md, docs/RELEASING.md and deploy/README.md. Needs: docker (with compose plugin), openssl, tar, curl.
 set -Eeuo pipefail
 
-APP_BASE="${APP_BASE:-/opt/dms}"
 REPO_DIR="${REPO_DIR:-}"
+SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+if [[ -z "$REPO_DIR" ]]; then
+  # scripts/ lives in <repo>/deploy/scripts (also when called through the /usr/local/bin/dmsctl link install.sh creates)
+  REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+fi
+# The install base holds repo/ and shared/; without APP_BASE use the one this script belongs to.
+if [[ -z "${APP_BASE:-}" ]]; then
+  if [[ -d "$REPO_DIR/../shared" ]]; then APP_BASE="$(cd "$REPO_DIR/.." && pwd)"; else APP_BASE=/opt/dms; fi
+fi
 SHARED_DIR="${SHARED_DIR:-$APP_BASE/shared}"
 BRANCH="${BRANCH:-}"
 DOCKER_BIN="${DOCKER_BIN:-docker}"
@@ -24,11 +34,6 @@ PASSPHRASE_FILE="${DMS_BACKUP_PASSPHRASE_FILE:-}"
 # In-app backups (Backups page / php artisan dms:backup, extension .dmsb) are opened with the administrator's dmsk1 secret key or passphrase, kept in a file OFF the server.
 BACKUP_KEY_FILE="${DMS_BACKUP_KEY_FILE:-}"
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-if [[ -z "$REPO_DIR" ]]; then
-  # scripts/ lives in <repo>/deploy/scripts
-  REPO_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
-fi
 DOCKER_DIR="$REPO_DIR/deploy/docker"
 COMPOSE_BASE="$DOCKER_DIR/docker-compose.prod.yml"
 COMPOSE_TLS="$DOCKER_DIR/docker-compose.tls.yml"
@@ -40,9 +45,19 @@ STAGE_DIRS=()
 cleanup() { local d; for d in "${STAGE_DIRS[@]:-}"; do [[ -n "$d" ]] && rm -rf "$d"; done; }
 trap cleanup EXIT
 
-log() { printf '[dmsctl] %s\n' "$*"; }
-warn() { printf '[dmsctl][warn] %s\n' "$*" >&2; }
-fail() { printf '[dmsctl][error] %s\n' "$*" >&2; exit 1; }
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then C_OK=$'\e[32m' C_WARN=$'\e[33m' C_ERR=$'\e[31m' C_DIM=$'\e[2m' C_OFF=$'\e[0m'; else C_OK='' C_WARN='' C_ERR='' C_DIM='' C_OFF=''; fi
+log() { printf '%s[dmsctl]%s %s\n' "$C_DIM" "$C_OFF" "$*"; }
+warn() { printf '%s[dmsctl] warning:%s %s\n' "$C_WARN" "$C_OFF" "$*" >&2; }
+fail() { printf '%s[dmsctl] error:%s %s\n' "$C_ERR" "$C_OFF" "$*" >&2; exit 1; }
+
+# Stable releases are tags vX.Y.Z; anything with a suffix (v1.0.0-rc.1) is a pre-release and never chosen automatically.
+STABLE_TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+$'
+installed_version() { tr -d '[:space:]' <"$REPO_DIR/VERSION" 2>/dev/null || true; }
+latest_stable_tag() { # newest stable tag on the remote (empty when there is none)
+  git -C "$REPO_DIR" ls-remote --tags --refs origin 'v*' 2>/dev/null | awk '{sub("refs/tags/", "", $2); print $2}' \
+    | grep -E "$STABLE_TAG_RE" | sort -V | tail -n 1 || true
+}
+version_lt() { [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" == "$1" ]]; }
 
 need() { command -v "$1" >/dev/null 2>&1 || fail "'$1' is required but not installed."; }
 
@@ -192,6 +207,7 @@ cmd_setup_token() {
 
 cmd_status() {
   need "$DOCKER_BIN"
+  log "DMS $(installed_version) in $APP_BASE"
   compose ps || true
   echo
   if http_health; then log "HTTP health: OK"; else warn "HTTP health: FAILED"; fi
@@ -403,16 +419,67 @@ cmd_restore() {
 
 # ----------------------------------------------------------------------------------------------- upgrade
 
+cmd_version() {
+  local current describe latest
+  current="$(installed_version)"
+  describe="$(git -C "$REPO_DIR" describe --tags --always --dirty 2>/dev/null || echo 'not a git checkout')"
+  printf 'Installed: %s (code: %s)\n' "${current:-unknown}" "$describe"
+  latest="$(latest_stable_tag)"
+  if [[ -z "$latest" ]]; then
+    printf 'Newest stable release: none found (no network, or no release yet)\n'
+  elif version_lt "v${current}" "$latest"; then
+    printf 'Newest stable release: %s%s%s  ->  upgrade with: dmsctl upgrade --version %s\n' "$C_OK" "$latest" "$C_OFF" "$latest"
+  else
+    printf 'Newest stable release: %s (you are up to date)\n' "$latest"
+  fi
+}
+
+# Moves the checkout to a stable release tag. Prints nothing; fails before touching anything when the move is not allowed.
+checkout_release() { # checkout_release TAG ALLOW_DOWNGRADE
+  local tag="$1" allow_downgrade="$2" current
+  [[ "$tag" =~ $STABLE_TAG_RE ]] || fail "'$tag' is not a stable release tag (vX.Y.Z). Pre-releases and branches are for test servers: use --branch."
+  git -C "$REPO_DIR" ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1 || fail "Release $tag does not exist on $(git -C "$REPO_DIR" remote get-url origin)."
+  current="$(installed_version)"
+  if [[ -n "$current" ]] && version_lt "$tag" "v$current" && [[ "$allow_downgrade" -ne 1 ]]; then
+    fail "$tag is older than the installed $current. Database migrations are not reverted, so a downgrade needs a restore of a backup of that version (docs/strategy/BACKUP_AND_DR.md). Add --allow-downgrade only if you know the schema is compatible."
+  fi
+  [[ -z "$(git -C "$REPO_DIR" status --porcelain --untracked-files=no)" ]] || fail "$REPO_DIR has local changes (git -C $REPO_DIR status). Nothing was changed."
+  git -C "$REPO_DIR" fetch --quiet --depth 1 origin "+refs/tags/$tag:refs/tags/$tag"
+  git -C "$REPO_DIR" checkout --quiet --detach "refs/tags/$tag"
+}
+
 cmd_upgrade() {
-  local no_pull=0
+  local no_pull=0 target="" allow_downgrade=0
   while [[ $# -gt 0 ]]; do
     case "$1" in
+      --version) target="${2:?--version needs a tag such as v1.2.3, or latest}"; shift 2 ;;
+      --allow-downgrade) allow_downgrade=1; shift ;;
       --branch) BRANCH="${2:?--branch needs a value}"; shift 2 ;;
       --no-pull) no_pull=1; shift ;;
       *) fail "Unknown option for upgrade: $1" ;;
     esac
   done
+  [[ -z "$target" || -z "$BRANCH" ]] || fail "Use either --version or --branch, not both."
   need "$DOCKER_BIN"; need curl
+
+  # A checkout that sits on a release tag keeps following stable releases; a branch checkout (test server) keeps its branch.
+  if [[ -z "$target" && -z "$BRANCH" && "$no_pull" -eq 0 && -d "$REPO_DIR/.git" ]] \
+     && ! git -C "$REPO_DIR" symbolic-ref -q HEAD >/dev/null && git -C "$REPO_DIR" describe --tags --exact-match HEAD 2>/dev/null | grep -Eq "$STABLE_TAG_RE"; then
+    target=latest
+  fi
+  if [[ "$target" == "latest" ]]; then
+    target="$(latest_stable_tag)"
+    [[ -n "$target" ]] || fail "No stable release found on $(git -C "$REPO_DIR" remote get-url origin 2>/dev/null || echo 'the remote')."
+  fi
+  if [[ -n "$target" ]]; then
+    [[ -d "$REPO_DIR/.git" ]] || fail "$REPO_DIR is not a git checkout; cannot switch to $target."
+    if [[ "v$(installed_version)" == "$target" ]] && git -C "$REPO_DIR" describe --tags --exact-match HEAD 2>/dev/null | grep -qx "$target"; then
+      log "Already on $target. Nothing to do."
+      return 0
+    fi
+    log "Upgrading $(installed_version) -> $target"
+  fi
+
   local stamp dump project
   stamp="$(date -u +%Y%m%dT%H%M%SZ)"
   project="$(env_get "$DOCKER_ENV" COMPOSE_PROJECT_NAME)"; project="${project:-dms}"
@@ -432,6 +499,11 @@ cmd_upgrade() {
 
   if [[ "$no_pull" -eq 1 ]]; then
     log "Code: building the checkout as it is (--no-pull; the caller, install.sh, already updated it)."
+  elif [[ -n "$target" ]]; then
+    local before
+    before="$(git -C "$REPO_DIR" rev-parse --short HEAD)"
+    checkout_release "$target" "$allow_downgrade"
+    log "Code: $before -> $target ($(git -C "$REPO_DIR" rev-parse --short HEAD))"
   elif [[ -d "$REPO_DIR/.git" ]]; then
     local before after
     before="$(git -C "$REPO_DIR" rev-parse HEAD)"
@@ -475,7 +547,7 @@ cmd_upgrade() {
 
 cmd_exec() { need "$DOCKER_BIN"; compose exec app "$@"; }
 
-usage() { sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,13p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
 
 main() {
   local cmd="${1:-help}"
@@ -490,6 +562,7 @@ main() {
     backup) cmd_backup "$@" ;;
     restore) cmd_restore "$@" ;;
     upgrade) cmd_upgrade "$@" ;;
+    version) cmd_version ;;
     exec) cmd_exec "$@" ;;
     help | -h | --help) usage ;;
     *) usage; fail "Unknown command: $cmd" ;;

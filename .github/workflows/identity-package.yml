@@ -1,15 +1,20 @@
 name: Windows sign-in package
 
 # Builds the Windows sign-in package (C++ credential provider + .NET logon service) with identity/package.ps1 on a Windows runner
-# and publishes the zip and its .sha256. Trigger: push a tag like v1.7.0 (attached to the GitHub release of that tag), or run
-# manually (uploaded as a workflow artifact only). Output is UNSIGNED; see the TODO(signing) note in release.yml.
+# and uploads the zip and its .sha256 as a workflow artifact. release.yml calls it for every release tag and attaches the files
+# to the release once every check passed; run it by hand to build a test package. Output is UNSIGNED; see the TODO(signing)
+# note in release.yml.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
         description: "Package version x.y.z (default: the one in identity/package.ps1)"
+        required: false
+  workflow_call:
+    inputs:
+      version:
+        description: "Package version x.y.z (pre-release suffixes are dropped: the package needs a plain x.y.z)"
+        type: string
         required: false
 
 permissions:
@@ -19,8 +24,6 @@ jobs:
   package:
     name: Build dms-identity-logon
     runs-on: windows-latest
-    permissions:
-      contents: write # attach the files to the release of the tag
     steps:
       - uses: actions/checkout@v4
 
@@ -32,13 +35,13 @@ jobs:
         id: ver
         shell: pwsh
         env:
-          INPUT_VERSION: ${{ github.event.inputs.version }}
+          INPUT_VERSION: ${{ inputs.version }}
           REF_NAME: ${{ github.ref_name }}
           IS_TAG: ${{ startsWith(github.ref, 'refs/tags/') }}
         run: |
           $v = ''
-          if ($env:INPUT_VERSION) { $v = $env:INPUT_VERSION.Trim().TrimStart('v') }
-          elseif ($env:IS_TAG -eq 'true') { $v = $env:REF_NAME.TrimStart('v') }
+          if ($env:INPUT_VERSION) { $v = ($env:INPUT_VERSION.Trim().TrimStart('v') -split '-')[0] }
+          elseif ($env:IS_TAG -eq 'true') { $v = ($env:REF_NAME.TrimStart('v') -split '-')[0] }
           if ($v -and $v -notmatch '^\d+\.\d+\.\d+$') { throw "Version '$v' must look like 1.7.0 (tags: v1.7.0)." }
           "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
           Write-Host "Version: $(if ($v) { $v } else { '(package.ps1 default)' })"
@@ -69,17 +72,3 @@ jobs:
           path: out/*
           if-no-files-found: error
 
-      - name: Attach to the GitHub release
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          gh release view $env:TAG --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -ne 0) {
-            gh release create $env:TAG --repo $env:GITHUB_REPOSITORY --title $env:TAG --notes "Windows sign-in package (unsigned). Verify the .sha256 before installing."
-            if ($LASTEXITCODE -ne 0) { throw 'Could not create the release.' }
-          }
-          gh release upload $env:TAG (Get-ChildItem out -File).FullName --repo $env:GITHUB_REPOSITORY --clobber
-          if ($LASTEXITCODE -ne 0) { throw 'Upload to the release failed.' }

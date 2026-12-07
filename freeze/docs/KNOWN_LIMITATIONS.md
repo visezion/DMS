@@ -186,7 +186,7 @@ These existed before DMS Freeze (`IMPLEMENTATION_STATUS.md` baseline section). A
 - Nothing was run on UWF-capable hardware or in a VM. The dashboard pages were looked at in one browser engine only (section 1). The acceptance tests T-01 to T-21 and X-01 to X-17 have not been run on a lab machine; the automated parts are mapped in `TEST_PLAN.md` section 8.
 - Test counts and dates are in `TEST_RESULTS.md`. They describe the working tree when the tests ran.
 - The new migrations ran on SQLite only (the test database), not on MySQL or PostgreSQL.
-- The new Windows CI job in `.github/workflows/ci-cd.yml` has not run. The storage-engine C tests and the VM lab are not in CI.
+- The Windows CI job (`.github/workflows/agent-engine.yml`) runs the agent and engine tests on GitHub. The storage-engine C tests and the VM lab are not in CI.
 - The agent tests do not cover the software handlers or `run_command` themselves, tamper protection or any real UWF call. They do cover envelope verification, the protection handlers and the maintenance orchestrator.
 - Some older tenant-isolation tests fail in multi-tenant mode because their fixtures create users without a role. They predate DMS Freeze (`TEST_RESULTS.md` section 5.2).
 

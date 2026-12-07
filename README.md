@@ -196,26 +196,27 @@ Details: [`docs/strategy/SECURITY_REMEDIATION.md`](docs/strategy/SECURITY_REMEDI
 
 ### Install
 
-On a fresh Ubuntu 22.04/24.04 or Debian 12 server, one command installs Docker and everything else, then prints a one-time setup token:
+On a fresh Ubuntu 22.04/24.04 or Debian 12 server, one command checks the server, installs Docker and every other
+dependency, installs **the newest stable release**, and prints a one-time setup token. It asks for the server address:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash -s -- --url https://dms.example.org
+curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
-Options (`--ref`, `--dir`, `--port`, `--with-identity`), ports to open and the Windows Server route: [`deploy/README.md`](deploy/README.md#install-on-a-new-server).
-
-### Production-style install (Linux host with Docker)
+Then open `http://<server>/setup`, enter the token and finish the wizard (organisation, first admin with MFA, server
+address, certificates), and run `sudo dmsctl enable-tls`. Everyday use:
 
 ```bash
-deploy/scripts/dmsctl install --url https://dms.example.org   # random secrets, compose up, migrate, prints a one-time setup token
-# open https://<host>/setup, enter the token, finish the wizard:
-#   organisation → first admin (+ MFA) → server address → certificates (internal CA by default)
-deploy/scripts/dmsctl enable-tls                              # nginx on 443 with the internal-CA certificate
-deploy/scripts/dmsctl backup                                  # encrypted backup (store it off the server)
+sudo dmsctl status      # health, certificates, latest backup
+sudo dmsctl version     # installed version and the newest stable release
+sudo dmsctl upgrade     # newest stable release: database dump, build, migrate, health check, rollback on failure
+sudo dmsctl backup      # encrypted backup (store it off the server)
 ```
 
-Manual Docker steps and upgrade/rollback: [`deploy/README.md`](deploy/README.md). Not yet verified on a real server.
-
+Step-by-step guide for a test server and a live server: [`deploy/UBUNTU_GO_LIVE.md`](deploy/UBUNTU_GO_LIVE.md). Options,
+ports and the Windows Server route: [`deploy/README.md`](deploy/README.md#install-on-a-new-server). Versions, releases and
+deploying from GitHub with an approval step: [`docs/RELEASING.md`](docs/RELEASING.md); changes per version:
+[`CHANGELOG.md`](CHANGELOG.md). The Linux install path has not yet been run on a real server: try it on a test server first.
 ### Development (Windows or Linux)
 
 **Backend** (PHP 8.2+, Composer, Node for front-end assets):
@@ -286,7 +287,8 @@ Scheduled ticks (`dms:*:tick`, health, delivery, sweeps) run from `routes/consol
 | Agent Gateway | `dotnet test gateway/Dms.Gateway.sln` | about 40 tests |
 
 GitHub Actions run all suites, a `composer audit`, deptrac module boundaries and a **licence check** that fails on GPL/AGPL/SSPL/BUSL
-or unknown licences in production dependencies. That check also generates `THIRD-PARTY-NOTICES.md`.
+or unknown licences in production dependencies. That check also generates `THIRD-PARTY-NOTICES.md`. A tag `vX.Y.Z` runs all of
+them again and publishes a GitHub release only when everything passes (see [`docs/RELEASING.md`](docs/RELEASING.md)).
 
 Real Windows behaviour (boot, BCD, VSS, DISM, App Control, WUA, Win32 account APIs) is covered by fakes in CI and by lab experiments
 documented in the strategy and Freeze docs.
