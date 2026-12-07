@@ -10,6 +10,8 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-07
+
 ### Security
 
 - The Profile page drew the MFA QR code with an online service (api.qrserver.com), sending the account's MFA secret to a
