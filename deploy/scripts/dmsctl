@@ -44,7 +44,8 @@ DOCKER_ENV="${DOCKER_ENV_FILE:-$SHARED_DIR/docker.env}"
 LARAVEL_ENV="$SHARED_DIR/.env"
 
 STAGE_DIRS=()
-cleanup() { local d; for d in "${STAGE_DIRS[@]:-}"; do [[ -n "$d" ]] && rm -rf "$d"; done; }
+# Keeps the command's own exit code: as the last command of an EXIT trap, a false test would make every run exit 1.
+cleanup() { local rc=$? d; for d in "${STAGE_DIRS[@]:-}"; do if [[ -n "$d" ]]; then rm -rf "$d"; fi; done; return "$rc"; }
 trap cleanup EXIT
 
 if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then C_OK=$'\e[32m' C_WARN=$'\e[33m' C_ERR=$'\e[31m' C_DIM=$'\e[2m' C_OFF=$'\e[0m'; else C_OK='' C_WARN='' C_ERR='' C_DIM='' C_OFF=''; fi

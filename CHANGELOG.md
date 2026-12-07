@@ -10,12 +10,31 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-07
+
+Fixes the first installation on a real Ubuntu server.
+
+### Fixed
+
+- `dmsctl` ended every command with exit code 1, also after a successful run (its clean-up on exit ended with a false
+  test). The installer therefore reported "Building the containers and starting them failed" right after a successful
+  installation, and the GitHub deploy workflow would have reported failures the same way. The installer's own exit
+  handler keeps the exit code too.
+- The installer menu keeps **Install DMS Server** available on a server where DMS is installed: running it again finishes
+  or updates the installation (newest stable release, database dump first; the address and secrets stay).
+
 ### Changed
 
+- Dependencies: vite 8.4, laravel/tinker 3.2, NuGet minor and patch updates, newer GitHub Actions versions. `composer.json`
+  pins the PHP platform to 8.2, and Dependabot ignores major versions that belong to planned platform upgrades.
 - README rewritten for organisations: install in about 15 minutes, everything DMS does, and what each integration (OpenLDAP,
   Samba AD, Active Directory, Keycloak and other OpenID Connect providers, MeshCentral, Guacamole, RustDesk, NetBox, LibreNMS,
   Zabbix, SNMP, Prometheus, SMTP, syslog, webhooks, S3, SFTP, local AI) adds, with a typical school or university setup.
 
+### If you installed 0.9.0
+
+DMS itself was installed and running; only the installer's last steps were skipped. Run the installer again and choose
+**Install DMS Server**: it moves to 0.9.1 and finishes (the `dmsctl` and `dms-setup` commands, firewall, setup token).
 ## [0.9.0] - 2026-12-07
 
 First versioned release, for a **pilot** (a few lab rooms), not yet for a whole campus. Version 1.0.0 follows when the pilot
