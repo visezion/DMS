@@ -280,7 +280,7 @@ return [
         ],
         'know' => [
             'Needs the helpdesk.work permission.',
-            'A Change ticket also opens an approval request. Work on it can start only after someone other than the requester approves it.',
+            'A Change ticket also opens an approval request. Work on it can start only after a person with helpdesk.manage approves it by confirming with their password.',
             'SLA due times are set from the Settings page when the ticket is created.',
         ],
         'related' => [['Tickets', 'admin.helpdesk.index'], ['Asset register', 'admin.assets.register'], ['Helpdesk settings', 'admin.helpdesk.settings']],

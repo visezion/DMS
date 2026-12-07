@@ -17,10 +17,10 @@
             <x-protection.badge :tone="$tone[$run->status] ?? 'slate'" data-run-status>{{ str_replace('_', ' ', $run->status) }}</x-protection.badge>
         </div>
         @if ($run->status === 'awaiting_approval')
-            <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This run thaws and restarts protected PCs. A person other than {{ (int) $run->requested_by === (int) $userId ? 'you' : 'the requester' }} has to approve it first.</p>
-            @if ($can['approve'] && (int) $run->requested_by !== (int) $userId)
-                <div class="mt-3 flex gap-2">
-                    <form method="post" action="{{ route('admin.patch.runs.approve', ['runId' => $run->id]) }}">@csrf<button class="pr-btn pr-btn-primary pr-btn-sm" type="submit" data-approve-run>Approve this run</button></form>
+            <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">This run thaws and restarts protected PCs. Confirm with your password to approve it.</p>
+            @if ($can['approve'])
+                <div class="mt-3 flex flex-wrap items-end gap-2">
+                    <form method="post" action="{{ route('admin.patch.runs.approve', ['runId' => $run->id]) }}" class="flex flex-wrap items-end gap-2">@csrf<x-ui.confirm-password /><button class="pr-btn pr-btn-primary pr-btn-sm" type="submit" data-approve-run>Approve this run</button></form>
                     <form method="post" action="{{ route('admin.patch.runs.reject', ['runId' => $run->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Reject</button></form>
                 </div>
             @endif

@@ -16,6 +16,7 @@ use App\Models\Identity\DirectoryUser;
 use App\Models\User;
 use App\Services\Helpdesk\TicketException;
 use App\Services\Helpdesk\TicketService;
+use App\Services\Security\ActionConfirmation;
 use App\Services\Uploads\SecureUploadStore;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -205,7 +206,12 @@ class TicketController extends Controller
     public function decide(Request $request, string $ticketId): RedirectResponse
     {
         $ticket = Ticket::query()->findOrFail($ticketId);
-        $v = $request->validate(['decision' => ['required', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:500']]);
+        $v = $request->validate(['decision' => ['required', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:500'], 'confirm_password' => ['nullable', 'string', 'max:255']]);
+        if ($v['decision'] === 'approve') {
+            // Approving asks for the approver's own password (the requester may approve their own change); rejecting needs none.
+            $request->validate(ActionConfirmation::rule());
+            app(ActionConfirmation::class)->require($request->user(), $request->input('confirm_password'), 'helpdesk.change.approve', 'ticket', (string) $ticket->id);
+        }
 
         return $this->attempt(fn () => $this->tickets->decideChange($ticket, $v['decision'] === 'approve', $request->user(), $v['note'] ?? null), 'Decision recorded.');
     }

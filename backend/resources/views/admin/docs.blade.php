@@ -899,7 +899,7 @@ Students
                     <li>Approve or decline each update, for every ring or one ring (pilot, broad, late).</li>
                     <li>Protected PCs are never patched while frozen, because the update would be discarded. A patch run thaws them, installs the approved updates, restarts if needed, checks again and freezes them only when the check passes.</li>
                     <li>If the check fails, the PC stays unfrozen and a <code>patch.failed</code> alert is raised. Choose to check again or freeze it as it is.</li>
-                    <li>A run that restarts protected PCs needs a second person's approval. AI and automation may recommend updates but cannot approve them.</li>
+                    <li>A run that restarts protected PCs needs your password when you schedule it, and is then approved at once; a run made by automation waits for one administrator to confirm with a password. AI and automation may recommend updates but cannot approve them.</li>
                 </ul>
             </section>
 
@@ -909,7 +909,7 @@ Students
                 <p class="dk-lead">Open a time-limited remote session from the Remote support page or a computer's page: write a reason, then pick a method.</p>
                 <ul class="dk-list">
                     <li>MeshCentral (desktop, terminal, files), Guacamole (RDP, SSH or VNC in the browser) or RustDesk on your own server. DMS does not include them: install them yourself, then add them under Settings, Integrations.</li>
-                    <li>Rules per group decide whether the person at the PC is asked, only told, or not asked (lab PCs; needs <code>remote.unattended</code>). A second person can be required to approve.</li>
+                    <li>Rules per group decide whether the person at the PC is asked, only told, or not asked (lab PCs; needs <code>remote.unattended</code>). A rule can require the technician to confirm with their own password before the session opens.</li>
                     <li>Links are created when you click, expire, and are never stored. Every step is in the audit log.</li>
                     <li>AI, automation and API tokens can never start, approve or open a remote session.</li>
                 </ul>

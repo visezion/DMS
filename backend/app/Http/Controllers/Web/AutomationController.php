@@ -18,6 +18,7 @@ use App\Services\Automation\AutomationException;
 use App\Services\Automation\DefinitionValidator;
 use App\Services\Automation\WorkflowService;
 use App\Services\Automation\WorkflowTemplates;
+use App\Services\Security\ActionConfirmation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -119,6 +120,10 @@ class AutomationController extends Controller
     {
         $workflow = AutomationWorkflow::query()->findOrFail($id);
         $on = $request->boolean('on');
+        if ($on) {
+            $request->validate(ActionConfirmation::rule());
+            app(ActionConfirmation::class)->require($this->user($request), $request->input('confirm_password'), 'automation.workflow.pre_approve', 'automation_workflow', (string) $workflow->id);
+        }
 
         return $this->attempt(fn () => $this->workflows->setPreApproved($workflow, $on, $this->user($request)), $on ? 'Marked pre-approved. Its changing steps no longer need an approval step.' : 'Pre-approval removed.');
     }
@@ -176,6 +181,10 @@ class AutomationController extends Controller
         $run = AutomationRun::query()->findOrFail($id);
         abort_unless(in_array($decision, ['approve', 'reject'], true), 404);
         $note = $request->filled('note') ? (string) $request->input('note') : null;
+        if ($decision === 'approve') {
+            $request->validate(ActionConfirmation::rule());
+            app(ActionConfirmation::class)->require($this->user($request), $request->input('confirm_password'), 'automation.run.approve', 'automation_run', (string) $run->id);
+        }
 
         return $this->attempt(fn () => $this->workflows->decide($run, $this->user($request), $decision === 'approve', $note), $decision === 'approve' ? 'Approved. The run continues.' : 'Rejected. The run stopped.');
     }

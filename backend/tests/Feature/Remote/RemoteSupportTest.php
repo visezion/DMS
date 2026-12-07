@@ -477,24 +477,20 @@ class RemoteSupportTest extends TestCase
         $this->assertSame('consent_required', $p->effectiveFor($this->makeDevice())['mode'], 'no rule means ask');
     }
 
-    public function test_approval_needs_a_second_person_with_the_unattended_permission(): void
+    public function test_approval_needs_the_unattended_permission_and_the_requester_may_approve_with_a_password(): void
     {
         $this->mesh();
         $d = $this->makeDevice();
         $g = $this->makeGroup([$d->id]);
         $this->link($d, 'meshcentral', 'node//AAA');
         app(RemotePolicyService::class)->save($g->id, ['mode' => 'consent_required', 'require_approval' => true], 1);
+
+        // Without a confirmation (or without the permission) the request waits.
         $u = $this->tech(['remote.unattended']);
         $s = $this->sessions()->request(RemoteActor::console($u), $d, 'meshcentral', 'desktop', 'Needs approval');
         $this->assertSame('awaiting_approval', $s->status);
         $this->assertNull($s->consent_job_id);
 
-        try {
-            $this->sessions()->approve(RemoteActor::console($u), $s);
-            $this->fail('self approval');
-        } catch (RemoteException $e) {
-            $this->assertSame('self_approval', $e->errorCode);
-        }
         $weak = $this->tech();
         try {
             $this->sessions()->approve(RemoteActor::console($weak), $s);
@@ -502,11 +498,53 @@ class RemoteSupportTest extends TestCase
         } catch (RemoteException $e) {
             $this->assertSame('forbidden', $e->errorCode);
         }
-        $approver = $this->tech(['remote.unattended']);
-        $this->sessions()->approve(RemoteActor::console($approver), $s);
+        // No second-person rule: the requester approves their own pending request.
+        $this->sessions()->approve(RemoteActor::console($u), $s);
         $s->refresh();
-        $this->assertSame(['awaiting_consent', $approver->id], [$s->status, $s->approved_by]);
+        $this->assertSame(['awaiting_consent', $u->id], [$s->status, $s->approved_by]);
         $this->assertSame(1, $this->auditCount('remote.session.approved'));
+    }
+
+    public function test_requesting_with_a_required_approval_asks_for_your_password_and_approves_at_once(): void
+    {
+        $this->mesh();
+        $d = $this->makeDevice();
+        $g = $this->makeGroup([$d->id]);
+        $this->link($d, 'meshcentral', 'node//AAA');
+        app(RemotePolicyService::class)->save($g->id, ['mode' => 'consent_required', 'require_approval' => true], 1);
+        $u = $this->tech(['remote.start', 'remote.unattended']);
+        $this->actingAs($u);
+        $url = route('admin.remote.sessions.store', ['deviceId' => $d->id]);
+        $body = ['provider' => 'meshcentral', 'method' => 'desktop', 'reason' => 'Printer will not install'];
+
+        $this->post($url, $body + ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, \App\Models\Remote\RemoteSession::query()->count());
+        $this->assertSame(1, $this->auditCount('remote.session.request.denied'));
+
+        $this->post($url, $body + ['confirm_password' => 'password'])->assertSessionHasNoErrors();
+        $s = \App\Models\Remote\RemoteSession::query()->firstOrFail();
+        $this->assertSame(['awaiting_consent', $u->id], [$s->status, $s->approved_by]);
+        $this->assertSame(1, $this->auditCount('remote.session.request.confirmed'));
+        $this->assertSame(1, $this->auditCount('remote.session.approved'));
+    }
+
+    public function test_the_approve_button_asks_for_a_password(): void
+    {
+        $this->mesh();
+        $d = $this->makeDevice();
+        $g = $this->makeGroup([$d->id]);
+        $this->link($d, 'meshcentral', 'node//AAA');
+        app(RemotePolicyService::class)->save($g->id, ['mode' => 'consent_required', 'require_approval' => true], 1);
+        $u = $this->tech(['remote.start', 'remote.unattended']);
+        $s = $this->sessions()->request(RemoteActor::console($u), $d, 'meshcentral', 'desktop', 'Needs approval');
+        $this->actingAs($u);
+        $url = route('admin.remote.sessions.approve', ['id' => $s->id]);
+
+        $this->post($url, ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('awaiting_approval', $s->fresh()->status);
+        $this->post($url, ['confirm_password' => 'password'])->assertSessionHasNoErrors();
+        $this->assertSame('awaiting_consent', $s->fresh()->status);
+        $this->assertSame(1, $this->auditCount('remote.session.approve.confirmed'));
     }
 
     public function test_reason_is_required_and_busy_devices_are_refused(): void

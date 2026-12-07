@@ -11,12 +11,13 @@
         <div class="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-4" data-approval>
             <p class="font-semibold">Approval needed</p>
             <p class="mt-1 text-sm">{{ $approval->reason }}</p>
-            <p class="mt-1 text-xs text-slate-600">Expires {{ optional($approval->expires_at)->diffForHumans() }}. {{ $run->device_count }} device(s) in this run. A different person than the one who started it must decide.</p>
+            <p class="mt-1 text-xs text-slate-600">Expires {{ optional($approval->expires_at)->diffForHumans() }}. {{ $run->device_count }} device(s) in this run. Confirm with your password to approve it.</p>
             @if ($can['run'])
                 <form method="post" class="mt-2 flex flex-wrap items-center gap-2">@csrf
                     <input name="note" maxlength="300" placeholder="Note (optional)" class="rounded border border-slate-300 px-2 py-1 text-sm">
+                    <x-ui.confirm-password />
                     <button formaction="{{ route('admin.automation.runs.decide', [$run->id, 'approve']) }}" class="ds-btn ds-btn--primary ds-btn--sm" data-approve>Approve</button>
-                    <button formaction="{{ route('admin.automation.runs.decide', [$run->id, 'reject']) }}" class="ds-btn ds-btn--danger ds-btn--sm" data-reject>Reject</button>
+                    <button formaction="{{ route('admin.automation.runs.decide', [$run->id, 'reject']) }}" class="ds-btn ds-btn--danger ds-btn--sm" data-reject formnovalidate>Reject</button>
                 </form>
             @endif
         </div>

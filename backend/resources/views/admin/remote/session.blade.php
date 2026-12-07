@@ -1,5 +1,5 @@
 @php
-    $label = ['awaiting_approval' => 'Waiting for a second person to approve', 'awaiting_consent' => 'Waiting for the person at the PC to answer', 'ready' => 'Ready to open', 'active' => 'Open', 'ended' => 'Ended', 'declined' => 'Declined', 'expired' => 'Expired', 'failed' => 'Failed', 'cancelled' => 'Cancelled'];
+    $label = ['awaiting_approval' => 'Waiting for approval', 'awaiting_consent' => 'Waiting for the person at the PC to answer', 'ready' => 'Ready to open', 'active' => 'Open', 'ended' => 'Ended', 'declined' => 'Declined', 'expired' => 'Expired', 'failed' => 'Failed', 'cancelled' => 'Cancelled'];
     $consent = ['not_required' => 'Not required by the rule', 'pending' => 'Asked, no answer yet', 'granted' => 'The person said yes', 'denied' => 'The person said no', 'timeout' => 'Nobody answered (counts as no)', 'no_user' => 'Nobody is signed in', 'notified' => 'The person was told', 'failed' => 'The PC could not ask'];
     $open = in_array($session->status, ['awaiting_approval', 'awaiting_consent', 'ready', 'active'], true);
 @endphp
@@ -24,11 +24,11 @@
 
         @if ($open)
             <div class="mt-5 flex flex-wrap gap-2">
-                @if ($session->status === 'awaiting_approval' && $can['unattended'] && ! $isOwner)
-                    <form method="post" action="{{ route('admin.remote.sessions.approve', ['id' => $session->id]) }}">@csrf<button class="rounded-lg bg-emerald-700 px-4 py-2 text-sm text-white" type="submit">Approve</button></form>
-                    <form method="post" action="{{ route('admin.remote.sessions.decline', ['id' => $session->id]) }}">@csrf<button class="rounded-lg border border-rose-300 px-4 py-2 text-sm text-rose-800" type="submit">Decline</button></form>
+                @if ($session->status === 'awaiting_approval' && $can['unattended'])
+                    <form method="post" action="{{ route('admin.remote.sessions.approve', ['id' => $session->id]) }}" class="flex flex-wrap items-end gap-2">@csrf<x-ui.confirm-password /><button class="rounded-lg bg-emerald-700 px-4 py-2 text-sm text-white" type="submit">Approve</button></form>
+                    <form method="post" action="{{ route('admin.remote.sessions.decline', ['id' => $session->id]) }}">@csrf<button formnovalidate class="rounded-lg border border-rose-300 px-4 py-2 text-sm text-rose-800" type="submit">Decline</button></form>
                 @elseif ($session->status === 'awaiting_approval')
-                    <p class="text-sm text-slate-600">A second person with the "remote.unattended" permission has to approve this.</p>
+                    <p class="text-sm text-slate-600">Someone with the "remote.unattended" permission approves this by confirming with their password.</p>
                 @endif
                 @if (in_array($session->status, ['ready', 'active'], true) && $isOwner && $can['start'])
                     <form method="post" action="{{ route('admin.remote.sessions.connect', ['id' => $session->id]) }}" target="_blank" rel="noopener">@csrf<button class="rounded-lg bg-slate-900 px-4 py-2 text-sm text-white" type="submit" data-connect>{{ $session->status === 'active' ? 'Open the session again' : 'Open session' }}</button></form>

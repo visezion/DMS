@@ -17,7 +17,7 @@ use Throwable;
 /**
  * The remote support flow. Every step is a person's decision and is audited:
  *
- *   request (reason required) -> [approval by a second person, if the group policy says so]
+ *   request (reason required) -> [approval, if the group policy says so: the technician confirms with their password]
  *   -> [consent question or notice on the PC, by the agent job remote_consent_request, if the policy says so]
  *   -> connect (the technician clicks "Open session"; the link is created at that moment, never stored, and is time-limited)
  *   -> end (technician, expiry, or the sweep), with the connector's clean-up.
@@ -38,7 +38,12 @@ class RemoteSessionService
     ) {
     }
 
-    public function request(RemoteActor $actor, Device $device, string $provider, string $method, string $reason): RemoteSession
+    /**
+     * @param  (callable():void)|null  $confirm  checks the technician's own password (throws when wrong). When the rule requires approval and the
+     *                                           technician holds remote.unattended it runs before anything is created, and the session is then
+     *                                           approved at once in their name. Without it (or without the permission) the request waits for approve().
+     */
+    public function request(RemoteActor $actor, Device $device, string $provider, string $method, string $reason, ?callable $confirm = null): RemoteSession
     {
         $user = $this->human($actor, 'start', $device);
         $this->need($user, 'remote.start');
@@ -63,6 +68,10 @@ class RemoteSessionService
         $policy = $this->policies->effectiveFor($device);
         // "Unattended" needs the extra permission; without it the person at the PC is asked, as for any attended session.
         $mode = $policy['mode'] === 'unattended_allowed' && ! $user->hasPermission('remote.unattended') ? 'consent_required' : $policy['mode'];
+        $approveNow = $policy['require_approval'] && $confirm !== null && $user->hasPermission('remote.unattended');
+        if ($approveNow) {
+            $confirm();
+        }
         $session = RemoteSession::query()->create([
             'id' => (string) Str::uuid(), 'device_id' => $device->id, 'requested_by' => $user->id, 'provider' => $provider,
             'connector_instance_id' => $instance->id, 'method' => $method, 'reason' => $reason, 'policy_mode' => $mode,
@@ -75,6 +84,12 @@ class RemoteSessionService
             'policy_mode' => $mode, 'policy_source' => $policy['source'], 'approval_required' => $policy['require_approval'],
         ], $user->id);
 
+        if ($approveNow) {
+            $session->update(['approved_by' => $user->id, 'approved_at' => now()]);
+            $this->audit->log('remote.session.approved', 'remote_session', (string) $session->id, null, ['device_id' => $device->id, 'requested_by' => $user->id, 'confirmed_with_password' => true], $user->id);
+
+            return $this->proceed($session, $device, $user, $policy['consent_timeout_seconds']);
+        }
         if ($policy['require_approval']) {
             $this->events->publish('approval.requested', 'info', 'Remote support approval needed', $user->name.' asks to open a remote session on '.$device->hostname.': '.$reason, ['kind' => 'remote_session', 'session_id' => $session->id], 'remote.approval:'.$session->id);
 
@@ -91,9 +106,6 @@ class RemoteSessionService
         $this->need($user, 'remote.unattended');
         if ($session->status !== 'awaiting_approval') {
             throw new RemoteException('state', 'This request is not waiting for approval.', 409);
-        }
-        if ((int) $session->requested_by === (int) $user->id) {
-            throw new RemoteException('self_approval', 'A second person has to approve your request.', 403);
         }
         $session->update(['approved_by' => $user->id, 'approved_at' => now()]);
         $this->audit->log('remote.session.approved', 'remote_session', (string) $session->id, null, ['device_id' => $session->device_id, 'requested_by' => $session->requested_by], $user->id);
@@ -150,7 +162,7 @@ class RemoteSessionService
         }
         if (! in_array($session->status, ['ready', 'active'], true)) {
             throw new RemoteException('not_ready', match ($session->status) {
-                'awaiting_approval' => 'Waiting for a second person to approve this request.',
+                'awaiting_approval' => 'Waiting for this request to be approved.',
                 'awaiting_consent' => 'Waiting for the person at the PC to answer.',
                 default => 'This session cannot be opened ('.str_replace('_', ' ', $session->status).').',
             }, 409);

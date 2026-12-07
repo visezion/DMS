@@ -5,9 +5,6 @@
  | inside its bound is marked "needs attention" (protected devices stay thawed until a person decides).
  */
 return [
-    // A second person must approve a run that thaws protected PCs.
-    'require_distinct_approver' => (bool) env('PATCH_REQUIRE_DISTINCT_APPROVER', true),
-
     'offline_after_minutes' => 20,
     'scan_timeout_minutes' => 20,
     'thaw_timeout_minutes' => 30,

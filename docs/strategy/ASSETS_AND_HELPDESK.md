@@ -65,7 +65,7 @@ Existing pages (`/admin/assets`, `/hardware`, `/software`, `/clients`) keep `dev
   PDF, plain text; no HTML or SVG), generated name, stored under `storage/app/private`, streamed only to signed-in people with `helpdesk.view`
   with `Content-Disposition: attachment`, `nosniff` and a sandbox CSP. 5 MB limit.
 * **Changes** open an `ApprovalRequest` (`request_type = change_request`, so it also shows in the approvals list). The ticket cannot move to
-  *open* or *resolved* until the approval is approved; the requester cannot approve their own change; a rejection cancels the ticket. A decision
+  *open* or *resolved* until the approval is approved; approving asks for the approver's own password and the requester may approve their own change (no second person; the decision and a denied password are audited); a rejection cancels the ticket. A decision
   taken through the generic approvals API is noticed on the next transition.
 * **Knowledge base.** Markdown, rendered with raw HTML stripped and unsafe link schemes refused. Drafts only for `kb.manage`. Articles link to
   tickets (published only).

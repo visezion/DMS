@@ -24,7 +24,7 @@ Native WebRTC remote control stays a later phase; it would be a new `RemoteProvi
 
 1. Device page > "Remote support": choose method (only methods of tools that are enabled and where the device has a confirmed link), write a reason.
 2. `RemoteSessionService::request`: checks `remote.start`, reason, link (must be `confirmed`), one open session per device, and the effective rule.
-3. If the rule requires approval: status `awaiting_approval`; a second person with `remote.unattended` approves or declines (the requester cannot approve their own request). An `approval.requested` event is published to the outbox.
+3. If the rule requires approval: status `awaiting_approval`; the requesting technician, when they hold `remote.unattended`, confirms with their own password on the request form and the session is approved at once; otherwise someone with `remote.unattended` approves or declines it (asking for their password; the requester may approve). Audit: `remote.session.request.confirmed|denied`, `remote.session.approve.confirmed|denied`, `remote.session.approved`. An `approval.requested` event is published to the outbox.
 4. Consent by rule:
    - `consent_required` (default, also when no rule exists): agent job `remote_consent_request` (mode `consent`), status `awaiting_consent`. Answer yes opens the gate; no, no answer in time, nobody signed in, or failure decline the session with a plain note.
    - `notify_only`: the same job with mode `notify` (information box, no wait); the session is ready at once.
