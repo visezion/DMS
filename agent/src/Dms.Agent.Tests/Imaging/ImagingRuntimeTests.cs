@@ -232,7 +232,21 @@ public sealed class ImagingRuntimeTests : IDisposable
         return job;
     }
 
-    private ImagingJob ReadJob() => JsonSerializer.Deserialize<ImagingJob>(System.IO.File.ReadAllText(JobFile))!;
+    // The runtime may still be swapping job.json in (temp file + move) on a background save; Windows refuses a read during the swap.
+    private ImagingJob ReadJob()
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            try
+            {
+                return JsonSerializer.Deserialize<ImagingJob>(System.IO.File.ReadAllText(JobFile))!;
+            }
+            catch (IOException) when (attempt < 50)
+            {
+                Thread.Sleep(20);
+            }
+        }
+    }
 
     private bool Restarted() => _env.Engine.Calls.ToArray().Any(c => c.Contains("restart", StringComparison.OrdinalIgnoreCase)) || _env.Processes.Requests.ToArray().Any(r => r.FileName == _env.Runtime.Paths.ShutdownExe);
 
