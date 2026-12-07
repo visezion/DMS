@@ -71,7 +71,7 @@ This folder provides a practical production deployment flow for the Laravel back
 
 ### Required PHP extensions
 
-`ldap`, `sodium`, `intl`, `mbstring`, `openssl`, `pdo` with the driver of your database (`pdo_mysql`, `pdo_pgsql` or `pdo_sqlite`), `bcmath`, `curl`, `xml`, `zip`.
+`ldap`, `sodium`, `fileinfo`, `intl`, `mbstring`, `openssl`, `pdo` with the driver of your database (`pdo_mysql`, `pdo_pgsql` or `pdo_sqlite`), `bcmath`, `curl`, `xml`, `zip`.
 `ldap` is needed for directory sync (Active Directory, Samba AD, OpenLDAP, 389 DS) and Windows sign-in; `composer install` refuses to run without it (`ext-ldap` in `composer.json`), and `deploy/scripts/smoke-check.sh` checks it.
 
 Ubuntu 22.04/24.04:
