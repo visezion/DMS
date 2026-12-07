@@ -166,12 +166,12 @@ return [
             'Each source: name, type (directory server read-only sync, or single sign-on with OpenID Connect), state, last check time and last error.',
             'For a directory server: the result of the last sync (people, groups, computers) or why it stopped, and the preview details.',
             'For single sign-on: the redirect address to register at your identity provider.',
-            'Policy: approval before showing a local admin password, different-person approval for temporary admin rights, local password sign-in, longest temporary admin period, and minutes until a shown password is changed.',
+            'Policy: local password sign-in, longest temporary admin period, and minutes until a shown password is changed.',
         ],
         'know' => [
             'All of this is optional. DMS works without any source.',
             'Preview and Sync now need directory manage permission.',
-            'The "different person approves" and "allow local password sign-in" settings can only be changed by a platform administrator.',
+            'The "allow local password sign-in" setting can only be changed by a platform administrator.',
             'When local password sign-in is off, only platform administrators with MFA can still sign in locally (break-glass); everyone else uses single sign-on.',
         ],
         'related' => [['Integrations', 'admin.integrations.index'], ['Directory overview', 'admin.directory.index'], ['Local admin passwords', 'admin.directory.laps.index'], ['Temporary admin rights', 'admin.directory.access.index']],
@@ -200,30 +200,29 @@ return [
     'admin.directory.laps.show' => [
         'purpose' => 'Status of one managed local administrator password, and the place to show it or change it.',
         'actions' => [
-            'Show password: enter a reason and your own console password. The password appears once.',
-            'Ask for approval: when a second person must approve, send a reason and wait for the decision.',
+            'Show password: enter a reason and confirm with your password. The password appears once.',
             'Change password now sets a new random password, applied the next time the computer checks in.',
             'Back to the list.',
         ],
         'sees' => [
             'The help text under the title: status, when it was last changed and the generation number.',
             'An amber box with the password after a successful reveal.',
-            'Messages such as "No password is stored yet" or that your request is waiting for approval.',
+            'Messages such as "No password is stored yet" or that your password was not accepted.',
         ],
         'know' => [
             'Showing a password needs the permission to reveal local administrator passwords. Every reveal is recorded in the audit log.',
             'The password is shown once and is not stored on the page. DMS changes it again shortly after it was shown.',
-            'Whether a second person must approve is set on the Sources and sign-in page.',
+            'Confirming with your own password is all it takes; nobody else has to approve.',
             'Change password now needs directory manage permission.',
         ],
         'related' => [['Local admin passwords', 'admin.directory.laps.index'], ['Sources and sign-in', 'admin.directory.sources.index'], ['Directory overview', 'admin.directory.index']],
     ],
 
     'admin.directory.access.index' => [
-        'purpose' => 'Give someone administrator rights on one computer for a limited time, with approval and an audit trail.',
+        'purpose' => 'Give someone administrator rights on one computer for a limited time, confirmed with your password and recorded in the audit trail.',
         'actions' => [
-            'Ask for temporary rights: choose the computer, a directory person or an account name, minutes (5 to 1440), an optional ticket and the reason, then "Send for approval".',
-            'Approve or Reject a request (needs approve permission).',
+            'Give temporary rights: choose the computer, a directory person or an account name, minutes (5 to 1440), an optional ticket and the reason, confirm with your password, then "Give the rights". They are queued at once.',
+            'Approve or Reject a request that was already waiting (confirm with your password; needs approve permission).',
             'Revoke now ends active rights; Cancel withdraws a request that is not active yet.',
         ],
         'sees' => [
@@ -232,9 +231,8 @@ return [
         ],
         'know' => [
             'The computer removes the rights on time by itself. On a computer protected by DMS Freeze, a restart also removes them.',
-            'The Approve button is disabled for your own request when the policy needs a different person.',
             'The request form and Revoke/Cancel need the temporary admin rights manage permission.',
-            'The longest allowed period and the four-eyes rule are set on the Sources and sign-in page.',
+            'The longest allowed period is set on the Sources and sign-in page.',
         ],
         'related' => [['Directory overview', 'admin.directory.index'], ['Local admin passwords', 'admin.directory.laps.index'], ['Sources and sign-in', 'admin.directory.sources.index']],
     ],

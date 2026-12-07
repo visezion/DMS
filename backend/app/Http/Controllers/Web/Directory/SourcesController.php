@@ -26,8 +26,6 @@ class SourcesController extends DirectoryController
             'preview' => $instances->where('connector', 'ldap')->mapWithKeys(fn ($i) => [$i->id => $sync->lastReport($i, true)]),
             'callbackUrl' => route('admin.sso.callback'),
             'policy' => [
-                'reveal_requires_approval' => $settings->bool('identity.laps.reveal_requires_approval'),
-                'four_eyes' => $settings->bool('identity.access.four_eyes'),
                 'local_login' => $settings->bool('auth.local_login_enabled'),
                 'max_minutes' => $settings->int('identity.access.max_minutes'),
                 'rotate_after_reveal_minutes' => $settings->int('identity.laps.rotate_after_reveal_minutes'),
@@ -53,21 +51,19 @@ class SourcesController extends DirectoryController
     public function policy(Request $request, IdentitySettings $settings, AuditLogger $audit): RedirectResponse
     {
         $data = $request->validate([
-            'reveal_requires_approval' => ['nullable', 'boolean'], 'four_eyes' => ['nullable', 'boolean'], 'local_login' => ['nullable', 'boolean'],
+            'local_login' => ['nullable', 'boolean'],
             'max_minutes' => ['required', 'integer', 'min:5', 'max:1440'], 'rotate_after_reveal_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
         ]);
         $isPlatformAdmin = $request->user()->hasPermission('platform.admin');
-        $before = ['four_eyes' => $settings->bool('identity.access.four_eyes'), 'local_login' => $settings->bool('auth.local_login_enabled')];
-        $settings->set('identity.laps.reveal_requires_approval', (bool) ($data['reveal_requires_approval'] ?? false));
+        $before = ['local_login' => $settings->bool('auth.local_login_enabled')];
         $settings->set('identity.access.max_minutes', (int) $data['max_minutes']);
         $settings->set('identity.laps.rotate_after_reveal_minutes', (int) $data['rotate_after_reveal_minutes']);
-        // Weakening the approval rule or turning off local sign-in is a platform-level decision.
+        // Turning off local sign-in is a platform-level decision.
         if ($isPlatformAdmin) {
-            $settings->set('identity.access.four_eyes', (bool) ($data['four_eyes'] ?? false));
             $settings->set('auth.local_login_enabled', (bool) ($data['local_login'] ?? false));
         }
         $audit->log('identity.policy.updated', 'platform_setting', 'identity', $before, $data + ['platform_changes_applied' => $isPlatformAdmin], $request->user()->id);
 
-        return back()->with('status', $isPlatformAdmin ? 'Policy saved.' : 'Saved. Two-person approval and local sign-in can only be changed by a platform administrator.');
+        return back()->with('status', $isPlatformAdmin ? 'Policy saved.' : 'Saved. Local sign-in can only be changed by a platform administrator.');
     }
 }

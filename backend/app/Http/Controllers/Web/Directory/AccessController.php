@@ -7,6 +7,7 @@ use App\Models\Identity\DirectoryUser;
 use App\Models\Identity\TempAdminGrant;
 use App\Models\User;
 use App\Services\Identity\TempAdminService;
+use App\Services\Security\ActionConfirmation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -39,16 +40,22 @@ class AccessController extends DirectoryController
         $data = $request->validate([
             'device_id' => ['required', 'uuid'], 'account' => ['nullable', 'string', 'max:130'], 'directory_user_id' => ['nullable', 'uuid'],
             'minutes' => ['required', 'integer', 'min:1', 'max:1440'], 'reason' => ['required', 'string', 'max:1000'], 'ticket' => ['nullable', 'string', 'max:120'],
-        ]);
+        ] + ActionConfirmation::rule());
         $device = Device::query()->findOrFail($data['device_id']);
+        app(ActionConfirmation::class)->require($request->user(), $data['confirm_password'], 'access.grant', 'device', (string) $device->id);
 
-        return $this->attempt(fn () => $this->access->request($device, (string) ($data['account'] ?? ''), (int) $data['minutes'], $data['reason'], $data['ticket'] ?? null, $request->user(), $data['directory_user_id'] ?? null), 'Request sent for approval.');
+        $now = $request->user()->hasPermission('directory.access.approve');
+        $args = [$device, (string) ($data['account'] ?? ''), (int) $data['minutes'], $data['reason'], $data['ticket'] ?? null, $request->user(), $data['directory_user_id'] ?? null];
+
+        return $this->attempt(fn () => $now ? $this->access->grantNow(...$args) : $this->access->request(...$args),
+            $now ? 'Done. The computer applies the rights the next time it checks in.' : 'Request sent. Someone with approval rights confirms it with their password.');
     }
 
     public function decide(Request $request, string $id): RedirectResponse
     {
         $grant = TempAdminGrant::query()->findOrFail($id);
-        $data = $request->validate(['decision' => ['required', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:500']]);
+        $data = $request->validate(['decision' => ['required', 'in:approve,reject'], 'note' => ['nullable', 'string', 'max:500']] + ActionConfirmation::rule());
+        app(ActionConfirmation::class)->require($request->user(), $data['confirm_password'], 'access.decision', 'temp_admin_grant', (string) $grant->id);
 
         return $this->attempt(fn () => $this->access->decide($grant, $request->user(), $data['decision'] === 'approve', $data['note'] ?? null), $data['decision'] === 'approve' ? 'Approved. The computer applies it the next time it checks in.' : 'Rejected.');
     }

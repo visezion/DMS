@@ -10,10 +10,8 @@ use App\Models\ControlPlaneSetting;
 class IdentitySettings
 {
     public const DEFAULTS = [
-        'identity.laps.reveal_requires_approval' => false,
         'identity.laps.rotate_after_reveal_minutes' => 15,
         'identity.laps.interval_hours' => 720,
-        'identity.access.four_eyes' => true,
         'identity.access.max_minutes' => 480,
         'auth.local_login_enabled' => true,
     ];

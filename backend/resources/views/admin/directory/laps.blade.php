@@ -23,6 +23,7 @@
                 <form method="POST" action="{{ route('admin.directory.laps.decide', $p->id) }}" class="border-b border-slate-100 py-2 text-sm flex flex-wrap items-center gap-2">@csrf
                     <span class="flex-1">{{ $p->reason }}</span>
                     <input name="note" placeholder="Note (optional)" class="rounded border border-slate-300 px-2 py-1 text-xs">
+                    <x-ui.confirm-password />
                     <button name="decision" value="approve" class="rounded bg-skyline text-white px-3 py-1 text-xs">Approve</button>
                     <button name="decision" value="reject" class="rounded bg-slate-100 px-3 py-1 text-xs">Reject</button></form>
             @endforeach

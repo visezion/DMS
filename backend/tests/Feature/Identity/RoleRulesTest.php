@@ -248,40 +248,74 @@ class RoleRulesTest extends TestCase
         $this->assertSame(1, DirectoryAdGroup::query()->count(), 'the group itself is never deleted');
     }
 
-    public function test_privileged_rule_needs_a_second_persons_approval_and_any_edit_revokes_it(): void
+    public function test_privileged_rule_needs_the_admins_password_and_any_edit_needs_a_new_one(): void
     {
         $dir = app(DirectoryService::class);
         $it = $dir->createGroup('it-staff', 'static', null, null, null, null, LdapSyncService::sourceFor($this->ldap));
         $ivy = $this->person('ivy');
         $dir->addMember($it, 'user', $ivy->id, null, LdapSyncService::sourceFor($this->ldap));
         AD::add('ivy', self::MANAGED);
-        $author = $this->grantSuperAdmin(User::factory()->create());
-        $approver = $this->grantSuperAdmin(User::factory()->create());
-        $operator = $this->operator(['identity.logon.view', 'identity.logon.manage']);
+        $admin = $this->grantSuperAdmin(User::factory()->create());
 
-        $rule = $this->rule(['name' => 'Lab admins', 'target_ou' => '', 'ad_groups' => 'Lab Admins', 'conditions' => [['attribute' => 'group', 'op' => 'equals', 'value' => 'it-staff']]], $author->id);
-        $this->lifecycle();
-        $this->assertSame([], AD::$groups, 'not approved: nothing happens');
+        $form = ['name' => 'Lab admins', 'priority' => 100, 'enabled' => 1, 'match' => 'all', 'cond_attribute' => ['group'], 'cond_op' => ['equals'], 'cond_value' => ['it-staff'],
+            'target_ou' => '', 'ad_groups' => 'Lab Admins', 'privileged' => 1];
 
-        $this->actingAs($author)->post(route('admin.identity.logon.roles.request', $rule), ['reason' => 'IT staff run the lab PCs'])->assertRedirect();
-        $this->assertSame('pending', $this->rules()->state($rule)['status']);
-        $this->actingAs($author)->post(route('admin.identity.logon.roles.decide', $rule), ['decision' => 'approve', 'reason' => 'looks fine to me'])->assertSessionHasErrors('rule');
-        $this->actingAs($operator)->post(route('admin.identity.logon.roles.decide', $rule), ['decision' => 'approve', 'reason' => 'looks fine to me'])->assertForbidden();
-        $this->assertSame('pending', $this->rules()->state($rule)['status']);
-        $this->actingAs($approver)->post(route('admin.identity.logon.roles.decide', $rule), ['decision' => 'approve', 'reason' => 'checked with the IT manager'])->assertRedirect()->assertSessionHasNoErrors();
-        $this->assertSame('active', $this->rules()->state($rule->fresh())['status']);
+        // wrong or missing password: the rule is not even saved
+        $this->actingAs($admin)->post(route('admin.identity.logon.roles.store'), $form + ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->actingAs($admin)->post(route('admin.identity.logon.roles.store'), $form)->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, IdentityRoleRule::query()->count());
+        $this->assertTrue(AuditLog::query()->where('action', 'identity.role_rule.save.denied')->exists());
+
+        // right password: saved and in effect at once, no second person
+        $this->actingAs($admin)->post(route('admin.identity.logon.roles.store'), $form + ['confirm_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+        $rule = IdentityRoleRule::query()->firstOrFail();
+        $this->assertSame('active', $this->rules()->state($rule)['status']);
+        $this->assertTrue(AuditLog::query()->where('action', 'identity.role_rule.save.confirmed')->exists());
+        $this->assertTrue(AuditLog::query()->where('action', 'identity.role_rule.approved')->exists());
 
         $this->lifecycle();
         $this->assertTrue($this->inGroup('ivy', 'Lab Admins'));
         $this->assertTrue(DirectoryAdGroup::query()->where('name', 'Lab Admins')->value('privileged'));
 
-        // An edit of who matches needs a new approval; until then DMS takes its memberships away again.
-        $this->rules()->update($rule->fresh(), ['name' => 'Lab admins', 'priority' => 100, 'enabled' => true, 'match' => 'all', 'conditions' => [['attribute' => 'group', 'op' => 'in', 'value' => 'it-staff,helpdesk']], 'target_ou' => '', 'ad_groups' => 'Lab Admins'], $author->id);
+        // An edit of who matches needs a new password; without it nothing changes.
+        $edit = ['cond_value' => ['it-staff,helpdesk'], 'cond_op' => ['in']] + $form;
+        $this->actingAs($admin)->post(route('admin.identity.logon.roles.update', $rule), $edit + ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('active', $this->rules()->state($rule->fresh())['status']);
+        $this->assertSame('equals', $rule->fresh()->conditions['conditions'][0]['op']);
+
+        // The service level edit (no password) takes the rule out of effect again until it is confirmed.
+        $this->rules()->update($rule->fresh(), ['name' => 'Lab admins', 'priority' => 100, 'enabled' => true, 'match' => 'all', 'conditions' => [['attribute' => 'group', 'op' => 'in', 'value' => 'it-staff,helpdesk']], 'target_ou' => '', 'ad_groups' => 'Lab Admins'], $admin->id);
         $this->assertSame('needs_request', $this->rules()->state($rule->fresh())['status']);
         $this->lifecycle();
         $this->assertFalse($this->inGroup('ivy', 'Lab Admins'));
-        $this->assertTrue(AuditLog::query()->where('action', 'identity.role_rule.approved')->exists());
-        $this->assertTrue(AuditLog::query()->where('action', 'identity.ad_group.member_removed')->exists());
+
+        // Confirm with the password (the requester approves their own rule) and it is back in effect.
+        $this->actingAs($admin)->post(route('admin.identity.logon.roles.request', $rule), ['reason' => 'IT staff run the lab PCs'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('needs_request', $this->rules()->state($rule->fresh())['status']);
+        $this->actingAs($admin)->post(route('admin.identity.logon.roles.request', $rule), ['reason' => 'IT staff run the lab PCs', 'confirm_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('active', $this->rules()->state($rule->fresh())['status']);
+        $this->lifecycle();
+        $this->assertTrue($this->inGroup('ivy', 'Lab Admins'));
+
+        // An edit through the page with the password is confirmed in the same step.
+        $this->actingAs($admin)->post(route('admin.identity.logon.roles.update', $rule), ['cond_op' => ['equals'], 'cond_value' => ['helpdesk']] + $form + ['confirm_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('active', $this->rules()->state($rule->fresh())['status']);
+    }
+
+    public function test_a_privileged_rule_that_was_already_pending_is_decided_with_a_password_by_its_requester(): void
+    {
+        $admin = $this->grantSuperAdmin(User::factory()->create());
+        $rule = $this->rule(['name' => 'Lab admins', 'target_ou' => '', 'ad_groups' => 'Lab Admins', 'privileged' => true, 'conditions' => [['attribute' => 'username', 'op' => 'in', 'value' => 'ivy']]], $admin->id);
+        $this->assertSame('needs_request', $this->rules()->state($rule)['status']);
+        $this->rules()->requestApproval($rule, $admin, 'asked before the change');
+        $this->assertSame('pending', $this->rules()->state($rule)['status']);
+
+        $url = route('admin.identity.logon.roles.decide', $rule);
+        $this->actingAs($admin)->post($url, ['decision' => 'approve', 'reason' => 'looks fine to me'])->assertSessionHasErrors('confirm_password');
+        $this->actingAs($admin)->post($url, ['decision' => 'approve', 'reason' => 'looks fine to me', 'confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame('pending', $this->rules()->state($rule->fresh())['status']);
+        $this->actingAs($admin)->post($url, ['decision' => 'approve', 'reason' => 'looks fine to me', 'confirm_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('active', $this->rules()->state($rule->fresh())['status']);
     }
 
     public function test_placement_has_its_own_safety_limit_and_leavers_are_still_disabled(): void
@@ -399,5 +433,32 @@ class RoleRulesTest extends TestCase
         }
         $html = (string) $this->get(route('admin.identity.logon.lifecycle'))->assertOk()->getContent();
         $this->assertSame([], app(\App\Support\UiTextLocalizer::class)->untranslated($html, 'tr', $ignore), 'lifecycle');
+    }
+
+    public function test_a_manager_without_the_approve_permission_saves_a_privileged_rule_but_it_stays_out_of_effect(): void
+    {
+        $manager = $this->operator(['identity.logon.view', 'identity.logon.manage']);
+        $manager->forceFill(['password' => \Illuminate\Support\Facades\Hash::make('password')])->save();
+        $form = ['name' => 'Lab admins', 'priority' => 100, 'enabled' => 1, 'match' => 'all', 'cond_attribute' => ['group'], 'cond_op' => ['equals'], 'cond_value' => ['it-staff'],
+            'target_ou' => '', 'ad_groups' => 'Lab Admins', 'privileged' => 1];
+
+        $this->actingAs($manager)->post(route('admin.identity.logon.roles.store'), $form + ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, IdentityRoleRule::query()->count());
+
+        $this->actingAs($manager)->post(route('admin.identity.logon.roles.store'), $form + ['confirm_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+        $rule = IdentityRoleRule::query()->firstOrFail();
+        $this->assertSame('needs_request', $this->rules()->state($rule)['status']);
+        try {
+            $this->rules()->approveNow($rule, $manager);
+            $this->fail('approved without the permission');
+        } catch (\App\Services\Identity\Roles\RoleRuleException) {
+        }
+
+        // asking leaves it pending; an approver confirms with their password and it takes effect
+        $this->actingAs($manager)->post(route('admin.identity.logon.roles.request', $rule), ['reason' => 'IT staff run the lab', 'confirm_password' => 'password'])->assertRedirect();
+        $this->assertSame('pending', $this->rules()->state($rule->fresh())['status']);
+        $approver = $this->grantSuperAdmin(User::factory()->create());
+        $this->actingAs($approver)->post(route('admin.identity.logon.roles.decide', $rule), ['decision' => 'approve', 'reason' => 'checked it', 'confirm_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('active', $this->rules()->state($rule->fresh())['status']);
     }
 }

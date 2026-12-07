@@ -347,7 +347,7 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 - "Role rules were not applied in this run" on Account lifecycle: a rule change would move or regroup more accounts than the safety limit. Check the preview; if it is expected, run past the safety limit (DISABLE). Disabling leavers was not held back.
 - "Left alone, someone moved it to another OU": the account sits in an OU no rule targets and DMS did not put it there. Move it back to the managed OU (or a rule OU) by hand if DMS should place it.
 - A failed "Add to group" or "Create group" with "Insufficient access rights": the lifecycle account has no rights on OU=DMS Groups yet. Run Group Policy, Domain connection, Set up automatically again with Account lifecycle account ticked.
-- A rule "Waiting for approval" or "Needs approval": it gives administrator rights; a second person with `identity.roles.approve` (not its author, last editor or requester) must approve it. After any change of its conditions, OU or groups it needs a new approval and DMS removes the memberships it gave until then; this is intended.
+- A rule "Waiting for approval" or "Needs approval": it gives administrator rights; confirm it with your own password (saving it does this). After any change of its conditions, OU or groups it needs a new password confirmation and DMS removes the memberships it gave until then; this is intended.
 - To take rights away at once: delete or turn off the rule, then Preview now and Run now on Account lifecycle. DMS removes only the memberships it added; remove members someone added by hand in AD yourself.
 
 ## Windows sign-in: DMS unreachable, offline grace, cached logons

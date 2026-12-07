@@ -19,7 +19,7 @@
 
         <x-ui.alert tone="info">
             <p>Rules decide, from OpenLDAP data, which OU inside the managed OU and which DMS security groups a person's Samba AD account gets. Link user Group Policy to those OUs or filter it by those groups, so students, lecturers and staff get different settings on the same PC.</p>
-            <p>The account lifecycle applies the rules: run a preview there first. Rules that give administrator rights take effect only after a second person approves them.</p>
+            <p>The account lifecycle applies the rules: run a preview there first. Rules that give administrator rights take effect after you confirm them with your password; every later edit needs a new confirmation.</p>
         </x-ui.alert>
 
         <x-ui.card title="Rules" description="Lowest priority number first. The first matching rule with a target OU decides the OU; the groups of all matching rules are combined." flush data-role-rule-list>
@@ -54,7 +54,8 @@
                                                 <form method="POST" action="{{ route('admin.identity.logon.roles.request', $rule) }}" class="flex flex-wrap gap-1 items-end" data-role-request>
                                                     @csrf
                                                     <input class="ds-input text-xs" name="reason" required minlength="5" maxlength="1000" placeholder="Why these people need these rights">
-                                                    <x-ui.button size="sm" type="submit">Ask for approval</x-ui.button>
+                                                    <x-ui.confirm-password />
+                                                    <x-ui.button size="sm" type="submit">Confirm with your password</x-ui.button>
                                                 </form>
                                             @endif
                                         @endif
@@ -63,6 +64,7 @@
                                                 @csrf
                                                 <span class="ds-help w-full">Asked: <span translate="no">{{ $st['approval']->reason }}</span></span>
                                                 <input class="ds-input text-xs" name="reason" required minlength="5" maxlength="1000" placeholder="Your reason">
+                                                <x-ui.confirm-password />
                                                 <x-ui.button size="sm" variant="primary" type="submit" name="decision" value="approve">Approve</x-ui.button>
                                                 <x-ui.button size="sm" variant="danger" type="submit" name="decision" value="reject">Refuse</x-ui.button>
                                             </form>
@@ -141,7 +143,10 @@
                         <x-ui.field label="DMS security groups" help="Comma-separated. Created in OU=DMS Groups. Built-in AD groups are refused."><input class="ds-input" name="ad_groups" maxlength="1000" list="role-ad-groups" value="{{ old('ad_groups', implode(', ', $form?->ad_groups ?? [])) }}"></x-ui.field>
                     </div>
                     <label class="flex items-start gap-2 text-sm"><input type="hidden" name="privileged" value="0"><input type="checkbox" name="privileged" value="1" @checked(old('privileged', $form?->privileged)) class="mt-1">
-                        <span>This rule gives administrator rights (for example its group is made a local administrator through Group Policy)<br><span class="ds-help">A second person must approve it, and it must require a named directory group or list the people. Groups whose name contains admin, operator, owner, root or sudo are always treated this way.</span></span></label>
+                        <span>This rule gives administrator rights (for example its group is made a local administrator through Group Policy)<br><span class="ds-help">You confirm it with your password (again after every edit), and it must require a named directory group or list the people. Groups whose name contains admin, operator, owner, root or sudo are always treated this way.</span></span></label>
+
+                    <x-ui.field label="Confirm with your password" help="Needed when the rule gives administrator rights, and again after every edit of such a rule."><input class="ds-input" type="password" name="confirm_password" autocomplete="current-password"></x-ui.field>
+                    @error('confirm_password')<p class="text-xs text-red-700">{{ $message }}</p>@enderror
 
                     <div class="flex gap-2">
                         <x-ui.button variant="primary" type="submit">Save rule</x-ui.button>
