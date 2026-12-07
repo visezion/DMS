@@ -163,13 +163,9 @@ class FullServerToAgentWorkflowE2ETest extends TestCase
         $this->queueWebJob('run_command', 'device', $deviceId, [
             'script' => 'whoami',
         ], 95);
-        // A command job is held until a second person approves it.
+        // The admin confirmed with their password in the same form: the command job is queued at once.
         $commandJob = DmsJob::query()->where('job_type', 'run_command')->latest('created_at')->firstOrFail();
-        $this->assertSame('awaiting_approval', $commandJob->status);
-        $approver = $this->grantSuperAdmin(User::factory()->create());
-        $this->actingAs($approver)->post(route('admin.jobs.approval.decide', $commandJob->id), ['decision' => 'approve', 'reason' => 'E2E second person'])->assertSessionHasNoErrors();
-        $this->actingAs($admin);
-        $this->assertSame('queued', $commandJob->fresh()->status);
+        $this->assertSame('queued', $commandJob->status);
         $this->queueWebJob('reconcile_software_inventory', 'device', $deviceId, [], 95);
         $this->queueWebJob('create_snapshot', 'device', $deviceId, [
             'provider' => 'windows_restore_point',
@@ -288,6 +284,7 @@ class FullServerToAgentWorkflowE2ETest extends TestCase
             'priority' => $priority,
             'payload_json' => json_encode($payload, JSON_THROW_ON_ERROR),
             'approval_reason' => 'End-to-end test of every job type',
+            'confirm_password' => 'password',
         ])->assertRedirect();
     }
 

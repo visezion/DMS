@@ -5,28 +5,29 @@ namespace App\Http\Controllers\Web\Policies;
 use App\Http\Controllers\Controller;
 use App\Models\PolicyVersion;
 use App\Services\Policies\PrivilegedExecutionService;
+use App\Services\Security\ActionConfirmation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
  * Request, approve, reject and cancel for policy versions that run commands as SYSTEM. The routes carry the permission middleware;
- * the service checks the permission again and applies the two-person rule, so a crafted request cannot skip either.
+ * the service checks the permission again and asks the admin's own password (no second person), so a crafted request cannot skip either.
  * Refusals are PrivilegedExecutionException: they go back to the page with the message.
  */
 class PrivilegedExecutionController extends Controller
 {
     public function request(Request $request, string $policyId, string $versionId, PrivilegedExecutionService $privileged): RedirectResponse
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:1000']]);
-        $privileged->requestApproval($this->version($policyId, $versionId), $request->user(), $data['reason']);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:1000']] + ActionConfirmation::rule());
+        $privileged->confirmAndApprove($this->version($policyId, $versionId), $request->user(), $data['reason'], $data['confirm_password']);
 
-        return back()->with('status', 'Approval requested. A second person with the privileged execution permission must approve it.');
+        return back()->with('status', 'Confirmed. This exact content can now be assigned and sent to devices for '.$privileged->ttlDays().' days (until its first dispatch); any edit needs a new confirmation.');
     }
 
     public function approve(Request $request, string $policyId, string $versionId, PrivilegedExecutionService $privileged): RedirectResponse
     {
-        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:1000']]);
-        $privileged->approve($this->version($policyId, $versionId), $request->user(), $data['reason']);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:1000']] + ActionConfirmation::rule());
+        $privileged->approve($this->version($policyId, $versionId), $request->user(), $data['reason'], $data['confirm_password']);
 
         return back()->with('status', 'Approved. This exact content can now be assigned and sent to devices for '.$privileged->ttlDays().' days (until its first dispatch); any edit needs a new approval.');
     }

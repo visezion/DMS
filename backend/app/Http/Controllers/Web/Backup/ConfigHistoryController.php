@@ -62,7 +62,9 @@ class ConfigHistoryController extends Controller
             app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'config.rollback.lockdown', $target->entity_type, (string) $target->entity_id);
         }
         try {
-            $r = $this->versions->rollback($target, $user);
+            $r = $this->versions->rollback($target, $user, $request->input('confirm_password'));
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return back()->withErrors($e->errors());
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['rollback' => $e->getMessage()]);
         } catch (Throwable $e) {

@@ -10,16 +10,20 @@ use App\Models\PolicyRule;
 use App\Models\PolicyVersion;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Security\ActionConfirmation;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Authorization for policy rules that run free-form commands as SYSTEM ("privileged" versions, see PolicyCommandClassifier).
  *
  *  - Who may write them: policies.privileged_execute (assertMayAuthor).
- *  - Two-person approval: the existing approval_requests table and model, request_type policy_privileged_exec. The approval is
- *    bound to a hash of the exact version content (apply rules + removal rules), so any edit invalidates it; it expires
- *    (config policies.privileged.approval_ttl_days) unless the version was already dispatched; the approver holds the permission
- *    and is not the author, the last editor or the person who asked.
+ *  - Password-confirmed approval: the existing approval_requests table and model, request_type policy_privileged_exec. The
+ *    approval is bound to a hash of the exact version content (apply rules + removal rules), so any edit invalidates it; it
+ *    expires (config policies.privileged.approval_ttl_days) unless the version was already dispatched. The admin who holds the
+ *    permission confirms with their own password (confirmAndApprove): the request is recorded and approved in one step, and the
+ *    version is dispatchable at once. The author may confirm; there is no second-person rule. A request opened automatically
+ *    (API, catalog preset) waits for one admin with the permission to confirm it with their password.
  *  - Dispatch gate (assertDispatchable) is called by every path that queues an apply_policy job.
  *  - Emergency cancel (cancelQueued) stops queued and undelivered apply_policy jobs of a version.
  *  - Every step is written through the hash-chained AuditLogger; command text in audit rows and screens is redacted.
@@ -221,7 +225,10 @@ class PrivilegedExecutionService
         return $approval->expires_at !== null && $approval->expires_at->lt(now());
     }
 
-    /** Ask for a second person to approve the current content of a privileged version. */
+    /**
+     * Opens a request for the current content of a privileged version without deciding it (used when a version is created by the
+     * API or from a catalog preset: nobody has confirmed yet). One admin with the permission confirms it with their password.
+     */
     public function requestApproval(PolicyVersion $version, ?User $requester, string $reason): ApprovalRequest
     {
         $reason = trim($reason);
@@ -237,7 +244,7 @@ class PrivilegedExecutionService
             throw new PrivilegedExecutionException('This version is already approved.', 'already_approved', 409);
         }
         if ($state['status'] === self::PENDING) {
-            throw new PrivilegedExecutionException('There is already a request waiting for a second person to decide.', 'already_pending', 409);
+            throw new PrivilegedExecutionException('There is already a request waiting for confirmation.', 'already_pending', 409);
         }
 
         $approval = ApprovalRequest::query()->create([
@@ -257,23 +264,48 @@ class PrivilegedExecutionService
         return $approval;
     }
 
-    public function approve(PolicyVersion $version, User $approver, string $reason): ApprovalRequest
+    /**
+     * One step for the user: the admin confirms with their own password, the request is recorded (or an open one is used) and
+     * approved in their name, and the version is dispatchable at once. A wrong password changes nothing.
+     */
+    public function confirmAndApprove(PolicyVersion $version, User $user, string $reason, mixed $password): ApprovalRequest
+    {
+        $this->assertDecider($user);
+        $reason = $this->requireReason($reason);
+        $analysis = $this->syncClassification($version, $user->id);
+        $state = $this->state($version, $analysis);
+        if (! $state['privileged']) {
+            throw new PrivilegedExecutionException('This version does not run free-form commands, so it needs no approval.', 'not_privileged', 422);
+        }
+        if ($state['status'] === self::APPROVED) {
+            throw new PrivilegedExecutionException('This version is already approved.', 'already_approved', 409);
+        }
+        app(ActionConfirmation::class)->require($user, $password, 'policy.privileged', 'policy_version', (string) $version->id);
+
+        return DB::transaction(function () use ($version, $user, $reason, $state): ApprovalRequest {
+            if ($state['status'] !== self::PENDING || $state['approval'] === null) {
+                $this->requestApproval($version, $user, $reason);
+            }
+
+            return $this->approveConfirmed($version, $user, $reason);
+        });
+    }
+
+    /** Approves the open request; the password is asked (the requester or author may approve). */
+    public function approve(PolicyVersion $version, User $approver, string $reason, mixed $password = null): ApprovalRequest
     {
         $this->assertDecider($approver);
         $reason = $this->requireReason($reason);
+        $this->pendingFor($version, $approver);
+        app(ActionConfirmation::class)->require($approver, $password, 'policy.privileged', 'policy_version', (string) $version->id);
+
+        return $this->approveConfirmed($version, $approver, $reason);
+    }
+
+    /** Marks the open request approved; the password was already confirmed by the caller. */
+    private function approveConfirmed(PolicyVersion $version, User $approver, string $reason): ApprovalRequest
+    {
         [$approval, $analysis] = $this->pendingFor($version, $approver);
-
-        if ((bool) config('policies.privileged.require_second_person', true)) {
-            $conflicts = array_filter([$version->created_by, $version->last_edited_by, $approval->requested_by], fn ($id) => $id !== null);
-            foreach ($conflicts as $id) {
-                if ((int) $id === (int) $approver->id) {
-                    $this->audit->log('policy.privileged.approval_refused', 'policy_version', $version->id, null, ['reason' => 'same_person'] + $this->auditContext($version, $analysis, $approval), $approver->id);
-
-                    throw new PrivilegedExecutionException('A second person must approve this. You wrote, last edited or requested this version yourself.', 'same_person', 403);
-                }
-            }
-        }
-
         $approval->update([
             'status' => 'approved',
             'decided_by' => $approver->id,
@@ -281,7 +313,7 @@ class PrivilegedExecutionService
             'decision_note' => $reason,
             'expires_at' => now()->addDays($this->ttlDays()),
         ]);
-        $this->audit->log('policy.privileged.approved', 'policy_version', $version->id, ['status' => 'pending'], ['status' => 'approved', 'reason' => $reason] + $this->auditContext($version, $analysis, $approval), $approver->id);
+        $this->audit->log('policy.privileged.approved', 'policy_version', $version->id, ['status' => 'pending'], ['status' => 'approved', 'reason' => $reason, 'confirmation' => 'password'] + $this->auditContext($version, $analysis, $approval), $approver->id);
 
         return $approval->refresh();
     }
@@ -509,7 +541,7 @@ class PrivilegedExecutionService
         $versionId = trim((string) ($payload['policy_version_id'] ?? ''));
         $version = $versionId !== '' ? PolicyVersion::query()->find($versionId) : null;
         if ($version === null) {
-            return $fail('raw_privileged_payload', 'This job would run commands as SYSTEM. Rules that run commands can only be sent from an approved policy version: put them in a policy, ask a second person to approve it, then assign it.', 403);
+            return $fail('raw_privileged_payload', 'This job would run commands as SYSTEM. Rules that run commands can only be sent from an approved policy version: put them in a policy, confirm it with your password, then assign it.', 403);
         }
 
         $analysis = $this->syncClassification($version, $actorId);
@@ -654,7 +686,7 @@ class PrivilegedExecutionService
     {
         return match ($status) {
             self::NEEDS_REQUEST => 'No approval yet',
-            self::PENDING => 'Waiting for a second person',
+            self::PENDING => 'Waiting for confirmation',
             self::APPROVED => 'Approved',
             self::REJECTED => 'Rejected',
             self::EXPIRED => 'Approval expired',
@@ -670,8 +702,8 @@ class PrivilegedExecutionService
         $days = $this->ttlDays();
 
         return match ($status) {
-            self::NEEDS_REQUEST => 'This policy version runs commands as SYSTEM and has no approval. It was not sent to any device. Ask for approval on the policy page; a second person with the "'.self::PERMISSION.'" permission must approve it.',
-            self::PENDING => 'This policy version runs commands as SYSTEM and is waiting for a second person to approve it. It was not sent to any device.',
+            self::NEEDS_REQUEST => 'This policy version runs commands as SYSTEM and has no approval. It was not sent to any device. Confirm it with your password on the policy page (needs the "'.self::PERMISSION.'" permission).',
+            self::PENDING => 'This policy version runs commands as SYSTEM and is waiting for confirmation with a password. It was not sent to any device.',
             self::REJECTED => 'This policy version was rejected by an approver and was not sent to any device. Change it and ask again.',
             self::EXPIRED => 'This policy version had an approval that expired because it was not sent within '.$days.' days. It was not sent to any device. Ask for a new approval.',
             self::INVALIDATED => 'This policy version was edited after it was approved, so the approval no longer applies. It was not sent to any device. Ask for a new approval.',

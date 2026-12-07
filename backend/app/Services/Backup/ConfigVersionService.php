@@ -141,7 +141,7 @@ class ConfigVersionService
     /**
      * @return array{status:string,message:string,new_version:?ConfigVersion}
      */
-    public function rollback(ConfigVersion $target, User $actor): array
+    public function rollback(ConfigVersion $target, User $actor, mixed $password = null): array
     {
         $required = 'policies.write';
         if ($target->entity_type === 'integration') {
@@ -151,13 +151,22 @@ class ConfigVersionService
             throw new InvalidArgumentException('Rolling back needs the config.history.rollback and '.$required.' permissions.');
         }
         $snap = (array) $target->snapshot;
+        // Agent policy: widening run_command asks for the admin's own password first, outside the transaction (a denial stays audited).
+        $passwordChecked = false;
+        if ($target->entity_type === 'agent_policy') {
+            $agentPolicies = app(AgentPolicyService::class);
+            if ($agentPolicies->needsConfirmation((string) $snap['scope_type'], (string) $snap['scope_id'], (array) $snap['settings'])) {
+                $agentPolicies->confirm($actor, $password, (string) $snap['scope_type'], (string) $snap['scope_id']);
+                $passwordChecked = true;
+            }
+        }
         self::$suppress = true;
         try {
             $result = DB::transaction(fn () => match ($target->entity_type) {
                 'policy', 'protection_policy', 'lockdown' => collect((array) ($snap['rules'] ?? []))->contains(fn ($r) => ($r['rule_type'] ?? '') === 'app_control')
                     ? $this->rollbackLockdown($target, $snap, $actor)
                     : $this->rollbackPolicy($target, $snap, $actor),
-                'agent_policy' => $this->rollbackAgentPolicy($target, $snap, $actor),
+                'agent_policy' => $this->rollbackAgentPolicy($target, $snap, $actor, $password, $passwordChecked),
                 'integration' => $this->rollbackIntegration($target, $snap, $actor),
                 default => throw new InvalidArgumentException('This configuration type cannot be rolled back.'),
             });
@@ -209,13 +218,14 @@ class ConfigVersionService
     }
 
     /** @return array{status:string,message:string} */
-    private function rollbackAgentPolicy(ConfigVersion $target, array $snap, User $actor): array
+    private function rollbackAgentPolicy(ConfigVersion $target, array $snap, User $actor, mixed $password = null, bool $passwordChecked = false): array
     {
-        $p = app(AgentPolicyService::class)->propose((string) $snap['scope_type'], (string) $snap['scope_id'], (array) $snap['settings'], $actor);
+        // Widening run_command asks for the admin's own password (a wrong one throws a ValidationException before anything changes).
+        $p = app(AgentPolicyService::class)->propose((string) $snap['scope_type'], (string) $snap['scope_id'], (array) $snap['settings'], $actor, $password, $passwordChecked);
 
         return $p->status === 'active'
             ? ['status' => 'applied', 'message' => 'The earlier agent policy was activated as a new definition.']
-            : ['status' => 'approval_requested', 'message' => 'That agent policy widens run_command, so a second person with remediation.approve must approve it first.'];
+            : ['status' => 'approval_requested', 'message' => 'That agent policy is waiting for confirmation with a password.'];
     }
 
     /** @return array{status:string,message:string} */

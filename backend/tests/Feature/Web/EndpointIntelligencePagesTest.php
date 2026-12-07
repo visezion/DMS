@@ -507,8 +507,14 @@ class EndpointIntelligencePagesTest extends TestCase
             ->assertOk()
             ->assertJsonStructure(['answer' => ['reasoning_summary']]);
 
+        // The generic approvals endpoint refuses a remediation plan approval: the plan has its own approve action.
         $this->actingAs($user)
             ->postJson('/admin/intelligence/approvals/'.$approval->id.'/approve')
+            ->assertStatus(409);
+        $this->assertSame('pending', $approval->refresh()->status);
+
+        $this->actingAs($user)
+            ->postJson('/admin/intelligence/remediation/plans/'.$plan->id.'/approve')
             ->assertOk()
             ->assertJsonPath('status', 'approved');
 

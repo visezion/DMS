@@ -6,7 +6,7 @@
 @if(($priv['class'] ?? 'standard') === 'vetted')
     <div class="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-900">
         <p class="font-semibold">Vetted preset</p>
-        <p class="mt-1">Every command in this version is exactly the text shipped with DMS. It needs no second-person approval. Any edit to a command makes it privileged.</p>
+        <p class="mt-1">Every command in this version is exactly the text shipped with DMS. It needs no confirmation. Any edit to a command makes it privileged.</p>
     </div>
 @elseif(!empty($priv['privileged']))
     <div class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 space-y-2" id="privileged-{{ $version->id }}">
@@ -14,7 +14,7 @@
             <span class="rounded-full border border-amber-400 bg-amber-100 px-2 py-0.5 font-semibold">Privileged (runs as SYSTEM)</span>
             <span class="rounded-full border border-slate-300 bg-white px-2 py-0.5"><span>Approval:</span> <span>{{ \App\Services\Policies\PrivilegedExecutionService::statusLabel($status) }}</span></span>
         </div>
-        <p>This version can run a free-form command as SYSTEM on devices. It is sent to devices only after a second person (not its author or last editor) with the privileged execution permission approves exactly this content. Any edit cancels the approval.</p>
+        <p>This version can run a free-form command as SYSTEM on devices. It is sent to devices only after an administrator with the privileged execution permission confirms exactly this content with their own password. Any edit cancels the confirmation.</p>
         @if(!empty($priv['message']))
             <p class="rounded border border-rose-200 bg-rose-50 p-2 text-rose-900"><span class="font-semibold">Dispatch blocked:</span> <span>{{ $priv['message'] }}</span></p>
         @endif
@@ -38,20 +38,20 @@
             </p>
         @endif
 
-        @if(in_array($status, ['needs_request', 'rejected', 'expired', 'invalidated', 'revoked'], true))
-            <form method="POST" action="{{ route('admin.policies.versions.privileged.request', [$policy->id, $version->id]) }}" class="flex flex-wrap items-center gap-2">
+        @if(in_array($status, ['needs_request', 'rejected', 'expired', 'invalidated', 'revoked'], true) && !empty($canPrivileged))
+            <form method="POST" action="{{ route('admin.policies.versions.privileged.request', [$policy->id, $version->id]) }}" class="flex flex-wrap items-end gap-2">
                 @csrf
                 <input name="reason" required minlength="5" maxlength="1000" placeholder="Why must this run as SYSTEM?" class="rounded border border-slate-300 px-2 py-1 flex-1 min-w-48"/>
-                <button class="rounded bg-skyline text-white px-3 py-1">Request approval</button>
+                <x-ui.confirm-password />
+                <button class="rounded bg-skyline text-white px-3 py-1">Confirm and allow</button>
             </form>
-        @endif
-
-        @if($status === 'pending' && !empty($canPrivileged))
+        @elseif($status === 'pending' && !empty($canPrivileged))
             <div class="grid gap-2 md:grid-cols-2">
-                <form method="POST" action="{{ route('admin.policies.versions.privileged.approve', [$policy->id, $version->id]) }}" class="flex flex-wrap items-center gap-2" onsubmit="return confirm('Approve this exact content to run as SYSTEM on devices?')">
+                <form method="POST" action="{{ route('admin.policies.versions.privileged.approve', [$policy->id, $version->id]) }}" class="flex flex-wrap items-end gap-2">
                     @csrf
-                    <input name="reason" required minlength="5" maxlength="1000" placeholder="Reason for approving" class="rounded border border-slate-300 px-2 py-1 flex-1 min-w-40"/>
-                    <button class="rounded bg-emerald-600 text-white px-3 py-1">Approve</button>
+                    <input name="reason" required minlength="5" maxlength="1000" placeholder="Reason for confirming" class="rounded border border-slate-300 px-2 py-1 flex-1 min-w-40"/>
+                    <x-ui.confirm-password />
+                    <button class="rounded bg-emerald-600 text-white px-3 py-1">Confirm and allow</button>
                 </form>
                 <form method="POST" action="{{ route('admin.policies.versions.privileged.reject', [$policy->id, $version->id]) }}" class="flex flex-wrap items-center gap-2">
                     @csrf
@@ -60,7 +60,7 @@
                 </form>
             </div>
         @elseif($status === 'pending')
-            <p class="text-[11px] text-slate-600">Only people with the privileged execution permission can approve or reject.</p>
+            <p class="text-[11px] text-slate-600">Only people with the privileged execution permission can confirm or reject.</p>
         @endif
 
         @if(!empty($canPrivileged))
