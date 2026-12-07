@@ -211,6 +211,9 @@ class RoleRuleService
      */
     public function approveNow(IdentityRoleRule $rule, User $admin, string $reason = 'Confirmed with the administrator own password'): ApprovalRequest
     {
+        if (! $admin->hasPermission(self::APPROVE_PERMISSION)) {
+            throw new RoleRuleException('You need the "'.self::APPROVE_PERMISSION.'" permission to put a privileged role rule into effect.');
+        }
         $state = $this->state($rule);
         if (! $rule->privileged || $state['status'] === 'active') {
             throw new RoleRuleException('This rule needs no confirmation.');

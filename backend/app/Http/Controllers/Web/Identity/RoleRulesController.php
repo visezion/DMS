@@ -64,7 +64,8 @@ class RoleRulesController extends Controller
                 app(ActionConfirmation::class)->require($request->user(), $request->input('confirm_password'), 'identity.role_rule.save', 'identity_role_rule', (string) ($data['name'] ?? ''));
             }
             $rule = $this->rules->create($this->input($request), $request->user()->id);
-            if ($rule->privileged) {
+            $approved = $rule->privileged && $request->user()->hasPermission(RoleRuleService::APPROVE_PERMISSION);
+            if ($approved) {
                 $this->rules->approveNow($rule, $request->user());
             }
         } catch (RoleRuleException $e) {
@@ -72,7 +73,7 @@ class RoleRulesController extends Controller
         }
 
         return redirect()->route('admin.identity.logon.roles')->with('status', $rule->privileged
-            ? 'Rule saved and confirmed with your password. It takes effect at the next account lifecycle run.'
+            ? ($approved ? 'Rule saved and confirmed with your password. It takes effect at the next account lifecycle run.' : 'Rule saved. Someone with approval rights confirms it with their password before it takes effect.')
             : 'Rule saved. The next account lifecycle run applies it; run a preview to see what changes.');
     }
 
@@ -85,7 +86,7 @@ class RoleRulesController extends Controller
                 app(ActionConfirmation::class)->require($request->user(), $request->input('confirm_password'), 'identity.role_rule.save', 'identity_role_rule', (string) $rule->id);
             }
             $rule = $this->rules->update($rule, $this->input($request), $request->user()->id);
-            if ($needsPassword && $rule->privileged) {
+            if ($needsPassword && $rule->privileged && $request->user()->hasPermission(RoleRuleService::APPROVE_PERMISSION)) {
                 $this->rules->approveNow($rule->refresh(), $request->user());
             }
         } catch (RoleRuleException $e) {
@@ -108,7 +109,13 @@ class RoleRulesController extends Controller
         $request->validate(ActionConfirmation::rule());
         app(ActionConfirmation::class)->require($request->user(), $request->input('confirm_password'), 'identity.role_rule.confirm', 'identity_role_rule', (string) $rule->id);
         try {
-            $this->rules->approveNow($rule, $request->user(), (string) $request->input('reason', 'Confirmed with the administrator own password'));
+            if ($request->user()->hasPermission(RoleRuleService::APPROVE_PERMISSION)) {
+                $this->rules->approveNow($rule, $request->user(), (string) $request->input('reason', 'Confirmed with the administrator own password'));
+            } else {
+                $this->rules->requestApproval($rule, $request->user(), (string) $request->input('reason', 'Asked after a password confirmation'));
+
+                return back()->with('status', 'Request sent. Someone with approval rights confirms it with their password.');
+            }
         } catch (RoleRuleException $e) {
             return back()->withErrors(['rule' => $e->getMessage()]);
         }

@@ -434,4 +434,31 @@ class RoleRulesTest extends TestCase
         $html = (string) $this->get(route('admin.identity.logon.lifecycle'))->assertOk()->getContent();
         $this->assertSame([], app(\App\Support\UiTextLocalizer::class)->untranslated($html, 'tr', $ignore), 'lifecycle');
     }
+
+    public function test_a_manager_without_the_approve_permission_saves_a_privileged_rule_but_it_stays_out_of_effect(): void
+    {
+        $manager = $this->operator(['identity.logon.view', 'identity.logon.manage']);
+        $manager->forceFill(['password' => \Illuminate\Support\Facades\Hash::make('password')])->save();
+        $form = ['name' => 'Lab admins', 'priority' => 100, 'enabled' => 1, 'match' => 'all', 'cond_attribute' => ['group'], 'cond_op' => ['equals'], 'cond_value' => ['it-staff'],
+            'target_ou' => '', 'ad_groups' => 'Lab Admins', 'privileged' => 1];
+
+        $this->actingAs($manager)->post(route('admin.identity.logon.roles.store'), $form + ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, IdentityRoleRule::query()->count());
+
+        $this->actingAs($manager)->post(route('admin.identity.logon.roles.store'), $form + ['confirm_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+        $rule = IdentityRoleRule::query()->firstOrFail();
+        $this->assertSame('needs_request', $this->rules()->state($rule)['status']);
+        try {
+            $this->rules()->approveNow($rule, $manager);
+            $this->fail('approved without the permission');
+        } catch (\App\Services\Identity\Roles\RoleRuleException) {
+        }
+
+        // asking leaves it pending; an approver confirms with their password and it takes effect
+        $this->actingAs($manager)->post(route('admin.identity.logon.roles.request', $rule), ['reason' => 'IT staff run the lab', 'confirm_password' => 'password'])->assertRedirect();
+        $this->assertSame('pending', $this->rules()->state($rule->fresh())['status']);
+        $approver = $this->grantSuperAdmin(User::factory()->create());
+        $this->actingAs($approver)->post(route('admin.identity.logon.roles.decide', $rule), ['decision' => 'approve', 'reason' => 'checked it', 'confirm_password' => 'password'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('active', $this->rules()->state($rule->fresh())['status']);
+    }
 }

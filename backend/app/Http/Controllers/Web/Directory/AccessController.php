@@ -44,7 +44,11 @@ class AccessController extends DirectoryController
         $device = Device::query()->findOrFail($data['device_id']);
         app(ActionConfirmation::class)->require($request->user(), $data['confirm_password'], 'access.grant', 'device', (string) $device->id);
 
-        return $this->attempt(fn () => $this->access->grantNow($device, (string) ($data['account'] ?? ''), (int) $data['minutes'], $data['reason'], $data['ticket'] ?? null, $request->user(), $data['directory_user_id'] ?? null), 'Done. The computer applies the rights the next time it checks in.');
+        $now = $request->user()->hasPermission('directory.access.approve');
+        $args = [$device, (string) ($data['account'] ?? ''), (int) $data['minutes'], $data['reason'], $data['ticket'] ?? null, $request->user(), $data['directory_user_id'] ?? null];
+
+        return $this->attempt(fn () => $now ? $this->access->grantNow(...$args) : $this->access->request(...$args),
+            $now ? 'Done. The computer applies the rights the next time it checks in.' : 'Request sent. Someone with approval rights confirms it with their password.');
     }
 
     public function decide(Request $request, string $id): RedirectResponse

@@ -486,4 +486,32 @@ mPzR62Uvm/DfIQGzdXznP7Hqkx7xeyCv3swMNPoFXZFNqJJ9oM0LUgE0
         $this->assertNull(app(IdentitySettings::class)->get('identity.access.four_eyes'));
         $this->assertNull(app(IdentitySettings::class)->get('identity.laps.reveal_requires_approval'));
     }
+
+    public function test_a_manager_without_the_approve_permission_only_records_a_pending_request(): void
+    {
+        $device = $this->device();
+        $manager = $this->grantTenantPermissions(User::factory()->create(['password' => self::PASSWORD]), ['directory.view', 'directory.access.manage']);
+        $base = ['device_id' => $device->id, 'account' => 'alice', 'minutes' => 30, 'reason' => 'needs it'];
+
+        $this->actingAs($manager)->post('/admin/directory/access', $base + ['confirm_password' => 'wrong'])->assertSessionHasErrors('confirm_password');
+        $this->assertSame(0, TempAdminGrant::query()->count());
+
+        $this->actingAs($manager)->post('/admin/directory/access', $base + ['confirm_password' => self::PASSWORD])->assertRedirect()->assertSessionHasNoErrors();
+        $grant = TempAdminGrant::query()->firstOrFail();
+        $this->assertSame('requested', $grant->status);
+        $this->assertSame(0, DmsJob::query()->where('job_type', IdentityJobs::GRANT)->count());
+
+        try {
+            $this->access()->grantNow($device, 'bob', 30, 'why', null, $manager);
+            $this->fail('granted without the approve permission');
+        } catch (DirectoryException) {
+        }
+        $this->assertSame(1, TempAdminGrant::query()->count());
+
+        // an approver confirms it with their password
+        $approver = $this->admin('Approver');
+        $this->actingAs($approver)->post('/admin/directory/access/'.$grant->id.'/decide', ['decision' => 'approve', 'confirm_password' => self::PASSWORD])->assertRedirect()->assertSessionHasNoErrors();
+        $this->assertSame('approved', $grant->fresh()->status);
+        $this->assertSame(1, DmsJob::query()->where('job_type', IdentityJobs::GRANT)->count());
+    }
 }

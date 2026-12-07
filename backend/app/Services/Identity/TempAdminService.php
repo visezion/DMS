@@ -95,6 +95,9 @@ class TempAdminService
      */
     public function grantNow(Device $device, string $account, int $minutes, string $reason, ?string $ticket, User $admin, ?string $directoryUserId = null): TempAdminGrant
     {
+        if (! $admin->hasPermission('directory.access.approve')) {
+            throw new DirectoryException('You are not allowed to give administrator rights at once; ask someone with approval rights.');
+        }
         $grant = $this->request($device, $account, $minutes, $reason, $ticket, $admin, $directoryUserId);
         $approval = ApprovalRequest::query()->findOrFail($grant->approval_request_id);
 

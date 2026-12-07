@@ -34,4 +34,7 @@ return [
     'This rule needs no confirmation.' => 'Bu kuralın onaya ihtiyacı yok.',
     'Mark this rule privileged too (it then needs a password confirmation) or use another group.' => 'Bu kuralı da ayrıcalıklı olarak işaretleyin (o zaman parola onayı gerekir) veya başka bir grup kullanın.',
     'You confirm them with your own password, the computer removes the rights on time by itself, and everything is audited. On a computer protected by DMS Freeze, a restart also takes the rights away.' => 'Kendi parolanızla onaylarsınız, bilgisayar hakları zamanında kendisi kaldırır ve her şey denetlenir. DMS Freeze ile korunan bir bilgisayarda yeniden başlatma da hakları kaldırır.',
+    'Request sent. Someone with approval rights confirms it with their password.' => 'İstek gönderildi. Onay hakkı olan biri parolasıyla onaylar.',
+    'Rule saved. Someone with approval rights confirms it with their password before it takes effect.' => 'Kural kaydedildi. Yürürlüğe girmeden önce onay hakkı olan biri parolasıyla onaylar.',
+    'You are not allowed to give administrator rights at once; ask someone with approval rights.' => 'Yönetici haklarını hemen veremezsiniz; onay hakkı olan birinden isteyin.',
 ];
