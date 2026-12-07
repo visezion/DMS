@@ -77,7 +77,7 @@ class MfaService
 
         $updated = DB::table('users')
             ->where('id', $user->getKey())
-            ->where(function ($query) use ($lastStep) {
+            ->where(function ($query) use ($lastStep, $step) {
                 $query->whereNull('mfa_last_step');
                 if ($lastStep !== null) {
                     $query->orWhere('mfa_last_step', '<', $step);
