@@ -196,9 +196,7 @@
     </div>
 
     @if(!empty($mfaProvisioningUri))
-        @php
-            $qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=280x280&data='.rawurlencode((string) $mfaProvisioningUri);
-        @endphp
+        {{-- Drawn on this server: the otpauth URI holds the MFA secret and must never go to an online QR service. --}}
         <div id="mfa-qr-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-slate-900/60 px-4">
             <div class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-4 shadow-2xl">
                 <div class="flex items-center justify-between">
@@ -207,7 +205,7 @@
                 </div>
                 <p class="mt-1 text-xs text-slate-500">Scan with Microsoft Authenticator, Google Authenticator, or similar app.</p>
                 <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-center">
-                    <img src="{{ $qrUrl }}" alt="MFA QR code" class="h-64 w-64 rounded bg-white border border-slate-200 p-1" />
+                    <div class="h-64 w-64 rounded bg-white border border-slate-200 p-1 [&>svg]:h-full [&>svg]:w-full">{!! \App\Support\QrCode::svg((string) $mfaProvisioningUri, 256) !!}</div>
                 </div>
                 <div class="mt-3 flex justify-end">
                     <button type="button" id="mfa-qr-done-btn" class="rounded bg-skyline text-white px-3 py-2 text-xs">Done</button>

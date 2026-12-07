@@ -34,6 +34,24 @@ class ProfileMfaManagementTest extends TestCase
         $this->assertTrue((bool) $user->fresh()->mfa_enabled);
     }
 
+    public function test_setup_shows_a_qr_code_drawn_on_this_server_and_hides_the_secret_once_mfa_is_on(): void
+    {
+        $user = User::factory()->create(['mfa_enabled' => false, 'mfa_secret' => null]);
+
+        $this->actingAs($user)->post(route('admin.profile.mfa.setup'))->assertRedirect();
+        $secret = Crypt::decryptString((string) $user->fresh()->mfa_secret);
+
+        $this->actingAs($user->fresh())->get(route('admin.profile'))->assertOk()
+            ->assertSee('<svg role="img" aria-label="QR code"', false)
+            ->assertSee($secret)
+            ->assertDontSee('qrserver', false);
+
+        $user->forceFill(['mfa_enabled' => true])->save();
+        $this->actingAs($user->fresh())->get(route('admin.profile'))->assertOk()
+            ->assertDontSee('<svg role="img" aria-label="QR code"', false)
+            ->assertDontSee($secret);
+    }
+
     public function test_disable_mfa_is_blocked_when_global_policy_requires_mfa(): void
     {
         $user = User::factory()->create([
