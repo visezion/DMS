@@ -23,7 +23,7 @@ use Tests\Support\CreatesProtectionFixtures;
 use Tests\TestCase;
 
 /**
- * DMS Native Protection (experimental) commands: validation, permissions, approvals by a second person, the refusal rules,
+ * DMS Native Protection (experimental) commands: validation, permissions, password confirmation, the refusal rules,
  * idempotency, progress persistence and the AI guardrails.
  */
 class NativeInstallTest extends TestCase
@@ -316,16 +316,14 @@ class NativeInstallTest extends TestCase
     }
 
     // ------------------------------------------------------------------------------------------------
-    // Approval by a second person, payloads, idempotency, audit
+    // Password confirmation (no second person), payloads, idempotency, audit
     // ------------------------------------------------------------------------------------------------
 
-    public function test_install_always_waits_for_approval_and_a_second_person_when_the_setting_says_so_then_sends_the_design_payload(): void
+    public function test_an_unconfirmed_install_waits_for_approval_then_sends_the_design_payload(): void
     {
-        app(ProtectionSettings::class)->update(['require_distinct_approver' => true], null);
         $device = $this->deviceWithEngine();
         $this->preflight($device, $this->passingChecks());
         $requester = $this->makeUser(['protection.view', 'protection.manage']);
-        $approver = $this->makeUser(['protection.view', 'protection.manage']);
 
         $params = ['mode' => 'image', 'fixed_vhdx' => true, 'image' => ['url' => 'https://lab.example/images/win11.wim', 'sha256' => strtoupper(self::SHA), 'index' => 3], 'restart' => ['when' => 'if_no_users', 'delay_seconds' => 120, 'message' => 'Installing']];
         $result = $this->install($device, $params, $requester->id);
@@ -338,15 +336,6 @@ class NativeInstallTest extends TestCase
         $this->assertSame('protection.manage', $approval->required_role);
         $this->assertSame('critical', $approval->risk_level);
 
-        // With the "distinct approver" setting on, the requester cannot approve a native install.
-        try {
-            $this->service()->approve($approval, $requester);
-            $this->fail('self approval must be refused');
-        } catch (ProtectionException $e) {
-            $this->assertSame('self_approval_not_allowed', $e->errorCode);
-        }
-        $this->assertSame('pending', $approval->fresh()->status);
-
         // The approver needs the permission the action needs.
         try {
             $this->service()->approve($approval, $this->makeUser(['protection.view', 'protection.operate']));
@@ -355,7 +344,8 @@ class NativeInstallTest extends TestCase
             $this->assertSame(403, $e->status);
         }
 
-        $this->service()->approve($approval, $approver, 'Lab PC 7, backup verified');
+        // The requester may approve their own request (there is no second-person rule).
+        $this->service()->approve($approval, $requester, 'Lab PC 7, backup verified');
 
         $command->refresh();
         $this->assertSame('queued', $command->status);
@@ -405,9 +395,8 @@ class NativeInstallTest extends TestCase
         $this->assertSame(0, DmsJob::query()->where('job_type', 'protection_native_install')->count());
     }
 
-    public function test_uninstall_waits_for_approval_and_refuses_self_approval_when_a_second_person_is_required(): void
+    public function test_an_unconfirmed_uninstall_waits_for_approval_and_the_requester_may_approve_it(): void
     {
-        app(ProtectionSettings::class)->update(['require_distinct_approver' => true], null);
         $device = $this->vhdxDevice();
         $requester = $this->makeUser(['protection.manage']);
 
@@ -415,22 +404,42 @@ class NativeInstallTest extends TestCase
 
         $this->assertTrue($result->pendingApproval());
         $approval = ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail();
-        $this->expectException(ProtectionException::class);
-        try {
-            $this->service()->approve($approval, $requester);
-        } finally {
-            $this->assertSame(0, DmsJob::query()->count());
-        }
+        $this->assertSame(0, DmsJob::query()->count());
+
+        $command = $this->service()->approve($approval, $requester)[0];
+
+        $this->assertSame('queued', $command->status);
+        $this->assertSame('protection_native_uninstall', DmsJob::query()->findOrFail($command->job_id)->job_type);
     }
 
-    public function test_a_single_administrator_approves_their_own_install_when_the_distinct_approver_setting_is_off(): void
+    public function test_a_password_confirmed_install_and_uninstall_run_at_once(): void
+    {
+        $device = $this->deviceWithEngine();
+        $this->preflight($device, $this->passingChecks());
+        $admin = $this->makeUser(['protection.view', 'protection.manage']);
+
+        $install = $this->service()->submit(new CommandSubmission(action: 'native_install', params: ['mode' => 'convert'], deviceIds: [$device->id], requestedBy: $admin->id, confirmedBy: $admin));
+
+        $this->assertFalse($install->pendingApproval());
+        $this->assertSame('queued', $install->commands[0]->status);
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_native_install')->count());
+        $this->assertSame('approved', ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail()->status);
+
+        $vhdx = $this->vhdxDevice();
+        $uninstall = $this->service()->submit(new CommandSubmission(action: 'native_uninstall', deviceIds: [$vhdx->id], reason: 'Lab PC returns to class use', requestedBy: $admin->id, confirmedBy: $admin));
+
+        $this->assertSame('queued', $uninstall->commands[0]->status);
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_native_uninstall')->count());
+    }
+
+    public function test_a_single_administrator_approves_their_own_pending_install(): void
     {
         $device = $this->deviceWithEngine();
         $this->preflight($device, $this->passingChecks());
         $admin = $this->makeUser(['protection.view', 'protection.manage']);
 
         $result = $this->install($device, ['mode' => 'convert'], $admin->id);
-        $this->assertTrue($result->pendingApproval(), 'the install still waits for an explicit approval');
+        $this->assertTrue($result->pendingApproval(), 'an unconfirmed install waits for an explicit decision');
         $this->assertSame(0, DmsJob::query()->where('job_type', 'protection_native_install')->count());
 
         $approval = ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail();
@@ -442,7 +451,7 @@ class NativeInstallTest extends TestCase
         $this->assertSame('approved', $approval->fresh()->status);
     }
 
-    public function test_uninstall_job_payload_is_the_reason_after_a_second_person_approves(): void
+    public function test_uninstall_job_payload_is_the_reason_after_it_is_approved(): void
     {
         $device = $this->vhdxDevice();
         $this->service()->submit(new CommandSubmission(action: 'native_uninstall', deviceIds: [$device->id], reason: 'Lab PC returns to class use', requestedBy: $this->makeUser(['protection.manage'])->id));
@@ -627,7 +636,7 @@ class NativeInstallTest extends TestCase
     // AI guardrails
     // ------------------------------------------------------------------------------------------------
 
-    public function test_the_api_accepts_waves_and_answers_202_for_an_install_that_waits_for_approval(): void
+    public function test_the_api_accepts_waves_and_needs_the_password_for_an_install(): void
     {
         $device = $this->deviceWithEngine();
         $this->preflight($device, $this->passingChecks());
@@ -636,8 +645,13 @@ class NativeInstallTest extends TestCase
 
         $this->postJson('/api/v1/protection/commands', $body + ['wave_size' => 2], $this->bearer($manager))->assertStatus(422);
 
-        $response = $this->postJson('/api/v1/protection/commands', $body + ['wave_size' => 2, 'wave_gap_minutes' => 30], $this->bearer($manager))->assertStatus(202);
-        $this->assertSame('pending_approval', $response->json('commands.0.status'));
+        $this->postJson('/api/v1/protection/commands', $body + ['wave_size' => 2, 'wave_gap_minutes' => 30], $this->bearer($manager))->assertStatus(422)->assertJsonStructure(['errors' => ['confirm_password']]);
+        $this->postJson('/api/v1/protection/commands', $body + ['wave_size' => 2, 'wave_gap_minutes' => 30, 'confirm_password' => 'nope'], $this->bearer($manager))->assertStatus(422);
+        $this->assertSame(0, ProtectionCommand::query()->where('action', 'native_install')->count());
+
+        $body['confirm_password'] = 'password';
+        $response = $this->postJson('/api/v1/protection/commands', $body + ['wave_size' => 2, 'wave_gap_minutes' => 30], $this->bearer($manager))->assertStatus(201);
+        $this->assertSame('queued', $response->json('commands.0.status'));
         $this->assertSame(['wave_size' => 2, 'wave_gap_minutes' => 30], collect(ProtectionCommand::query()->firstWhere('action', 'native_install')->target_scope['delivery'])->only(['wave_size', 'wave_gap_minutes'])->all());
 
         // Same request, nothing new; without a pre-flight the API says why nothing was created.

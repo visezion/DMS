@@ -546,63 +546,115 @@ class ProtectionAdminApiTest extends TestCase
         $this->assertSame([429, 429], array_slice($statuses, 10));
     }
 
-    public function test_emergency_recovery_needs_a_second_approval_and_the_code_is_released_once(): void
+    /** A request left pending by an earlier version (second-person approval), as it sits in a database that was upgraded. */
+    private function legacyPendingEmergency(\App\Models\Device $device, \App\Models\User $requester, string $digits): array
     {
-        $device = $this->deviceWithRecoveryKey();
-        $requester = $this->makeUser(['protection.recovery']);
-        $approver = $this->makeUser(['protection.recovery']);
-        $body = ['device_id' => $device->id, 'challenge' => '555-444-333', 'purpose' => 'emergency_recovery', 'reason' => 'Lab PC will not boot'];
+        $operation = new ProtectionRecoveryOperation([
+            'device_hostname' => $device->hostname, 'purpose' => 'emergency_recovery',
+            'challenge_hash' => hash_hmac('sha256', $digits.'|'.$device->id.'|emergency_recovery', (string) config('app.key')),
+            'challenge_last3' => substr($digits, -3), 'reason' => 'Lab PC will not boot', 'status' => ProtectionRecoveryOperation::STATUS_PENDING_APPROVAL,
+            'expires_at' => now()->addHours(24),
+        ]);
+        $operation->id = (string) Str::orderedUuid();
+        $operation->tenant_id = $device->tenant_id;
+        $operation->device_id = $device->id;
+        $operation->requested_by = $requester->id;
+        $approval = ApprovalRequest::query()->create([
+            'id' => (string) Str::orderedUuid(), 'tenant_id' => $device->tenant_id, 'request_type' => 'protection_recovery', 'request_ref_id' => $operation->id,
+            'risk_level' => 'critical', 'reason' => 'Emergency recovery code', 'requested_by' => $requester->id, 'required_role' => 'protection.recovery',
+            'status' => 'pending', 'expires_at' => now()->addHours(24),
+        ]);
+        $operation->approval_request_id = $approval->id;
+        $operation->save();
 
-        $pending = $this->postJson('/api/v1/protection/recovery/response', $body, $this->bearer($requester));
-        $pending->assertStatus(202)->assertJsonPath('status', 'approval_required')->assertJsonPath('operation.status', 'pending_approval')->assertJsonPath('approval.status', 'pending');
-        $pending->assertJsonMissingPath('code');
-        $this->assertStringNotContainsString('code', implode(',', array_keys($pending->json())));
-        $approvalId = $pending->json('approval.id');
-        $this->assertSame('333', $pending->json('operation.challenge_last3'));
-
-        // The same request again does not create a second approval or leak a code.
-        $again = $this->postJson('/api/v1/protection/recovery/response', $body, $this->bearer($requester));
-        $again->assertStatus(202)->assertJsonPath('approval.id', $approvalId);
-        $this->assertSame(1, ApprovalRequest::query()->where('request_type', 'protection_recovery')->count());
-
-        // The generic endpoints refuse, a user without the permission is refused, then it is approved properly.
-        $this->postJson("/api/v1/admin/approvals/{$approvalId}/approve", [], $this->bearer($this->makeUser(['remediation.approve'])))->assertStatus(409);
-        $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", [], $this->bearer($this->makeUser(['protection.operate'])))->assertStatus(403);
-        $approved = $this->postJson("/api/v1/protection/approvals/{$approvalId}/approve", ['note' => 'Verified by phone'], $this->bearer($approver));
-        $approved->assertOk()->assertJsonPath('operation.status', 'approved')->assertJsonPath('approval.status', 'approved');
-
-        // Somebody else cannot collect it with the same challenge: the operation belongs to the requester.
-        $other = $this->postJson('/api/v1/protection/recovery/response', $body, $this->bearer($this->makeUser(['protection.recovery'])));
-        $other->assertStatus(202);
-
-        $secret = implode('', array_map('chr', range(0, 31)));
-        $issued = $this->postJson('/api/v1/protection/recovery/response', $body, $this->bearer($requester));
-        $issued->assertOk()->assertJsonPath('status', 'issued');
-        $this->assertSame(\App\Services\Protection\RecoveryCodeService::compute($secret, '555444333', 'emergency_recovery'), $issued->json('code'));
-        $operation = ProtectionRecoveryOperation::query()->where('status', 'issued')->firstOrFail();
-        $this->assertSame($approver->id, (int) $operation->approved_by);
-        $audit = AuditLog::query()->where('action', 'protection.recovery.issued')->firstOrFail();
-        $this->assertTrue($audit->after['gated']);
-        $this->assertSame($approver->id, $audit->after['approver_id']);
-
-        // Single use: asking again starts a new approval.
-        $this->postJson('/api/v1/protection/recovery/response', $body, $this->bearer($requester))->assertStatus(202);
+        return [$operation, $approval];
     }
 
-    public function test_a_rejected_or_expired_emergency_recovery_never_yields_a_code(): void
+    public function test_emergency_recovery_with_the_admins_own_password_issues_the_code_at_once(): void
+    {
+        $device = $this->deviceWithRecoveryKey();
+        $admin = $this->makeUser(['protection.recovery']);
+        $body = ['device_id' => $device->id, 'challenge' => '555-444-333', 'purpose' => 'emergency_recovery', 'reason' => 'Lab PC will not boot'];
+        $secret = implode('', array_map('chr', range(0, 31)));
+
+        $issued = $this->postJson('/api/v1/protection/recovery/response', $body + ['confirm_password' => 'password'], $this->bearer($admin));
+
+        $issued->assertOk()->assertJsonPath('status', 'issued');
+        $this->assertSame(\App\Services\Protection\RecoveryCodeService::compute($secret, '555444333', 'emergency_recovery'), $issued->json('code'));
+        $this->assertStringContainsString('no-store', (string) $issued->headers->get('Cache-Control'));
+        $this->assertSame(0, ApprovalRequest::query()->where('request_type', 'protection_recovery')->count(), 'no approval is needed any more');
+        $this->assertSame(1, ProtectionRecoveryOperation::query()->where('status', 'issued')->count());
+        $this->assertTrue(AuditLog::query()->where('action', 'protection.recovery.emergency_recovery.confirmed')->where('actor_user_id', $admin->id)->exists());
+        $this->assertTrue(AuditLog::query()->where('action', 'protection.recovery.issued')->where('actor_user_id', $admin->id)->exists());
+    }
+
+    public function test_emergency_recovery_without_or_with_a_wrong_password_issues_nothing(): void
+    {
+        $device = $this->deviceWithRecoveryKey();
+        $admin = $this->bearer($this->makeUser(['protection.recovery']));
+        $body = ['device_id' => $device->id, 'challenge' => '555-444-333', 'purpose' => 'emergency_recovery', 'reason' => 'Lab PC will not boot'];
+
+        $missing = $this->postJson('/api/v1/protection/recovery/response', $body, $admin);
+        $missing->assertStatus(422)->assertJsonStructure(['errors' => ['confirm_password']]);
+        $missing->assertJsonMissingPath('code');
+        $this->postJson('/api/v1/protection/recovery/response', $body + ['confirm_password' => 'not-my-password'], $admin)->assertStatus(422)->assertJsonMissingPath('code');
+
+        $this->assertSame(0, ProtectionRecoveryOperation::query()->count());
+        $this->assertSame(0, AuditLog::query()->where('action', 'protection.recovery.issued')->count());
+        $this->assertTrue(AuditLog::query()->where('action', 'protection.recovery.emergency_recovery.denied')->exists());
+    }
+
+    public function test_a_legacy_pending_emergency_request_is_approved_with_a_password_and_collected_by_its_requester(): void
     {
         $device = $this->deviceWithRecoveryKey();
         $requester = $this->makeUser(['protection.recovery']);
-        $body = ['device_id' => $device->id, 'challenge' => '555444333', 'purpose' => 'emergency_recovery', 'reason' => 'Lab PC will not boot'];
-        $approvalId = $this->postJson('/api/v1/protection/recovery/response', $body, $this->bearer($requester))->json('approval.id');
+        [$operation, $approval] = $this->legacyPendingEmergency($device, $requester, '555444333');
+        $body = ['device_id' => $device->id, 'challenge' => '555444333', 'purpose' => 'emergency_recovery', 'reason' => 'Lab PC will not boot', 'confirm_password' => 'password'];
 
-        $this->postJson("/api/v1/protection/approvals/{$approvalId}/reject", ['note' => 'No'], $this->bearer($this->makeUser(['protection.recovery'])))->assertOk()->assertJsonPath('operation.status', 'rejected');
-        $retry = $this->postJson('/api/v1/protection/recovery/response', $body, $this->bearer($requester));
-        $retry->assertStatus(202);
-        $retry->assertJsonMissingPath('code');
+        // The generic endpoints refuse, a user without the permission is refused, a wrong password changes nothing.
+        $this->postJson("/api/v1/admin/approvals/{$approval->id}/approve", [], $this->bearer($this->makeUser(['remediation.approve'])))->assertStatus(409);
+        $this->postJson("/api/v1/protection/approvals/{$approval->id}/approve", ['confirm_password' => 'password'], $this->bearer($this->makeUser(['protection.operate'])))->assertStatus(403);
+        $this->postJson("/api/v1/protection/approvals/{$approval->id}/approve", ['confirm_password' => 'wrong'], $this->bearer($requester))->assertStatus(422);
+        $this->assertSame('pending', $approval->fresh()->status);
 
+        // The requester may approve their own request.
+        $this->postJson("/api/v1/protection/approvals/{$approval->id}/approve", ['note' => 'Verified by phone', 'confirm_password' => 'password'], $this->bearer($requester))
+            ->assertOk()->assertJsonPath('operation.status', 'approved')->assertJsonPath('approval.status', 'approved');
+
+        // Repeating the request with the password issues the code for that same operation.
+        $issued = $this->postJson('/api/v1/protection/recovery/response', $body, $this->bearer($requester));
+        $issued->assertOk()->assertJsonPath('status', 'issued')->assertJsonPath('operation.id', $operation->id);
+        $audit = AuditLog::query()->where('action', 'protection.recovery.issued')->firstOrFail();
+        $this->assertTrue($audit->after['gated']);
+        $this->assertSame($requester->id, $audit->after['approver_id']);
+    }
+
+    public function test_a_confirmed_request_completes_a_legacy_pending_operation_of_the_same_requester(): void
+    {
+        $device = $this->deviceWithRecoveryKey();
+        $requester = $this->makeUser(['protection.recovery']);
+        [$operation, $approval] = $this->legacyPendingEmergency($device, $requester, '555444333');
+
+        $issued = $this->postJson('/api/v1/protection/recovery/response', ['device_id' => $device->id, 'challenge' => '555444333', 'purpose' => 'emergency_recovery', 'reason' => 'Lab PC will not boot', 'confirm_password' => 'password'], $this->bearer($requester));
+
+        $issued->assertOk()->assertJsonPath('status', 'issued')->assertJsonPath('operation.id', $operation->id);
+        $this->assertSame('approved', $approval->fresh()->status);
+        $this->assertSame(1, ProtectionRecoveryOperation::query()->count());
+    }
+
+    public function test_a_rejected_or_expired_legacy_request_never_yields_a_code_by_itself(): void
+    {
+        $device = $this->deviceWithRecoveryKey();
+        $requester = $this->makeUser(['protection.recovery']);
+        [$operation, $approval] = $this->legacyPendingEmergency($device, $requester, '555444333');
+
+        $this->postJson("/api/v1/protection/approvals/{$approval->id}/reject", ['note' => 'No'], $this->bearer($this->makeUser(['protection.recovery'])))->assertOk()->assertJsonPath('operation.status', 'rejected');
+        $this->assertSame(0, ProtectionRecoveryOperation::query()->where('status', 'issued')->count());
+
+        [$stale] = $this->legacyPendingEmergency($device, $requester, '111222333');
         $this->travel(2)->days();
         $this->assertGreaterThanOrEqual(1, app(\App\Services\Protection\RecoveryCodeService::class)->expireStale());
+        $this->assertSame('expired', $stale->fresh()->status);
         $this->assertSame(0, ProtectionRecoveryOperation::query()->where('status', 'issued')->count());
         $this->assertSame(0, AuditLog::query()->where('action', 'protection.recovery.issued')->count());
     }
@@ -683,7 +735,7 @@ class ProtectionAdminApiTest extends TestCase
         $this->assertSame(15, $defaults['offline_after_minutes']);
         $this->assertSame(60, $defaults['default_command_expiry_minutes']);
         $this->assertSame(20, $defaults['max_maintenance_concurrency']);
-        $this->assertFalse($defaults['require_distinct_approver']);
+        $this->assertArrayNotHasKey('require_distinct_approver', $defaults);
         $this->assertSame(10, $defaults['recovery_max_codes_per_device_per_hour']);
         $this->assertSame(365, $defaults['event_retention_days']);
         $this->assertNull($defaults['artifact_base_url']);
@@ -691,9 +743,9 @@ class ProtectionAdminApiTest extends TestCase
 
         $updated = $this->putJson('/api/v1/protection/settings', [
             'offline_after_minutes' => 30, 'default_command_expiry_minutes' => 240, 'max_maintenance_concurrency' => 50,
-            'require_distinct_approver' => true, 'artifact_base_url' => 'https://dms.school.example/',
+            'artifact_base_url' => 'https://dms.school.example/',
         ], $headers);
-        $updated->assertOk()->assertJsonPath('offline_after_minutes', 30)->assertJsonPath('default_command_expiry_minutes', 240)->assertJsonPath('max_maintenance_concurrency', 50)->assertJsonPath('require_distinct_approver', true);
+        $updated->assertOk()->assertJsonPath('offline_after_minutes', 30)->assertJsonPath('default_command_expiry_minutes', 240)->assertJsonPath('max_maintenance_concurrency', 50)->assertJsonMissingPath('require_distinct_approver');
         $updated->assertJsonPath('artifact_base_url', 'https://dms.school.example');
 
         $audit = AuditLog::query()->where('action', 'protection.settings.update')->firstOrFail();
@@ -707,7 +759,7 @@ class ProtectionAdminApiTest extends TestCase
 
     public function test_settings_reject_out_of_range_values_and_need_the_manage_permission(): void
     {
-        foreach ([['offline_after_minutes' => 0], ['offline_after_minutes' => 1441], ['default_command_expiry_minutes' => 4], ['max_maintenance_concurrency' => 0], ['recovery_max_codes_per_device_per_hour' => 101], ['event_retention_days' => 3], ['require_distinct_approver' => 'maybe'], ['artifact_base_url' => 'ftp-not-a-url']] as $body) {
+        foreach ([['offline_after_minutes' => 0], ['offline_after_minutes' => 1441], ['default_command_expiry_minutes' => 4], ['max_maintenance_concurrency' => 0], ['recovery_max_codes_per_device_per_hour' => 101], ['event_retention_days' => 3], ['artifact_base_url' => 'ftp-not-a-url']] as $body) {
             $this->putJson('/api/v1/protection/settings', $body, $this->manager())->assertStatus(422)->assertJsonPath('code', 'validation_failed');
         }
 

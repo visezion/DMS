@@ -15,6 +15,7 @@ use App\Models\ProtectionEngineRelease;
 use App\Models\ProtectionRecoveryOperation;
 use App\Models\User;
 use App\Services\Packages\PackagePayloadBuilder;
+use App\Services\Security\ActionConfirmation;
 use App\Services\Protection\MaintenanceTaskBuilder;
 use App\Services\Protection\NativeInstallFacts;
 use App\Services\Protection\ProtectionActionCatalog;
@@ -32,6 +33,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Str;
 
 /**
@@ -117,7 +119,6 @@ class ProtectionActionController extends ProtectionWebController
             'v' => $values,
             'count' => count($payload['device_ids']),
             'expiryDefault' => $settings->defaultCommandExpiryMinutes(),
-            'distinctApprover' => $settings->requireDistinctApprover(),
             'artifactBase' => $base,
             'artifactBaseLocal' => PackagePayloadBuilder::isLocalOnlyHost($base),
             'releases' => $op->key === 'engine_install'
@@ -145,11 +146,25 @@ class ProtectionActionController extends ProtectionWebController
         }
         $this->abortUnlessAction($request, $op->action);
 
-        $validator = Validator::make($request->all(), UiOperations::rules($op));
+        $rules = UiOperations::rules($op);
+        if ($op->alwaysNeedsApproval()) {
+            $rules += ActionConfirmation::rule();
+        }
+        $validator = Validator::make($request->all(), $rules);
         if ($validator->fails()) {
-            return redirect()->route('admin.protection.actions.review', ['token' => $token])->withErrors($validator)->withInput();
+            return redirect()->route('admin.protection.actions.review', ['token' => $token])->withErrors($validator)->withInput($request->except(['_token', 'confirm_password']));
         }
         $input = $validator->validated();
+
+        // Dangerous actions (always-approval) are confirmed with the acting admin's own password and then run at once.
+        // A wrong password changes nothing: the review stays open.
+        if ($op->alwaysNeedsApproval()) {
+            try {
+                app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'protection.'.$op->action, 'protection_action', $op->action);
+            } catch (ValidationException $e) {
+                return redirect()->route('admin.protection.actions.review', ['token' => $token])->withErrors($e->errors())->withInput($request->except(['_token', 'confirm_password']));
+            }
+        }
 
         // "Every member of this group" is submitted with the group as the target, so the membership must still be what
         // the operator reviewed.
@@ -187,6 +202,7 @@ class ProtectionActionController extends ProtectionWebController
                 ],
                 'ui:'.$token,
                 $groupId,
+                $op->alwaysNeedsApproval(),
             );
         } catch (ProtectionException $e) {
             return redirect()
@@ -270,9 +286,14 @@ class ProtectionActionController extends ProtectionWebController
 
         // The approval says which permission decides it (protection.recovery for uninstalls and emergency codes).
         $this->abortUnlessCan($request, (string) ($approval->required_role ?: ProtectionActionCatalog::PERM_RECOVERY));
-        $data = $request->validate(['note' => ['nullable', 'string', 'max:500']]);
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:500']] + ($approve ? ActionConfirmation::rule() : []));
         $note = isset($data['note']) && trim((string) $data['note']) !== '' ? trim((string) $data['note']) : null;
         $user = $this->actor($request);
+
+        // Approving a request that was left pending needs the deciding admin's own password (the requester may approve).
+        if ($approve) {
+            app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'protection.approval', 'approval_request', (string) $approval->id);
+        }
 
         try {
             if ($approval->request_type === 'protection_recovery') {
@@ -280,7 +301,7 @@ class ProtectionActionController extends ProtectionWebController
                 abort_if($operation === null, 404);
                 $approve ? $recovery->approve($operation, $user, $note) : $recovery->reject($operation, $user, $note);
                 $status = $approve
-                    ? 'Recovery request approved. The person who asked can now repeat the request to receive the code.'
+                    ? 'Recovery request approved. The person who asked can repeat the request with their password to receive the code.'
                     : 'Recovery request rejected.';
             } elseif ($approve) {
                 $released = $commands->approve($approval, $user, $note);

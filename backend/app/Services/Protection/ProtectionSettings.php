@@ -13,7 +13,6 @@ class ProtectionSettings
     public const KEY_OFFLINE_AFTER_MINUTES = 'protection.offline_after_minutes';
     public const KEY_COMMAND_EXPIRY_MINUTES = 'protection.commands.default_expiry_minutes';
     public const KEY_MAX_MAINTENANCE_CONCURRENCY = 'protection.maintenance.max_concurrency';
-    public const KEY_REQUIRE_DISTINCT_APPROVER = 'protection.approvals.require_distinct_approver';
     public const KEY_RECOVERY_MAX_CODES_PER_HOUR = 'protection.recovery.max_codes_per_device_per_hour';
     public const KEY_EVENT_RETENTION_DAYS = 'protection.events.retention_days';
     public const KEY_LOCAL_PASSWORD = 'protection.local_password';
@@ -28,7 +27,6 @@ class ProtectionSettings
         self::KEY_OFFLINE_AFTER_MINUTES => [15, 1, 1440],
         self::KEY_COMMAND_EXPIRY_MINUTES => [60, 5, 10080],
         self::KEY_MAX_MAINTENANCE_CONCURRENCY => [20, 1, 500],
-        self::KEY_REQUIRE_DISTINCT_APPROVER => [false, null, null],
         self::KEY_RECOVERY_MAX_CODES_PER_HOUR => [10, 1, 100],
         self::KEY_EVENT_RETENTION_DAYS => [365, 7, 3650],
     ];
@@ -46,11 +44,6 @@ class ProtectionSettings
     public function maxMaintenanceConcurrency(): int
     {
         return $this->int(self::KEY_MAX_MAINTENANCE_CONCURRENCY);
-    }
-
-    public function requireDistinctApprover(): bool
-    {
-        return (bool) $this->read(self::KEY_REQUIRE_DISTINCT_APPROVER, false);
     }
 
     public function recoveryMaxCodesPerDevicePerHour(): int
@@ -82,7 +75,6 @@ class ProtectionSettings
             'offline_after_minutes' => $this->offlineAfterMinutes(),
             'default_command_expiry_minutes' => $this->defaultCommandExpiryMinutes(),
             'max_maintenance_concurrency' => $this->maxMaintenanceConcurrency(),
-            'require_distinct_approver' => $this->requireDistinctApprover(),
             'recovery_max_codes_per_device_per_hour' => $this->recoveryMaxCodesPerDevicePerHour(),
             'event_retention_days' => $this->eventRetentionDays(),
             'artifact_base_url' => $this->artifactBaseUrl(),
@@ -101,7 +93,6 @@ class ProtectionSettings
             'offline_after_minutes' => self::KEY_OFFLINE_AFTER_MINUTES,
             'default_command_expiry_minutes' => self::KEY_COMMAND_EXPIRY_MINUTES,
             'max_maintenance_concurrency' => self::KEY_MAX_MAINTENANCE_CONCURRENCY,
-            'require_distinct_approver' => self::KEY_REQUIRE_DISTINCT_APPROVER,
             'recovery_max_codes_per_device_per_hour' => self::KEY_RECOVERY_MAX_CODES_PER_HOUR,
             'event_retention_days' => self::KEY_EVENT_RETENTION_DAYS,
         ];

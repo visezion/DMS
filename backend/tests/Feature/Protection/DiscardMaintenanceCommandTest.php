@@ -43,7 +43,24 @@ class DiscardMaintenanceCommandTest extends TestCase
         $this->assertTrue((bool) ProtectionActionCatalog::definition('discard_maintenance')['reason_required']);
     }
 
-    public function test_it_waits_for_approval_then_creates_the_agent_job_with_the_restart_and_reason(): void
+    public function test_a_password_confirmed_request_creates_the_job_at_once_in_the_admins_name(): void
+    {
+        $admin = $this->makeUser(['protection.manage']);
+        $device = $this->engineDevice();
+
+        $result = app(ProtectionCommandService::class)->submit(new CommandSubmission(
+            action: 'discard_maintenance', params: [], deviceIds: [$device->id], reason: 'Update broke the lab image', requestedBy: $admin->id, confirmedBy: $admin,
+        ));
+
+        $this->assertFalse($result->pendingApproval());
+        $this->assertSame('queued', $result->commands[0]->status);
+        $this->assertSame(1, DmsJob::query()->where('job_type', 'protection_discard_maintenance')->count());
+        $approval = ApprovalRequest::query()->where('request_type', 'protection_batch')->firstOrFail();
+        $this->assertSame('approved', $approval->status);
+        $this->assertSame($admin->id, (int) $approval->decided_by);
+    }
+
+    public function test_an_unconfirmed_request_waits_for_approval_then_creates_the_agent_job_with_the_restart_and_reason(): void
     {
         $requester = $this->makeUser(['protection.manage']);
         $approver = $this->makeUser(['protection.manage']);

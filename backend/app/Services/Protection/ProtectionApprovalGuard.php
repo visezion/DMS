@@ -7,7 +7,7 @@ use App\Models\ApprovalRequest;
 /**
  * Protection approvals (engine uninstall batches, emergency recovery codes) are decided through
  * POST /api/v1/protection/approvals/{id}/approve|reject, which checks the permission the action needs,
- * the optional "requester cannot approve their own request" rule, and releases the commands.
+ * and releases the commands (the requester may approve; the API and pages ask the approver for their own password).
  * The generic approval endpoints would only flip the status, so they refuse these requests.
  */
 final class ProtectionApprovalGuard

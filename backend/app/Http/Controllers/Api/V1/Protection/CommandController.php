@@ -16,8 +16,10 @@ use App\Services\Protection\ProtectionPresenter;
 use App\Services\Protection\ProtectionStatus;
 use App\Services\Protection\Queries\ProtectionCommandQuery;
 use App\Services\Protection\RecoveryCodeService;
+use App\Services\Security\ActionConfirmation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Admin intents: create (bulk) commands, follow them, cancel them and decide their approvals.
@@ -42,6 +44,7 @@ class CommandController extends ProtectionApiController
             'wave_size' => ['nullable', 'integer', 'min:1', 'max:500', 'required_with:wave_gap_minutes'],
             'wave_gap_minutes' => ['nullable', 'integer', 'min:1', 'max:1440', 'required_with:wave_size'],
             'public_base_url' => ['nullable', 'url', 'max:255'],
+            'confirm_password' => ['nullable', 'string', 'max:255'],
         ]);
 
         $action = (string) $data['action'];
@@ -54,6 +57,13 @@ class CommandController extends ProtectionApiController
         $bodyKey = $data['idempotency_key'] ?? null;
         if (is_string($headerKey) && $headerKey !== '' && $bodyKey !== null && $bodyKey !== $headerKey) {
             throw ProtectionException::validation(['idempotency_key' => ['The Idempotency-Key header and the idempotency_key field differ.']]);
+        }
+
+        // Dangerous actions (always-approval) are confirmed with the caller's own password in the request body and run at once.
+        $confirmed = ProtectionActionCatalog::requiresApproval($action, 'human');
+        if ($confirmed) {
+            Validator::make($request->all(), ActionConfirmation::rule())->validate();
+            app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'protection.'.$action, 'protection_action', $action);
         }
 
         $result = $service->submit(new CommandSubmission(
@@ -71,6 +81,7 @@ class CommandController extends ProtectionApiController
             publicBaseUrl: $data['public_base_url'] ?? null,
             waveSize: isset($data['wave_size']) ? (int) $data['wave_size'] : null,
             waveGapMinutes: isset($data['wave_gap_minutes']) ? (int) $data['wave_gap_minutes'] : null,
+            confirmedBy: $confirmed ? $user : null,
         ));
 
         $status = $result->pendingApproval() ? 202 : ($result->createdCount() > 0 ? 201 : 200);
@@ -132,7 +143,8 @@ class CommandController extends ProtectionApiController
     }
 
     /**
-     * Decide a protection approval (commands that need a second human decision, or emergency recovery).
+     * Decide a protection approval that was left pending (AI-originated commands, or requests made before passwords replaced the
+     * second-person rule). Approving needs the caller's own password in `confirm_password`; the requester may approve.
      */
     public function approve(Request $request, string $approvalId, ProtectionCommandService $commands, RecoveryCodeService $recovery): JsonResponse
     {
@@ -201,11 +213,15 @@ class CommandController extends ProtectionApiController
 
     private function decide(Request $request, string $approvalId, bool $approve, ProtectionCommandService $commands, RecoveryCodeService $recovery): JsonResponse
     {
-        $data = $this->validated($request->all(), ['note' => ['nullable', 'string', 'max:500']]);
+        $data = $this->validated($request->all(), ['note' => ['nullable', 'string', 'max:500'], 'confirm_password' => ['nullable', 'string', 'max:255']]);
         $user = $this->actor($request);
         $approval = ApprovalRequest::query()->find($approvalId);
         if ($approval === null || ! in_array($approval->request_type, ['protection_batch', 'protection_recovery'], true)) {
             throw ProtectionException::notFound('Protection approval request not found.');
+        }
+        if ($approve) {
+            Validator::make($request->all(), ActionConfirmation::rule())->validate();
+            app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'protection.approval', 'approval_request', (string) $approval->id);
         }
 
         if ($approval->request_type === 'protection_recovery') {

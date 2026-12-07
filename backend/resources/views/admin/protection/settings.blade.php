@@ -48,9 +48,6 @@
                     <p class="pr-hint">Where devices download engine and package files from. It must be reachable from the client PCs: a link that points at localhost is refused.</p>
                     @error('artifact_base_url')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
-                <div class="sm:col-span-2 xl:col-span-3">
-                    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="require_distinct_approver" value="1" class="mt-1 rounded border-slate-300" @checked(old('require_distinct_approver', $settings['require_distinct_approver'])) @disabled(! $editable)><span>A second person must approve: whoever asks for an action that needs approval (installing or removing DMS Native Protection, an engine uninstall, an emergency recovery code) cannot approve their own request. Leave off when one administrator runs DMS.</span></label>
-                </div>
             </div>
             @if ($editable)<div class="mt-4"><button type="submit" class="pr-btn pr-btn-primary">Save settings</button></div>@endif
         </section>

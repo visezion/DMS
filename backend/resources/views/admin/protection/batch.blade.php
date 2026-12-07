@@ -36,12 +36,13 @@
             <p class="font-semibold">Approval: {{ $approval->status }} <x-protection.badge :tone="$approval->risk_level === 'critical' ? 'rose' : 'amber'">{{ $approval->risk_level }} risk</x-protection.badge></p>
             <p class="mt-1 text-xs">{{ $approval->reason }}</p>
             @if ($approval->status === 'pending')
-                <p class="mt-2 text-xs">No job exists until this is approved. It expires {{ ProtectionFormat::ago($approval->expires_at) ?? 'in 24 hours' }}. Deciding it needs the <span class="pr-mono">{{ $approval->required_role }}</span> permission.</p>
+                <p class="mt-2 text-xs">No job exists until this is approved with an admin's password. It expires {{ ProtectionFormat::ago($approval->expires_at) ?? 'in 24 hours' }}. Deciding it needs the <span class="pr-mono">{{ $approval->required_role }}</span> permission.</p>
                 @if ($mayDecide)
                     <div class="mt-3 flex flex-wrap items-end gap-2">
                         <form method="POST" action="{{ route('admin.protection.approvals.approve', ['approvalId' => $approval->id]) }}" class="flex flex-wrap items-end gap-2" onsubmit="return confirm('Approve this request for {{ $total }} device(s)?');">
                             @csrf
                             <input type="text" name="note" maxlength="500" placeholder="Note (optional)" aria-label="Decision note" class="pr-field w-52">
+                            <x-ui.confirm-password />
                             <button class="pr-btn pr-btn-primary pr-btn-sm">Approve</button>
                         </form>
                         <form method="POST" action="{{ route('admin.protection.approvals.reject', ['approvalId' => $approval->id]) }}" onsubmit="return confirm('Reject this request?');">@csrf<button class="pr-btn pr-btn-danger pr-btn-sm">Reject</button></form>
