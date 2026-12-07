@@ -953,7 +953,7 @@ return [
     'Audit only (record changes) - not supported in this engine build' => 'Yalnızca denetim (değişiklikleri kaydet) - bu motor sürümünde desteklenmiyor',
     'Audit view. Only the last three digits of a challenge are kept; codes and secrets are never stored.' => 'Denetim görünümü. Bir sorgu kodunun yalnızca son üç hanesi saklanır; kodlar ve gizli anahtarlar asla saklanmaz.',
     'Audit · DMS' => 'Denetim · DMS',
-    'Audit, then enforce, which programs may run (needs a second approver).' => 'Hangi programların çalışabileceğini önce denetleyin, sonra zorunlu kılın (ikinci bir onaylayan gerekir).',
+    'Audit, then enforce, which programs may run (enforce is confirmed with your password).' => 'Hangi programların çalışabileceğini önce denetleyin, sonra zorunlu kılın (zorlama parolanızla onaylanır).',
     'Australia/Adelaide' => 'Australia/Adelaide',
     'Australia/Brisbane' => 'Australia/Brisbane',
     'Australia/Broken_Hill' => 'Australia/Broken_Hill',

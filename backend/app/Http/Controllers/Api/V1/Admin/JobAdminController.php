@@ -93,7 +93,7 @@ class JobAdminController extends Controller
             throw ProtectionException::rule('lockdown_rule_invalid', $lockdownError, 422);
         }
         if ((string) $payload['job_type'] === 'apply_policy') {
-            // Rules that run commands as SYSTEM are only queued from an approved policy version (two-person approval).
+            // Rules that run commands as SYSTEM are only queued from a policy version confirmed with an admin's password.
             app(\App\Services\Policies\PrivilegedExecutionService::class)->assertPayloadAllowed(is_array($payload['payload']) ? $payload['payload'] : [], $request->user()?->id);
         }
 

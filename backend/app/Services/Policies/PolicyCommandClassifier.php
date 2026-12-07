@@ -8,7 +8,7 @@ namespace App\Services\Policies;
  *  - standard   no rule carries command text (registry, firewall, DNS, ...): ordinary policy administrators manage these.
  *  - vetted     every command text is exactly one DMS ships in the built-in catalog (compared by SHA-256 of the normalized text).
  *  - privileged at least one command text is not shipped text (typed by a person, edited preset, custom preset): needs the
- *               policies.privileged_execute permission to write and a second person's approval before it is sent to a device.
+ *               policies.privileged_execute permission to write and a password-confirmed approval before it is sent to a device.
  *
  * Command text is found wherever a rule can hold it: `command` and `scheduled_task` rules, `reboot_command` of UWF and
  * reboot_restore_mode rules, script and process steps of reboot_restore_mode, and anything nested in baseline profiles.

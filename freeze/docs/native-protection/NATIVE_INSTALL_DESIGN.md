@@ -54,7 +54,7 @@ an ordinary recovery boot.
 ## 5. Dashboard
 
 Device page → **"Install DMS Native Protection"**: runs the preflight job and shows the checks; **Convert** is enabled only when it
-passes, needs `protection.manage` and an approval (second person, existing approval flow), shows live progress from the events, and
+passes, needs `protection.manage` and the admin's own password (since 0.9.5; recorded as an approval in their name), shows live progress from the events, and
 then the device appears as protected after its restart. Also: **Uninstall DMS Native Protection** (approval), **Recovery boot (once)**.
 Fleet: the same for a group with a stagger, preflight first, conversions limited to N at a time.
 

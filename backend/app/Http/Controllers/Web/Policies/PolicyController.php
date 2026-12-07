@@ -311,7 +311,7 @@ class PolicyController extends Controller
         ], $request->user()?->id);
 
         if ($approvalOpened) {
-            return back()->with('status', 'Policy version published. It runs commands as SYSTEM, so a second person with the privileged execution permission must approve it before it can be assigned or sent to devices.');
+            return back()->with('status', 'Policy version published. It runs commands as SYSTEM: an admin with the privileged execution permission confirms it with their password before it can be assigned or sent to devices.');
         }
 
         return back()->with('status', $assignNow ? 'Policy version published, assigned, and queued.' : 'Policy version published.');
@@ -426,7 +426,7 @@ class PolicyController extends Controller
         ], $request->user()?->id);
 
         return back()->with('status', $approvalOpened
-            ? 'Policy version updated. It runs commands as SYSTEM, so a second person must approve the new content before it is sent to devices.'
+            ? 'Policy version updated. It runs commands as SYSTEM: confirm the new content with your password before it is sent to devices.'
             : 'Policy version updated.');
     }
 
@@ -476,7 +476,7 @@ class PolicyController extends Controller
         $queueJob = (bool) ($data['queue_job'] ?? true);
         $confirmed = (bool) ($data['confirm_wide_scope'] ?? false);
         if ($queueJob) {
-            // Refused before the assignment exists: a privileged version needs a second person's approval and a confirmed scope.
+            // Refused before the assignment exists: a privileged version needs a password-confirmed approval and a confirmed scope.
             app(PrivilegedExecutionService::class)->assertDispatchable($policyVersion, $data['target_type'], $data['target_id'], $request->user()?->id, $confirmed);
         }
         $created = app(PolicyDispatchService::class)->createPolicyAssignment($policyVersion->id, $data['target_type'], $data['target_id']);

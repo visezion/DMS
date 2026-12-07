@@ -63,7 +63,7 @@ final class SettingsCatalog
                     self::e('Protection policies', 'What is protected on which computers, and what is kept.', 'admin.protection.policies', 'scroll-text', ['keywords' => 'freeze policy thaw']),
                     self::e('Protected drives and saved-data space', 'Which drives are protected and where data is kept.', 'admin.protection.volumes', 'hard-drive', ['keywords' => 'volume storage']),
                     self::e('Engine updates', 'Protection engine releases and rollout.', 'admin.protection.releases', 'refresh-cw', ['keywords' => 'release engine']),
-                    self::e('Application control policies', 'Audit, then enforce, which programs may run (needs a second approver).', 'admin.lockdown.policies', 'app-window', ['keywords' => 'lockdown applocker allowlist block']),
+                    self::e('Application control policies', 'Audit, then enforce, which programs may run (enforce is confirmed with your password).', 'admin.lockdown.policies', 'app-window', ['keywords' => 'lockdown applocker allowlist block']),
                     self::e('Security hardening', 'Security posture checks and the platform hardening checklist.', 'admin.security-hardening', 'shield', ['only' => 'super', 'keywords' => 'posture score command center']),
                     self::e('Certificates and trust', 'The internal certificate authority and the server certificate.', 'admin.settings.certificates.index', 'file-badge', ['perm' => [['platform.admin']], 'keywords' => 'ca tls https pki root']),
                 ],

@@ -17,7 +17,7 @@ class ApprovalController extends Controller
     public function approve(Request $request, string $approvalId): JsonResponse
     {
         $approval = ApprovalRequest::query()->findOrFail($approvalId);
-        // Protection approvals carry permission, four-eyes and dispatch rules: decide them through the protection API.
+        // Protection approvals carry permission, password and dispatch rules: decide them through the protection API.
         \App\Services\Protection\ProtectionApprovalGuard::refuseGenericDecision($approval);
         $approval->update([
             'status' => 'approved',
@@ -31,7 +31,7 @@ class ApprovalController extends Controller
     public function reject(Request $request, string $approvalId): JsonResponse
     {
         $approval = ApprovalRequest::query()->findOrFail($approvalId);
-        // Protection approvals carry permission, four-eyes and dispatch rules: decide them through the protection API.
+        // Protection approvals carry permission, password and dispatch rules: decide them through the protection API.
         \App\Services\Protection\ProtectionApprovalGuard::refuseGenericDecision($approval);
         $approval->update([
             'status' => 'rejected',

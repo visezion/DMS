@@ -19,12 +19,12 @@ class DmsJob extends Model
     public $incrementing = false;
     protected $keyType = 'string';
 
-    /** Status of a job held for a second person's approval, and the job types that are always held. */
+    /** Status of a job held until an admin confirms it with their password, and the job types that are always held. */
     public const HELD_STATUS = 'awaiting_approval';
     public const HELD_JOB_TYPES = ['run_command'];
 
     /**
-     * Raw command jobs (run_command) are held for a second person's approval whatever creates them; see
+     * Raw command jobs (run_command) are held until an admin confirms them with their password, whatever creates them; see
      * App\Services\Jobs\PrivilegedJobApproval. Check-in never hands out a held job.
      */
     protected static function booted(): void

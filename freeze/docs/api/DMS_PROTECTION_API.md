@@ -140,7 +140,7 @@ installs, `RolePermissionSeeder` for fresh installs; both idempotent). Permissio
 | `engine_install` | `protection.releases` | no |
 | `engine_uninstall` | `protection.recovery` | **yes** (every origin) |
 | `native_preflight`, `native_boot_once` | `protection.operate` | no |
-| `native_install`, `native_uninstall` | `protection.manage` | **yes**, by a **second person** with `protection.manage` (every origin; the "distinct approver" setting does not matter: the requester can never approve these) |
+| `native_install`, `native_uninstall` | `protection.manage` | **yes**: the requester confirms with their own password (`confirm_password`) and the command runs at once; an AI-created request waits for one admin's password |
 
 AI-originated commands (`origin: "ai"`, possible only through the PHP service, never through this REST
 endpoint, which always records `origin: "human"`) need a human approval for every mutating action; read-only
@@ -531,7 +531,7 @@ that answers `can_convert: true` next to a `fail` check is not believed. Check i
 `bitlocker`, `ntfs`, `host_volume`, `free_space`, `existing_layout`, `native_boot`, `pending_reboot`, `disk_health`, `dynamic_disk`, `domain`,
 `fast_startup`; any other id is shown humanised.
 
-**`native_install`** (P: `protection.manage`, **always approval by a second person**, `critical` approval risk) -> `protection_native_install`.
+**`native_install`** (P: `protection.manage`, **always confirmed with the requester's own password** (`confirm_password`), `critical` approval risk) -> `protection_native_install`.
 Params (validated, strict types):
 
 | Param | Rule |
@@ -565,7 +565,7 @@ Delivery: besides `stagger_seconds`, `POST /commands` accepts `wave_size` (1..50
 deliverable `floor(n / wave_size) * wave_gap_minutes` minutes after the approval, and its delivery window starts then. Waves are timed, not confirmed: the server does not wait for the
 previous wave to finish, so choose a gap longer than the expected time per PC.
 
-**`native_uninstall`** (P: `protection.manage`, **always approval by a second person**, `reason` required) -> `protection_native_uninstall`, payload `{reason, command_id}`. Skipped with
+**`native_uninstall`** (P: `protection.manage`, **always confirmed with the requester's own password** (`confirm_password`), `reason` required) -> `protection_native_uninstall`, payload `{reason, command_id}`. Skipped with
 `native_layout_missing` when the device reports no vhdx layout. The agent requests the service-OS undo and restarts; the device then checks in from the original Windows as unprotected.
 
 **`native_boot_once`** (P: `protection.operate`, no approval) -> `protection_native_boot_once`, params `{target: "service-os", restart?}` (`target` is the only value, else `422 params.target`).

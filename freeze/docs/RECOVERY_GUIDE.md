@@ -63,8 +63,7 @@ Purposes: `thaw_next_restart`, `unlock_console_60m`, `emergency_recovery`.
 2. Read the challenge and the purpose to the help desk. The help desk **verifies who is asking and that the device is theirs** before
    going on.
 3. In the DMS server: Workstation Protection, Recovery Management (or the device page), the recovery code form. Enter the device, the challenge, the purpose and a reason. The server computes the
-   10-digit response and audits who asked. The response is shown once and is not stored. `emergency_recovery` needs an approval first (by default the requester may approve their own request; the
-   Protection Settings option that stops the requester approving their own request forces a second person); the same requester then repeats the request to get the code. If the server answers `recovery_key_unavailable`, or the engine rejects the code after a reinstall, see R9.
+   10-digit response and audits who asked. The response is shown once and is not stored. `emergency_recovery` needs your own password in the form; the code is then issued at once (audited). If the server answers `recovery_key_unavailable`, or the engine rejects the code after a reinstall, see R9.
 4. Type the response at the device: `dmsfreeze recovery redeem <challenge> <code>` (add `--restart now` to restart in 60 seconds; the default is `none`). This command needs no password.
    For `unlock_console_60m` it prints a console session token, valid for 60 minutes, which replaces the password: `dmsfreeze <command> --recovery-token <token>`.
 5. The challenge is single use and expires after 24 hours. Five wrong attempts lock the device's code entry for 15 minutes; wait.

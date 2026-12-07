@@ -163,7 +163,7 @@ class JobController extends Controller
             return back()->withErrors(['job' => $lockdownError])->withInput();
         }
         if ($data['job_type'] === 'apply_policy' && is_array($payload)) {
-            // Raw payloads cannot carry commands that no second person approved (they must come from an approved policy version).
+            // Raw payloads cannot carry commands that nobody confirmed (they must come from an approved policy version).
             app(PrivilegedExecutionService::class)->assertPayloadAllowed($payload, $request->user()?->id);
         }
         if (! $this->targetExistsInTenant((string) $data['target_type'], (string) $data['target_id'])) {

@@ -576,7 +576,7 @@ class GroupController extends Controller
         $policyVersion = PolicyVersion::query()->findOrFail($data['policy_version_id']);
         $scopeConfirmed = (bool) ($data['confirm_wide_scope'] ?? false);
         if ((bool) ($data['queue_now'] ?? true)) {
-            // Refused before the assignment exists: a privileged version needs a second person's approval and a confirmed scope.
+            // Refused before the assignment exists: a privileged version needs a password-confirmed approval and a confirmed scope.
             app(\App\Services\Policies\PrivilegedExecutionService::class)->assertDispatchable($policyVersion, 'group', $group->id, $request->user()?->id, $scopeConfirmed);
         }
 
@@ -1096,7 +1096,7 @@ class GroupController extends Controller
         }
 
         // A preset whose command text is not exactly the shipped text (an edited or custom preset) is privileged: only people with
-        // policies.privileged_execute may turn it into a version, and it still needs a second person's approval before it is sent.
+        // policies.privileged_execute may turn it into a version, and it still needs a password-confirmed approval before it is sent.
         $privileged = app(PrivilegedExecutionService::class);
         $presetRules = [['type' => $ruleType, 'config' => $ruleConfig, 'enforce' => true]];
         $privileged->assertMayAuthor(auth()->user(), $presetRules, $removeRules);

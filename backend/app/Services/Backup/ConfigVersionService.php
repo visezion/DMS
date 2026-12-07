@@ -27,7 +27,7 @@ use Throwable;
  * Roll back = apply an old snapshot as a NEW change, through the owning module, so its approvals and audit still apply:
  *   policy / protection policy  a new DRAFT version with the old rules (publishing it is the normal Policies flow)
  *   lockdown                    LockdownPolicyService::restoreConfig (the controller asks for the admin's password first; an enforcing configuration is approved in the same step, in the admin's name)
- *   agent policy                AgentPolicyService::propose (widening run_command still needs a second person)
+ *   agent policy                AgentPolicyService::propose (widening run_command asks for the admin's password)
  *   integration                 ConnectorManager::update with the old non-secret settings (stored secrets stay as they are)
  */
 class ConfigVersionService
