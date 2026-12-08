@@ -22,7 +22,9 @@
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        @if ($assets->isEmpty())
+        @if ($assets->isEmpty() && ($q !== '' || $status !== '' || $kind !== ''))
+            <x-protection.empty title="No asset matches this filter">Clear the search or choose another status or kind.</x-protection.empty>
+        @elseif ($assets->isEmpty())
             <x-protection.empty title="No assets yet">Enrolled devices appear after their first inventory report, or use Sync from inventory. Monitors, printers and other equipment can be added by hand or imported from CSV.</x-protection.empty>
         @else
             <div class="overflow-x-auto">

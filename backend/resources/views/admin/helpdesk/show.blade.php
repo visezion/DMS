@@ -138,7 +138,7 @@
 
             <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-ticket-attachments>
                 <h3 class="font-semibold text-slate-900">Attachments</h3>
-                <ul class="mt-1 space-y-1 text-sm">@forelse ($attachments as $a)<li><a class="text-skyline underline" href="{{ route('admin.helpdesk.attachment', ['ticketId' => $ticket->id, 'attachmentId' => $a->id]) }}">{{ $a->original_name }}</a> <span class="text-xs text-slate-500">{{ round($a->size_bytes / 1024) }} KB</span></li>@empty<li class="text-slate-500">None.</li>@endforelse</ul>
+                <ul class="mt-1 space-y-1 text-sm">@forelse ($attachments as $a)<li><a class="text-skyline underline" href="{{ route('admin.helpdesk.attachment', ['ticketId' => $ticket->id, 'attachmentId' => $a->id]) }}">{{ $a->original_name }}</a> <span class="text-xs text-slate-500">{{ $a->size_bytes < 1024 ? $a->size_bytes.' B' : ($a->size_bytes < 1048576 ? round($a->size_bytes / 1024, 1).' KB' : round($a->size_bytes / 1048576, 1).' MB') }}</span></li>@empty<li class="text-slate-500">None.</li>@endforelse</ul>
                 @if ($can['work'])
                     <form method="post" action="{{ route('admin.helpdesk.attach', ['ticketId' => $ticket->id]) }}" enctype="multipart/form-data" class="mt-2 space-y-2">@csrf
                         <input class="pr-field w-full" type="file" name="file" required accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt">

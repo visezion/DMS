@@ -14,7 +14,8 @@
         'incidents' => ['admin.intelligence.incidents*'],
         'assistant' => ['admin.intelligence.assistant*'],
         'approvals' => ['admin.intelligence.approvals*'],
-        'remediation' => ['admin.intelligence.remediation*', 'admin.intelligence.actions*'],
+        'remediation' => ['admin.intelligence.remediation*'],
+        'actions' => ['admin.intelligence.actions*'],
         'autonomy' => ['admin.intelligence.autonomy*', 'admin.intelligence.autonomous*'],
     ];
 
@@ -74,6 +75,14 @@
             'message' => 'Remediation is where plans are validated, executed, and monitored until they succeed or require rollback.',
             'next' => [
                 ['label' => 'Review Action History', 'route' => route('admin.intelligence.actions'), 'permission' => 'remediation.read'],
+                ['label' => 'Adjust Autonomy', 'route' => route('admin.intelligence.autonomy'), 'permission' => 'autonomy.manage'],
+            ],
+        ],
+        'actions' => [
+            'stage' => 'Review',
+            'message' => 'Action history shows what the response actions did: which ran, which failed and which were rolled back.',
+            'next' => [
+                ['label' => 'Open Remediation', 'route' => route('admin.intelligence.remediation'), 'permission' => 'remediation.read'],
                 ['label' => 'Adjust Autonomy', 'route' => route('admin.intelligence.autonomy'), 'permission' => 'autonomy.manage'],
             ],
         ],

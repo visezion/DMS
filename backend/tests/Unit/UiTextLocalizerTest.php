@@ -78,6 +78,15 @@ class UiTextLocalizerTest extends TestCase
         $this->assertSame('<p>Windows Cihazlar</p>', $this->tr('<p>Windows Devices</p>'));
     }
 
+    public function test_parts_joined_by_a_separator_are_translated_each_on_their_own(): void
+    {
+        // A page title with the organisation name, a label with a value: the known part is translated, the data stays.
+        $this->assertSame('<title>Cihazlar · Sandbox Univ</title>', $this->tr('<title>Devices · Sandbox Univ</title>'));
+        $this->assertSame('<p>Kaydet: Unknown error text</p>', $this->tr('<p>Save: Unknown error text</p>'));
+        // A part that is a sentence with unknown words stays whole.
+        $this->assertSame('<p>Cihazlar · Save the list now</p>', $this->tr('<p>Devices · Save the list now</p>'));
+    }
+
     public function test_code_and_inputs_are_never_translated_but_attributes_and_confirmations_are(): void
     {
         $this->assertSame('<code>Devices</code><textarea>Save</textarea>', $this->tr('<code>Devices</code><textarea>Save</textarea>'));

@@ -249,8 +249,9 @@ class PolicyCatalogController extends Controller
         $this->ensureSuperAdminAccess();
 
         $data = $request->validate([
-            'category' => ['required', 'string', 'max:100'],
-        ]);
+            // The "area/topic" form the hint shows (security/device_control); "BAD CAT!!" was accepted (GUI test).
+            'category' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9]+(?:[_-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[_-][a-z0-9]+)*)*$/'],
+        ], ['category.regex' => 'Use lower case and the form area/topic, for example security/device_control.']);
 
         $category = trim((string) $data['category']);
         if ($category === '') {
@@ -279,8 +280,8 @@ class PolicyCatalogController extends Controller
 
         $data = $request->validate([
             'current_category' => ['required', 'string', 'max:100'],
-            'new_category' => ['required', 'string', 'max:100'],
-        ]);
+            'new_category' => ['required', 'string', 'max:100', 'regex:/^[a-z0-9]+(?:[_-][a-z0-9]+)*(?:\/[a-z0-9]+(?:[_-][a-z0-9]+)*)*$/'],
+        ], ['new_category.regex' => 'Use lower case and the form area/topic, for example security/device_control.']);
 
         $current = trim((string) $data['current_category']);
         $new = trim((string) $data['new_category']);

@@ -77,12 +77,16 @@ class AssetController extends Controller
     {
         $asset = Asset::query()->findOrFail($assetId);
         $diff = $this->registry->update($asset, $this->validated($request, $asset), $request->user());
+        $changed = count($diff);
         if ($request->has('assigned_to')) {
             $p = $this->resolvePerson((string) $request->input('assigned_to', ''));
-            $this->registry->assign($asset->refresh(), $p['assigned_directory_user_id'], $p['assigned_label'], $request->user());
+            $before = [$asset->refresh()->assigned_directory_user_id, $asset->assigned_label];
+            $this->registry->assign($asset, $p['assigned_directory_user_id'], $p['assigned_label'], $request->user());
+            // The person counts as a changed field too (the message said 1 when room and person changed).
+            $changed += $before !== [$asset->refresh()->assigned_directory_user_id, $asset->assigned_label] ? 1 : 0;
         }
 
-        return back()->with('status', $diff === [] ? 'Nothing changed.' : 'Saved. '.count($diff).' field(s) changed and recorded in the history.');
+        return back()->with('status', $changed === 0 ? 'Nothing changed.' : 'Saved. '.$changed.' field(s) changed and recorded in the history.');
     }
 
     public function service(Request $request, string $assetId): RedirectResponse

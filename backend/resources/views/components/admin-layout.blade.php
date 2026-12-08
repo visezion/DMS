@@ -597,10 +597,12 @@
         </div>
 
         <div class="ds-page" id="main-content" tabindex="-1">
-            @if(session('status'))
+            {{-- Not repeated when the page shows the same message itself (several pages did, so it appeared twice). --}}
+            @php $slotHtml = (string) $slot; @endphp
+            @if(session('status') && ! str_contains($slotHtml, e((string) session('status'))))
                 <x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>
             @endif
-            @if($errors->any())
+            @if($errors->any() && ! str_contains($slotHtml, e((string) $errors->first())))
                 <x-ui.alert tone="warning">{{ $errors->first() }}</x-ui.alert>
             @endif
 

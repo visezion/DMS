@@ -43,15 +43,15 @@
             <h3 class="text-lg font-semibold text-slate-900">Add a licence</h3>
             <form method="post" action="{{ route('admin.assets.licences.store') }}" class="mt-3 grid gap-3 md:grid-cols-3" data-license-form>
                 @csrf
-                <label class="text-xs text-slate-600">Name<input class="pr-field w-full" name="name" required maxlength="190"></label>
-                <label class="text-xs text-slate-600">Publisher<input class="pr-field w-full" name="publisher" maxlength="190"></label>
-                <label class="text-xs text-slate-600">Installed title contains<input class="pr-field w-full" name="match_pattern" required maxlength="190" placeholder="for example: office 365"></label>
-                <label class="text-xs text-slate-600">Seats<input class="pr-field w-full" type="number" name="seats" min="0" required></label>
-                <label class="text-xs text-slate-600">Expires<input class="pr-field w-full" type="date" name="expires_at"></label>
-                <label class="text-xs text-slate-600">Supplier<input class="pr-field w-full" name="supplier" maxlength="190"></label>
+                <label class="text-xs text-slate-600">Name<input class="pr-field w-full" name="name" value="{{ old('name') }}" required maxlength="190"></label>
+                <label class="text-xs text-slate-600">Publisher<input class="pr-field w-full" name="publisher" value="{{ old('publisher') }}" maxlength="190"></label>
+                <label class="text-xs text-slate-600">Installed title contains<input class="pr-field w-full" name="match_pattern" value="{{ old('match_pattern') }}" required maxlength="190" placeholder="for example: office 365"></label>
+                <label class="text-xs text-slate-600">Seats<input class="pr-field w-full" type="number" name="seats" value="{{ old('seats') }}" min="0" required></label>
+                <label class="text-xs text-slate-600">Expires<input class="pr-field w-full" type="date" name="expires_at" value="{{ old('expires_at') }}"></label>
+                <label class="text-xs text-slate-600">Supplier<input class="pr-field w-full" name="supplier" value="{{ old('supplier') }}" maxlength="190"></label>
                 <label class="text-xs text-slate-600">Licence key (stored encrypted, never shown in full again)<input class="pr-field w-full" type="password" name="license_key" autocomplete="new-password" maxlength="2000"></label>
-                <label class="text-xs text-slate-600">Cost<input class="pr-field w-full" type="number" step="0.01" min="0" name="cost"></label>
-                <label class="text-xs text-slate-600">Invoice reference<input class="pr-field w-full" name="invoice_ref" maxlength="120"></label>
+                <label class="text-xs text-slate-600">Cost<input class="pr-field w-full" type="number" step="0.01" min="0" name="cost" value="{{ old('cost') }}"></label>
+                <label class="text-xs text-slate-600">Invoice reference<input class="pr-field w-full" name="invoice_ref" value="{{ old('invoice_ref') }}" maxlength="120"></label>
                 <div class="md:col-span-3"><button class="pr-btn" type="submit">Add licence</button></div>
             </form>
         </section>

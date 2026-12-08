@@ -12,7 +12,7 @@
     @if ($open)<meta http-equiv="refresh" content="30">@endif
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-run-summary>
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-sm text-slate-600">Window {{ $run->window_start?->format('Y-m-d H:i') }} to {{ $run->window_end?->format('H:i') }}. @if ($ring) Ring {{ $ring->name }}. @endif
+            <p class="text-sm text-slate-600">Window {{ $run->window_start?->format('Y-m-d H:i') }} to {{ $run->window_end?->format($run->window_end?->isSameDay($run->window_start) ? 'H:i' : 'Y-m-d H:i') }}. @if ($ring) Ring {{ $ring->name }}. @endif
                 If a PC fails the check: {{ $run->on_failure === 'refreeze_anyway' ? 'freeze it anyway and alert' : 'keep it unfrozen and alert' }}.</p>
             <x-protection.badge :tone="$tone[$run->status] ?? 'slate'" data-run-status>{{ str_replace('_', ' ', $run->status) }}</x-protection.badge>
         </div>
@@ -26,7 +26,7 @@
             @endif
         @endif
         @if ($can['run'] && in_array($run->status, ['awaiting_approval', 'scheduled', 'running'], true))
-            <form method="post" action="{{ route('admin.patch.runs.cancel', ['runId' => $run->id]) }}" class="mt-3">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Cancel the run</button></form>
+            <form method="post" action="{{ route('admin.patch.runs.cancel', ['runId' => $run->id]) }}" class="mt-3" onsubmit="return confirm('Cancel this run? PCs that already started are taken to a safe end first.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Cancel the run</button></form>
         @endif
     </section>
 

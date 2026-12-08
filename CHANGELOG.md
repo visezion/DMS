@@ -34,6 +34,30 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **Every page and button tested through the browser** (five testers in a sandbox copy with demo data, about 580 routes).
+  Fixed from what they found:
+  - A duplicate package or policy slug showed the database error (500 in production); now a clear message, also in the API.
+  - Turkish: a text is translated whole or not at all (no more half-English sentences or translated words inside names),
+    titles and "label: value" texts are translated part by part, validation messages are Turkish, and about 1,100 texts of
+    pages with data (ticket, protection, imaging, policy versions, integrations) got their translation.
+  - Typing mistakes no longer erase data: wrong "name = value" lines (directory person) and wrong script hashes (Settings,
+    Ops) are refused and named instead of being dropped silently.
+  - Helpdesk tickets can be assigned again (no technician was ever offered).
+  - Integrations are switched on only after a test that succeeds (a broken SSO provider showed a sign-in button).
+  - Jobs page: the payload is checked per job type, removing or updating the agent asks for the password like the device
+    page, the status filter covers all pages, and a hint says when the kill switch holds jobs back.
+  - Approvals page: requests with their own decision flow link to it instead of offering buttons that always fail; short
+    messages instead of raw JSON.
+  - Online/offline is the same on every page; removing a switch returns to the list; a cancelled maintenance command marks
+    its run cancelled; an unticked PC of a group room stays removed; a repeating class cannot end before it starts.
+  - Refused instead of saved: invalid time zones (profile, setup, blackouts), ftp:// relay addresses, a localhost artifact
+    URL, a risk mapping with maximum below minimum, a nameless asset, a warranty that ends before the purchase, a policy
+    category that is not "area/topic".
+  - The agent connectivity test accepts this server's own LAN address; Group Policy without Samba AD explains what to set
+    up; Import from URL and package icons report network errors in plain words (no stack trace per package in the log).
+  - Smaller: the "Required services are not running" notice stays closed once dismissed, messages are no longer shown twice,
+    the audit log has filters and shows names, the captcha hint is right, a signed-in admin opening the login page goes to
+    the dashboard, autonomous decisions report a failed execution, and more confirmations and clearer texts.
 - **Built-in policies with a scheduled task never reached the PCs**: every policy whose scheduled-task command contains a quote
   (Daily Shutdown, Weekly Reboot, Daily Temp Cleanup, the lab clean-up and daily reboot presets, and approved policies of your
   own) and the Fast Reboot Restore preset were cancelled silently at delivery (audit `policy.privileged.dispatch_blocked`,

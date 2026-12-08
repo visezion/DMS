@@ -1136,6 +1136,9 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <div class="dk-tile"><p class="dk-tile-title">Kill switch</p><p>Pause dispatch globally from <code>Settings</code> -&gt; <code>Operations Controls</code>.</p></div>
                 </div>
 
+                <h3 id="server-settings">Server settings (.env)</h3>
+                <p>Some settings belong to the server, not the dashboard: <code>APP_URL</code> (use https://), <code>APP_ENV</code> (production), <code>APP_DEBUG</code> (false in production) and <code>SESSION_SECURE_COOKIE</code> (true with HTTPS). Change them in <code>/opt/dms/shared/.env</code> on the DMS server, then run <code>sudo dmsctl restart</code>. Security hardening shows whether they are set.</p>
+
                 <h3 id="confirm-password">Dangerous actions are confirmed with your password</h3>
                 <p>DMS asks for your own password before an action that can change many PCs or reach their administrator rights, and then runs it at once. No second person is needed.</p>
                 <ul>

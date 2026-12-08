@@ -113,6 +113,25 @@ class GuiTestFindingsTest extends TestCase
         $this->post(route('admin.intelligence.autonomous.mappings.store'), $base + ['maximum_risk_score' => 10])->assertSessionDoesntHaveErrors('maximum_risk_score');
     }
 
+    public function test_the_audit_log_can_be_filtered_and_shows_names(): void
+    {
+        $user = $this->makeUser(['audit.read']);
+        $this->actingAs($user);
+        app(\App\Services\AuditLogger::class)->log('policy.create.web', 'policy', 'p1', null, [], $user->id);
+        app(\App\Services\AuditLogger::class)->log('package.create.web', 'package', 'k1', null, [], $user->id);
+
+        $this->get(route('admin.audit', ['action' => 'policy.']))->assertOk()->assertSee('policy.create.web')->assertDontSee('package.create.web')->assertSee($user->name);
+        $this->get(route('admin.audit', ['action' => 'nothing-like-this']))->assertOk()->assertSee('No audit event matches this filter');
+        $this->get(route('admin.audit', ['page' => 999]))->assertOk()->assertSee('This page is past the end of the list');
+    }
+
+    public function test_a_signed_in_admin_opening_the_login_page_goes_to_the_dashboard(): void
+    {
+        $this->actingAs($this->makeUser(['devices.read']));
+
+        $this->get(route('admin.login'))->assertRedirect(route('admin.dashboard'));
+    }
+
     public function test_removing_a_switch_from_its_own_page_returns_to_the_list(): void
     {
         $this->actingAs($this->makeUser(['network.view', 'network.manage']));

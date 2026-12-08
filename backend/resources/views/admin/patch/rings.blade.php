@@ -17,7 +17,7 @@
             </div>
             @if ($can['approve'])
                 @include('admin.patch.partials.ring-form', ['ring' => $ring, 'groups' => $groups, 'kinds' => $kinds, 'sevs' => $sevs, 'classes' => $classes, 'rule' => $rule, 'action' => route('admin.patch.rings.update', ['ringId' => $ring->id])])
-                <form method="post" action="{{ route('admin.patch.rings.delete', ['ringId' => $ring->id]) }}" class="mt-2">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Delete this ring</button></form>
+                <form method="post" action="{{ route('admin.patch.rings.delete', ['ringId' => $ring->id]) }}" class="mt-2" onsubmit="return confirm('Delete this ring?');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Delete this ring</button></form>
             @else
                 <p class="mt-2 text-sm text-slate-600">Quality updates wait {{ $ring->quality_deferral_days }} day(s), feature updates {{ $ring->feature_deferral_days }} day(s).</p>
             @endif

@@ -210,14 +210,15 @@ return [
     'admin.intelligence.approvals' => [
         'purpose' => 'The human checkpoint for higher-impact response requests. Each pending request waits here until a person approves or rejects it.',
         'actions' => [
-            'Approve (on a pending row): approves the request. The result is printed in the output box under the table.',
+            'Approve (on a pending row): approves the request; a short message confirms it and the list reloads.',
             'Reject (on a pending row): rejects it with the note Rejected from approval center.',
+            'Decide on the change ticket / Decided in: requests with their own decision flow (Helpdesk changes, protection, privileged policies and jobs, Directory and Automation requests) are decided on their own page, which the row names or links to.',
         ],
         'sees' => [
             'Metric cards at the top: live counts from Endpoint Intelligence.',
-            'Table columns: Request (type and reference), Risk level, Status, Expires (time left or none) and Action.',
-            'Only rows with status pending show buttons. Other rows are history.',
-            'Output box: the raw server answer, or an error with details, after each click.',
+            'Table columns: Request (type and reason), Risk level, Status, Expires (time left or none) and Action.',
+            'The latest 40 requests, waiting ones first. Only pending rows that can be decided here show buttons; other rows are history.',
+            'A message under the table after each click (or the reason it was refused).',
         ],
         'know' => [
             'Needs the remediation.approve permission.',

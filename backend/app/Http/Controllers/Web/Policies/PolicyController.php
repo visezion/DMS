@@ -167,7 +167,8 @@ class PolicyController extends Controller
         // The PCs only learn the new priority from a new signed copy of the policy: send its active versions again.
         $requeued = $priorityChanged ? $this->requeueActiveAssignments($policy, $request->user()?->id) : 0;
 
-        return back()->with('status', $priorityChanged ? 'Policy updated. The new priority was sent to '.$requeued.' assignment(s).' : 'Policy updated.');
+        // "sent to 0 assignment(s)" read as a failure when the policy simply has no assignment yet.
+        return back()->with('status', $priorityChanged && $requeued > 0 ? 'Policy updated. The new priority was sent to '.$requeued.' assignment(s).' : 'Policy updated.');
     }
 
     /** Queues the active versions of the policy again for every assignment (a refused privileged version is skipped). */

@@ -220,7 +220,7 @@
                 </p>
                 @if ($approval['approval'])
                     <p class="text-xs">Reason given: <span translate="no">{{ $approval['approval']->reason }}</span></p>
-                    @if ($approval['approval']->decision_note)<p class="text-xs">Decision: <span translate="no">{{ $approval['approval']->decision_note }}</span></p>@endif
+                    @if ($approval['approval']->decision_note && $approval['approval']->decision_note !== $approval['approval']->reason)<p class="text-xs">Decision: <span translate="no">{{ $approval['approval']->decision_note }}</span></p>@endif
                 @endif
                 <div><p class="text-xs font-medium">Script (passwords and tokens masked)</p><pre class="mt-1 max-h-64 overflow-auto rounded bg-slate-900 p-2 text-xs text-slate-100">{{ $script }}</pre></div>
                 @if ($job->status === \App\Services\Jobs\PrivilegedJobApproval::STATUS && $canPrivileged)

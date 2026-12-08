@@ -48,11 +48,13 @@
                             li.hidden = !ok;
                             if (ok) { visible++; }
                         });
-                        var hasEntries = card.querySelectorAll('[data-hub-entry]').length > 0;
-                        card.hidden = hasEntries && visible === 0;
-                        if (!card.hidden) { any = true; }
+                        // While filtering, a card without a matching entry (also one with no entries yet) is hidden; inline style
+                        // because the card's own display rule beats the hidden attribute.
+                        var show = q.length === 0 || visible > 0;
+                        card.style.display = show ? '' : 'none';
+                        if (show && visible > 0) { any = true; }
                     });
-                    document.getElementById('hub-none').hidden = any;
+                    document.getElementById('hub-none').hidden = any || q.length === 0;
                 });
             })();
         </script>

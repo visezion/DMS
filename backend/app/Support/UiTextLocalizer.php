@@ -232,10 +232,45 @@ class UiTextLocalizer
         // "Cihaz and asset") and translated words inside names ("Sandbox Admin" -> "Sandbox Yönetim"). The coverage check still
         // reports the uncovered part.
         if (self::holdsWord($result['untranslated'], [])) {
-            return ['text' => $text, 'untranslated' => $result['untranslated']];
+            return $this->translateSegments($text, $dict) ?? ['text' => $text, 'untranslated' => $result['untranslated']];
         }
 
         return $result;
+    }
+
+    /**
+     * A text made of parts joined by " · ", " | ", " - ", " — " or ": " (a page title and the organisation name, a label and a value):
+     * each part is translated whole or left as it is. Null when the text has no such separator.
+     *
+     * @return array{text:string,untranslated:string}|null
+     */
+    private function translateSegments(string $text, array $dict): ?array
+    {
+        $parts = preg_split('/(\s+[·|—–-]\s+|:\s+)/u', $text, -1, PREG_SPLIT_DELIM_CAPTURE);
+        if ($parts === false || count($parts) < 3) {
+            return null;
+        }
+        $out = '';
+        $left = '';
+        foreach ($parts as $i => $part) {
+            if ($i % 2 === 1) {
+                $out .= $part;
+
+                continue;
+            }
+            // A label before ": " is often in the dictionary with its colon ("Last error:").
+            $separator = $parts[$i + 1] ?? '';
+            if (str_starts_with($separator, ':') && isset($dict['exact'][$part.':'])) {
+                $out .= rtrim($dict['exact'][$part.':'], ':');
+
+                continue;
+            }
+            $segment = $part === '' ? ['text' => '', 'untranslated' => ''] : $this->translateCore($part, $dict);
+            $out .= $segment['text'];
+            $left .= ' '.$segment['untranslated'];
+        }
+
+        return ['text' => $out, 'untranslated' => trim($left)];
     }
 
     /**

@@ -183,11 +183,14 @@
                     <p class="mt-2 text-[11px] text-slate-600">Generate setup secret first, then enter a 6-digit authenticator code.</p>
                 @endif
 
+                {{-- Only while MFA is on: with MFA off the form did nothing visible. --}}
+                @if($mfaEnabled)
                 <form method="POST" action="{{ route('admin.profile.mfa.disable') }}" class="mt-3 space-y-2" onsubmit="return confirm('Disable MFA for your account?');">
                     @csrf
                     <input type="password" name="password" placeholder="Current password" class="w-full rounded border border-slate-300 px-3 py-2 text-sm" @disabled($mfaPolicyRequired) required>
                     <button class="rounded bg-rose-600 text-white px-3 py-2 text-xs disabled:cursor-not-allowed disabled:opacity-60" @disabled($mfaPolicyRequired)>Disable MFA</button>
                 </form>
+                @endif
                 @if($mfaPolicyRequired)
                     <p class="mt-2 text-[11px] text-amber-700">Disable is blocked while global "Require MFA" policy is enabled.</p>
                 @endif

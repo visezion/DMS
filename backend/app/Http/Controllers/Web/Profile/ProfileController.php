@@ -265,6 +265,9 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+        if (! $user->mfa_enabled) {
+            return back()->with('status', 'MFA is already off for your account.');
+        }
         if (! Hash::check((string) $data['password'], (string) $user->password)) {
             return back()->withErrors(['profile_mfa' => 'Password is incorrect.']);
         }

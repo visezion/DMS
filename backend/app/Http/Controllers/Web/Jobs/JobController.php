@@ -312,7 +312,10 @@ class JobController extends Controller
 
         $auditLogger->log('job.create.web', 'job', $job->id, null, $this->auditJob($job), $request->user()?->id);
 
-        $redirect = back()->with('status', 'Job queued.');
+        // With the kill switch on nothing is handed to devices: say so (it said "Job queued." as if it would run now).
+        $redirect = back()->with('status', $this->settingBool('jobs.kill_switch', false)
+            ? 'Job queued. The kill switch is on: nothing is sent to devices until dispatch is restored.'
+            : 'Job queued.');
         if ($job->status === PrivilegedJobApproval::STATUS) {
             // The password was confirmed above, so the held job is released in the admin's name (approval recorded, job queued).
             app(PrivilegedJobApproval::class)->release($job, $request->user(), $approvalReason);

@@ -258,7 +258,7 @@ Check-in never hands out a run whose job is `cancelled` or `expired`. Job status
 - `GET /admin/agent/backend/status` -> backend helper status
 
 ### 1.10 Docs, Notes, Profile, Settings, RBAC, Audit
-- Languages: every admin page is available in English and Turkish (Profile > Language, kept per user and in the session). `ApplyLocalizedUiStrings` translates the rendered HTML with `App\Support\UiTextLocalizer` and the phrase dictionaries `backend/lang/tr/runtime.php` (navigation and common words) and `lang/tr/runtime/*.php` (`pages.php`, `docs.php`, `messages.php` generated from translation rounds; `manual.php` maintained by hand): English phrase => Turkish, `#` for a number (`#1`, `#2` reorder). Whole text first, then the number template, then the longest phrases at word boundaries; code, `pre`, form fields and scripts are not translated, except script string literals that are exactly a known phrase. `tests/Feature/Web/TurkishCoverageTest.php` renders every admin page and fails on English left over; `DMS_I18N_REPORT=<file.json> php artisan test --filter=TurkishCoverageTest` lists the missing phrases with their pages.
+- Languages: every admin page is available in English and Turkish (Profile > Language, kept per user and in the session). `ApplyLocalizedUiStrings` translates the rendered HTML with `App\Support\UiTextLocalizer` and the phrase dictionaries `backend/lang/tr/runtime.php` (navigation and common words) and `lang/tr/runtime/*.php` (`pages.php`, `docs.php`, `messages.php` generated from translation rounds; `manual.php` maintained by hand): English phrase => Turkish, `#` for a number (`#1`, `#2` reorder). Whole text first, then the number template, then the longest phrases at word boundaries, but only when nothing English is left over (otherwise the text stays English rather than half-translated: "Taşı to Open", a translated word inside a person's name); a text made of parts joined by " · ", " | ", " - ", " — " or ": " (a page title and the organisation name, a label and a value) is translated part by part, each whole or not at all. Laravel's validation messages come from `lang/tr/validation.php`; code, `pre`, form fields and scripts are not translated, except script string literals that are exactly a known phrase. `tests/Feature/Web/TurkishCoverageTest.php` renders every admin page and fails on English left over; `DMS_I18N_REPORT=<file.json> php artisan test --filter=TurkishCoverageTest` lists the missing phrases with their pages.
 - `GET /admin/getting-started` -> onboarding page
 - `GET /admin/docs` -> docs page
 - `GET /admin/notes` -> notes page
@@ -286,7 +286,7 @@ Check-in never hands out a run whose job is `cancelled` or `expired`. Job status
 - `PATCH /admin/access/roles/{roleId}/permissions` -> update role permissions
 - `DELETE /admin/access/roles/{roleId}` -> delete role
 - `PATCH /admin/access/users/{userId}/roles` -> assign user roles
-- `GET /admin/audit` -> audit log page
+- `GET /admin/audit` -> audit log page (filters `action` (contains), `user`, `from`, `to` (YYYY-MM-DD); actors shown by name; a page past the end says so)
 - `GET /admin/intelligence/health` -> fleet health overview
 - `GET /admin/intelligence/risk` -> risk dashboard
 - `GET /admin/intelligence/incidents` -> incident explorer
