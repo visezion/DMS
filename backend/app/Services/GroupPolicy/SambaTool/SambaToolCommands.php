@@ -112,6 +112,16 @@ final class SambaToolCommands
         return new SambaToolInvocation('move', [], [$computer, self::dn($targetDn, $baseDn)], null, null, ['computer']);
     }
 
+    /** Deletes a computer account ("samba-tool computer delete <name>"), after its PC left the domain. */
+    public static function computerDelete(string $computer): SambaToolInvocation
+    {
+        if (preg_match('/^[A-Za-z0-9-]{1,15}$/', $computer) !== 1) {
+            throw new SambaToolException('That is not a computer name.');
+        }
+
+        return new SambaToolInvocation('delete', [], [$computer], null, null, ['computer']);
+    }
+
     /**
      * Offline domain join: "net offlinejoin provision" creates (or with reuse, takes over) the computer account and prints the
      * provisioning blob a PC applies with its answer file (UnattendedJoin/Provisioning/AccountData), so no domain password ever reaches

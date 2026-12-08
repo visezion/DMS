@@ -78,6 +78,10 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     Route::delete('/devices/{deviceId}/policy-assignments/{assignmentId}', [DeviceController::class, 'removeDevicePolicyAssignment'])->middleware('permission:devices.write')->name('devices.policies.remove');
     Route::post('/devices/{deviceId}/packages/uninstall', [DeviceController::class, 'uninstallDevicePackage'])->middleware('permission:devices.write')->name('devices.packages.uninstall');
     Route::post('/devices/{deviceId}/agent/uninstall', [DeviceController::class, 'uninstallDeviceAgent'])->middleware('permission:devices.write')->name('devices.agent.uninstall');
+    Route::get('/devices/{deviceId}/remove-from-dms', [\App\Http\Controllers\Web\Devices\DeviceDecommissionController::class, 'review'])->middleware('permission:devices.decommission')->name('devices.decommission.review');
+    Route::post('/devices/{deviceId}/remove-from-dms', [\App\Http\Controllers\Web\Devices\DeviceDecommissionController::class, 'start'])->middleware(['permission:devices.decommission', 'throttle:10,1'])->name('devices.decommission.start');
+    Route::get('/devices/{deviceId}/remove-from-dms/{runId}', [\App\Http\Controllers\Web\Devices\DeviceDecommissionController::class, 'show'])->middleware('permission:devices.decommission')->name('devices.decommission.show');
+    Route::post('/devices/{deviceId}/remove-from-dms/{runId}/{action}', [\App\Http\Controllers\Web\Devices\DeviceDecommissionController::class, 'act'])->middleware('permission:devices.decommission')->where('action', 'retry|skip|cancel')->name('devices.decommission.act');
     Route::post('/devices/{deviceId}/reboot', [DeviceController::class, 'rebootDevice'])->middleware('permission:devices.write')->name('devices.reboot');
     Route::post('/devices/{deviceId}/reenroll', [DeviceController::class, 'reenrollDevice'])->middleware('permission:devices.write')->name('devices.reenroll');
     Route::post('/devices/enrollment-token', [DeviceController::class, 'createEnrollmentToken'])->middleware('permission:devices.write')->name('devices.enrollment-token');

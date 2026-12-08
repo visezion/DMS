@@ -283,6 +283,9 @@ class JobController extends Controller
      */
     private function protectionRerunRefusal(DmsJob $source): ?RedirectResponse
     {
+        if (\App\Services\Devices\DeviceDecommissionService::isDecommissionJobType((string) $source->job_type)) {
+            return back()->withErrors(['job' => 'Leaving the domain cannot be re-run here. It is a step of "Remove from DMS and the domain" on the device page, where it can be retried.']);
+        }
         if (! \App\Services\Protection\ProtectionActionCatalog::isProtectionJobType((string) $source->job_type)) {
             return null;
         }

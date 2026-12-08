@@ -143,6 +143,15 @@ final class ProtectionJobGuard
             ];
         }
 
+        // Leaving the domain is one step of "Remove from DMS and the domain", started by a person on the device page.
+        if (\App\Services\Devices\DeviceDecommissionService::isDecommissionJobType($type)) {
+            return [
+                'code' => 'decommission_person_only',
+                'message' => 'Leaving the domain is part of "Remove from DMS and the domain", started only from the device page by a person, never by remediation, AI or autonomous response.',
+                'details' => ['job_type' => $type],
+            ];
+        }
+
         // Remote support is started only by a person; AI and autonomous response never ask for, or open, a remote session.
         if (\App\Services\Remote\RemoteRules::isRemoteJobType($type)) {
             return [

@@ -282,6 +282,9 @@
                     <input type="hidden" name="priority" value="90">
                     <button class="rounded-lg bg-red-600 text-white px-3 py-2 text-xs font-medium hover:bg-red-700">Uninstall Agent</button>
                 </form>
+                @if (auth()->user()?->hasPermission('devices.decommission'))
+                    <a href="{{ route('admin.devices.decommission.review', $device->id) }}" class="rounded-lg border border-red-600 bg-white px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50" data-decommission-link>Remove from DMS and the domain</a>
+                @endif
                 </div>
             </div>
             @error('device_reboot')

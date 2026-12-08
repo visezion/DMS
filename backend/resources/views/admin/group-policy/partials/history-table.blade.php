@@ -1,5 +1,5 @@
 @php
-    $actionLabels = ['create' => 'Created', 'delete' => 'Deleted', 'rename' => 'Renamed', 'status' => 'Status changed', 'link' => 'Linked', 'link_options' => 'Link changed', 'link_order' => 'Link order changed', 'unlink' => 'Unlinked', 'inheritance' => 'Inheritance changed', 'settings' => 'Settings changed', 'ou_create' => 'OU created', 'ou_delete' => 'OU deleted', 'ou_rename' => 'OU renamed', 'ou_move' => 'OU moved', 'computer_move' => 'Computer moved'];
+    $actionLabels = ['create' => 'Created', 'delete' => 'Deleted', 'rename' => 'Renamed', 'status' => 'Status changed', 'link' => 'Linked', 'link_options' => 'Link changed', 'link_order' => 'Link order changed', 'unlink' => 'Unlinked', 'inheritance' => 'Inheritance changed', 'settings' => 'Settings changed', 'ou_create' => 'OU created', 'ou_delete' => 'OU deleted', 'ou_rename' => 'OU renamed', 'ou_move' => 'OU moved', 'computer_move' => 'Computer moved', 'computer_delete' => 'Computer account deleted'];
 @endphp
 <x-ui.card title="Changes made from DMS" description="Every change, with who made it and the result. Changes made in GPMC are not listed here." flush>
     @if ($changes->isEmpty())

@@ -1071,8 +1071,22 @@ deploy/scripts/dmsctl upgrade    # with automatic rollback</code></pre><button t
                     <li><strong>Check-in.</strong> The agent polls and receives signed commands with replay protection.</li>
                     <li><strong>Execute.</strong> Handlers run package and policy actions under safety controls.</li>
                     <li><strong>Report.</strong> Job results and compliance states are reported to the backend.</li>
+                    <li><strong>Leave.</strong> "Remove from DMS and the domain" on the device page takes the PC out of management (below).</li>
                 </ol>
                 <p>Service path: <code>C:\Program Files\DMS Agent\Dms.Agent.Service.exe</code></p>
+                <h3 id="remove-from-dms">Remove a PC from DMS and the domain</h3>
+                <p>Device page, Danger Zone, "Remove from DMS and the domain" (permission devices.decommission). Use it when a PC leaves the organisation. DMS shows what it will do on this PC; you confirm with a reason, the PC name and your password.</p>
+                <ol class="dk-steps">
+                    <li>DMS Native Protection and the protection engine are removed. The PC may restart; DMS waits until it reports the protection gone.</li>
+                    <li>Temporary administrator rights are removed.</li>
+                    <li>The PC leaves its DMS groups, and the apps DMS installed are uninstalled.</li>
+                    <li>DMS policy settings, application control, the Windows Update policy and the Windows sign-in package are removed.</li>
+                    <li>The managed local administrator gets a new password. It stays viewable in DMS, so you can sign in after the domain is gone.</li>
+                    <li>The PC leaves the domain and joins the workgroup WORKGROUP.</li>
+                    <li>The DMS agent removes itself, its watchdog task and its device certificate; the PC restarts a minute later.</li>
+                    <li>DMS deletes the computer account from Samba AD (when Samba AD is connected), revokes the device certificate and marks the device "Removed from DMS".</li>
+                </ol>
+                <p>Each step waits for the PC. A failed step stops the run: retry it, skip it or cancel. User files, profiles and apps DMS did not install are never touched. The PC must be online and have a managed local administrator before you start.</p>
             </section>
 
             <section id="api-reference" class="dk-section" data-docs-section>

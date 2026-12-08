@@ -72,6 +72,7 @@ return [
             'Device Health, Executive Summary and Telemetry Detail open the Endpoint Intelligence pages for this device.',
             'Reboot Device restarts the device after you confirm with your admin password.',
             'Uninstall Agent (Danger Zone) queues an uninstall_agent job. Your admin password is required.',
+            'Remove from DMS and the domain (Danger Zone, devices.decommission permission) opens a review of how the PC is taken out of management: DMS protection, apps and settings removed, a final local administrator password, the PC leaves the domain, the agent is removed and the AD computer account is deleted.',
             'Policies On This Device: Remove drops a policy assignment and queues a reconcile. Re-run retries a failed policy apply.',
             'Packages On This Device: Open package goes to the package, Uninstall queues an uninstall, Re-run retries a failed deployment.',
         ],
@@ -93,6 +94,53 @@ return [
             ['Jobs', 'admin.jobs'],
             ['Policies', 'admin.policies'],
             ['Packages', 'admin.packages'],
+            ['Audit logs', 'admin.audit'],
+        ],
+    ],
+
+    'admin.devices.decommission.review' => [
+        'purpose' => 'The review before a PC is removed from DMS and the domain. It lists, in order, what the run will do on this PC and what stays, and what stops it from starting.',
+        'actions' => [
+            'Read the steps: DMS protection, temporary administrator rights, the apps DMS installed, DMS settings, a new local administrator password, leaving the domain, the agent, and the clean-up on the server.',
+            'Type a reason, the name of the PC and your own password, then press "Remove from DMS and the domain". Nothing is sent before that.',
+            '"Cancel, change nothing" returns to the device page.',
+        ],
+        'sees' => [
+            'A red box with what blocks the removal: the PC is offline, no local administrator password is stored for it, it looks like a domain controller, or you lack the permission to remove its protection.',
+            'Per step what applies to this PC: protection found, active rights, the app names, the number of policies, the managed local administrator account.',
+            'Whether the AD computer account can be deleted (Samba AD connected to DMS) or has to be deleted by hand.',
+        ],
+        'know' => [
+            'After leaving the domain only a local account can sign in. That is why a managed local administrator (Directory, Local admin passwords) is required; its new password stays viewable after the removal.',
+            'User files, profiles and apps DMS did not install are never touched. Removing DMS Native Protection loses what was stored only inside the protected disk since the last baseline.',
+            'The device record, its history and the audit log are kept; the device is marked "Removed from DMS".',
+        ],
+        'related' => [
+            ['Devices', 'admin.devices'],
+            ['Local admin passwords', 'admin.directory.laps.index'],
+        ],
+    ],
+
+    'admin.devices.decommission.show' => [
+        'purpose' => 'The progress of one removal from DMS and the domain: each step with its state and what the PC reported.',
+        'actions' => [
+            'Wait: each step is sent only after the PC confirmed the one before. The page refreshes by itself while the run is in progress.',
+            'When a step failed: "Retry this step" sends it again, "Skip this step" goes on with the next one (what it should have removed may stay on the PC).',
+            '"Cancel the removal" stops the run. What the PC already removed stays removed.',
+            'When the run is done, "Show its password" opens the local administrator password of the PC.',
+        ],
+        'sees' => [
+            'The steps with Waiting, In progress, Done, Skipped or Failed, and one line per fact the step reported (apps uninstalled, groups left, the AD account deleted).',
+            'Why a step failed, for example a DMS agent too old for the step or a PC that was switched off.',
+        ],
+        'know' => [
+            'Steps that wait for the PC time out after 4 hours (protection, apps and settings after 24 hours); switch the PC on and retry.',
+            'Removing protection may restart the PC; the run goes on when the PC reports the protection gone.',
+            'Every start, retry, skip, cancel and the end are in the audit log.',
+        ],
+        'related' => [
+            ['Devices', 'admin.devices'],
+            ['Jobs', 'admin.jobs'],
             ['Audit logs', 'admin.audit'],
         ],
     ],

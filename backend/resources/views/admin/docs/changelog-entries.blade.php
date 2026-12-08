@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-remove-from-dms">
+            <p class="font-medium text-slate-900">Remove a PC from DMS and the domain.</p>
+            <p>- New on the device page: DMS removes its protection, the apps and settings it installed and temporary admin rights, sets a final local administrator password, takes the PC out of the domain, removes the agent and deletes the computer account from Samba AD. Each step waits for the PC; user files and other apps stay.</p>
+            <p>- Uninstalling the agent now also removes its watchdog task.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-review-skips">
             <p class="font-medium text-slate-900">Protection actions say before you confirm which PCs would be skipped.</p>
             <p>- The review page names each PC the action cannot run on and why (for example uninstalling the engine on a PC that does not have it). When every selected PC would be skipped, it asks for no password and nothing is sent.</p>

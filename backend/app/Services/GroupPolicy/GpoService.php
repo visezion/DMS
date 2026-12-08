@@ -343,6 +343,31 @@ class GpoService
         });
     }
 
+    /**
+     * Deletes the computer account of a PC that left the domain ("Remove from DMS and the domain"). Domain controllers are never
+     * deleted. Returns null when the account is not in the directory (already gone): there is nothing to delete.
+     */
+    public function deleteComputer(string $computer, ?int $actor): ?GpoChange
+    {
+        $this->requireManagement();
+        $base = $this->availability->baseDn();
+        $computer = strtoupper(trim($computer));
+        $current = $this->reader->computerContainers(true)[$computer] ?? null;
+        if ($current === null) {
+            return null;
+        }
+        if (GpoRules::isDomainControllersOu($current, $base)) {
+            throw new RuntimeException($computer.' is a domain controller. DMS never deletes domain controllers.');
+        }
+
+        return $this->record('computer_delete', 'container', null, $current, $computer, $actor, fn () => ['computer' => $computer, 'from' => $current], function (GpoChange $change) use ($computer) {
+            $this->runner->run($this->availability->target(), $command = SambaToolCommands::computerDelete($computer));
+            $change->command = $command->summary();
+
+            return ['computer' => $computer, 'deleted' => true];
+        });
+    }
+
     /** @return list<string> lower-case squashed DNs of OUs that are never deleted, renamed or moved */
     public function protectedOus(): array
     {

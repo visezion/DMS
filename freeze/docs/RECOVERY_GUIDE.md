@@ -124,8 +124,10 @@ session. So first thaw (R1, R2 or R3), restart, and confirm the volumes are no l
    HORM; apply the same caution here).
 4. Do **not** run `uninstall_agent` while any volume is protected. The agent refuses it (`state_conflict`) while a volume is protected in the current session, or when the engine is installed but its
    state cannot be read, and it no longer deletes `C:\ProgramData\DMS\Freeze` (`IMPLEMENTATION_STATUS.md` F-06, A-7). Thaw first anyway: the removal would be undone at the next restart.
-5. The legacy agent's watchdog task `DMSAgent-Watchdog` runs every two minutes and starts the agent service if it is not running. If you are removing the agent too,
-   remove that task first (`schtasks.exe /Delete /TN DMSAgent-Watchdog /F`).
+5. The agent's watchdog task `DMSAgent-Watchdog` runs every two minutes and starts the agent service if it is not running. `uninstall_agent` deletes it since DMS 0.9.6;
+   with an older agent, or when you remove the agent by hand, remove that task first (`schtasks.exe /Delete /TN DMSAgent-Watchdog /F`).
+6. To take a PC out of DMS completely (protection, DMS apps and settings, the domain, the agent, the AD computer account), use "Remove from DMS and the domain" on the
+   device page (`docs/runbooks/operations.md`).
 
 ### R5 Failed or hung maintenance
 

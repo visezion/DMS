@@ -10,6 +10,23 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+### Added
+
+- **Remove a PC from DMS and the domain** (device page, Danger Zone; new permission `devices.decommission`). After a review
+  (reason, the PC name typed out, your password) DMS takes the PC out step by step, each step only after the PC confirmed
+  the one before: DMS Native Protection and the engine, temporary admin rights, the apps DMS installed (the PC leaves its
+  groups first), DMS policy settings, application control, the Windows Update policy and the sign-in package, a final local
+  administrator password (kept viewable), leaving the domain for the workgroup `WORKGROUP`, the agent itself, and on the
+  server the AD computer account (Samba), the device certificate and the status `decommissioned`. A failed step stops the
+  run and can be retried, skipped or cancelled. User files, profiles and other apps are never touched.
+- Agent: new job `domain_leave` (leaves the domain without domain credentials; refuses on a frozen PC or a domain
+  controller).
+
+### Fixed
+
+- `uninstall_agent` now deletes the `DMSAgent-Watchdog` scheduled task, which was left behind and pointed at removed files.
+  It can also remove the device certificate and restart the PC (used by the removal above).
+
 ### Changed
 
 - The Workstation Protection review page lists the PCs an action would skip (for example "Uninstall engine" on a PC
