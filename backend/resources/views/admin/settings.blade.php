@@ -184,7 +184,7 @@
                 </div>
                 <div class="md:col-span-2">
                     <label class="text-xs uppercase text-slate-500">Allowed Script SHA256 (One Per Line)</label>
-                    <textarea name="allowed_script_hashes" class="mt-1 min-h-28 w-full rounded border border-slate-300 px-2 py-2 font-mono text-xs">{{ implode("\n", $ops['allowed_script_hashes'] ?? []) }}</textarea>
+                    <textarea name="allowed_script_hashes" class="mt-1 min-h-28 w-full rounded border border-slate-300 px-2 py-2 font-mono text-xs">{{ old('allowed_script_hashes', implode("\n", $ops['allowed_script_hashes'] ?? [])) }}</textarea>
                 </div>
                 <label class="flex items-center gap-2 text-sm text-slate-700 md:col-span-2">
                     <input type="checkbox" name="auto_allow_run_command_hashes" value="1" @checked(($ops['auto_allow_run_command_hashes'] ?? false))>

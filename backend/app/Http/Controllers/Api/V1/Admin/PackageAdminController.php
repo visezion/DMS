@@ -22,7 +22,7 @@ class PackageAdminController extends Controller
     {
         $payload = $request->validate([
             'name' => ['required', 'string'],
-            'slug' => ['required', 'string'],
+            'slug' => ['required', 'string', 'max:255', new \App\Rules\FreeSlug(PackageModel::class)],
             'package_type' => ['required', 'string'],
             'publisher' => ['nullable', 'string'],
         ]);

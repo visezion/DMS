@@ -19,6 +19,7 @@ use App\Services\Policies\PrivilegedExecutionService;
 use App\Support\Admin\ReadsControlPlaneSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -104,9 +105,54 @@ class JobController extends Controller
         return false;
     }
 
-    public function jobs(): View
+    /** Payload fields the agent's handler needs for each job type (any one of a group). */
+    private const REQUIRED_PAYLOAD = [
+        'install_package' => [['winget_id']],
+        'uninstall_package' => [['winget_id']],
+        'install_msi' => [['path', 'download_url']],
+        'install_exe' => [['path', 'download_url']],
+        'install_custom' => [['path', 'download_url']],
+        'uninstall_msi' => [['product_code']],
+        'uninstall_exe' => [['command']],
+        'install_archive' => [['download_url'], ['extract_to']],
+        'uninstall_archive' => [['remove_path', 'command']],
+        'update_agent' => [['download_url']],
+    ];
+
+    /** @param  array<string,mixed>  $payload */
+    private static function payloadProblem(string $jobType, array $payload): ?string
     {
-        $jobs = DmsJob::query()->latest('created_at')->paginate(20);
+        foreach (self::REQUIRED_PAYLOAD[$jobType] ?? [] as $anyOf) {
+            $present = array_filter($anyOf, fn (string $key) => is_string($payload[$key] ?? null) && trim($payload[$key]) !== '');
+            if ($present === []) {
+                return $jobType.' needs payload.'.implode(' or payload.', $anyOf).'. Use the template button for an example.';
+            }
+        }
+
+        return null;
+    }
+
+    /** The status filter of the Jobs page and the stored job statuses each choice covers. */
+    private const STATUS_FILTERS = [
+        'pending' => ['pending', 'queued'],
+        'acked' => ['acked'],
+        'running' => ['running'],
+        'completed' => ['completed', 'success'],
+        'failed' => ['failed'],
+        'non_compliant' => ['non_compliant'],
+        'cancelled' => ['cancelled', 'canceled', 'expired'],
+        'awaiting_approval' => [PrivilegedJobApproval::STATUS],
+    ];
+
+    public function jobs(Request $request): View
+    {
+        // Filtered on the server: filtering only the rows of the current page showed nothing while later pages had matches.
+        $statusFilter = (string) $request->query('status', '');
+        $jobs = DmsJob::query()
+            ->when(isset(self::STATUS_FILTERS[$statusFilter]), fn ($q) => $q->whereIn('status', self::STATUS_FILTERS[$statusFilter]))
+            ->latest('created_at')
+            ->paginate(20)
+            ->withQueryString();
         $jobs = $this->reconcileJobsWithRuns($jobs);
         $jobSummary = $this->jobSummaryCounts();
         $jobIds = $jobs->getCollection()->pluck('id')->values()->all();
@@ -128,6 +174,7 @@ class JobController extends Controller
 
         return view('admin.jobs', [
             'jobs' => $jobs,
+            'status_filter' => isset(self::STATUS_FILTERS[$statusFilter]) ? $statusFilter : '',
             'job_summary' => $jobSummary,
             'devices' => Device::query()->orderBy('hostname')->get(['id', 'hostname']),
             'groups' => DeviceGroup::query()->orderBy('name')->get(['id', 'name']),
@@ -170,6 +217,15 @@ class JobController extends Controller
             return back()
                 ->withErrors(['target_id' => 'Selected target is not available in your organization.'])
                 ->withInput();
+        }
+        // A payload the agent would refuse anyway is refused here, where it can still be corrected.
+        if (($payloadProblem = self::payloadProblem((string) $data['job_type'], is_array($payload) ? $payload : [])) !== null) {
+            return back()->withErrors(['payload_json' => $payloadProblem])->withInput();
+        }
+        // Like the device page, removing or replacing the agent needs the admin's own password.
+        if (in_array($data['job_type'], ['uninstall_agent', 'update_agent'], true)
+            && ! Hash::check((string) $request->input('confirm_password', ''), (string) $request->user()?->password)) {
+            return back()->withErrors(['confirm_password' => 'Your password is not correct. Nothing was queued.'])->withInput($request->except('confirm_password'));
         }
         $approvalReason = trim((string) $request->input('approval_reason', ''));
         if ($data['job_type'] === 'run_command') {

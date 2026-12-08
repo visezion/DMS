@@ -140,7 +140,7 @@ class PackageController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'slug' => ['required', 'string', 'max:255'],
+            'slug' => ['required', 'string', 'max:255', new \App\Rules\FreeSlug(PackageModel::class)],
             'publisher' => ['nullable', 'string', 'max:255'],
             'package_type' => ['required', 'in:winget,msi,exe,custom,config_file,archive_bundle'],
         ]);

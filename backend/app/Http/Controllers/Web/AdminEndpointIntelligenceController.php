@@ -411,10 +411,11 @@ class AdminEndpointIntelligenceController extends Controller
             'metrics' => [
                 'pending' => ApprovalRequest::query()->where('status', 'pending')->count(),
                 'expired' => ApprovalRequest::query()->where('status', 'expired')->count(),
-                'breached_sla' => ApprovalRequest::query()->where('status', 'pending')->where('created_at', '<=', now()->subMinutes(30))->count(),
+                'waiting_over_30_min' => ApprovalRequest::query()->where('status', 'pending')->where('created_at', '<=', now()->subMinutes(30))->count(),
                 'approved_today' => ApprovalRequest::query()->where('status', 'approved')->where('updated_at', '>=', now()->startOfDay())->count(),
             ],
-            'approvals' => ApprovalRequest::query()->latest('created_at')->limit(40)->get(),
+            // Waiting requests first, then the most recent decisions.
+            'approvals' => ApprovalRequest::query()->orderByRaw("case when status = 'pending' then 0 else 1 end")->latest('created_at')->limit(40)->get(),
         ]);
     }
 

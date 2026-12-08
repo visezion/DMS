@@ -124,7 +124,7 @@ class PolicyController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'slug' => ['required', 'string', 'max:255'],
+            'slug' => ['required', 'string', 'max:255', new \App\Rules\FreeSlug(Policy::class)],
             'category' => ['required', 'string', 'max:100'],
             'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ]);
@@ -144,7 +144,7 @@ class PolicyController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'slug' => ['required', 'string', 'max:255'],
+            'slug' => ['required', 'string', 'max:255', new \App\Rules\FreeSlug(Policy::class, $policyId)],
             'category' => ['required', 'string', 'max:100'],
             'status' => ['nullable', 'in:draft,active,retired'],
             'priority' => ['nullable', 'integer', 'min:0', 'max:1000'],

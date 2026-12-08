@@ -29,14 +29,19 @@ class OpsController extends Controller
             'package_download_url_mode' => ['nullable', 'in:public,signed'],
         ]);
 
+        $hashLines = collect(preg_split('/\r\n|\r|\n/', (string) ($data['allowed_script_hashes'] ?? '')))
+            ->map(fn ($line) => strtolower(trim($line)))
+            ->filter(fn ($line) => $line !== '');
+        // Lines that are no SHA-256 were dropped silently before: nothing is saved and the lines are named instead.
+        $badHashes = $hashLines->reject(fn ($line) => preg_match('/^[a-f0-9]{64}$/', $line) === 1);
+        if ($badHashes->isNotEmpty()) {
+            return back()->withInput()->withErrors(['allowed_script_hashes' => 'Each line must be a SHA-256 (64 characters 0-9 and a-f). Not saved, check: '.$badHashes->map(fn ($l) => mb_substr($l, 0, 20))->implode(', ')]);
+        }
+
         $settings = [
             'jobs.max_retries' => (int) ($data['max_retries'] ?? 3),
             'jobs.base_backoff_seconds' => (int) ($data['base_backoff_seconds'] ?? 30),
-            'scripts.allowed_sha256' => collect(preg_split('/\r\n|\r|\n/', (string) ($data['allowed_script_hashes'] ?? '')))
-                ->map(fn ($line) => strtolower(trim($line)))
-                ->filter(fn ($line) => preg_match('/^[a-f0-9]{64}$/', $line))
-                ->values()
-                ->all(),
+            'scripts.allowed_sha256' => $hashLines->unique()->values()->all(),
             'scripts.auto_allow_run_command_hashes' => (bool) ($data['auto_allow_run_command_hashes'] ?? false),
             'devices.delete_cleanup_before_uninstall' => (bool) ($data['delete_cleanup_before_uninstall'] ?? false),
             'packages.download_url_mode' => (string) ($data['package_download_url_mode'] ?? 'signed'),

@@ -119,6 +119,10 @@
                         </div>
                         <x-ui.confirm-password />
                     </div>
+                    <div id="agent-job-password" class="hidden space-y-1">
+                        <p class="text-xs text-slate-500">Removing or replacing the agent needs your password, as on the device page.</p>
+                        <x-ui.confirm-password />
+                    </div>
 
                     <div>
                         <label class="mb-1 block text-xs font-medium text-slate-600">Payload JSON</label>
@@ -168,15 +172,11 @@
 
                 <div class="mb-3 grid gap-2 sm:grid-cols-3">
                     <input id="jobs-quick-search" type="text" placeholder="Quick filter by type/target/status" class="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-2" />
-                    <select id="jobs-status-filter" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
+                    <select id="jobs-status-filter" name="status" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         <option value="">All statuses</option>
-                        <option value="pending">pending</option>
-                        <option value="acked">acked</option>
-                        <option value="running">running</option>
-                        <option value="completed">completed</option>
-                        <option value="failed">failed</option>
-                        <option value="non_compliant">non_compliant</option>
-                        <option value="cancelled">cancelled</option>
+                        @foreach (['pending', 'acked', 'running', 'completed', 'failed', 'non_compliant', 'cancelled', 'awaiting_approval'] as $option)
+                            <option value="{{ $option }}" @selected(($status_filter ?? '') === $option)>{{ $option }}</option>
+                        @endforeach
                     </select>
                 </div>
 
@@ -356,23 +356,25 @@
                 const isRunCommand = jobType.value === 'run_command';
                 runCommandOptions.classList.toggle('hidden', !isRunCommand);
                 runCommandOptions.querySelectorAll('input[name=confirm_password]').forEach((el) => { el.disabled = !isRunCommand; });
+                const agentPassword = document.getElementById('agent-job-password');
+                if (agentPassword) {
+                    const isAgentJob = jobType.value === 'uninstall_agent' || jobType.value === 'update_agent';
+                    agentPassword.classList.toggle('hidden', !isAgentJob);
+                    agentPassword.querySelectorAll('input[name=confirm_password]').forEach((el) => { el.disabled = !isAgentJob; });
+                }
                 if (!isRunCommand) return;
                 if (runCommandRunAs && !runCommandRunAs.value) runCommandRunAs.value = 'default';
                 if (runCommandTimeout && !runCommandTimeout.value) runCommandTimeout.value = '300';
             }
 
             function applyJobsFilter() {
-                if (!quickSearch || !statusFilter || rows.length === 0) return;
+                if (!quickSearch || rows.length === 0) return;
                 const q = quickSearch.value.trim().toLowerCase();
-                const status = statusFilter.value.trim().toLowerCase();
                 let visibleCount = 0;
 
                 rows.forEach(function (row) {
                     const text = row.getAttribute('data-filter') || '';
-                    const rowStatus = row.getAttribute('data-status') || '';
-                    const matchText = q === '' || text.includes(q);
-                    const matchStatus = status === '' || rowStatus === status;
-                    const show = matchText && matchStatus;
+                    const show = q === '' || text.includes(q);
                     row.classList.toggle('hidden', !show);
                     if (show) visibleCount++;
                 });
@@ -403,7 +405,13 @@
                 });
             });
             if (quickSearch) quickSearch.addEventListener('input', applyJobsFilter);
-            if (statusFilter) statusFilter.addEventListener('change', applyJobsFilter);
+            // The status filter reloads the list from the server (all pages, not only this one).
+            if (statusFilter) statusFilter.addEventListener('change', function () {
+                const url = new URL(window.location.href);
+                if (statusFilter.value) { url.searchParams.set('status', statusFilter.value); } else { url.searchParams.delete('status'); }
+                url.searchParams.delete('page');
+                window.location.assign(url.toString());
+            });
 
             syncTargets();
             if (jobType) {

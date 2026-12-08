@@ -263,7 +263,8 @@ class TicketController extends Controller
     {
         $slugs = ['helpdesk.work', 'helpdesk.manage'];
 
-        return User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name'])
+        // hasPermission() reads is_active and tenant_id: loading only id and name made every user fail it, so nobody could be assigned.
+        return User::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'is_active', 'tenant_id'])
             ->filter(fn (User $u) => collect($slugs)->contains(fn ($s) => $u->hasPermission($s)))->values();
     }
 

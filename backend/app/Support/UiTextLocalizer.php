@@ -126,26 +126,15 @@ class UiTextLocalizer
                 $texts[] = $segment;
             }
         }
-        $ignore = array_flip(array_map('strtolower', array_merge(self::UNTRANSLATED_WORDS, $ignoreWords)));
+        $ignore = array_flip(array_map('strtolower', $ignoreWords));
         $missing = [];
         foreach ($texts as $text) {
             $plain = trim(html_entity_decode((string) preg_replace('/\s+/u', ' ', $text), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
             if ($plain === '' || ! preg_match('/[A-Za-z]{2}/', $plain)) {
                 continue;
             }
-            $left = $this->translateCore($plain, $dict)['untranslated'];
-            // E-mail addresses, IDs and host names are data, not words.
-            $left = (string) preg_replace('/\S+@\S+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i', ' ', $left);
-            preg_match_all('/\p{L}[\p{L}\'-]*\p{L}|\p{L}/u', $left, $w);
-            foreach ($w[0] as $word) {
-                if (preg_match('/[^\x00-\x7F]/', $word)) {
-                    continue; // a word with Turkish letters is Turkish already
-                }
-                // Acronyms (DMS, PC, WIM) and single letters stay as they are in every language.
-                if (strlen($word) > 1 && strtoupper($word) !== $word && ! isset($ignore[strtolower($word)])) {
-                    $missing[$plain] = true;
-                    break;
-                }
+            if (self::holdsWord($this->translateCore($plain, $dict)['untranslated'], $ignore)) {
+                $missing[$plain] = true;
             }
         }
 
@@ -238,7 +227,41 @@ class UiTextLocalizer
             return ['text' => self::fillNumbers($dict['numbered'][$template], $numbers), 'untranslated' => ''];
         }
 
-        return $this->translateFragments($text, $dict);
+        $result = $this->translateFragments($text, $dict);
+        // Translated whole or not at all: replacing only the known phrases of a sentence gave half-Turkish texts ("Taşı to Open",
+        // "Cihaz and asset") and translated words inside names ("Sandbox Admin" -> "Sandbox Yönetim"). The coverage check still
+        // reports the uncovered part.
+        if (self::holdsWord($result['untranslated'], [])) {
+            return ['text' => $text, 'untranslated' => $result['untranslated']];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Whether uncovered text still holds a word that needs a translation: not an e-mail address or ID, not a word with Turkish
+     * letters, not an acronym or single letter, not a product name.
+     *
+     * @param  array<string,int>  $ignore  extra lower-case words to leave alone
+     */
+    private static function holdsWord(string $left, array $ignore): bool
+    {
+        // E-mail addresses, IDs and host names are data, not words.
+        $left = (string) preg_replace('/\S+@\S+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i', ' ', $left);
+        preg_match_all('/\p{L}[\p{L}\'-]*\p{L}|\p{L}/u', $left, $w);
+        static $products = null;
+        $products ??= array_flip(array_map('strtolower', self::UNTRANSLATED_WORDS));
+        foreach ($w[0] as $word) {
+            if (preg_match('/[^\x00-\x7F]/', $word)) {
+                continue; // a word with Turkish letters is Turkish already
+            }
+            // Acronyms (DMS, PC, WIM) and single letters stay as they are in every language.
+            if (strlen($word) > 1 && strtoupper($word) !== $word && ! isset($products[strtolower($word)]) && ! isset($ignore[strtolower($word)])) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** The translation of the whole text (exact or with numbers), never of fragments; null when there is none. */

@@ -66,6 +66,18 @@ class UiTextLocalizerTest extends TestCase
         $this->assertSame('<p>REF-PC ajanını bir sonraki bağlantısında mühürleyecek.</p>', $this->tr('<p>REF-PC will seal its agent at its next check-in.</p>'));
     }
 
+    public function test_a_text_is_translated_whole_or_not_at_all(): void
+    {
+        // Seen in the GUI test: a known word inside an English sentence or a person's name gave "Taşı to Open", "Sandbox Yönetim".
+        $this->assertSame('<span>Sandbox Admin</span>', $this->tr('<span>Sandbox Admin</span>'));
+        $this->assertSame('<p>Save the devices list</p>', $this->tr('<p>Save the devices list</p>'));
+        // Still reported by the coverage check.
+        $this->assertSame(['Save the devices list'], app(UiTextLocalizer::class)->untranslated('<p>Save the devices list</p>', 'tr'));
+        // Fully covered fragments, acronyms and product names still translate.
+        $this->assertSame('<p>DMS Cihazlar</p>', $this->tr('<p>DMS Devices</p>'));
+        $this->assertSame('<p>Windows Cihazlar</p>', $this->tr('<p>Windows Devices</p>'));
+    }
+
     public function test_code_and_inputs_are_never_translated_but_attributes_and_confirmations_are(): void
     {
         $this->assertSame('<code>Devices</code><textarea>Save</textarea>', $this->tr('<code>Devices</code><textarea>Save</textarea>'));
