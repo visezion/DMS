@@ -78,6 +78,11 @@ class PolicyDispatchService
      */
     private function queueReconcileJob(PolicyVersion $version, string $targetType, string $targetId, ?int $createdBy): bool
     {
+        // Removing several policies one after another reconciles the remaining ones each time: a job no device has received yet
+        // already carries the same content, so another copy would only repeat it.
+        if ($this->hasUndeliveredApplyJob($version, $targetType, $targetId)) {
+            return false;
+        }
         try {
             $this->queueApplyPolicyJob($version, $targetType, $targetId, $createdBy, true);
         } catch (PrivilegedExecutionException) {
@@ -100,13 +105,7 @@ class PolicyDispatchService
         $privileged = app(PrivilegedExecutionService::class);
         $privileged->assertDispatchable($policyVersion, $targetType, $targetId, $createdBy, $scopeConfirmed);
 
-        $rules = PolicyRule::query()
-            ->where('policy_version_id', $policyVersion->id)
-            ->orderBy('order_index')
-            ->get()
-            ->map(fn (PolicyRule $rule) => $this->normalizePolicyRuleForDispatch($rule))
-            ->values()
-            ->all();
+        $rules = $this->dispatchRules($policyVersion);
 
         $job = DmsJob::query()->create([
             'id' => (string) Str::uuid(),
@@ -148,6 +147,57 @@ class PolicyDispatchService
         $privileged->recordDispatch($policyVersion, $targetType, $targetId, $createdBy, (string) $job->id);
 
         return (string) $job->id;
+    }
+
+    /**
+     * The version's rules exactly as an apply_policy job carries them: scheduled-task commands with their quotes escaped and the
+     * reboot-restore options turned into the steps the agent runs. The delivery check (PrivilegedExecutionService) accepts this text
+     * as the version's own.
+     *
+     * @return array<int,array{type:string,config:array<string,mixed>,enforce:bool}>
+     */
+    public function dispatchRules(PolicyVersion $policyVersion): array
+    {
+        return PolicyRule::query()
+            ->where('policy_version_id', $policyVersion->id)
+            ->orderBy('order_index')
+            ->get()
+            ->map(fn (PolicyRule $rule) => $this->normalizePolicyRuleForDispatch($rule))
+            ->values()
+            ->all();
+    }
+
+    /** A queued apply job of this version and content for this target whose runs are all still waiting, covering every device of the target. */
+    private function hasUndeliveredApplyJob(PolicyVersion $version, string $targetType, string $targetId): bool
+    {
+        $rules = null;
+        $jobs = DmsJob::query()
+            ->where('job_type', 'apply_policy')
+            ->where('status', 'queued')
+            ->where('target_type', $targetType)
+            ->where('target_id', $targetId)
+            ->get();
+        foreach ($jobs as $job) {
+            $payload = is_array($job->payload) ? $job->payload : [];
+            if (($payload['policy_version_id'] ?? null) !== $version->id || ! empty($payload['cleanup']) || isset($payload['user_scope'])
+                || (int) ($payload['policy_priority'] ?? -1) !== self::priorityOf($version)) {
+                continue;
+            }
+            $rules ??= $this->dispatchRules($version);
+            if (($payload['rules'] ?? null) != $rules) {
+                continue;
+            }
+            $runs = JobRun::query()->where('job_id', $job->id)->get(['device_id', 'status']);
+            if ($runs->isEmpty() || $runs->contains(fn (JobRun $run) => $run->status !== 'pending')) {
+                continue;
+            }
+            $devices = $targetType === 'group' ? $this->groupDeviceIdsInTenant($targetId) : [$targetId];
+            if (array_diff($devices, $runs->pluck('device_id')->all()) === []) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** The priority of the version's policy (0-1000, default 50). */

@@ -34,6 +34,25 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **Built-in policies with a scheduled task never reached the PCs**: every policy whose scheduled-task command contains a quote
+  (Daily Shutdown, Weekly Reboot, Daily Temp Cleanup, the lab clean-up and daily reboot presets, and approved policies of your
+  own) and the Fast Reboot Restore preset were cancelled silently at delivery (audit `policy.privileged.dispatch_blocked`,
+  `payload_not_in_version`): DMS escapes the quotes, or builds the restore script, when it sends the policy, and the delivery check
+  compared that text with the stored one. The check now accepts DMS's own form of the version. Found by applying all built-in
+  presets to a Windows lab PC.
+- Removing several policies one after another queued a new apply job for every remaining policy each time (28 removals: about 800
+  jobs). A policy that already has a job the PC has not received yet is not queued again, and the waiting apply jobs of a removed
+  policy are cancelled, so they cannot put it back after its removal.
+- Removing a policy with a `command` rule ran its command again (DMS used the command as its own removal), so removing
+  "Kiosk: Enforce AppLocker Service" set the service back to automatic. Only the removal the policy defines runs now.
+- Removing "Fast Reboot Restore Mode" or "Block USB storage" / "Read-only USB storage" (device control) sent nothing to the PC: it
+  kept cleaning folders at every start, or kept USB storage blocked. Their removal rules are sent now, unless another policy of the
+  PC still sets the same kind of setting.
+- "Kiosk: Enforce AppLocker Service": its removal (`sc.exe config AppIDSvc start= demand`) is refused by Windows 11 ("Access is
+  denied"); it now writes the service's start type (manual) in the registry, which DMS never deletes. Policies created from the
+  preset before keep their old removal; re-create them from the preset to get the new one.
+- Agent: a local group rule that removed members reported the PC as non-compliant even though the removal worked (it judged the
+  members read before the removal); it now reads the group again and names the removed members.
 - The detection check entered on the package version form never reached the PCs (it was saved as `{type, value}`, which
   the payload dropped), so installs were judged by the exit code alone. It is now saved in the shape the agent checks, a
   value that does not fit is refused, and versions saved before are converted when they are sent.

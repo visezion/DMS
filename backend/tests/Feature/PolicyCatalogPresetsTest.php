@@ -69,7 +69,9 @@ class PolicyCatalogPresetsTest extends TestCase
 
         // AppIDSvc is a protected service: Set-Service is refused, sc.exe config is the documented way.
         $this->assertStringContainsString('sc.exe config AppIDSvc start= auto', $presets['kiosk_applocker_service_enforced']['rule_json']['command']);
-        $this->assertSame('sc.exe config AppIDSvc start= demand', $presets['kiosk_applocker_service_enforced']['remove_rules'][0]['config']['command']);
+        // Back to manual start: sc.exe config ... start= demand is refused there ("Access is denied", Windows 11 lab PC), the
+        // service's Start value can be written.
+        $this->assertSame(['type' => 'registry', 'config' => ['path' => 'HKLM\\SYSTEM\\CurrentControlSet\\Services\\AppIDSvc', 'name' => 'Start', 'type' => 'DWORD', 'value' => 3], 'enforce' => true], $presets['kiosk_applocker_service_enforced']['remove_rules'][0]);
 
         // The agent has no install window; the presets only set active hours, which it does apply.
         $this->assertArrayNotHasKey('force_install_window', $presets['windows_update_business']['rule_json']);

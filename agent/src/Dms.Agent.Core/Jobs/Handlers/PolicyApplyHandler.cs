@@ -1698,11 +1698,26 @@ if ($null -eq $cfg) { throw "network interface configuration unavailable for sel
 
         var unauthorized = actual.Where(x => !allowed.Contains(x)).ToList();
 
-        if (enforce)
+        if (enforce && unauthorized.Count > 0)
         {
             foreach (var member in unauthorized)
             {
                 await ProcessRunner.RunAsync("net", $"localgroup \"{group}\" \"{member}\" /delete", cancellationToken);
+            }
+
+            // Judged on the members after the removal, not the list read before it (a lab PC reported every successful
+            // enforcement as non-compliant).
+            var verifyResult = await ProcessRunner.RunAsync("net", $"localgroup \"{group}\"", cancellationToken);
+            if (verifyResult.ExitCode != 0)
+            {
+                return (false, "cannot verify local group members after removal");
+            }
+
+            var removed = unauthorized;
+            unauthorized = ParseNetLocalGroupMembers(verifyResult.StdOut).Where(x => !allowed.Contains(x)).ToList();
+            if (unauthorized.Count == 0)
+            {
+                return (true, $"local group compliant (removed: {string.Join(", ", removed)})");
             }
         }
 
