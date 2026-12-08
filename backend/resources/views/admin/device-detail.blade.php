@@ -604,7 +604,7 @@
         // The live panels below are built in JavaScript, which the page translator does not reach: their labels come from here
         // (GUI test: the device page stayed English in Turkish).
         $jsLocalizer = app(\App\Support\UiTextLocalizer::class);
-        $jsPhrases = ['CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown'];
+        $jsPhrases = ['Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown'];
         $jsDict = collect($jsPhrases)->mapWithKeys(fn (string $p) => [$p => $jsLocalizer->translatePlain($p, app()->getLocale())['text']])->all();
     @endphp
     <script>
@@ -726,15 +726,15 @@
             function classifyUtilization(pct) {
                 const n = Number(pct);
                 if (!Number.isFinite(n)) {
-                    return tr('unknown');
+                    return 'unknown';
                 }
                 if (n >= 90) {
-                    return tr('critical');
+                    return 'critical';
                 }
                 if (n >= 75) {
-                    return tr('warning');
+                    return 'warning';
                 }
-                return tr('healthy');
+                return 'healthy';
             }
 
             function toneClass(tone) {
@@ -858,7 +858,7 @@
                             </div>
                         </div>
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
-                            <p class="text-sm font-semibold mb-2">Services (${services.length})</p>
+                            <p class="text-sm font-semibold mb-2">${tr('Services')} (${services.length})</p>
                             <div class="space-y-1 max-h-44 overflow-auto text-xs">
                                 ${services.length ? services.slice(0, 50).map((s) => {
                                     const state = String(s.state || '').toUpperCase();
@@ -895,10 +895,10 @@
                         const osLabel = @json(($device->os_name ?? '').' '.($device->os_version ?? ''));
                         versionLineNode.textContent = `${osLabel.trim()} | Agent ${data.device.agent_version ?? 'unknown'}`;
                         if (inventoryUpdatedNode) {
-                            inventoryUpdatedNode.textContent = `Synced: ${data.device.inventory_updated_at || 'n/a'}`;
+                            inventoryUpdatedNode.textContent = `${tr('Synced:')} ${data.device.inventory_updated_at || 'n/a'}`;
                         }
                         if (inventoryCollectedNode) {
-                            inventoryCollectedNode.textContent = `Snapshot: ${(data.device.inventory && data.device.inventory.collected_at) ? data.device.inventory.collected_at : 'n/a'}`;
+                            inventoryCollectedNode.textContent = `${tr('Snapshot:')} ${(data.device.inventory && data.device.inventory.collected_at) ? data.device.inventory.collected_at : 'n/a'}`;
                         }
                         if (inventoryJsonNode) {
                             inventoryJsonNode.textContent = JSON.stringify(data.device.inventory || null, null, 2);
