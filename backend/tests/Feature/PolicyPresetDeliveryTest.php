@@ -202,6 +202,30 @@ class PolicyPresetDeliveryTest extends TestCase
         $this->assertNull($removal('usb_storage_block'));
     }
 
+    public function test_removing_an_app_control_policy_takes_app_control_off_the_device(): void
+    {
+        $admin = $this->admin();
+        $device = $this->device();
+        $audit = collect(app(PolicyCatalogService::class)->policyCatalog())->firstWhere('key', 'app_control_audit');
+        $make = fn () => $this->version($admin, 'app_control', $audit['rule_json'], $audit['remove_rules']);
+        $removeJobs = fn () => DmsJob::query()->where('job_type', 'app_control_remove')->where('target_id', $device->id)->count();
+
+        // Another App Control policy is still assigned: nothing is removed.
+        $first = $make();
+        $second = $make();
+        $this->assign($first, 'device', $device->id, $admin);
+        $this->assign($second, 'device', $device->id, $admin);
+        DB::table('policy_assignments')->where('policy_version_id', $first->id)->delete();
+        app(PolicyRemovalRuleBuilder::class)->queuePolicyRemovalProfileForDevice($device->id, $first->id, $admin->id);
+        $this->assertSame(0, $removeJobs());
+
+        DB::table('policy_assignments')->where('policy_version_id', $second->id)->delete();
+        $this->assertSame(1, app(PolicyRemovalRuleBuilder::class)->queuePolicyRemovalProfileForDevice($device->id, $second->id, $admin->id));
+        $this->assertSame(1, $removeJobs());
+        $job = DmsJob::query()->where('job_type', 'app_control_remove')->firstOrFail();
+        $this->assertSame('pending', JobRun::query()->where('job_id', $job->id)->value('status'));
+    }
+
     public function test_removing_an_assignment_cancels_its_undelivered_apply_jobs_unless_a_group_still_assigns_it(): void
     {
         $admin = $this->admin();

@@ -6,7 +6,7 @@
             <p>- Uninstalls are checked: the PC confirms that the app is really gone, otherwise the job fails. Every catalog app was installed and removed on a Windows 11 lab PC.</p>
             <p>- Fixed: built-in policies with a scheduled task (daily shutdown, weekly reboot, clean-up tasks) and Fast Reboot Restore were cancelled before they reached the PCs. Every built-in policy was applied and removed on a Windows lab PC.</p>
             <p>- Removing several policies no longer queues hundreds of repeated jobs, and a removed policy cannot come back from a job that was still waiting.</p>
-            <p>- Fixed: removing Fast Reboot Restore, the device-control USB policies or the AppLocker service policy now really undoes them on the PC.</p>
+            <p>- Fixed: removing Fast Reboot Restore, the device-control USB policies, an App Control policy or the AppLocker service policy now really undoes them on the PC.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-remove-from-dms">
             <p class="font-medium text-slate-900">Remove a PC from DMS and the domain.</p>

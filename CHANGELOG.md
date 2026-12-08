@@ -48,6 +48,9 @@ The release workflow copies the section of a version into its GitHub release, so
 - Removing "Fast Reboot Restore Mode" or "Block USB storage" / "Read-only USB storage" (device control) sent nothing to the PC: it
   kept cleaning folders at every start, or kept USB storage blocked. Their removal rules are sent now, unless another policy of the
   PC still sets the same kind of setting.
+- Removing the assignment of an App Control policy (Policies page or Application control) left App Control auditing or
+  enforcing on the PC. DMS now sends `app_control_remove` (no approval needed, the safe direction) when no other policy of the PC
+  has an App Control rule.
 - "Kiosk: Enforce AppLocker Service": its removal (`sc.exe config AppIDSvc start= demand`) is refused by Windows 11 ("Access is
   denied"); it now writes the service's start type (manual) in the registry, which DMS never deletes. Policies created from the
   preset before keep their old removal; re-create them from the preset to get the new one.

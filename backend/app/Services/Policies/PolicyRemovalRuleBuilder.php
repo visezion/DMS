@@ -22,9 +22,10 @@ class PolicyRemovalRuleBuilder
     public function queuePolicyRemovalProfileForDevice(string $deviceId, string $removedPolicyVersionId, ?int $createdBy): int
     {
         $this->cancelUndeliveredApplies($deviceId, $removedPolicyVersionId);
+        $queued = $this->queueAppControlRemoval($deviceId, $removedPolicyVersionId, $createdBy);
         $cleanupRules = $this->buildPolicyRemovalRulesForDevice($deviceId, $removedPolicyVersionId);
         if ($cleanupRules === []) {
-            return 0;
+            return $queued;
         }
 
         // Removal rules can hold commands too: they are sent only when the version they belong to is approved (privileged execution).
@@ -32,7 +33,7 @@ class PolicyRemovalRuleBuilder
         try {
             $privileged->assertPayloadAllowed(['policy_version_id' => $removedPolicyVersionId, 'rules' => $cleanupRules], $createdBy);
         } catch (PrivilegedExecutionException) {
-            return 0;
+            return $queued;
         }
 
         $job = DmsJob::query()->create([
@@ -62,6 +63,33 @@ class PolicyRemovalRuleBuilder
         if ($version !== null) {
             $privileged->recordDispatch($version, 'device', $deviceId, $createdBy, (string) $job->id, true);
         }
+
+        return $queued + 1;
+    }
+
+    /**
+     * App Control is taken off a PC with its own job (app_control_remove, the safe direction: no approval), not with a removal rule.
+     * Removing the assignment of an App Control policy left the PC auditing or enforcing (lab PC, 2026-12-08). Not sent while another
+     * policy of the device still has an App Control rule.
+     */
+    private function queueAppControlRemoval(string $deviceId, string $versionId, ?int $createdBy): int
+    {
+        $hasAppControl = fn ($versionIds) => PolicyRule::query()->whereIn('policy_version_id', $versionIds)->where('rule_type', 'app_control')->exists();
+        $active = $this->activeVersionIdsForDevice($deviceId);
+        if ($active->contains($versionId) || ! $hasAppControl([$versionId]) || $hasAppControl($active->all())) {
+            return 0;
+        }
+        $job = DmsJob::query()->create([
+            'id' => (string) Str::uuid(),
+            'job_type' => 'app_control_remove',
+            'status' => 'queued',
+            'priority' => 190,
+            'payload' => ['reason' => 'The App Control policy was removed from this device.'],
+            'target_type' => 'device',
+            'target_id' => $deviceId,
+            'created_by' => $createdBy,
+        ]);
+        JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $job->id, 'device_id' => $deviceId, 'status' => 'pending']);
 
         return 1;
     }
