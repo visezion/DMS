@@ -210,7 +210,7 @@ class PackagePayloadBuilder
     }
 
     /**
-     * The winget options a version may set in its install args: scope (machine|user) and an exact version. Anything else is left out;
+     * The winget options a version may set in its install args: scope (machine|user), an exact version and an installer type. Anything else is left out;
      * the agent checks both again before they reach the command line.
      *
      * @param  array<string,mixed>  $installArgs
@@ -226,6 +226,11 @@ class PackagePayloadBuilder
         $version = trim((string) ($installArgs['version'] ?? ''));
         if (! $forUninstall && $version !== '' && preg_match('/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/', $version) === 1) {
             $options['version'] = $version;
+        }
+        // For a package that offers several installers (PowerShell: MSI and MSIX), which one winget takes.
+        $installerType = strtolower(trim((string) ($installArgs['installer_type'] ?? '')));
+        if (! $forUninstall && in_array($installerType, ['msi', 'msix', 'exe', 'wix', 'inno', 'nullsoft', 'burn', 'portable', 'zip', 'appx'], true)) {
+            $options['installer_type'] = $installerType;
         }
 
         return $options;

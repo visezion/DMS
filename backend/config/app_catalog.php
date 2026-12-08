@@ -5,6 +5,8 @@
  * with winget from the vendor (machine-wide where the app supports it). All apps here are free to use; adding one accepts its
  * vendor licence for your organisation (winget passes --accept-package-agreements).
  *
+ * installer_type: for a package that offers several installers, which one winget takes (PowerShell: the MSI, not the MSIX).
+ * Every entry was installed through DMS on a Windows 11 lab PC (2026-12-08); the detection paths are the ones found there.
  * detection: a file the installed app always has (64-bit Program Files). Only paths that do not change between versions are listed;
  * an app without one is judged by winget's exit code. A wrong path would make a good install count as failed, so leave it out when unsure.
  * Organisations can add entries in config/app_catalog_local.php (same shape), which is merged in.
@@ -20,12 +22,12 @@ return [
         // Office and PDF
         ['key' => 'libreoffice', 'name' => 'LibreOffice', 'publisher' => 'The Document Foundation', 'category' => 'Office and PDF', 'winget_id' => 'TheDocumentFoundation.LibreOffice', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\LibreOffice\\program\\soffice.exe', 'description' => 'Office suite: documents, spreadsheets, presentations.'],
         ['key' => 'acrobat-reader', 'name' => 'Adobe Acrobat Reader', 'publisher' => 'Adobe', 'category' => 'Office and PDF', 'winget_id' => 'Adobe.Acrobat.Reader.64-bit', 'scope' => 'machine', 'detection' => null, 'description' => 'PDF reader.'],
-        ['key' => 'sumatra', 'name' => 'SumatraPDF', 'publisher' => 'Krzysztof Kowalczyk', 'category' => 'Office and PDF', 'winget_id' => 'SumatraPDF.SumatraPDF', 'scope' => 'machine', 'detection' => null, 'description' => 'Light PDF and e-book reader.'],
+        ['key' => 'sumatra', 'name' => 'SumatraPDF', 'publisher' => 'Krzysztof Kowalczyk', 'category' => 'Office and PDF', 'winget_id' => 'SumatraPDF.SumatraPDF', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\SumatraPDF\\SumatraPDF.exe', 'description' => 'Light PDF and e-book reader.'],
         ['key' => 'notepadpp', 'name' => 'Notepad++', 'publisher' => 'Notepad++ Team', 'category' => 'Office and PDF', 'winget_id' => 'Notepad++.Notepad++', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Notepad++\\notepad++.exe', 'description' => 'Text and code editor.'],
 
         // Media and graphics
         ['key' => 'vlc', 'name' => 'VLC media player', 'publisher' => 'VideoLAN', 'category' => 'Media and graphics', 'winget_id' => 'VideoLAN.VLC', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\VideoLAN\\VLC\\vlc.exe', 'description' => 'Plays almost every audio and video format.'],
-        ['key' => 'audacity', 'name' => 'Audacity', 'publisher' => 'Audacity Team', 'category' => 'Media and graphics', 'winget_id' => 'Audacity.Audacity', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Audacity\\Audacity.exe', 'description' => 'Audio recording and editing.'],
+        ['key' => 'audacity', 'name' => 'Audacity', 'publisher' => 'Audacity Team', 'category' => 'Media and graphics', 'winget_id' => 'Audacity.Audacity', 'scope' => 'machine', 'detection' => null, 'description' => 'Audio recording and editing.'],
         ['key' => 'inkscape', 'name' => 'Inkscape', 'publisher' => 'Inkscape', 'category' => 'Media and graphics', 'winget_id' => 'Inkscape.Inkscape', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Inkscape\\bin\\inkscape.exe', 'description' => 'Vector graphics editor.'],
         ['key' => 'obs', 'name' => 'OBS Studio', 'publisher' => 'OBS Project', 'category' => 'Media and graphics', 'winget_id' => 'OBSProject.OBSStudio', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe', 'description' => 'Screen recording and streaming.'],
 
@@ -34,7 +36,7 @@ return [
         ['key' => 'keepassxc', 'name' => 'KeePassXC', 'publisher' => 'KeePassXC Team', 'category' => 'Utilities', 'winget_id' => 'KeePassXCTeam.KeePassXC', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\KeePassXC\\KeePassXC.exe', 'description' => 'Password manager.'],
         ['key' => 'putty', 'name' => 'PuTTY', 'publisher' => 'Simon Tatham', 'category' => 'Utilities', 'winget_id' => 'PuTTY.PuTTY', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\PuTTY\\putty.exe', 'description' => 'SSH and telnet client.'],
         ['key' => 'winscp', 'name' => 'WinSCP', 'publisher' => 'Martin Prikryl', 'category' => 'Utilities', 'winget_id' => 'WinSCP.WinSCP', 'scope' => 'machine', 'detection' => null, 'description' => 'SFTP, FTP and SCP file transfer.'],
-        ['key' => 'powershell', 'name' => 'PowerShell 7', 'publisher' => 'Microsoft', 'category' => 'Utilities', 'winget_id' => 'Microsoft.PowerShell', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', 'description' => 'Current PowerShell, next to Windows PowerShell 5.1.'],
+        ['key' => 'powershell', 'name' => 'PowerShell 7', 'publisher' => 'Microsoft', 'category' => 'Utilities', 'winget_id' => 'Microsoft.PowerShell', 'scope' => 'machine', 'installer_type' => 'msi', 'detection' => 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', 'description' => 'Current PowerShell, next to Windows PowerShell 5.1.'],
 
         // Development
         ['key' => 'vscode', 'name' => 'Visual Studio Code', 'publisher' => 'Microsoft', 'category' => 'Development', 'winget_id' => 'Microsoft.VisualStudioCode', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Microsoft VS Code\\Code.exe', 'description' => 'Code editor.'],

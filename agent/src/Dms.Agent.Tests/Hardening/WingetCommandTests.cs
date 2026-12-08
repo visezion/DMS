@@ -97,7 +97,17 @@ public sealed class WingetCommandTests
         Assert.NotEqual(string.Empty, problem);
     }
 
+    [Fact]
+    public void An_installer_type_picks_for_example_the_MSI_of_a_package_that_also_has_an_MSIX()
+    {
+        WingetCommand.Options o = WingetCommand.Parse(Payload(("winget_id", "Microsoft.PowerShell"), ("scope", "machine"), ("installer_type", "MSI")), out _)!;
+
+        Assert.Equal("install --id Microsoft.PowerShell --exact --source winget --scope machine --installer-type msi --silent --accept-package-agreements --accept-source-agreements --disable-interactivity", WingetCommand.InstallArguments(o));
+        Assert.DoesNotContain("--installer-type", WingetCommand.UninstallArguments(o));
+    }
+
     [Theory]
+    [InlineData("installer_type", "msi --force")]
     [InlineData("scope", "everyone")]
     [InlineData("version", "1.0 --force")]
     [InlineData("source", "msstore;calc")]

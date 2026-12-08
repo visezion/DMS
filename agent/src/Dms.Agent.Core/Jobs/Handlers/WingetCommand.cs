@@ -18,8 +18,11 @@ public static class WingetCommand
     private static readonly Regex SourcePattern = new("^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$", RegexOptions.Compiled);
     private static readonly Regex AppInstallerFolder = new(@"^Microsoft\.DesktopAppInstaller_(?<version>[0-9.]+)_(x64|arm64)__8wekyb3d8bbwe$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
+    /// <summary>The installer types winget can be asked for (--installer-type), for a package that offers several (for example MSI and MSIX).</summary>
+    private static readonly HashSet<string> InstallerTypes = new(StringComparer.Ordinal) { "msi", "msix", "exe", "wix", "inno", "nullsoft", "burn", "portable", "zip", "appx" };
+
     /// <summary>The validated options of one winget job.</summary>
-    public sealed record Options(string Id, string? Scope, string? Version, string Source);
+    public sealed record Options(string Id, string? Scope, string? Version, string Source, string? InstallerType = null);
 
     /// <summary>Reads and checks winget_id, scope (machine|user), version and source (default winget). Returns null with a reason when one is not acceptable.</summary>
     public static Options? Parse(Dictionary<string, object?> payload, out string problem)
@@ -28,6 +31,7 @@ public static class WingetCommand
         string scope = Read(payload, "scope").ToLowerInvariant();
         string version = Read(payload, "version");
         string source = Read(payload, "source");
+        string installerType = Read(payload, "installer_type").ToLowerInvariant();
         problem = string.Empty;
         if (!IdPattern.IsMatch(id))
         {
@@ -44,6 +48,11 @@ public static class WingetCommand
             problem = "version is not a valid package version.";
             return null;
         }
+        if (installerType.Length > 0 && !InstallerTypes.Contains(installerType))
+        {
+            problem = "installer_type must be one of: " + string.Join(", ", InstallerTypes.Order()) + ".";
+            return null;
+        }
         if (source.Length == 0)
         {
             source = "winget";
@@ -54,7 +63,7 @@ public static class WingetCommand
             return null;
         }
 
-        return new Options(id, scope.Length > 0 ? scope : null, version.Length > 0 ? version : null, source);
+        return new Options(id, scope.Length > 0 ? scope : null, version.Length > 0 ? version : null, source, installerType.Length > 0 ? installerType : null);
     }
 
     public static string InstallArguments(Options o)
@@ -67,6 +76,10 @@ public static class WingetCommand
         if (o.Scope is not null)
         {
             words.AddRange(["--scope", o.Scope]);
+        }
+        if (o.InstallerType is not null)
+        {
+            words.AddRange(["--installer-type", o.InstallerType]);
         }
         words.AddRange(["--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]);
         return string.Join(' ', words);
