@@ -141,6 +141,19 @@ class GuiTestFindingsTest extends TestCase
         $this->get(route('admin.audit'))->assertOk()->assertSee('Security score '.$score.'%');
     }
 
+    public function test_the_hardware_page_shows_the_same_online_state_as_the_other_pages(): void
+    {
+        // Re-test: the page reads devices as plain rows, and calling the model method there was a 500.
+        $this->actingAs($this->makeUser(['devices.read']));
+        $this->makeDevice(['hostname' => 'HW-ONLINE', 'status' => 'online', 'last_seen_at' => now()]);
+        $this->makeDevice(['hostname' => 'HW-STALE', 'status' => 'online', 'last_seen_at' => now()->subDay()]);
+
+        $page = $this->get(route('admin.assets.hardware'))->assertOk()->assertSee('HW-ONLINE')->assertSee('HW-STALE');
+        $this->assertSame('offline', \App\Models\Device::presenceOf('online', now()->subDay()->toDateTimeString()));
+        $this->assertSame('online', \App\Models\Device::presenceOf('online', now()));
+        $this->assertSame('quarantined', \App\Models\Device::presenceOf('quarantined', now()));
+    }
+
     public function test_removing_a_switch_from_its_own_page_returns_to_the_list(): void
     {
         $this->actingAs($this->makeUser(['network.view', 'network.manage']));

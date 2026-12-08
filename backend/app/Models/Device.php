@@ -60,12 +60,19 @@ class Device extends Model
      */
     public function presence(): string
     {
-        $stored = strtolower((string) ($this->status ?? 'offline'));
+        return self::presenceOf($this->status, $this->last_seen_at);
+    }
+
+    /** The same for a plain row (a page that reads devices with the query builder gets stdClass rows, not models). */
+    public static function presenceOf(?string $status, mixed $lastSeenAt): string
+    {
+        $stored = strtolower((string) ($status ?? 'offline'));
         if (in_array($stored, ['pending', 'quarantined'], true)) {
             return $stored;
         }
+        $lastSeen = $lastSeenAt === null || $lastSeenAt === '' ? null : \Illuminate\Support\Carbon::parse($lastSeenAt);
 
-        return $this->last_seen_at !== null && $this->last_seen_at->gt(now()->subMinutes(self::onlineWindowMinutes())) ? 'online' : 'offline';
+        return $lastSeen !== null && $lastSeen->gt(now()->subMinutes(self::onlineWindowMinutes())) ? 'online' : 'offline';
     }
 
     public static function onlineWindowMinutes(): int

@@ -70,7 +70,7 @@
 
             <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-ticket-history>
                 <h3 class="text-lg font-semibold text-slate-900">History</h3>
-                <ol class="mt-2 space-y-1 text-sm">@foreach ($events as $e)<li class="border-b border-slate-100 pb-1" data-ticket-event data-event-type="{{ $e->type }}">{{ $e->summary }} <span class="text-xs text-slate-500">{{ $e->created_at->toDateTimeString() }} by {{ $e->actor_label }}</span></li>@endforeach</ol>
+                <ol class="mt-2 space-y-1 text-sm">@foreach ($events as $e)<li class="border-b border-slate-100 pb-1" data-ticket-event data-event-type="{{ $e->type }}">{{ $e->summary }} <span class="text-xs text-slate-500"><span>{{ $e->created_at->toDateTimeString() }}</span>@if ($e->actor_label) · <span translate="no">{{ $e->actor_label }}</span>@endif</span></li>@endforeach</ol>
             </div>
         </div>
 

@@ -57,6 +57,7 @@ class OpsController extends Controller
             );
         }
 
+        $this->forgetHeaderCache();
         $auditLogger->log('ops.settings.update.web', 'control_plane_settings', 'global', null, $settings, $request->user()?->id);
 
         return back()->with('status', 'Operational settings updated.');
@@ -92,6 +93,7 @@ class OpsController extends Controller
             ['key' => 'jobs.kill_switch'],
             ['value' => ['value' => $enabled], 'updated_by' => $user->id]
         );
+        $this->forgetHeaderCache();
 
         $auditLogger->log(
             'ops.kill_switch.toggle.web',
@@ -130,5 +132,20 @@ class OpsController extends Controller
         $auditLogger->log('keys.rotate.web', 'key_material', $newKey->id, ['active_kid' => $previous], ['kid' => $newKey->kid], $request->user()?->id);
 
         return back()->with('status', 'Command signing key rotated: '.$newKey->kid);
+    }
+
+    /**
+     * The header caches these settings for a short while: after the kill switch was restored it still said "Dispatch Halted"
+     * for up to half a minute (GUI test). Same keys as components/admin-layout.blade.php.
+     */
+    private function forgetHeaderCache(): void
+    {
+        $context = app(\App\Support\TenantContext::class);
+        $scopes = array_unique(array_filter([(string) ($context->tenantId() ?? ''), 'platform-all', 'none']));
+        foreach ($scopes as $scope) {
+            foreach (['security-settings', 'security-score'] as $key) {
+                \Illuminate\Support\Facades\Cache::forget('admin.layout.metrics.'.$scope.'.'.$key);
+            }
+        }
     }
 }
