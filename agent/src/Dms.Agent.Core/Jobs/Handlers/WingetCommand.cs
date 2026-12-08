@@ -83,6 +83,68 @@ public static class WingetCommand
         return string.Join(' ', words);
     }
 
+    private static readonly Regex VcLibsFolder = new(@"^Microsoft\.VCLibs\.140\.00(\.UWPDesktop)?_(?<version>[0-9.]+)_(?<arch>x64|arm64)__8wekyb3d8bbwe$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>Where and with which DLL folders winget has to start (see <see cref="StartEnvironment(string, Func{string, IEnumerable{string}})"/>).</summary>
+    public sealed record RunEnvironment(string WorkingDirectory, string? PathPrefix);
+
+    /// <summary>The real machine.</summary>
+    public static RunEnvironment StartEnvironment(string wingetPath) =>
+        StartEnvironment(wingetPath, dir => Directory.Exists(dir) ? Directory.EnumerateDirectories(dir) : []);
+
+    /// <summary>
+    /// winget.exe from the App Installer package needs the Visual C++ runtime that Windows normally supplies from the VCLibs framework
+    /// packages it depends on. Started directly (as SYSTEM, without the app alias) those folders are not searched and winget fails at start
+    /// with STATUS_DLL_NOT_FOUND (0xC0000135) on PCs without the Visual C++ Redistributable. So it is started in its own folder, with its
+    /// folder and the newest VCLibs (UWPDesktop and plain) folders of the same architecture in front of PATH.
+    /// </summary>
+    public static RunEnvironment StartEnvironment(string wingetPath, Func<string, IEnumerable<string>> directories)
+    {
+        string folder = Path.GetDirectoryName(wingetPath) ?? string.Empty;
+        string? windowsApps = Path.GetDirectoryName(folder);
+        Match installer = AppInstallerFolder.Match(Path.GetFileName(folder));
+        if (!installer.Success || string.IsNullOrEmpty(windowsApps))
+        {
+            return new RunEnvironment(folder, null); // a winget on PATH or the user alias finds its DLLs itself
+        }
+        string arch = folder.Contains("_arm64__", StringComparison.OrdinalIgnoreCase) ? "arm64" : "x64";
+
+        var best = new Dictionary<bool, (Version Version, string Path)>();
+        IEnumerable<string> candidates;
+        try
+        {
+            candidates = directories(windowsApps).ToList();
+        }
+        catch (Exception)
+        {
+            candidates = [];
+        }
+        foreach (string candidate in candidates)
+        {
+            Match m = VcLibsFolder.Match(Path.GetFileName(candidate.TrimEnd('\\', '/')));
+            if (!m.Success || !string.Equals(m.Groups["arch"].Value, arch, StringComparison.OrdinalIgnoreCase) || !Version.TryParse(m.Groups["version"].Value, out Version? version))
+            {
+                continue;
+            }
+            bool desktop = m.Groups[1].Success;
+            if (!best.TryGetValue(desktop, out var current) || version > current.Version)
+            {
+                best[desktop] = (version, candidate);
+            }
+        }
+
+        var prefix = new List<string> { folder };
+        foreach (bool desktop in new[] { true, false })
+        {
+            if (best.TryGetValue(desktop, out var hit))
+            {
+                prefix.Add(hit.Path);
+            }
+        }
+
+        return new RunEnvironment(folder, string.Join(';', prefix));
+    }
+
     /// <summary>The real machine: PATH, then Program Files\WindowsApps, then the user's WindowsApps alias.</summary>
     public static string? Resolve() => Resolve(
         File.Exists,

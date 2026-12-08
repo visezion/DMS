@@ -45,7 +45,8 @@ public sealed class WingetInstallHandler : IJobHandler
             return ("failed", 1, new { error = WingetCommand.NotFoundMessage, error_code = WingetCommand.NotFoundCode });
         }
 
-        var result = await ProcessRunner.RunAsync(winget, WingetCommand.InstallArguments(options), cancellationToken);
+        WingetCommand.RunEnvironment environment = WingetCommand.StartEnvironment(winget);
+        var result = await ProcessRunner.RunAsync(winget, WingetCommand.InstallArguments(options), cancellationToken, environment.WorkingDirectory, environment.PathPrefix);
 
         bool detected = !hasDetection || PolicyApplyHandler.EvaluateDetection(envelope.Payload);
         string status = InstallerExitCodes.IsWingetInstallSuccess(result.ExitCode) && detected ? "success" : "failed";
@@ -75,7 +76,8 @@ public sealed class WingetUninstallHandler : IJobHandler
             return ("failed", 1, new { error = WingetCommand.NotFoundMessage, error_code = WingetCommand.NotFoundCode });
         }
 
-        var result = await ProcessRunner.RunAsync(winget, WingetCommand.UninstallArguments(options), cancellationToken);
+        WingetCommand.RunEnvironment environment = WingetCommand.StartEnvironment(winget);
+        var result = await ProcessRunner.RunAsync(winget, WingetCommand.UninstallArguments(options), cancellationToken, environment.WorkingDirectory, environment.PathPrefix);
 
         // "No installed package found" means the app is already gone, which is what an uninstall wants.
         bool alreadyAbsent = result.ExitCode == InstallerExitCodes.WingetNoPackageFound;

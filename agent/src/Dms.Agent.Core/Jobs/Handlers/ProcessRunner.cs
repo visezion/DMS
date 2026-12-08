@@ -46,22 +46,36 @@ internal static class ProcessRunner
         }
     }
 
-    public static async Task<(int ExitCode, string StdOut, string StdErr)> RunAsync(string fileName, string arguments, CancellationToken cancellationToken)
+    public static Task<(int ExitCode, string StdOut, string StdErr)> RunAsync(string fileName, string arguments, CancellationToken cancellationToken) =>
+        RunAsync(fileName, arguments, cancellationToken, null, null);
+
+    /// <summary>
+    /// Like <see cref="RunAsync(string, string, CancellationToken)"/>, started in <paramref name="workingDirectory"/> (when given) and with
+    /// <paramref name="pathPrefix"/> put in front of PATH for this process only (Windows also searches PATH for the DLLs a program loads).
+    /// </summary>
+    public static async Task<(int ExitCode, string StdOut, string StdErr)> RunAsync(string fileName, string arguments, CancellationToken cancellationToken, string? workingDirectory, string? pathPrefix)
     {
-        using var process = new Process
+        var startInfo = new ProcessStartInfo
         {
-            StartInfo = new ProcessStartInfo
-            {
-                FileName = fileName,
-                Arguments = arguments,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                // A closed stdin: tools that end with "Press Enter to Continue" (CiTool without --json) must never wait on an inherited input.
-                RedirectStandardInput = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            }
+            FileName = fileName,
+            Arguments = arguments,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            // A closed stdin: tools that end with "Press Enter to Continue" (CiTool without --json) must never wait on an inherited input.
+            RedirectStandardInput = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
         };
+        if (!string.IsNullOrEmpty(workingDirectory) && Directory.Exists(workingDirectory))
+        {
+            startInfo.WorkingDirectory = workingDirectory;
+        }
+        if (!string.IsNullOrEmpty(pathPrefix))
+        {
+            startInfo.Environment["PATH"] = pathPrefix + ";" + (Environment.GetEnvironmentVariable("PATH") ?? string.Empty);
+        }
+
+        using var process = new Process { StartInfo = startInfo };
 
         process.Start();
         process.StandardInput.Close();

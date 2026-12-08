@@ -62,6 +62,30 @@ public sealed class WingetCommandTests
         Assert.Equal(alias, WingetCommand.Resolve(p => p == alias, _ => [], null, ProgramFiles, @"C:\Users\x\AppData\Local"));
     }
 
+    [Fact]
+    public void App_Installer_winget_starts_in_its_folder_with_the_newest_VCLibs_of_its_architecture_on_PATH()
+    {
+        string winget = Path.Combine(WindowsApps, "Microsoft.DesktopAppInstaller_1.29.379.0_x64__8wekyb3d8bbwe", "winget.exe");
+        string desktopOld = Path.Combine(WindowsApps, "Microsoft.VCLibs.140.00.UWPDesktop_14.0.30704.0_x64__8wekyb3d8bbwe");
+        string desktopNew = Path.Combine(WindowsApps, "Microsoft.VCLibs.140.00.UWPDesktop_14.0.33519.0_x64__8wekyb3d8bbwe");
+        string desktopX86 = Path.Combine(WindowsApps, "Microsoft.VCLibs.140.00.UWPDesktop_14.0.33519.0_x86__8wekyb3d8bbwe");
+        string plain = Path.Combine(WindowsApps, "Microsoft.VCLibs.140.00_14.0.33519.0_x64__8wekyb3d8bbwe");
+
+        WingetCommand.RunEnvironment env = WingetCommand.StartEnvironment(winget, _ => [desktopOld, desktopX86, plain, desktopNew]);
+
+        Assert.Equal(Path.GetDirectoryName(winget), env.WorkingDirectory);
+        Assert.Equal(string.Join(';', Path.GetDirectoryName(winget), desktopNew, plain), env.PathPrefix);
+    }
+
+    [Fact]
+    public void A_winget_found_on_PATH_needs_no_extra_folders()
+    {
+        WingetCommand.RunEnvironment env = WingetCommand.StartEnvironment(@"C:\Tools\winget.exe", _ => throw new InvalidOperationException("not listed"));
+
+        Assert.Equal(@"C:\Tools", env.WorkingDirectory);
+        Assert.Null(env.PathPrefix);
+    }
+
     [Theory]
     [InlineData("Google.Chrome & calc")]
     [InlineData("Google.Chrome --override x")]
