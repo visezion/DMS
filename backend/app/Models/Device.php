@@ -53,4 +53,24 @@ class Device extends Model
     {
         return $this->hasMany(ProtectionCommand::class, 'device_id');
     }
+
+    /**
+     * The status pages show: pending and quarantined as stored, otherwise online only while the last check-in is more recent than
+     * jobs.online_window_minutes (default 2). Some pages showed the stored column, which stays "online" after a PC goes away.
+     */
+    public function presence(): string
+    {
+        $stored = strtolower((string) ($this->status ?? 'offline'));
+        if (in_array($stored, ['pending', 'quarantined'], true)) {
+            return $stored;
+        }
+
+        return $this->last_seen_at !== null && $this->last_seen_at->gt(now()->subMinutes(self::onlineWindowMinutes())) ? 'online' : 'offline';
+    }
+
+    public static function onlineWindowMinutes(): int
+    {
+        // Read once per request (a list page asks for every device).
+        return once(fn (): int => max(1, (int) (ControlPlaneSetting::query()->find('jobs.online_window_minutes')?->value['value'] ?? 2)));
+    }
 }

@@ -95,6 +95,24 @@ class GuiTestFindingsTest extends TestCase
         $this->assertSame([$valid], \App\Models\ControlPlaneSetting::query()->where('key', 'scripts.allowed_sha256')->value('value')['value']);
     }
 
+    public function test_an_asset_needs_a_name_model_or_serial_and_a_warranty_after_the_purchase(): void
+    {
+        $this->actingAs($this->makeUser(['assets.view', 'assets.manage']));
+
+        $this->post(route('admin.assets.register.store'), [])->assertSessionHasErrors('name');
+        $this->post(route('admin.assets.register.store'), ['name' => 'Beamer', 'purchase_date' => '2026-05-01', 'warranty_end' => '2026-01-01'])->assertSessionHasErrors('warranty_end');
+        $this->post(route('admin.assets.register.store'), ['serial_number' => 'SN-1'])->assertSessionHasNoErrors();
+    }
+
+    public function test_a_risk_mapping_with_maximum_below_minimum_is_refused(): void
+    {
+        $this->actingAs($this->makeUser(['autonomous.manage', 'autonomous.view']));
+        $base = ['name' => 'High risk', 'trigger_type' => 'risk_score', 'candidate_actions' => ['require_manual_investigation']];
+
+        $this->post(route('admin.intelligence.autonomous.mappings.store'), $base + ['minimum_risk_score' => 20, 'maximum_risk_score' => 10])->assertSessionHasErrors('maximum_risk_score');
+        $this->post(route('admin.intelligence.autonomous.mappings.store'), $base + ['maximum_risk_score' => 10])->assertSessionDoesntHaveErrors('maximum_risk_score');
+    }
+
     public function test_removing_a_switch_from_its_own_page_returns_to_the_list(): void
     {
         $this->actingAs($this->makeUser(['network.view', 'network.manage']));

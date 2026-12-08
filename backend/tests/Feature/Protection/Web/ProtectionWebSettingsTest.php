@@ -90,6 +90,11 @@ class ProtectionWebSettingsTest extends TestCase
         $response->assertSessionHasErrors(['offline_after_minutes', 'default_command_expiry_minutes', 'max_maintenance_concurrency', 'recovery_max_codes_per_device_per_hour', 'event_retention_days', 'artifact_base_url']);
         $this->assertSame(15, app(ProtectionSettings::class)->offlineAfterMinutes());
         $this->assertSame(0, AuditLog::query()->where('action', 'protection.settings.update')->count());
+
+        // A link to localhost is refused when it is saved, as the page says (GUI test).
+        $this->post(route('admin.protection.settings.update'), $this->form(['artifact_base_url' => 'http://localhost:9304']))->assertSessionHasErrors('artifact_base_url');
+        $this->post(route('admin.protection.settings.update'), $this->form(['artifact_base_url' => 'http://127.0.0.1']))->assertSessionHasErrors('artifact_base_url');
+        $this->assertSame(0, AuditLog::query()->where('action', 'protection.settings.update')->count());
     }
 
     public function test_changing_settings_needs_the_manage_permission(): void

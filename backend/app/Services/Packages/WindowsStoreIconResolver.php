@@ -26,7 +26,15 @@ class WindowsStoreIconResolver
         $best = null;
         foreach ($queries as $query) {
             $searchUrl = 'https://apps.microsoft.com/search?query='.urlencode($query);
-            $searchResponse = Http::timeout(12)->retry(1, 200)->get($searchUrl);
+            // Without internet (or with a TLS-inspecting proxy) the icon is simply missing: one warning line instead of an
+            // ERROR with a stack trace for every package (GUI test).
+            try {
+                $searchResponse = Http::timeout(12)->retry(1, 200, throw: false)->get($searchUrl);
+            } catch (\Throwable $e) {
+                \Illuminate\Support\Facades\Log::warning('Package icon lookup skipped: the Microsoft Store could not be reached.', ['reason' => mb_substr($e->getMessage(), 0, 200)]);
+
+                return null;
+            }
             if (! $searchResponse->successful()) {
                 continue;
             }
@@ -40,7 +48,11 @@ class WindowsStoreIconResolver
 
             foreach ($productIds as $productId) {
                 $detailsUrl = 'https://storeedgefd.dsx.mp.microsoft.com/v9.0/products/'.$productId.'?market=US&locale=en-US&deviceFamily=Windows.Desktop';
-                $detailsResponse = Http::timeout(12)->retry(1, 200)->get($detailsUrl);
+                try {
+                    $detailsResponse = Http::timeout(12)->retry(1, 200, throw: false)->get($detailsUrl);
+                } catch (\Throwable) {
+                    continue;
+                }
                 if (! $detailsResponse->successful()) {
                     continue;
                 }

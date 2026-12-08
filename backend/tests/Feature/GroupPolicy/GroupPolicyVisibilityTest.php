@@ -35,7 +35,8 @@ class GroupPolicyVisibilityTest extends TestCase
     {
         $this->actingAs($this->makeSuperAdmin());
         foreach ($this->pages() as $url) {
-            $this->get($url)->assertNotFound();
+            // The 404 page says what to set up (GUI test: a bare "Page not found").
+            $this->get($url)->assertNotFound()->assertSee('Group Policy appears once DMS is connected to your Samba AD domain');
         }
         $this->post(route('admin.gpo.store'), ['name' => 'X'])->assertNotFound();
         $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('data-gpo-nav', false);

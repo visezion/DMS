@@ -21,7 +21,7 @@ class DashboardController extends Controller
     public function dashboard(): View
     {
         $windowStart = now()->subDays(6)->startOfDay();
-        $onlineThreshold = now()->subMinutes(2);
+        $onlineThreshold = now()->subMinutes(Device::onlineWindowMinutes());
         $days = collect(range(6, 0))
             ->map(fn (int $daysAgo) => now()->subDays($daysAgo)->toDateString())
             ->values();

@@ -151,6 +151,22 @@ class MaintenanceDispatcherTest extends TestCase
         $this->assertTrue(ProtectionEvent::query()->where('device_id', $device->id)->where('type', 'maintenance_dispatched')->exists());
     }
 
+    public function test_cancelling_the_command_marks_its_maintenance_run_cancelled(): void
+    {
+        // GUI test: a cancelled maintenance command stayed "dispatched" in the run history and the reports.
+        $this->at('2026-11-27T01:00:00Z');
+        $device = $this->protectedDevice();
+        $schedule = $this->schedule('device', $device->id);
+        $this->at('2026-11-27T02:00:00Z');
+        $this->dispatcher()->run();
+        $execution = $this->executionsOf($schedule)->sole();
+
+        app(\App\Services\Protection\ProtectionCommandService::class)->cancel(ProtectionCommand::query()->findOrFail($execution->protection_command_id), null);
+
+        $this->assertSame('cancelled', $execution->refresh()->status);
+        $this->assertSame('cancelled', $execution->outcome);
+    }
+
     public function test_the_payload_is_the_existing_package_payload_with_a_fresh_signed_link(): void
     {
         config(['app.url' => 'https://dms.school.example']);

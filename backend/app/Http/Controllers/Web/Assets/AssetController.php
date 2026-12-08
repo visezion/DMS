@@ -185,7 +185,8 @@ class AssetController extends Controller
         $unique = \Illuminate\Validation\Rule::unique('assets', 'asset_tag')->ignore($asset?->id);
         $v = $request->validate([
             'asset_tag' => $asset ? ['prohibited'] : ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/', $unique],
-            'name' => ['nullable', 'string', 'max:190'],
+            // An empty form created a nameless asset (GUI test): something must tell people what it is.
+            'name' => [$asset ? 'nullable' : 'required_without_all:model,serial_number', 'nullable', 'string', 'max:190'],
             'kind' => ['nullable', 'in:'.implode(',', array_keys(Asset::KINDS))],
             'manufacturer' => ['nullable', 'string', 'max:190'], 'model' => ['nullable', 'string', 'max:190'], 'serial_number' => ['nullable', 'string', 'max:190'],
             'status' => ['nullable', 'in:'.implode(',', array_keys(Asset::STATUSES))],
@@ -193,7 +194,11 @@ class AssetController extends Controller
             'site' => ['nullable', 'string', 'max:120'], 'building' => ['nullable', 'string', 'max:120'], 'room' => ['nullable', 'string', 'max:120'],
             'supplier' => ['nullable', 'string', 'max:190'], 'purchase_date' => ['nullable', 'date'], 'purchase_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'currency' => ['nullable', 'string', 'max:8'], 'invoice_ref' => ['nullable', 'string', 'max:120'],
-            'warranty_end' => ['nullable', 'date'], 'warranty_provider' => ['nullable', 'string', 'max:190'],
+            'warranty_end' => ['nullable', 'date', function (string $attribute, mixed $value, \Closure $fail) use ($request): void {
+                if (filled($value) && filled($request->input('purchase_date')) && strtotime((string) $value) < strtotime((string) $request->input('purchase_date'))) {
+                    $fail('The warranty cannot end before the purchase date.');
+                }
+            }], 'warranty_provider' => ['nullable', 'string', 'max:190'],
             'notes' => ['nullable', 'string', 'max:5000'],
         ]);
 

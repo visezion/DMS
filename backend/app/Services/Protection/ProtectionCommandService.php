@@ -355,6 +355,8 @@ class ProtectionCommandService
                 'error_code' => $errorCode,
                 'result_summary' => ['message' => $reason],
             ])->save();
+            // The maintenance run of a cancelled command stayed "dispatched" in the run history and reports (GUI test).
+            $this->failMaintenanceExecution($command, MaintenanceExecution::STATUS_CANCELLED, 'cancelled');
 
             $this->audit->log('protection.command.cancel', 'protection_command', $command->id, $before, ['status' => 'cancelled', 'reason' => $reason, 'code' => $errorCode], $userId);
         });

@@ -623,12 +623,14 @@
                     <p class="mt-1 text-xs text-slate-600">Policy/install actions that depend on it may fail.</p>
                     <p id="global-agent-backend-meta" class="mt-2 text-[11px] font-mono text-slate-500">{{ $agentBackendHost }}:{{ $agentBackendPort }}@if($agentBackendError) | {{ $agentBackendError }}@endif</p>
                     <p class="mt-2 text-xs text-slate-600">The server restarts it by itself. If this stays, check it on the server: <span translate="no" class="font-mono">sudo dmsctl logs agent-backend</span></p>
+                    @unless(request()->routeIs('admin.agent'))
                     <div class="mt-3 flex flex-wrap gap-2">
                         <a href="{{ route('admin.agent') }}" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Open Agent Delivery</a>
                     </div>
+                    @endunless
                 </div>
                 <div class="rounded-xl border border-amber-200 bg-white/80 px-3 py-2 text-[11px] text-slate-600">
-                    This check refreshes automatically every 10 seconds.
+                    This check refreshes automatically every 10 seconds. Closing this notice hides it in this browser tab until the service has recovered and stops again.
                 </div>
             </div>
         </div>
@@ -718,7 +720,11 @@
         const agentEndpointLine = document.getElementById('agent-backend-endpoint-line');
         const backendStatusUrl = @json(route('admin.agent.backend.status'));
 
+        // Closing the notice keeps it closed for this browser session (it covered the buttons on every page load); it comes back
+        // only after the service was running again and stopped.
+        const dismissKey = 'dms.runtimeAlertDismissed';
         let popupDismissed = false;
+        try { popupDismissed = window.sessionStorage.getItem(dismissKey) === '1'; } catch (e) { popupDismissed = false; }
 
         function syncPopupVisibility() {
             if (!popup) return;
@@ -726,6 +732,7 @@
             popup.classList.toggle('hidden', !hasAlert || popupDismissed);
             if (!hasAlert) {
                 popupDismissed = false;
+                try { window.sessionStorage.removeItem(dismissKey); } catch (e) { /* storage unavailable */ }
             }
             window.syncAdminModalState?.();
         }
@@ -733,7 +740,9 @@
         if (closeBtn) {
             closeBtn.addEventListener('click', function () {
                 popupDismissed = true;
+                try { window.sessionStorage.setItem(dismissKey, '1'); } catch (e) { /* storage unavailable */ }
                 popup?.classList.add('hidden');
+                window.syncAdminModalState?.();
             });
         }
 

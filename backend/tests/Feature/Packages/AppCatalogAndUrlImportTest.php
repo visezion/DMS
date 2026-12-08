@@ -192,6 +192,16 @@ class AppCatalogAndUrlImportTest extends TestCase
         $this->assertSame(0, PackageModel::query()->count());
     }
 
+    public function test_network_failures_are_shown_in_plain_words(): void
+    {
+        // GUI test: the page showed "cURL error 60: SSL certificate problem: unable to get local issuer certificate ...".
+        $readable = \App\Services\Packages\PackageUrlImportService::readableError('cURL error 60: SSL certificate problem: unable to get local issuer certificate (see https://curl.se/libcurl/c/libcurl-errors.html)');
+        $this->assertStringNotContainsString('cURL', $readable);
+        $this->assertStringContainsString('certificate', $readable);
+        $this->assertStringContainsString('could not be found', \App\Services\Packages\PackageUrlImportService::readableError('cURL error 6: Could not resolve host: x'));
+        $this->assertSame('This file is not a Windows installer (MSI or EXE).', \App\Services\Packages\PackageUrlImportService::readableError('This file is not a Windows installer (MSI or EXE).'));
+    }
+
     public function test_the_inspector_reads_name_and_version_from_the_file_name(): void
     {
         $this->assertSame(['LibreOffice', '24.8.2'], InstallerInspector::nameAndVersion('LibreOffice_24.8.2_Win_x86-64.msi'));

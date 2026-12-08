@@ -235,12 +235,14 @@ class ClassroomController extends Controller
             'device_group_id' => ['nullable', 'string', 'max:64'], 'device_ids' => ['nullable', 'array'], 'device_ids.*' => ['string', 'max:64'],
         ]);
         $room = $roomId ? ClassroomRoom::query()->findOrFail($roomId) : new ClassroomRoom(['id' => (string) Str::orderedUuid(), 'active' => true]);
+        $previousGroup = $room->device_group_id;
         $room->fill(collect($data)->only(['name', 'building', 'site', 'capacity', 'notes'])->all());
         $room->device_group_id = ($data['device_group_id'] ?? null) ?: null;
         $room->save();
 
         $ids = collect($data['device_ids'] ?? []);
-        if ($room->device_group_id) {
+        // Only when the group is chosen or changed: on later saves the ticked PCs decide, otherwise an unticked PC came back.
+        if ($room->device_group_id && $room->device_group_id !== $previousGroup) {
             // A protection group is a room: its PCs join the room (a PC is in one room only).
             $ids = $ids->merge(\Illuminate\Support\Facades\DB::table('device_group_memberships')->where('device_group_id', $room->device_group_id)->pluck('device_id'));
         }
@@ -354,6 +356,10 @@ class ClassroomController extends Controller
         $start = CarbonImmutable::parse($data['starts_at'], (string) config('app.timezone', 'UTC'))->utc();
         if ($data['recurrence'] !== 'none' && empty($data['recurrence_until'])) {
             return back()->withInput()->with('classroom_error', ['code' => 'until_required', 'message' => 'A repeating class needs an end date.']);
+        }
+        // "Weekly until 1 Dec" for a class starting on 8 Dec was saved and meant nothing (GUI test).
+        if ($data['recurrence'] !== 'none' && CarbonImmutable::parse($data['recurrence_until'], (string) config('app.timezone', 'UTC'))->endOfDay()->utc()->lessThan($start)) {
+            return back()->withInput()->with('classroom_error', ['code' => 'until_before_start', 'message' => 'The end date of a repeating class cannot be before its first class.']);
         }
         if ($start->addMinutes((int) $data['duration_minutes'])->lessThanOrEqualTo(now()) && $data['recurrence'] === 'none') {
             return back()->withInput()->with('classroom_error', ['code' => 'in_the_past', 'message' => 'That class is already over.']);

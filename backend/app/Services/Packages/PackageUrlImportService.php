@@ -74,8 +74,25 @@ class PackageUrlImportService
             ] + $import);
         } catch (Throwable $e) {
             Storage::deleteDirectory($dir);
-            $this->put(['status' => 'failed', 'error' => mb_substr($e->getMessage(), 0, 500)] + $import);
+            $this->put(['status' => 'failed', 'error' => mb_substr(self::readableError($e->getMessage()), 0, 500)] + $import);
         }
+    }
+
+    /** A network failure in plain words; the page showed raw cURL text (GUI test). Other messages are DMS's own and stay. */
+    public static function readableError(string $message): string
+    {
+        if (preg_match('/cURL error (\d+)/', $message, $m) !== 1) {
+            return $message;
+        }
+
+        return match ((int) $m[1]) {
+            6 => 'The address could not be found: check the link and the DNS settings of the DMS server.',
+            7 => 'The website refused the connection.',
+            28 => 'The website did not answer in time. Try again later.',
+            35, 51, 58, 60 => 'The secure connection could not be checked: the DMS server does not trust the website\'s certificate (check its date and time and its CA certificates).',
+            47 => 'The link redirects too many times.',
+            default => 'DMS could not download the file (network error '.$m[1].').',
+        };
     }
 
     /**

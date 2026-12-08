@@ -43,8 +43,15 @@ class ProtectionSettingsController extends ProtectionWebController
             'max_maintenance_concurrency' => ['required', 'integer', 'min:1', 'max:500'],
             'recovery_max_codes_per_device_per_hour' => ['required', 'integer', 'min:1', 'max:100'],
             'event_retention_days' => ['required', 'integer', 'min:7', 'max:3650'],
-            'artifact_base_url' => ['nullable', 'url', 'max:255'],
+            'artifact_base_url' => ['nullable', 'url:http,https', 'max:255'],
         ]);
+        // As the page says: client PCs cannot reach a link to localhost. It was only refused later, when a download link was made.
+        $validator->after(function ($v) use ($request): void {
+            $host = strtolower(trim((string) parse_url((string) $request->input('artifact_base_url', ''), PHP_URL_HOST), '[]'));
+            if ($host === 'localhost' || str_ends_with($host, '.localhost') || str_starts_with($host, '127.') || $host === '::1' || $host === '0.0.0.0') {
+                $v->errors()->add('artifact_base_url', 'Client PCs cannot reach localhost. Use this server\'s LAN address or DNS name.');
+            }
+        });
         if ($validator->fails()) {
             return redirect()->route('admin.protection.settings')->withErrors($validator)->withInput();
         }

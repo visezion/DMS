@@ -88,6 +88,8 @@ class RelayAdminTest extends TestCase
         $this->actingAs($manager)->post(route('admin.relays.store'), ['relay_id' => 'branch-north', 'name' => 'Dup'])->assertSessionHasErrors('relay_id');
         $this->actingAs($manager)->post(route('admin.relays.store'), ['relay_id' => 'bad id!', 'name' => 'Bad'])->assertSessionHasErrors('relay_id');
         $this->actingAs($manager)->post(route('admin.relays.store'), ['relay_id' => 'ok-id', 'name' => 'Ok', 'url' => 'not a url'])->assertSessionHasErrors('url');
+        // Only http(s): an ftp:// address was registered (GUI test).
+        $this->actingAs($manager)->post(route('admin.relays.store'), ['relay_id' => 'ok-id', 'name' => 'Ok', 'url' => 'ftp://x'])->assertSessionHasErrors('url');
     }
 
     public function test_disable_enable_revoke_and_token_actions_are_audited(): void

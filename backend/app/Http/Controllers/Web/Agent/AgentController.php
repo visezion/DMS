@@ -225,8 +225,15 @@ class AgentController extends Controller
             'enroll' => $baseUrl.'/device/enroll',
         ];
 
+        // This server's own address is usually a LAN address, which the guard against requests to internal hosts refuses: the
+        // pre-filled address could never pass (GUI test). Only this server's own origins skip it; any other address is checked.
+        $ownOrigins = array_filter([
+            strtolower($request->getSchemeAndHttpHost()),
+            strtolower(rtrim((string) preg_replace('#^(https?://[^/]+).*$#i', '$1', (string) config('app.url')), '/')),
+        ]);
+        $isOwn = in_array(strtolower((string) preg_replace('#^(https?://[^/]+).*$#i', '$1', $baseUrl)), $ownOrigins, true);
         try {
-            foreach ($targets as $url) {
+            foreach ($isOwn ? [] : $targets as $url) {
                 app(RemoteArtifactService::class)->assertRemoteArtifactUrlIsAllowed($url);
             }
         } catch (\RuntimeException $e) {

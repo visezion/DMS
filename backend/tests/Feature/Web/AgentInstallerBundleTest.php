@@ -159,6 +159,20 @@ class AgentInstallerBundleTest extends TestCase
             ->assertSessionHasErrors('agent_connectivity');
     }
 
+    public function test_agent_connectivity_accepts_this_servers_own_lan_address(): void
+    {
+        $user = $this->createUserWithPermission('jobs.write');
+        config(['app.url' => 'http://10.20.0.5']);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response(['ok' => true], 200)]);
+
+        $this->from('/admin/agent')
+            ->actingAs($user)
+            ->post('/admin/agent/test-connectivity', ['api_base_url' => 'http://10.20.0.5/api/v1'])
+            ->assertRedirect('/admin/agent')
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('status', 'Connectivity test passed.');
+    }
+
     private function createAgentRelease(): AgentRelease
     {
         $fileName = 'dms-agent-1.0.0-win-x64-abcd1234.zip';

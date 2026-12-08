@@ -58,7 +58,9 @@ class AutonomousDecisionExecutor
             'status' => $status,
             'executed_at' => $status === AutonomousDecisionStatus::EXECUTED ? now() : null,
             'execution_reference' => $plan->id,
-            'failure_reason' => $status === AutonomousDecisionStatus::FAILED ? 'Remediation plan could not enter execution.' : null,
+            'failure_reason' => $status === AutonomousDecisionStatus::FAILED
+                ? 'The remediation plan could not start ('.($plan->status ?? 'failed').')'.(trim((string) $latestResult?->error_text) !== '' ? ': '.mb_substr((string) $latestResult->error_text, 0, 300) : '.')
+                : null,
         ]);
 
         $this->auditLogger->log(

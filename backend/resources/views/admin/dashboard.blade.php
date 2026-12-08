@@ -168,7 +168,7 @@
             @else
                 <ul class="ds-list">
                     @foreach($recent_devices as $device)
-                        @php [$tone, $text] = $statusBadge($device->status); @endphp
+                        @php [$tone, $text] = $statusBadge($device->presence()); @endphp
                         <li>
                             <div class="min-w-0 flex-1">
                                 @if($can('devices.read') || $can('devices.write'))
