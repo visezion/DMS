@@ -127,12 +127,12 @@ public sealed class WingetCommandTests
     }
 
     [Fact]
-    public void Without_options_the_old_arguments_stay_plus_the_winget_source()
+    public void Without_options_install_adds_the_winget_source_and_uninstall_matches_on_the_id_alone()
     {
         WingetCommand.Options o = WingetCommand.Parse(Payload(("winget_id", "7zip.7zip")), out _)!;
 
         Assert.Equal("install --id 7zip.7zip --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity", WingetCommand.InstallArguments(o));
-        Assert.Equal("uninstall --id 7zip.7zip --exact --source winget --silent --accept-source-agreements --disable-interactivity", WingetCommand.UninstallArguments(o));
+        Assert.Equal("uninstall --id 7zip.7zip --exact --silent --accept-source-agreements --disable-interactivity", WingetCommand.UninstallArguments(o));
     }
 
     [Fact]

@@ -85,16 +85,13 @@ public static class WingetCommand
         return string.Join(' ', words);
     }
 
-    public static string UninstallArguments(Options o)
-    {
-        var words = new List<string> { "uninstall", "--id", o.Id, "--exact", "--source", o.Source };
-        if (o.Scope is not null)
-        {
-            words.AddRange(["--scope", o.Scope]);
-        }
-        words.AddRange(["--silent", "--accept-source-agreements", "--disable-interactivity"]);
-        return string.Join(' ', words);
-    }
+    /// <summary>
+    /// No --source and no --scope: they only narrow which installed packages match, and on a lab PC "--source winget" did not match a
+    /// PowerShell that winget had installed, so winget answered "no installed package found" and the uninstall counted as already done.
+    /// The id alone finds the app however it was installed.
+    /// </summary>
+    public static string UninstallArguments(Options o) =>
+        string.Join(' ', new[] { "uninstall", "--id", o.Id, "--exact", "--silent", "--accept-source-agreements", "--disable-interactivity" });
 
     private static readonly Regex VcLibsFolder = new(@"^Microsoft\.VCLibs\.140\.00(\.UWPDesktop)?_(?<version>[0-9.]+)_(?<arch>x64|arm64)__8wekyb3d8bbwe$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
