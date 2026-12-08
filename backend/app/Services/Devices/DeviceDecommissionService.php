@@ -341,7 +341,7 @@ class DeviceDecommissionService
             return 'No DMS protection is installed on this PC.';
         }
 
-        $since = now();
+        $before = $this->stepRunIds($run, $index);
         app(ProtectionCommandService::class)->submit(new CommandSubmission(
             action: $action,
             params: [],
@@ -351,7 +351,7 @@ class DeviceDecommissionService
             requestedBy: $actor->id,
             confirmedBy: $actor,
         ));
-        $this->collectRuns($run, $index, $since, ['phase' => $phase, 'phase_started_at' => $since->toIso8601String()]);
+        $this->collectRuns($run, $index, $before, ['phase' => $phase, 'phase_started_at' => now()->toIso8601String()]);
 
         return $phase === 'native'
             ? 'Removing DMS Native Protection: the PC restarts into its original Windows.'
@@ -364,11 +364,11 @@ class DeviceDecommissionService
         if ($grants->isEmpty()) {
             return 'No temporary administrator rights are active.';
         }
-        $since = now();
+        $before = $this->stepRunIds($run, $index);
         foreach ($grants as $grant) {
             app(TempAdminService::class)->revoke($grant, $actor, 'PC removed from DMS');
         }
-        $this->collectRuns($run, $index, $since);
+        $this->collectRuns($run, $index, $before);
 
         return 'Removing temporary administrator rights: '.$grants->count();
     }
@@ -391,7 +391,7 @@ class DeviceDecommissionService
         $run->forceFill(['steps' => $steps])->save();
 
         $packages = $this->installedPackages($device->id);
-        $since = now();
+        $before = $this->stepRunIds($run, $index);
         $queued = 0;
         $notes = [];
         foreach ($packages as $p) {
@@ -402,7 +402,7 @@ class DeviceDecommissionService
                 $notes[] = $p['package']->name;
             }
         }
-        $this->collectRuns($run, $index, $since);
+        $this->collectRuns($run, $index, $before);
         // One line per fact (the page shows them as lines, and each line is translated on its own).
         $lines = [$queued > 0 ? 'Apps DMS installed that are being uninstalled: '.$queued : 'No apps installed by DMS.'];
         if ($notes !== []) {
@@ -417,7 +417,7 @@ class DeviceDecommissionService
 
     private function beginSettings(DeviceDecommission $run, int $index, Device $device, User $actor): ?string
     {
-        $since = now();
+        $before = $this->stepRunIds($run, $index);
         $parts = [];
         $policyJobs = 0;
         foreach ($run->steps[$index]['policy_version_ids'] ?? [] as $versionId) {
@@ -438,7 +438,7 @@ class DeviceDecommissionService
             app(LogonJobService::class)->queue($device, IdentityJobs::LOGON_UNINSTALL, ['reason' => 'PC removed from DMS'], '', $actor->id);
             $parts[] = 'The Windows sign-in package';
         }
-        $this->collectRuns($run, $index, $since);
+        $this->collectRuns($run, $index, $before);
 
         return $parts === [] ? 'No DMS settings to remove.' : implode("\n", ['Removing:', ...$parts]);
     }
@@ -449,25 +449,25 @@ class DeviceDecommissionService
         if ($account === null) {
             throw new RuntimeException('The managed local administrator of this PC is no longer known to DMS.');
         }
-        $since = now();
+        $before = $this->stepRunIds($run, $index);
         app(LapsService::class)->queueRotate($account, $actor->id, 'Final password before the PC leaves DMS');
-        $this->collectRuns($run, $index, $since);
+        $this->collectRuns($run, $index, $before);
 
         return "Setting a new password for the local administrator. It stays viewable after the removal.\nAccount: ".$account->account_name;
     }
 
     private function beginLeaveDomain(DeviceDecommission $run, int $index, Device $device, User $actor): ?string
     {
-        $since = now();
+        $before = $this->stepRunIds($run, $index);
         $this->queueJob($device, self::JOB_DOMAIN_LEAVE, ['workgroup' => 'WORKGROUP', 'decommission_id' => $run->id], $actor->id, 120, 95);
-        $this->collectRuns($run, $index, $since);
+        $this->collectRuns($run, $index, $before);
 
         return 'Leaving the domain (the PC joins the workgroup WORKGROUP).';
     }
 
     private function beginRemoveAgent(DeviceDecommission $run, int $index, Device $device, User $actor): ?string
     {
-        $since = now();
+        $before = $this->stepRunIds($run, $index);
         $this->queueJob($device, 'uninstall_agent', [
             'service_name' => 'DMSAgent',
             'install_dir' => 'C:\\Program Files\\DMS Agent',
@@ -476,7 +476,7 @@ class DeviceDecommissionService
             'restart_after_seconds' => 60,
             'decommission_id' => $run->id,
         ] + app(AgentUninstallAuthorization::class)->buildAgentUninstallAuthorizationPayload($actor), $actor->id, 60, 80);
-        $this->collectRuns($run, $index, $since);
+        $this->collectRuns($run, $index, $before);
 
         return 'Removing the DMS agent; the PC restarts a minute later to finish leaving the domain.';
     }
@@ -598,17 +598,26 @@ class DeviceDecommissionService
     // Helpers
     // ------------------------------------------------------------------------------------------------
 
-    /** Records the job runs of this step's job types that were created since $since. */
-    private function collectRuns(DeviceDecommission $run, int $index, \Illuminate\Support\Carbon $since, array $extra = []): void
+    /**
+     * Records the job runs of this step's job types that did not exist in $before (a snapshot taken just before the step sent its
+     * jobs). Comparing ids, not times: a retry within the same second must not pick up the failed run of the previous attempt.
+     *
+     * @param  list<string>  $before
+     */
+    private function collectRuns(DeviceDecommission $run, int $index, array $before, array $extra = []): void
     {
-        $types = self::STEP_JOB_TYPES[$run->steps[$index]['key']] ?? [];
-        $ids = JobRun::query()
+        $ids = array_values(array_diff($this->stepRunIds($run, $index), $before));
+        $this->setStep($run, $index, ['run_ids' => array_values(array_unique(array_merge($run->steps[$index]['run_ids'] ?? [], $ids)))] + $extra);
+    }
+
+    /** @return list<string> every job run of this PC with one of the step's job types */
+    private function stepRunIds(DeviceDecommission $run, int $index): array
+    {
+        return JobRun::query()
             ->join('jobs', 'jobs.id', '=', 'job_runs.job_id')
             ->where('job_runs.device_id', $run->device_id)
-            ->where('job_runs.created_at', '>=', $since->copy()->subSecond())
-            ->whereIn('jobs.job_type', $types)
-            ->pluck('job_runs.id')->all();
-        $this->setStep($run, $index, ['run_ids' => array_values(array_unique(array_merge($run->steps[$index]['run_ids'] ?? [], $ids)))] + $extra);
+            ->whereIn('jobs.job_type', self::STEP_JOB_TYPES[$run->steps[$index]['key']] ?? [])
+            ->pluck('job_runs.id')->map(fn ($id) => (string) $id)->all();
     }
 
     /** @param  array<string,mixed>  $payload */
