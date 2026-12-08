@@ -21,6 +21,45 @@ using Microsoft.Win32;
 
 namespace Dms.Agent.Core.Jobs.Handlers;
 
+/// <summary>
+/// After an uninstaller reported success: checks with the package's detection that the app is really gone. Some uninstallers (Mozilla's
+/// helper.exe) hand the work to a background copy and return at once, and on a lab PC Firefox stayed installed although winget reported
+/// "Successfully uninstalled". So the check waits a while, and an app that is still there makes the job fail instead of counting as removed.
+/// </summary>
+public static class UninstallVerification
+{
+    public const string StillInstalledCode = "still_installed";
+
+    public const string StillInstalledMessage = "The uninstaller reported success, but the app is still on the PC.";
+
+    public static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(2);
+
+    /// <summary>True when the detection no longer finds the app within <paramref name="timeout"/>, or when the job has no detection to check.</summary>
+    public static async Task<bool> WaitUntilRemovedAsync(
+        Dictionary<string, object?> payload, TimeSpan timeout, CancellationToken cancellationToken,
+        Func<Dictionary<string, object?>, bool>? stillDetected = null, TimeSpan? interval = null)
+    {
+        if (!PolicyApplyHandler.HasDetection(payload))
+        {
+            return true;
+        }
+        stillDetected ??= PolicyApplyHandler.EvaluateDetection;
+        DateTime until = DateTime.UtcNow + timeout;
+        while (true)
+        {
+            if (!stillDetected(payload))
+            {
+                return true;
+            }
+            if (DateTime.UtcNow >= until)
+            {
+                return false;
+            }
+            await Task.Delay(interval ?? TimeSpan.FromSeconds(5), cancellationToken);
+        }
+    }
+}
+
 public sealed class WingetInstallHandler : IJobHandler
 {
     public string JobType => "install_package";
@@ -82,7 +121,11 @@ public sealed class WingetUninstallHandler : IJobHandler
         // "No installed package found" means the app is already gone, which is what an uninstall wants.
         bool alreadyAbsent = result.ExitCode == InstallerExitCodes.WingetNoPackageFound;
         string status = InstallerExitCodes.IsWingetSuccess(result.ExitCode) || alreadyAbsent ? "success" : "failed";
-        return (status, result.ExitCode, new { result.StdOut, result.StdErr, winget_path = winget, scope = options.Scope, already_absent = alreadyAbsent, reboot_required = InstallerExitCodes.RequiresRestart(result.ExitCode) });
+        if (status == "success" && !await UninstallVerification.WaitUntilRemovedAsync(envelope.Payload, UninstallVerification.DefaultTimeout, cancellationToken))
+        {
+            return ("failed", result.ExitCode, new { result.StdOut, result.StdErr, winget_path = winget, error_code = UninstallVerification.StillInstalledCode, error = UninstallVerification.StillInstalledMessage });
+        }
+        return (status, result.ExitCode, new { result.StdOut, result.StdErr, winget_path = winget, scope = options.Scope, already_absent = alreadyAbsent, verified_removed = PolicyApplyHandler.HasDetection(envelope.Payload), reboot_required = InstallerExitCodes.RequiresRestart(result.ExitCode) });
     }
 }
 
@@ -163,6 +206,10 @@ public sealed class MsiUninstallHandler : IJobHandler
         string args = $"/x \"{productCode}\" {msiArgs}";
         var result = await ProcessRunner.RunAsync("msiexec", args, cancellationToken);
         string status = InstallerExitCodes.IsSuccess(result.ExitCode) ? "success" : "failed";
+        if (status == "success" && !await UninstallVerification.WaitUntilRemovedAsync(envelope.Payload, UninstallVerification.DefaultTimeout, cancellationToken))
+        {
+            return ("failed", result.ExitCode, new { result.StdOut, result.StdErr, product_code = productCode, error_code = UninstallVerification.StillInstalledCode, error = UninstallVerification.StillInstalledMessage });
+        }
         return (status, result.ExitCode, new { result.StdOut, result.StdErr, product_code = productCode });
     }
 }
@@ -274,6 +321,10 @@ public sealed class ExeUninstallHandler : IJobHandler
 
         var result = await ProcessRunner.RunAsync("cmd.exe", $"/c {command}", cancellationToken);
         string status = InstallerExitCodes.IsSuccess(result.ExitCode) ? "success" : "failed";
+        if (status == "success" && !agentUninstall && !await UninstallVerification.WaitUntilRemovedAsync(envelope.Payload, UninstallVerification.DefaultTimeout, cancellationToken))
+        {
+            return ("failed", result.ExitCode, new { result.StdOut, result.StdErr, command, error_code = UninstallVerification.StillInstalledCode, error = UninstallVerification.StillInstalledMessage });
+        }
         return (status, result.ExitCode, new { result.StdOut, result.StdErr, command });
     }
 }

@@ -77,6 +77,29 @@ public sealed class WingetCommandTests
         Assert.Equal(string.Join(';', Path.GetDirectoryName(winget), desktopNew, plain), env.PathPrefix);
     }
 
+    private static readonly Dictionary<string, object?> WithDetection = new() { ["detection"] = new Dictionary<string, object?> { ["type"] = "file", ["path"] = @"C:\Program Files\App\app.exe" } };
+
+    [Fact]
+    public async Task An_uninstall_counts_once_the_app_is_really_gone_also_when_the_uninstaller_finishes_in_the_background()
+    {
+        var answers = new Queue<bool>([true, true, false]);
+
+        Assert.True(await UninstallVerification.WaitUntilRemovedAsync(WithDetection, TimeSpan.FromSeconds(5), CancellationToken.None, _ => answers.Dequeue(), TimeSpan.FromMilliseconds(1)));
+        Assert.Empty(answers);
+    }
+
+    [Fact]
+    public async Task An_app_that_stays_installed_makes_the_uninstall_fail()
+    {
+        Assert.False(await UninstallVerification.WaitUntilRemovedAsync(WithDetection, TimeSpan.FromMilliseconds(30), CancellationToken.None, _ => true, TimeSpan.FromMilliseconds(5)));
+    }
+
+    [Fact]
+    public async Task Without_a_detection_rule_there_is_nothing_to_check()
+    {
+        Assert.True(await UninstallVerification.WaitUntilRemovedAsync(new Dictionary<string, object?>(), TimeSpan.Zero, CancellationToken.None, _ => throw new InvalidOperationException("not called")));
+    }
+
     [Fact]
     public void A_winget_found_on_PATH_needs_no_extra_folders()
     {

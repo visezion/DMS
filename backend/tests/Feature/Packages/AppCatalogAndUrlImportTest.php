@@ -84,6 +84,40 @@ class AppCatalogAndUrlImportTest extends TestCase
         $this->assertTrue(AuditLog::query()->where('action', 'package.catalog.added')->exists());
     }
 
+    public function test_uninstalls_carry_the_detection_so_the_pc_can_check_the_app_is_gone(): void
+    {
+        $device = $this->makeDevice(['hostname' => 'LAB-PC-UNINSTALL']);
+        $uninstall = app(\App\Services\Packages\PackageUninstallService::class);
+
+        $this->post(route('admin.packages.catalog.add'), ['key' => 'vlc']);
+        $vlc = PackageModel::query()->where('name', 'VLC media player')->firstOrFail();
+        $uninstall->queueUninstallForDeviceAndVersion($device->id, PackageVersion::query()->where('package_id', $vlc->id)->firstOrFail(), $vlc, null);
+        $job = \App\Models\DmsJob::query()->where('job_type', 'uninstall_package')->firstOrFail();
+        $this->assertSame('VideoLAN.VLC', $job->payload['winget_id']);
+        $this->assertSame(['type' => 'file', 'path' => 'C:\\Program Files\\VideoLAN\\VLC\\vlc.exe'], $job->payload['detection']);
+
+        // Mozilla's own silent uninstall replaces winget's, which reported success while the app stayed on a lab PC.
+        $this->post(route('admin.packages.catalog.add'), ['key' => 'firefox']);
+        $firefox = PackageModel::query()->where('name', 'Mozilla Firefox')->firstOrFail();
+        $uninstall->queueUninstallForDeviceAndVersion($device->id, PackageVersion::query()->where('package_id', $firefox->id)->firstOrFail(), $firefox, null);
+        $exe = \App\Models\DmsJob::query()->where('job_type', 'uninstall_exe')->firstOrFail();
+        $this->assertSame('"C:\\Program Files\\Mozilla Firefox\\uninstall\\helper.exe" /S', $exe->payload['command']);
+        $this->assertSame('C:\\Program Files\\Mozilla Firefox\\firefox.exe', $exe->payload['detection']['path']);
+    }
+
+    public function test_an_msi_uninstall_finds_the_product_code_in_the_saved_detection(): void
+    {
+        $device = $this->makeDevice(['hostname' => 'LAB-PC-MSI']);
+        $package = PackageModel::query()->create(['id' => (string) \Illuminate\Support\Str::uuid(), 'name' => '7-Zip MSI', 'slug' => '7zip-msi', 'package_type' => 'msi', 'is_active' => true]);
+        $version = PackageVersion::query()->create(['id' => (string) \Illuminate\Support\Str::uuid(), 'package_id' => $package->id, 'version' => '26.06', 'channel' => 'stable',
+            'detection_rules' => PackagePayloadBuilder::detectionFromForm('product_code', '{23170F69-40C1-2702-2606-000001000000}')]);
+
+        $result = app(\App\Services\Packages\PackageUninstallService::class)->queueUninstallForDeviceAndVersion($device->id, $version, $package, null);
+
+        $this->assertTrue($result['queued']);
+        $this->assertSame('{23170F69-40C1-2702-2606-000001000000}', \App\Models\DmsJob::query()->firstOrFail()->payload['product_code']);
+    }
+
     public function test_any_winget_id_can_be_added_but_not_one_that_could_add_arguments(): void
     {
         $this->post(route('admin.packages.catalog.winget'), ['winget_id' => 'Foo.Bar & calc', 'scope' => 'machine'])->assertSessionHasErrors('winget_id');

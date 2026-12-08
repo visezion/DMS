@@ -50,7 +50,7 @@ class AppCatalogService
             return $app['package'];
         }
 
-        return $this->create((string) $app['name'], (string) ($app['publisher'] ?? ''), (string) $app['winget_id'], (string) ($app['scope'] ?? 'machine'), $app['detection'] ?? null, $actor, 'catalog:'.$key, $app['installer_type'] ?? null);
+        return $this->create((string) $app['name'], (string) ($app['publisher'] ?? ''), (string) $app['winget_id'], (string) ($app['scope'] ?? 'machine'), $app['detection'] ?? null, $actor, 'catalog:'.$key, $app['installer_type'] ?? null, $app['uninstall_command'] ?? null);
     }
 
     /** Adds any winget package id (for example one found on winget.run or with "winget search" on a PC). */
@@ -74,12 +74,12 @@ class AppCatalogService
         return preg_match('/^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$/', $id) === 1;
     }
 
-    private function create(string $name, string $publisher, string $wingetId, string $scope, ?string $detectionPath, ?int $actor, string $source, ?string $installerType = null): PackageModel
+    private function create(string $name, string $publisher, string $wingetId, string $scope, ?string $detectionPath, ?int $actor, string $source, ?string $installerType = null, ?string $uninstallCommand = null): PackageModel
     {
-        return DB::transaction(fn () => $this->createNow($name, $publisher, $wingetId, $scope, $detectionPath, $actor, $source, $installerType));
+        return DB::transaction(fn () => $this->createNow($name, $publisher, $wingetId, $scope, $detectionPath, $actor, $source, $installerType, $uninstallCommand));
     }
 
-    private function createNow(string $name, string $publisher, string $wingetId, string $scope, ?string $detectionPath, ?int $actor, string $source, ?string $installerType): PackageModel
+    private function createNow(string $name, string $publisher, string $wingetId, string $scope, ?string $detectionPath, ?int $actor, string $source, ?string $installerType, ?string $uninstallCommand): PackageModel
     {
         $package = PackageModel::query()->create([
             'id' => (string) Str::uuid(),
@@ -95,7 +95,7 @@ class AppCatalogService
             'version' => self::LATEST,
             'channel' => 'stable',
             'install_args' => array_filter(['winget_id' => $wingetId, 'scope' => $scope, 'installer_type' => $installerType]),
-            'uninstall_args' => ['winget_id' => $wingetId],
+            'uninstall_args' => array_filter(['winget_id' => $wingetId, 'uninstall_command' => $uninstallCommand]),
             // No known file: an empty rule (the column is required), so winget's exit code decides.
             'detection_rules' => $detectionPath ? ['type' => 'file', 'path' => $detectionPath] : [],
         ]);

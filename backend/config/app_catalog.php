@@ -6,6 +6,7 @@
  * vendor licence for your organisation (winget passes --accept-package-agreements).
  *
  * installer_type: for a package that offers several installers, which one winget takes (PowerShell: the MSI, not the MSIX).
+ * uninstall_command: the vendor's own silent uninstall, used instead of winget's (Mozilla: winget reported success but the app stayed).
  * Every entry was installed through DMS on a Windows 11 lab PC (2026-12-08); the detection paths are the ones found there.
  * detection: a file the installed app always has (64-bit Program Files). Only paths that do not change between versions are listed;
  * an app without one is judged by winget's exit code. A wrong path would make a good install count as failed, so leave it out when unsure.
@@ -15,8 +16,8 @@ return [
     'apps' => [
         // Browsers and communication
         ['key' => 'chrome', 'name' => 'Google Chrome', 'publisher' => 'Google', 'category' => 'Browsers', 'winget_id' => 'Google.Chrome', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'description' => 'Web browser.'],
-        ['key' => 'firefox', 'name' => 'Mozilla Firefox', 'publisher' => 'Mozilla', 'category' => 'Browsers', 'winget_id' => 'Mozilla.Firefox', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Mozilla Firefox\\firefox.exe', 'description' => 'Web browser.'],
-        ['key' => 'thunderbird', 'name' => 'Mozilla Thunderbird', 'publisher' => 'Mozilla', 'category' => 'Browsers', 'winget_id' => 'Mozilla.Thunderbird', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Mozilla Thunderbird\\thunderbird.exe', 'description' => 'Email client.'],
+        ['key' => 'firefox', 'name' => 'Mozilla Firefox', 'publisher' => 'Mozilla', 'category' => 'Browsers', 'winget_id' => 'Mozilla.Firefox', 'scope' => 'machine', 'uninstall_command' => '"C:\\Program Files\\Mozilla Firefox\\uninstall\\helper.exe" /S', 'detection' => 'C:\\Program Files\\Mozilla Firefox\\firefox.exe', 'description' => 'Web browser.'],
+        ['key' => 'thunderbird', 'name' => 'Mozilla Thunderbird', 'publisher' => 'Mozilla', 'category' => 'Browsers', 'winget_id' => 'Mozilla.Thunderbird', 'scope' => 'machine', 'uninstall_command' => '"C:\\Program Files\\Mozilla Thunderbird\\uninstall\\helper.exe" /S', 'detection' => 'C:\\Program Files\\Mozilla Thunderbird\\thunderbird.exe', 'description' => 'Email client.'],
         ['key' => 'zoom', 'name' => 'Zoom Workplace', 'publisher' => 'Zoom', 'category' => 'Browsers', 'winget_id' => 'Zoom.Zoom', 'scope' => 'machine', 'detection' => null, 'description' => 'Video meetings.'],
 
         // Office and PDF
