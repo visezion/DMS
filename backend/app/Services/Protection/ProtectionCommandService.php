@@ -777,6 +777,37 @@ class ProtectionCommandService
     }
 
     /**
+     * The devices a request would skip, and why, before anything is submitted: the review page lists them, so nobody confirms an action that
+     * does nothing. Engine install and Native Protection install depend on the chosen options and are only checked when submitted.
+     *
+     * @param  list<string>  $deviceIds
+     * @return list<array{device_id:string,hostname:?string,code:string,reason:string}>
+     */
+    public function previewSkips(string $action, array $deviceIds): array
+    {
+        if ($deviceIds === [] || in_array($action, [ProtectionActionCatalog::ENGINE_INSTALL, ProtectionActionCatalog::NATIVE_INSTALL], true)) {
+            return [];
+        }
+
+        $skipped = [];
+        foreach (array_chunk(array_values(array_unique($deviceIds)), 500) as $chunk) {
+            $devices = Device::query()->whereIn('id', $chunk)->get();
+            $states = DeviceProtectionState::query()
+                ->whereIn('device_id', $devices->modelKeys())
+                ->get(['device_id', 'engine_installed', 'engine_version', 'active_provider', 'providers', 'boot', 'errors', 'desired_config'])
+                ->keyBy('device_id');
+            foreach ($devices as $device) {
+                $skip = $this->skipReason($action, [], $device, $states->get($device->id), null);
+                if ($skip !== null) {
+                    $skipped[] = ['device_id' => $device->id, 'hostname' => $device->hostname, 'code' => $skip[0], 'reason' => $skip[1]];
+                }
+            }
+        }
+
+        return $skipped;
+    }
+
+    /**
      * Commands the device cannot meaningfully run are skipped (and reported), never queued.
      *
      * @param  array<string,mixed>  $params

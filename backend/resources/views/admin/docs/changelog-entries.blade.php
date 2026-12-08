@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-review-skips">
+            <p class="font-medium text-slate-900">Protection actions say before you confirm which PCs would be skipped.</p>
+            <p>- The review page names each PC the action cannot run on and why (for example uninstalling the engine on a PC that does not have it). When every selected PC would be skipped, it asks for no password and nothing is sent.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-password-confirm">
             <p class="font-medium text-slate-900">0.9.5: dangerous actions are confirmed with your own password, no second person.</p>
             <p>- Protection, commands that run as SYSTEM, privileged policies, application control, local administrator passwords, temporary administrator rights, role rules, patch runs, automation, remote support and helpdesk changes ask for your password and then run at once. Everything is in the audit log.</p>

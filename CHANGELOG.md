@@ -10,6 +10,14 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+### Changed
+
+- The Workstation Protection review page lists the PCs an action would skip (for example "Uninstall engine" on a PC
+  without the engine, or "Uninstall DMS Native Protection" on a PC without it), with the reason, before you confirm. The
+  confirm button counts only the other PCs. When every selected PC would be skipped, the page asks for no password and
+  offers only "Back to the computers". The result after confirming says "Nothing was sent: the selected devices were
+  skipped" instead of "Nothing new was created". Older review texts are now in Turkish too.
+
 ## [0.9.5] - 2026-12-07
 
 ### Changed

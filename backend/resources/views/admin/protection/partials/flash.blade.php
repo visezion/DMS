@@ -32,15 +32,17 @@
     @php
         $summary = $protectionBatch['summary'] ?? [];
         $status = $protectionBatch['status'] ?? 'unchanged';
+        $allSkipped = $status !== 'queued' && $status !== 'pending_approval' && ($summary['created'] ?? 0) === 0
+            && ($summary['duplicates'] ?? 0) === 0 && ($summary['skipped'] ?? 0) > 0;
         $box = match ($status) {
             'queued' => 'border-emerald-200 bg-emerald-50 text-emerald-950',
             'pending_approval' => 'border-amber-300 bg-amber-50 text-amber-950',
-            default => 'border-slate-200 bg-slate-50 text-slate-900',
+            default => $allSkipped ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-slate-200 bg-slate-50 text-slate-900',
         };
         $headline = match ($status) {
             'queued' => 'Queued for delivery',
             'pending_approval' => 'Waiting for approval: no job exists yet',
-            default => 'Nothing new was created',
+            default => $allSkipped ? 'Nothing was sent: the selected devices were skipped' : 'Nothing new was created',
         };
         $firstBatch = ($protectionBatch['batch_ids'] ?? [])[0] ?? null;
     @endphp
