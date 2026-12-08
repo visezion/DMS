@@ -132,6 +132,15 @@ class GuiTestFindingsTest extends TestCase
         $this->get(route('admin.login'))->assertRedirect(route('admin.dashboard'));
     }
 
+    public function test_the_header_shows_the_same_security_score_as_the_hardening_page(): void
+    {
+        \Illuminate\Support\Facades\Cache::flush();
+        $this->actingAs($this->makeSuperAdmin());
+        $score = app(\App\Services\Security\HardeningControls::class)->score();
+
+        $this->get(route('admin.audit'))->assertOk()->assertSee('Security score '.$score.'%');
+    }
+
     public function test_removing_a_switch_from_its_own_page_returns_to_the_list(): void
     {
         $this->actingAs($this->makeUser(['network.view', 'network.manage']));

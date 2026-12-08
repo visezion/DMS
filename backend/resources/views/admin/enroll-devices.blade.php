@@ -149,6 +149,12 @@
                 <div class="space-y-4">
                     <div class="enroll-side-panel rounded-xl border border-slate-200 bg-slate-50/40 p-4">
                         <h4 class="mb-3 font-semibold text-slate-900">Generate Client Installer Link</h4>
+                        @if($releases->isEmpty())
+                            {{-- Without a release the form had an empty list and the button did nothing visible (GUI test). --}}
+                            <div class="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                                No agent release exists yet. Build or upload one in <a href="{{ route('admin.agent') }}" class="font-medium underline">Agent delivery</a>, make it active, then come back here.
+                            </div>
+                        @endif
                         @error('agent_generate')
                             <div class="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">{{ $message }}</div>
                         @enderror

@@ -87,6 +87,14 @@ return [
     'No directory groups yet: create them in Directory or sync a directory source' => 'Henüz dizin grubu yok: bunları Dizin bölümünde oluşturun veya bir dizin kaynağını eşitleyin',
     'Add an e-mail, syslog or webhook integration first.' => 'Önce bir e-posta, syslog veya webhook entegrasyonu ekleyin.',
 
+    'Queued commands are handed to the devices again at their next check-in.' => 'Kuyruktaki komutlar, cihazlara bir sonraki bağlantılarında yeniden verilir.',
+    'Jobs that expired or were cancelled in the meantime do not come back.' => 'Bu arada süresi dolan veya iptal edilen işler geri gelmez.',
+
+    'The buttons act on the ticked PCs, or on every PC of the room when none is ticked.' => 'Düğmeler işaretli PC\'lerde, hiçbiri işaretli değilse odadaki tüm PC\'lerde çalışır.',
+
+    'No agent release exists yet. Build or upload one in' => 'Henüz bir ajan sürümü yok. Bir sürümü şurada oluşturun veya yükleyin:',
+    ', make it active, then come back here.' => ', etkinleştirin ve sonra buraya geri dönün.',
+
     // Audit log
     'Action contains' => 'Eylem şunu içerir',
     'Done by' => 'Yapan',
