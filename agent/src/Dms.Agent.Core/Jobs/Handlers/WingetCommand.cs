@@ -1,0 +1,151 @@
+using System.Text.RegularExpressions;
+
+namespace Dms.Agent.Core.Jobs.Handlers;
+
+/// <summary>
+/// Finds winget.exe and builds its command lines. The agent runs as LocalSystem, whose PATH usually does not contain the per-user
+/// App Installer alias, so winget is also looked up in the App Installer package folder under Program Files\WindowsApps (the highest
+/// version wins). Every value that goes onto the command line is checked against a strict pattern first, so nothing can add an argument.
+/// </summary>
+public static class WingetCommand
+{
+    public const string NotFoundCode = "winget_not_found";
+
+    public const string NotFoundMessage = "winget (App Installer) is not installed on this PC. Install App Installer from Microsoft, or use an MSI or EXE package instead.";
+
+    private static readonly Regex IdPattern = new("^[A-Za-z0-9][A-Za-z0-9._+-]{0,127}$", RegexOptions.Compiled);
+    private static readonly Regex VersionPattern = new("^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$", RegexOptions.Compiled);
+    private static readonly Regex SourcePattern = new("^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$", RegexOptions.Compiled);
+    private static readonly Regex AppInstallerFolder = new(@"^Microsoft\.DesktopAppInstaller_(?<version>[0-9.]+)_(x64|arm64)__8wekyb3d8bbwe$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>The validated options of one winget job.</summary>
+    public sealed record Options(string Id, string? Scope, string? Version, string Source);
+
+    /// <summary>Reads and checks winget_id, scope (machine|user), version and source (default winget). Returns null with a reason when one is not acceptable.</summary>
+    public static Options? Parse(Dictionary<string, object?> payload, out string problem)
+    {
+        string id = Read(payload, "winget_id");
+        string scope = Read(payload, "scope").ToLowerInvariant();
+        string version = Read(payload, "version");
+        string source = Read(payload, "source");
+        problem = string.Empty;
+        if (!IdPattern.IsMatch(id))
+        {
+            problem = id.Length == 0 ? "winget_id missing" : "winget_id is not a valid winget package id.";
+            return null;
+        }
+        if (scope.Length > 0 && scope is not ("machine" or "user"))
+        {
+            problem = "scope must be machine or user.";
+            return null;
+        }
+        if (version.Length > 0 && !VersionPattern.IsMatch(version))
+        {
+            problem = "version is not a valid package version.";
+            return null;
+        }
+        if (source.Length == 0)
+        {
+            source = "winget";
+        }
+        if (!SourcePattern.IsMatch(source))
+        {
+            problem = "source is not a valid winget source name.";
+            return null;
+        }
+
+        return new Options(id, scope.Length > 0 ? scope : null, version.Length > 0 ? version : null, source);
+    }
+
+    public static string InstallArguments(Options o)
+    {
+        var words = new List<string> { "install", "--id", o.Id, "--exact", "--source", o.Source };
+        if (o.Version is not null)
+        {
+            words.AddRange(["--version", o.Version]);
+        }
+        if (o.Scope is not null)
+        {
+            words.AddRange(["--scope", o.Scope]);
+        }
+        words.AddRange(["--silent", "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]);
+        return string.Join(' ', words);
+    }
+
+    public static string UninstallArguments(Options o)
+    {
+        var words = new List<string> { "uninstall", "--id", o.Id, "--exact", "--source", o.Source };
+        if (o.Scope is not null)
+        {
+            words.AddRange(["--scope", o.Scope]);
+        }
+        words.AddRange(["--silent", "--accept-source-agreements", "--disable-interactivity"]);
+        return string.Join(' ', words);
+    }
+
+    /// <summary>The real machine: PATH, then Program Files\WindowsApps, then the user's WindowsApps alias.</summary>
+    public static string? Resolve() => Resolve(
+        File.Exists,
+        dir => Directory.Exists(dir) ? Directory.EnumerateDirectories(dir) : [],
+        Environment.GetEnvironmentVariable("PATH"),
+        Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+        Environment.GetEnvironmentVariable("LOCALAPPDATA"));
+
+    /// <summary>The lookup itself, with the file system passed in (tests).</summary>
+    public static string? Resolve(Func<string, bool> fileExists, Func<string, IEnumerable<string>> directories, string? path, string programFiles, string? localAppData)
+    {
+        foreach (string dir in (path ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            string candidate = Path.Combine(dir, "winget.exe");
+            if (fileExists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        string windowsApps = Path.Combine(programFiles, "WindowsApps");
+        string? best = null;
+        Version? bestVersion = null;
+        IEnumerable<string> folders;
+        try
+        {
+            folders = directories(windowsApps).ToList();
+        }
+        catch (Exception)
+        {
+            folders = []; // SYSTEM can list it; an ordinary user cannot, which only means "not found here"
+        }
+        foreach (string folder in folders)
+        {
+            Match m = AppInstallerFolder.Match(Path.GetFileName(folder.TrimEnd('\\', '/')));
+            if (!m.Success || !Version.TryParse(m.Groups["version"].Value, out Version? version))
+            {
+                continue;
+            }
+            string candidate = Path.Combine(folder, "winget.exe");
+            if ((bestVersion is null || version > bestVersion) && fileExists(candidate))
+            {
+                best = candidate;
+                bestVersion = version;
+            }
+        }
+        if (best is not null)
+        {
+            return best;
+        }
+
+        if (!string.IsNullOrEmpty(localAppData))
+        {
+            string alias = Path.Combine(localAppData, "Microsoft", "WindowsApps", "winget.exe");
+            if (fileExists(alias))
+            {
+                return alias;
+            }
+        }
+
+        return null;
+    }
+
+    private static string Read(Dictionary<string, object?> payload, string key) =>
+        payload.TryGetValue(key, out object? value) && value is not null ? (value.ToString() ?? string.Empty).Trim() : string.Empty;
+}

@@ -1,0 +1,112 @@
+using Dms.Agent.Core.Jobs.Handlers;
+using Xunit;
+
+namespace Dms.Agent.Tests.Hardening;
+
+/// <summary>winget as LocalSystem: found outside PATH, and nothing from the job can add an argument to its command line.</summary>
+public sealed class WingetCommandTests
+{
+    private static readonly string ProgramFiles = @"C:\Program Files";
+    private static readonly string WindowsApps = @"C:\Program Files\WindowsApps";
+
+    private static Dictionary<string, object?> Payload(params (string Key, object? Value)[] values) =>
+        values.ToDictionary(v => v.Key, v => v.Value);
+
+    [Fact]
+    public void A_winget_on_PATH_is_used_first()
+    {
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { @"C:\Tools\winget.exe" };
+
+        string? path = WingetCommand.Resolve(files.Contains, _ => [], @"C:\Windows;C:\Tools", ProgramFiles, null);
+
+        Assert.Equal(@"C:\Tools\winget.exe", path);
+    }
+
+    [Fact]
+    public void As_SYSTEM_the_highest_App_Installer_version_under_WindowsApps_is_used()
+    {
+        string old = Path.Combine(WindowsApps, "Microsoft.DesktopAppInstaller_1.21.3482.0_x64__8wekyb3d8bbwe");
+        string newer = Path.Combine(WindowsApps, "Microsoft.DesktopAppInstaller_1.24.25200.0_x64__8wekyb3d8bbwe");
+        string other = Path.Combine(WindowsApps, "Microsoft.WindowsCalculator_11.2405.2.0_x64__8wekyb3d8bbwe");
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            Path.Combine(old, "winget.exe"), Path.Combine(newer, "winget.exe"), Path.Combine(other, "winget.exe"),
+        };
+
+        string? path = WingetCommand.Resolve(files.Contains, dir => dir == WindowsApps ? [old, other, newer] : [], @"C:\Windows", ProgramFiles, null);
+
+        Assert.Equal(Path.Combine(newer, "winget.exe"), path);
+    }
+
+    [Fact]
+    public void An_arm64_App_Installer_is_found_too()
+    {
+        string arm = Path.Combine(WindowsApps, "Microsoft.DesktopAppInstaller_1.24.25200.0_arm64__8wekyb3d8bbwe");
+        var files = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { Path.Combine(arm, "winget.exe") };
+
+        Assert.Equal(Path.Combine(arm, "winget.exe"), WingetCommand.Resolve(files.Contains, _ => [arm], null, ProgramFiles, null));
+    }
+
+    [Fact]
+    public void A_folder_that_cannot_be_listed_or_no_winget_at_all_means_not_found()
+    {
+        Assert.Null(WingetCommand.Resolve(_ => false, _ => throw new UnauthorizedAccessException(), @"C:\Windows", ProgramFiles, null));
+        Assert.Null(WingetCommand.Resolve(_ => false, _ => [], null, ProgramFiles, @"C:\Users\x\AppData\Local"));
+    }
+
+    [Fact]
+    public void The_user_alias_is_the_last_resort()
+    {
+        string alias = @"C:\Users\x\AppData\Local\Microsoft\WindowsApps\winget.exe";
+
+        Assert.Equal(alias, WingetCommand.Resolve(p => p == alias, _ => [], null, ProgramFiles, @"C:\Users\x\AppData\Local"));
+    }
+
+    [Theory]
+    [InlineData("Google.Chrome & calc")]
+    [InlineData("Google.Chrome --override x")]
+    [InlineData("\"Google.Chrome\"")]
+    [InlineData("")]
+    public void An_id_that_could_add_arguments_is_refused(string id)
+    {
+        Assert.Null(WingetCommand.Parse(Payload(("winget_id", id)), out string problem));
+        Assert.NotEqual(string.Empty, problem);
+    }
+
+    [Theory]
+    [InlineData("scope", "everyone")]
+    [InlineData("version", "1.0 --force")]
+    [InlineData("source", "msstore;calc")]
+    public void Bad_options_are_refused(string key, string value)
+    {
+        Assert.Null(WingetCommand.Parse(Payload(("winget_id", "Google.Chrome"), (key, value)), out _));
+    }
+
+    [Fact]
+    public void Install_arguments_carry_scope_version_and_the_winget_source()
+    {
+        WingetCommand.Options o = WingetCommand.Parse(Payload(("winget_id", "Mozilla.Firefox"), ("scope", "Machine"), ("version", "128.0.3")), out _)!;
+
+        string args = WingetCommand.InstallArguments(o);
+
+        Assert.Equal("install --id Mozilla.Firefox --exact --source winget --version 128.0.3 --scope machine --silent --accept-package-agreements --accept-source-agreements --disable-interactivity", args);
+    }
+
+    [Fact]
+    public void Without_options_the_old_arguments_stay_plus_the_winget_source()
+    {
+        WingetCommand.Options o = WingetCommand.Parse(Payload(("winget_id", "7zip.7zip")), out _)!;
+
+        Assert.Equal("install --id 7zip.7zip --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity", WingetCommand.InstallArguments(o));
+        Assert.Equal("uninstall --id 7zip.7zip --exact --source winget --silent --accept-source-agreements --disable-interactivity", WingetCommand.UninstallArguments(o));
+    }
+
+    [Fact]
+    public void Already_installed_and_nothing_newer_count_as_installed_but_not_found_does_not()
+    {
+        Assert.True(InstallerExitCodes.IsWingetInstallSuccess(InstallerExitCodes.WingetAlreadyInstalled));
+        Assert.True(InstallerExitCodes.IsWingetInstallSuccess(InstallerExitCodes.WingetUpdateNotApplicable));
+        Assert.False(InstallerExitCodes.IsWingetInstallSuccess(InstallerExitCodes.WingetNoPackageFound));
+        Assert.False(InstallerExitCodes.IsWingetSuccess(InstallerExitCodes.WingetAlreadyInstalled));
+    }
+}

@@ -14,7 +14,19 @@ public static class InstallerExitCodes
 
     public static bool IsSuccess(int exitCode) => exitCode is 0 or RebootRequired or RebootInitiated;
 
+    /// <summary>APPINSTALLER_CLI_ERROR_PACKAGE_ALREADY_INSTALLED: the package is already there (install asked for an exact id).</summary>
+    public const int WingetAlreadyInstalled = unchecked((int)0x8A150061);
+
+    /// <summary>APPINSTALLER_CLI_ERROR_UPDATE_NOT_APPLICABLE: nothing newer to install.</summary>
+    public const int WingetUpdateNotApplicable = unchecked((int)0x8A15002B);
+
+    /// <summary>APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND: no package matched (for an uninstall: the app is not installed).</summary>
+    public const int WingetNoPackageFound = unchecked((int)0x8A150014);
+
     public static bool IsWingetSuccess(int exitCode) => IsSuccess(exitCode) || exitCode == WingetRebootRequiredToFinish;
+
+    /// <summary>An install that left the package in place: success, a restart to finish it, already installed, or nothing newer to install.</summary>
+    public static bool IsWingetInstallSuccess(int exitCode) => IsWingetSuccess(exitCode) || exitCode is WingetAlreadyInstalled or WingetUpdateNotApplicable;
 
     /// <summary>True when the code says the software is installed but a restart is still needed (or was started by the installer).</summary>
     public static bool RequiresRestart(int exitCode) => exitCode is RebootRequired or RebootInitiated or WingetRebootRequiredToFinish;

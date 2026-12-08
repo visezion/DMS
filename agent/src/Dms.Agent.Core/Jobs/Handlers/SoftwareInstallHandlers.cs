@@ -27,11 +27,11 @@ public sealed class WingetInstallHandler : IJobHandler
 
     public async Task<(string Status, int ExitCode, object? Result)> ExecuteAsync(CommandEnvelopeDto envelope, CancellationToken cancellationToken)
     {
-        if (!envelope.Payload.TryGetValue("winget_id", out var wingetIdObj) || wingetIdObj is null)
+        WingetCommand.Options? options = WingetCommand.Parse(envelope.Payload, out string problem);
+        if (options is null)
         {
-            return ("failed", 1, new { error = "winget_id missing" });
+            return ("failed", 1, new { error = problem, error_code = "invalid_request" });
         }
-        string packageId = wingetIdObj.ToString() ?? string.Empty;
 
         bool hasDetection = PolicyApplyHandler.HasDetection(envelope.Payload);
         if (hasDetection && PolicyApplyHandler.EvaluateDetection(envelope.Payload))
@@ -39,17 +39,22 @@ public sealed class WingetInstallHandler : IJobHandler
             return ("success", 0, new { skipped = true, already_installed = true, reason = "detection_precheck_matched" });
         }
 
-        string args = $"install --id {packageId} --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity";
-        var result = await ProcessRunner.RunAsync("winget", args, cancellationToken);
+        string? winget = WingetCommand.Resolve();
+        if (winget is null)
+        {
+            return ("failed", 1, new { error = WingetCommand.NotFoundMessage, error_code = WingetCommand.NotFoundCode });
+        }
+
+        var result = await ProcessRunner.RunAsync(winget, WingetCommand.InstallArguments(options), cancellationToken);
 
         bool detected = !hasDetection || PolicyApplyHandler.EvaluateDetection(envelope.Payload);
-        string status = InstallerExitCodes.IsWingetSuccess(result.ExitCode) && detected ? "success" : "failed";
+        string status = InstallerExitCodes.IsWingetInstallSuccess(result.ExitCode) && detected ? "success" : "failed";
         if (status == "failed")
         {
             var rollback = await JobHandlerSupport.TryRunRollbackAsync(envelope.Payload, cancellationToken);
-            return ("failed", result.ExitCode, new { result.StdOut, result.StdErr, skipped = false, detection_ok = detected, rollback_attempted = rollback.Attempted, rollback_exit_code = rollback.ExitCode, rollback_stdout = rollback.StdOut, rollback_stderr = rollback.StdErr });
+            return ("failed", result.ExitCode, new { result.StdOut, result.StdErr, skipped = false, detection_ok = detected, winget_path = winget, scope = options.Scope, version = options.Version, rollback_attempted = rollback.Attempted, rollback_exit_code = rollback.ExitCode, rollback_stdout = rollback.StdOut, rollback_stderr = rollback.StdErr });
         }
-        return (status, result.ExitCode, new { result.StdOut, result.StdErr, skipped = false, detection_ok = detected, reboot_required = InstallerExitCodes.RequiresRestart(result.ExitCode) });
+        return (status, result.ExitCode, new { result.StdOut, result.StdErr, skipped = false, detection_ok = detected, winget_path = winget, scope = options.Scope, version = options.Version, already_installed = result.ExitCode == InstallerExitCodes.WingetAlreadyInstalled, reboot_required = InstallerExitCodes.RequiresRestart(result.ExitCode) });
     }
 }
 
@@ -59,16 +64,23 @@ public sealed class WingetUninstallHandler : IJobHandler
 
     public async Task<(string Status, int ExitCode, object? Result)> ExecuteAsync(CommandEnvelopeDto envelope, CancellationToken cancellationToken)
     {
-        if (!envelope.Payload.TryGetValue("winget_id", out var wingetIdObj) || wingetIdObj is null)
+        WingetCommand.Options? options = WingetCommand.Parse(envelope.Payload, out string problem);
+        if (options is null)
         {
-            return ("failed", 1, new { error = "winget_id missing" });
+            return ("failed", 1, new { error = problem, error_code = "invalid_request" });
         }
-        string packageId = wingetIdObj.ToString() ?? string.Empty;
-        string args = $"uninstall --id {packageId} --exact --silent --accept-source-agreements --disable-interactivity";
-        var result = await ProcessRunner.RunAsync("winget", args, cancellationToken);
+        string? winget = WingetCommand.Resolve();
+        if (winget is null)
+        {
+            return ("failed", 1, new { error = WingetCommand.NotFoundMessage, error_code = WingetCommand.NotFoundCode });
+        }
 
-        string status = InstallerExitCodes.IsWingetSuccess(result.ExitCode) ? "success" : "failed";
-        return (status, result.ExitCode, new { result.StdOut, result.StdErr, reboot_required = InstallerExitCodes.RequiresRestart(result.ExitCode) });
+        var result = await ProcessRunner.RunAsync(winget, WingetCommand.UninstallArguments(options), cancellationToken);
+
+        // "No installed package found" means the app is already gone, which is what an uninstall wants.
+        bool alreadyAbsent = result.ExitCode == InstallerExitCodes.WingetNoPackageFound;
+        string status = InstallerExitCodes.IsWingetSuccess(result.ExitCode) || alreadyAbsent ? "success" : "failed";
+        return (status, result.ExitCode, new { result.StdOut, result.StdErr, winget_path = winget, scope = options.Scope, already_absent = alreadyAbsent, reboot_required = InstallerExitCodes.RequiresRestart(result.ExitCode) });
     }
 }
 
