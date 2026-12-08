@@ -563,6 +563,9 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li>From a device you can re-enroll, reboot, uninstall the agent, remove assignments or queue a one-off action.</li>
                     <li><strong>Groups</strong> collect devices so you assign policies and packages once. The kiosk lockdown bundle combines several policies for labs and kiosks.</li>
                     <li><strong>Software Packages</strong> hold versions with hashes, detection rules and install arguments. Deploy a version to a device, a group or all devices, and follow it in Jobs.</li>
+                    <li><strong>App catalog</strong> (Software Packages, App catalog): common free apps such as Chrome, Firefox, 7-Zip, VLC, LibreOffice and VS Code. Add creates a winget package that installs for the whole PC; any other winget id can be added too. The PCs need internet access and App Installer (winget).</li>
+                    <li><strong>Import from URL</strong>: paste an installer's download link. DMS downloads the MSI or EXE onto its server, checks it, recognises Inno Setup, NSIS, WiX and Squirrel installers and suggests the silent switches. PCs then download the file from DMS, also without internet access.</li>
+                    <li>A version's detection check (file, product_code, registry key path|value name|expected value, version file path|minimum version) tells the PC whether the install really worked.</li>
                     <li><strong>Agent Delivery</strong> uploads or auto-builds agent releases, activates them, creates installers, pushes updates and tests connectivity. Autobuild needs the .NET SDK 10.x (x64) on the build host.</li>
                     <li><strong>Branch relays</strong> (Devices, Branch relays) let remote sites check in through a local relay and deliver results later, up to 7 days after the device signed them. See the log entry "Branch relays" below.</li>
                 </ul>

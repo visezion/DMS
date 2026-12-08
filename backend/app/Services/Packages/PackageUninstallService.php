@@ -166,6 +166,7 @@ class PackageUninstallService
             }
             $jobType = 'uninstall_package';
             $payload['winget_id'] = $wingetId;
+            $payload += PackagePayloadBuilder::wingetOptions(is_array($installArgs ?? null) ? $installArgs : [], true);
         } elseif ($package->package_type === 'msi') {
             $productCode = (string) ($uninstallArgs['product_code'] ?? (($detection['type'] ?? '') === 'product_code' ? ($detection['value'] ?? '') : ''));
             if ($productCode === '') {

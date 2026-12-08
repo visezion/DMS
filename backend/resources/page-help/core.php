@@ -314,6 +314,8 @@ return [
     'admin.packages' => [
         'purpose' => 'The software library. A package is an application or file you can deploy to devices. Open a package to manage its versions and rollouts.',
         'actions' => [
+            'App catalog lists common free apps: Add turns one into a ready winget package in one click.',
+            'Import from URL takes an installer download link: DMS downloads and checks the file and suggests the silent switches.',
             'Create Package opens a form for name, slug, publisher and package type. You add versions afterwards on the package page.',
             'Search and the package type filter narrow the cards.',
             'Open Package shows versions and deployment history.',
@@ -334,6 +336,51 @@ return [
             ['Groups', 'admin.groups'],
             ['Devices', 'admin.devices'],
             ['Agent delivery', 'admin.agent'],
+        ],
+    ],
+
+    'admin.packages.catalog' => [
+        'purpose' => 'Common free apps (browsers, office and PDF, media, utilities, development, runtimes) that become a ready package with one click.',
+        'actions' => [
+            'Search or pick a category to find an app.',
+            'Add creates a winget package: install for the whole PC, a check that it is installed where one is known, uninstall through winget. Then open the package to deploy it to devices or groups.',
+            '"Another app from winget" adds any winget package id, for the whole PC or only the signed-in user.',
+        ],
+        'sees' => [
+            'One card per app with its publisher, category, a short description and its winget id.',
+            '"In your packages: open" when the app is already a package; nothing is added twice.',
+        ],
+        'know' => [
+            'Each PC downloads the app from the vendor through winget, so the PCs need internet access and App Installer (included in Windows 10 and 11). Without internet use Import from URL instead.',
+            'The package installs the newest version each time it runs. Adding an app accepts the vendor\'s licence for your organisation.',
+            'Organisations can add their own entries in config/app_catalog_local.php.',
+        ],
+        'related' => [
+            ['Packages', 'admin.packages'],
+            ['Import from URL', 'admin.packages.import.form'],
+            ['Groups', 'admin.groups'],
+        ],
+    ],
+
+    'admin.packages.import.form' => [
+        'purpose' => 'Turn an installer download link into a package. DMS downloads the MSI or EXE onto this server, hashes it, recognises the installer type and suggests the silent switches.',
+        'actions' => [
+            'Paste the download URL and press "Download and check". The page updates by itself while the file downloads.',
+            'Check the name, version and silent switches, optionally add a detection value, then press "Create package".',
+            '"Discard the download" removes the downloaded file.',
+        ],
+        'sees' => [
+            'File name, size, SHA-256 and the recognised installer type: MSI, Inno Setup, NSIS, WiX Burn or Squirrel.',
+            'Why a download could not be used, for example a ZIP archive, a page that is not an installer, or an address inside your network.',
+        ],
+        'know' => [
+            'PCs download the file from this DMS server, not from the vendor: no vendor site has to be allowed on the PCs, and it works without internet access on the PCs.',
+            'The package keeps exactly the file downloaded now. Use a link to a fixed version; to update, import the new version.',
+            'Addresses inside your own network are refused, and the size limit of package files applies.',
+        ],
+        'related' => [
+            ['Packages', 'admin.packages'],
+            ['App catalog', 'admin.packages.catalog'],
         ],
     ],
 

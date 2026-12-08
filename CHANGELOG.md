@@ -12,6 +12,16 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Added
 
+- **App catalog** (Software Packages, App catalog): common free apps (Chrome, Firefox, Thunderbird, Zoom, LibreOffice,
+  Acrobat Reader, Notepad++, VLC, Audacity, Inkscape, OBS, 7-Zip, KeePassXC, PuTTY, WinSCP, PowerShell 7, VS Code, Git,
+  Python, Node.js, Java, .NET and Visual C++ runtimes) become a ready winget package with one click: install for the whole
+  PC, a detection file where one is known, uninstall through winget. Any other winget id can be added too. Organisations can
+  add entries in `config/app_catalog_local.php`.
+- **Import from URL**: paste an installer's download link; DMS downloads it onto its own server (redirects checked, no
+  private addresses, size limit), recognises MSI, Inno Setup, NSIS, WiX Burn and Squirrel installers and suggests the silent
+  switches. After you confirm, PCs download the file from DMS, so no vendor site has to be allowed and it works without
+  internet on the PCs.
+
 - **Remove a PC from DMS and the domain** (device page, Danger Zone; new permission `devices.decommission`). After a review
   (reason, the PC name typed out, your password) DMS takes the PC out step by step, each step only after the PC confirmed
   the one before: DMS Native Protection and the engine, temporary admin rights, the apps DMS installed (the PC leaves its
@@ -24,6 +34,12 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- The detection check entered on the package version form never reached the PCs (it was saved as `{type, value}`, which
+  the payload dropped), so installs were judged by the exit code alone. It is now saved in the shape the agent checks, a
+  value that does not fit is refused, and versions saved before are converted when they are sent.
+- winget installs failed on real PCs: the agent runs as SYSTEM, whose PATH has no winget. The agent now finds winget in the
+  App Installer folder, installs machine-wide when the package says so, can pin a version, and checks the package id
+  before it reaches the command line.
 - `uninstall_agent` now deletes the `DMSAgent-Watchdog` scheduled task, which was left behind and pointed at removed files.
   It can also remove the device certificate and restart the PC (used by the removal above).
 

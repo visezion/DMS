@@ -105,6 +105,15 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () us
     Route::get('/packages', [PackageController::class, 'packages'])->middleware('permission:packages.read')->name('packages');
     Route::get('/packages/icon/windows-store', [PackageController::class, 'packageWindowsStoreIcon'])->middleware('permission:packages.read')->name('packages.icon.windows-store');
     Route::post('/packages/hash-from-uri', [PackageController::class, 'packageSha256FromUri'])->middleware('permission:packages.write')->name('packages.hash-from-uri');
+    // Before /packages/{packageId}: "catalog" and "import-url" are not package ids.
+    Route::get('/packages/catalog', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'catalog'])->middleware('permission:packages.read')->name('packages.catalog');
+    Route::post('/packages/catalog/add', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'add'])->middleware('permission:packages.write')->name('packages.catalog.add');
+    Route::post('/packages/catalog/winget', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'addWinget'])->middleware('permission:packages.write')->name('packages.catalog.winget');
+    Route::get('/packages/import-url', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'importForm'])->middleware('permission:packages.write')->name('packages.import.form');
+    Route::post('/packages/import-url', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'importStart'])->middleware(['permission:packages.write', 'throttle:10,1'])->name('packages.import.start');
+    Route::get('/packages/import-url/{importId}/status', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'importStatus'])->middleware('permission:packages.write')->name('packages.import.status');
+    Route::post('/packages/import-url/{importId}/confirm', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'importConfirm'])->middleware('permission:packages.write')->name('packages.import.confirm');
+    Route::post('/packages/import-url/{importId}/discard', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'importDiscard'])->middleware('permission:packages.write')->name('packages.import.discard');
     Route::get('/packages/{packageId}', [PackageController::class, 'packageDetail'])->middleware('permission:packages.read')->name('packages.show');
     Route::post('/packages', [PackageController::class, 'createPackage'])->middleware('permission:packages.write')->name('packages.create');
     Route::post('/packages/{packageId}/versions', [PackageController::class, 'createPackageVersion'])->middleware('permission:packages.write')->name('packages.versions.create');

@@ -1,0 +1,50 @@
+<?php
+
+/*
+ * The built-in app catalog (Packages, App catalog). Each entry becomes a winget package with one click; every PC then installs it
+ * with winget from the vendor (machine-wide where the app supports it). All apps here are free to use; adding one accepts its
+ * vendor licence for your organisation (winget passes --accept-package-agreements).
+ *
+ * detection: a file the installed app always has (64-bit Program Files). Only paths that do not change between versions are listed;
+ * an app without one is judged by winget's exit code. A wrong path would make a good install count as failed, so leave it out when unsure.
+ * Organisations can add entries in config/app_catalog_local.php (same shape), which is merged in.
+ */
+return [
+    'apps' => [
+        // Browsers and communication
+        ['key' => 'chrome', 'name' => 'Google Chrome', 'publisher' => 'Google', 'category' => 'Browsers', 'winget_id' => 'Google.Chrome', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', 'description' => 'Web browser.'],
+        ['key' => 'firefox', 'name' => 'Mozilla Firefox', 'publisher' => 'Mozilla', 'category' => 'Browsers', 'winget_id' => 'Mozilla.Firefox', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Mozilla Firefox\\firefox.exe', 'description' => 'Web browser.'],
+        ['key' => 'thunderbird', 'name' => 'Mozilla Thunderbird', 'publisher' => 'Mozilla', 'category' => 'Browsers', 'winget_id' => 'Mozilla.Thunderbird', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Mozilla Thunderbird\\thunderbird.exe', 'description' => 'Email client.'],
+        ['key' => 'zoom', 'name' => 'Zoom Workplace', 'publisher' => 'Zoom', 'category' => 'Browsers', 'winget_id' => 'Zoom.Zoom', 'scope' => 'machine', 'detection' => null, 'description' => 'Video meetings.'],
+
+        // Office and PDF
+        ['key' => 'libreoffice', 'name' => 'LibreOffice', 'publisher' => 'The Document Foundation', 'category' => 'Office and PDF', 'winget_id' => 'TheDocumentFoundation.LibreOffice', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\LibreOffice\\program\\soffice.exe', 'description' => 'Office suite: documents, spreadsheets, presentations.'],
+        ['key' => 'acrobat-reader', 'name' => 'Adobe Acrobat Reader', 'publisher' => 'Adobe', 'category' => 'Office and PDF', 'winget_id' => 'Adobe.Acrobat.Reader.64-bit', 'scope' => 'machine', 'detection' => null, 'description' => 'PDF reader.'],
+        ['key' => 'sumatra', 'name' => 'SumatraPDF', 'publisher' => 'Krzysztof Kowalczyk', 'category' => 'Office and PDF', 'winget_id' => 'SumatraPDF.SumatraPDF', 'scope' => 'machine', 'detection' => null, 'description' => 'Light PDF and e-book reader.'],
+        ['key' => 'notepadpp', 'name' => 'Notepad++', 'publisher' => 'Notepad++ Team', 'category' => 'Office and PDF', 'winget_id' => 'Notepad++.Notepad++', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Notepad++\\notepad++.exe', 'description' => 'Text and code editor.'],
+
+        // Media and graphics
+        ['key' => 'vlc', 'name' => 'VLC media player', 'publisher' => 'VideoLAN', 'category' => 'Media and graphics', 'winget_id' => 'VideoLAN.VLC', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\VideoLAN\\VLC\\vlc.exe', 'description' => 'Plays almost every audio and video format.'],
+        ['key' => 'audacity', 'name' => 'Audacity', 'publisher' => 'Audacity Team', 'category' => 'Media and graphics', 'winget_id' => 'Audacity.Audacity', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Audacity\\Audacity.exe', 'description' => 'Audio recording and editing.'],
+        ['key' => 'inkscape', 'name' => 'Inkscape', 'publisher' => 'Inkscape', 'category' => 'Media and graphics', 'winget_id' => 'Inkscape.Inkscape', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Inkscape\\bin\\inkscape.exe', 'description' => 'Vector graphics editor.'],
+        ['key' => 'obs', 'name' => 'OBS Studio', 'publisher' => 'OBS Project', 'category' => 'Media and graphics', 'winget_id' => 'OBSProject.OBSStudio', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe', 'description' => 'Screen recording and streaming.'],
+
+        // Utilities
+        ['key' => '7zip', 'name' => '7-Zip', 'publisher' => 'Igor Pavlov', 'category' => 'Utilities', 'winget_id' => '7zip.7zip', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\7-Zip\\7z.exe', 'description' => 'File archiver (zip, 7z, rar and more).'],
+        ['key' => 'keepassxc', 'name' => 'KeePassXC', 'publisher' => 'KeePassXC Team', 'category' => 'Utilities', 'winget_id' => 'KeePassXCTeam.KeePassXC', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\KeePassXC\\KeePassXC.exe', 'description' => 'Password manager.'],
+        ['key' => 'putty', 'name' => 'PuTTY', 'publisher' => 'Simon Tatham', 'category' => 'Utilities', 'winget_id' => 'PuTTY.PuTTY', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\PuTTY\\putty.exe', 'description' => 'SSH and telnet client.'],
+        ['key' => 'winscp', 'name' => 'WinSCP', 'publisher' => 'Martin Prikryl', 'category' => 'Utilities', 'winget_id' => 'WinSCP.WinSCP', 'scope' => 'machine', 'detection' => null, 'description' => 'SFTP, FTP and SCP file transfer.'],
+        ['key' => 'powershell', 'name' => 'PowerShell 7', 'publisher' => 'Microsoft', 'category' => 'Utilities', 'winget_id' => 'Microsoft.PowerShell', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\PowerShell\\7\\pwsh.exe', 'description' => 'Current PowerShell, next to Windows PowerShell 5.1.'],
+
+        // Development
+        ['key' => 'vscode', 'name' => 'Visual Studio Code', 'publisher' => 'Microsoft', 'category' => 'Development', 'winget_id' => 'Microsoft.VisualStudioCode', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Microsoft VS Code\\Code.exe', 'description' => 'Code editor.'],
+        ['key' => 'git', 'name' => 'Git', 'publisher' => 'Git', 'category' => 'Development', 'winget_id' => 'Git.Git', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Git\\cmd\\git.exe', 'description' => 'Version control.'],
+        ['key' => 'python312', 'name' => 'Python 3.12', 'publisher' => 'Python Software Foundation', 'category' => 'Development', 'winget_id' => 'Python.Python.3.12', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Python312\\python.exe', 'description' => 'Python programming language.'],
+        ['key' => 'nodejs-lts', 'name' => 'Node.js LTS', 'publisher' => 'OpenJS Foundation', 'category' => 'Development', 'winget_id' => 'OpenJS.NodeJS.LTS', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\nodejs\\node.exe', 'description' => 'JavaScript runtime (long-term support).'],
+
+        // Runtimes
+        ['key' => 'temurin-jre-21', 'name' => 'Java 21 Runtime (Eclipse Temurin)', 'publisher' => 'Eclipse Adoptium', 'category' => 'Runtimes', 'winget_id' => 'EclipseAdoptium.Temurin.21.JRE', 'scope' => 'machine', 'detection' => null, 'description' => 'Free Java runtime.'],
+        ['key' => 'dotnet-desktop-8', 'name' => '.NET Desktop Runtime 8', 'publisher' => 'Microsoft', 'category' => 'Runtimes', 'winget_id' => 'Microsoft.DotNet.DesktopRuntime.8', 'scope' => 'machine', 'detection' => null, 'description' => 'Needed by many Windows desktop apps.'],
+        ['key' => 'vcredist', 'name' => 'Visual C++ Redistributable (x64)', 'publisher' => 'Microsoft', 'category' => 'Runtimes', 'winget_id' => 'Microsoft.VCRedist.2015+.x64', 'scope' => 'machine', 'detection' => null, 'description' => 'Needed by many Windows programs.'],
+    ],
+];

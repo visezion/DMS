@@ -53,6 +53,7 @@ class PackagePayloadBuilder
             }
 
             $payload['winget_id'] = $wingetId;
+            $payload += self::wingetOptions(is_array($installArgs ?? null) ? $installArgs : []);
 
             return ['job_type' => 'install_package', 'payload' => $payload];
         }
@@ -169,6 +170,11 @@ class PackagePayloadBuilder
             return null;
         }
 
+        // The package form stores {type, value}; versions saved that way before were sent without any detection.
+        if (isset($rule['value']) && ! isset($rule['path']) && ! isset($rule['product_code'])) {
+            return self::detectionFromForm($type, (string) $rule['value']);
+        }
+
         if (isset($rule['path'], $rule['name'], $rule['expected'])) {
             return [
                 'type' => $type,
@@ -201,6 +207,56 @@ class PackagePayloadBuilder
         }
 
         return null;
+    }
+
+    /**
+     * The winget options a version may set in its install args: scope (machine|user) and an exact version. Anything else is left out;
+     * the agent checks both again before they reach the command line.
+     *
+     * @param  array<string,mixed>  $installArgs
+     * @return array<string,string>
+     */
+    public static function wingetOptions(array $installArgs, bool $forUninstall = false): array
+    {
+        $options = [];
+        $scope = strtolower(trim((string) ($installArgs['scope'] ?? '')));
+        if (in_array($scope, ['machine', 'user'], true)) {
+            $options['scope'] = $scope;
+        }
+        $version = trim((string) ($installArgs['version'] ?? ''));
+        if (! $forUninstall && $version !== '' && preg_match('/^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$/', $version) === 1) {
+            $options['version'] = $version;
+        }
+
+        return $options;
+    }
+
+    /**
+     * The detection rule the agent checks, from the package form's type and single value:
+     *  file          a file path                         C:\Program Files\7-Zip\7z.exe
+     *  product_code  an MSI product code                 {23170F69-40C1-2702-2409-000001000000}
+     *  registry      key path|value name|expected value  HKLM\SOFTWARE\Vendor\App|Version|2.1
+     *  version       file path|minimum file version      C:\Program Files\App\app.exe|2.1.0
+     * Null when the value does not fit the type.
+     *
+     * @return array<string,string>|null
+     */
+    public static function detectionFromForm(string $type, string $value): ?array
+    {
+        $type = strtolower(trim($type));
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+        $parts = array_map('trim', explode('|', $value));
+
+        return match ($type) {
+            'file' => count($parts) === 1 ? ['type' => 'file', 'path' => $value] : null,
+            'product_code' => preg_match('/^\{[0-9A-Fa-f-]{36}\}$/', $value) === 1 ? ['type' => 'product_code', 'product_code' => strtoupper($value)] : null,
+            'registry' => count($parts) === 3 && $parts[0] !== '' && $parts[1] !== '' ? ['type' => 'registry', 'path' => $parts[0], 'name' => $parts[1], 'expected' => $parts[2]] : null,
+            'version' => count($parts) === 2 && $parts[0] !== '' && preg_match('/^\d+(\.\d+){0,3}$/', $parts[1]) === 1 ? ['type' => 'version', 'path' => $parts[0], 'min_version' => $parts[1]] : null,
+            default => null,
+        };
     }
 
     public function resolveArtifactDownloadUrl(PackageFile $file, int $expiresHours, string $publicBaseUrl): string

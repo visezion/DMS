@@ -128,45 +128,10 @@ class PackageDeliveryService
         return $trimmedEnd.'\\'.$fileName;
     }
 
+    /** The same rules as the payload builder (one place decides what the agent can check). */
     public function normalizeDetectionRule(array $rule): ?array
     {
-        $type = strtolower((string) ($rule['type'] ?? ''));
-        if ($type === '') {
-            return null;
-        }
-
-        if (isset($rule['path'], $rule['name'], $rule['expected'])) {
-            return [
-                'type' => $type,
-                'path' => (string) $rule['path'],
-                'name' => (string) $rule['name'],
-                'expected' => (string) $rule['expected'],
-            ];
-        }
-
-        if (isset($rule['path'], $rule['min_version'])) {
-            return [
-                'type' => $type,
-                'path' => (string) $rule['path'],
-                'min_version' => (string) $rule['min_version'],
-            ];
-        }
-
-        if (isset($rule['product_code'])) {
-            return [
-                'type' => $type,
-                'product_code' => (string) $rule['product_code'],
-            ];
-        }
-
-        if (isset($rule['path']) && $type === 'file') {
-            return [
-                'type' => 'file',
-                'path' => (string) $rule['path'],
-            ];
-        }
-
-        return null;
+        return PackagePayloadBuilder::normalizeDetectionRule($rule);
     }
 
     public function isLocalOnlyHost(string $url): bool
