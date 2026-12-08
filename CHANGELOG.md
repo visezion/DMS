@@ -37,6 +37,15 @@ The release workflow copies the section of a version into its GitHub release, so
 - The detection check entered on the package version form never reached the PCs (it was saved as `{type, value}`, which
   the payload dropped), so installs were judged by the exit code alone. It is now saved in the shape the agent checks, a
   value that does not fit is refused, and versions saved before are converted when they are sent.
+- **Uninstalls are checked**: after the uninstaller reports success, the PC confirms with the package's detection that the app is
+  really gone (it waits up to two minutes for uninstallers that finish in the background), otherwise the job fails. On a lab PC
+  winget reported Firefox and Thunderbird as uninstalled while they stayed; the catalog now uses Mozilla's own silent uninstall for
+  them, and Python's cached installer (which winget cannot find when it ran as SYSTEM) for Python.
+- Catalog apps tested on a Windows 11 lab PC: all 24 installed through DMS. PowerShell now installs as MSI (winget picked the
+  MSIX), and Audacity 4 no longer has a wrong detection path.
+- winget uninstall no longer narrows the match with `--source`/`--scope` (it missed an installed app and reported it as gone).
+- winget from App Installer failed to start as SYSTEM on PCs without the Visual C++ Redistributable (0xC0000135); the agent now
+  starts it with its runtime folders.
 - winget installs failed on real PCs: the agent runs as SYSTEM, whose PATH has no winget. The agent now finds winget in the
   App Installer folder, installs machine-wide when the package says so, can pin a version, and checks the package id
   before it reaches the command line.

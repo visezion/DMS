@@ -3,6 +3,7 @@
             <p>- Software Packages, App catalog: common free apps become a ready winget package with one click; any other winget id can be added.</p>
             <p>- Import from URL: DMS downloads an installer, recognises its type, suggests the silent switches and keeps the file on its own server for the PCs.</p>
             <p>- Fixed: the detection check entered on the package form now reaches the PCs, and winget installs work when the agent runs as SYSTEM.</p>
+            <p>- Uninstalls are checked: the PC confirms that the app is really gone, otherwise the job fails. Every catalog app was installed and removed on a Windows 11 lab PC.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-remove-from-dms">
             <p class="font-medium text-slate-900">Remove a PC from DMS and the domain.</p>

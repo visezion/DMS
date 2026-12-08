@@ -7,6 +7,8 @@
  *
  * installer_type: for a package that offers several installers, which one winget takes (PowerShell: the MSI, not the MSIX).
  * uninstall_command: the vendor's own silent uninstall, used instead of winget's (Mozilla: winget reported success but the app stayed).
+ *   Python: its 32-bit bundle, installed as SYSTEM, records its cached uninstaller under system32 but Windows stores it under
+ *   SysWOW64, so winget cannot find it; the cached bundle is looked up and run with /uninstall /quiet (its MSI parts refuse a direct removal).
  * Every entry was installed through DMS on a Windows 11 lab PC (2026-12-08); the detection paths are the ones found there.
  * detection: a file the installed app always has (64-bit Program Files). Only paths that do not change between versions are listed;
  * an app without one is judged by winget's exit code. A wrong path would make a good install count as failed, so leave it out when unsure.
@@ -42,7 +44,7 @@ return [
         // Development
         ['key' => 'vscode', 'name' => 'Visual Studio Code', 'publisher' => 'Microsoft', 'category' => 'Development', 'winget_id' => 'Microsoft.VisualStudioCode', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Microsoft VS Code\\Code.exe', 'description' => 'Code editor.'],
         ['key' => 'git', 'name' => 'Git', 'publisher' => 'Git', 'category' => 'Development', 'winget_id' => 'Git.Git', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Git\\cmd\\git.exe', 'description' => 'Version control.'],
-        ['key' => 'python312', 'name' => 'Python 3.12', 'publisher' => 'Python Software Foundation', 'category' => 'Development', 'winget_id' => 'Python.Python.3.12', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\Python312\\python.exe', 'description' => 'Python programming language.'],
+        ['key' => 'python312', 'name' => 'Python 3.12', 'publisher' => 'Python Software Foundation', 'category' => 'Development', 'winget_id' => 'Python.Python.3.12', 'scope' => 'machine', 'uninstall_command' => 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$dirs = @((Join-Path $env:ProgramData \'Package Cache\'), \'C:\\Windows\\SysWOW64\\config\\systemprofile\\AppData\\Local\\Package Cache\', \'C:\\Windows\\System32\\config\\systemprofile\\AppData\\Local\\Package Cache\'); $b = foreach ($d in $dirs) { if (Test-Path $d) { Get-ChildItem $d -Recurse -Filter \'python-3.12*-amd64.exe\' -ErrorAction SilentlyContinue } }; $b = $b | Select-Object -First 1; if (-not $b) { Write-Output \'The cached Python installer was not found.\'; exit 2 }; $p = Start-Process $b.FullName -ArgumentList \'/uninstall\', \'/quiet\' -Wait -PassThru; exit $p.ExitCode"', 'detection' => 'C:\\Program Files\\Python312\\python.exe', 'description' => 'Python programming language.'],
         ['key' => 'nodejs-lts', 'name' => 'Node.js LTS', 'publisher' => 'OpenJS Foundation', 'category' => 'Development', 'winget_id' => 'OpenJS.NodeJS.LTS', 'scope' => 'machine', 'detection' => 'C:\\Program Files\\nodejs\\node.exe', 'description' => 'JavaScript runtime (long-term support).'],
 
         // Runtimes
