@@ -37,6 +37,9 @@ class ConnectorManager
     {
         $manifest = $this->registry->manifest($connectorId);
         $name = $this->cleanName($name);
+        if ($connectorId === 'papercut' && ConnectorInstance::query()->where('connector', 'papercut')->exists()) {
+            throw ValidationException::withMessages(['connector' => 'This organisation already has a PaperCut connection. Edit that one instead.']);
+        }
         [$config, $secrets] = $this->split($manifest, $input, []);
         $errors = $this->validator->validate($manifest->schema, $config + $secrets);
         $this->throwIfInvalid($errors);
