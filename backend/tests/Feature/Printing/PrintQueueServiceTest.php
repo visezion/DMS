@@ -79,6 +79,17 @@ class PrintQueueServiceTest extends TestCase
         $this->assertStringNotContainsString(self::KEY, json_encode([$row, $audit->toArray()]));
     }
 
+    public function test_create_queue_with_only_a_description_or_only_a_location(): void
+    {
+        $instance = $this->server();
+        $svc = app(PrintQueueService::class);
+        $svc->createQueue($instance, 'lab1', 'ipp://h.example/p', 'Lab 1 laser', '');
+        $svc->createQueue($instance, 'lab2', 'ipp://h.example/p', '', 'Room 204');
+        $calls = array_column(FakePrintServerRunner::$calls, 'argv');
+        $this->assertSame(['lpadmin', '-p', 'lab1', '-D', 'Lab 1 laser'], $calls[1]);
+        $this->assertSame(['lpadmin', '-p', 'lab2', '-L', 'Room 204'], $calls[3]);
+    }
+
     public function test_remove_queue_is_recorded_and_audited(): void
     {
         app(PrintQueueService::class)->removeQueue($this->server(), 'lab1', 3);

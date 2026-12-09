@@ -50,6 +50,21 @@ class LpadminCommandsTest extends TestCase
         LpadminCommands::describeQueue('lab1', 'ok', 'bad;loc');
     }
 
+    public function test_describe_queue_accepts_description_only_location_only_or_both(): void
+    {
+        $d = LpadminCommands::describeQueue('lab1', 'Lab 1 laser', '');
+        $this->assertSame(['lpadmin', '-p', 'lab1', '-D', 'Lab 1 laser'], $d->argv);
+        $this->assertTrue(LpadminCommands::isAllowed($d->argv));
+        $l = LpadminCommands::describeQueue('lab1', '', 'Room 204');
+        $this->assertSame(['lpadmin', '-p', 'lab1', '-L', 'Room 204'], $l->argv);
+        $this->assertTrue(LpadminCommands::isAllowed($l->argv));
+        $this->assertTrue(LpadminCommands::isAllowed(LpadminCommands::describeQueue('lab1', 'a', 'b')->argv));
+        $this->assertFalse(LpadminCommands::isAllowed(['lpadmin', '-p', 'lab1', '-D', 'bad;x']));
+        $this->assertFalse(LpadminCommands::isAllowed(['lpadmin', '-p', 'lab1', '-o', 'x']));
+        $this->expectException(PrintServerException::class);
+        LpadminCommands::describeQueue('lab1', '', '');
+    }
+
     public function test_valid_uris_and_turkish_text_pass(): void
     {
         foreach (['ipp://h.example/printers/a', 'ipps://10.0.0.5:631/printers/lab-1', 'ipp://h.example', 'socket://10.1.2.3:9100'] as $uri) {

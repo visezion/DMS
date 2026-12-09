@@ -32,14 +32,24 @@ final class LpadminCommands
     public static function describeQueue(string $queue, string $description, string $location): PrintServerInvocation
     {
         self::queue($queue);
-        if (! PrintServerValidation::text($description)) {
-            throw new PrintServerException('The description may only contain letters, digits, spaces and . , _ : ( ) + # / - (up to 120 characters).');
+        if ($description === '' && $location === '') {
+            throw new PrintServerException('Give a description, a location, or both.');
         }
-        if (! PrintServerValidation::text($location)) {
-            throw new PrintServerException('The location may only contain letters, digits, spaces and . , _ : ( ) + # / - (up to 120 characters).');
+        $argv = ['lpadmin', '-p', $queue];
+        if ($description !== '') {
+            if (! PrintServerValidation::text($description)) {
+                throw new PrintServerException('The description may only contain letters, digits, spaces and . , _ : ( ) + # / - (up to 120 characters).');
+            }
+            array_push($argv, '-D', $description);
+        }
+        if ($location !== '') {
+            if (! PrintServerValidation::text($location)) {
+                throw new PrintServerException('The location may only contain letters, digits, spaces and . , _ : ( ) + # / - (up to 120 characters).');
+            }
+            array_push($argv, '-L', $location);
         }
 
-        return new PrintServerInvocation('describe_queue', ['lpadmin', '-p', $queue, '-D', $description, '-L', $location]);
+        return new PrintServerInvocation('describe_queue', $argv);
     }
 
     public static function removeQueue(string $queue): PrintServerInvocation
@@ -68,10 +78,12 @@ final class LpadminCommands
         if ($n === 8 && $argv[0] === 'lpadmin' && $argv[1] === '-p' && $argv[3] === '-E' && $argv[4] === '-v' && $argv[6] === '-m' && $argv[7] === 'everywhere') {
             return PrintServerValidation::queue($argv[2]) && PrintServerValidation::deviceUri($argv[5]);
         }
+        if ($n === 5 && $argv[0] === 'lpadmin' && $argv[1] === '-p' && ($argv[3] === '-D' || $argv[3] === '-L')) {
+            return PrintServerValidation::queue($argv[2]) && PrintServerValidation::text($argv[4]);
+        }
         if ($n === 7 && $argv[0] === 'lpadmin' && $argv[1] === '-p' && $argv[3] === '-D' && $argv[5] === '-L') {
             return PrintServerValidation::queue($argv[2]) && PrintServerValidation::text($argv[4]) && PrintServerValidation::text($argv[6]);
         }
-
         return false;
     }
 
