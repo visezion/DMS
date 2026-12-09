@@ -32,18 +32,20 @@ class AgentReleaseLinkService
         return $tenantId !== '' ? $tenantId : 'platform';
     }
 
-    public function buildAgentInstallLauncherScript(string $scriptUrl): string
+    /** @param  string  $tlsPreamble  InstallerTls::preamble() (single quotes only, no % or double quotes): the download checks the pinned DMS root. */
+    public function buildAgentInstallLauncherScript(string $scriptUrl, string $tlsPreamble = ''): string
     {
         $cmdSafeScriptUrl = str_replace('%', '%%', $scriptUrl);
+        $cmdSafePreamble = str_replace(['%', '"'], ['%%', ''], $tlsPreamble);
 
-        return str_replace('__SCRIPT_URL__', $cmdSafeScriptUrl, <<<'CMD'
+        return str_replace(['__SCRIPT_URL__', '__TLS_PREAMBLE__'], [$cmdSafeScriptUrl, $cmdSafePreamble], <<<'CMD'
 @echo off
 setlocal
 set "SCRIPT_URL=__SCRIPT_URL__"
 set "SCRIPT_PATH=%TEMP%\install-dms-agent.ps1"
 
 echo Downloading DMS installer...
-powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "Invoke-WebRequest -UseBasicParsing '%SCRIPT_URL%' -OutFile '%SCRIPT_PATH%'"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "__TLS_PREAMBLE__ Invoke-WebRequest -UseBasicParsing '%SCRIPT_URL%' -OutFile '%SCRIPT_PATH%'"
 if errorlevel 1 (
   echo Failed to download installer script.
   pause

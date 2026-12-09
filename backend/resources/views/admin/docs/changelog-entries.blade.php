@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-installer-https">
+            <p class="font-medium text-slate-900">0.9.9: Agent install commands work over HTTPS with the DMS certificate.</p>
+            <p>- Fixed: on a new PC the install command stopped with "Could not establish trust relationship". The command now trusts only the DMS certificate authority for this download; nothing is added to the certificate store of the PC.</p>
+            <p>- Agent Delivery and Enroll Devices warn in red when the address in the command is not in the server certificate, and say how to add it.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-agent-linux-build">
             <p class="font-medium text-slate-900">0.9.8: Agent Delivery: Build and Register works on Linux servers.</p>
             <p>- Fixed: on a Linux server the build stopped with "error CS1002: ; expected" in VhdxSessionManager.cs. The Docker image uses an older .NET compiler than Windows; the code now reads the same for both.</p>

@@ -10,6 +10,26 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.9] - 2026-12-09
+
+### Fixed
+
+- **Agent install commands failed on servers that use HTTPS with the DMS certificate** ("Could not establish trust
+  relationship for the SSL/TLS secure channel"). A new PC does not trust the DMS internal certificate authority, so
+  PowerShell refused to download the installer. The copy command, the Command Prompt launcher, the `.ps1` script and config
+  file pushes now carry the DMS root (public part only) and accept a server certificate only when it chains to that root and
+  is issued for the address in the command; nothing is added to the PC's certificate store and other HTTPS sites are not
+  affected. Tested with real TLS handshakes on Windows PowerShell 5.1 (correct root accepted; another root, a wrong name and
+  an address missing from the certificate refused), and with the copy command and launcher downloading over HTTPS. Not yet
+  tested against a Linux server enrolment end to end.
+
+### Added
+
+- Agent Delivery and Enroll Devices show a red warning when the address in the command (for example
+  `https://<server IP>`) is not in the server certificate, with the addresses it covers and how to fix it (Settings >
+  Certificates and trust, issue the server certificate with the address, `dmsctl reload-proxy`, generate again). The agent
+  refuses such a certificate, so PCs would install and never connect.
+
 ## [0.9.8] - 2026-12-09
 
 ### Fixed

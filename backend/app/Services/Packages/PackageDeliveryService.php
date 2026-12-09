@@ -69,7 +69,9 @@ class PackageDeliveryService
     ): string {
         $q = static fn (string $v): string => str_replace("'", "''", $v);
 
+        // TLS 1.2 and the pinned DMS root: Windows does not trust the DMS internal CA (InstallerTls).
         $script = "\$ErrorActionPreference='Stop';"
+            .app(\App\Services\Agent\InstallerTls::class)->preamble()
             ."\$src='".$q($downloadUrl)."';"
             ."\$dst='".$q($targetPath)."';"
             ."\$expected='".$q(strtolower($sha256))."';"
