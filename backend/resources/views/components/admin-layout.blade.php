@@ -235,38 +235,12 @@
             ->count()
     );
 
-    $securityControls = [
-        ['status' => $securitySignatureBypassEnabled ? 'warning' : 'good', 'priority' => 'critical'],
-        ['status' => $securityAuthRequireMfa ? 'good' : 'warning', 'priority' => 'critical'],
-        ['status' => ($securityAuthMaxAttempts <= 8 && $securityAuthLockoutMinutes >= 10) ? 'good' : 'warning', 'priority' => 'high'],
-        ['status' => (! $securityAutoAllow && count($securityAllowedHashes) > 0) ? 'good' : 'warning', 'priority' => 'critical'],
-        ['status' => ($securityMaxRetries >= 1 && $securityMaxRetries <= 5 && $securityBaseBackoff >= 15 && $securityBaseBackoff <= 300) ? 'good' : 'warning', 'priority' => 'medium'],
-        ['status' => $securityDeleteCleanup ? 'good' : 'warning', 'priority' => 'high'],
-        ['status' => $securityDownloadUrlMode === 'signed' ? 'good' : 'warning', 'priority' => 'medium'],
-        ['status' => $securityHttpsConfigured ? 'good' : 'warning', 'priority' => 'high'],
-        ['status' => $securityAppDebug ? 'warning' : 'good', 'priority' => 'high'],
-        ['status' => $securitySessionSecure ? 'good' : 'warning', 'priority' => 'high'],
-        ['status' => $securityStaleActiveRuns === 0 ? 'good' : 'warning', 'priority' => 'medium'],
-        ['status' => $securityRecentFailedRuns <= 10 ? 'good' : 'warning', 'priority' => 'medium'],
-        ['status' => 'info', 'priority' => 'low'],
-        ['status' => $securityAppEnv === 'production' ? 'good' : 'warning', 'priority' => 'high'],
-    ];
-    $securityPriorityWeights = ['critical' => 25, 'high' => 15, 'medium' => 9, 'low' => 5];
-    $securityTotalRiskWeight = (float) collect($securityControls)->sum(function (array $control) use ($securityPriorityWeights) {
-        if (($control['status'] ?? 'info') === 'info') {
-            return 0;
-        }
-        return $securityPriorityWeights[(string) ($control['priority'] ?? 'medium')] ?? 9;
-    });
-    $securityCurrentRiskWeight = (float) collect($securityControls)->sum(function (array $control) use ($securityPriorityWeights) {
-        if (($control['status'] ?? '') !== 'warning') {
-            return 0;
-        }
-        return $securityPriorityWeights[(string) ($control['priority'] ?? 'medium')] ?? 9;
-    });
-    $topbarSecurityScore = $securityTotalRiskWeight > 0
-        ? max(0, min(100, (int) round(100 - (($securityCurrentRiskWeight / $securityTotalRiskWeight) * 100))))
-        : 100;
+    // The same checks and score as the Security hardening page (two lists had drifted apart: 33% here, 38% there).
+    $topbarSecurityScore = (int) \Illuminate\Support\Facades\Cache::remember(
+        $topbarMetricsCachePrefix.'security-score',
+        now()->addSeconds($topbarMetricsTtlSeconds),
+        fn () => $topbarTenancyReady ? app(\App\Services\Security\HardeningControls::class)->score() : 100
+    );
     $topbarSecurityTone = $topbarSecurityScore >= 85
         ? ['text' => 'text-emerald-700', 'bg' => 'bg-emerald-50 border-emerald-200', 'bar' => 'bg-emerald-500']
         : ($topbarSecurityScore >= 65
@@ -597,10 +571,12 @@
         </div>
 
         <div class="ds-page" id="main-content" tabindex="-1">
-            @if(session('status'))
+            {{-- Not repeated when the page shows the same message itself (several pages did, so it appeared twice). --}}
+            @php $slotHtml = (string) $slot; @endphp
+            @if(session('status') && ! str_contains($slotHtml, e((string) session('status'))))
                 <x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>
             @endif
-            @if($errors->any())
+            @if($errors->any() && ! str_contains($slotHtml, e((string) $errors->first())))
                 <x-ui.alert tone="warning">{{ $errors->first() }}</x-ui.alert>
             @endif
 
@@ -623,12 +599,14 @@
                     <p class="mt-1 text-xs text-slate-600">Policy/install actions that depend on it may fail.</p>
                     <p id="global-agent-backend-meta" class="mt-2 text-[11px] font-mono text-slate-500">{{ $agentBackendHost }}:{{ $agentBackendPort }}@if($agentBackendError) | {{ $agentBackendError }}@endif</p>
                     <p class="mt-2 text-xs text-slate-600">The server restarts it by itself. If this stays, check it on the server: <span translate="no" class="font-mono">sudo dmsctl logs agent-backend</span></p>
+                    @unless(request()->routeIs('admin.agent'))
                     <div class="mt-3 flex flex-wrap gap-2">
                         <a href="{{ route('admin.agent') }}" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Open Agent Delivery</a>
                     </div>
+                    @endunless
                 </div>
                 <div class="rounded-xl border border-amber-200 bg-white/80 px-3 py-2 text-[11px] text-slate-600">
-                    This check refreshes automatically every 10 seconds.
+                    This check refreshes automatically every 10 seconds. Closing this notice hides it in this browser tab until the service has recovered and stops again.
                 </div>
             </div>
         </div>
@@ -652,10 +630,15 @@
                     </div>
                     <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
                         <p class="font-semibold text-slate-700">Impact</p>
-                        <ul class="mt-1 list-disc space-y-1 pl-4">
+                        <ul id="kill-switch-impact-engage" class="mt-1 list-disc space-y-1 pl-4">
                             <li>New command dispatch is blocked immediately.</li>
                             <li>Existing in-flight runs are not retroactively canceled.</li>
                             <li>Dispatch can only be restored by explicit admin action.</li>
+                        </ul>
+                        {{-- Restoring showed the engage list ("dispatch is blocked immediately"). --}}
+                        <ul id="kill-switch-impact-restore" class="mt-1 hidden list-disc space-y-1 pl-4">
+                            <li>Queued commands are handed to the devices again at their next check-in.</li>
+                            <li>Jobs that expired or were cancelled in the meantime do not come back.</li>
                         </ul>
                     </div>
                     <input type="hidden" name="enabled" id="kill-switch-enabled" value="">
@@ -718,7 +701,11 @@
         const agentEndpointLine = document.getElementById('agent-backend-endpoint-line');
         const backendStatusUrl = @json(route('admin.agent.backend.status'));
 
+        // Closing the notice keeps it closed for this browser session (it covered the buttons on every page load); it comes back
+        // only after the service was running again and stopped.
+        const dismissKey = 'dms.runtimeAlertDismissed';
         let popupDismissed = false;
+        try { popupDismissed = window.sessionStorage.getItem(dismissKey) === '1'; } catch (e) { popupDismissed = false; }
 
         function syncPopupVisibility() {
             if (!popup) return;
@@ -726,6 +713,7 @@
             popup.classList.toggle('hidden', !hasAlert || popupDismissed);
             if (!hasAlert) {
                 popupDismissed = false;
+                try { window.sessionStorage.removeItem(dismissKey); } catch (e) { /* storage unavailable */ }
             }
             window.syncAdminModalState?.();
         }
@@ -733,7 +721,9 @@
         if (closeBtn) {
             closeBtn.addEventListener('click', function () {
                 popupDismissed = true;
+                try { window.sessionStorage.setItem(dismissKey, '1'); } catch (e) { /* storage unavailable */ }
                 popup?.classList.add('hidden');
+                window.syncAdminModalState?.();
             });
         }
 
@@ -929,6 +919,8 @@
             warningNode.className = enableSwitch
                 ? 'brand-modal-note rounded-lg px-3 py-2 text-xs'
                 : 'brand-modal-note-safe rounded-lg px-3 py-2 text-xs';
+            document.getElementById('kill-switch-impact-engage')?.classList.toggle('hidden', !enableSwitch);
+            document.getElementById('kill-switch-impact-restore')?.classList.toggle('hidden', enableSwitch);
             phraseTarget.textContent = expectedPhrase;
             phraseInput.placeholder = expectedPhrase;
             enabledField.value = enableSwitch ? '1' : '0';

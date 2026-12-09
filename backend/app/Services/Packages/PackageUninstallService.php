@@ -159,15 +159,28 @@ class PackageUninstallService
             'package_version_id' => $version->id,
         ];
 
-        if ($package->package_type === 'winget') {
+        // The agent checks with the detection rule that the app is really gone after the uninstaller reported success.
+        $agentDetection = PackagePayloadBuilder::normalizeDetectionRule($detection);
+        if ($agentDetection !== null) {
+            $payload['detection'] = $agentDetection;
+        }
+
+        $vendorCommand = trim((string) ($uninstallArgs['uninstall_command'] ?? ''));
+        if ($package->package_type === 'winget' && $vendorCommand !== '') {
+            // A winget app whose own silent uninstall is more reliable than winget's (catalog: the Mozilla apps, which winget reported as
+            // uninstalled while they stayed on a lab PC).
+            $jobType = 'uninstall_exe';
+            $payload['command'] = $vendorCommand;
+        } elseif ($package->package_type === 'winget') {
             $wingetId = (string) ($uninstallArgs['winget_id'] ?? ($installArgs['winget_id'] ?? $package->slug));
             if ($wingetId === '') {
                 return ['queued' => false, 'error' => 'Uninstall failed: winget_id is missing in uninstall args and package slug is empty.'];
             }
             $jobType = 'uninstall_package';
             $payload['winget_id'] = $wingetId;
+            $payload += PackagePayloadBuilder::wingetOptions(is_array($installArgs ?? null) ? $installArgs : [], true);
         } elseif ($package->package_type === 'msi') {
-            $productCode = (string) ($uninstallArgs['product_code'] ?? (($detection['type'] ?? '') === 'product_code' ? ($detection['value'] ?? '') : ''));
+            $productCode = (string) ($uninstallArgs['product_code'] ?? (($detection['type'] ?? '') === 'product_code' ? ($detection['product_code'] ?? $detection['value'] ?? '') : ''));
             if ($productCode === '') {
                 return ['queued' => false, 'error' => 'MSI uninstall requires uninstall_args_json {"product_code":"{GUID}"} or detection type product_code.'];
             }

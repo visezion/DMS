@@ -43,7 +43,7 @@ class RelayAdminController extends Controller
             'relay_id' => ['required', 'string', 'max:128', 'regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/', Rule::unique('relays', 'relay_id')],
             'name' => ['required', 'string', 'max:190'],
             'site' => ['nullable', 'string', 'max:190'],
-            'url' => ['nullable', 'url', 'max:500'],
+            'url' => ['nullable', 'url:http,https', 'max:500'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'client_cert_serial' => ['nullable', 'string', 'max:128'],
             'client_cert_fingerprint' => ['nullable', 'string', 'max:128'],
@@ -63,7 +63,7 @@ class RelayAdminController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:190'],
             'site' => ['nullable', 'string', 'max:190'],
-            'url' => ['nullable', 'url', 'max:500'],
+            'url' => ['nullable', 'url:http,https', 'max:500'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'client_cert_serial' => ['nullable', 'string', 'max:128'],
             'client_cert_fingerprint' => ['nullable', 'string', 'max:128'],

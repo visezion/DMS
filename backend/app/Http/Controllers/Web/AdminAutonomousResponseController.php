@@ -233,9 +233,12 @@ class AdminAutonomousResponseController extends Controller
     public function execute(string $decisionId, Request $request): RedirectResponse
     {
         $decision = AutonomousDecision::query()->findOrFail($decisionId);
-        $this->executor->execute($decision, $request->user());
+        $decision = $this->executor->execute($decision, $request->user());
 
-        return back()->with('status', 'Decision executed through remediation pipeline.');
+        // It said "executed" also when the plan was blocked and the decision failed (GUI test).
+        return $decision->status === \App\Domain\Autonomy\Enums\AutonomousDecisionStatus::EXECUTED
+            ? back()->with('status', 'Decision executed through the remediation pipeline.')
+            : back()->withErrors(['decision' => 'The decision was not executed. '.(string) $decision->failure_reason]);
     }
 
     public function rollback(string $decisionId, Request $request): RedirectResponse

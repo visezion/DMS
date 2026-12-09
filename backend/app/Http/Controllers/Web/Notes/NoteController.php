@@ -83,6 +83,7 @@ class NoteController extends Controller
 
         $auditLogger->log('admin_note.delete.web', 'admin_note', $noteId, $before, null, $request->user()?->id);
 
-        return back()->with('status', 'Note deleted.');
+        // The list, not "back": back could be the deleted note's own address, whose redirect used up the message.
+        return redirect()->route('admin.notes')->with('status', 'Note deleted.');
     }
 }

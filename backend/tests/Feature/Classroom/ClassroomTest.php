@@ -235,6 +235,26 @@ class ClassroomTest extends TestCase
         $this->assertSame('logoff', ProtectionCommand::query()->where('action', 'power')->first()->params['action']);
     }
 
+    public function test_a_pc_unticked_on_a_room_made_from_a_group_stays_removed(): void
+    {
+        // GUI test: the group's PCs were added again on every save, so a PC could not be taken out of the room.
+        $this->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class);
+        $this->actingAs($this->makeUser(['classroom.manage']));
+        $a = $this->makeDevice(['hostname' => 'G-PC1']);
+        $b = $this->makeDevice(['hostname' => 'G-PC2']);
+        $group = \App\Models\DeviceGroup::query()->create(['id' => (string) \Illuminate\Support\Str::uuid(), 'name' => 'Lab G', 'description' => 'g']);
+        foreach ([$a, $b] as $d) {
+            \Illuminate\Support\Facades\DB::table('device_group_memberships')->insert(['device_group_id' => $group->id, 'device_id' => $d->id, 'created_at' => now()]);
+        }
+
+        $this->post(route('admin.classroom.rooms.store'), ['name' => 'Room G', 'device_group_id' => $group->id])->assertSessionHasNoErrors();
+        $room = ClassroomRoom::query()->where('name', 'Room G')->firstOrFail();
+        $this->assertSame(2, ClassroomRoomDevice::query()->where('room_id', $room->id)->count());
+
+        $this->post(route('admin.classroom.rooms.update', $room->id), ['name' => 'Room G', 'device_group_id' => $group->id, 'device_ids' => [$b->id]])->assertSessionHasNoErrors();
+        $this->assertSame([$b->id], ClassroomRoomDevice::query()->where('room_id', $room->id)->pluck('device_id')->all());
+    }
+
     public function test_end_class_reverts_unlocks_and_cleans_up_and_is_audited(): void
     {
         ['room' => $room] = $this->room(2);

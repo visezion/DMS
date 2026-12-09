@@ -25,7 +25,7 @@ class PolicyAdminController extends Controller
     {
         $payload = $request->validate([
             'name' => ['required', 'string'],
-            'slug' => ['required', 'string'],
+            'slug' => ['required', 'string', 'max:255', new \App\Rules\FreeSlug(Policy::class)],
             'category' => ['required', 'string'],
         ]);
 

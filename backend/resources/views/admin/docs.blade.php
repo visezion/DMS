@@ -563,6 +563,9 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li>From a device you can re-enroll, reboot, uninstall the agent, remove assignments or queue a one-off action.</li>
                     <li><strong>Groups</strong> collect devices so you assign policies and packages once. The kiosk lockdown bundle combines several policies for labs and kiosks.</li>
                     <li><strong>Software Packages</strong> hold versions with hashes, detection rules and install arguments. Deploy a version to a device, a group or all devices, and follow it in Jobs.</li>
+                    <li><strong>App catalog</strong> (Software Packages, App catalog): common free apps such as Chrome, Firefox, 7-Zip, VLC, LibreOffice and VS Code. Add creates a winget package that installs for the whole PC; any other winget id can be added too. The PCs need internet access and App Installer (winget).</li>
+                    <li><strong>Import from URL</strong>: paste an installer's download link. DMS downloads the MSI or EXE onto its server, checks it, recognises Inno Setup, NSIS, WiX and Squirrel installers and suggests the silent switches. PCs then download the file from DMS, also without internet access.</li>
+                    <li>A version's detection check (file, product_code, registry key path|value name|expected value, version file path|minimum version) tells the PC whether the install really worked.</li>
                     <li><strong>Agent Delivery</strong> uploads or auto-builds agent releases, activates them, creates installers, pushes updates and tests connectivity. Autobuild needs the .NET SDK 10.x (x64) on the build host.</li>
                     <li><strong>Branch relays</strong> (Devices, Branch relays) let remote sites check in through a local relay and deliver results later, up to 7 days after the device signed them. See the log entry "Branch relays" below.</li>
                 </ul>
@@ -1071,8 +1074,22 @@ deploy/scripts/dmsctl upgrade    # with automatic rollback</code></pre><button t
                     <li><strong>Check-in.</strong> The agent polls and receives signed commands with replay protection.</li>
                     <li><strong>Execute.</strong> Handlers run package and policy actions under safety controls.</li>
                     <li><strong>Report.</strong> Job results and compliance states are reported to the backend.</li>
+                    <li><strong>Leave.</strong> "Remove from DMS and the domain" on the device page takes the PC out of management (below).</li>
                 </ol>
                 <p>Service path: <code>C:\Program Files\DMS Agent\Dms.Agent.Service.exe</code></p>
+                <h3 id="remove-from-dms">Remove a PC from DMS and the domain</h3>
+                <p>Device page, Danger Zone, "Remove from DMS and the domain" (permission devices.decommission). Use it when a PC leaves the organisation. DMS shows what it will do on this PC; you confirm with a reason, the PC name and your password.</p>
+                <ol class="dk-steps">
+                    <li>DMS Native Protection and the protection engine are removed. The PC may restart; DMS waits until it reports the protection gone.</li>
+                    <li>Temporary administrator rights are removed.</li>
+                    <li>The PC leaves its DMS groups, and the apps DMS installed are uninstalled.</li>
+                    <li>DMS policy settings, application control, the Windows Update policy and the Windows sign-in package are removed.</li>
+                    <li>The managed local administrator gets a new password. It stays viewable in DMS, so you can sign in after the domain is gone.</li>
+                    <li>The PC leaves the domain and joins the workgroup WORKGROUP.</li>
+                    <li>The DMS agent removes itself, its watchdog task and its device certificate; the PC restarts a minute later.</li>
+                    <li>DMS deletes the computer account from Samba AD (when Samba AD is connected), revokes the device certificate and marks the device "Removed from DMS".</li>
+                </ol>
+                <p>Each step waits for the PC. A failed step stops the run: retry it, skip it or cancel. User files, profiles and apps DMS did not install are never touched. The PC must be online and have a managed local administrator before you start.</p>
             </section>
 
             <section id="api-reference" class="dk-section" data-docs-section>
@@ -1118,6 +1135,9 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <div class="dk-tile"><p class="dk-tile-title">Safe execution</p><p><code>run_command</code> is restricted and script hash allowlist is enforced.</p></div>
                     <div class="dk-tile"><p class="dk-tile-title">Kill switch</p><p>Pause dispatch globally from <code>Settings</code> -&gt; <code>Operations Controls</code>.</p></div>
                 </div>
+
+                <h3 id="server-settings">Server settings (.env)</h3>
+                <p>Some settings belong to the server, not the dashboard: <code>APP_URL</code> (use https://), <code>APP_ENV</code> (production), <code>APP_DEBUG</code> (false in production) and <code>SESSION_SECURE_COOKIE</code> (true with HTTPS). Change them in <code>/opt/dms/shared/.env</code> on the DMS server, then run <code>sudo dmsctl restart</code>. Security hardening shows whether they are set.</p>
 
                 <h3 id="confirm-password">Dangerous actions are confirmed with your password</h3>
                 <p>DMS asks for your own password before an action that can change many PCs or reach their administrator rights, and then runs it at once. No second person is needed.</p>
@@ -1209,7 +1229,7 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
             {{-- ===================== CHANGELOG (last) ===================== --}}
             <section id="ui-updates" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Changelog</p>
-                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-07</span></h2>
+                <h2>UI Update Log <span class="doc-kbd">Last update: 2026-12-08</span></h2>
                 <p class="dk-lead">Newest first. Rule: when UI behavior or layout changes, update this section in the same change.</p>
                 <details class="dk-details" data-docs-changelog>
                     <summary>Show all updates</summary>

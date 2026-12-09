@@ -160,7 +160,8 @@
                 cards.forEach(function (card) {
                     const haystack = card.getAttribute('data-search') || '';
                     const show = q === '' || haystack.includes(q);
-                    card.classList.toggle('hidden', !show);
+                    // An inline style: the card's own display:flex rule beats the "hidden" class.
+                    card.style.display = show ? '' : 'none';
                     if (show) visible++;
                 });
 

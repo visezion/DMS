@@ -29,14 +29,19 @@ class OpsController extends Controller
             'package_download_url_mode' => ['nullable', 'in:public,signed'],
         ]);
 
+        $hashLines = collect(preg_split('/\r\n|\r|\n/', (string) ($data['allowed_script_hashes'] ?? '')))
+            ->map(fn ($line) => strtolower(trim($line)))
+            ->filter(fn ($line) => $line !== '');
+        // Lines that are no SHA-256 were dropped silently before: nothing is saved and the lines are named instead.
+        $badHashes = $hashLines->reject(fn ($line) => preg_match('/^[a-f0-9]{64}$/', $line) === 1);
+        if ($badHashes->isNotEmpty()) {
+            return back()->withInput()->withErrors(['allowed_script_hashes' => 'Each line must be a SHA-256 (64 characters 0-9 and a-f). Not saved, check: '.$badHashes->map(fn ($l) => mb_substr($l, 0, 20))->implode(', ')]);
+        }
+
         $settings = [
             'jobs.max_retries' => (int) ($data['max_retries'] ?? 3),
             'jobs.base_backoff_seconds' => (int) ($data['base_backoff_seconds'] ?? 30),
-            'scripts.allowed_sha256' => collect(preg_split('/\r\n|\r|\n/', (string) ($data['allowed_script_hashes'] ?? '')))
-                ->map(fn ($line) => strtolower(trim($line)))
-                ->filter(fn ($line) => preg_match('/^[a-f0-9]{64}$/', $line))
-                ->values()
-                ->all(),
+            'scripts.allowed_sha256' => $hashLines->unique()->values()->all(),
             'scripts.auto_allow_run_command_hashes' => (bool) ($data['auto_allow_run_command_hashes'] ?? false),
             'devices.delete_cleanup_before_uninstall' => (bool) ($data['delete_cleanup_before_uninstall'] ?? false),
             'packages.download_url_mode' => (string) ($data['package_download_url_mode'] ?? 'signed'),
@@ -52,6 +57,7 @@ class OpsController extends Controller
             );
         }
 
+        $this->forgetHeaderCache();
         $auditLogger->log('ops.settings.update.web', 'control_plane_settings', 'global', null, $settings, $request->user()?->id);
 
         return back()->with('status', 'Operational settings updated.');
@@ -87,6 +93,7 @@ class OpsController extends Controller
             ['key' => 'jobs.kill_switch'],
             ['value' => ['value' => $enabled], 'updated_by' => $user->id]
         );
+        $this->forgetHeaderCache();
 
         $auditLogger->log(
             'ops.kill_switch.toggle.web',
@@ -125,5 +132,20 @@ class OpsController extends Controller
         $auditLogger->log('keys.rotate.web', 'key_material', $newKey->id, ['active_kid' => $previous], ['kid' => $newKey->kid], $request->user()?->id);
 
         return back()->with('status', 'Command signing key rotated: '.$newKey->kid);
+    }
+
+    /**
+     * The header caches these settings for a short while: after the kill switch was restored it still said "Dispatch Halted"
+     * for up to half a minute (GUI test). Same keys as components/admin-layout.blade.php.
+     */
+    private function forgetHeaderCache(): void
+    {
+        $context = app(\App\Support\TenantContext::class);
+        $scopes = array_unique(array_filter([(string) ($context->tenantId() ?? ''), 'platform-all', 'none']));
+        foreach ($scopes as $scope) {
+            foreach (['security-settings', 'security-score'] as $key) {
+                \Illuminate\Support\Facades\Cache::forget('admin.layout.metrics.'.$scope.'.'.$key);
+            }
+        }
     }
 }

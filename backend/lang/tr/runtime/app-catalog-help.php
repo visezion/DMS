@@ -1,0 +1,25 @@
+<?php
+
+// Page help of the app catalog and "Import from URL" (resources/page-help/core.php), and their lines on the packages page.
+return [
+    'App catalog lists common free apps: Add turns one into a ready winget package in one click.' => 'Uygulama kataloğu yaygın ücretsiz uygulamaları listeler: Ekle, birini tek tıkla hazır bir winget paketine dönüştürür.',
+    'Import from URL takes an installer download link: DMS downloads and checks the file and suggests the silent switches.' => 'URL\'den içe aktar bir yükleyici indirme bağlantısı alır: DMS dosyayı indirip denetler ve sessiz kurulum parametrelerini önerir.',
+    'Common free apps (browsers, office and PDF, media, utilities, development, runtimes) that become a ready package with one click.' => 'Tek tıkla hazır pakete dönüşen yaygın ücretsiz uygulamalar (tarayıcılar, ofis ve PDF, medya, araçlar, geliştirme, çalışma zamanları).',
+    'Search or pick a category to find an app.' => 'Bir uygulama bulmak için arayın veya bir kategori seçin.',
+    'Add creates a winget package: install for the whole PC, a check that it is installed where one is known, uninstall through winget. Then open the package to deploy it to devices or groups.' => 'Ekle bir winget paketi oluşturur: tüm PC için kurulum, biliniyorsa kurulu olduğunun denetimi, winget ile kaldırma. Ardından paketi açıp cihazlara veya gruplara dağıtın.',
+    '"Another app from winget" adds any winget package id, for the whole PC or only the signed-in user.' => '"winget\'ten başka bir uygulama", herhangi bir winget paket kimliğini tüm PC veya yalnızca oturum açmış kullanıcı için ekler.',
+    'One card per app with its publisher, category, a short description and its winget id.' => 'Her uygulama için yayımcısı, kategorisi, kısa bir açıklaması ve winget kimliğiyle bir kart.',
+    '"In your packages: open" when the app is already a package; nothing is added twice.' => 'Uygulama zaten bir paketse "Paketlerinizde: aç"; hiçbir şey iki kez eklenmez.',
+    'Each PC downloads the app from the vendor through winget, so the PCs need internet access and App Installer (included in Windows 10 and 11). Without internet use Import from URL instead.' => 'Her PC uygulamayı winget ile üreticiden indirir; bu yüzden PC\'lerin internet erişimine ve Uygulama Yükleyicisi\'ne (Windows 10 ve 11\'de bulunur) ihtiyacı vardır. İnternet yoksa bunun yerine URL\'den içe aktar\'ı kullanın.',
+    'The package installs the newest version each time it runs. Adding an app accepts the vendor\'s licence for your organisation.' => 'Paket her çalıştığında en yeni sürümü kurar. Bir uygulama eklemek, kurumunuz adına üreticinin lisansını kabul eder.',
+    'Organisations can add their own entries in config/app_catalog_local.php.' => 'Kurumlar kendi girdilerini config/app_catalog_local.php dosyasına ekleyebilir.',
+    'Turn an installer download link into a package. DMS downloads the MSI or EXE onto this server, hashes it, recognises the installer type and suggests the silent switches.' => 'Bir yükleyici indirme bağlantısını pakete dönüştürün. DMS, MSI veya EXE dosyasını bu sunucuya indirir, özetini alır, yükleyici türünü tanır ve sessiz kurulum parametrelerini önerir.',
+    'Paste the download URL and press "Download and check". The page updates by itself while the file downloads.' => 'İndirme URL\'sini yapıştırıp "İndir ve denetle" düğmesine basın. Dosya inerken sayfa kendiliğinden güncellenir.',
+    'Check the name, version and silent switches, optionally add a detection value, then press "Create package".' => 'Adı, sürümü ve sessiz kurulum parametrelerini denetleyin, isterseniz bir algılama değeri ekleyin, ardından "Paket oluştur" düğmesine basın.',
+    '"Discard the download" removes the downloaded file.' => '"İndirileni at" indirilen dosyayı siler.',
+    'File name, size, SHA-256 and the recognised installer type: MSI, Inno Setup, NSIS, WiX Burn or Squirrel.' => 'Dosya adı, boyutu, SHA-256 ve tanınan yükleyici türü: MSI, Inno Setup, NSIS, WiX Burn veya Squirrel.',
+    'Why a download could not be used, for example a ZIP archive, a page that is not an installer, or an address inside your network.' => 'İndirilen bir dosyanın neden kullanılamadığı; örneğin bir ZIP arşivi, yükleyici olmayan bir sayfa veya ağınızın içindeki bir adres.',
+    'PCs download the file from this DMS server, not from the vendor: no vendor site has to be allowed on the PCs, and it works without internet access on the PCs.' => 'PC\'ler dosyayı üreticiden değil, bu DMS sunucusundan indirir: PC\'lerde hiçbir üretici sitesine izin vermek gerekmez ve PC\'lerde internet erişimi olmadan da çalışır.',
+    'The package keeps exactly the file downloaded now. Use a link to a fixed version; to update, import the new version.' => 'Paket şimdi indirilen dosyanın aynısını saklar. Sabit bir sürümün bağlantısını kullanın; güncellemek için yeni sürümü içe aktarın.',
+    'Addresses inside your own network are refused, and the size limit of package files applies.' => 'Kendi ağınızın içindeki adresler reddedilir ve paket dosyalarının boyut sınırı uygulanır.',
+];

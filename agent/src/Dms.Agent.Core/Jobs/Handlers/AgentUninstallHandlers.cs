@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Runtime.InteropServices;
 using System.Security.Principal;
+using Dms.Agent.Core.Pki;
 using Dms.Agent.Core.Protection;
 using Dms.Agent.Core.Protection.Handlers;
 using Dms.Agent.Core.Protection.Platform;
@@ -77,7 +78,7 @@ internal static class AgentUninstallAuthorization
         });
     }
 
-    private static bool ReadBool(Dictionary<string, object?> payload, string key)
+    internal static bool ReadBool(Dictionary<string, object?> payload, string key)
     {
         if (!payload.TryGetValue(key, out var value) || value is null)
         {
@@ -93,7 +94,7 @@ internal static class AgentUninstallAuthorization
         };
     }
 
-    private static string ReadString(Dictionary<string, object?> payload, string key)
+    internal static string ReadString(Dictionary<string, object?> payload, string key)
     {
         if (!payload.TryGetValue(key, out var value) || value is null)
         {
@@ -108,7 +109,7 @@ internal static class AgentUninstallAuthorization
         };
     }
 
-    private static int ReadInt(Dictionary<string, object?> payload, string key, int fallback)
+    internal static int ReadInt(Dictionary<string, object?> payload, string key, int fallback)
     {
         if (!payload.TryGetValue(key, out var value) || value is null)
         {
@@ -156,6 +157,11 @@ internal sealed class CmdSelfUninstallLauncher : ISelfUninstallLauncher
 /// </summary>
 internal static class AgentUninstallScript
 {
+    /// <summary>The watchdog scheduled task created by AgentTamperProtection (in the root task folder).</summary>
+    public const string WatchdogTaskName = "DMSAgent-Watchdog";
+
+    public const string RestartComment = "This PC was removed from DMS management and restarts to finish leaving the domain.";
+
     /// <summary>Directories under the data directory that the agent creates and owns. <c>Freeze</c> is deliberately not among them.</summary>
     public static readonly string[] AgentDataDirectories =
     [
@@ -182,7 +188,7 @@ internal static class AgentUninstallScript
         return lines.ToArray();
     }
 
-    public static string Build(string serviceName, string installDir, string dataDir, string logPath, string scriptPath, string workDir)
+    public static string Build(string serviceName, string installDir, string dataDir, string logPath, string scriptPath, string workDir, int restartAfterSeconds = 0)
     {
         string service = Escape(serviceName);
         string install = Escape(installDir);
@@ -193,6 +199,8 @@ internal static class AgentUninstallScript
             "@echo off",
             "setlocal",
             "timeout /t 8 /nobreak >nul",
+            $"echo [%date% %time%] removing scheduled task {WatchdogTaskName}>>\"{log}\"",
+            $"schtasks /delete /tn \"{WatchdogTaskName}\" /f >>\"{log}\" 2>&1",
             $"echo [%date% %time%] stopping service {service}>>\"{log}\"",
             $"sc stop \"{service}\" >>\"{log}\" 2>&1",
             "timeout /t 3 /nobreak >nul",
@@ -203,6 +211,11 @@ internal static class AgentUninstallScript
         };
         lines.AddRange(BuildDataCleanupLines(dataDir, logPath));
         lines.Add($"echo [%date% %time%] done>>\"{log}\"");
+        if (restartAfterSeconds > 0)
+        {
+            lines.Add($"shutdown /r /t {restartAfterSeconds} /c \"{RestartComment}\" /d p:4:1 >>\"{log}\" 2>&1");
+        }
+
         lines.AddRange(BuildFinalCleanupLines(dataDir, scriptPath, workDir));
         return string.Join(Environment.NewLine, lines);
     }
@@ -378,6 +391,7 @@ public sealed class AgentUninstallHandler : IJobHandler
     private readonly IProtectionStateSource? _protectionState;
     private readonly ISelfUninstallLauncher _launcher;
     private readonly string? _programDataOverride;
+    private readonly IDeviceCertificateStore? _certificateStore;
 
     public AgentUninstallHandler()
         : this(null)
@@ -390,8 +404,9 @@ public sealed class AgentUninstallHandler : IJobHandler
     {
     }
 
-    public AgentUninstallHandler(IProtectionStateSource? protectionState, ISelfUninstallLauncher launcher, string? programData)
+    public AgentUninstallHandler(IProtectionStateSource? protectionState, ISelfUninstallLauncher launcher, string? programData, IDeviceCertificateStore? certificateStore = null)
     {
+        _certificateStore = certificateStore;
         _protectionState = protectionState;
         _launcher = launcher;
         _programDataOverride = programData;
@@ -486,8 +501,27 @@ public sealed class AgentUninstallHandler : IJobHandler
         string scriptPath = Path.Combine(workDir, $"uninstall-agent-{DateTimeOffset.UtcNow:yyyyMMddHHmmss}.cmd");
         string logPath = Path.Combine(workDir, "uninstall-agent.log");
 
+        int restartAfterSeconds = AgentUninstallAuthorization.ReadInt(envelope.Payload, "restart_after_seconds", 0);
+        restartAfterSeconds = restartAfterSeconds <= 0 ? 0 : Math.Clamp(restartAfterSeconds, 30, 600);
+
+        // Only the DMS device certificate of this device (found by its subject through the store) is removed; failure is not fatal.
+        bool certificateRemoved = false;
+        if (AgentUninstallAuthorization.ReadBool(envelope.Payload, "remove_device_certificate"))
+        {
+            try
+            {
+                IDeviceCertificateStore store = _certificateStore ?? new WindowsDeviceCertificateStore();
+                store.RemoveSuperseded(envelope.DeviceId, keepThumbprint: string.Empty);
+                certificateRemoved = true;
+            }
+            catch (Exception)
+            {
+                certificateRemoved = false;
+            }
+        }
+
         // Launch delayed cleanup so job result can be posted before service is stopped/deleted.
-        string cmdBody = AgentUninstallScript.Build(serviceName, installDir, dataDir, logPath, scriptPath, workDir);
+        string cmdBody = AgentUninstallScript.Build(serviceName, installDir, dataDir, logPath, scriptPath, workDir, restartAfterSeconds);
         await File.WriteAllTextAsync(scriptPath, cmdBody, cancellationToken);
         _launcher.Launch(scriptPath, workDir);
 
@@ -500,6 +534,8 @@ public sealed class AgentUninstallHandler : IJobHandler
             script_path = scriptPath,
             log_path = logPath,
             engine_data_kept = true,
+            device_certificate_removed = certificateRemoved,
+            restart_after_seconds = restartAfterSeconds,
         });
     }
 }

@@ -1,3 +1,23 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-app-catalog">
+            <p class="font-medium text-slate-900">0.9.6: App catalog and Import from URL; every page tested in the browser.</p>
+            <p>- Software Packages, App catalog: common free apps become a ready winget package with one click; any other winget id can be added.</p>
+            <p>- Import from URL: DMS downloads an installer, recognises its type, suggests the silent switches and keeps the file on its own server for the PCs.</p>
+            <p>- Fixed: the detection check entered on the package form now reaches the PCs, and winget installs work when the agent runs as SYSTEM.</p>
+            <p>- Uninstalls are checked: the PC confirms that the app is really gone, otherwise the job fails. Every catalog app was installed and removed on a Windows 11 lab PC.</p>
+            <p>- Fixed: built-in policies with a scheduled task (daily shutdown, weekly reboot, clean-up tasks) and Fast Reboot Restore were cancelled before they reached the PCs. Every built-in policy was applied and removed on a Windows lab PC.</p>
+            <p>- Removing several policies no longer queues hundreds of repeated jobs, and a removed policy cannot come back from a job that was still waiting.</p>
+            <p>- Fixed: removing Fast Reboot Restore, the device-control USB policies, an App Control policy or the AppLocker service policy now really undoes them on the PC.</p>
+            <p>- Every page and button was tested through the browser. Fixed from that: clearer error messages instead of database errors, Turkish pages without half-English sentences, no data lost by a typing mistake, helpdesk assignment, safer integrations and job forms, filters on the audit log and many smaller texts.</p>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-remove-from-dms">
+            <p class="font-medium text-slate-900">Remove a PC from DMS and the domain.</p>
+            <p>- New on the device page: DMS removes its protection, the apps and settings it installed and temporary admin rights, sets a final local administrator password, takes the PC out of the domain, removes the agent and deletes the computer account from Samba AD. Each step waits for the PC; user files and other apps stay.</p>
+            <p>- Uninstalling the agent now also removes its watchdog task.</p>
+        </div>
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-review-skips">
+            <p class="font-medium text-slate-900">Protection actions say before you confirm which PCs would be skipped.</p>
+            <p>- The review page names each PC the action cannot run on and why (for example uninstalling the engine on a PC that does not have it). When every selected PC would be skipped, it asks for no password and nothing is sent.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-password-confirm">
             <p class="font-medium text-slate-900">0.9.5: dangerous actions are confirmed with your own password, no second person.</p>
             <p>- Protection, commands that run as SYSTEM, privileged policies, application control, local administrator passwords, temporary administrator rights, role rules, patch runs, automation, remote support and helpdesk changes ask for your password and then run at once. Everything is in the audit log.</p>

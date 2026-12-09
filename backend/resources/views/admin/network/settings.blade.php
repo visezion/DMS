@@ -4,7 +4,7 @@
         <p class="text-sm text-slate-600">Read-only access to switches. They are stored encrypted, sent only to the computer that reads the switch, and never shown again. Use SNMPv3 where the switch supports it: v2c sends its community in clear text on your network.</p>
         @foreach ($credentials as $c)
             <div class="mt-2 flex items-center justify-between text-sm"><span>{{ $c->name }} ({{ $c->version }})</span>
-                @if ($can['manage'])<form method="post" action="{{ route('admin.network.credentials.delete', ['credentialId' => $c->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Remove</button></form>@endif</div>
+                @if ($can['manage'])<form method="post" action="{{ route('admin.network.credentials.delete', ['credentialId' => $c->id]) }}" onsubmit="return confirm('Remove this SNMP credential?');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Remove</button></form>@endif</div>
         @endforeach
         @if ($can['manage'])
             <form method="post" action="{{ route('admin.network.credentials.store') }}" class="mt-3 grid gap-2 sm:grid-cols-3" data-credential-form>@csrf

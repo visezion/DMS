@@ -10,6 +10,112 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-09
+
+### Added
+
+- **App catalog** (Software Packages, App catalog): common free apps (Chrome, Firefox, Thunderbird, Zoom, LibreOffice,
+  Acrobat Reader, Notepad++, VLC, Audacity, Inkscape, OBS, 7-Zip, KeePassXC, PuTTY, WinSCP, PowerShell 7, VS Code, Git,
+  Python, Node.js, Java, .NET and Visual C++ runtimes) become a ready winget package with one click: install for the whole
+  PC, a detection file where one is known, uninstall through winget. Any other winget id can be added too. Organisations can
+  add entries in `config/app_catalog_local.php`.
+- **Import from URL**: paste an installer's download link; DMS downloads it onto its own server (redirects checked, no
+  private addresses, size limit), recognises MSI, Inno Setup, NSIS, WiX Burn and Squirrel installers and suggests the silent
+  switches. After you confirm, PCs download the file from DMS, so no vendor site has to be allowed and it works without
+  internet on the PCs.
+
+- **Remove a PC from DMS and the domain** (device page, Danger Zone; new permission `devices.decommission`). After a review
+  (reason, the PC name typed out, your password) DMS takes the PC out step by step, each step only after the PC confirmed
+  the one before: DMS Native Protection and the engine, temporary admin rights, the apps DMS installed (the PC leaves its
+  groups first), DMS policy settings, application control, the Windows Update policy and the sign-in package, a final local
+  administrator password (kept viewable), leaving the domain for the workgroup `WORKGROUP`, the agent itself, and on the
+  server the AD computer account (Samba), the device certificate and the status `decommissioned`. A failed step stops the
+  run and can be retried, skipped or cancelled. User files, profiles and other apps are never touched.
+- Agent: new job `domain_leave` (leaves the domain without domain credentials; refuses on a frozen PC or a domain
+  controller).
+
+### Fixed
+
+- **Every page and button tested through the browser** (five testers in a sandbox copy with demo data, about 580 routes).
+  Fixed from what they found:
+  - A duplicate package or policy slug showed the database error (500 in production); now a clear message, also in the API.
+  - Turkish: a text is translated whole or not at all (no more half-English sentences or translated words inside names),
+    titles and "label: value" texts are translated part by part, validation messages are Turkish, and about 1,100 texts of
+    pages with data (ticket, protection, imaging, policy versions, integrations) got their translation.
+  - Typing mistakes no longer erase data: wrong "name = value" lines (directory person) and wrong script hashes (Settings,
+    Ops) are refused and named instead of being dropped silently.
+  - Helpdesk tickets can be assigned again (no technician was ever offered).
+  - Integrations are switched on only after a test that succeeds (a broken SSO provider showed a sign-in button).
+  - Jobs page: the payload is checked per job type, removing or updating the agent asks for the password like the device
+    page, the status filter covers all pages, and a hint says when the kill switch holds jobs back.
+  - Approvals page: requests with their own decision flow link to it instead of offering buttons that always fail; short
+    messages instead of raw JSON.
+  - Online/offline is the same on every page; removing a switch returns to the list; a cancelled maintenance command marks
+    its run cancelled; an unticked PC of a group room stays removed; a repeating class cannot end before it starts.
+  - Refused instead of saved: invalid time zones (profile, setup, blackouts), ftp:// relay addresses, a localhost artifact
+    URL, a risk mapping with maximum below minimum, a nameless asset, a warranty that ends before the purchase, a policy
+    category that is not "area/topic".
+  - The agent connectivity test accepts this server's own LAN address; Group Policy without Samba AD explains what to set
+    up; Import from URL and package icons report network errors in plain words (no stack trace per package in the log).
+  - Smaller: the "Required services are not running" notice stays closed once dismissed, messages are no longer shown twice,
+    the audit log has filters and shows names, the captcha hint is right, a signed-in admin opening the login page goes to
+    the dashboard, autonomous decisions report a failed execution, and more confirmations and clearer texts.
+- **Built-in policies with a scheduled task never reached the PCs**: every policy whose scheduled-task command contains a quote
+  (Daily Shutdown, Weekly Reboot, Daily Temp Cleanup, the lab clean-up and daily reboot presets, and approved policies of your
+  own) and the Fast Reboot Restore preset were cancelled silently at delivery (audit `policy.privileged.dispatch_blocked`,
+  `payload_not_in_version`): DMS escapes the quotes, or builds the restore script, when it sends the policy, and the delivery check
+  compared that text with the stored one. The check now accepts DMS's own form of the version. Found by applying all built-in
+  presets to a Windows lab PC.
+- Removing several policies one after another queued a new apply job for every remaining policy each time (28 removals: about 800
+  jobs). A policy that already has a job the PC has not received yet is not queued again, and the waiting apply jobs of a removed
+  policy are cancelled, so they cannot put it back after its removal.
+- Removing a policy with a `command` rule ran its command again (DMS used the command as its own removal), so removing
+  "Kiosk: Enforce AppLocker Service" set the service back to automatic. Only the removal the policy defines runs now.
+- Removing "Fast Reboot Restore Mode" or "Block USB storage" / "Read-only USB storage" (device control) sent nothing to the PC: it
+  kept cleaning folders at every start, or kept USB storage blocked. Their removal rules are sent now, unless another policy of the
+  PC still sets the same kind of setting.
+- Removing the assignment of an App Control policy (Policies page or Application control) left App Control auditing or
+  enforcing on the PC. DMS now sends `app_control_remove` (no approval needed, the safe direction) when no other policy of the PC
+  has an App Control rule.
+- "Kiosk: Enforce AppLocker Service": its removal (`sc.exe config AppIDSvc start= demand`) is refused by Windows 11 ("Access is
+  denied"); it now writes the service's start type (manual) in the registry, which DMS never deletes. Policies created from the
+  preset before keep their old removal; re-create them from the preset to get the new one.
+- Agent: a local group rule that removed members reported the PC as non-compliant even though the removal worked (it judged the
+  members read before the removal); it now reads the group again and names the removed members.
+- The detection check entered on the package version form never reached the PCs (it was saved as `{type, value}`, which
+  the payload dropped), so installs were judged by the exit code alone. It is now saved in the shape the agent checks, a
+  value that does not fit is refused, and versions saved before are converted when they are sent.
+- **Uninstalls are checked**: after the uninstaller reports success, the PC confirms with the package's detection that the app is
+  really gone (it waits up to two minutes for uninstallers that finish in the background), otherwise the job fails. On a lab PC
+  winget reported Firefox and Thunderbird as uninstalled while they stayed; the catalog now uses Mozilla's own silent uninstall for
+  them, and Python's cached installer (which winget cannot find when it ran as SYSTEM) for Python.
+- Catalog apps tested on a Windows 11 lab PC: all 24 installed through DMS. PowerShell now installs as MSI (winget picked the
+  MSIX), and Audacity 4 no longer has a wrong detection path.
+- winget uninstall no longer narrows the match with `--source`/`--scope` (it missed an installed app and reported it as gone).
+- winget from App Installer failed to start as SYSTEM on PCs without the Visual C++ Redistributable (0xC0000135); the agent now
+  starts it with its runtime folders.
+- winget installs failed on real PCs: the agent runs as SYSTEM, whose PATH has no winget. The agent now finds winget in the
+  App Installer folder, installs machine-wide when the package says so, can pin a version, and checks the package id
+  before it reaches the command line.
+- `uninstall_agent` now deletes the `DMSAgent-Watchdog` scheduled task, which was left behind and pointed at removed files.
+  It can also remove the device certificate and restart the PC (used by the removal above).
+
+### Changed
+
+- The Workstation Protection review page lists the PCs an action would skip (for example "Uninstall engine" on a PC
+  without the engine, or "Uninstall DMS Native Protection" on a PC without it), with the reason, before you confirm. The
+  confirm button counts only the other PCs. When every selected PC would be skipped, the page asks for no password and
+  offers only "Back to the computers". The result after confirming says "Nothing was sent: the selected devices were
+  skipped" instead of "Nothing new was created". Older review texts are now in Turkish too.
+
+### Known issues
+
+Found in the browser test and not fixed yet (no data loss or security impact): low-contrast labels in the dark theme; the
+non-Windows tabs on Enroll devices show the Windows instructions; the package-version, policy-preset and patch-ring forms
+lose what was typed after an error; raw JSON boxes on the Autonomy and Assistant pages; a device's audit trail stays empty
+after a reboot job; the policy check ignores the provider choice; a stuck imaging upload cannot be deleted; helpdesk timeline
+lines that contain a name stay English in Turkish.
+
 ## [0.9.5] - 2026-12-07
 
 ### Changed

@@ -82,9 +82,12 @@ internal static class JobHandlerSupport
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
             sources["registry_uninstall"] = CollectWindowsRegistrySoftware();
-            if (await ProcessRunner.CommandExistsAsync("winget", cancellationToken))
+            // As SYSTEM winget is usually not on PATH: the same lookup as the install handlers (App Installer folder under WindowsApps).
+            string? wingetPath = WingetCommand.Resolve();
+            if (wingetPath is not null)
             {
-                var winget = await ProcessRunner.RunAsync("winget", "list --accept-source-agreements --disable-interactivity", cancellationToken);
+                WingetCommand.RunEnvironment environment = WingetCommand.StartEnvironment(wingetPath);
+                var winget = await ProcessRunner.RunAsync(wingetPath, "list --accept-source-agreements --disable-interactivity", cancellationToken, environment.WorkingDirectory, environment.PathPrefix);
                 sources["winget_list"] = ParseLineInventory(winget.StdOut);
             }
         }

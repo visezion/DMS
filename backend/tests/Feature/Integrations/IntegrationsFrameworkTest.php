@@ -464,6 +464,13 @@ class IntegrationsFrameworkTest extends TestCase
         $this->get(route('admin.integrations.edit', $instance->id))->assertOk()->assertDontSee('page-secret-777')->assertSee('Saved - leave blank to keep');
         $this->get(route('admin.integrations.index'))->assertOk()->assertDontSee('page-secret-777')->assertSee('Page fake');
 
+        // Switched on only after a passing test (GUI test: a broken SSO provider could be enabled).
+        $this->post(route('admin.integrations.enable', $instance->id))->assertSessionHasErrors('enable');
+        FakeConnector::$outcomes = [Outcome::failed('relay said no')];
+        $this->post(route('admin.integrations.test', $instance->id))->assertSessionHasErrors('test');
+        $this->post(route('admin.integrations.enable', $instance->id))->assertSessionHasErrors('enable');
+        $this->assertFalse($instance->fresh()->enabled);
+
         $this->post(route('admin.integrations.test', $instance->id))->assertRedirect();
         $this->post(route('admin.integrations.enable', $instance->id))->assertRedirect();
         $this->assertSame('enabled', $instance->fresh()->state);

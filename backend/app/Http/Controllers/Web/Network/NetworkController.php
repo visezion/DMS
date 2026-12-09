@@ -281,6 +281,7 @@ class NetworkController extends Controller
 
     public function deleteSwitch(Request $request, string $switchId): RedirectResponse
     {
+        // Going back would open the removed switch's own page (404): the list is shown instead.
         return $this->attempt(function () use ($request, $switchId): string {
             $switch = NetworkSwitch::query()->findOrFail($switchId);
             \App\Models\Network\NetworkPort::query()->where('switch_id', $switch->id)->delete();
@@ -289,7 +290,7 @@ class NetworkController extends Controller
             $switch->delete();
 
             return 'Switch removed.';
-        });
+        }, route('admin.network.switches'));
     }
 
     public function pollSwitch(Request $request, string $switchId, NetworkJobs $jobs): RedirectResponse
@@ -414,7 +415,8 @@ class NetworkController extends Controller
         app(AuditLogger::class)->log($action, Str::snake(class_basename($entity)), (string) $entity->id, $before, $after, $request->user()?->id);
     }
 
-    private function attempt(Closure $action): RedirectResponse
+    /** @param  string|null  $successUrl  where to go after success; back to the page by default */
+    private function attempt(Closure $action, ?string $successUrl = null): RedirectResponse
     {
         try {
             $message = $action();
@@ -422,6 +424,6 @@ class NetworkController extends Controller
             return back()->with('network_error', $e->getMessage());
         }
 
-        return back()->with('status', is_string($message) ? $message : 'Done.');
+        return ($successUrl !== null ? redirect()->to($successUrl) : back())->with('status', is_string($message) ? $message : 'Done.');
     }
 }

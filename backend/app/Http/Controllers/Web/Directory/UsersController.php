@@ -93,7 +93,12 @@ class UsersController extends DirectoryController
             ? $request->validate($this->rules() + ['console_user_id' => ['nullable', 'integer']])
             : $request->validate(['console_user_id' => ['nullable', 'integer']]) + $request->only(DirectoryService::USER_FIELDS); // the service refuses changes to sourced fields
         if ($user->source === 'local' && $request->has('custom_attributes')) {
-            $data['custom_attributes'] = $this->customAttributes((string) $request->input('custom_attributes', ''));
+            [$attributes, $refused] = $this->customAttributes((string) $request->input('custom_attributes', ''));
+            // Refused lines were dropped silently before, so a typing mistake erased the saved details.
+            if ($refused !== []) {
+                return back()->withInput()->withErrors(['custom_attributes' => 'These lines are not "name = value" (name: letters, digits, _ . -, at most 40; at most 20 lines): '.implode(' | ', array_map(fn ($l) => mb_substr($l, 0, 60), $refused))]);
+            }
+            $data['custom_attributes'] = $attributes;
         }
 
         return $this->attempt(fn () => $this->directory->updateUser($user, $data, $request->user()->id), 'Saved.');
@@ -171,20 +176,24 @@ class UsersController extends DirectoryController
     /**
      * "key = value" lines.
      *
-     * @return array<string,string>
+     * @return array{0:array<string,string>,1:list<string>} the details, and the non-empty lines that are not a valid "name = value"
      */
     private function customAttributes(string $text): array
     {
         $out = [];
+        $refused = [];
         foreach (preg_split('/\r\n|\n|\r/', $text) ?: [] as $line) {
-            if (str_contains($line, '=')) {
-                [$k, $v] = array_map('trim', explode('=', $line, 2));
-                if (preg_match('/^[A-Za-z0-9_.-]{1,40}$/', $k) && $v !== '' && count($out) < 20) {
-                    $out[$k] = mb_substr($v, 0, 190);
-                }
+            if (trim($line) === '') {
+                continue;
+            }
+            [$k, $v] = str_contains($line, '=') ? array_map('trim', explode('=', $line, 2)) : ['', ''];
+            if (preg_match('/^[A-Za-z0-9_.-]{1,40}$/', $k) && $v !== '' && count($out) < 20) {
+                $out[$k] = mb_substr($v, 0, 190);
+            } else {
+                $refused[] = trim($line);
             }
         }
 
-        return $out;
+        return [$out, $refused];
     }
 }

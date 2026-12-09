@@ -546,12 +546,21 @@ class PrivilegedExecutionService
 
         $analysis = $this->syncClassification($version, $actorId);
         $own = array_flip(array_map(fn ($c) => PolicyCommandClassifier::hashText($c['text']), $analysis['commands']));
+        // What DMS itself makes of the version when it sends it (escaped quotes in scheduled-task commands, the script built from
+        // reboot-restore options) is the version's own text too; without this every such job was cancelled at delivery.
+        foreach ($this->classifier->classifyRules(app(PolicyDispatchService::class)->dispatchRules($version))['commands'] as $command) {
+            $own[PolicyCommandClassifier::hashText($command['text'])] = true;
+        }
         foreach ($classified['commands'] as $command) {
             if (! $command['vetted'] && ! isset($own[PolicyCommandClassifier::hashText($command['text'])])) {
                 return $fail('payload_not_in_version', 'The job carries command text that is not part of policy version '.$version->version_number.'. Change it in the policy and get the new content approved.', 403, $version->id);
             }
         }
         $state = $this->state($version, $analysis);
+        if ($state['status'] === self::NOT_REQUIRED) {
+            // Every command is shipped text or DMS's own form of the version, whose stored rules run nothing a person wrote.
+            return null;
+        }
         if ($state['status'] !== self::APPROVED) {
             return $fail('approval_required', (string) $state['message'], 409, $version->id);
         }

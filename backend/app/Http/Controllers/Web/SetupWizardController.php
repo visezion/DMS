@@ -91,7 +91,7 @@ class SetupWizardController extends Controller
         if ($redirect = $this->guard($request)) {
             return $redirect;
         }
-        $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'timezone' => ['required', 'string', 'max:64']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:120'], 'timezone' => ['required', 'string', 'max:64', 'timezone:all']]);
 
         return $this->attempt(fn () => $this->wizard->saveOrganization($data['name'], $data['timezone']), 'admin');
     }

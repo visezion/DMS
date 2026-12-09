@@ -798,6 +798,7 @@ class GroupController extends Controller
             }
             $jobType = 'install_package';
             $payload['winget_id'] = $wingetId;
+            $payload += \App\Services\Packages\PackagePayloadBuilder::wingetOptions(is_array($installArgs ?? null) ? $installArgs : []);
         } elseif ($package->package_type === 'config_file') {
             $file = PackageFile::query()->where('package_version_id', $version->id)->first();
             if (! $file) {

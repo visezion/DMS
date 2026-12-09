@@ -75,8 +75,12 @@
     <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4" id="notification-routing">
         <h3 class="font-semibold">Notification routing</h3>
         <p class="text-xs text-slate-600 mt-1 mb-3">Choose which events are sent to which integration. Only enabled integrations receive them.</p>
-        @if($instances->isEmpty())
-            <p class="text-sm text-slate-600">Add an integration first.</p>
+        @php
+            // Only integrations that can deliver a notice (e-mail, SIEM, webhook); LDAP and SSO were offered too.
+            $routable = $instances->filter(fn ($i) => isset($manifests[$i->connector]) && collect(['notifier', 'siem_sink', 'webhook_sink'])->contains(fn ($c) => $manifests[$i->connector]->can($c)));
+        @endphp
+        @if($routable->isEmpty())
+            <p class="text-sm text-slate-600">Add an e-mail, syslog or webhook integration first.</p>
         @else
             <form method="POST" action="{{ route('admin.integrations.routing') }}">
                 @csrf
@@ -85,7 +89,7 @@
                         <legend class="text-sm font-medium">{{ $event['label'] }}</legend>
                         <p class="text-xs text-slate-500 mb-2">{{ $event['description'] }}</p>
                         <div class="flex flex-wrap gap-4">
-                            @foreach($instances as $instance)
+                            @foreach($routable as $instance)
                                 <label class="flex items-center gap-2 text-sm">
                                     <input type="checkbox" name="routes[{{ $type }}][]" value="{{ $instance->id }}" @checked(in_array($instance->id, $routes[$type] ?? [], true)) />
                                     {{ $instance->name }}

@@ -29,6 +29,8 @@
                         <button type="submit" class="pr-btn pr-btn-danger" formaction="{{ route('admin.classroom.room.end', ['roomId' => $room->id]) }}" data-confirm="End the class? Restrictions are removed, users are signed out and the PCs are reset." data-action="end">End class</button>
                     @endif
                 </div>
+                {{-- With nothing ticked the buttons act on every PC of the room; that was not said anywhere (GUI test). --}}
+                <p class="mt-2 text-xs text-slate-500">The buttons act on the ticked PCs, or on every PC of the room when none is ticked.</p>
             </section>
         @else
             <section class="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600" data-readonly-note>You can look at this room but not control it.</section>

@@ -197,6 +197,7 @@ public sealed class JobProcessor
             new Handlers.SnapshotRestoreHandler(),
             new Handlers.AgentUpdateHandler(),
             new Handlers.AgentUninstallHandler(_runtime.Reports),
+            new Handlers.DomainLeaveHandler(_runtime.Reports),
 
             // DMS Freeze (contract section 4).
             new ProtectionSetModeHandler(_runtime),

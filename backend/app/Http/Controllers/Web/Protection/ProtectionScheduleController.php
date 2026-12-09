@@ -354,6 +354,10 @@ class ProtectionScheduleController extends ProtectionWebController
         $in = $request->all();
         $targetType = (string) ($in['target_type'] ?? 'all');
         $zone = trim((string) ($in['timezone'] ?? '')) !== '' ? trim((string) $in['timezone']) : (string) config('app.timezone', 'UTC');
+        // An unknown zone was stored as UTC without a word; the schedule form refuses it the same way.
+        if (! in_array($zone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
+            throw ProtectionException::validation(['timezone' => ['timezone must be a valid IANA time zone such as Europe/Nicosia.']]);
+        }
         $reason = trim((string) ($in['reason'] ?? ''));
 
         return [

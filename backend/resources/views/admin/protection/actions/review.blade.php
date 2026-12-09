@@ -4,6 +4,9 @@
     $warnBox = $tone === 'danger' ? 'border-rose-300 bg-rose-50 text-rose-950' : 'border-amber-300 bg-amber-50 text-amber-950';
     $noun = \Illuminate\Support\Str::plural('device', $count);
     $returnTo = $payload['return_to'] ?? route('admin.protection.devices');
+    $skipped = $skipped ?? [];
+    $sendCount = max(0, $count - count($skipped));
+    $allSkipped = $count > 0 && $sendCount === 0;
 @endphp
 <x-protection.page :title="'Review: '.$op->label" description="Check before confirming" help="Nothing has been sent yet. Check which devices are affected and what will happen, then confirm.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-review-targets>
@@ -19,6 +22,26 @@
             @endif
         </p>
     </section>
+
+    @if ($skipped !== [])
+        <section class="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950 shadow-sm" data-review-skipped>
+            @if ($allSkipped)
+                <p class="text-base font-semibold">Nothing to do: {{ $count === 1 ? 'the selected PC would be skipped' : 'every selected PC would be skipped' }}</p>
+                <p class="mt-1">This action cannot run on {{ $count === 1 ? 'it' : 'them' }}, so nothing would be sent. Choose another action or other PCs.</p>
+            @else
+                <p class="text-base font-semibold">{{ number_format(count($skipped)) }} of {{ number_format($count) }} selected PCs will be skipped</p>
+                <p class="mt-1">The action is sent to the other {{ number_format($sendCount) }}.</p>
+            @endif
+            <ul class="mt-3 space-y-1 text-xs">
+                @foreach (array_slice($skipped, 0, 20) as $row)
+                    <li><span class="font-medium" @if (isset($row['hostname'])) translate="no" @endif>{{ $row['hostname'] ?? 'Unknown device' }}</span>: {{ $row['reason'] }}</li>
+                @endforeach
+                @if (count($skipped) > 20)
+                    <li class="opacity-70">and {{ number_format(count($skipped) - 20) }} more</li>
+                @endif
+            </ul>
+        </section>
+    @endif
 
     <section class="rounded-2xl border p-5 text-sm shadow-sm {{ $op->warning ? $warnBox : 'border-slate-200 bg-white text-slate-800' }}" data-review-impact>
         <p class="text-base font-semibold">{{ $op->label }}</p>
@@ -39,6 +62,11 @@
         <p class="mt-2 text-xs opacity-80">A newer mode or configuration command for the same device replaces an older one that has not been delivered yet.</p>
     </section>
 
+    @if ($allSkipped)
+        <div class="flex flex-wrap items-center gap-3">
+            <a href="{{ $returnTo }}" class="pr-btn pr-btn-secondary" data-review-back>Back to the computers</a>
+        </div>
+    @else
     <form method="POST" action="{{ route('admin.protection.actions.confirm', ['token' => $token]) }}" class="space-y-5" id="review-form">
         @csrf
 
@@ -81,8 +109,9 @@
         @endif
 
         <div class="flex flex-wrap items-center gap-3">
-            <button type="submit" class="pr-btn {{ $confirmClass }}" data-confirm-action>{{ $op->label }} on {{ number_format($count) }} {{ $noun }}</button>
+            <button type="submit" class="pr-btn {{ $confirmClass }}" data-confirm-action>{{ $op->label }} on {{ number_format($sendCount) }} {{ \Illuminate\Support\Str::plural('device', $sendCount) }}</button>
             <a href="{{ $returnTo }}" class="pr-btn pr-btn-secondary">Cancel, send nothing</a>
         </div>
     </form>
+    @endif
 </x-protection.page>

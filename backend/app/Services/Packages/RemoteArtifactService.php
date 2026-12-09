@@ -8,20 +8,116 @@ class RemoteArtifactService
 {
     public function computeRemoteArtifactSha256(string $url): array
     {
-        // Redirects are followed by hand so EVERY hop is validated (scheme, host, resolved IP) and the connection
-        // is pinned to the validated IP (no DNS rebinding between check and use).
+        // Downloaded into a private temporary file (curl writes it directly, so the IP pin applies), hashed, then removed.
+        $temp = tempnam(sys_get_temp_dir(), 'dms-hash-');
+        if ($temp === false) {
+            throw new \RuntimeException('No temporary file for the download.');
+        }
+        try {
+            $facts = $this->downloadToFile($url, $temp, (int) config('dms.package_hash_max_bytes', 2 * 1024 * 1024 * 1024));
+        } finally {
+            @unlink($temp);
+        }
+
+        return [
+            'sha256' => $facts['sha256'],
+            'size_bytes' => $facts['size_bytes'],
+            'content_type' => $facts['content_type'],
+            'source_uri' => $url,
+        ];
+    }
+
+    /**
+     * Downloads the file into $destination: every redirect hop validated, the connection pinned to the checked IP (curl writes the
+     * body straight to the file; a streamed PHP-socket request would silently ignore the pin), and the size limit enforced while it
+     * downloads. A partial file is removed when anything fails.
+     *
+     * @return array{sha256:string,size_bytes:int,content_type:string,final_url:string,file_name:string}
+     */
+    public function downloadToFile(string $url, string $destination, ?int $maxBytes = null): array
+    {
+        $maxBytes ??= (int) config('dms.package_hash_max_bytes', 2 * 1024 * 1024 * 1024);
+        $dir = dirname($destination);
+        if (! is_dir($dir) && ! mkdir($dir, 0750, true) && ! is_dir($dir)) {
+            throw new \RuntimeException('The import folder could not be created.');
+        }
+        try {
+            [$response, $finalUrl] = $this->fetch($url, $destination, $maxBytes);
+            clearstatcache(true, $destination);
+            $bytes = is_file($destination) ? (int) filesize($destination) : 0;
+            if ($bytes === 0) {
+                throw new \RuntimeException('The download was empty.');
+            }
+            if ($bytes > $maxBytes) {
+                throw new \RuntimeException('The file is larger than the size limit.');
+            }
+            $sha256 = (string) hash_file('sha256', $destination);
+        } catch (\Throwable $e) {
+            @unlink($destination);
+            throw $e;
+        }
+
+        return [
+            'sha256' => $sha256,
+            'size_bytes' => $bytes,
+            'content_type' => (string) ($response->header('Content-Type') ?? ''),
+            'final_url' => $finalUrl,
+            'file_name' => self::fileNameOf((string) ($response->header('Content-Disposition') ?? ''), $finalUrl),
+        ];
+    }
+
+    /** The file name from Content-Disposition, else the last path segment of the final URL (only safe characters). */
+    public static function fileNameOf(string $contentDisposition, string $url): string
+    {
+        $name = '';
+        if (preg_match("/filename\\*=(?:UTF-8'')?([^;]+)/i", $contentDisposition, $m) === 1) {
+            $name = rawurldecode(trim($m[1], " \"'"));
+        } elseif (preg_match('/filename="?([^";]+)"?/i', $contentDisposition, $m) === 1) {
+            $name = trim($m[1]);
+        }
+        if ($name === '') {
+            $name = rawurldecode(basename((string) parse_url($url, PHP_URL_PATH)));
+        }
+        $name = (string) preg_replace('/[^A-Za-z0-9._+-]+/', '_', basename(str_replace('\\', '/', $name)));
+
+        return trim($name, '._') !== '' ? mb_substr($name, 0, 150) : 'installer.bin';
+    }
+
+    /**
+     * Fetches $url into $sink. Redirects are followed by hand so EVERY hop is validated (scheme, host, resolved IP) and the connection
+     * is pinned to the validated IP (no DNS rebinding between check and use). The body goes to the file through curl, which honours the
+     * pin; the size limit stops the transfer as soon as it is passed.
+     *
+     * @return array{0:\Illuminate\Http\Client\Response,1:string} the final response and URL
+     */
+    private function fetch(string $url, string $sink, int $maxBytes): array
+    {
         $currentUrl = $url;
         $response = null;
+        $tooLarge = false;
         for ($hop = 0; $hop <= 5; $hop++) {
             $pinnedIps = $this->assertRemoteArtifactUrlIsAllowed($currentUrl);
-            $options = ['stream' => true, 'allow_redirects' => false];
+            $options = [
+                'allow_redirects' => false,
+                'sink' => $sink,
+                'progress' => function ($total, $downloaded) use ($maxBytes, &$tooLarge): void {
+                    if ($downloaded > $maxBytes || $total > $maxBytes) {
+                        $tooLarge = true;
+                        throw new \RuntimeException('The file is larger than the size limit.');
+                    }
+                },
+            ];
             if ($pinnedIps !== []) {
                 $parts = parse_url($currentUrl);
                 $port = (int) ($parts['port'] ?? (strtolower((string) $parts['scheme']) === 'https' ? 443 : 80));
                 $options['curl'] = [CURLOPT_RESOLVE => [strtolower((string) $parts['host']).':'.$port.':'.$pinnedIps[0]]];
             }
 
-            $response = Http::withOptions($options)->timeout(180)->get($currentUrl);
+            try {
+                $response = Http::withOptions($options)->timeout(1800)->get($currentUrl);
+            } catch (\Throwable $e) {
+                throw $tooLarge ? new \RuntimeException('The file is larger than the size limit.') : $e;
+            }
             if (! in_array($response->status(), [301, 302, 303, 307, 308], true)) {
                 break;
             }
@@ -37,34 +133,20 @@ class RemoteArtifactService
         if ($response === null) {
             throw new \RuntimeException('Too many redirects.');
         }
-
         if (! $response->successful()) {
             throw new \RuntimeException('HTTP '.$response->status());
         }
 
-        $maxBytes = (int) config('dms.package_hash_max_bytes', 2 * 1024 * 1024 * 1024);
-        $stream = $response->toPsrResponse()->getBody();
-        $ctx = hash_init('sha256');
-        $bytes = 0;
-
-        while (! $stream->eof()) {
-            $chunk = $stream->read(1024 * 1024);
-            if ($chunk === '') {
-                break;
+        // A faked response (tests) carries its body without writing the sink.
+        clearstatcache(true, $sink);
+        if (! is_file($sink) || filesize($sink) === 0) {
+            $body = $response->body();
+            if ($body !== '') {
+                file_put_contents($sink, $body);
             }
-            $bytes += strlen($chunk);
-            if ($bytes > $maxBytes) {
-                throw new \RuntimeException('Remote artifact exceeds the size limit.');
-            }
-            hash_update($ctx, $chunk);
         }
 
-        return [
-            'sha256' => hash_final($ctx),
-            'size_bytes' => $bytes,
-            'content_type' => (string) ($response->header('Content-Type') ?? ''),
-            'source_uri' => $url,
-        ];
+        return [$response, $currentUrl];
     }
 
     private function resolveRedirectLocation(string $base, string $location): string

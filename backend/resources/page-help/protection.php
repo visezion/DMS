@@ -159,6 +159,7 @@ return [
             'A summary of what the action does, with a warning box for risky actions.',
             'For dangerous actions, a notice and a password field: you confirm with your own password and the action is sent at once.',
             'Notes on which PCs are skipped, such as PCs without the engine installed, PCs already on the chosen version, or PCs that are already awake for Wake-on-LAN.',
+            'A yellow box that names each PC the action would skip and why, before you confirm. The confirm button counts only the other PCs. When every selected PC would be skipped, the page asks for no password and only offers "Back to the computers", because nothing would be sent.',
         ],
         'know' => [
             'The review link is for one request. If it has expired, start the action again.',

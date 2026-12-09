@@ -1187,9 +1187,12 @@ C:\ProgramData\DMS\Uwf</textarea>
                             @foreach($directoryOus as $ou)
                                 <option value="{{ $ou->id }}" data-kind="ou" translate="no">{{ $ou->path }}</option>
                             @endforeach
+                            {{-- Without a directory the list was simply empty (GUI test). --}}
+                            @if($directoryOus->isEmpty())<option value="" data-kind="ou" disabled>No OUs yet: create them in Directory or sync a directory source</option>@endif
                             @foreach($directoryGroups as $dg)
                                 <option value="{{ $dg->id }}" data-kind="directory_group" translate="no">{{ $dg->name }}</option>
                             @endforeach
+                            @if($directoryGroups->isEmpty())<option value="" data-kind="directory_group" disabled>No directory groups yet: create them in Directory or sync a directory source</option>@endif
                             <option value="" data-kind="directory_user">Type the user name below</option>
                         </select>
                         <label class="text-xs flex items-center gap-2">

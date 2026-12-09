@@ -70,7 +70,7 @@ class ProfileController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
-            'timezone' => ['nullable', 'string', 'max:64'],
+            'timezone' => ['nullable', 'string', 'max:64', 'timezone:all'],
             'locale' => ['nullable', 'string', 'max:16', Rule::in(array_keys(LocaleManager::supported()))],
             'bio' => ['nullable', 'string', 'max:600'],
             'avatar' => ['nullable', 'image', 'max:2048'],
@@ -265,6 +265,9 @@ class ProfileController extends Controller
         ]);
 
         $user = $request->user();
+        if (! $user->mfa_enabled) {
+            return back()->with('status', 'MFA is already off for your account.');
+        }
         if (! Hash::check((string) $data['password'], (string) $user->password)) {
             return back()->withErrors(['profile_mfa' => 'Password is incorrect.']);
         }

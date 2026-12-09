@@ -85,6 +85,10 @@ class JobAdminController extends Controller
         if (\App\Services\Imaging\ImageDeploymentService::isImagingJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('imaging_job_type_reserved', 'Imaging jobs are created from the Windows images pages by a person.', 403);
         }
+        // Leaving the domain is one step of "Remove from DMS and the domain" (device page, permission, password, typed PC name).
+        if (\App\Services\Devices\DeviceDecommissionService::isDecommissionJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('decommission_job_type_reserved', 'Leaving the domain is started from the device page (Remove from DMS and the domain) by a person.', 403);
+        }
         // The consent question for remote support is created only by the remote session flow, so its answer can be trusted.
         if (\App\Services\Remote\RemoteRules::isRemoteJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('remote_job_type_reserved', 'Remote consent requests are created from the remote support flow by a person.', 403);

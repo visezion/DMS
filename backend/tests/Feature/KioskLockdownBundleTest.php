@@ -243,12 +243,12 @@ class KioskLockdownBundleTest extends TestCase
         $this->assertTrue($hasShellRegistryCleanup, 'Expected the Shell value to be put back to explorer.exe, never deleted.');
 
         $hasAppLockerCommandCleanup = $flatCleanupRules->contains(function ($rule) {
-            if (strtolower((string) ($rule['type'] ?? '')) !== 'command') {
-                return false;
-            }
-
-            $command = strtolower((string) (($rule['config']['command'] ?? '')));
-            return str_contains($command, 'sc.exe config appidsvc start= demand');
+            // AppIDSvc back to manual start through its Start value (sc.exe config is refused on Windows 11).
+            return strtolower((string) ($rule['type'] ?? '')) === 'registry'
+                && strtoupper((string) ($rule['config']['path'] ?? '')) === 'HKLM\\SYSTEM\\CURRENTCONTROLSET\\SERVICES\\APPIDSVC'
+                && strtoupper((string) ($rule['config']['name'] ?? '')) === 'START'
+                && (int) ($rule['config']['value'] ?? 0) === 3
+                && strtolower((string) ($rule['config']['ensure'] ?? '')) === 'present';
         });
         $this->assertTrue($hasAppLockerCommandCleanup, 'Expected AppLocker command cleanup rule.');
 
@@ -339,11 +339,12 @@ class KioskLockdownBundleTest extends TestCase
             ->values();
 
         $hasAppLockerCommandCleanup = $flatCleanupRules->contains(function ($rule) {
-            if (strtolower((string) ($rule['type'] ?? '')) !== 'command') {
-                return false;
-            }
-            $command = strtolower((string) (($rule['config']['command'] ?? '')));
-            return str_contains($command, 'sc.exe config appidsvc start= demand');
+            // AppIDSvc back to manual start through its Start value (sc.exe config is refused on Windows 11).
+            return strtolower((string) ($rule['type'] ?? '')) === 'registry'
+                && strtoupper((string) ($rule['config']['path'] ?? '')) === 'HKLM\\SYSTEM\\CURRENTCONTROLSET\\SERVICES\\APPIDSVC'
+                && strtoupper((string) ($rule['config']['name'] ?? '')) === 'START'
+                && (int) ($rule['config']['value'] ?? 0) === 3
+                && strtolower((string) ($rule['config']['ensure'] ?? '')) === 'present';
         });
         $this->assertTrue($hasAppLockerCommandCleanup, 'Expected AppLocker command cleanup rule from policy detail delete path.');
     }
@@ -376,11 +377,12 @@ class KioskLockdownBundleTest extends TestCase
                 ],
                 'assert' => function ($rules): void {
                     $hasAppLockerCommandCleanup = $rules->contains(function ($rule) {
-                        if (strtolower((string) ($rule['type'] ?? '')) !== 'command') {
-                            return false;
-                        }
-                        $command = strtolower((string) (($rule['config']['command'] ?? '')));
-                        return str_contains($command, 'sc.exe config appidsvc start= demand');
+                        // AppIDSvc back to manual start through its Start value (sc.exe config is refused on Windows 11).
+                        return strtolower((string) ($rule['type'] ?? '')) === 'registry'
+                            && strtoupper((string) ($rule['config']['path'] ?? '')) === 'HKLM\\SYSTEM\\CURRENTCONTROLSET\\SERVICES\\APPIDSVC'
+                            && strtoupper((string) ($rule['config']['name'] ?? '')) === 'START'
+                            && (int) ($rule['config']['value'] ?? 0) === 3
+                            && strtolower((string) ($rule['config']['ensure'] ?? '')) === 'present';
                     });
                     $this->assertTrue($hasAppLockerCommandCleanup, 'Expected AppLocker remove command for app_controls.');
 

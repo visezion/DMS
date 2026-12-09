@@ -103,6 +103,13 @@ class IntegrationsController extends Controller
     public function enable(Request $request, string $id): RedirectResponse
     {
         $instance = ConnectorInstance::query()->findOrFail($id);
+        // Switched on only after a passing test: a broken LDAP source or SSO provider was enabled before and showed a sign-in
+        // button that could only fail.
+        if (! $instance->enabled && ($instance->last_checked_at === null || $instance->last_error !== null)) {
+            return redirect()->route('admin.integrations.index')->withErrors(['enable' => $instance->last_checked_at === null
+                ? "Test \"{$instance->name}\" first: it is switched on only after a test that succeeds."
+                : "The last test of \"{$instance->name}\" failed. Correct the settings and test again before switching it on."]);
+        }
         $this->manager->setEnabled($instance, true, $request->user()?->id);
 
         return redirect()->route('admin.integrations.index')->with('status', "\"{$instance->name}\" is enabled.");

@@ -99,7 +99,7 @@ return [
     'Allowed Hashes' => 'İzinli Hashler',
     'Allowed Script SHA256 (One Per Line)' => 'İzinli Betik SHA256 (Her Satıra Bir Tane)',
     'Allowlisted command hashes.' => 'İzin verilen komut hashleri.',
-    'Also set SESSION_SECURE_COOKIE=true' => 'Ayrica SESSION_SECURE_COOKIE=true ayarla',
+    'Also set SESSION_SECURE_COOKIE=true' => 'Ayrıca SESSION_SECURE_COOKIE=true ayarlayın',
     'An admin deploys a package version to a group from the web UI.' => 'Bir yönetici, web arayüzü üzerinden bir grup için bir paket sürümü dağıtır.',
     'Android' => 'Android',
     'Any Android Device' => 'Herhangi bir Android Cihazı',

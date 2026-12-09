@@ -50,7 +50,7 @@
                                 <p class="font-medium text-slate-900">{{ $device->hostname }}</p>
                                 <p class="text-xs text-slate-500">{{ $device->os_name }} {{ $device->os_version }}</p>
                                 <p class="text-xs text-slate-500">SN: {{ $device->serial_number ?: 'n/a' }}</p>
-                                <span class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] {{ $device->status === 'online' ? 'bg-emerald-100 text-emerald-700' : ($device->status === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-700') }}">{{ $device->status }}</span>
+                                @php $presence = \App\Models\Device::presenceOf($device->status ?? null, $device->last_seen_at ?? null); @endphp<span class="mt-1 inline-flex rounded-full px-2 py-0.5 text-[11px] {{ $presence === 'online' ? 'bg-emerald-100 text-emerald-700' : ($presence === 'pending' ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-700') }}">{{ $presence }}</span>
                             </td>
                             <td class="px-3 py-2 align-top">
                                 <p class="text-slate-900">{{ $device->cpu_model !== '' ? $device->cpu_model : 'Not reported' }}</p>

@@ -17,6 +17,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // A signed-in admin who opens the login page goes to the dashboard (it was the public start page "/").
+        $middleware->redirectUsersTo(fn () => route('admin.dashboard'));
         // Tenant context is resolved for every web/API request through one code path (standalone installs included).
         $middleware->web(append: [
             SetPreferredLocale::class,

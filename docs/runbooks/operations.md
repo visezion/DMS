@@ -329,6 +329,23 @@ Status: pilot. Library, re-imaging, capture, USB kits and group images are built
 ### Incident: a version cannot be approved
 - "Not known to be generalized": the server has no wimlib, or the image has no `State.ini`. Confirm what it is on the version (Microsoft installation media are generalized; a copy of a running PC is not). Never approve a copy of a running PC for other computers: they would share its domain identity.
 
+## Removing a PC from DMS and the domain
+Device page, Danger Zone, "Remove from DMS and the domain" (permission `devices.decommission`). Use it when a PC leaves the organisation or goes back to the supplier.
+### Before you start
+- The PC is switched on and checked in during the last 15 minutes.
+- It has a managed local administrator with a stored password (Directory, Local admin passwords). After leaving the domain only a local account can sign in; the final password stays viewable on that page.
+- If it has DMS Native Protection or the protection engine, you hold `protection.manage` / `protection.recovery`. Removing Native Protection restarts the PC into its original Windows and loses what was stored only inside the protected disk since the last baseline: copy anything needed first.
+- Samba AD connected to DMS (Group Policy settings) lets DMS delete the computer account; without it, delete the account by hand afterwards (`samba-tool computer delete <NAME>`).
+### What happens
+Protection, temporary admin rights, the apps DMS installed (the PC leaves its groups first), DMS settings, a final local admin password, leaving the domain (workgroup `WORKGROUP`), the agent (watchdog task and device certificate too; the PC restarts a minute later), then the AD computer account, the certificate revocation and the status `decommissioned`. Each step waits for the PC; user files, profiles and other apps are never touched.
+### Incident: a step failed
+- "The DMS agent on this PC is too old": update the agent (Agent delivery), then Retry.
+- `state_conflict` on leaving the domain: the PC is frozen; the protection step must finish first (Retry it, or check the PC's protection page).
+- "did not finish this step in time": the PC was off for over 4 hours (24 for protection, apps and settings). Switch it on, then Retry.
+- Skip goes on with the next step; what the failed step should have removed may stay on the PC. Cancel stops the run; what was removed stays removed.
+### After the run
+Sign in with the local administrator (reveal the password from the progress page). The device record, its history and the audit log stay; delete the record later with Delete device if wanted.
+
 ## Windows sign-in: Authentication Service not answering
 - `GET https://<dms>:9443/v1/health` shows each OpenLDAP host and DC with `ok` and `ms`. The service log has one line when a host stops answering and one when it is back.
 - If a host shows `ok: false` while it answers other clients quickly, the LDAP library in the service is stuck. The service refuses new directory calls once 8 are stuck and exits with code 75 after one stays stuck for 5 minutes; systemd (`Restart=always`), Supervisor (`autorestart=unexpected`) and the Windows service (recovery actions plus `sc failureflag 1`, set by `install-windows-service.ps1`) restart it. A Windows service installed before this change needs `sc.exe failureflag DmsAuthService 1` once.

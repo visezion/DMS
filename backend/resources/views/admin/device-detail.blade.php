@@ -282,6 +282,9 @@
                     <input type="hidden" name="priority" value="90">
                     <button class="rounded-lg bg-red-600 text-white px-3 py-2 text-xs font-medium hover:bg-red-700">Uninstall Agent</button>
                 </form>
+                @if (auth()->user()?->hasPermission('devices.decommission'))
+                    <a href="{{ route('admin.devices.decommission.review', $device->id) }}" class="rounded-lg border border-red-600 bg-white px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50" data-decommission-link>Remove from DMS and the domain</a>
+                @endif
                 </div>
             </div>
             @error('device_reboot')
@@ -597,6 +600,17 @@
         </div>
     </div>
 
+    @php
+        // The live panels below are built in JavaScript, which the page translator does not reach: their labels come from here
+        // (GUI test: the device page stayed English in Turkish).
+        $jsLocalizer = app(\App\Support\UiTextLocalizer::class);
+        $jsPhrases = ['Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown'];
+        $jsDict = collect($jsPhrases)->mapWithKeys(fn (string $p) => [$p => $jsLocalizer->translatePlain($p, app()->getLocale())['text']])->all();
+    @endphp
+    <script>
+        window.dmsDeviceI18n = @json($jsDict);
+        function tr(phrase) { return (window.dmsDeviceI18n || {})[phrase] || phrase; }
+    </script>
     <script>
         (() => {
             const deviceId = @json($device->id);
@@ -664,7 +678,7 @@
 
             function renderRuns(runs) {
                 if (!Array.isArray(runs) || runs.length === 0) {
-                    jobRunsList.innerHTML = '<p class="device-detail-empty text-sm text-slate-500">No job runs.</p>';
+                    jobRunsList.innerHTML = '<p class="device-detail-empty text-sm text-slate-500">' + tr('No job runs.') + '</p>';
                     return;
                 }
 
@@ -738,15 +752,15 @@
 
             function toneLabel(tone) {
                 if (tone === 'critical') {
-                    return 'critical';
+                    return tr('critical');
                 }
                 if (tone === 'warning') {
-                    return 'warning';
+                    return tr('warning');
                 }
                 if (tone === 'healthy') {
-                    return 'healthy';
+                    return tr('healthy');
                 }
-                return 'unknown';
+                return tr('unknown');
             }
 
             function renderInventory(inv) {
@@ -754,7 +768,7 @@
                     return;
                 }
                 if (!inv || typeof inv !== 'object') {
-                    inventoryPanelNode.innerHTML = '<p class="device-detail-empty text-sm text-slate-500">No inventory data yet.</p>';
+                    inventoryPanelNode.innerHTML = '<p class="device-detail-empty text-sm text-slate-500">' + tr('No inventory data yet.') + '</p>';
                     return;
                 }
 
@@ -791,74 +805,74 @@
                 inventoryPanelNode.innerHTML = `
                     <div class="grid gap-3 md:grid-cols-4">
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
-                            <p class="text-[11px] text-slate-500 flex items-center gap-1"><span class="inline-flex text-sky-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M9 2h2v2h2V2h2v2h2a2 2 0 0 1 2 2v2h2v2h-2v2h2v2h-2v2h2v2h-2v2a2 2 0 0 1-2 2h-2v2h-2v-2h-2v2H9v-2H7a2 2 0 0 1-2-2v-2H3v-2h2v-2H3v-2h2v-2H3V8h2V6a2 2 0 0 1 2-2h2V2zm-2 4v12h10V6H7z"/></svg></span>CPU</p>
+                            <p class="text-[11px] text-slate-500 flex items-center gap-1"><span class="inline-flex text-sky-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M9 2h2v2h2V2h2v2h2a2 2 0 0 1 2 2v2h2v2h-2v2h2v2h-2v2h2v2h-2v2a2 2 0 0 1-2 2h-2v2h-2v-2h-2v2H9v-2H7a2 2 0 0 1-2-2v-2H3v-2h2v-2H3v-2h2v-2H3V8h2V6a2 2 0 0 1 2-2h2V2zm-2 4v12h10V6H7z"/></svg></span>${tr('CPU')}</p>
                             <p class="text-sm font-semibold">${escapeHtml(cpu.model || '-')}</p>
-                            <p class="text-xs text-slate-600">${escapeHtml(cpu.logical_cores || '-')} cores | ${escapeHtml(cpu.architecture || '-')}</p>
+                            <p class="text-xs text-slate-600">${escapeHtml(cpu.logical_cores || '-')} ${tr('cores')} | ${escapeHtml(cpu.architecture || '-')}</p>
                         </div>
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
-                            <p class="text-[11px] text-slate-500 flex items-center gap-1"><span class="inline-flex text-indigo-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7h18v10H3V7zm2 2v6h14V9H5zm1 7h2v2H6v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2z"/></svg></span>Memory</p>
+                            <p class="text-[11px] text-slate-500 flex items-center gap-1"><span class="inline-flex text-indigo-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M3 7h18v10H3V7zm2 2v6h14V9H5zm1 7h2v2H6v-2zm4 0h2v2h-2v-2zm4 0h2v2h-2v-2z"/></svg></span>${tr('Memory')}</p>
                             <p class="text-sm font-semibold">${fmtBytes(usedMem)} / ${fmtBytes(totalMem)}</p>
-                            <p class="text-xs text-slate-600">Used: ${fmtPct(usedMem, totalMem)} <span class="ml-1 rounded border px-1.5 py-0.5 ${toneClass(memTone)}">${toneLabel(memTone)}</span></p>
+                            <p class="text-xs text-slate-600">${tr('Used:')} ${fmtPct(usedMem, totalMem)} <span class="ml-1 rounded border px-1.5 py-0.5 ${toneClass(memTone)}">${toneLabel(memTone)}</span></p>
                         </div>
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
-                            <p class="text-[11px] text-slate-500 flex items-center gap-1"><span class="inline-flex text-slate-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3H4V6zm0 5h16v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7zm3 2a1 1 0 1 0 0 2h.01a1 1 0 1 0 0-2H7z"/></svg></span>Disks</p>
+                            <p class="text-[11px] text-slate-500 flex items-center gap-1"><span class="inline-flex text-slate-700"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3H4V6zm0 5h16v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7zm3 2a1 1 0 1 0 0 2h.01a1 1 0 1 0 0-2H7z"/></svg></span>${tr('Disks')}</p>
                             <p class="text-sm font-semibold">${disks.length}</p>
-                            <p class="text-xs text-slate-600">Fixed drives detected</p>
+                            <p class="text-xs text-slate-600">${tr('Fixed drives detected')}</p>
                         </div>
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
-                            <p class="text-[11px] text-slate-500 flex items-center gap-1"><span class="inline-flex text-emerald-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 0 0-9 9h2a7 7 0 0 1 14 0h2a9 9 0 0 0-9-9zm0 4a5 5 0 0 0-5 5h2a3 3 0 0 1 6 0h2a5 5 0 0 0-5-5zm-1 6v4h2v-4h-2zm0 6v2h2v-2h-2z"/></svg></span>Network</p>
-                            <p class="text-sm font-semibold">${adapters.length} adapters</p>
+                            <p class="text-[11px] text-slate-500 flex items-center gap-1"><span class="inline-flex text-emerald-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a9 9 0 0 0-9 9h2a7 7 0 0 1 14 0h2a9 9 0 0 0-9-9zm0 4a5 5 0 0 0-5 5h2a3 3 0 0 1 6 0h2a5 5 0 0 0-5-5zm-1 6v4h2v-4h-2zm0 6v2h2v-2h-2z"/></svg></span>${tr('Network')}</p>
+                            <p class="text-sm font-semibold">${adapters.length} ${tr('adapters')}</p>
                             <p class="text-xs text-slate-600">${escapeHtml((net.ip_addresses || []).slice(0, 2).join(', ') || '-')}</p>
                         </div>
                     </div>
                     <div class="grid gap-3 lg:grid-cols-2">
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
-                            <p class="text-sm font-semibold mb-2 flex items-center gap-1"><span class="inline-flex text-amber-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 4v6c0 5-3.4 9.7-8 11-4.6-1.3-8-6-8-11V6l8-4zm0 5a3 3 0 0 0-3 3v3h2v-3a1 1 0 1 1 2 0v4h-2v2h4v-6a3 3 0 0 0-3-3z"/></svg></span>Storage <span class="ml-1 rounded border px-1.5 py-0.5 ${toneClass(storageTone)}">${toneLabel(storageTone)}</span></p>
+                            <p class="text-sm font-semibold mb-2 flex items-center gap-1"><span class="inline-flex text-amber-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l8 4v6c0 5-3.4 9.7-8 11-4.6-1.3-8-6-8-11V6l8-4zm0 5a3 3 0 0 0-3 3v3h2v-3a1 1 0 1 1 2 0v4h-2v2h4v-6a3 3 0 0 0-3-3z"/></svg></span>${tr('Storage')} <span class="ml-1 rounded border px-1.5 py-0.5 ${toneClass(storageTone)}">${toneLabel(storageTone)}</span></p>
                             <div class="space-y-1 max-h-40 overflow-auto text-xs">
                                 ${disks.length ? disks.map((d) => {
                                     const total = Number(d.total_bytes || 0);
                                     const free = Number(d.free_bytes || 0);
                                     const used = Math.max(0, total - free);
                                     return `<p><span class="font-mono">${escapeHtml(d.name || '-')}</span> ${fmtBytes(used)} / ${fmtBytes(total)} (${fmtPct(used, total)})</p>`;
-                                }).join('') : '<p class="device-detail-empty text-slate-500">No disk data.</p>'}
+                                }).join('') : '<p class="device-detail-empty text-slate-500">' + tr('No disk data.') + '</p>'}
                             </div>
                         </div>
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
-                            <p class="text-sm font-semibold mb-2 flex items-center gap-1"><span class="inline-flex text-sky-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.33 0-8 2.17-8 5v1h16v-1c0-2.83-3.67-5-8-5z"/></svg></span>Logged-in Sessions</p>
+                            <p class="text-sm font-semibold mb-2 flex items-center gap-1"><span class="inline-flex text-sky-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.33 0-8 2.17-8 5v1h16v-1c0-2.83-3.67-5-8-5z"/></svg></span>${tr('Logged-in Sessions')}</p>
                             <div class="space-y-1 max-h-40 overflow-auto text-xs">
-                                ${sessions.length ? sessions.map((s) => `<p>${escapeHtml(s.username || '-')} | ${escapeHtml(s.state || '-')} | ${escapeHtml(s.session_name || '-')}</p>`).join('') : '<p class="device-detail-empty text-slate-500">No session data.</p>'}
+                                ${sessions.length ? sessions.map((s) => `<p>${escapeHtml(s.username || '-')} | ${escapeHtml(s.state || '-')} | ${escapeHtml(s.session_name || '-')}</p>`).join('') : '<p class="device-detail-empty text-slate-500">' + tr('No session data.') + '</p>'}
                             </div>
                         </div>
                     </div>
                     <div class="grid gap-3 lg:grid-cols-3">
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
-                            <p class="text-sm font-semibold mb-2">Installed Software (${software.length})</p>
+                            <p class="text-sm font-semibold mb-2">${tr('Installed Software')} (${software.length})</p>
                             <div class="space-y-1 max-h-44 overflow-auto text-xs">
-                                ${software.length ? software.slice(0, 40).map((s) => `<p>${escapeHtml(s.name || '-')} ${s.version ? `<span class="text-slate-500">v${escapeHtml(s.version)}</span>` : ''}</p>`).join('') : '<p class="device-detail-empty text-slate-500">No software data.</p>'}
+                                ${software.length ? software.slice(0, 40).map((s) => `<p>${escapeHtml(s.name || '-')} ${s.version ? `<span class="text-slate-500">v${escapeHtml(s.version)}</span>` : ''}</p>`).join('') : '<p class="device-detail-empty text-slate-500">' + tr('No software data.') + '</p>'}
                             </div>
                         </div>
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
-                            <p class="text-sm font-semibold mb-2">Top Processes</p>
+                            <p class="text-sm font-semibold mb-2">${tr('Top Processes')}</p>
                             <div class="space-y-1 max-h-44 overflow-auto text-xs">
-                                ${processes.length ? processes.slice(0, 40).map((p) => `<p>${escapeHtml(p.name || '-')} <span class="text-slate-500">PID ${escapeHtml(p.pid || '-')} | ${fmtBytes(p.memory_bytes)}</span></p>`).join('') : '<p class="device-detail-empty text-slate-500">No process data.</p>'}
+                                ${processes.length ? processes.slice(0, 40).map((p) => `<p>${escapeHtml(p.name || '-')} <span class="text-slate-500">PID ${escapeHtml(p.pid || '-')} | ${fmtBytes(p.memory_bytes)}</span></p>`).join('') : '<p class="device-detail-empty text-slate-500">' + tr('No process data.') + '</p>'}
                             </div>
                         </div>
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
-                            <p class="text-sm font-semibold mb-2">Services (${services.length})</p>
+                            <p class="text-sm font-semibold mb-2">${tr('Services')} (${services.length})</p>
                             <div class="space-y-1 max-h-44 overflow-auto text-xs">
                                 ${services.length ? services.slice(0, 50).map((s) => {
                                     const state = String(s.state || '').toUpperCase();
                                     const serviceStateTone = state.includes('RUNNING') ? 'healthy' : (state.includes('STOPPED') ? 'warning' : 'unknown');
                                     return `<div class="rounded border px-2 py-1 ${toneClass(serviceStateTone)}">${escapeHtml(s.name || '-')} <span>(${escapeHtml(s.state || '-')})</span></div>`;
-                                }).join('') : '<p class="device-detail-empty text-slate-500">No service data.</p>'}
+                                }).join('') : '<p class="device-detail-empty text-slate-500">' + tr('No service data.') + '</p>'}
                             </div>
                         </div>
                     </div>
                     <div class="device-detail-runtime-card rounded border border-slate-200 p-3 text-xs">
-                        <p class="text-sm font-semibold mb-1">Geolocation</p>
+                        <p class="text-sm font-semibold mb-1">${tr('Geolocation')}</p>
                         ${geo && typeof geo === 'object'
-                            ? '<p class="text-slate-600">Geolocation data collected.</p>'
-                            : '<p class="device-detail-empty text-slate-500">No geolocation data.</p>'}
+                            ? '<p class="text-slate-600">' + tr('Geolocation data collected.') + '</p>'
+                            : '<p class="device-detail-empty text-slate-500">' + tr('No geolocation data.') + '</p>'}
                     </div>
                 `;
             }
@@ -881,10 +895,10 @@
                         const osLabel = @json(($device->os_name ?? '').' '.($device->os_version ?? ''));
                         versionLineNode.textContent = `${osLabel.trim()} | Agent ${data.device.agent_version ?? 'unknown'}`;
                         if (inventoryUpdatedNode) {
-                            inventoryUpdatedNode.textContent = `Synced: ${data.device.inventory_updated_at || 'n/a'}`;
+                            inventoryUpdatedNode.textContent = `${tr('Synced:')} ${data.device.inventory_updated_at || 'n/a'}`;
                         }
                         if (inventoryCollectedNode) {
-                            inventoryCollectedNode.textContent = `Snapshot: ${(data.device.inventory && data.device.inventory.collected_at) ? data.device.inventory.collected_at : 'n/a'}`;
+                            inventoryCollectedNode.textContent = `${tr('Snapshot:')} ${(data.device.inventory && data.device.inventory.collected_at) ? data.device.inventory.collected_at : 'n/a'}`;
                         }
                         if (inventoryJsonNode) {
                             inventoryJsonNode.textContent = JSON.stringify(data.device.inventory || null, null, 2);

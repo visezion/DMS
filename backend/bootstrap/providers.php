@@ -8,4 +8,5 @@ return [
     App\Providers\RemoteServiceProvider::class,
     App\Providers\AutomationServiceProvider::class,
     App\Providers\BackupServiceProvider::class,
+    App\Providers\DeviceDecommissionServiceProvider::class,
 ];

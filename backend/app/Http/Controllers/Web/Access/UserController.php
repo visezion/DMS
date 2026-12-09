@@ -208,7 +208,9 @@ class UserController extends Controller
             'role_ids' => $roleIds->all(),
         ], $request->user()?->id);
 
-        return redirect()->route('admin.access.users')->with('status', 'Staff account created and roles assigned.');
+        return redirect()->route('admin.access.users')->with('status', $roleIds->isEmpty()
+            ? 'Staff account created without a role: it can sign in but sees nothing until you give it a role.'
+            : 'Staff account created and roles assigned.');
     }
 
     private function hasOtherPlatformSuperAdmin(int $excludedUserId): bool

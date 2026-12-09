@@ -12,6 +12,7 @@ use App\Models\PackageModel;
 use App\Models\PackageVersion;
 use App\Services\AuditLogger;
 use App\Services\Packages\PackageDeliveryService;
+use App\Services\Packages\PackagePayloadBuilder;
 use App\Services\Packages\PackageUninstallService;
 use App\Services\Packages\RemoteArtifactService;
 use App\Services\Packages\WindowsStoreIconResolver;
@@ -139,7 +140,7 @@ class PackageController extends Controller
     {
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'slug' => ['required', 'string', 'max:255'],
+            'slug' => ['required', 'string', 'max:255', new \App\Rules\FreeSlug(PackageModel::class)],
             'publisher' => ['nullable', 'string', 'max:255'],
             'package_type' => ['required', 'in:winget,msi,exe,custom,config_file,archive_bundle'],
         ]);
@@ -181,6 +182,18 @@ class PackageController extends Controller
             ])->withInput();
         }
 
+        $detection = PackagePayloadBuilder::detectionFromForm((string) $data['detection_type'], (string) $data['detection_value']);
+        if ($detection === null) {
+            return back()->withErrors([
+                'detection_value' => match ((string) $data['detection_type']) {
+                    'registry' => 'Registry detection needs key path|value name|expected value, for example HKLM\\SOFTWARE\\Vendor\\App|Version|2.1.',
+                    'version' => 'Version detection needs file path|minimum version, for example C:\\Program Files\\App\\app.exe|2.1.0.',
+                    'product_code' => 'A product code looks like {23170F69-40C1-2702-2409-000001000000}.',
+                    default => 'File detection needs one file path, for example C:\\Program Files\\7-Zip\\7z.exe.',
+                },
+            ])->withInput();
+        }
+
         $package = PackageModel::query()->findOrFail($packageId);
         $installArgs = null;
         if (! empty($data['install_args_json'])) {
@@ -212,10 +225,8 @@ class PackageController extends Controller
             'channel' => $data['channel'] ?? 'stable',
             'install_args' => $installArgs,
             'uninstall_args' => $uninstallArgs,
-            'detection_rules' => [
-                'type' => $data['detection_type'],
-                'value' => $data['detection_value'],
-            ],
+            // Stored in the shape the agent checks (file path, product code, registry path/name/expected, version path/min_version).
+            'detection_rules' => $detection,
         ]);
 
         if ($request->hasFile('artifact')) {
@@ -364,6 +375,7 @@ class PackageController extends Controller
             }
             $jobType = 'install_package';
             $payload['winget_id'] = $wingetId;
+            $payload += \App\Services\Packages\PackagePayloadBuilder::wingetOptions(is_array($installArgs ?? null) ? $installArgs : []);
         } elseif ($package->package_type === 'config_file') {
             $file = PackageFile::query()->where('package_version_id', $version->id)->first();
             if (! $file) {

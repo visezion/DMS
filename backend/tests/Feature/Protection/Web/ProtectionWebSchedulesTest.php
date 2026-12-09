@@ -307,6 +307,12 @@ class ProtectionWebSchedulesTest extends TestCase
             'name' => 'Backwards', 'starts_at' => '2026-12-10T10:00', 'ends_at' => '2026-12-09T10:00', 'timezone' => 'Europe/Nicosia', 'target_type' => 'all', 'enabled' => '1',
         ])->assertRedirect(route('admin.protection.schedules', ['tab' => 'blackouts']));
         $this->assertArrayHasKey('ends_at', session('protection_error')['errors']);
+
+        // An unknown time zone is refused, not stored as UTC (GUI test).
+        $this->from(route('admin.protection.schedules', ['tab' => 'blackouts']))->post(route('admin.protection.blackouts.store'), [
+            'name' => 'Bad zone', 'starts_at' => '2026-12-20T10:00', 'ends_at' => '2026-12-21T10:00', 'timezone' => 'Bad/Zone', 'target_type' => 'all', 'enabled' => '1',
+        ])->assertRedirect(route('admin.protection.schedules', ['tab' => 'blackouts']));
+        $this->assertArrayHasKey('timezone', session('protection_error')['errors']);
         $this->assertSame(1, ProtectionBlackoutPeriod::query()->count());
     }
 

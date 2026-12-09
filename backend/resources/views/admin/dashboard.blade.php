@@ -77,12 +77,13 @@
         <x-ui.alert tone="warning" id="device-auth-warning" data-testid="device-auth-warning">
             <p class="font-semibold">Device authentication: {{ $deviceAuthWarning['unsigned_count'] }} device(s) have no request-signing key.</p>
             <p class="mt-1">
+                {{-- Each sentence in its own element, so each is translated whole (they ran together into one mixed sentence). --}}
                 @if($deviceAuthWarning['legacy_allowed'])
-                    Compat mode accepts their unsigned requests{{ $deviceAuthWarning['compat_until'] ? ' until '.$deviceAuthWarning['compat_until'] : '' }}; after that they are rejected.
+                    <span>Compat mode accepts their unsigned requests{{ $deviceAuthWarning['compat_until'] ? ' until '.$deviceAuthWarning['compat_until'] : '' }}; after that they are rejected.</span>
                 @else
-                    Their requests are rejected. Re-enrol them with a new enrollment token.
+                    <span>Their requests are rejected. Re-enrol them with a new enrollment token.</span>
                 @endif
-                Run <span class="font-mono">php artisan dms:device-auth status</span> for the full list.
+                <span>Full list:</span> <span class="font-mono">php artisan dms:device-auth status</span>
             </p>
             @if(! empty($deviceAuthWarning['unsigned']))
                 <ul class="mt-2 list-disc pl-5">
@@ -168,7 +169,7 @@
             @else
                 <ul class="ds-list">
                     @foreach($recent_devices as $device)
-                        @php [$tone, $text] = $statusBadge($device->status); @endphp
+                        @php [$tone, $text] = $statusBadge($device->presence()); @endphp
                         <li>
                             <div class="min-w-0 flex-1">
                                 @if($can('devices.read') || $can('devices.write'))
@@ -176,7 +177,7 @@
                                 @else
                                     <span class="font-semibold">{{ $device->hostname }}</span>
                                 @endif
-                                <p class="ds-help">{{ trim($device->os_name.' '.$device->os_version) }} · last seen {{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</p>
+                                <p class="ds-help"><span translate="no">{{ trim($device->os_name.' '.$device->os_version) }}</span> · <span>last seen</span> <span>{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span></p>
                             </div>
                             <x-ui.badge :tone="$tone" :label="$text" />
                         </li>
@@ -200,7 +201,7 @@
                         <li>
                             <div class="min-w-0 flex-1">
                                 <p class="font-mono text-xs break-all">{{ $job->id }}</p>
-                                <p class="ds-help">Updated {{ $job->updated_at ? $job->updated_at->diffForHumans() : 'recently' }}</p>
+                                <p class="ds-help"><span>Updated</span> <span>{{ $job->updated_at ? $job->updated_at->diffForHumans() : 'recently' }}</span></p>
                             </div>
                             <x-ui.badge :tone="$tone" :label="$text" />
                         </li>

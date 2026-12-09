@@ -434,6 +434,60 @@ class ProtectionWebActionsTest extends TestCase
         return $result->approval;
     }
 
+    public function test_the_review_says_up_front_when_every_selected_pc_would_be_skipped_and_asks_for_no_password(): void
+    {
+        $device = $this->deviceWithState('LAB-PC-NOENGINE', ['engine_installed' => false, 'engine_reachable' => false, 'engine_version' => null, 'active_provider' => null]);
+
+        foreach (['engine_uninstall', 'native_uninstall'] as $op) {
+            $token = $this->tokenOf($this->start($op, [$device->id]));
+            $this->get(route('admin.protection.actions.review', $token))->assertOk()
+                ->assertSee('data-review-skipped', false)
+                ->assertSee('Nothing to do: the selected PC would be skipped')
+                ->assertSee('LAB-PC-NOENGINE')
+                ->assertSee('Back to the computers')
+                ->assertDontSee('name="confirm_password"', false)
+                ->assertDontSee('data-confirm-action', false);
+        }
+
+        // If the form is posted anyway, the server still skips it and the result says nothing was sent.
+        $this->confirm($token, ['reason' => 'Returning the PC', 'confirm_password' => 'password'])->assertSessionHasNoErrors();
+        $this->assertSame(0, ProtectionCommand::query()->count());
+        $this->get(route('admin.protection.devices'))->assertOk()->assertSee('Nothing was sent: the selected devices were skipped');
+    }
+
+    public function test_the_review_lists_the_skipped_pcs_and_counts_only_the_others_on_the_button(): void
+    {
+        $ready = $this->deviceWithState('LAB-PC-READY');
+        $missing = $this->deviceWithState('LAB-PC-NOENGINE', ['engine_installed' => false, 'engine_reachable' => false, 'engine_version' => null, 'active_provider' => null]);
+        $token = $this->tokenOf($this->start('engine_uninstall', [$ready->id, $missing->id]));
+
+        $this->get(route('admin.protection.actions.review', $token))->assertOk()
+            ->assertSee('1 of 2 selected PCs will be skipped')
+            ->assertSee('LAB-PC-NOENGINE')
+            ->assertSee('The protection engine is not installed on this device.')
+            ->assertSee('name="confirm_password"', false)
+            ->assertSee('Uninstall engine on 1 device');
+    }
+
+    public function test_the_skip_notice_and_the_result_are_in_turkish(): void
+    {
+        $missing = $this->deviceWithState('LAB-PC-NOENGINE', ['engine_installed' => false, 'engine_reachable' => false, 'engine_version' => null, 'active_provider' => null]);
+        $ready = $this->deviceWithState('LAB-PC-READY');
+        $localizer = app(\App\Support\UiTextLocalizer::class);
+        $skipText = fn (string $phrase) => str_contains($phrase, 'skipped') || str_contains($phrase, 'Nothing') || str_contains($phrase, 'Back to the computers')
+            || str_contains($phrase, 'cannot run') || str_contains($phrase, 'sent to the other') || str_contains($phrase, 'not installed');
+
+        $one = (string) $this->get(route('admin.protection.actions.review', $this->tokenOf($this->start('engine_uninstall', [$missing->id]))))->getContent();
+        $mixed = (string) $this->get(route('admin.protection.actions.review', $this->tokenOf($this->start('engine_uninstall', [$missing->id, $ready->id]))))->getContent();
+        $this->confirm($this->tokenOf($this->start('engine_uninstall', [$missing->id])), ['reason' => 'Returning the PC', 'confirm_password' => 'password']);
+        $result = (string) $this->get(route('admin.protection.devices'))->getContent();
+
+        foreach ([$one, $mixed, $result] as $html) {
+            $this->assertSame([], array_values(array_filter($localizer->untranslated($html, 'tr', ['DMS', 'PC']), $skipText)));
+        }
+        $this->assertStringContainsString('Seçili 2 PC\'den 1 tanesi atlanacak', html_entity_decode($localizer->translateHtml($mixed, 'tr'), ENT_QUOTES));
+    }
+
     public function test_uninstalling_the_engine_asks_for_the_admins_own_password_and_runs_at_once(): void
     {
         $device = $this->deviceWithState('LAB-PC-001');

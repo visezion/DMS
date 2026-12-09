@@ -196,7 +196,7 @@
                                 <input id="captcha-answer" name="captcha_answer" type="text" required autocomplete="off" class="w-full rounded-lg border border-slate-300 bg-white py-2 focus:border-slate-400 focus:outline-none" placeholder="Enter captcha text" />
                             </div>
                             <input type="text" name="company_website" id="company-website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
-                            <p class="mt-2 text-[11px] text-slate-500">Captcha appears after repeated failed attempts.</p>
+                            <p class="mt-2 text-[11px] text-slate-500">Type the characters shown in the image (not case-sensitive). Refresh shows a new one.</p>
                         </div>
                     @endif
                     <div class="pt-1">

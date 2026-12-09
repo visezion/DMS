@@ -81,17 +81,19 @@
                     <div>
                         <label class="mb-1 block text-xs font-medium text-slate-600">Detection Type</label>
                         <select name="detection_type" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full">
-                            <option value="registry">registry</option>
-                            <option value="file">file</option>
-                            <option value="product_code">product_code</option>
-                            <option value="version">version</option>
+                            <option value="file" @selected(old('detection_type') === 'file')>file</option>
+                            <option value="product_code" @selected(old('detection_type') === 'product_code')>product_code</option>
+                            <option value="registry" @selected(old('detection_type') === 'registry')>registry</option>
+                            <option value="version" @selected(old('detection_type') === 'version')>version</option>
                         </select>
                     </div>
                     <div>
                         <label class="mb-1 block text-xs font-medium text-slate-600">Detection Value</label>
-                        <input name="detection_value" placeholder="Detection value" required class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                        <input name="detection_value" value="{{ old('detection_value') }}" placeholder="C:\Program Files\7-Zip\7z.exe" required class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                        @error('detection_value')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
                     </div>
                 </div>
+                <p class="text-xs text-slate-500" data-detection-help>How the PC checks that the app is installed. file: a file path. product_code: the MSI product code, for example {23170F69-40C1-2702-2409-000001000000}. registry: key path|value name|expected value. version: file path|minimum version.</p>
                 <button id="package-version-upload-submit" class="rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">Save Version</button>
             </form>
             </section>

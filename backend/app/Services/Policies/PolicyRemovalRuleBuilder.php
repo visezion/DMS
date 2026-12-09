@@ -13,11 +13,19 @@ class PolicyRemovalRuleBuilder
 {
     use ReadsControlPlaneSettings;
 
+    /**
+     * Rule types whose removal rule describes the whole setting of the device. They were dropped here before, so removing
+     * "Fast Reboot Restore Mode" or "Block USB storage (device control)" left the PC restoring or blocking (lab PC, 2026-12-08).
+     */
+    private const WHOLE_SETTING_TYPES = ['reboot_restore_mode', 'device_control'];
+
     public function queuePolicyRemovalProfileForDevice(string $deviceId, string $removedPolicyVersionId, ?int $createdBy): int
     {
+        $this->cancelUndeliveredApplies($deviceId, $removedPolicyVersionId);
+        $queued = $this->queueAppControlRemoval($deviceId, $removedPolicyVersionId, $createdBy);
         $cleanupRules = $this->buildPolicyRemovalRulesForDevice($deviceId, $removedPolicyVersionId);
         if ($cleanupRules === []) {
-            return 0;
+            return $queued;
         }
 
         // Removal rules can hold commands too: they are sent only when the version they belong to is approved (privileged execution).
@@ -25,7 +33,7 @@ class PolicyRemovalRuleBuilder
         try {
             $privileged->assertPayloadAllowed(['policy_version_id' => $removedPolicyVersionId, 'rules' => $cleanupRules], $createdBy);
         } catch (PrivilegedExecutionException) {
-            return 0;
+            return $queued;
         }
 
         $job = DmsJob::query()->create([
@@ -56,7 +64,84 @@ class PolicyRemovalRuleBuilder
             $privileged->recordDispatch($version, 'device', $deviceId, $createdBy, (string) $job->id, true);
         }
 
+        return $queued + 1;
+    }
+
+    /**
+     * App Control is taken off a PC with its own job (app_control_remove, the safe direction: no approval), not with a removal rule.
+     * Removing the assignment of an App Control policy left the PC auditing or enforcing (lab PC, 2026-12-08). Not sent while another
+     * policy of the device still has an App Control rule.
+     */
+    private function queueAppControlRemoval(string $deviceId, string $versionId, ?int $createdBy): int
+    {
+        $hasAppControl = fn ($versionIds) => PolicyRule::query()->whereIn('policy_version_id', $versionIds)->where('rule_type', 'app_control')->exists();
+        $active = $this->activeVersionIdsForDevice($deviceId);
+        if ($active->contains($versionId) || ! $hasAppControl([$versionId]) || $hasAppControl($active->all())) {
+            return 0;
+        }
+        $job = DmsJob::query()->create([
+            'id' => (string) Str::uuid(),
+            'job_type' => 'app_control_remove',
+            'status' => 'queued',
+            'priority' => 190,
+            'payload' => ['reason' => 'The App Control policy was removed from this device.'],
+            'target_type' => 'device',
+            'target_id' => $deviceId,
+            'created_by' => $createdBy,
+        ]);
+        JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $job->id, 'device_id' => $deviceId, 'status' => 'pending']);
+
         return 1;
+    }
+
+    /**
+     * An apply job of the removed version that the device has not received yet (an earlier reconcile, a retry) would put the policy
+     * back after its removal. Its run on this device is cancelled, unless the device still gets the version another way (a group).
+     */
+    private function cancelUndeliveredApplies(string $deviceId, string $versionId): void
+    {
+        if ($this->activeVersionIdsForDevice($deviceId)->contains($versionId)) {
+            return;
+        }
+        $runs = JobRun::query()->where('device_id', $deviceId)->where('status', 'pending')->get();
+        if ($runs->isEmpty()) {
+            return;
+        }
+        $jobs = DmsJob::query()->whereIn('id', $runs->pluck('job_id'))->where('job_type', 'apply_policy')->get()
+            ->filter(fn (DmsJob $job) => is_array($job->payload) && ($job->payload['policy_version_id'] ?? null) === $versionId
+                && empty($job->payload['cleanup']) && ! isset($job->payload['user_scope']));
+        foreach ($jobs as $job) {
+            JobRun::query()->where('job_id', $job->id)->where('device_id', $deviceId)->where('status', 'pending')
+                ->update(['status' => 'cancelled', 'finished_at' => now(), 'last_error' => 'The policy assignment was removed before the device received this job.']);
+            if (! JobRun::query()->where('job_id', $job->id)->whereIn('status', ['pending', 'acked', 'running'])->exists()) {
+                $job->update(['status' => 'cancelled']);
+            }
+        }
+    }
+
+    /** @return \Illuminate\Support\Collection<int,string> the policy versions assigned to the device directly or through its groups */
+    private function activeVersionIdsForDevice(string $deviceId): \Illuminate\Support\Collection
+    {
+        $groupIds = \DB::table('device_group_memberships')
+            ->where('device_id', $deviceId)
+            ->pluck('device_group_id')
+            ->values();
+
+        return \DB::table('policy_assignments')
+            ->where(function ($query) use ($deviceId, $groupIds) {
+                $query->where(function ($q) use ($deviceId) {
+                    $q->where('target_type', 'device')->where('target_id', $deviceId);
+                });
+                if ($groupIds->isNotEmpty()) {
+                    $query->orWhere(function ($q) use ($groupIds) {
+                        $q->where('target_type', 'group')->whereIn('target_id', $groupIds);
+                    });
+                }
+            })
+            ->pluck('policy_version_id')
+            ->filter()
+            ->unique()
+            ->values();
     }
 
     private function buildPolicyRemovalRulesForDevice(string $deviceId, string $removedPolicyVersionId): array
@@ -76,26 +161,7 @@ class PolicyRemovalRuleBuilder
             return [];
         }
 
-        $groupIds = \DB::table('device_group_memberships')
-            ->where('device_id', $deviceId)
-            ->pluck('device_group_id')
-            ->values();
-
-        $activeVersionIds = \DB::table('policy_assignments')
-            ->where(function ($query) use ($deviceId, $groupIds) {
-                $query->where(function ($q) use ($deviceId) {
-                    $q->where('target_type', 'device')->where('target_id', $deviceId);
-                });
-                if ($groupIds->isNotEmpty()) {
-                    $query->orWhere(function ($q) use ($groupIds) {
-                        $q->where('target_type', 'group')->whereIn('target_id', $groupIds);
-                    });
-                }
-            })
-            ->pluck('policy_version_id')
-            ->filter()
-            ->unique()
-            ->values();
+        $activeVersionIds = $this->activeVersionIdsForDevice($deviceId);
 
         $activeRegistrySignatures = [];
         $activeScheduledTaskSignatures = [];
@@ -106,10 +172,11 @@ class PolicyRemovalRuleBuilder
         $activeUwfSignatures = [];
         $activeTimeSignatures = [];
         $activeWindowsUpdateSignatures = [];
+        $activeWholeSettingTypes = [];
         if ($activeVersionIds->isNotEmpty()) {
             $activeRules = PolicyRule::query()
                 ->whereIn('policy_version_id', $activeVersionIds)
-                ->whereIn('rule_type', ['registry', 'scheduled_task', 'command', 'local_group', 'dns', 'network_adapter', 'time', 'uwf', 'windows_update'])
+                ->whereIn('rule_type', ['registry', 'scheduled_task', 'command', 'local_group', 'dns', 'network_adapter', 'time', 'uwf', 'windows_update', ...self::WHOLE_SETTING_TYPES])
                 ->get(['rule_type', 'rule_config']);
 
             foreach ($activeRules as $rule) {
@@ -184,6 +251,11 @@ class PolicyRemovalRuleBuilder
                     if ($signature !== null) {
                         $activeWindowsUpdateSignatures[$signature] = true;
                     }
+                    continue;
+                }
+
+                if (in_array($ruleType, self::WHOLE_SETTING_TYPES, true)) {
+                    $activeWholeSettingTypes[$ruleType] = true;
                 }
             }
         }
@@ -198,12 +270,23 @@ class PolicyRemovalRuleBuilder
         $queuedUwfSignatures = [];
         $queuedTimeSignatures = [];
         $queuedWindowsUpdateSignatures = [];
+        $queuedWholeSettingTypes = [];
         foreach ($configuredRemoveRules as $rule) {
             if (! is_array($rule)) {
                 continue;
             }
             $type = strtolower((string) ($rule['type'] ?? ''));
             $config = is_array($rule['config'] ?? null) ? $rule['config'] : [];
+
+            if (in_array($type, self::WHOLE_SETTING_TYPES, true)) {
+                // The removal rule states the whole setting (restore mode off, USB storage allowed): sent as it is, unless another
+                // policy of the device still sets this kind of setting (its own job keeps it).
+                if (! isset($activeWholeSettingTypes[$type]) && ! isset($queuedWholeSettingTypes[$type]) && $config !== []) {
+                    $cleanupRules[] = ['type' => $type, 'config' => $config, 'enforce' => true];
+                    $queuedWholeSettingTypes[$type] = true;
+                }
+                continue;
+            }
 
             if ($type === 'uwf') {
                 $signature = $this->uwfRuleSignature($config);
@@ -388,6 +471,7 @@ class PolicyRemovalRuleBuilder
      */
     private const REGISTRY_WINDOWS_DEFAULTS = [
         'HKLM\\SYSTEM\\CURRENTCONTROLSET\\SERVICES\\USBSTOR|START' => ['type' => 'DWORD', 'value' => 3],
+        'HKLM\\SYSTEM\\CURRENTCONTROLSET\\SERVICES\\APPIDSVC|START' => ['type' => 'DWORD', 'value' => 3],
         'HKLM\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\WINLOGON|SHELL' => ['type' => 'STRING', 'value' => 'explorer.exe'],
         'HKLM\\SOFTWARE\\MICROSOFT\\WINDOWS NT\\CURRENTVERSION\\WINLOGON|CACHEDLOGONSCOUNT' => ['type' => 'STRING', 'value' => '10'],
         'HKLM\\SOFTWARE\\MICROSOFT\\WINDOWS\\CURRENTVERSION\\POLICIES\\SYSTEM|ENABLELUA' => ['type' => 'DWORD', 'value' => 1],
@@ -815,18 +899,9 @@ class PolicyRemovalRuleBuilder
         }
 
         if ($type === 'command') {
-            $command = trim((string) ($ruleConfig['command'] ?? ''));
-            if ($command === '') {
-                return [];
-            }
-
-            return [[
-                'type' => 'command',
-                'config' => [
-                    'command' => $command,
-                ],
-                'enforce' => true,
-            ]];
+            // A command has no automatic opposite: running it again on removal re-applied the policy (found on a lab PC with
+            // "Kiosk: Enforce AppLocker Service"). Only the removal the policy defines runs.
+            return [];
         }
 
         if ($type === 'reboot_restore_mode') {
