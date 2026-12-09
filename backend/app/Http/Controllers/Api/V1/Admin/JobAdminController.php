@@ -81,6 +81,10 @@ class JobAdminController extends Controller
         if (\App\Services\GroupPolicy\GpoJobs::isGpoJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('gpo_job_type_reserved', 'Group Policy jobs are created from the Group Policy pages by a person.', 403);
         }
+        // Printer deployment jobs carry the whole desired printer state of a PC: the Printing module creates them, for a person.
+        if (\App\Services\Printing\PrintingRules::isPrintJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('print_job_type_reserved', 'Printing jobs are created by the Printing module, not through the job API.', 403);
+        }
         // Imaging jobs (download, re-image, capture, domain join) are created only by the Imaging pages after review.
         if (\App\Services\Imaging\ImageDeploymentService::isImagingJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('imaging_job_type_reserved', 'Imaging jobs are created from the Windows images pages by a person.', 403);

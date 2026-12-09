@@ -14,6 +14,8 @@ use App\Models\PackageVersion;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\GroupPolicy\GpoService;
+use App\Services\Printing\PrintingRules;
+use App\Services\Printing\PrintSyncService;
 use App\Services\Identity\IdentityJobs;
 use App\Services\Identity\LapsService;
 use App\Services\Identity\Logon\LogonJobService;
@@ -60,7 +62,7 @@ class DeviceDecommissionService
         'remove_protection' => ['protection_native_uninstall', 'protection_engine_uninstall'],
         'revoke_admin_rights' => [IdentityJobs::REVOKE],
         'remove_software' => ['uninstall_package', 'uninstall_msi', 'uninstall_exe', 'uninstall_archive'],
-        'remove_settings' => ['apply_policy', 'app_control_remove', PatchRules::JOB_POLICY, IdentityJobs::LOGON_UNINSTALL],
+        'remove_settings' => ['apply_policy', 'app_control_remove', PatchRules::JOB_POLICY, IdentityJobs::LOGON_UNINSTALL, PrintingRules::JOB_SYNC],
         'final_password' => [IdentityJobs::ROTATE],
         'leave_domain' => [self::JOB_DOMAIN_LEAVE],
         'remove_agent' => ['uninstall_agent', 'uninstall_exe'],
@@ -437,6 +439,9 @@ class DeviceDecommissionService
         if ($this->hasSignIn($device)) {
             app(LogonJobService::class)->queue($device, IdentityJobs::LOGON_UNINSTALL, ['reason' => 'PC removed from DMS'], '', $actor->id);
             $parts[] = 'The Windows sign-in package';
+        }
+        if (app(PrintSyncService::class)->queueRemoveAll($device, $actor->id) !== null) {
+            $parts[] = 'The printers DMS added';
         }
         $this->collectRuns($run, $index, $before);
 
