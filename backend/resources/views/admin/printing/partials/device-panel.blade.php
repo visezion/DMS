@@ -19,7 +19,8 @@
                 <div class="device-detail-list-card rounded-xl border border-slate-200 p-3 text-xs bg-slate-50/60" data-assigned-printer="{{ $row['printer']->id }}">
                     <p class="font-semibold">{{ $row['printer']->name }} <span class="font-normal text-slate-500">({{ strtoupper($row['printer']->kind) }})</span></p>
                     <p>Assigned through: {{ implode(', ', $row['via']) }}</p>
-                    <p>Status on the PC: {{ $row['status'] ?? 'not reported yet' }}@if ($row['message']) &middot; {{ $row['message'] }}@endif</p>
+                    <p>Status on the PC: <strong>{{ \App\Services\Printing\PrintStatusText::status($row['status']) }}</strong></p>
+                    @if ($msg = \App\Services\Printing\PrintStatusText::message($row['message']))<p class="text-slate-600">{{ $msg }}</p>@endif
                 </div>
             @empty
                 <p class="text-sm text-slate-500">No printers are assigned to this PC.</p>
@@ -35,7 +36,7 @@
             @if ($info['weak'])<p class="mt-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-900" data-weak-point-and-print>Point and Print is weaker than Windows recommends on this PC. DMS never lowers these settings and will not offer to.</p>@endif
             <ul class="mt-1 space-y-1">
                 @foreach ($info['point_and_print'] as $r)
-                    <li class="flex justify-between gap-2"><span>{{ $r['label'] }}</span><span class="{{ $r['weak'] ? 'font-semibold text-rose-700' : '' }}">{{ $r['value'] }}@if ($r['weak']) (weak)@endif</span></li>
+                    <li class="flex justify-between gap-2"><span>{{ $r['label'] }}</span><span class="{{ $r['weak'] ? 'font-semibold text-rose-700' : '' }}"><span>{{ $r['value'] }}</span>@if ($r['weak']) <span>(weak)</span>@endif</span></li>
                 @endforeach
             </ul>
             <p class="mt-1">Windows protected print mode: <strong>{{ $info['wpp'] ? 'on' : 'off' }}</strong></p>

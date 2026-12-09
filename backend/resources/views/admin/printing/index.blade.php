@@ -5,7 +5,7 @@
             <summary class="cursor-pointer text-sm">
                 <strong>{{ $setupSummary['done'] }} of {{ $setupSummary['total'] }} steps done.</strong>
                 @if ($setupSummary['next'])
-                    Next: {{ $setupSummary['next']['title'] }}.
+                    <span>Next step:</span> <span>{{ $setupSummary['next']['todo'] }}</span>
                 @else
                     Printing is set up. The optional step below is for PaperCut.
                 @endif

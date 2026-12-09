@@ -158,6 +158,16 @@ final class PrintingSetupChecklist
     /** @return array<string,mixed> */
     private function step(string $key, string $title, bool $done, string $detail, string $url, string $action, bool $optional = false): array
     {
-        return ['key' => $key, 'title' => $title, 'done' => $done, 'detail' => $detail, 'url' => $url, 'action' => $action, 'optional' => $optional];
+        $todo = [
+            'enabled' => 'turn printing on',
+            'server' => 'add a print server',
+            'reachable' => 'make sure the print server answers',
+            'printers' => 'add printers',
+            'assigned' => 'assign printers to a group',
+            'pcs' => 'get the PCs ready',
+            'papercut' => 'connect PaperCut',
+        ][$key] ?? $title;
+
+        return ['key' => $key, 'title' => $title, 'todo' => $todo, 'done' => $done, 'detail' => $detail, 'url' => $url, 'action' => $action, 'optional' => $optional];
     }
 }

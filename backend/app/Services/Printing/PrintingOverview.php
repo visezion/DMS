@@ -109,12 +109,13 @@ final class PrintingOverview
         $rows = [];
         foreach ($rules as $key => [$label, $safe]) {
             if (! array_key_exists($key, $pnp) || $pnp[$key] === null) {
-                $rows[] = ['label' => $label, 'value' => 'not set', 'weak' => false];
+                // Not configured: Windows uses its own safe default for every one of these values.
+                $rows[] = ['label' => $label, 'value' => 'Windows default (safe)', 'weak' => false];
 
                 continue;
             }
             $v = (int) $pnp[$key];
-            $rows[] = ['label' => $label, 'value' => (string) $v, 'weak' => $v !== $safe];
+            $rows[] = ['label' => $label, 'value' => match ($v) { 1 => 'Yes', 0 => 'No', default => (string) $v }, 'weak' => $v !== $safe];
         }
 
         return $rows;

@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * Creates, changes and removes printers and decides who gets them. Every value goes through PrintingRules first; connectors,
  * driver packages, devices and groups are looked up with the tenant scope (a missing one is a validation error, never a leak).
- * Each change marks the PCs it reaches as dirty (PrintSyncService::markDirty) so the reconciler sends a fresh print_sync.
+ * Each change queues a fresh print_sync for the PCs it reaches at once (PrintSyncService::syncNow, bounded); the reconciler picks up the rest.
  * Audit records carry names, kinds and addresses only: no secrets exist on these rows.
  */
 final class PrinterService
@@ -55,7 +55,7 @@ final class PrinterService
         $data = $this->normalize($input, $printer);
         $printer->fill($data)->save();
         $this->audit->log('printing.printer.updated', 'printer', (string) $printer->id, $before, $this->safe($printer), $userId);
-        $this->sync->markDirty($this->sync->devicesForPrinter($printer));
+        $this->sync->syncNow($this->sync->devicesForPrinter($printer));
 
         return $printer;
     }
@@ -69,7 +69,7 @@ final class PrinterService
         PrintDeviceState::query()->where('printer_id', $printer->id)->update(['printer_id' => null]);
         $printer->delete();
         $this->audit->log('printing.printer.deleted', 'printer', (string) $printer->id, $before, ['devices_affected' => count($devices)], $userId);
-        $this->sync->markDirty($devices);
+        $this->sync->syncNow($devices);
 
         return count($devices);
     }
@@ -93,7 +93,7 @@ final class PrinterService
         if ($assignment->wasRecentlyCreated) {
             $this->audit->log('printing.assignment.created', 'printer', (string) $printer->id, null, ['printer' => $printer->name, 'target_type' => $targetType, 'target_id' => $targetId, 'devices_affected' => count($devices)], $userId);
         }
-        $this->sync->markDirty($devices);
+        $this->sync->syncNow($devices);
 
         return $assignment;
     }
@@ -105,7 +105,7 @@ final class PrinterService
         $devices = $assignment->target_type === 'group' ? $this->sync->devicesForGroup((string) $assignment->target_id) : [(string) $assignment->target_id];
         $this->audit->log('printing.assignment.deleted', 'printer', (string) $printer->id, ['printer' => $printer->name, 'target_type' => $assignment->target_type, 'target_id' => $assignment->target_id], ['devices_affected' => count($devices)], $userId);
         $assignment->delete();
-        $this->sync->markDirty($devices);
+        $this->sync->syncNow($devices);
 
         return count($devices);
     }

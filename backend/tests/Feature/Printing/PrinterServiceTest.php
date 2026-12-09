@@ -106,7 +106,7 @@ class PrinterServiceTest extends TestCase
         $this->assertSame(1, Printer::query()->count());
     }
 
-    public function test_assigning_and_unassigning_marks_the_devices_dirty(): void
+    public function test_assigning_and_unassigning_sends_the_change_to_the_devices_at_once(): void
     {
         $printer = app(PrinterService::class)->create($this->valid());
         $device = $this->makeDevice();
@@ -116,8 +116,11 @@ class PrinterServiceTest extends TestCase
 
         $marked = [];
         $this->partialMock(PrintSyncService::class, function ($m) use (&$marked) {
-            $m->shouldReceive('markDirty')->andReturnUsing(function (array $ids) use (&$marked) {
+            // Changes go out at once (syncNow marks and queues, bounded); the reconciler picks up the rest.
+            $m->shouldReceive('syncNow')->andReturnUsing(function (array $ids) use (&$marked) {
                 $marked[] = $ids;
+
+                return 0;
             });
         });
         $service = app(PrinterService::class);

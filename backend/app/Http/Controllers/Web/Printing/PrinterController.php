@@ -75,7 +75,7 @@ class PrinterController extends Controller
         $printer = Printer::query()->findOrFail($printerId);
         $count = $this->printers->delete($printer, $request->user()?->id);
 
-        return redirect()->route('admin.printing.printers.index')->with('status', $count > 0 ? 'Printer deleted. It is removed from '.$count.' PC(s) at their next sync.' : 'Printer deleted.');
+        return redirect()->route('admin.printing.printers.index')->with('status', $count > 0 ? 'Printer deleted. It is removed from '.$count.' PC(s) at their next check-in.' : 'Printer deleted.');
     }
 
     public function assign(string $printerId, Request $request): RedirectResponse
@@ -84,7 +84,7 @@ class PrinterController extends Controller
         $data = $request->validate(['target_type' => ['required', 'in:device,group'], 'target_id' => ['required', 'string', 'max:64']]);
         $this->printers->assign($printer, $data['target_type'], $data['target_id'], $request->user()?->id);
 
-        return back()->with('status', 'Printer assigned.');
+        return back()->with('status', 'Printer assigned. PCs that are on get it at their next check-in (about a minute).');
     }
 
     public function unassign(string $printerId, string $assignmentId, Request $request): RedirectResponse
@@ -92,7 +92,7 @@ class PrinterController extends Controller
         $printer = Printer::query()->findOrFail($printerId);
         $this->printers->unassign($printer, $assignmentId, $request->user()?->id);
 
-        return back()->with('status', 'Assignment removed.');
+        return back()->with('status', 'Assignment removed. DMS removes the printer from those PCs at their next check-in.');
     }
 
     /** @return array<string,mixed> */

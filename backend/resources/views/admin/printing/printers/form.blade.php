@@ -125,7 +125,7 @@
                     } else {
                         text = fill(T.tcp, name, (val('host') || T.host) + ':' + (val('port') || '9100') + ' (' + (val('protocol') === 'lpr' ? T.lpr : T.raw) + ')', val('driver_name') || T.driver);
                     }
-                    form.querySelector('[data-preview-text]').textContent = text + (enc ? ' ' + enc : '');
+                    form.querySelector('[data-preview-text]').textContent = text + '.' + (enc ? ' ' + enc : '');
                 }
                 kind.addEventListener('change', function () { sync(); defaults(); preview(); });
                 form.addEventListener('input', preview);
