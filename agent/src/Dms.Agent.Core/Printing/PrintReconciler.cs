@@ -38,9 +38,24 @@ public sealed class PrintReconciler(IPrintPlatform platform, PrintLedger ledger,
 
     public async Task<PrintSyncOutcome> ReconcileAsync(PrintPayload payload, CancellationToken ct)
     {
+        return await ReconcileExclusiveAsync(() => payload, ct).ConfigureAwait(false) ?? throw new InvalidOperationException("no payload");
+    }
+
+    /// <summary>
+    /// Runs <paramref name="prepare"/> (store or read the desired state) and the reconcile under one gate hold, so a boot re-apply can never
+    /// apply an older stored state over a newer print_sync. A null payload from <paramref name="prepare"/> means nothing to apply.
+    /// </summary>
+    public async Task<PrintSyncOutcome?> ReconcileExclusiveAsync(Func<PrintPayload?> prepare, CancellationToken ct)
+    {
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
+            PrintPayload? payload = prepare();
+            if (payload is null)
+            {
+                return null;
+            }
+
             bool wppOn = wpp.IsEnabled();
             var printers = new List<PrinterOutcome>();
             var removed = new List<RemovedOutcome>();
@@ -145,6 +160,11 @@ public sealed class PrintReconciler(IPrintPlatform platform, PrintLedger ledger,
         // Record what Windows now reports, so "still matches" survives normalisation of the port or driver name.
         IReadOnlyList<PlatformPrinter> after = await platform.ListPrintersAsync(ct).ConfigureAwait(false);
         PlatformPrinter? created = after.FirstOrDefault(p => string.Equals(p.Name, spec.Name, StringComparison.OrdinalIgnoreCase));
+        if (created is null)
+        {
+            return outcome(PrinterStatuses.Failed, "The printer is not present after adding it; it was not recorded as installed.");
+        }
+
         ledger.Upsert(new LedgerPrinter
         {
             Name = spec.Name,

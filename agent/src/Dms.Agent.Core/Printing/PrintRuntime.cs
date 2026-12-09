@@ -71,29 +71,35 @@ public sealed class PrintRuntime
         }
 
         CommandEnvelopeVerifier verifier = _verifier ?? NewTrustedVerifier();
-        SignedStateReadResult read = _ledger.ReadDesired(verifier, _deviceId() ?? string.Empty, _maxAge, _clock());
-        if (!read.Ok || read.Command is null)
+        string failure = string.Empty;
+        PrintSyncOutcome? outcome = await Reconciler.ReconcileExclusiveAsync(() =>
         {
-            return new PrintBootResult(false, read.ErrorCode ?? "invalid_state", null);
-        }
+            // Read and verify inside the reconciler gate: a print_sync that ran meanwhile has already replaced the stored state.
+            SignedStateReadResult read = _ledger.ReadDesired(verifier, _deviceId() ?? string.Empty, _maxAge, _clock());
+            if (!read.Ok || read.Command is null)
+            {
+                failure = read.ErrorCode ?? "invalid_state";
+                return null;
+            }
 
-        if (!string.Equals(read.Command.Envelope.Type, PrintSyncHandler.Type, StringComparison.Ordinal))
-        {
-            return new PrintBootResult(false, "wrong_type", null);
-        }
+            if (!string.Equals(read.Command.Envelope.Type, PrintSyncHandler.Type, StringComparison.Ordinal))
+            {
+                failure = "wrong_type";
+                return null;
+            }
 
-        PrintPayload payload;
-        try
-        {
-            payload = PrintPayload.Parse(PayloadReader.From(read.Command.Envelope));
-        }
-        catch (PayloadException)
-        {
-            return new PrintBootResult(false, "invalid_payload", null);
-        }
+            try
+            {
+                return PrintPayload.Parse(PayloadReader.From(read.Command.Envelope));
+            }
+            catch (PayloadException)
+            {
+                failure = "invalid_payload";
+                return null;
+            }
+        }, ct).ConfigureAwait(false);
 
-        PrintSyncOutcome outcome = await Reconciler.ReconcileAsync(payload, ct).ConfigureAwait(false);
-        return new PrintBootResult(true, "applied", outcome);
+        return outcome is null ? new PrintBootResult(false, failure, null) : new PrintBootResult(true, "applied", outcome);
     }
 
     private static CommandEnvelopeVerifier NewTrustedVerifier()

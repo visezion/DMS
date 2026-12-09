@@ -137,12 +137,15 @@ try {
     } elseif ($action -eq 'add_ipp') {
         $name = [string]$req.name
         $url = [string]$req.ipp_url
+        # Windows takes IPP printers as http/https URLs.
+        $url = $url -replace '^ipps://', 'https://' -replace '^ipp://', 'http://'
         if ((Get-Command Add-Printer).Parameters.Keys -contains 'IppURL') {
             Add-Printer -Name $name -IppURL $url
+            $made = @(Get-Printer -Name $name -ErrorAction SilentlyContinue)
+            if ($made.Count -eq 0) { Write-Result $false 'ipp printer was not created' $null; return }
         } else {
-            $port = @(Get-PrinterPort -Name $url -ErrorAction SilentlyContinue)
-            if ($port.Count -eq 0) { Add-PrinterPort -Name $url }
-            Add-Printer -Name $name -DriverName 'Microsoft IPP Class Driver' -PortName $url
+            Write-Result $false 'ipp_not_supported: this Windows has no Add-Printer -IppURL' $null
+            return
         }
         Write-Result $true '' $null
     } elseif ($action -eq 'add_tcp') {

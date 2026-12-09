@@ -35,16 +35,19 @@ public sealed class PrintSyncHandler(PrintReconciler reconciler, PrintLedger led
 
         try
         {
-            ledger.WriteDesired(command);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Not fatal: the printers are still applied now; only the boot-time re-apply is lost until the next sync.
-        }
+            PrintSyncOutcome outcome = (await reconciler.ReconcileExclusiveAsync(() =>
+            {
+                try
+                {
+                    ledger.WriteDesired(command);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Not fatal: the printers are still applied now; only the boot-time re-apply is lost until the next sync.
+                }
 
-        try
-        {
-            PrintSyncOutcome outcome = await reconciler.ReconcileAsync(payload, cancellationToken).ConfigureAwait(false);
+                return payload;
+            }, cancellationToken).ConfigureAwait(false))!;
             return ("success", 0, outcome.ToResult());
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
