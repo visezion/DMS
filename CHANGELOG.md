@@ -10,6 +10,8 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.10] - 2026-12-09
+
 ### Changed
 
 - Docs, Getting started: a new step "Prepare the server before you enroll PCs" between installing the server and enrolling
