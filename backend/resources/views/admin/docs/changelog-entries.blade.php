@@ -1,5 +1,5 @@
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-app-catalog">
-            <p class="font-medium text-slate-900">App catalog and Import from URL.</p>
+            <p class="font-medium text-slate-900">0.9.6: App catalog and Import from URL; every page tested in the browser.</p>
             <p>- Software Packages, App catalog: common free apps become a ready winget package with one click; any other winget id can be added.</p>
             <p>- Import from URL: DMS downloads an installer, recognises its type, suggests the silent switches and keeps the file on its own server for the PCs.</p>
             <p>- Fixed: the detection check entered on the package form now reaches the PCs, and winget installs work when the agent runs as SYSTEM.</p>

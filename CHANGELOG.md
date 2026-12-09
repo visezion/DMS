@@ -10,6 +10,8 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.6] - 2026-12-09
+
 ### Added
 
 - **App catalog** (Software Packages, App catalog): common free apps (Chrome, Firefox, Thunderbird, Zoom, LibreOffice,
@@ -105,6 +107,14 @@ The release workflow copies the section of a version into its GitHub release, so
   confirm button counts only the other PCs. When every selected PC would be skipped, the page asks for no password and
   offers only "Back to the computers". The result after confirming says "Nothing was sent: the selected devices were
   skipped" instead of "Nothing new was created". Older review texts are now in Turkish too.
+
+### Known issues
+
+Found in the browser test and not fixed yet (no data loss or security impact): low-contrast labels in the dark theme; the
+non-Windows tabs on Enroll devices show the Windows instructions; the package-version, policy-preset and patch-ring forms
+lose what was typed after an error; raw JSON boxes on the Autonomy and Assistant pages; a device's audit trail stays empty
+after a reboot job; the policy check ignores the provider choice; a stuck imaging upload cannot be deleted; helpdesk timeline
+lines that contain a name stay English in Turkish.
 
 ## [0.9.5] - 2026-12-07
 
