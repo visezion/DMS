@@ -367,8 +367,9 @@ class TrustRootService
 
     private function readSecretKey(KeyMaterial $key): ?string
     {
-        $path = Arr::get($key->metadata, 'private_key_path');
-        if (! is_string($path) || $path === '' || ! is_file($path)) {
+        // Moved installs: the stored absolute path may be stale while the file sits in the key folder.
+        $path = \App\Support\KeyFileLocator::resolve(Arr::get($key->metadata, 'private_key_path'), $this->keyDir());
+        if ($path === null) {
             return null;
         }
         $contents = trim((string) file_get_contents($path));
