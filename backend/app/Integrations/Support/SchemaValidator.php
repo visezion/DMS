@@ -5,7 +5,7 @@ namespace App\Integrations\Support;
 /**
  * Small validator for the JSON-Schema subset connector manifests use (no external dependency):
  * type (string|integer|number|boolean|array), required, properties, additionalProperties=false, enum,
- * minLength/maxLength, minimum/maximum, pattern, format (uri|https-uri|email|hostname), items, default.
+ * minLength/maxLength, minimum/maximum, pattern, format (uri|https-uri|email|hostname), items, default, const.
  *
  * Returns a map of field => message; empty means valid. Unknown properties are rejected so nothing unvetted is stored.
  */
@@ -130,6 +130,9 @@ final class SchemaValidator
                 return 'Unsupported schema type.';
         }
 
+        if (array_key_exists('const', $def) && $value !== $def['const']) {
+            return 'This must be confirmed.';
+        }
         if (isset($def['enum']) && ! in_array($value, $def['enum'], true)) {
             return 'Must be one of: '.implode(', ', array_map('strval', $def['enum'])).'.';
         }
