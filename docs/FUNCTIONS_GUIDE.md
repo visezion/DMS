@@ -663,6 +663,8 @@ The assistant, the remediation planner and the autonomous response engine can pr
 
 ### 9.2 Enroll Devices
 - Click One-Click Install Agent to generate a signed PowerShell script, then run it on Windows as Administrator.
+- Over HTTPS with the DMS internal certificate, every install command (copy command, `.cmd` launcher, `.ps1` script, config file push) carries the DMS root certificate (public part only) and accepts the server only when its certificate chains to that root and names the address in the command (`App\Services\Agent\InstallerTls`). Nothing is added to the PC's certificate store. Generate commands again after re-issuing the issuing CA or the root.
+- The address in the command must be in the server certificate (the agent refuses any other). When it is not, Agent Delivery and Enroll Devices show a red warning with the covered addresses. Fix: Settings > Certificates and trust, issue the server certificate with the address, run `sudo dmsctl reload-proxy`, then generate the command again.
 - Example:
   - Onboard `LAB-PC-22`.
   - Open `Enroll Devices`, click One-Click Install Agent, run the script on the device, then add it to `Student Lab`.

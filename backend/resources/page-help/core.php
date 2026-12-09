@@ -164,6 +164,7 @@ return [
             'Run the install script on the target PC in an elevated (Run as Administrator) PowerShell window.',
             'Without an active agent release no installer can be generated. Activate one in Agent Delivery first.',
             'Treat the generated command as a secret. It contains the enrollment token.',
+            'Over HTTPS the command trusts only the certificate authority of this server, so a new PC needs nothing installed. The address in the command must be in the server certificate; if it is not, a red warning names it.',
             'After the device appears in Devices, assign policies and packages to manage it.',
         ],
         'related' => [
@@ -550,6 +551,7 @@ return [
         ],
         'know' => [
             'Keep one stable active release for production.',
+            'Over HTTPS the command trusts only the certificate authority of this server, so a new PC needs nothing installed. The address in the command must be in the server certificate; if it is not, a red warning names it.',
             'Auto build runs on the Laravel server and needs the .NET 8 SDK and PowerShell. Do not close the tab while it builds.',
             'Downgrade is not supported below version 1.7.0, because the device loses its protected key.',
             'After queueing an update, check the Jobs page and the Agent and Build values in Devices.',

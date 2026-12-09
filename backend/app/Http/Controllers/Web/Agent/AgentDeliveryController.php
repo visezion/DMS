@@ -52,6 +52,8 @@ class AgentDeliveryController extends Controller
         $script = <<<'PS1'
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+# HTTPS: TLS 1.2, and the server must match its address and chain to the pinned DMS root (a new PC does not trust the DMS CA).
+__TLS_PREAMBLE__
 
 $DownloadUrl = "__DOWNLOAD_URL__"
 $EnrollmentToken = "__ENROLLMENT_TOKEN__"
@@ -175,7 +177,7 @@ Write-Host "DMS agent installer completed."
 PS1;
 
         $script = str_replace(
-            ['__DOWNLOAD_URL__', '__ENROLLMENT_TOKEN__', '__API_BASE_URL__', '__INSTALL_MODE__', '__FILE_NAME__', '__PACKAGE_SHA256__', '__TRUST_BUNDLE_B64__', '__LAB_ALLOW_HTTP__'],
+            ['__DOWNLOAD_URL__', '__ENROLLMENT_TOKEN__', '__API_BASE_URL__', '__INSTALL_MODE__', '__FILE_NAME__', '__PACKAGE_SHA256__', '__TRUST_BUNDLE_B64__', '__LAB_ALLOW_HTTP__', '__TLS_PREAMBLE__'],
             [
                 $downloadUrl, $token, $apiBaseUrl, $installMode, $release->file_name,
                 strtolower((string) $release->sha256),
@@ -183,6 +185,7 @@ PS1;
                     ? base64_encode((string) json_encode($trustBundle, JSON_UNESCAPED_SLASHES))
                     : '',
                 $labAllowHttp ? '1' : '0',
+                app(\App\Services\Agent\InstallerTls::class)->preamble(),
             ],
             $script
         );
@@ -209,7 +212,7 @@ PS1;
             'lab_allow_http' => (string) $request->query('lab_allow_http', '0') === '1' ? 1 : 0,
             'tenant' => app(AgentReleaseLinkService::class)->releaseTenantRouteValue($release),
         ]);
-        $launcher = app(AgentReleaseLinkService::class)->buildAgentInstallLauncherScript($scriptUrl);
+        $launcher = app(AgentReleaseLinkService::class)->buildAgentInstallLauncherScript($scriptUrl, app(\App\Services\Agent\InstallerTls::class)->preamble());
 
         return response($launcher, 200, [
             'Content-Type' => 'application/octet-stream',

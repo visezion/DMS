@@ -241,6 +241,7 @@
                     <div class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800">
                         Use the exact one-liner below on the client PC as Administrator. Do not replace it with placeholders.
                     </div>
+                    @include('admin.partials.certificate-coverage-warning', ['problem' => $generated['certificate_warning'] ?? null])
                     <div>
                         <p class="text-xs uppercase text-slate-500">Script URL</p>
                         <textarea readonly class="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono min-h-16">{{ $generated['script_url'] }}</textarea>

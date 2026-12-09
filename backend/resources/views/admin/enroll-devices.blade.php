@@ -198,6 +198,7 @@
             <h3 class="font-semibold text-emerald-900">Installer Ready</h3>
             <p class="mt-1 text-sm text-emerald-800">The install bundle has been prepared. Paste the PowerShell command into the target PC, or use the CMD launcher if you need Command Prompt.</p>
             <div class="mt-4 space-y-4">
+                @include('admin.partials.certificate-coverage-warning', ['problem' => $generated['certificate_warning'] ?? null])
                 <div>
                     <p class="text-xs font-semibold uppercase tracking-wide text-emerald-900">PowerShell Script To Paste</p>
                     <textarea id="agent-enrollment-powershell" readonly class="mt-1 min-h-24 w-full rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-mono text-slate-800">{{ $generated['copy_command'] ?? $generated['script_url'] }}</textarea>
@@ -342,6 +343,11 @@
                         const bundle = data.bundle || {};
                         oneClickStatus.className = 'mt-3 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs text-emerald-800';
                         oneClickStatus.textContent = 'Installer ready. Opening install script...';
+                        if (bundle.certificate_warning && bundle.certificate_warning.host) {
+                            oneClickStatus.className = 'mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-700';
+                            oneClickStatus.textContent = 'The server certificate does not cover ' + bundle.certificate_warning.host
+                                + ': PCs would refuse the server. Add it under Settings > Certificates and trust, then try again.';
+                        }
                         if (bundle.launcher_url || bundle.script_url) {
                             window.open(bundle.launcher_url || bundle.script_url, '_blank', 'noopener');
                         }

@@ -271,8 +271,12 @@ class AgentReleaseController extends Controller
             'lab_allow_http' => $labAllowHttp,
         ], $request->user()?->id);
 
-        $copyCommand = "powershell -NoProfile -ExecutionPolicy Bypass -Command '\$scriptPath = Join-Path \$env:TEMP ''install-dms-agent.ps1''; Invoke-WebRequest -UseBasicParsing ''{$scriptUrl}'' -OutFile \$scriptPath; Start-Process -FilePath ''powershell.exe'' -Verb RunAs -ArgumentList @(''-NoProfile'',''-ExecutionPolicy'',''Bypass'',''-File'',\$scriptPath)'";
-        $cmdScript = app(AgentReleaseLinkService::class)->buildAgentInstallLauncherScript($scriptUrl);
+        // A new PC does not trust the DMS internal CA: the download checks the server against the pinned DMS root (InstallerTls).
+        $tlsPreamble = str_replace("'", "''", app(\App\Services\Agent\InstallerTls::class)->preamble());
+        $copyCommand = "powershell -NoProfile -ExecutionPolicy Bypass -Command '{$tlsPreamble} \$scriptPath = Join-Path \$env:TEMP ''install-dms-agent.ps1''; Invoke-WebRequest -UseBasicParsing ''{$scriptUrl}'' -OutFile \$scriptPath; Start-Process -FilePath ''powershell.exe'' -Verb RunAs -ArgumentList @(''-NoProfile'',''-ExecutionPolicy'',''Bypass'',''-File'',\$scriptPath)'";
+        $cmdScript = app(AgentReleaseLinkService::class)->buildAgentInstallLauncherScript($scriptUrl, app(\App\Services\Agent\InstallerTls::class)->preamble());
+        $certificateWarning = app(\App\Services\Agent\InstallerTls::class)->coverageProblem($apiBaseUrl)
+            ?? app(\App\Services\Agent\InstallerTls::class)->coverageProblem($publicBaseUrl);
 
         return [
             'expires_at' => $expiresAt->toIso8601String(),
@@ -290,6 +294,8 @@ class AgentReleaseController extends Controller
             'release_version' => $release->version,
             // Trust material for installer config (DMSCFG: TrustRootPublicKey, TrustRootKid, CaCertificatePem, PackageSha256).
             'installer_config' => app(\App\Services\Trust\TrustRootService::class)->installerConfig((string) $release->sha256),
+            // The address is not in the server certificate: the agent would install and never connect.
+            'certificate_warning' => $certificateWarning,
         ];
     }
 
