@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-before-enroll">
+            <p class="font-medium text-slate-900">Docs: a checklist before you enroll PCs.</p>
+            <p>- Getting started has a new step between installing the server and enrolling a PC: HTTPS, the addresses in the server certificate, building and activating the agent on Agent delivery, the connectivity test and the network path.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-installer-https">
             <p class="font-medium text-slate-900">0.9.9: Agent install commands work over HTTPS with the DMS certificate.</p>
             <p>- Fixed: on a new PC the install command stopped with "Could not establish trust relationship". The command now trusts only the DMS certificate authority for this download; nothing is added to the certificate store of the PC.</p>

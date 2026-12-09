@@ -181,8 +181,21 @@ the server's DNS (`resolvectl status`) points at the DC.
 
 ### A7. First agents
 
-1. Build the agent installer in **Deployment Center**. Build it *after* the internal CA exists, so the installer carries
-   the root certificate.
+Before the first PC, check this list (also on the dashboard: Docs, "Prepare the server before you enroll PCs"):
+
+- HTTPS is on (A4) and you open the dashboard with `https://`.
+- The server certificate covers the exact address PCs will use (DNS name, LAN IP, or both). Check with
+  `sudo dmsctl exec php artisan dms:pki status`. If one is missing:
+  `sudo dmsctl exec php artisan dms:pki issue-server --host=dms.<your-domain> --host=<server LAN IP>` (list every address:
+  it replaces the old list), then `sudo dmsctl reload-proxy`. The agent refuses a certificate for another address.
+- An agent release is built and **Active**: open **Agent delivery** (`https://<your server>/admin/agent`), keep
+  **Activate after build** ticked and click **Build and Register** (or Upload Release, then Make Active).
+- **Run Connectivity Test** on Agent delivery passes, and the PCs reach the server on TCP 443.
+- The command made on Enroll Devices shows no red "The server certificate does not cover this address" box. Make a new
+  command after you change the certificate or build a new agent.
+
+1. Build the agent installer in **Agent delivery** (`/admin/agent`). Build it *after* the internal CA exists, so the
+   installer carries the root certificate.
 2. Install it on 2 or 3 test PCs (a VM is best). Check they appear as online under Devices, and run one harmless job
    (inventory refresh) on each.
 3. Try the things you will use: a policy, a Group Policy refresh, a package install, and Windows sign-in if you use it.

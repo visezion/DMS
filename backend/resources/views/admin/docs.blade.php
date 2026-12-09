@@ -341,7 +341,7 @@
         // Table of contents. Section ids are stable anchors: keep them when you rename a title.
         $toc = [
             'Getting started' => [
-                ['quick-start', 'Install, enroll, first policy'],
+                ['quick-start', 'Install, prepare, enroll, first policy'],
                 ['project-capabilities', 'What DMS can do'],
             ],
             'Guides' => [
@@ -464,14 +464,14 @@
 
         <div class="dk-content" data-docs-content>
             <x-ui.alert tone="info" class="mb-4">
-                <strong>Operator handbook.</strong> New here? Start with <a href="#quick-start">Install, enroll, first policy</a>. Use the search box to find a topic. The <a href="#ui-updates">UI update log</a> is at the end of the page.
+                <strong>Operator handbook.</strong> New here? Start with <a href="#quick-start">Install, prepare, enroll, first policy</a>. Use the search box to find a topic. The <a href="#ui-updates">UI update log</a> is at the end of the page.
             </x-ui.alert>
 
             {{-- ===================== GETTING STARTED ===================== --}}
             <section id="quick-start" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Getting started</p>
-                <h2>Install, enroll, first policy</h2>
-                <p class="dk-lead">Three tasks take you from an empty server to a managed PC. Do them in this order.</p>
+                <h2>Install, prepare, enroll, first policy</h2>
+                <p class="dk-lead">Four tasks take you from an empty server to a managed PC. Do them in this order.</p>
 
                 <h3 id="install-server">1. Install the server</h3>
                 <p>Pick the installer for your server. Each one installs everything it needs, starts DMS and prints a one-time setup token. No default account exists: you create the first administrator in the browser.</p>
@@ -519,7 +519,26 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     </div>
                 </details>
 
-                <h3 id="enroll-pc">2. Enroll a PC</h3>
+                <h3 id="before-enroll">2. Prepare the server before you enroll PCs</h3>
+                <p>Do these once, in this order. The install command for a PC is made from the active agent release and the server certificate, so both must be ready first.</p>
+                <ol class="dk-steps">
+                    <li><strong>Finish the setup wizard.</strong> Open <code>/setup</code>, create the first administrator with MFA, enter every address PCs will use to reach the server (a DNS name, the LAN IP, or both) and choose the internal CA.</li>
+                    <li><strong>Turn on HTTPS.</strong> On Ubuntu run <code>sudo dmsctl enable-tls</code> (Windows Server: install with <code>-EnableTls</code>). From then on open the dashboard with <code>https://</code>.</li>
+                    <li><strong>Check that the server certificate covers the address PCs use.</strong> Open <strong>Settings, Certificates &amp; trust</strong> and compare its addresses with the address in the install command. If one is missing, issue the server certificate again with every address, then reload the proxy. The agent refuses a certificate made for another address, for example a certificate for a name when the command uses the IP.</li>
+                    <li><strong>Build the agent.</strong> Open <strong>Agent delivery</strong> (<code>https://&lt;your server&gt;/admin/agent</code>), keep <strong>Activate after build</strong> ticked and click <strong>Build and Register</strong>. Keep the tab open until it finishes. You can also use <strong>Upload Release</strong> and then <strong>Make Active</strong>.</li>
+                    <li><strong>Check that one release is Active</strong> in the Agent Releases table. Enroll Devices makes install commands only from the active release.</li>
+                    <li><strong>Run Connectivity Test</strong> on Agent delivery. It checks from the server that the agent endpoints answer.</li>
+                    <li><strong>Open the network path.</strong> PCs must reach the server on TCP 443 (port 80 only redirects to 443). Use a DNS name the PCs can resolve or the LAN IP of the server, never localhost.</li>
+                    <li><strong>Optional: create a group</strong> in Groups, for example one per lab room, so new PCs can go straight into it.</li>
+                </ol>
+                <p class="dk-label">Ubuntu: check and fix the certificate addresses from a terminal</p>
+                <div class="dk-code"><pre><code>sudo dmsctl exec php artisan dms:pki status
+sudo dmsctl exec php artisan dms:pki issue-server --host=dms.example.org --host=10.0.0.5
+sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                <p>List every address with <code>--host</code>: the new certificate replaces the old list.</p>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Before you run a command on a PC</strong>A red box "The server certificate does not cover this address" on Enroll Devices or Agent delivery means the PCs would install the agent and never connect: fix the certificate first. Make a new command after you change the certificate or build a new agent, because an old command keeps the old values. For a test lab without HTTPS, Enroll Devices has a lab-only box that allows plain HTTP on that PC; never use it for real PCs.</div></x-ui.alert>
+
+                <h3 id="enroll-pc">3. Enroll a PC</h3>
                 <ol class="dk-steps">
                     <li>Open <strong>Enroll Devices</strong> in the console (<code>/admin/enroll-devices</code>).</li>
                     <li>Click <strong>One-Click Install Agent</strong>. DMS makes a fresh enrollment token and opens a signed PowerShell script.</li>
@@ -528,7 +547,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 </ol>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Nothing is pushed to a PC for you</strong>On Network, Unknown devices, "How to enroll" only opens Enroll Devices. You must run the generated command on the PC yourself, as administrator. If the PC cannot reach the install address, use a LAN IP or a DNS name that the PC can resolve.</div></x-ui.alert>
 
-                <h3 id="first-policy">3. Make your first policy</h3>
+                <h3 id="first-policy">4. Make your first policy</h3>
                 <ol class="dk-steps">
                     <li>Open <strong>Groups</strong>, create a group (for example "Student Lab - Floor 2") and add the enrolled PCs.</li>
                     <li>Open <strong>Policies</strong> or the <strong>Catalog</strong> and pick a ready-made rule, for example "Disable Control Panel".</li>
