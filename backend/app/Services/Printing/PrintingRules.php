@@ -1,0 +1,242 @@
+<?php
+
+namespace App\Services\Printing;
+
+use App\Models\ConnectorInstance;
+use InvalidArgumentException;
+
+/**
+ * Validation and constants shared by the backend and (as the same rules) by the agent's PrintPayload.
+ * The patterns are the contract in docs/strategy/PRINTING.md. They are written without delimiters; every validator here
+ * matches them with the "D" modifier so a trailing newline never slips through. Strings only: nothing is ever interpolated
+ * into a shell, the agent builds its own argument lists from validated values.
+ */
+final class PrintingRules
+{
+    /** Agent job type: the whole desired printer state of one device. */
+    public const JOB_SYNC = 'print_sync';
+
+    /** First agent version that understands print_sync and reports the printers inventory section. */
+    public const MIN_AGENT_VERSION = '1.10.0';
+
+    public const KINDS = ['ipp', 'smb', 'tcpip'];
+    public const PROTOCOLS = ['raw', 'lpr'];
+    public const TARGET_TYPES = ['device', 'group'];
+    public const AUTHORITIES = ['dms', 'papercut_print_deploy'];
+
+    public const NAME = '^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$';
+    public const HOST = '^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*$';
+    public const QUEUE = '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$';
+    public const DRIVER = '^[A-Za-z0-9][A-Za-z0-9 ()._+,-]{0,199}$';
+    public const IPP_PATH = '^/[A-Za-z0-9._/-]{0,200}$';
+
+    /** Allowed keys of the PaperCut client config.properties values DMS writes. */
+    public const PAPERCUT_KEYS = ['server-name', 'server-ip', 'server-port'];
+
+    /** True for the job types that belong to the printing module. */
+    public static function isPrintJobType(?string $type): bool
+    {
+        return $type === self::JOB_SYNC;
+    }
+
+    /** True when a job of this type must never be retried automatically (the reconciler re-queues instead). */
+    public static function disablesAutoRetry(?string $type): bool
+    {
+        return self::isPrintJobType($type);
+    }
+
+    public static function name(mixed $value): bool
+    {
+        return self::match(self::NAME, $value);
+    }
+
+    /** Hostname or IPv4 address (no IPv6, no userinfo, no port). */
+    public static function host(mixed $value): bool
+    {
+        return self::match(self::HOST, $value);
+    }
+
+    /** SMB share name, CUPS queue name or LPR queue name. */
+    public static function queue(mixed $value): bool
+    {
+        return self::match(self::QUEUE, $value);
+    }
+
+    /** A driver name; the empty string means "no driver named". */
+    public static function driver(mixed $value): bool
+    {
+        return $value === '' || self::match(self::DRIVER, $value);
+    }
+
+    public static function port(mixed $value): bool
+    {
+        if (is_string($value) && ! preg_match('/^[0-9]{1,5}$/D', $value)) {
+            return false;
+        }
+        if (! is_int($value) && ! is_string($value)) {
+            return false;
+        }
+        $n = (int) $value;
+
+        return $n >= 1 && $n <= 65535;
+    }
+
+    public static function protocol(mixed $value): bool
+    {
+        return is_string($value) && in_array($value, self::PROTOCOLS, true);
+    }
+
+    /**
+     * Parse an IPP address: scheme ipp or ipps, a host, an optional port 1-65535 and a path. No userinfo, query or fragment.
+     *
+     * @return array{scheme:string,host:string,port:?int,path:string}|null null when the address is not acceptable
+     */
+    public static function parseIppUrl(mixed $value): ?array
+    {
+        if (! is_string($value) || strlen($value) > 400) {
+            return null;
+        }
+        $hostCore = substr(self::HOST, 1, -1);
+        $pathCore = substr(self::IPP_PATH, 1, -1);
+        if (! preg_match('#^(ipps?)://('.$hostCore.')(?::([0-9]{1,5}))?('.$pathCore.')$#D', $value, $m)) {
+            return null;
+        }
+        $port = ($m[3] ?? '') !== '' ? (int) $m[3] : null;
+        if ($port !== null && ($port < 1 || $port > 65535)) {
+            return null;
+        }
+
+        return ['scheme' => $m[1], 'host' => $m[2], 'port' => $port, 'path' => $m[4]];
+    }
+
+    public static function ippUrl(mixed $value): bool
+    {
+        return self::parseIppUrl($value) !== null;
+    }
+
+    /**
+     * PaperCut client config: exactly the keys server-name, server-ip, server-port. Name and ip are a valid host or empty,
+     * the port is digits 1-65535 as a string.
+     *
+     * @param  array<mixed>  $config
+     */
+    public static function paperCutConfig(mixed $config): bool
+    {
+        if (! is_array($config)) {
+            return false;
+        }
+        $keys = array_keys($config);
+        sort($keys);
+        $expected = self::PAPERCUT_KEYS;
+        sort($expected);
+        if ($keys !== $expected) {
+            return false;
+        }
+        foreach (['server-name', 'server-ip'] as $k) {
+            if (! is_string($config[$k]) || ($config[$k] !== '' && ! self::host($config[$k]))) {
+                return false;
+            }
+        }
+
+        return is_string($config['server-port']) && preg_match('/^[0-9]{1,5}$/D', $config['server-port']) === 1 && self::port($config['server-port']);
+    }
+
+    /**
+     * The IPP address of a queue on a CUPS connector: ipps://host:port/printers/queue (ipp:// when use_tls is false).
+     *
+     * @throws InvalidArgumentException when the connector is not a cups connector or its host or the queue is invalid
+     */
+    public static function buildCupsIppUrl(ConnectorInstance $instance, string $queue): string
+    {
+        if ($instance->connector !== 'cups') {
+            throw new InvalidArgumentException('Only a CUPS print server can build an IPP address.');
+        }
+        $config = (array) ($instance->config ?? []);
+        $host = trim((string) ($config['host'] ?? ''));
+        $port = (int) ($config['ipp_port'] ?? 631);
+        if (! self::host($host)) {
+            throw new InvalidArgumentException('The CUPS server address is not a valid host name.');
+        }
+        if (! self::queue($queue)) {
+            throw new InvalidArgumentException('The queue name is not valid.');
+        }
+        if (! self::port($port)) {
+            throw new InvalidArgumentException('The CUPS IPP port is not valid.');
+        }
+        $tls = array_key_exists('use_tls', $config) ? (bool) $config['use_tls'] : true;
+
+        return ($tls ? 'ipps' : 'ipp').'://'.$host.':'.$port.'/printers/'.$queue;
+    }
+
+    /**
+     * Field errors of one printer, by field name. Empty means valid. Checks the shape per kind only: that the connector and the
+     * driver package belong to the tenant is the tenant guard's job (Printer::tenantParents), and the address rules for ipp on a
+     * CUPS connector are applied by building the URL with buildCupsIppUrl().
+     *
+     * @param  array<string,mixed>  $d
+     * @return array<string,string>
+     */
+    public static function printerErrors(array $d): array
+    {
+        $e = [];
+        $kind = $d['kind'] ?? null;
+        if (! self::name($d['name'] ?? null)) {
+            $e['name'] = 'Use 1-64 letters, digits, spaces and . _ ( ) -, starting with a letter or digit.';
+        }
+        if (! in_array($kind, self::KINDS, true)) {
+            $e['kind'] = 'The kind must be ipp, smb or tcpip.';
+
+            return $e;
+        }
+        $empty = fn (string $k): bool => ! isset($d[$k]) || $d[$k] === '';
+        if (! $empty('driver_name') && ! self::driver($d['driver_name'])) {
+            $e['driver_name'] = 'The driver name has characters that are not allowed.';
+        }
+        if ($kind === 'ipp') {
+            if (! $empty('ipp_url') && ! self::ippUrl($d['ipp_url'])) {
+                $e['ipp_url'] = 'The IPP address must look like ipps://host:631/printers/queue.';
+            }
+            if ($empty('ipp_url') && $empty('connector_instance_id')) {
+                $e['ipp_url'] = 'Give an IPP address or choose a CUPS print server.';
+            }
+            if (! $empty('connector_instance_id') && $empty('queue_name')) {
+                $e['queue_name'] = 'Give the queue name on the print server.';
+            }
+        }
+        if ($kind === 'smb') {
+            if ($empty('connector_instance_id')) {
+                $e['connector_instance_id'] = 'Choose a print server.';
+            }
+            if (! self::queue($d['queue_name'] ?? null)) {
+                $e['queue_name'] = 'The share name may use letters, digits . _ - only.';
+            }
+        }
+        if ($kind === 'tcpip') {
+            if (! self::host($d['host'] ?? null)) {
+                $e['host'] = 'Give a host name or an IPv4 address.';
+            }
+            if (! self::port($d['port'] ?? 9100)) {
+                $e['port'] = 'The port must be 1-65535.';
+            }
+            if (! self::protocol($d['protocol'] ?? 'raw')) {
+                $e['protocol'] = 'The protocol must be raw or lpr.';
+            }
+            if (! $empty('lpr_queue') && ! self::queue($d['lpr_queue'])) {
+                $e['lpr_queue'] = 'The LPR queue name has characters that are not allowed.';
+            }
+            if ($empty('driver_name')) {
+                $e['driver_name'] = 'A direct TCP/IP printer needs the name of an installed driver.';
+            }
+        }
+        if (! $empty('queue_name') && ! self::queue($d['queue_name'])) {
+            $e['queue_name'] = 'The queue name may use letters, digits . _ - only.';
+        }
+
+        return $e;
+    }
+
+    private static function match(string $pattern, mixed $value): bool
+    {
+        return is_string($value) && preg_match('/'.str_replace('/', '\/', $pattern).'/D', $value) === 1;
+    }
+}
