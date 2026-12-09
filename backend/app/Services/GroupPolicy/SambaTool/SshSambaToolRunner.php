@@ -2,7 +2,9 @@
 
 namespace App\Services\GroupPolicy\SambaTool;
 
-use phpseclib4\Crypt\PublicKeyLoader;
+use App\Support\Ssh\PinnedSshSession;
+use App\Support\Ssh\PinnedSshTarget;
+use App\Support\Ssh\SshSessionException;
 use phpseclib4\Exception\TimeoutException;
 use phpseclib4\Net\SFTP;
 use Throwable;
@@ -16,7 +18,7 @@ use Throwable;
  */
 final class SshSambaToolRunner implements SambaToolRunner
 {
-    private const PATH = '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin';
+    private const PATH = PinnedSshSession::PATH;
 
     public function run(SambaToolTarget $target, SambaToolInvocation $invocation): SambaToolResult
     {
@@ -125,89 +127,39 @@ final class SshSambaToolRunner implements SambaToolRunner
     /** The host key fingerprint a host presents, as OpenSSH shows it ("SHA256:…"), without logging in. */
     public static function presentedFingerprint(string $host, int $port): string
     {
-        if (preg_match('/^[A-Za-z0-9._-]{1,253}$/', $host) !== 1) {
-            throw new SambaToolException('Set the SSH host first.');
-        }
         try {
-            $ssh = new SFTP($host, $port, 15);
-            $key = $ssh->getServerPublicHostKey();
-            $ssh->disconnect();
-        } catch (Throwable $e) {
-            throw new SambaToolException('Could not reach '.$host.' by SSH: '.$e->getMessage());
+            return PinnedSshSession::presentedFingerprint($host, $port);
+        } catch (SshSessionException $e) {
+            throw new SambaToolException($e->getMessage());
         }
-        if (! is_string($key)) {
-            throw new SambaToolException('The SSH host did not present a host key.');
-        }
-
-        return 'SHA256:'.rtrim(base64_encode((string) hex2bin(self::fingerprint($key))), '=');
     }
 
     /** SHA-256 of a host key blob, hex. Accepts a pin as hex or as OpenSSH's "SHA256:base64". */
     public static function fingerprint(string $publicKeyLine): string
     {
-        $parts = explode(' ', trim($publicKeyLine));
-
-        return hash('sha256', (string) base64_decode($parts[1] ?? '', true));
+        return PinnedSshSession::fingerprint($publicKeyLine);
     }
 
     public static function normalizePin(string $pin): string
     {
-        $pin = trim($pin);
-        if (stripos($pin, 'SHA256:') === 0) {
-            $raw = base64_decode(substr($pin, 7).str_repeat('=', (4 - strlen(substr($pin, 7)) % 4) % 4), true);
-
-            return $raw === false ? '' : bin2hex($raw);
-        }
-
-        return strtolower((string) preg_replace('/[^0-9A-Fa-f]/', '', $pin));
+        return PinnedSshSession::normalizePin($pin);
     }
 
     private function connect(SambaToolTarget $target): SFTP
     {
-        if (! class_exists(SFTP::class)) {
-            throw new SambaToolException('The SSH library (phpseclib) is not installed on this server.');
-        }
-        if (preg_match('/^[A-Za-z0-9._-]{1,253}$/', $target->sshHost) !== 1 || preg_match('/^[a-z_][a-z0-9_.-]{0,31}$/i', $target->sshUser) !== 1) {
-            throw new SambaToolException('Set the SSH host and user of the Group Policy connection.');
-        }
-        $pin = self::normalizePin($target->sshHostKeySha256);
-        if (strlen($pin) !== 64) {
-            throw new SambaToolException('Set the SSH host key fingerprint (SHA-256) of the Group Policy connection, so DMS knows it talks to the right host.');
-        }
         try {
-            $ssh = new SFTP($target->sshHost, $target->sshPort, 15);
-            $presented = $ssh->getServerPublicHostKey();
-        } catch (Throwable $e) {
-            throw new SambaToolException('Could not reach '.$target->sshHost.' by SSH: '.$e->getMessage());
+            return PinnedSshSession::connect(new PinnedSshTarget(
+                $target->sshHost, $target->sshPort, $target->sshUser, $target->sshHostKeySha256,
+                $target->sshPrivateKey(), $target->sshPassword(), '', 'the Group Policy connection',
+            ));
+        } catch (SshSessionException $e) {
+            throw new SambaToolException($e->getMessage());
         }
-        if (! is_string($presented) || ! hash_equals($pin, self::fingerprint($presented))) {
-            $ssh->disconnect();
-            $got = is_string($presented) ? 'SHA256:'.rtrim(base64_encode((string) hex2bin(self::fingerprint($presented))), '=') : 'none';
-            throw new SambaToolException('The SSH host key of '.$target->sshHost.' does not match the pinned fingerprint. The host presented '.$got.'. Check it on the host (ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub) before pinning it.');
-        }
-        try {
-            $credential = $target->sshPrivateKey() !== '' ? PublicKeyLoader::load($target->sshPrivateKey()) : $target->sshPassword();
-        } catch (Throwable) {
-            $ssh->disconnect();
-            throw new SambaToolException('The SSH private key of the Group Policy connection could not be read (OpenSSH or PEM format, without a passphrase).');
-        }
-        try {
-            $loggedIn = $credential !== '' && $ssh->login($target->sshUser, $credential);
-        } catch (Throwable) {
-            $loggedIn = false;
-        }
-        if (! $loggedIn) {
-            $ssh->disconnect();
-            throw new SambaToolException('The SSH host refused the login of '.$target->sshUser.'.');
-        }
-        $ssh->enableQuietMode();
-
-        return $ssh;
     }
 
     /** One POSIX shell word. */
     public static function quote(string $value): string
     {
-        return "'".str_replace("'", "'\\''", $value)."'";
+        return PinnedSshSession::quote($value);
     }
 }
