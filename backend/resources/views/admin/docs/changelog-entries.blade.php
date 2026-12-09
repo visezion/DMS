@@ -1,5 +1,5 @@
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-before-enroll">
-            <p class="font-medium text-slate-900">Docs: a checklist before you enroll PCs.</p>
+            <p class="font-medium text-slate-900">0.9.10: Docs: a checklist before you enroll PCs.</p>
             <p>- Getting started has a new step between installing the server and enrolling a PC: HTTPS, the addresses in the server certificate, building and activating the agent on Agent delivery, the connectivity test and the network path.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-installer-https">

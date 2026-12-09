@@ -3,7 +3,7 @@
 // Docs page, Getting started: "Prepare the server before you enroll PCs" checklist (resources/views/admin/docs.blade.php).
 return [
     'Before the first PC, follow the checklist in Docs, Getting started: HTTPS on, the server certificate covers the address PCs use, an agent built and active on Agent delivery, Connectivity Test passed.' => 'İlk PC\'den önce Belgeler, Başlarken bölümündeki denetim listesini izleyin: HTTPS açık, sunucu sertifikası PC\'lerin kullandığı adresi kapsıyor, Ajan teslimi sayfasında bir ajan derlenmiş ve etkin, Bağlantı Testi geçti.',
-    'Docs: a checklist before you enroll PCs.' => 'Belgeler: PC\'leri kaydetmeden önce bir denetim listesi.',
+    '0.9.10: Docs: a checklist before you enroll PCs.' => '0.9.10: Belgeler: PC\'leri kaydetmeden önce bir denetim listesi.',
     '- Getting started has a new step between installing the server and enrolling a PC: HTTPS, the addresses in the server certificate, building and activating the agent on Agent delivery, the connectivity test and the network path.' => '- Başlarken bölümünde sunucuyu kurmak ile bir PC\'yi kaydetmek arasında yeni bir adım var: HTTPS, sunucu sertifikasındaki adresler, ajanı Ajan teslimi sayfasında derleyip etkinleştirmek, bağlantı testi ve ağ yolu.',
     'Install, prepare, enroll, first policy' => 'Kurulum, hazırlık, kayıt, ilk ilke',
     'Four tasks take you from an empty server to a managed PC. Do them in this order.' => 'Dört görev sizi boş bir sunucudan yönetilen bir PC\'ye götürür. Bunları bu sırayla yapın.',
