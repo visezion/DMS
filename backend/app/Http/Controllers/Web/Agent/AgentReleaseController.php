@@ -55,16 +55,11 @@ class AgentReleaseController extends Controller
         $data = $request->validate([
             'version' => ['required', 'string', 'max:100'],
             'runtime' => ['nullable', 'string', 'max:50'],
-            'self_contained' => ['nullable', 'boolean'],
             'activate_after_build' => ['nullable', 'boolean'],
         ]);
 
         try {
-            $build = $buildService->build(
-                $data['version'],
-                $data['runtime'] ?? 'win-x64',
-                (bool) ($data['self_contained'] ?? false)
-            );
+            $build = $buildService->build($data['version'], $data['runtime'] ?? 'win-x64');
 
             $relativeStorage = 'agent-releases/builds/'.$build['zip_name'];
             $targetPath = storage_path('app'.DIRECTORY_SEPARATOR.$relativeStorage);
@@ -88,7 +83,8 @@ class AgentReleaseController extends Controller
                 'uploaded_by' => $request->user()?->id,
             ]);
 
-            if ((bool) ($data['activate_after_build'] ?? true)) {
+            // An unticked checkbox sends nothing: that means "do not activate" (it used to activate anyway).
+            if ($request->boolean('activate_after_build')) {
                 AgentRelease::query()->where('id', '!=', $release->id)->update(['is_active' => false]);
                 $release->update(['is_active' => true]);
             }
@@ -106,7 +102,7 @@ class AgentReleaseController extends Controller
         } catch (\Throwable $e) {
             $message = 'Auto-build failed: '.$e->getMessage().' | Verify .NET SDK is available in the app runtime, and ensure AGENT_BUILD_REPO_PATH (or default /var/www/agent) plus storage/app/agent-releases/builds are accessible.';
             if (str_contains(strtolower($e->getMessage()), 'not enough space on the disk')) {
-                $message .= ' | Disk is full: free space on C: or disable self-contained publish to reduce artifact size.';
+                $message .= ' | Disk is full: free space on the server disk that holds storage/ and the agent source.';
             }
 
             return back()->withErrors(['agent_build' => $message]);
@@ -116,8 +112,11 @@ class AgentReleaseController extends Controller
     public function activateAgentRelease(Request $request, string $releaseId, AuditLogger $auditLogger): RedirectResponse
     {
         $release = AgentRelease::query()->findOrFail($releaseId);
-        AgentRelease::query()->update(['is_active' => false]);
-        $release->update(['is_active' => true]);
+        // Others off, this one on, both in the database: switching all off and then saving the model skipped the save when it
+        // was already active (nothing changed on the model), so activating the active release left none active.
+        AgentRelease::query()->where('id', '!=', $release->id)->update(['is_active' => false]);
+        AgentRelease::query()->whereKey($release->id)->update(['is_active' => true]);
+        $release->refresh();
 
         $auditLogger->log('agent.release.activate.web', 'agent_release', $release->id, null, $release->toArray(), $request->user()?->id);
 

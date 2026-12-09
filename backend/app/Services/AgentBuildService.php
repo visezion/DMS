@@ -6,7 +6,11 @@ use Symfony\Component\Process\Process;
 
 class AgentBuildService
 {
-    public function build(string $version, string $runtime = 'win-x64', bool $selfContained = true): array
+    /**
+     * Always self-contained: Dms.Agent.Updater is a self-contained executable, so a framework-dependent agent fails to build
+     * (NETSDK1151), and lab PCs have no .NET runtime to run one anyway.
+     */
+    public function build(string $version, string $runtime = 'win-x64'): array
     {
         $safeVersion = $this->sanitizeToken($version, 'build');
         $safeRuntime = $this->sanitizeToken($runtime, 'win-x64');
@@ -42,8 +46,8 @@ class AgentBuildService
                 '-OutputRoot', $outputRoot,
                 '-Version', $safeVersion,
                 '-Runtime', $safeRuntime,
-                '-SelfContained', $selfContained ? 'true' : 'false',
-            ]);
+                '-SelfContained', 'true',
+            ], null, $this->windowsEnvironment());
         } else {
             if (! is_file($shellScript)) {
                 throw new \RuntimeException('Build script missing: '.$shellScript);
@@ -55,7 +59,7 @@ class AgentBuildService
                 '--output-root', $outputRoot,
                 '--version', $safeVersion,
                 '--runtime', $safeRuntime,
-                '--self-contained', $selfContained ? 'true' : 'false',
+                '--self-contained', 'true',
             ]);
         }
 
@@ -212,6 +216,49 @@ class AgentBuildService
         }
 
         return null;
+    }
+
+    /**
+     * The environment for the PowerShell build on a Windows server. Symfony Process passes only variables that are also in
+     * $_SERVER; under php -S / artisan serve that is just the .env keys, so SystemRoot was missing and powershell.exe could not
+     * start ("Loading managed Windows PowerShell failed with error 8009001d"). Only the Windows variables are passed: the
+     * dashboard's .env values (APP_KEY, database password) never reach the build.
+     *
+     * @return array<string, string|false>
+     */
+    protected function windowsEnvironment(): array
+    {
+        $keep = ['SystemRoot', 'windir', 'SystemDrive', 'ComSpec', 'PATHEXT', 'Path', 'TEMP', 'TMP', 'USERPROFILE', 'USERNAME',
+            'USERDOMAIN', 'COMPUTERNAME', 'ALLUSERSPROFILE', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432',
+            'CommonProgramFiles', 'CommonProgramFiles(x86)', 'CommonProgramW6432', 'APPDATA', 'LOCALAPPDATA', 'PUBLIC',
+            'PSModulePath', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'OS', 'HOMEDRIVE', 'HOMEPATH', 'DOTNET_ROOT'];
+        $keepLower = array_map('strtolower', $keep);
+
+        $env = [];
+        foreach (array_merge($_SERVER, $_ENV, (array) getenv()) as $key => $value) {
+            if (is_string($key) && is_string($value) && ! in_array(strtolower($key), $keepLower, true)) {
+                $env[$key] = false;
+            }
+        }
+        foreach ($keep as $name) {
+            $value = getenv($name);
+            if (is_string($value) && $value !== '') {
+                $env[$name] = $value;
+            }
+        }
+        if (! isset($env['SystemRoot'])) {
+            $env['SystemRoot'] = $env['windir'] ?? $this->windowsDirectoryFromRegistry();
+        }
+
+        return array_filter($env, fn ($v) => $v !== null);
+    }
+
+    /** Last resort when the server process has no SystemRoot at all. */
+    private function windowsDirectoryFromRegistry(): ?string
+    {
+        $out = (string) @shell_exec('reg query "HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion" /v SystemRoot 2>NUL');
+
+        return preg_match('/SystemRoot\s+REG_\w+\s+(.+)/i', $out, $m) === 1 ? trim($m[1]) : null;
     }
 
     private function resolvePowerShellBinary(): ?string

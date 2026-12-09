@@ -10,6 +10,24 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.7] - 2026-12-09
+
+### Fixed
+
+- **Agent Delivery, Build and Register failed on new servers.** On Windows, PowerShell could not start ("Loading managed
+  Windows PowerShell failed with error 8009001d"): the build got no `SystemRoot`. It now gets the Windows variables it needs
+  and none of the dashboard's own settings (APP_KEY, database password). On Linux, .NET refused the default build
+  (NETSDK1151): the form asked for a framework-dependent agent, which cannot include the self-contained updater and would not
+  run on PCs without .NET anyway. The agent is now always built self-contained; the checkbox and the console option
+  `--framework-dependent` are gone. Tested by clicking Build and Register on a Windows server copy, and with the Linux build
+  script (run under Git Bash, not yet on a Linux server).
+- An unticked "Activate after build" was ignored and the new build became the active release.
+- Clicking Make Active on the release that was already active left no active release (new PCs could not be enrolled).
+- After a build that takes minutes, the result message and build log were missing: the page's background status checks used
+  them up. Polling now stops once a form is sent.
+- The build scripts delete their publish and bundle folders after each build (several hundred MB each; ten builds were
+  kept and could fill the server disk).
+
 ## [0.9.6] - 2026-12-09
 
 ### Added

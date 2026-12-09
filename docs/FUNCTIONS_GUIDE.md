@@ -36,6 +36,10 @@ Use this section as a quick map of what the platform does and why it exists.
   - Example: Run a single `hostname` command against one endpoint to validate connectivity.
 - **Agent release lifecycle**
   - Meaning: Upload/autobuild agent releases, activate them, and push updates to the fleet.
+  - Autobuild (Build and Register) runs `scripts/build-agent.ps1` on a Windows server (PowerShell, with only the Windows
+    environment variables, never the dashboard's .env values) or `scripts/build-agent.sh` on Linux/Docker. The agent is always
+    self-contained (the updater must be, and PCs have no .NET runtime); the zip holds `agent/` and `installer/`. The
+    scripts keep only the zip, not their work folders.
   - Example: Activate agent 1.3.0, pilot on one device, then push update to all devices.
 - **Security and operations controls**
   - Meaning: Kill switch, signature/allowlist controls, auth posture, and environment hardening settings.

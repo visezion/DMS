@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-agent-autobuild">
+            <p class="font-medium text-slate-900">0.9.7: Agent Delivery: Build and Register works on new Windows and Linux servers.</p>
+            <p>- Fixed: the build failed on Windows (PowerShell error 8009001d) and on Linux (NETSDK1151). The agent is now always built self-contained, so PCs need nothing installed.</p>
+            <p>- Fixed: an unticked "Activate after build" is respected, activating the active release twice no longer leaves none active, and the result of a long build is shown.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-app-catalog">
             <p class="font-medium text-slate-900">0.9.6: App catalog and Import from URL; every page tested in the browser.</p>
             <p>- Software Packages, App catalog: common free apps become a ready winget package with one click; any other winget id can be added.</p>

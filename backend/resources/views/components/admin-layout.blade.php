@@ -778,7 +778,12 @@
 
         syncPopupVisibility();
         pollAgentStatus();
-        setInterval(pollAgentStatus, 10000);
+        const pollTimer = setInterval(pollAgentStatus, 10000);
+        // A submitted form replaces the page. Polls sent while a long request runs (the agent build takes minutes) queued up on
+        // a one-worker server and used up the result message before the page could show it.
+        window.addEventListener('submit', function (e) {
+            if (!e.defaultPrevented) clearInterval(pollTimer);
+        });
     })();
 </script>
 <script>
