@@ -67,7 +67,7 @@ sync now). Routes `admin.printing.*` in `routes/printing.php`.
 | printer `name` | `^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$` |
 | `host` | `^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*$` (hostname or IPv4; no IPv6, no userinfo) |
 | `queue`, `lpr_queue` | `^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$` (no spaces, quotes, slashes, `@`, commas, leading `-`) |
-| `driver` | empty, or `^[A-Za-z0-9][A-Za-z0-9 ()._+,-]{0,199}$` |
+| `driver` | empty, or `^[A-Za-z0-9][A-Za-z0-9 ()._+,/-]{0,199}$` |
 | `ipp_url` | scheme `ipp` or `ipps`; host matches `host`; optional port 1-65535; path `^/[A-Za-z0-9._/-]{0,200}$`; no userinfo, query or fragment. For a printer on a `cups` connector the backend builds it: `ipps://<host>:<ipp_port>/printers/<queue>` (`ipp://` when `use_tls` is false) |
 | `port` | integer 1-65535 |
 | `protocol` | `raw` or `lpr` |

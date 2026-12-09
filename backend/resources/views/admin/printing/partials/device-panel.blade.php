@@ -1,0 +1,46 @@
+@php
+    $canView = auth()->user()?->hasPermission('printing.view');
+    $info = $canView ? app(\App\Services\Printing\PrintingOverview::class)->forDevice($device) : null;
+    $canDeploy = auth()->user()?->hasPermission('printing.deploy');
+    $syncLabels = ['idle' => 'Waiting', 'queued' => 'Sent to the PC', 'applied' => 'Done', 'partial' => 'Partly done', 'failed' => 'Failed', 'refused' => 'Refused'];
+@endphp
+@if ($info)
+<div class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel" data-device-printing>
+    <h4 class="font-semibold mb-3 flex items-center gap-2 win-section-title"><x-icon name="printer" :size="16" /> Printers</h4>
+    @if (! $info['enabled'])
+        <p class="text-sm text-slate-500">Printing is turned off for this organization.</p>
+    @else
+        @if ($info['refusal'])
+            <p class="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-printing-refusal>{{ $info['refusal'] }}</p>
+        @endif
+        <p class="text-xs text-slate-600" data-printing-sync>Sync status: <strong>{{ $syncLabels[$info['sync']?->status ?? 'idle'] ?? 'Waiting' }}</strong>@if ($info['sync']?->last_result_at), last result {{ $info['sync']->last_result_at->diffForHumans() }}@endif</p>
+        <div class="mt-2 space-y-2 max-h-80 overflow-auto">
+            @forelse ($info['printers'] as $row)
+                <div class="device-detail-list-card rounded-xl border border-slate-200 p-3 text-xs bg-slate-50/60" data-assigned-printer="{{ $row['printer']->id }}">
+                    <p class="font-semibold">{{ $row['printer']->name }} <span class="font-normal text-slate-500">({{ strtoupper($row['printer']->kind) }})</span></p>
+                    <p>Assigned through: {{ implode(', ', $row['via']) }}</p>
+                    <p>Status on the PC: {{ $row['status'] ?? 'not reported yet' }}@if ($row['message']) &middot; {{ $row['message'] }}@endif</p>
+                </div>
+            @empty
+                <p class="text-sm text-slate-500">No printers are assigned to this PC.</p>
+            @endforelse
+        </div>
+        @if ($canDeploy)
+            <form method="post" action="{{ route('admin.printing.devices.sync', ['deviceId' => $device->id]) }}" class="mt-3">@csrf<x-ui.button size="sm" icon="refresh-cw" type="submit">Sync printers now</x-ui.button></form>
+        @endif
+    @endif
+    @if ($info['reported'])
+        <div class="mt-3 border-t border-slate-200 pt-3 text-xs" data-printing-security>
+            <p class="font-semibold">Printer security on this PC (read only)</p>
+            @if ($info['weak'])<p class="mt-1 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-rose-900" data-weak-point-and-print>Point and Print is weaker than Windows recommends on this PC. DMS never lowers these settings and will not offer to.</p>@endif
+            <ul class="mt-1 space-y-1">
+                @foreach ($info['point_and_print'] as $r)
+                    <li class="flex justify-between gap-2"><span>{{ $r['label'] }}</span><span class="{{ $r['weak'] ? 'font-semibold text-rose-700' : '' }}">{{ $r['value'] }}@if ($r['weak']) (weak)@endif</span></li>
+                @endforeach
+            </ul>
+            <p class="mt-1">Windows protected print mode: <strong>{{ $info['wpp'] ? 'on' : 'off' }}</strong></p>
+            @if ($info['wpp'])<p class="mt-1">Shared (SMB) and direct TCP/IP printers cannot be added while it is on.</p>@endif
+        </div>
+    @endif
+</div>
+@endif

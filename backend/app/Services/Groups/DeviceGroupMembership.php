@@ -11,6 +11,7 @@ use App\Models\PolicyVersion;
 use App\Services\Packages\PackageUninstallService;
 use App\Services\Policies\PolicyDispatchService;
 use App\Services\Policies\PolicyRemovalRuleBuilder;
+use App\Services\Printing\PrintSyncService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -29,6 +30,7 @@ class DeviceGroupMembership
             return ['added' => false, 'policy_jobs' => 0, 'package_runs' => 0];
         }
         DB::table('device_group_memberships')->insert(['device_group_id' => $groupId, 'device_id' => $deviceId, 'created_at' => now()]);
+        $this->markPrintingDirty($deviceId);
 
         return ['added' => true] + $this->backfill($groupId, $deviceId, $actor);
     }
@@ -42,6 +44,7 @@ class DeviceGroupMembership
         if ($deleted === 0) {
             return ['removed' => false, 'policy_remove_jobs' => 0, 'policy_reconcile_jobs' => 0, 'package_uninstall_jobs' => 0];
         }
+        $this->markPrintingDirty($deviceId);
         $removeJobs = 0;
         foreach ($versionIds as $versionId) {
             $removeJobs += app(PolicyRemovalRuleBuilder::class)->queuePolicyRemovalProfileForDevice($deviceId, (string) $versionId, $actor);
@@ -58,6 +61,7 @@ class DeviceGroupMembership
     /** @return array{policy_jobs:int,package_runs:int} */
     public function backfill(string $groupId, string $deviceId, ?int $actor): array
     {
+        $this->markPrintingDirty($deviceId);
         $queuedPolicyJobs = 0;
         $queuedPackageRuns = 0;
         $versionIds = DB::table('policy_assignments')->where('target_type', 'group')->where('target_id', $groupId)
@@ -97,6 +101,16 @@ class DeviceGroupMembership
         }
 
         return ['policy_jobs' => $queuedPolicyJobs, 'package_runs' => $queuedPackageRuns];
+    }
+
+    /** The printers of a PC follow its groups: have the printing reconcile look at it again. Never lets a printing problem break a group change. */
+    private function markPrintingDirty(string $deviceId): void
+    {
+        try {
+            app(PrintSyncService::class)->markDirty([$deviceId]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     public function queuePackageUninstalls(string $groupId, string $deviceId, ?int $actor): int

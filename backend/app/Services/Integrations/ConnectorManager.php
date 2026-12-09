@@ -9,6 +9,7 @@ use App\Integrations\Contracts\Manifest;
 use App\Integrations\Contracts\Outcome;
 use App\Integrations\Support\SchemaValidator;
 use App\Models\ConnectorInstance;
+use App\Models\Printing\Printer;
 use App\Services\AuditLogger;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -105,6 +106,9 @@ class ConnectorManager
 
     public function delete(ConnectorInstance $instance, ?int $userId = null): void
     {
+        if (Printer::query()->where('connector_instance_id', $instance->id)->exists()) {
+            throw ValidationException::withMessages(['delete' => 'Printers use this integration. Remove or move them before deleting it.']);
+        }
         $manifest = $this->registry->manifest($instance->connector);
         $before = $this->auditShape($manifest, $instance);
         $id = $instance->id;

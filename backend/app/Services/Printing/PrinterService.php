@@ -1,0 +1,229 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Printing;
+
+use App\Models\ConnectorInstance;
+use App\Models\Device;
+use App\Models\DeviceGroup;
+use App\Models\PackageVersion;
+use App\Models\Printing\PrintDeviceState;
+use App\Models\Printing\Printer;
+use App\Models\Printing\PrinterAssignment;
+use App\Services\AuditLogger;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+
+/**
+ * Creates, changes and removes printers and decides who gets them. Every value goes through PrintingRules first; connectors,
+ * driver packages, devices and groups are looked up with the tenant scope (a missing one is a validation error, never a leak).
+ * Each change marks the PCs it reaches as dirty (PrintSyncService::markDirty) so the reconciler sends a fresh print_sync.
+ * Audit records carry names, kinds and addresses only: no secrets exist on these rows.
+ */
+final class PrinterService
+{
+    /** The only fields a form may set. */
+    private const FIELDS = ['name', 'kind', 'connector_instance_id', 'queue_name', 'ipp_url', 'host', 'port', 'protocol', 'lpr_queue', 'driver_name', 'driver_package_version_id', 'location', 'comment', 'enabled'];
+
+    public function __construct(private readonly PrintSyncService $sync, private readonly AuditLogger $audit)
+    {
+    }
+
+    /**
+     * @param  array<string,mixed>  $input
+     *
+     * @throws ValidationException
+     */
+    public function create(array $input, ?int $userId = null): Printer
+    {
+        $data = $this->normalize($input, null);
+        $printer = Printer::query()->create($data + ['id' => (string) Str::uuid(), 'created_by' => $userId]);
+        $this->audit->log('printing.printer.created', 'printer', (string) $printer->id, null, $this->safe($printer), $userId);
+
+        return $printer;
+    }
+
+    /**
+     * @param  array<string,mixed>  $input
+     *
+     * @throws ValidationException
+     */
+    public function update(Printer $printer, array $input, ?int $userId = null): Printer
+    {
+        $before = $this->safe($printer);
+        $data = $this->normalize($input, $printer);
+        $printer->fill($data)->save();
+        $this->audit->log('printing.printer.updated', 'printer', (string) $printer->id, $before, $this->safe($printer), $userId);
+        $this->sync->markDirty($this->sync->devicesForPrinter($printer));
+
+        return $printer;
+    }
+
+    /** Removes the printer and its assignments. The PCs it reached are marked so the agent removes it from them. Returns how many PCs were reached. */
+    public function delete(Printer $printer, ?int $userId = null): int
+    {
+        $devices = $this->sync->devicesForPrinter($printer);
+        $before = $this->safe($printer);
+        PrinterAssignment::query()->where('printer_id', $printer->id)->delete();
+        PrintDeviceState::query()->where('printer_id', $printer->id)->update(['printer_id' => null]);
+        $printer->delete();
+        $this->audit->log('printing.printer.deleted', 'printer', (string) $printer->id, $before, ['devices_affected' => count($devices)], $userId);
+        $this->sync->markDirty($devices);
+
+        return count($devices);
+    }
+
+    /** How many PCs the printer reaches now (the blast radius shown before a change). */
+    public function affectedCount(Printer $printer): int
+    {
+        return count($this->sync->devicesForPrinter($printer));
+    }
+
+    /**
+     * @throws ValidationException when the target is not a device or group of this organization
+     */
+    public function assign(Printer $printer, string $targetType, string $targetId, ?int $userId = null): PrinterAssignment
+    {
+        $devices = $this->targetDevices($targetType, $targetId);
+        $assignment = PrinterAssignment::query()->firstOrCreate(
+            ['printer_id' => $printer->id, 'target_type' => $targetType, 'target_id' => $targetId],
+            ['id' => (string) Str::uuid(), 'created_by' => $userId],
+        );
+        if ($assignment->wasRecentlyCreated) {
+            $this->audit->log('printing.assignment.created', 'printer', (string) $printer->id, null, ['printer' => $printer->name, 'target_type' => $targetType, 'target_id' => $targetId, 'devices_affected' => count($devices)], $userId);
+        }
+        $this->sync->markDirty($devices);
+
+        return $assignment;
+    }
+
+    /** @throws \Illuminate\Database\Eloquent\ModelNotFoundException when the assignment is not this printer's */
+    public function unassign(Printer $printer, string $assignmentId, ?int $userId = null): int
+    {
+        $assignment = PrinterAssignment::query()->where('printer_id', $printer->id)->findOrFail($assignmentId);
+        $devices = $assignment->target_type === 'group' ? $this->sync->devicesForGroup((string) $assignment->target_id) : [(string) $assignment->target_id];
+        $this->audit->log('printing.assignment.deleted', 'printer', (string) $printer->id, ['printer' => $printer->name, 'target_type' => $assignment->target_type, 'target_id' => $assignment->target_id], ['devices_affected' => count($devices)], $userId);
+        $assignment->delete();
+        $this->sync->markDirty($devices);
+
+        return count($devices);
+    }
+
+    /**
+     * @return list<string> the device ids a target reaches
+     *
+     * @throws ValidationException
+     */
+    private function targetDevices(string $type, string $id): array
+    {
+        if (! in_array($type, PrintingRules::TARGET_TYPES, true) || ! Str::isUuid($id)) {
+            throw ValidationException::withMessages(['target_id' => 'Choose a computer or a group.']);
+        }
+        if ($type === 'device') {
+            if (! Device::query()->whereKey($id)->exists()) {
+                throw ValidationException::withMessages(['target_id' => 'That computer was not found.']);
+            }
+
+            return [$id];
+        }
+        if (! DeviceGroup::query()->whereKey($id)->exists()) {
+            throw ValidationException::withMessages(['target_id' => 'That group was not found.']);
+        }
+
+        return $this->sync->devicesForGroup($id);
+    }
+
+    /**
+     * Whitelists, trims and validates one printer and fills the derived fields (the IPP address of a queue on a CUPS server).
+     *
+     * @param  array<string,mixed>  $input
+     * @return array<string,mixed>
+     *
+     * @throws ValidationException
+     */
+    private function normalize(array $input, ?Printer $existing): array
+    {
+        $d = [];
+        foreach (self::FIELDS as $f) {
+            $v = array_key_exists($f, $input) ? $input[$f] : ($existing?->{$f});
+            $d[$f] = is_string($v) ? trim($v) : $v;
+        }
+        $kind = $d['kind'];
+        if ($kind === 'tcpip') {
+            $d['port'] = ($d['port'] === null || $d['port'] === '') ? 9100 : $d['port'];
+            $d['protocol'] = ($d['protocol'] === null || $d['protocol'] === '') ? 'raw' : $d['protocol'];
+        }
+        $errors = PrintingRules::printerErrors($d);
+        if (isset($d['port']) && $d['port'] !== '' && ! is_int($d['port']) && ! (is_string($d['port']) && ctype_digit($d['port']))) {
+            $errors['port'] = 'The port must be 1-65535.';
+        }
+
+        $connector = null;
+        if (! empty($d['connector_instance_id'])) {
+            $connector = Str::isUuid((string) $d['connector_instance_id']) ? ConnectorInstance::query()->find($d['connector_instance_id']) : null;
+            if (! $connector instanceof ConnectorInstance) {
+                $errors['connector_instance_id'] = 'That print server was not found.';
+            } elseif ($kind === 'smb' && $connector->connector !== 'smb_print_server') {
+                $errors['connector_instance_id'] = 'A shared (SMB) printer needs a Samba or Windows print server.';
+            } elseif ($kind === 'ipp' && $connector->connector !== 'cups') {
+                $errors['connector_instance_id'] = 'An IPP queue needs a CUPS print server.';
+            } elseif ($kind === 'tcpip') {
+                $errors['connector_instance_id'] = 'A direct TCP/IP printer does not use a print server.';
+            }
+        }
+        if (! empty($d['driver_package_version_id'])) {
+            if (! Str::isUuid((string) $d['driver_package_version_id']) || ! PackageVersion::query()->whereKey($d['driver_package_version_id'])->exists()) {
+                $errors['driver_package_version_id'] = 'That driver package was not found.';
+            }
+        }
+        if (! isset($errors['name']) && Printer::query()->where('name', $d['name'])->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))->exists()) {
+            $errors['name'] = 'A printer with this name already exists.';
+        }
+        if ($errors === [] && $kind === 'ipp' && $connector instanceof ConnectorInstance) {
+            try {
+                $d['ipp_url'] = PrintingRules::buildCupsIppUrl($connector, (string) $d['queue_name']);
+            } catch (\InvalidArgumentException $e) {
+                $errors['queue_name'] = $e->getMessage();
+            }
+        }
+        foreach (['location', 'comment'] as $f) {
+            if (is_string($d[$f]) && mb_strlen($d[$f]) > 190) {
+                $errors[$f] = 'Keep it under 190 characters.';
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        // Keep only what the kind uses, so an edit from one kind to another leaves no stale address behind.
+        $keep = match ($kind) {
+            'ipp' => ['connector_instance_id', 'queue_name', 'ipp_url', 'driver_name'],
+            'smb' => ['connector_instance_id', 'queue_name', 'driver_name', 'driver_package_version_id'],
+            default => ['host', 'port', 'protocol', 'lpr_queue', 'driver_name', 'driver_package_version_id'],
+        };
+        $out = ['name' => $d['name'], 'kind' => $kind, 'location' => $this->nullIfEmpty($d['location']), 'comment' => $this->nullIfEmpty($d['comment']), 'enabled' => (bool) ($d['enabled'] ?? true)];
+        foreach (['connector_instance_id', 'queue_name', 'ipp_url', 'host', 'port', 'protocol', 'lpr_queue', 'driver_name', 'driver_package_version_id'] as $f) {
+            $out[$f] = in_array($f, $keep, true) ? $this->nullIfEmpty($d[$f]) : null;
+        }
+        if ($out['port'] !== null) {
+            $out['port'] = (int) $out['port'];
+        }
+        if ($kind === 'ipp' && $connector === null) {
+            $out['queue_name'] = null;
+        }
+
+        return $out;
+    }
+
+    private function nullIfEmpty(mixed $v): mixed
+    {
+        return $v === '' ? null : $v;
+    }
+
+    /** @return array<string,mixed> */
+    private function safe(Printer $p): array
+    {
+        return array_intersect_key($p->attributesToArray(), array_flip(['name', 'kind', 'connector_instance_id', 'queue_name', 'ipp_url', 'host', 'port', 'protocol', 'lpr_queue', 'driver_name', 'enabled', 'location']));
+    }
+}

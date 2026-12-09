@@ -399,6 +399,7 @@
     </div>
 
     @include('admin.partials.agent-policy-panel', ['scopeType' => 'group', 'scopeId' => $group->id, 'scopeLabel' => $group->name])
+    @include('admin.printing.partials.group-panel', ['group' => $group])
 
     <script>
         (function () {
