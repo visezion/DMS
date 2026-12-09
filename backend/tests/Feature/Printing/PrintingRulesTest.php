@@ -77,7 +77,7 @@ class PrintingRulesTest extends TestCase
     public static function drivers(): array
     {
         return [
-            'empty' => ['', true], 'hp' => ['HP Universal Printing PCL 6', true], 'slash is not allowed' => ['Generic / Text Only', false],
+            'empty' => ['', true], 'hp' => ['HP Universal Printing PCL 6', true], 'slash is allowed' => ['Generic / Text Only', true],
             'plus comma' => ['Canon iR-ADV C5535 (v1.2), x+y', true], 'parens' => ['Brother HL-L2350DW series (Class Driver)', true],
             'leading space' => [' HP', false], 'quote' => ['HP"x', false], 'backslash' => ['HP\\x', false],
             'semicolon' => ['HP;calc', false], 'pipe' => ['HP|x', false], 'newline' => ["HP\n", false], '200 chars' => [str_repeat('d', 200), true], '201 chars' => [str_repeat('d', 201), false],

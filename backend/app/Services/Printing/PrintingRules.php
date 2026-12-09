@@ -27,7 +27,7 @@ final class PrintingRules
     public const NAME = '^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$';
     public const HOST = '^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*$';
     public const QUEUE = '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$';
-    public const DRIVER = '^[A-Za-z0-9][A-Za-z0-9 ()._+,-]{0,199}$';
+    public const DRIVER = '^[A-Za-z0-9][A-Za-z0-9 ()._+,/-]{0,199}$';
     public const IPP_PATH = '^/[A-Za-z0-9._/-]{0,200}$';
 
     /** Allowed keys of the PaperCut client config.properties values DMS writes. */

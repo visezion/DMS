@@ -51,4 +51,5 @@ return [
     'SSH is on but no private key is saved.' => 'SSH açık ama kayıtlı özel anahtar yok.',
     'Loopback, link-local and reserved addresses are not allowed.' => 'Geri döngü, bağlantı-yerel ve ayrılmış adreslere izin verilmez.',
     'Private network addresses are blocked unless "allow private network" is enabled for this connector.' => 'Özel ağ adresleri, bu bağlayıcı için "özel ağa izin ver" açılmadıkça engellenir.',
+    'Printers use this integration. Remove or move them before deleting it.' => 'Yazıcılar bu entegrasyonu kullanıyor. Silmeden önce yazıcıları kaldırın veya taşıyın.',
 ];
