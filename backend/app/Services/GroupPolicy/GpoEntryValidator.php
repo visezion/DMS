@@ -2,6 +2,7 @@
 
 namespace App\Services\GroupPolicy;
 
+use App\Services\Printing\PointAndPrintGuard;
 use InvalidArgumentException;
 
 /**
@@ -68,6 +69,10 @@ final class GpoEntryValidator
                 break;
             default:
                 throw new InvalidArgumentException('DMS writes text (REG_SZ, REG_EXPAND_SZ) and numbers (REG_DWORD, REG_QWORD).');
+        }
+
+        if ($class === 'MACHINE' && ($refusal = PointAndPrintGuard::violation('HKLM\\'.$keyname, $valuename, $data)) !== null) {
+            throw new InvalidArgumentException($refusal);
         }
 
         return new GpoRegistryEntry($class, $keyname, $valuename, $type, $data);

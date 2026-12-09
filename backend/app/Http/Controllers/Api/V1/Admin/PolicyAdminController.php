@@ -72,6 +72,21 @@ class PolicyAdminController extends Controller
             throw ProtectionException::validation($lockdownErrors, 'The application control or device control rule is invalid.');
         }
 
+        // Every rule type goes through the same validator as the web console (this includes the Point and Print guard).
+        $ruleValidator = app(\App\Services\Policies\PolicyRuleValidator::class);
+        $ruleErrors = [];
+        foreach ($payload['rules'] as $idx => $rule) {
+            if (is_array($rule)) {
+                $message = $ruleValidator->validateRuleConfig((string) ($rule['type'] ?? ''), is_array($rule['config'] ?? null) ? $rule['config'] : []);
+                if ($message !== null) {
+                    $ruleErrors["rules.$idx.config"][] = $message;
+                }
+            }
+        }
+        if ($ruleErrors !== []) {
+            throw ProtectionException::validation($ruleErrors, 'A rule is invalid.');
+        }
+
         // Rules that run commands as SYSTEM need policies.privileged_execute; the new version is sent only after an admin confirms it with their password.
         $privileged = app(PrivilegedExecutionService::class);
         $applyRules = array_map(

@@ -71,6 +71,10 @@ class DeviceGroupMembership
                 app(PolicyDispatchService::class)->queueApplyPolicyJob($version, 'device', $deviceId, $actor, true);
             } catch (PrivilegedExecutionException) {
                 continue; // a privileged version that is not approved is skipped (the refusal is audited); the group's other policies still apply
+            } catch (\DomainException $refused) {
+                report($refused); // a stored rule weakens Point and Print (PointAndPrintGuard): skip it, the group's other policies still apply
+
+                continue;
             }
             $queuedPolicyJobs++;
         }

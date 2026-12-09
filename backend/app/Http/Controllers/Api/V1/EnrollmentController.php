@@ -85,7 +85,8 @@ class EnrollmentController extends Controller
             : null;
 
         $device = null;
-        $consumed = DB::transaction(function () use ($token, $payload, $requestSigningPublicKey, $rebindDevice, $sealReuse, &$device): bool {
+        $isNewDevice = false;
+        $consumed = DB::transaction(function () use ($token, $payload, $requestSigningPublicKey, $rebindDevice, $sealReuse, &$device, &$isNewDevice): bool {
             // Single-use tokens: only one concurrent enrolment can claim them. Kit tokens: up to max_uses enrolments.
             $claimed = EnrollmentToken::query()
                 ->where('id', $token->id)
@@ -108,6 +109,7 @@ class EnrollmentController extends Controller
                 return true;
             }
 
+            $isNewDevice = true;
             $device = Device::query()->create([
                 'id' => (string) Str::uuid(),
                 'tenant_id' => $effectiveTenantId,
@@ -158,6 +160,16 @@ class EnrollmentController extends Controller
 
         if (! $consumed || ! $device instanceof Device) {
             return response()->json(['message' => 'Enrollment token invalid or expired'], 422);
+        }
+
+        // A kit or seal PC joined its group inside the transaction; now that it is committed it gets the group's policies and package installs.
+        // A reused or rebound device is already a member and keeps its policy jobs, so only a new device is backfilled.
+        if ($isNewDevice && in_array($token->purpose, ['kit', 'seal'], true) && $token->group_id) {
+            try {
+                app(\App\Services\Groups\DeviceGroupMembership::class)->backfill((string) $token->group_id, (string) $device->id, null);
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         if ($rebindDevice instanceof Device) {

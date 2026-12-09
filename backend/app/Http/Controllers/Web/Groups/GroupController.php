@@ -437,28 +437,11 @@ class GroupController extends Controller
         if (\App\Services\Groups\DynamicDeviceGroups::isDynamic($group)) {
             return back()->withErrors(['group' => 'The members of a dynamic group follow its rule. Change the rule instead.']);
         }
-        $groupPolicyVersionIds = \DB::table('policy_assignments')
-            ->where('target_type', 'group')
-            ->where('target_id', $group->id)
-            ->pluck('policy_version_id')
-            ->filter()
-            ->unique()
-            ->values();
-        $deleted = \DB::table('device_group_memberships')
-            ->where('device_group_id', $group->id)
-            ->where('device_id', $deviceId)
-            ->delete();
-
-        $queuedPolicyReconcile = 0;
-        $queuedPolicyRemove = 0;
-        $queuedPackageUninstalls = 0;
-        if ($deleted > 0) {
-            foreach ($groupPolicyVersionIds as $policyVersionId) {
-                $queuedPolicyRemove += app(PolicyRemovalRuleBuilder::class)->queuePolicyRemovalProfileForDevice($deviceId, (string) $policyVersionId, $request->user()?->id);
-            }
-            $queuedPolicyReconcile = app(PolicyDispatchService::class)->queuePolicyReconcileForDevice($deviceId, $request->user()?->id);
-            $queuedPackageUninstalls = $this->queueGroupPackageUninstallsForDevice($group->id, $deviceId, $request->user()?->id);
-        }
+        $left = app(\App\Services\Groups\DeviceGroupMembership::class)->leave($group->id, $deviceId, $request->user()?->id);
+        $deleted = $left['removed'] ? 1 : 0;
+        $queuedPolicyRemove = $left['policy_remove_jobs'];
+        $queuedPolicyReconcile = $left['policy_reconcile_jobs'];
+        $queuedPackageUninstalls = $left['package_uninstall_jobs'];
 
         $auditLogger->log('group.member.remove.web', 'device_group', $group->id, null, [
             'device_id' => $deviceId,

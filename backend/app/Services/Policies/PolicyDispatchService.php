@@ -80,12 +80,17 @@ class PolicyDispatchService
     {
         // Removing several policies one after another reconciles the remaining ones each time: a job no device has received yet
         // already carries the same content, so another copy would only repeat it.
-        if ($this->hasUndeliveredApplyJob($version, $targetType, $targetId)) {
-            return false;
-        }
         try {
+            if ($this->hasUndeliveredApplyJob($version, $targetType, $targetId)) {
+                return false;
+            }
             $this->queueApplyPolicyJob($version, $targetType, $targetId, $createdBy, true);
         } catch (PrivilegedExecutionException) {
+            return false;
+        } catch (\DomainException $refused) {
+            // A stored rule weakens Point and Print (PointAndPrintGuard): skip only this version, the device's other policies still reconcile.
+            report($refused);
+
             return false;
         }
 
@@ -162,9 +167,33 @@ class PolicyDispatchService
             ->where('policy_version_id', $policyVersion->id)
             ->orderBy('order_index')
             ->get()
-            ->map(fn (PolicyRule $rule) => $this->normalizePolicyRuleForDispatch($rule))
+            ->map(function (PolicyRule $rule) {
+                $this->assertNoPrintingWeakening((string) $rule->rule_type, is_array($rule->rule_config) ? $rule->rule_config : []);
+
+                return $this->normalizePolicyRuleForDispatch($rule);
+            })
             ->values()
             ->all();
+    }
+
+    /** Defence in depth: rules stored before the Point and Print guard existed, or written around the validators, never reach a PC. */
+    private function assertNoPrintingWeakening(string $type, array $config): void
+    {
+        $type = strtolower($type);
+        if ($type === 'registry') {
+            $message = \App\Services\Printing\PointAndPrintGuard::violation((string) ($config['path'] ?? ''), (string) ($config['name'] ?? ''), $config['value'] ?? null, (string) ($config['ensure'] ?? 'present'));
+            if ($message !== null) {
+                throw new \DomainException($message);
+            }
+        } elseif ($type === 'baseline_profile') {
+            foreach (['remediation_rules', 'remove_rules'] as $key) {
+                foreach ((array) ($config[$key] ?? []) as $nested) {
+                    if (is_array($nested)) {
+                        $this->assertNoPrintingWeakening((string) ($nested['type'] ?? ''), is_array($nested['config'] ?? null) ? $nested['config'] : []);
+                    }
+                }
+            }
+        }
     }
 
     /** A queued apply job of this version and content for this target whose runs are all still waiting, covering every device of the target. */
