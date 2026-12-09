@@ -31,6 +31,7 @@ public sealed class EnforceCompatibilityScanTests
         ["Dms.Agent.Core/Transport/WindowsExtendedTelemetryCollector.cs"] = "FullLanguage-dependent telemetry script, run from the shipped scripts folder (hash-verified; ProgramData copy only as dev fallback)",
         ["Dms.Agent.Core/Jobs/Handlers/ProcessRunner.cs"] = "classification of admin-supplied run_command text (no PowerShell started by agent logic)",
         ["Dms.Agent.Core/Imaging/ImagingRuntime.cs"] = "image capture prep task (generated .ps1 in \\DMSRecovery\\prep, FullLanguage): reference PC only (Native Protection refused); a PC with App Control lockdown must leave lockdown before capture (runbook), since the script uninstalls the agent and then runs sysprep",
+        ["Dms.Agent.Core/Printing/SystemPrintPlatform.cs"] = "path of powershell.exe for the SHIPPED script dms-printing.ps1 (-File, JSON on stdin, cmdlets and casts only; scripts folder allowed by path rule)",
         ["Dms.Agent.GuiInstaller/InstallerRunner.cs"] = "install-time only: runs installer\\windows-service-install.ps1 from the release zip before the agent (and any policy path rule) exists",
     };
 
@@ -146,7 +147,7 @@ public sealed class EnforceCompatibilityScanTests
     [Fact]
     public void TheShippedScripts_AreCmdletOnly_NoMethodCallsOrAddType()
     {
-        foreach (ShippedScript script in new[] { DmsScripts.CompileCiPolicy, DmsScripts.RefreshCiPolicy })
+        foreach (ShippedScript script in new[] { DmsScripts.CompileCiPolicy, DmsScripts.RefreshCiPolicy, Dms.Agent.Core.Printing.PrintingScripts.Script })
         {
             Assert.DoesNotMatch(@"(?i)Add-Type|New-Object|\[[A-Za-z.]+\]::|\.\w+\(", script.Content);
         }
