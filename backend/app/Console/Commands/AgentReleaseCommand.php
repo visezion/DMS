@@ -26,7 +26,6 @@ class AgentReleaseCommand extends Command
         {action : build | push | list}
         {version? : build: the version to build (e.g. 1.7.0)}
         {--runtime=win-x64 : build: .NET runtime identifier}
-        {--framework-dependent : build: do not bundle the .NET runtime}
         {--no-activate : build: register without making it the active release}
         {--release= : push: release id (default: the active release)}
         {--device= : push: device id or host name}
@@ -54,7 +53,7 @@ class AgentReleaseCommand extends Command
         }
 
         $this->info("Building agent {$version} ...");
-        $build = $builder->build($version, (string) $this->option('runtime'), ! $this->option('framework-dependent'));
+        $build = $builder->build($version, (string) $this->option('runtime'));
         $this->line((string) ($build['source_summary'] ?? 'Agent source: unknown'));
         if (! empty($build['source_warning'])) {
             $this->warn('WARNING: '.$build['source_warning']);

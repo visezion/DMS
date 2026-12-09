@@ -89,11 +89,10 @@
                             <input name="version" required placeholder="Version (e.g. 1.0.0)" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
                             <label class="block text-xs uppercase text-slate-500">Runtime</label>
                             <input name="runtime" value="win-x64" placeholder="Runtime" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
-                            <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="self_contained" value="1"> Self-contained publish (larger build, needs more disk)</label>
                             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="activate_after_build" value="1" checked> Activate after build</label>
                             <button id="autobuild-submit" class="rounded-lg bg-ink px-4 py-2 text-sm text-white">Build and Register</button>
                         </form>
-                        <p class="mt-2 text-xs text-slate-500">Runs on the server hosting Laravel. Requires .NET 8 SDK and PowerShell.</p>
+                        <p class="mt-2 text-xs text-slate-500">Runs on the DMS server and takes a few minutes. The agent is always built self-contained: the .NET runtime is inside, PCs need nothing installed. A Windows server downloads the .NET SDK by itself on the first build (internet needed); the Docker image already contains it.</p>
                     </div>
 
                     <div class="mt-4">

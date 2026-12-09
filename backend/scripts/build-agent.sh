@@ -206,7 +206,8 @@ mkdir -p "$publish_dir" "$bundle_dir/agent" "$nuget_packages" "$nuget_http_cache
 # a writable copy of the two projects the agent needs (Core and Client) in the work folder, which is removed again when the script ends.
 freeze_stage="$work_root/freeze-src-$safe_version-$safe_runtime-$build_id"
 cleanup_freeze_stage() {
-  rm -rf "$freeze_stage"
+  # The zip holds everything; the publish and bundle folders (several hundred MB each) are not kept either.
+  rm -rf "$freeze_stage" "$publish_dir" "$bundle_dir"
 }
 trap cleanup_freeze_stage EXIT
 rm -rf "$freeze_stage"

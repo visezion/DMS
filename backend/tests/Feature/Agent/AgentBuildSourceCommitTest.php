@@ -74,7 +74,7 @@ class AgentBuildSourceCommitTest extends TestCase
             {
             }
 
-            public function build(string $version, string $runtime = 'win-x64', bool $selfContained = true): array
+            public function build(string $version, string $runtime = 'win-x64'): array
             {
                 return [
                     'zip_name' => basename($this->zip), 'zip_full_path' => $this->zip, 'size_bytes' => 7,

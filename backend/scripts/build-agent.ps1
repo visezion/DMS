@@ -314,4 +314,8 @@ BuiltAt: $(Get-Date -Format o)
 }
 finally {
   Pop-Location
+  # The zip holds everything; the publish and bundle folders (several hundred MB each) are not kept (they filled the disk).
+  foreach ($dir in @($publishDir, $bundleDir, $guiPublishDir)) {
+    if (Test-Path $dir) { Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue }
+  }
 }
