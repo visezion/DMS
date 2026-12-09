@@ -8,11 +8,14 @@ return [
             'Click the Printers tile to open the printer list.',
             'Open a PC from the refused list to see why it cannot get printers.',
             'Use the tabs (Printers, Print servers, Settings) to manage each part.',
+            'Follow the Set up printing checklist at the top: each step shows whether it is done and has a button that fixes it.',
+            'In the PaperCut card, click Refresh status or check that a username exists in PaperCut.',
         ],
         'sees' => [
             'Tiles: how many printers exist, how many are turned on, how many assignments there are and how many PCs were refused.',
             'PCs by printer sync status: waiting, sent to the PC, done, partly done, failed or refused.',
             'A yellow note when printing is turned off.',
+            'The Set up printing checklist with live status per step, and the PaperCut card when PaperCut is connected.',
         ],
         'know' => [
             'Nothing reaches a PC while printing is turned off.',
@@ -77,12 +80,15 @@ return [
         'actions' => [
             'Click Add a CUPS server or Add a Samba or Windows print server to connect one (needs the settings manage permission).',
             'Click Edit on a row to change its address or turn SSH queue management on or off.',
+            'Use Import queues to list the queues of a CUPS server and add them as printers in one click; Create queue and Remove queue ask for your password again.',
+            'Use Prepare a new print server to make the DMS SSH key, get the setup script for the server and pin its host key.',
         ],
         'sees' => [
             'One row per server: name, kind, address, whether SSH queue management is on, how many printers use it and whether it is turned on.',
         ],
         'know' => [
-            'Secrets such as SSH keys are never shown on this page.',
+            'Secrets such as SSH keys are never shown on this page. Only the public key of a new key pair is shown.',
+            'The setup script only shares queues to the subnet you type, with no remote administration. ipps:// needs the PCs to trust the CUPS certificate; plain ipp:// is not encrypted.',
             'Turning a server off never removes printers from PCs. A server that printers use cannot be deleted.',
         ],
         'related' => [['Printers', 'admin.printing.printers.index'], ['Printing settings', 'admin.printing.settings']],

@@ -16,6 +16,10 @@
             </label>
             <fieldset class="sm:col-span-2 grid gap-3 sm:grid-cols-2 rounded-lg border border-slate-200 p-3" data-kind-section="ipp">
                 <legend class="px-1 text-xs font-semibold">IPP printer</legend>
+                <p class="sm:col-span-2 text-xs text-slate-600" data-kind-help="ipp">Recommended. The PC adds the printer by its network address and needs no driver file: Windows uses its built-in IPP driver. Choose your CUPS print server and the queue name, or type the IPP address. If you choose a CUPS server, its address is used and the IPP address below is ignored.</p>
+                @if ($cupsServers->isEmpty())
+                    <p class="sm:col-span-2 text-xs text-amber-800" data-empty-cups>There is no CUPS print server yet, so type the IPP address. To print through CUPS, add a print server first. <a class="underline" href="{{ route('admin.printing.servers') }}">Go to Print servers</a></p>
+                @endif
                 <label class="text-xs">CUPS print server (optional)
                     <select name="connector_instance_id" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'ipp') disabled @endif>
                         <option value="">None: type the IPP address</option>
@@ -26,6 +30,10 @@
             </fieldset>
             <fieldset class="sm:col-span-2 grid gap-3 sm:grid-cols-2 rounded-lg border border-slate-200 p-3" data-kind-section="smb">
                 <legend class="px-1 text-xs font-semibold">Shared printer</legend>
+                <p class="sm:col-span-2 text-xs text-slate-600" data-kind-help="smb">The PC connects to the printer shared on the print server. The printer appears at the next sign-in of the user, not at once. Use the share name that the print server publishes.</p>
+                @if ($smbServers->isEmpty())
+                    <p class="sm:col-span-2 text-xs text-amber-800" data-empty-smb>There is no Samba or Windows print server yet, so a shared printer cannot be saved. Add a print server first, or choose another kind. <a class="underline" href="{{ route('admin.printing.servers') }}">Go to Print servers</a></p>
+                @endif
                 <label class="text-xs">Print server
                     <select name="connector_instance_id" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'smb') disabled @endif>
                         <option value="">Choose...</option>
@@ -35,6 +43,7 @@
             </fieldset>
             <fieldset class="sm:col-span-2 grid gap-3 sm:grid-cols-4 rounded-lg border border-slate-200 p-3" data-kind-section="tcpip">
                 <legend class="px-1 text-xs font-semibold">Direct TCP/IP printer</legend>
+                <p class="sm:col-span-4 text-xs text-slate-600" data-kind-help="tcpip">The PC talks to the printer itself (port 9100 for raw). It needs a driver that is already installed on the PC, or a driver package chosen below. DMS never installs a driver from a file on its own.</p>
                 <label class="text-xs">Host name or IPv4 address<input name="host" value="{{ $v('host') }}" maxlength="253" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'tcpip') disabled @endif></label>
                 <label class="text-xs">Port<input name="port" value="{{ $v('port', 9100) }}" inputmode="numeric" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'tcpip') disabled @endif></label>
                 <label class="text-xs">Protocol
@@ -44,34 +53,89 @@
                     </select></label>
                 <label class="text-xs">LPR queue (LPR only)<input name="lpr_queue" value="{{ $v('lpr_queue') }}" maxlength="80" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'tcpip') disabled @endif></label>
             </fieldset>
-            <label class="text-xs">Driver name (must already be installed on the PC)<input name="driver_name" value="{{ $v('driver_name') }}" maxlength="200" class="mt-1 w-full rounded border-slate-300 text-sm"><span class="mt-1 block text-slate-500">Needed for a direct TCP/IP printer. DMS never installs a driver from a file.</span></label>
-            <label class="text-xs">Package that installs the driver (optional)
-                <select name="driver_package_version_id" class="mt-1 w-full rounded border-slate-300 text-sm">
-                    <option value="">None</option>
-                    @foreach ($packageVersions as $pv)<option value="{{ $pv['id'] }}" @selected($v('driver_package_version_id') === $pv['id'])>{{ $pv['label'] }}</option>@endforeach
-                </select></label>
+            <div class="sm:col-span-2 grid gap-3 sm:grid-cols-2" data-driver-fields data-kind-only="tcpip smb">
+                <label class="text-xs">Driver name (must already be installed on the PC)<input name="driver_name" value="{{ $v('driver_name') }}" maxlength="200" class="mt-1 w-full rounded border-slate-300 text-sm"><span class="mt-1 block text-slate-500" data-driver-hint>Needed for a direct TCP/IP printer. DMS never installs a driver from a file.</span></label>
+                <label class="text-xs">Package that installs the driver (optional)
+                    <select name="driver_package_version_id" class="mt-1 w-full rounded border-slate-300 text-sm">
+                        <option value="">None</option>
+                        @foreach ($packageVersions as $pv)<option value="{{ $pv['id'] }}" @selected($v('driver_package_version_id') === $pv['id'])>{{ $pv['label'] }}</option>@endforeach
+                    </select></label>
+            </div>
             <label class="text-xs">Location<input name="location" value="{{ $v('location') }}" maxlength="190" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
             <label class="text-xs">Comment<input name="comment" value="{{ $v('comment') }}" maxlength="190" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
             <label class="flex items-center gap-2 text-sm sm:col-span-2"><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1" @checked((bool) $v('enabled', true))> Turned on (a turned off printer is removed from PCs at their next sync)</label>
+            <div class="sm:col-span-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-printer-preview aria-live="polite">
+                <p class="font-semibold">What the PC will receive</p>
+                <p class="mt-1" data-preview-text></p>
+                <p class="mt-1 text-xs" data-preview-reach>@if ($editing) This printer reaches {{ $affected }} PC(s) now. @else It reaches no PC until you choose a group or a PC after saving. @endif</p>
+            </div>
             <div class="sm:col-span-2 flex gap-2">
-                <x-ui.button variant="primary" type="submit">Save</x-ui.button>
+                <x-ui.button variant="primary" type="submit" data-save>Save</x-ui.button>
                 <x-ui.button variant="ghost" :href="route('admin.printing.printers.index')">Back to printers</x-ui.button>
             </div>
         </form>
+        <script type="application/json" id="printer-server-bases">@json($serverBases, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)</script>
         <script>
             (function () {
                 var form = document.querySelector('[data-printer-form]');
                 if (!form) { return; }
                 var kind = form.querySelector('[data-kind]');
+                var noSmb = form.querySelector('[data-empty-smb]') !== null;
+                var save = form.querySelector('[data-save]');
                 function sync() {
                     form.querySelectorAll('[data-kind-section]').forEach(function (s) {
                         var on = s.getAttribute('data-kind-section') === kind.value;
                         s.classList.toggle('hidden', !on);
                         s.querySelectorAll('input,select').forEach(function (el) { el.disabled = !on; });
                     });
+                    // The driver fields only matter for a direct or shared printer; they stay in the form (kept) but are hidden for IPP.
+                    form.querySelectorAll('[data-kind-only]').forEach(function (d) {
+                        d.classList.toggle('hidden', d.getAttribute('data-kind-only').split(' ').indexOf(kind.value) === -1);
+                    });
+                    if (save) { save.disabled = kind.value === 'smb' && noSmb; }
+                    // A chosen CUPS server wins over the typed IPP address.
+                    var ippSection = form.querySelector('[data-kind-section="ipp"]');
+                    var chosen = ippSection.querySelector('[name="connector_instance_id"]');
+                    var url = ippSection.querySelector('[name="ipp_url"]');
+                    if (kind.value === 'ipp' && chosen && url) { url.disabled = chosen.value !== ''; }
                 }
-                kind.addEventListener('change', sync);
+                var bases = JSON.parse(document.getElementById('printer-server-bases').textContent || '{}');
+                function val(name) { var el = form.querySelector('[data-kind-section]:not(.hidden) [name="' + name + '"]') || form.querySelector('[name="' + name + '"]'); return el ? el.value.trim() : ''; }
+                // Whole phrases (the page translator translates a script string that is a whole known phrase); %s is replaced by a value.
+                var T = {
+                    ipp: 'Printer "%s" at %s',
+                    smb: 'Printer "%s" shared as %s, which appears at the next sign-in',
+                    tcp: 'Printer "%s" at %s, driver: %s',
+                    encrypted: 'The connection is encrypted.',
+                    plain: 'The connection is not encrypted.',
+                    name: '(printer name)', queue: '(queue name)', ippAddress: '(IPP address)', share: '(share name)', server: '(print server)',
+                    host: '(host name)', driver: '(driver name needed)', raw: 'Raw (port 9100)', lpr: 'LPR'
+                };
+                function fill(t) { var a = Array.prototype.slice.call(arguments, 1), i = 0; return t.replace(/%s/g, function () { return a[i++]; }); }
+                function preview() {
+                    var k = kind.value, name = val('name') || T.name, text, enc = '';
+                    if (k === 'ipp') {
+                        var srv = val('connector_instance_id'), q = val('queue_name'), target;
+                        if (srv && bases[srv]) { target = bases[srv].ipp + (q || T.queue); } else { target = val('ipp_url') || T.ippAddress; }
+                        text = fill(T.ipp, name, target);
+                        enc = /^ipps:/i.test(target) ? T.encrypted : (/^ipp:/i.test(target) ? T.plain : '');
+                    } else if (k === 'smb') {
+                        var s2 = val('connector_instance_id'), sh = val('queue_name');
+                        text = fill(T.smb, name, (s2 && bases[s2] ? bases[s2].smb : '\\\\' + T.server + '\\') + (sh || T.share));
+                    } else {
+                        text = fill(T.tcp, name, (val('host') || T.host) + ':' + (val('port') || '9100') + ' (' + (val('protocol') === 'lpr' ? T.lpr : T.raw) + ')', val('driver_name') || T.driver);
+                    }
+                    form.querySelector('[data-preview-text]').textContent = text + (enc ? ' ' + enc : '');
+                }
+                kind.addEventListener('change', function () { sync(); defaults(); preview(); });
+                form.addEventListener('input', preview);
+                form.addEventListener('change', sync);
+                function defaults() {
+                    var port = form.querySelector('[data-kind-section="tcpip"] [name="port"]');
+                    if (kind.value === 'tcpip' && port && port.value === '') { port.value = '9100'; }
+                }
                 sync();
+                preview();
             })();
         </script>
     </section>
@@ -93,16 +157,22 @@
                 @endforelse
             </ul>
             @if ($can['deploy'])
+                @if (count($allGroups) === 0)<p class="mt-3 text-sm text-slate-600" data-no-groups>No groups yet. Create a group to send this printer to many PCs at once. <a class="underline" href="{{ route('admin.groups') }}">Go to Groups</a></p>@endif
+                @if (count($allGroups) > 0)
                 <form method="post" action="{{ route('admin.printing.printers.assign', ['printerId' => $printer->id]) }}" class="mt-3 grid gap-2 sm:grid-cols-3" data-assign-group>@csrf
                     <input type="hidden" name="target_type" value="group">
                     <label class="text-xs sm:col-span-2">Add a group<select name="target_id" class="mt-1 w-full rounded border-slate-300 text-sm">@foreach ($allGroups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach</select></label>
                     <div class="flex items-end"><x-ui.button size="sm" type="submit">Add group</x-ui.button></div>
                 </form>
+                @endif
+                @if (count($allDevices) === 0)<p class="mt-2 text-sm text-slate-600" data-no-devices>No PCs are enrolled yet. Enrol a PC first. <a class="underline" href="{{ route('admin.enroll-devices') }}">Enrol a PC</a></p>@endif
+                @if (count($allDevices) > 0)
                 <form method="post" action="{{ route('admin.printing.printers.assign', ['printerId' => $printer->id]) }}" class="mt-2 grid gap-2 sm:grid-cols-3" data-assign-device>@csrf
                     <input type="hidden" name="target_type" value="device">
                     <label class="text-xs sm:col-span-2">Add a PC<select name="target_id" class="mt-1 w-full rounded border-slate-300 text-sm">@foreach ($allDevices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select></label>
                     <div class="flex items-end"><x-ui.button size="sm" type="submit">Add PC</x-ui.button></div>
                 </form>
+                @endif
             @endif
         </section>
         @if ($can['manage'])

@@ -9,7 +9,7 @@ return [
     'print.example.org' => 'print.example.org',
     'IPP port' => 'IPP bağlantı noktası',
     'Use encrypted IPP (ipps)' => 'Şifreli IPP kullan (ipps)',
-    'Leave on. PCs then print to ipps://. Turn off only for a CUPS server without a certificate.' => 'Açık bırakın. PC\'ler o zaman ipps:// adresine yazdırır. Yalnızca sertifikasız bir CUPS sunucusu için kapatın.',
+    'On only if the PCs trust the CUPS certificate (a CA certificate below, or a certificate from your own CA). Otherwise printing over ipps fails. Off prints over ipp://, which is not encrypted.' => 'Yalnızca PC\'ler CUPS sertifikasına güveniyorsa açık olsun (aşağıdaki bir CA sertifikası veya kendi CA\'nızdan bir sertifika). Aksi halde ipps üzerinden yazdırma başarısız olur. Kapalıyken ipp:// üzerinden yazdırılır; bu şifreli değildir.',
     'CA certificate (optional)' => 'CA sertifikası (isteğe bağlı)',
     'PEM of the CA that signed the CUPS certificate, if PCs do not already trust it. A certificate is public: this is not a secret.' => 'PC\'ler zaten güvenmiyorsa, CUPS sertifikasını imzalayan CA\'nın PEM\'i. Sertifika herkese açıktır: bu bir gizli bilgi değildir.',
     'The print server is on a private network address' => 'Yazdırma sunucusu özel ağ adresinde',

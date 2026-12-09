@@ -2,6 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\ConnectorInstance;
+use App\Services\Printing\PaperCutStatus;
 use App\Services\Printing\PrintReconciler;
 use App\Support\Tenancy;
 use Illuminate\Console\Command;
@@ -27,13 +29,13 @@ class PrintingTickCommand extends Command
             } catch (Throwable $e) {
                 report($e);
             }
-            $status = '\\App\\Services\\Printing\\PaperCutStatus';
-            if (class_exists($status) && method_exists($status, 'refresh')) {
-                try {
-                    app($status)->refresh();
-                } catch (Throwable $e) {
-                    report($e);
+            try {
+                $papercut = ConnectorInstance::firstEnabled('papercut');
+                if ($papercut !== null) {
+                    app(PaperCutStatus::class)->refresh($papercut);
                 }
+            } catch (Throwable $e) {
+                report($e);
             }
         });
         $this->info("Printing: checked {$totals['checked']} PC(s), queued {$totals['queued']}, refused {$totals['refused']}, new {$totals['discovered']}.");

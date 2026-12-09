@@ -10,7 +10,7 @@
             @endif
         </div>
         @if ($servers->isEmpty())
-            <p class="mt-3 text-sm text-slate-600">No print server yet. DMS does not install one: connect the CUPS or Samba server your organization already runs.</p>
+            <p class="mt-3 text-sm text-slate-600">No print server yet. DMS does not install one: connect the CUPS or Samba server your organization already runs.@if ($noServer) You said you only use direct network printers.@endif</p>
         @else
             <div class="mt-3 overflow-x-auto"><table class="min-w-full text-sm">
                 <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Kind</th><th class="py-2 pr-3">Address</th><th class="py-2 pr-3">Queue management</th><th class="py-2 pr-3">Printers</th><th class="py-2 pr-3">State</th><th></th></tr></thead>
@@ -22,7 +22,17 @@
                         <td class="py-2 pr-3">{{ $s['host'] }}</td>
                         <td class="py-2 pr-3">{{ $s['ssh'] ? 'SSH on' : 'Off' }}</td>
                         <td class="py-2 pr-3">{{ $s['printers'] }}</td>
-                        <td class="py-2 pr-3"><x-ui.badge :tone="$s['instance']->enabled ? 'success' : 'neutral'" :label="$s['instance']->enabled ? 'Turned on' : 'Turned off'" /></td>
+                        <td class="py-2 pr-3" id="server-{{ $s['instance']->id }}">
+                            @if (! $s['instance']->enabled)
+                                <x-ui.badge tone="neutral" label="Turned off" />
+                            @elseif ($s['answers'])
+                                <x-ui.badge tone="success" label="Answers" />
+                            @else
+                                <x-ui.badge tone="danger" label="Does not answer" />
+                                @if ($s['error'] !== '')<div class="mt-1 text-xs text-slate-600">{{ $s['error'] }}</div>@endif
+                                @if ($can['integrations'])<a class="text-xs underline" href="{{ route('admin.integrations.edit', ['id' => $s['instance']->id]) }}">Test the connection</a>@endif
+                            @endif
+                        </td>
                         <td class="py-2 text-right">@if ($can['integrations'])<a class="underline" href="{{ route('admin.integrations.edit', ['id' => $s['instance']->id]) }}">Edit</a>@endif</td>
                     </tr>
                 @endforeach
@@ -31,7 +41,6 @@
         @endif
         <p class="mt-3 text-xs text-slate-500">Turning a server off or removing it never removes printers from PCs. A server that printers still use cannot be deleted.</p>
     </section>
-    @if (class_exists(\App\Services\Printing\Server\LpadminCommands::class))
-        @includeIf('admin.printing.partials.queues', ['servers' => $servers, 'can' => $can])
-    @endif
+    @include('admin.printing.partials.queues')
+    @include('admin.printing.partials.server-setup')
 </x-printing.page>

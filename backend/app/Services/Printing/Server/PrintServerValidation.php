@@ -2,26 +2,26 @@
 
 namespace App\Services\Printing\Server;
 
+use App\Services\Printing\PrintingRules;
+
 /**
- * The shared print validation rules (docs/strategy/PRINTING.md, "Validation"), local to the server-side queue stream until
- * App\Services\Printing\PrintingRules is merged; keep the patterns identical.
+ * The print validation rules used for queue management on a print server. Host, queue and IPP address rules come from
+ * App\Services\Printing\PrintingRules (one source of truth, docs/strategy/PRINTING.md, "Validation"); only the text rules
+ * (description, location) and socket:// belong here.
  */
 final class PrintServerValidation
 {
-    public const HOST = '/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*$/D';
-    public const QUEUE = '/^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/D';
-    private const IPP_PATH = '/^\/[A-Za-z0-9._\/-]{0,200}$/D';
     /** Description and location: letters, digits and a few separators only; no quotes, backslashes, control characters. */
     public const TEXT = '/^[\p{L}\p{N}][\p{L}\p{N} ._,:()+#\/-]{0,119}$/Du';
 
     public static function queue(string $queue): bool
     {
-        return preg_match(self::QUEUE, $queue) === 1;
+        return PrintingRules::queue($queue);
     }
 
     public static function host(string $host): bool
     {
-        return preg_match(self::HOST, $host) === 1;
+        return PrintingRules::host($host);
     }
 
     public static function text(string $text): bool
@@ -40,13 +40,11 @@ final class PrintServerValidation
         $scheme = $m[1];
         $port = isset($m[3]) && $m[3] !== '' ? (int) $m[3] : null;
         $path = $m[4] ?? '';
-        if (! self::host($m[2]) || ($port !== null && ($port < 1 || $port > 65535))) {
-            return false;
-        }
         if ($scheme === 'socket') {
-            return $port !== null && $path === '';
+            return PrintingRules::host($m[2]) && $port !== null && $port >= 1 && $port <= 65535 && $path === '';
         }
 
-        return $path === '' || preg_match(self::IPP_PATH, $path) === 1;
+        // An address without a path is fine for a device; the shared IPP rule wants one, so test it with "/".
+        return PrintingRules::ippUrl($scheme.'://'.$m[2].($port !== null ? ':'.$port : '').($path === '' ? '/' : $path));
     }
 }

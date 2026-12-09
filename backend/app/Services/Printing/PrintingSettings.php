@@ -17,6 +17,7 @@ final class PrintingSettings
     public const KEY_ENABLED = 'printing.enabled';
     public const KEY_AUTHORITY = 'printing.printer_authority';
     public const KEY_PAPERCUT_PACKAGE = 'printing.papercut_package_version_id';
+    public const KEY_NO_SERVER = 'printing.no_print_server';
 
     public function enabled(): bool
     {
@@ -61,6 +62,17 @@ final class PrintingSettings
     public function setPapercutPackageVersionId(?string $id, ?int $by = null): void
     {
         $this->put(self::KEY_PAPERCUT_PACKAGE, $id ?? '', $by);
+    }
+
+    /** True when the admin said they only use direct network printers (no print server): the setup checklist treats that step as done. */
+    public function noPrintServer(): bool
+    {
+        return $this->settingBool(self::KEY_NO_SERVER, false);
+    }
+
+    public function setNoPrintServer(bool $value, ?int $by = null): void
+    {
+        $this->put(self::KEY_NO_SERVER, $value, $by);
     }
 
     private function put(string $key, mixed $value, ?int $by): void

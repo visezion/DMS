@@ -200,6 +200,25 @@ Before the first PC, check this list (also on the dashboard: Docs, "Prepare the 
    (inventory refresh) on each.
 3. Try the things you will use: a policy, a Group Policy refresh, a package install, and Windows sign-in if you use it.
 
+#### Optional: a print server for the Printing module (pilot)
+
+Skip this unless you will deploy printers with DMS (runbook: `docs/runbooks/operations.md`, "Printing"). The print server is a
+**separate Ubuntu machine** (CUPS, optionally Samba), never the DMS server and never the domain controller. The DMS
+server's own ports (80, 443, 9443) do not change. On the print server open:
+
+```bash
+sudo ufw allow from <PC-network>/16 to any port 631 proto tcp      # IPP/IPPS from the PCs
+sudo ufw allow from <PC-network>/16 to any port 445 proto tcp      # SMB printing (only if you share queues with Samba)
+sudo ufw allow from <PC-network>/16 to any port 135 proto tcp      # RPC endpoint mapper (SMB printing, Windows 11)
+sudo ufw allow from <PC-network>/16 to any port 49152:49200 proto tcp   # Samba's RPC range; pin it in smb.conf: rpc server dynamic port range = 49152-49200
+sudo ufw allow from <DMS-server-IP> to any port 22 proto tcp       # SSH from DMS only (queue management)
+```
+
+Open 445, 135 and the RPC range only when you use SMB printers; IPP-only setups need just 631 and 22. If PaperCut is used,
+the DMS server must reach the PaperCut web-services port (default 9192) and PaperCut must list the DMS address in
+`auth.webservices.allowed-addresses`. Do not enable the Windows named-pipe printing workaround to avoid opening these
+ports: use IPP instead. Not yet tested against a real Samba print server.
+
 ### A8. Checks before you build the live server
 
 | Check | How | Pass when |

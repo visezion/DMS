@@ -11,6 +11,9 @@ use App\Integrations\Support\SchemaValidator;
 use App\Models\ConnectorInstance;
 use App\Models\Printing\Printer;
 use App\Services\AuditLogger;
+use App\Support\Tenancy;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -34,6 +37,48 @@ class ConnectorManager
      * @param  array<string,mixed>  $input  raw form input keyed by schema property
      */
     public function create(string $connectorId, string $name, array $input, ?int $userId = null): ConnectorInstance
+    {
+        if ($connectorId !== 'papercut') {
+            return $this->createInstance($connectorId, $name, $input, $userId);
+        }
+        // One PaperCut connection per organisation: the check and the insert run under one lock so two requests cannot both pass.
+        $lock = Cache::lock('connector-create:papercut:'.(Tenancy::currentId() ?? 'platform'), 15);
+        try {
+            $lock->block(5);
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages(['connector' => 'Another PaperCut connection is being saved. Try again in a moment.']);
+        }
+        try {
+            return $this->createInstance($connectorId, $name, $input, $userId);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Stores one secret field (for example a generated SSH key) without touching anything else, and audits that it was set
+     * (never the value). The caller shows the value only if it is public.
+     */
+    public function storeSecret(ConnectorInstance $instance, string $field, string $value, ?int $userId = null): ConnectorInstance
+    {
+        $manifest = $this->registry->manifest($instance->connector);
+        if (! in_array($field, $manifest->secretFields(), true)) {
+            throw ValidationException::withMessages(['secret' => 'This setting is not a secret field of the integration.']);
+        }
+        $before = $this->auditShape($manifest, $instance);
+        $secrets = (array) ($instance->secrets ?? []);
+        $secrets[$field] = $value;
+        $instance->secrets = $secrets;
+        $instance->save();
+        $this->audit->log('integration.secret_set', 'connector_instance', $instance->id, $before, $this->auditShape($manifest, $instance) + ['secret_field' => $field], $userId);
+
+        return $instance;
+    }
+
+    /**
+     * @param  array<string,mixed>  $input
+     */
+    private function createInstance(string $connectorId, string $name, array $input, ?int $userId): ConnectorInstance
     {
         $manifest = $this->registry->manifest($connectorId);
         $name = $this->cleanName($name);

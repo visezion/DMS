@@ -1,3 +1,12 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-printing">
+            <p class="font-medium text-slate-900">Printing (pilot): printers from DMS to Windows PCs.</p>
+            <p>- New Printing module: connect your own CUPS or Samba print server, add printers (IPP, SMB or direct TCP/IP) and assign them to groups. It needs agent 1.10.0 or newer and is off until you turn it on.</p>
+            <p>- DMS can import, create and remove queues on the print server over a pinned SSH connection; every change asks for your password and is audited. An optional read-only PaperCut connector shows health and checks usernames.</p>
+            <p>- Security: DMS refuses any policy or Group Policy setting that would let standard users install printer drivers or turn off print encryption. The Group Policy catalog no longer offers "Only administrators install printer drivers: No".</p>
+            <p>- Fixed: a PC enrolled with a USB kit or a sealed image into a group now receives that group's policies and packages.</p>
+            <p>- Fixed: after DMS was moved to another drive or folder, agents stopped running jobs because the signing keys were looked for at their old path. DMS now also finds them in its key folder.</p>
+            <p>- Pilot: tested with automated tests only. A real Samba print server and a live PaperCut server have not been tested end to end yet.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-before-enroll">
             <p class="font-medium text-slate-900">0.9.10: Docs: a checklist before you enroll PCs.</p>
             <p>- Getting started has a new step between installing the server and enrolling a PC: HTTPS, the addresses in the server certificate, building and activating the agent on Agent delivery, the connectivity test and the network path.</p>

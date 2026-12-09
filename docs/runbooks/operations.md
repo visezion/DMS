@@ -417,6 +417,127 @@ The policy page warns when another DMS policy sets the same registry value diffe
 - A PC does not join its OU group: check that the directory sync links its computer account to the device (Directory, Computers: the device column) and that the OU path matches the rule (`within /Campus/Lab 1` also covers sub-OUs). Press Update members now on the group page.
 - "The rule would take N of M devices out of the group at once": usually a failed or partial directory sync. Fix the sync first; if the change is real, update past the safety limit (type SYNC). Leaving queues the removal profiles of the group policies.
 
+## Printing (pilot)
+
+Status: **pilot.** Covered by automated tests with fakes. Not yet tested end to end against a real Samba print server or a
+live PaperCut server: run the steps below on a test group first and record what you see. Contract:
+`docs/strategy/PRINTING.md`. DMS does not install or host a print server; it connects to the CUPS or Samba server your
+organization runs.
+
+### Set up printing
+
+1. **Check the agent.** PCs need agent 1.10.0 or newer. Build and activate it on Agent delivery and let the test PCs
+   upgrade. Older PCs are shown as "refused: agent too old" and are picked up after they upgrade.
+2. **Turn printing on.** Printing, Settings, "Turn printing on for this organization", Save. Leave "Who manages the
+   printers" on DMS unless PaperCut Print Deploy hands out your printers.
+3. **Add the print server to DMS.** Printing, Print servers, "Add a CUPS server" or "Add a Samba or Windows print
+   server" (this opens Integrations). Enter only the name and the address and save. Do not enter a key: DMS makes and
+   stores it in the next step. For a Windows print server leave the Samba/CUPS box off: DMS then only deploys
+   connections to its shares and cannot create queues (skip step 4 for it).
+4. **Prepare the print server (Ubuntu 22.04/24.04).** On Print servers, under "Prepare a new print server", for your
+   server:
+   1. "Make the key" (asks for your admin password). DMS stores the private key encrypted and never shows it; it shows
+      only the public key.
+   2. "Show the script": type the PC subnet (for example `192.168.10.0/24`), the DMS server address (so the connection
+      test and SSH are allowed if DMS is outside that subnet) and, for SMB printers, tick the Samba box. Copy the script
+      to the server, read it, and run `sudo bash prepare-print-server.sh`. The script installs CUPS (and Samba), makes
+      the no-sudo `lpadmin` user with the public key, shares queues only to the subnet, sets the firewall when ufw is
+      on, and prints the host key fingerprint and the CUPS certificate at its end.
+   3. "Pin it": paste the SHA256 fingerprint the script printed. DMS then refuses a server whose key changes.
+   4. Then "Import queues" reads what the server has (read only) and proves the connection.
+   If you keep "Use encrypted IPP" on, paste the printed CUPS certificate into "CA certificate" of the print server (or
+   install it on the PCs); the CUPS certificate is self-signed, so otherwise printing over ipps fails. Join the server to
+   the domain yourself first if you want domain accounts for SMB shares; DMS does not do that.
+   Appendix (only if you cannot run the script): set up by hand with `apt install cups samba`, `load printers = yes`,
+   `printing = cups` and `printcap name = cups` in `smb.conf`, a normal user in `lpadmin` with no sudo and the public key
+   in its `authorized_keys`, and read the host key with `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub -E sha256`.
+5. **Import the queues.** Print servers, "Import queues" reads what the server already has (read only). Nothing changes on
+   the server. Imported queues become printers you can edit.
+6. **Add printers.** Printing, Printers, Add. Pick the kind: `ipp` (default, a CUPS queue or a printer that speaks IPP),
+   `smb` (`\\server\queue`) or `tcpip` (direct, driver already on the PCs). To create a new queue on the server, use
+   "Create queue" on Print servers (needs your password again); it is audited. To remove one, use "Remove queue" (also
+   password-confirmed). Removing a queue never removes printers from PCs by itself: remove the printer in DMS first.
+7. **Drivers for SMB printers.** DMS never uploads drivers to Samba. Either use `ipp` (no driver to manage) or upload the
+   driver to the print server with Windows Print Management (Print Server, Drivers, Add driver) and set the same
+   driver name on the printer in DMS. For `tcpip` and driver-dependent `smb` printers, install the driver package on the
+   PCs first (a normal package from Software Packages).
+8. **Assign to a group.** On the printer, Assignments, pick a group (or one PC) and save. Start with a pilot group.
+9. **Check the PCs.** Printing overview and the Printing panel on the PC or group page show the status per printer. An
+   `ipp` printer is `installed` within minutes. An `smb` printer is `pending_logon` until the next user sign-in. If a PC
+   shows nothing, use "Sync now" on the PC and read the refusal text.
+
+### PaperCut (optional)
+
+DMS ships nothing of PaperCut and needs no PaperCut licence of its own. You use the PaperCut server and the client files
+your organization already has.
+
+1. In PaperCut, add the DMS server address to `auth.webservices.allowed-addresses` (System, Config editor) and create the
+   web-services token and a health API key. Without this PaperCut answers 403 (see the incident below).
+2. Printing, Settings, "Connect PaperCut" (Integrations): server address, client port 9191, API port 9192, your CA
+   certificate if PaperCut uses a private one, the token and the health key, and tick that your organization is licensed
+   for PaperCut. Save and test. The connector is read only (health, printers in error, username check).
+3. Upload `pc-client-admin-deploy.msi` from **your own** `\\<papercut server>\PCClient\win` as a package (Software
+   Packages) and choose it in Printing, Settings, "PaperCut client package". Deploy that package to the groups like any
+   other. DMS then writes `config.properties` (`server-name`, `server-ip`, `server-port`) and the autostart entry on
+   those PCs, and removes only what it added.
+4. Use the username check on the PaperCut card to confirm that a few directory sign-in names exist in PaperCut. A name
+   that PaperCut does not know prints under another account or is refused by PaperCut.
+5. If PaperCut Print Deploy hands out the printers, set "Who manages the printers" to PaperCut Print Deploy: DMS then
+   installs only the client settings and adds or removes no printer.
+
+### Incident: a printer stays `pending_logon`
+
+An `smb` printer is added as a machine-wide connection and Windows shows it at the **next user sign-in**. Ask the person to
+sign out and in (or reboot the PC). If it is still missing after a sign-in: check the print server name resolves from the
+PC, TCP 445 and 135 are open, the PC can open `\\<server>\<queue>` in Explorer, and the driver is on the server (see
+"driver missing"). A PC that nobody signs in to never shows it: use `ipp` for those PCs.
+
+### Incident: `refused_wpp`
+
+Windows protected print mode is on, which blocks `smb` and `tcpip` printers. Change the printer to `ipp` (CUPS or the
+printer itself). Do not turn protected print mode off only for DMS; that is your Windows policy to decide.
+
+### Incident: `conflict_existing`
+
+A printer with the same name already exists on the PC and DMS did not add it, so DMS never touches it. Rename the printer
+in DMS, or remove the old one on the PC yourself. Do not expect DMS to adopt it.
+
+### Incident: Windows 11 cannot add an SMB printer from Samba (RPC over TCP)
+
+Windows 11 uses RPC over TCP with packet privacy for printing. Samba's print service must be reachable over TCP:
+- On the print server open **TCP 135** (the endpoint mapper) and the **dynamic RPC range** Samba uses, or pin it in
+  `smb.conf` and open only that range (for example `rpc server dynamic port range = 49152-49200`; restart `smbd`).
+  Also TCP 445 for SMB.
+- **Never** turn on the named-pipe workaround (`RpcUseNamedPipeProtocol`) or turn off `RpcAuthnLevelPrivacyEnabled` on the
+  PCs. DMS refuses these settings in policies and Group Policy on purpose: they weaken Point and Print.
+- If it still fails, use `ipp`: add the same CUPS queue as an `ipp` printer (port 631 from the PCs). This needs no
+  driver and no RPC.
+
+### Incident: driver missing
+
+An `smb` printer with a driver name shows `failed` "driver not installed" when the PC does not have the driver, and a
+`tcpip` printer fails when the driver is not in the driver store. DMS never installs drivers from a path. Install the
+driver as a package on the PCs first (deploy it to the same group), or switch to `ipp`. Standard users cannot install
+drivers and DMS will not change that.
+
+### Incident: agent too old
+
+The PC shows "refused: agent too old". Printing needs agent 1.10.0 or newer. Build and activate a newer agent on Agent
+delivery; the PC upgrades on its own and the next tick (5 minutes) sends the printers. Nothing else is needed.
+
+### Incident: PaperCut answers 403
+
+The PaperCut card shows "403" or "not allowed". PaperCut refused DMS's address. Add the DMS server address (the one PaperCut
+sees, behind NAT the NAT address) to `auth.webservices.allowed-addresses` and save. Check the token and the health key.
+If PaperCut uses a private CA, paste it into the connector. DMS refuses redirects and private addresses unless "Allow
+private network" is on for the connector.
+
+### Incident: nothing reaches a PC
+
+Open the PC in Printing, read the refusal (printing off, agent too old, not Windows, decommission running). A PC that is
+refused is picked up by the tick after the cause is fixed. Check Jobs for the `print_sync` job and its result. Printing
+jobs are never retried automatically, because the next tick sends the current state anyway.
+
 ## Load test before a large roll-out
 Use `tools/loadtest` (see its README) against a staging copy, never production: `php artisan dms:loadtest:devices seed --count=500 --out=devices.json` on staging (refused when APP_ENV=production), then `php tools/loadtest/dms-loadtest.php --base=https://staging/api/v1 --devices=devices.json --concurrency=50 --duration=300`, then `php artisan dms:loadtest:devices purge` and delete devices.json (it holds private keys). Requests are signed like real agents. SQLite and `php artisan serve` cannot carry concurrent load; use the production stack (PostgreSQL, php-fpm) with the configuration cached (`php artisan config:cache route:cache event:cache`).
 - Refused requests are counted with the server's reason (`HTTP 401 replay_detected`, `invalid_signature`, `missing_signing_identity` ...). Many `missing_signing_identity` on Apache with threaded PHP (Windows) without cached configuration come from `.env` being read unsafely across threads, not from the devices.

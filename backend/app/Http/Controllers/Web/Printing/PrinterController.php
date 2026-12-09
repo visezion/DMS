@@ -12,6 +12,7 @@ use App\Models\Printing\Printer;
 use App\Models\Printing\PrinterAssignment;
 use App\Models\User;
 use App\Services\Printing\PrinterService;
+use App\Services\Printing\PrintingRules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -118,6 +119,7 @@ class PrinterController extends Controller
             'printer' => $printer,
             'cupsServers' => ConnectorInstance::query()->where('connector', 'cups')->orderBy('name')->get(['id', 'name']),
             'smbServers' => ConnectorInstance::query()->where('connector', 'smb_print_server')->orderBy('name')->get(['id', 'name']),
+            'serverBases' => $this->serverBases(),
             'packageVersions' => $versions->map(fn ($v) => ['id' => (string) $v->id, 'label' => ($names[$v->package_id] ?? 'Package').' '.$v->version])->all(),
             'assignments' => collect(),
             'targetNames' => ['device' => collect(), 'group' => collect()],
@@ -126,6 +128,22 @@ class PrinterController extends Controller
             'affected' => 0,
             'can' => ['manage' => true, 'deploy' => false, 'integrations' => false],
         ];
+    }
+
+    /** What the PC would receive per print server (address prefix of an IPP queue, SMB prefix), for the live preview in the form. @return array<string,array{ipp:string,smb:string}> */
+    private function serverBases(): array
+    {
+        $out = [];
+        foreach (ConnectorInstance::query()->whereIn('connector', ['cups', 'smb_print_server'])->get() as $i) {
+            $host = trim((string) ($i->config['host'] ?? ''));
+            if (! PrintingRules::host($host)) {
+                continue;
+            }
+            $tls = array_key_exists('use_tls', (array) $i->config) ? (bool) $i->config['use_tls'] : true;
+            $out[(string) $i->id] = ['ipp' => ($tls ? 'ipps' : 'ipp').'://'.$host.':'.(int) ($i->config['ipp_port'] ?? 631).'/printers/', 'smb' => '\\\\'.$host.'\\'];
+        }
+
+        return $out;
     }
 
     /** @return array<string,bool> */

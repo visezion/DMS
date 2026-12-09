@@ -351,6 +351,7 @@
                 ['guide-group-policy', 'Group Policy (Samba AD)'],
                 ['guide-imaging', 'Windows images (Imaging)'],
                 ['guide-network', 'Network'],
+                ['guide-printing', 'Printing'],
                 ['guide-policies', 'Policies'],
                 ['guide-patching', 'Patching'],
                 ['guide-remote', 'Remote support'],
@@ -530,6 +531,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                     <li><strong>Run Connectivity Test</strong> on Agent delivery. It checks from the server that the agent endpoints answer.</li>
                     <li><strong>Open the network path.</strong> PCs must reach the server on TCP 443 (port 80 only redirects to 443). Use a DNS name the PCs can resolve or the LAN IP of the server, never localhost.</li>
                     <li><strong>Optional: create a group</strong> in Groups, for example one per lab room, so new PCs can go straight into it.</li>
+                    <li><strong>Optional: printing.</strong> If you will deploy printers, you need agent 1.10.0 or newer and a CUPS or Samba print server of your own. See <a href="#guide-printing">Printing</a>. It can wait until the first PCs are enrolled.</li>
                 </ol>
                 <p class="dk-label">Ubuntu: check and fix the certificate addresses from a terminal</p>
                 <div class="dk-code"><pre><code>sudo dmsctl exec php artisan dms:pki status
@@ -894,6 +896,30 @@ Students
                     <li>Also on Network: address conflicts, search by IP, MAC, name or vendor, and optional NetBox, LibreNMS and Zabbix integrations.</li>
                 </ul>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions</strong><code>network.view</code>, <code>network.manage</code> and <code>network.probe</code>. AI cannot scan, sweep, poll or wake a device.</div></x-ui.alert>
+            </section>
+
+            <section id="guide-printing" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Printing</h2>
+                <p class="dk-lead">Give lab PCs their printers from one place. DMS connects to the CUPS or Samba print server your organization already runs. Open <strong>Printing</strong> in the console.</p>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Pilot</strong>Printing is tested with automated tests only. A real Samba print server and a live PaperCut server have not been tested end to end yet: try a small test group first.</div></x-ui.alert>
+                <ol class="dk-steps">
+                    <li><strong>Turn it on</strong> in Printing, Settings. Printing is off until you do.</li>
+                    <li><strong>Add your print server</strong> in Printing, Print servers: a CUPS server, or a Samba or Windows print server. DMS installs nothing on it. Add the address first (no key). For a new Ubuntu server, then use "Prepare a new print server" on the same page: make the key, run the script it shows, and pin the fingerprint the script prints.</li>
+                    <li><strong>Import the queues</strong> the server already has (read only), or create a queue from DMS. Creating and removing a queue asks for your password again.</li>
+                    <li><strong>Add printers</strong> in Printing, Printers, then <strong>assign</strong> each one to a group or a PC. Start with a pilot group.</li>
+                    <li><strong>Check the PCs.</strong> Each PC shows the state of every printer. Use Sync now on a PC to send the list again.</li>
+                </ol>
+                <ul class="dk-list">
+                    <li><strong>Printer kinds.</strong> IPP (the default and the safest: no driver to manage), SMB (<code>\\server\queue</code>, appears at the next user sign-in) and direct TCP/IP (the driver must already be on the PC).</li>
+                    <li><strong>What DMS sends.</strong> One list per PC: everything it should have. The agent adds what is missing and removes only printers DMS added. A printer with the same name that DMS did not add is never touched.</li>
+                    <li><strong>States.</strong> installed, waiting for the next sign-in, refused by protected print mode, name already used, or failed with a reason.</li>
+                    <li><strong>Agent 1.10.0 or newer</strong> is needed. Older PCs are shown as refused and get their printers after they upgrade.</li>
+                    <li><strong>PaperCut (optional).</strong> Connect your own PaperCut server (read only: health, printers in error, username check), add the DMS address to PaperCut's allowed addresses, and upload the client installer from your own PaperCut share as a package. DMS ships nothing of PaperCut.</li>
+                </ul>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Windows security is never lowered</strong>DMS refuses any policy or Group Policy setting that would let standard users install printer drivers or turn off print encryption. If Windows 11 cannot print to a Samba share, use IPP instead; do not use the named-pipe workaround.</div></x-ui.alert>
+                <p><strong>Firewall on the print server:</strong> 631 from the PCs (IPP), 445 and 135 plus the Samba RPC port range for SMB printing, 22 from the DMS server only.</p>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions</strong><code>printing.view</code>, <code>printing.manage</code> and <code>printing.deploy</code>. AI cannot add, assign or remove a printer.</div></x-ui.alert>
             </section>
 
             <section id="guide-policies" class="dk-section" data-docs-section>

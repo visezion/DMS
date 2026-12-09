@@ -10,6 +10,37 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+### Added
+
+- **Printing module (pilot).** Deploy printers to Windows PCs from DMS, with print servers your organization already runs:
+  CUPS, Samba with CUPS, a Windows print server, and an optional read-only PaperCut connector. Needs **agent 1.10.0**
+  (older PCs are shown as refused and picked up after they upgrade). Printers can be `ipp`/`ipps` (default), `smb`
+  (`\\server\queue`) or direct `tcpip`; assign them to groups or single PCs. Each PC gets one `print_sync` job with the
+  complete list it should have (desired state); DMS removes only printers it added; `dms:printing:tick` reconciles every
+  5 minutes. Queues can be imported, created and removed on the print server over pinned SSH (password-confirmed,
+  audited). New inventory section `printers`. New permissions `printing.view`, `printing.manage`, `printing.deploy`.
+  Docs: `docs/strategy/PRINTING.md`, runbook "Printing", Docs page guide "Printing". **Status: pilot.** Tested with
+  automated tests and fakes only: a real Samba print server and a live PaperCut server are **not yet tested** end to end.
+  PaperCut files are never shipped; the customer uploads their own client MSI as a package.
+
+### Security
+
+- **Point and Print can no longer be weakened.** DMS refuses any policy, Group Policy entry, catalog entry or older stored
+  rule that would let standard users install printer drivers or switch off print encryption
+  (`NoWarningNoElevationOnInstall`, `UpdatePromptSettings`, `RestrictDriverInstallationToAdministrators` = 0,
+  `RpcUseNamedPipeProtocol`, `RpcAuthnLevelPrivacyEnabled` = 0), in the dashboard and in the admin API (which had no such
+  check). A refused older rule skips only that policy and no longer blocks a PC's other policies.
+- The Group Policy catalog no longer offers "Only administrators install printer drivers: No". A GPO that already stores
+  that value cannot be saved until the setting is changed.
+
+### Fixed
+
+- A PC enrolled with a USB kit or a sealed-image token into a group never received that group's policies and packages.
+  It now does (and also receives that group's printers).
+- After DMS was moved to another drive or folder (restore, new server), it could no longer read its signing keys because
+  their old absolute paths were stored: the keyset was not signed and agents stopped running jobs. DMS now also looks for
+  the same key file in its key folder (never outside it).
+
 ## [0.9.10] - 2026-12-09
 
 ### Changed

@@ -174,6 +174,7 @@ final class PaperCutApi
         }
         $reader = new XMLReader;
         $prev = libxml_use_internal_errors(true);
+        libxml_clear_errors();
         try {
             if (! $reader->XML($xml, 'UTF-8', LIBXML_NONET | LIBXML_NOCDATA)) {
                 throw new RuntimeException('The PaperCut answer is not valid XML.');

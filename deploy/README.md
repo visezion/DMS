@@ -34,6 +34,10 @@ The full output is in `/var/log/dms-install.log` (root only).
 
 Ports to open in the server firewall: **80** (HTTP, and the redirect to HTTPS), **443** (after `dmsctl enable-tls`), and **9443** only with `--with-identity` (the PCs reach the sign-in service there). Database and cache are never published.
 
+Printing (optional, pilot): the DMS server needs no new port. A print server (CUPS, optionally Samba) is a separate machine
+that you run; open on **it** TCP 631 (IPP from the PCs), 445 and 135 plus the Samba RPC range (SMB printing only) and 22 from
+the DMS server only. Details and the `ufw` lines: `UBUNTU_GO_LIVE.md` (A7, "a print server for the Printing module").
+
 After install: open `http://<server>/setup`, enter the setup token, finish the wizard, then `sudo dmsctl enable-tls`. Add Windows sign-in later with `sudo dmsctl enable-identity` (details below). Upgrades: `sudo dmsctl version` shows the newest stable release, `sudo dmsctl upgrade` installs it. Deploying from GitHub with an approval step: `docs/RELEASING.md`.
 
 ### Windows Server

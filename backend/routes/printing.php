@@ -1,6 +1,9 @@
 <?php
 
 use App\Http\Controllers\Web\Printing\PrinterController;
+use App\Http\Controllers\Web\Printing\PrintingPapercutController;
+use App\Http\Controllers\Web\Printing\PrintQueueController;
+use App\Http\Controllers\Web\Printing\PrintServerSetupController;
 use App\Http\Controllers\Web\Printing\PrintingController;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +25,19 @@ Route::middleware('auth')->prefix('admin/printing')->name('admin.printing.')->gr
         Route::post('/printers/{printerId}', [PrinterController::class, 'update'])->middleware('throttle:30,1')->name('printers.update');
         Route::post('/printers/{printerId}/delete', [PrinterController::class, 'destroy'])->middleware('throttle:30,1')->name('printers.delete');
         Route::post('/settings', [PrintingController::class, 'updateSettings'])->middleware('throttle:30,1')->name('settings.update');
+        Route::post('/servers/{serverId}/queues/import', [PrintQueueController::class, 'import'])->middleware('throttle:20,1')->name('servers.queues.import');
+        Route::post('/servers/{serverId}/queues/add-printers', [PrintQueueController::class, 'addPrinters'])->middleware('throttle:20,1')->name('servers.queues.add');
+        Route::post('/servers/{serverId}/queues/create', [PrintQueueController::class, 'create'])->middleware('throttle:10,1')->name('servers.queues.create');
+        Route::post('/servers/{serverId}/queues/remove', [PrintQueueController::class, 'remove'])->middleware('throttle:10,1')->name('servers.queues.remove');
+        Route::post('/servers/no-server', [PrintServerSetupController::class, 'noServer'])->middleware('throttle:30,1')->name('servers.no-server');
+        Route::post('/papercut/refresh', [PrintingPapercutController::class, 'refresh'])->middleware('throttle:12,1')->name('papercut.refresh');
+        Route::post('/papercut/check-user', [PrintingPapercutController::class, 'checkUser'])->middleware('throttle:30,1')->name('papercut.check-user');
+        // Preparing a print server changes the connector's secrets: it also needs the integrations permission.
+        Route::middleware('permission:settings.manage')->group(function () {
+            Route::post('/servers/{serverId}/setup/key', [PrintServerSetupController::class, 'generateKey'])->middleware('throttle:10,1')->name('servers.setup.key');
+            Route::post('/servers/{serverId}/setup/script', [PrintServerSetupController::class, 'script'])->middleware('throttle:30,1')->name('servers.setup.script');
+            Route::post('/servers/{serverId}/setup/fingerprint', [PrintServerSetupController::class, 'fingerprint'])->middleware('throttle:20,1')->name('servers.setup.fingerprint');
+        });
     });
 
     Route::middleware('permission:printing.deploy')->group(function () {
