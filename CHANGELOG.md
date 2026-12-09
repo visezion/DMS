@@ -10,6 +10,22 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.9.8] - 2026-12-09
+
+### Fixed
+
+- **Agent Delivery, Build and Register failed on Linux servers with "error CS1002: ; expected"** in
+  `VhdxSessionManager.cs` line 287. The Docker image builds the agent with the .NET 8 SDK, whose C# compiler reads
+  `x is A or B ? [ ... ] : []` differently from the newer compiler the Windows build and the test servers use; brackets around
+  the condition make both read it the same. Reproduced and tested with the .NET 8 SDK and `build-agent.sh` on a Windows PC
+  (same error before, a complete agent bundle after).
+
+### Added
+
+- A GitHub check that builds the agent on Linux with the .NET 8 SDK and `build-agent.sh`, exactly as Build and Register does
+  in the Docker container, and checks the bundle (agent, updater, .NET runtime, installer scripts). Code that only the
+  newer compiler accepts can no longer reach a release.
+
 ## [0.9.7] - 2026-12-09
 
 ### Fixed
