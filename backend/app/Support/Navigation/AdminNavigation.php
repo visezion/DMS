@@ -106,6 +106,7 @@ final class AdminNavigation
                 'key' => 'rooms', 'label' => 'Classrooms and network', 'icon' => 'graduation-cap', 'items' => [
                     self::item('classroom', 'Classrooms', 'admin.classroom.index', ['admin.classroom*'], 'graduation-cap', ['perm' => [['classroom.view', 'classroom.teach', 'classroom.manage']], 'data' => 'data-classroom-nav']),
                     self::item('network', 'Network', 'admin.network.index', ['admin.network*'], 'network', ['perm' => [['network.view']], 'data' => 'data-network-nav']),
+                    self::item('printing', 'Printing', 'admin.printing.index', ['admin.printing*'], 'printer', ['perm' => [['printing.view']], 'data' => 'data-printing-nav']),
                 ],
             ],
             [

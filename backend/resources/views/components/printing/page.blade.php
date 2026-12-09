@@ -1,0 +1,28 @@
+@props(['title', 'description' => null])
+@php
+    $tabs = [
+        ['label' => 'Overview', 'route' => 'admin.printing.index', 'patterns' => ['admin.printing.index']],
+        ['label' => 'Printers', 'route' => 'admin.printing.printers.index', 'patterns' => ['admin.printing.printers*']],
+        ['label' => 'Print servers', 'route' => 'admin.printing.servers', 'patterns' => ['admin.printing.servers']],
+        ['label' => 'Settings', 'route' => 'admin.printing.settings', 'patterns' => ['admin.printing.settings*']],
+    ];
+    $printingError = session('printing_error');
+    $printingStatus = session('status');
+@endphp
+<x-admin-layout :title="$title.' - Printing'" :heading="$title">
+    @include('admin.protection.partials.theme')
+    <div class="protection-shell space-y-5" data-printing-page>
+        <x-ui.page-header :title="$title" :description="$description" icon="printer" eyebrow="Printing" />
+        <x-ui.tabs label="Printing sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
+        @if (is_string($printingError) && $printingError !== '')
+            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-printing-error><p class="font-semibold">{{ $printingError }}</p></section>
+        @endif
+        @if (is_string($printingStatus) && $printingStatus !== '')
+            <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-printing-status>{{ $printingStatus }}</section>
+        @endif
+        @if ($errors->any())
+            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</section>
+        @endif
+        {{ $slot }}
+    </div>
+</x-admin-layout>

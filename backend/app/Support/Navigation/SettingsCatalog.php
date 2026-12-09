@@ -96,6 +96,14 @@ final class SettingsCatalog
                 ],
             ],
             [
+                'key' => 'printing', 'title' => 'Printing', 'icon' => 'printer',
+                'description' => 'Turn printing on, print servers and who manages printers.',
+                'entries' => [
+                    self::e('Printing settings', 'Turn printing on, choose who manages printers and the PaperCut client package.', 'admin.printing.settings', 'settings', ['perm' => [['printing.view']], 'keywords' => 'printer printing cups ipp papercut print server point and print']),
+                    self::e('Print servers', 'The CUPS and Samba print servers your printers come from.', 'admin.printing.servers', 'printer', ['perm' => [['printing.view']], 'keywords' => 'cups ipp papercut printer samba smb queue']),
+                ],
+            ],
+            [
                 'key' => 'support', 'title' => 'Support', 'icon' => 'life-buoy',
                 'description' => 'Helpdesk rules and remote support consent.',
                 'entries' => [
