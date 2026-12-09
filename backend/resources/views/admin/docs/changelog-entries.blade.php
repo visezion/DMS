@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-agent-linux-build">
+            <p class="font-medium text-slate-900">0.9.8: Agent Delivery: Build and Register works on Linux servers.</p>
+            <p>- Fixed: on a Linux server the build stopped with "error CS1002: ; expected" in VhdxSessionManager.cs. The Docker image uses an older .NET compiler than Windows; the code now reads the same for both.</p>
+            <p>- A new automatic check builds the agent on Linux exactly like the Docker server does, so this cannot come back unnoticed.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-agent-autobuild">
             <p class="font-medium text-slate-900">0.9.7: Agent Delivery: Build and Register works on new Windows and Linux servers.</p>
             <p>- Fixed: the build failed on Windows (PowerShell error 8009001d) and on Linux (NETSDK1151). The agent is now always built self-contained, so PCs need nothing installed.</p>

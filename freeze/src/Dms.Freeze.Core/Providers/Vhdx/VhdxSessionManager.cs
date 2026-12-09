@@ -284,7 +284,8 @@ public sealed class VhdxSessionManager
 
         VhdxObservation obs = await ObserveAsync(cancellationToken).ConfigureAwait(false);
         IReadOnlyList<BootReadinessCheck> checks = await EvaluateReadinessAsync(obs, cancellationToken).ConfigureAwait(false);
-        string[] preparable = obs.Slot is VhdxSlot.Thaw or VhdxSlot.Base ? ["expand_on_mount", "state_durable", "boot_entries", "layout"] : [];
+        // The brackets matter: the .NET 8 SDK compiler (used by the Linux server's agent builder) reads "Base ? [" as a type.
+        string[] preparable = (obs.Slot is VhdxSlot.Thaw or VhdxSlot.Base) ? ["expand_on_mount", "state_durable", "boot_entries", "layout"] : [];
         return Refusal(checks, preparable) ?? ProviderOpResult.Ok();
     }
 

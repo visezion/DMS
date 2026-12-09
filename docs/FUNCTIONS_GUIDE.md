@@ -40,6 +40,9 @@ Use this section as a quick map of what the platform does and why it exists.
     environment variables, never the dashboard's .env values) or `scripts/build-agent.sh` on Linux/Docker. The agent is always
     self-contained (the updater must be, and PCs have no .NET runtime); the zip holds `agent/` and `installer/`. The
     scripts keep only the zip, not their work folders.
+  - Compilers differ: Windows downloads the .NET SDK pinned in `agent/global.json` (10.x); the Docker image installs
+    `DOTNET_CHANNEL` (8.0), whose older C# compiler rejects some code the newer one accepts. The CI job "Agent build on
+    Linux" (`.github/workflows/agent-engine.yml`) runs `build-agent.sh` with that SDK on every agent/engine change.
   - Example: Activate agent 1.3.0, pilot on one device, then push update to all devices.
 - **Security and operations controls**
   - Meaning: Kill switch, signature/allowlist controls, auth posture, and environment hardening settings.

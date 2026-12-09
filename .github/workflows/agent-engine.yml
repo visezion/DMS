@@ -6,6 +6,8 @@ on:
       - agent/**
       - freeze/**
       - gateway/**
+      - backend/scripts/build-agent.sh
+      - deploy/docker/php/Dockerfile
       - .github/workflows/agent-engine.yml
   push:
     branches: [main]
@@ -13,6 +15,8 @@ on:
       - agent/**
       - freeze/**
       - gateway/**
+      - backend/scripts/build-agent.sh
+      - deploy/docker/php/Dockerfile
       - .github/workflows/agent-engine.yml
   workflow_dispatch:
 
@@ -45,3 +49,51 @@ jobs:
       # The branch relay (gateway/) is cross-platform; its tests run here too.
       - name: Gateway tests
         run: dotnet test gateway/Dms.Gateway.sln --nologo --configuration Release
+
+  linux-agent-build:
+    # Agent Delivery -> Build and Register on a Linux server runs backend/scripts/build-agent.sh in the app container with the
+    # .NET SDK from deploy/docker/php/Dockerfile (DOTNET_CHANNEL, 8.0 by default). That compiler is older than the one the
+    # Windows job uses (agent/global.json), so code that builds on Windows can still fail there (0.9.7: VhdxSessionManager.cs
+    # "; expected"). This job runs the same script with the same SDK on Linux. Keep the version in step with DOTNET_CHANNEL.
+    name: Agent build on Linux (.NET 8 SDK, like the Docker image)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "8.0.x"
+
+      # The runner has newer SDKs installed too; pin 8.0 for the folder the script runs from (in the container that folder has
+      # no global.json and the image has only SDK 8). agent/global.json is not used, exactly as on the server.
+      - name: Pin .NET 8 SDK
+        run: |
+          mkdir -p "$RUNNER_TEMP/sdk8"
+          printf '{ "sdk": { "version": "8.0.100", "rollForward": "latestFeature" } }\n' > "$RUNNER_TEMP/sdk8/global.json"
+          cd "$RUNNER_TEMP/sdk8" && dotnet --version | tee sdk-version.txt
+          case "$(cat sdk-version.txt)" in 8.*) ;; *) echo "Expected a .NET 8 SDK" >&2; exit 1 ;; esac
+
+      - name: Build the agent with build-agent.sh (POSIX sh, as in the container)
+        working-directory: ${{ runner.temp }}/sdk8
+        run: |
+          sh "$GITHUB_WORKSPACE/backend/scripts/build-agent.sh" \
+            --agent-root "$GITHUB_WORKSPACE/agent" \
+            --output-root "$RUNNER_TEMP/agent-build" \
+            --version 0.0.0-ci --runtime win-x64 --self-contained true
+
+      - name: Check the bundle
+        run: |
+          zip_path="$(ls "$RUNNER_TEMP"/agent-build/dms-agent-0.0.0-ci-win-x64-*.zip)"
+          python3 - "$zip_path" <<'PY'
+          import sys, zipfile
+          names = set(zipfile.ZipFile(sys.argv[1]).namelist())
+          need = ["agent/Dms.Agent.Service.exe", "agent/Dms.Agent.Updater.exe", "agent/coreclr.dll", "agent/hostfxr.dll",
+                  "installer/windows-service-install.ps1", "README.txt"]
+          missing = [n for n in need if n not in names]
+          print(f"{len(names)} files in {sys.argv[1]}")
+          if missing:
+              sys.exit("Missing from the agent bundle: " + ", ".join(missing))
+          PY
+          if ls -d "$RUNNER_TEMP"/agent-build/.work/freeze-src-* "$RUNNER_TEMP"/agent-build/.work/agent-build-* >/dev/null 2>&1; then
+            echo "Temporary build folders were not removed" >&2; exit 1
+          fi
