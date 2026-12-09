@@ -43,6 +43,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(TenantContext::class);
         $this->app->singleton(SettingsService::class);
         $this->app->bind(\App\Services\GroupPolicy\SambaTool\SambaToolRunner::class, \App\Services\GroupPolicy\SambaTool\ChannelSambaToolRunner::class);
+        $this->app->bind(\App\Services\Printing\Server\PrintServerRunner::class, \App\Services\Printing\Server\SshPrintServerRunner::class);
         $this->app->bind(\App\Services\GroupPolicy\GpoLdapWriter::class, \App\Services\GroupPolicy\PhpLdapGpoWriter::class);
         $this->app->bind(\App\Services\GroupPolicy\Setup\SambaDirectoryAdmin::class, \App\Services\GroupPolicy\Setup\PhpLdapSambaDirectoryAdmin::class);
     }
