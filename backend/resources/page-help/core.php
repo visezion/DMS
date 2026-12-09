@@ -161,6 +161,7 @@ return [
             'Recent Enrollment Tokens: the latest 5, with created and expiry times and a status of Active, Used (with the device) or Expired.',
         ],
         'know' => [
+            'Before the first PC, follow the checklist in Docs, Getting started: HTTPS on, the server certificate covers the address PCs use, an agent built and active on Agent delivery, Connectivity Test passed.',
             'Run the install script on the target PC in an elevated (Run as Administrator) PowerShell window.',
             'Without an active agent release no installer can be generated. Activate one in Agent Delivery first.',
             'Treat the generated command as a secret. It contains the enrollment token.',

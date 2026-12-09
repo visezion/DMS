@@ -10,6 +10,13 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+### Changed
+
+- Docs, Getting started: a new step "Prepare the server before you enroll PCs" between installing the server and enrolling
+  a PC. It lists HTTPS, the addresses in the server certificate (with the `dms:pki` commands), building and activating the
+  agent on Agent delivery (`/admin/agent`), the connectivity test and the network path. The same list is in
+  `deploy/UBUNTU_GO_LIVE.md` (A7), `docs/FUNCTIONS_GUIDE.md` and the Enroll Devices page help.
+
 ## [0.9.9] - 2026-12-09
 
 ### Fixed

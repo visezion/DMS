@@ -662,6 +662,7 @@ The assistant, the remediation planner and the autonomous response engine can pr
   - Open `Overview`, identify the spike, then move into `Jobs` or `Policies` to fix or remove the bad assignment.
 
 ### 9.2 Enroll Devices
+- Before the first PC (Docs, Getting started, "Prepare the server before you enroll PCs"): finish the setup wizard, turn on HTTPS, check that the server certificate covers the address PCs use, build and activate an agent release on Agent delivery (`/admin/agent`, Build and Register), run Connectivity Test, and open TCP 443 from the PCs.
 - Click One-Click Install Agent to generate a signed PowerShell script, then run it on Windows as Administrator.
 - Over HTTPS with the DMS internal certificate, every install command (copy command, `.cmd` launcher, `.ps1` script, config file push) carries the DMS root certificate (public part only) and accepts the server only when its certificate chains to that root and names the address in the command (`App\Services\Agent\InstallerTls`). Nothing is added to the PC's certificate store. Generate commands again after re-issuing the issuing CA or the root.
 - The address in the command must be in the server certificate (the agent refuses any other). When it is not, Agent Delivery and Enroll Devices show a red warning with the covered addresses. Fix: Settings > Certificates and trust, issue the server certificate with the address, run `sudo dmsctl reload-proxy`, then generate the command again.
