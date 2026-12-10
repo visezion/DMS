@@ -55,7 +55,8 @@ The release workflow copies the section of a version into its GitHub release, so
   newest snapshot of a PC now keeps the raw telemetry, and the new daily command `dms:intelligence:prune` deletes health
   snapshots, health and risk scores and feature snapshots older than `DMS_INTELLIGENCE_HISTORY_DAYS` (default 30). The
   newest row of each PC is always kept. On an existing server, run the command once and reclaim the space (SQLite
-  `VACUUM`, MySQL `OPTIMIZE TABLE device_health_snapshots`).
+  `VACUUM`, MySQL `OPTIMIZE TABLE device_health_snapshots`). Incident timelines also got an unchanged new version on
+  every check-in; a new version is now written only when the incident summary or narrative changes.
 
 ## [0.9.10] - 2026-12-09
 

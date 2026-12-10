@@ -37,6 +37,26 @@ class IntelligenceHistoryRetentionTest extends TestCase
         $this->assertTrue($snapshots->every(fn (DeviceHealthSnapshot $s) => is_array($s->metrics) && $s->metrics !== []));
     }
 
+    public function test_incident_timeline_gets_a_new_version_only_when_the_story_changes(): void
+    {
+        $device = $this->createDevice('INCIDENT-PC');
+        \App\Models\ThreatFinding::query()->create([
+            'id' => (string) Str::uuid(), 'device_id' => $device->id, 'fingerprint' => 'manual-test', 'finding_type' => 'defender_disabled',
+            'severity' => 'high', 'confidence' => 0.9, 'evidence' => ['summary' => 'Defender is off'], 'status' => 'open',
+            'first_seen_at' => now(), 'last_seen_at' => now(),
+        ]);
+        $correlation = app(\App\Domain\Correlation\IncidentCorrelationService::class);
+
+        $incident = $correlation->correlate($device);
+        $correlation->correlate($device);
+        $correlation->correlate($device);
+        $this->assertSame(1, \App\Models\IncidentTimeline::query()->where('incident_id', $incident->id)->count());
+
+        \App\Models\ThreatFinding::query()->where('device_id', $device->id)->update(['severity' => 'critical']);
+        $correlation->correlate($device);
+        $this->assertSame([1, 2], \App\Models\IncidentTimeline::query()->where('incident_id', $incident->id)->orderBy('version')->pluck('version')->all());
+    }
+
     public function test_prune_deletes_old_history_but_keeps_recent_rows_and_the_newest_row_of_each_pc(): void
     {
         $active = $this->createDevice('ACTIVE-PC');
