@@ -99,10 +99,15 @@ compose() {
   "$DOCKER_BIN" compose --env-file "$DOCKER_ENV" "${files[@]}" ${profile[@]+"${profile[@]}"} "$@"
 }
 
-# Artisan and `dmsctl exec` run as the web user (www-data, uid 82 in the alpine image), never as root: files they create in
-# storage (trust root and PKI keys, logs, caches) must stay readable by php-fpm, or the keyset and the dashboard fail with 500.
-WEB_USER="${DMS_WEB_USER:-www-data}"
-artisan() { compose exec -T -u "$WEB_USER" app php artisan "$@"; }
+# Artisan and `dmsctl exec` run as root in the container: only root can read the mounted .env (mode 600), and without it
+# Laravel falls back to SQLite (field report: an upgrade failed with "database.sqlite does not exist" when artisan ran as
+# www-data). Files they create in storage (trust root and PKI keys, logs) would then belong to root and php-fpm (www-data,
+# uid 82) could not read them (field report: the keyset answered 500), so storage is given back to uid 82 after each run.
+storage_owner() {
+  [[ "${EUID:-$(id -u)}" -eq 0 && -d "$SHARED_DIR/storage" ]] || return 0
+  find "$SHARED_DIR/storage" \( ! -user 82 -o ! -group 82 \) -exec chown 82:82 {} + 2>/dev/null || true
+}
+artisan() { local rc=0; compose exec -T app php artisan "$@" || rc=$?; storage_owner; return "$rc"; }
 
 # The agent trust root signs the command keys the PCs verify. A server without one makes every freshly installed agent
 # fail every job with E_SIG_UNKNOWN_KID, so install, upgrade and restore make sure it exists (idempotent: nothing is
@@ -708,9 +713,12 @@ cmd_upgrade() {
   exit 1
 }
 
-cmd_exec() { # runs as the web user; DMS_EXEC_AS_ROOT=1 for the rare root-only task (then fix ownership: dmsctl repair)
+cmd_exec() { # runs as root in the container (it reads the mounted .env); storage is given back to the web user afterwards
   need "$DOCKER_BIN"
-  if [[ "${DMS_EXEC_AS_ROOT:-0}" == 1 ]]; then compose exec app "$@"; else compose exec -u "$WEB_USER" app "$@"; fi
+  local rc=0
+  compose exec app "$@" || rc=$?
+  storage_owner
+  return "$rc"
 }
 
 # Service names come from the compose file; anything else is refused before it reaches docker.
