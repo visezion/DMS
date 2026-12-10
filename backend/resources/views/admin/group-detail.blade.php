@@ -4,6 +4,8 @@
         $policies = $policies ?? collect();
         $packages = $packages ?? collect();
         $availableDevices = collect($availableDevices ?? []);
+        // An option holds plain text only, so its status word is translated here and the whole option is marked as data.
+        $trWord = fn (string $word): string => app(\App\Support\UiTextLocalizer::class)->translatePlain($word, app()->getLocale())['text'];
     @endphp
     <style>
         .group-detail-shell {
@@ -223,7 +225,7 @@
                         <select name="device_id" class="searchable-select-control flex-1 rounded border border-slate-300 px-2 py-1.5 text-sm" required>
                             <option value="">Add device...</option>
                             @foreach($availableDevices as $device)
-                                <option value="{{ $device->id }}">{{ $device->hostname }}</option>
+                                <option value="{{ $device->id }}" translate="no">{{ $device->hostname }}</option>
                             @endforeach
                         </select>
                         <button class="rounded bg-ink text-white px-3 py-1.5 text-xs">Add</button>
@@ -237,8 +239,8 @@
                 @forelse($members as $member)
                     <div class="group-detail-list-card flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                         <div class="min-w-0">
-                            <p class="text-sm font-medium text-slate-900 truncate">{{ $member->hostname }}</p>
-                            <p class="text-[11px] text-slate-500">status: {{ $member->status }} | agent: {{ $member->agent_version }}</p>
+                            <p class="text-sm font-medium text-slate-900 truncate" translate="no">{{ $member->hostname }}</p>
+                            <p class="text-[11px] text-slate-500"><span>status:</span> <span>{{ $member->status }}</span> | <span>agent:</span> <span translate="no">{{ $member->agent_version }}</span></p>
                         </div>
                         @unless ($isDynamic)
                         <form method="POST" action="{{ route('admin.groups.members.remove', [$group->id, $member->device_id]) }}">
@@ -280,9 +282,7 @@
                     <select name="policy_version_id" class="searchable-select-control w-full rounded border border-slate-300 px-2 py-1.5 text-sm" required>
                         <option value="">Assign policy version...</option>
                         @foreach(($policyVersionOptions ?? collect()) as $option)
-                            <option value="{{ $option->id }}">
-                                {{ $option->policy_name }} ({{ $option->policy_slug }}) v{{ $option->version_number }} [{{ $option->status }}]
-                            </option>
+                            <option value="{{ $option->id }}" translate="no">{{ $option->policy_name }} ({{ $option->policy_slug }}) v{{ $option->version_number }} [{{ $trWord((string) $option->status) }}]</option>
                         @endforeach
                     </select>
                     <p class="text-[11px] text-slate-500 searchable-select-empty hidden">No policies match this search.</p>
@@ -346,9 +346,7 @@
                     <select name="package_version_id" class="searchable-select-control w-full rounded border border-slate-300 px-2 py-1.5 text-sm" required>
                         <option value="">Assign package version...</option>
                         @foreach(($packageVersionOptions ?? collect()) as $option)
-                            <option value="{{ $option->id }}">
-                                {{ $option->package_name }} ({{ $option->package_slug }}) v{{ $option->version }} [{{ $option->package_type }}]
-                            </option>
+                            <option value="{{ $option->id }}" translate="no">{{ $option->package_name }} ({{ $option->package_slug }}) v{{ $option->version }} [{{ $trWord((string) $option->package_type) }}]</option>
                         @endforeach
                     </select>
                     <p class="text-[11px] text-slate-500 searchable-select-empty hidden">No packages match this search.</p>
@@ -420,9 +418,13 @@
                             label: option.textContent || '',
                         };
                     });
-                const countLabelText = (form.getAttribute('data-count-label') || 'options').trim();
-                const emptyLabel = (form.getAttribute('data-empty-label') || 'No matching options').trim();
-                const placeholderLabel = (form.getAttribute('data-placeholder-label') || 'Select option...').trim();
+                // The texts the server already translated (the first option, the count chip, the empty note) are reused, so a
+                // re-rendered list stays in the page language.
+                const firstOption = select.options[0];
+                const emptyLabel = emptyState ? emptyState.textContent.trim() : '';
+                const placeholderLabel = firstOption && firstOption.value === '' ? firstOption.textContent.trim() : '';
+                const countTemplate = countLabel ? countLabel.textContent.trim().replace(/\d+/, '{n}') : '';
+                const noMatchLabel = emptyLabel;
 
                 const renderOptions = function () {
                     const query = searchInput.value.trim().toLowerCase();
@@ -434,7 +436,7 @@
                     select.innerHTML = '';
                     const placeholder = document.createElement('option');
                     placeholder.value = '';
-                    placeholder.textContent = matches.length > 0 ? placeholderLabel : 'No matching options';
+                    placeholder.textContent = matches.length > 0 ? placeholderLabel : noMatchLabel;
                     select.appendChild(placeholder);
 
                     matches.forEach(function (item) {
@@ -452,9 +454,7 @@
                     }
 
                     if (countLabel) {
-                        countLabel.textContent = query === ''
-                            ? matches.length + ' ' + countLabelText
-                            : matches.length + ' match' + (matches.length === 1 ? '' : 'es');
+                        countLabel.textContent = countTemplate.replace('{n}', String(matches.length));
                     }
                     if (emptyState) {
                         emptyState.classList.toggle('hidden', matches.length > 0);

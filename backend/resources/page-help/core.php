@@ -570,6 +570,7 @@ return [
         'actions' => [
             'Read the list from newest to oldest.',
             'Use the paging links under the table to go to older entries.',
+            'Press Show details on a row to see the IP address and what changed (before and after). Secrets are never shown. A date that is not valid is reported above the table.',
         ],
         'sees' => [
             'Columns: # (entry number), Action, Entity (type and ID), Actor User, Actor Device and When.',

@@ -15,7 +15,7 @@
         button { margin-top: 16px; padding: 10px 18px; border: 0; border-radius: 6px; background: var(--brand-primary-strong, #0f4c81); color: var(--brand-primary-on-strong, #fff); font: inherit; cursor: pointer; }
         .ok { background: #ecfdf5; border: 1px solid #6ee7b7; padding: 12px; border-radius: 8px; }
         .err { color: #b91c1c; font-size: 13px; }
-        .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+        .trap { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
     </style>
 </head>
 <body>

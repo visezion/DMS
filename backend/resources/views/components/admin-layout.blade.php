@@ -390,7 +390,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    <title>{{ \App\Support\Branding::title($title ?? null) }}</title>
+    @php
+        // Module pages pass "<page> - <module>"; when both halves are the same word ("Updates - Updates") show it once.
+        $pageTitle = isset($title) && $title !== '' ? trim((string) $title) : null;
+        if ($pageTitle !== null && preg_match('/^(.+?) - \1$/u', $pageTitle, $titleParts)) {
+            $pageTitle = $titleParts[1];
+        }
+    @endphp
+    <title>{{ \App\Support\Branding::title($pageTitle) }}</title>
     @include('partials.theme-init')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     {{-- No external fonts or icons: system font stack, inline Lucide icons. Tokens and components are inlined below. --}}
@@ -584,20 +591,24 @@
         </div>
     </main>
     </div>
-    <div id="runtime-alert-popup" class="@if(! $showRuntimePopup) hidden @endif modal-backdrop fixed inset-0 z-[110] flex items-center justify-center p-4">
-        <div class="w-full max-w-lg rounded-3xl border border-amber-300 bg-amber-50 p-5 shadow-2xl">
+    {{-- Not a modal: a notice in the corner that never covers the page. Closing it keeps it closed for the browser session. --}}
+    <div id="runtime-alert-popup" role="status" class="@if(! $showRuntimePopup) hidden @endif fixed bottom-4 right-4 z-[90] w-[calc(100%-2rem)] max-w-md">
+        <div class="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-xl">
             <div class="flex items-start justify-between gap-3">
                 <div>
                     <p class="text-xs uppercase tracking-wide text-amber-700">Runtime Notification</p>
                     <h4 class="text-base font-semibold text-amber-900">Required services are not running</h4>
                 </div>
-                <button type="button" id="runtime-alert-close" class="rounded-md border border-amber-200 bg-white px-2 py-0.5 text-xs text-amber-700">x</button>
+                <button type="button" id="runtime-alert-close" class="shrink-0 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-800">Close</button>
             </div>
-            <div class="mt-4 space-y-3">
+            <div class="mt-3 space-y-3">
 <div id="runtime-alert-agent-card" class="@if(! $agentBackendConfigured || $agentBackendRunning) hidden @endif rounded-xl border border-amber-200 bg-white p-4">
                     <p class="text-sm font-medium text-slate-900">Agent backend server is not running</p>
-                    <p class="mt-1 text-xs text-slate-600">Policy/install actions that depend on it may fail.</p>
-                    <p id="global-agent-backend-meta" class="mt-2 text-[11px] font-mono text-slate-500">{{ $agentBackendHost }}:{{ $agentBackendPort }}@if($agentBackendError) | {{ $agentBackendError }}@endif</p>
+                    <p class="mt-1 text-xs text-slate-600">DMS cannot reach it. Policy/install actions that depend on it may fail.</p>
+                    <details class="mt-2 text-xs text-slate-600">
+                        <summary class="cursor-pointer">Technical details</summary>
+                        <p id="global-agent-backend-meta" translate="no" class="mt-1 break-words text-[11px] font-mono text-slate-500">{{ $agentBackendHost }}:{{ $agentBackendPort }}@if($agentBackendError) | {{ $agentBackendError }}@endif</p>
+                    </details>
                     <p class="mt-2 text-xs text-slate-600">The server restarts it by itself. If this stays, check it on the server: <span translate="no" class="font-mono">sudo dmsctl logs agent-backend</span></p>
                     @unless(request()->routeIs('admin.agent'))
                     <div class="mt-3 flex flex-wrap gap-2">
@@ -665,7 +676,7 @@
     <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div class="border-b border-slate-200 px-5 py-4">
             <p class="text-sm uppercase tracking-wide text-slate-500">Please Confirm</p>
-            <h3 class="text-lg font-semibold text-ink">Action Confirmation</h3>
+            <h3 class="text-lg font-semibold text-slate-900">Action Confirmation</h3>
         </div>
         <div class="px-5 py-4">
             <p id="confirm-modal-message" class="text-sm text-slate-700"></p>
@@ -679,7 +690,7 @@
 <script>
     (function () {
         window.syncAdminModalState = function () {
-            const modalIds = ['runtime-alert-popup', 'kill-switch-modal', 'confirm-modal'];
+            const modalIds = ['kill-switch-modal', 'confirm-modal'];
             const hasOpenModal = modalIds.some(function (id) {
                 const el = document.getElementById(id);
                 return !!el && !el.classList.contains('hidden');

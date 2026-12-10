@@ -11,6 +11,7 @@
     $canRead = $viewer && ($viewer->hasPermission('classroom.view') || $viewer->hasPermission('classroom.manage'));
     $classroomError = session('classroom_error');
     $classroomStatus = session('status');
+    $classroomOffline = (int) session('classroom_note', 0);
 @endphp
 <x-admin-layout :title="$title.' - Classrooms'" :heading="$title">
     @include('admin.protection.partials.theme')
@@ -22,6 +23,9 @@
         @endif
         @if (is_string($classroomStatus) && $classroomStatus !== '')
             <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-classroom-status>{{ $classroomStatus }}</section>
+        @endif
+        @if ($classroomOffline > 0)
+            <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" role="status" data-classroom-offline>{{ $classroomOffline }} PC(s) are offline. The command is queued and applies only if they come back online soon.</section>
         @endif
         @if ($errors->any())
             <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</section>

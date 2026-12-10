@@ -14,6 +14,9 @@
     @else
         @if (! $papercutInstance->enabled)
             <p class="mt-2 text-sm text-amber-900" data-papercut-off>The PaperCut connection is turned off. Turn it on in the connector to see its status.</p>
+            @if ((string) $papercutInstance->last_error !== '')
+                <p class="mt-1 text-sm text-rose-900" data-papercut-last-error><span>The last test failed:</span> <span>{{ mb_substr(app(\App\Services\Integrations\ConnectorManager::class)->scrub($papercutInstance, (string) $papercutInstance->last_error), 0, 300) }}</span></p>
+            @endif
         @elseif ($papercutStatus === null)
             <p class="mt-2 text-sm text-slate-600" data-papercut-unchecked>The status has not been read yet. Use Refresh status.</p>
         @else

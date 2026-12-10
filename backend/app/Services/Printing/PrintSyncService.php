@@ -106,6 +106,28 @@ class PrintSyncService
         return array_values(array_unique($ids));
     }
 
+    /**
+     * Every PC that some printer is assigned to (directly or through a group), as a set [device id => true].
+     *
+     * @return array<string,true>
+     */
+    public function assignedDeviceIds(): array
+    {
+        $targets = PrinterAssignment::query()->get(['target_type', 'target_id']);
+        $ids = $targets->where('target_type', 'device')->pluck('target_id')->map(fn ($id) => (string) $id)->all();
+        $groups = $targets->where('target_type', 'group')->pluck('target_id')->map(fn ($id) => (string) $id)->unique()->values()->all();
+        if ($groups !== []) {
+            $tenant = \App\Support\Tenancy::currentId();
+            $ids = array_merge($ids, DB::table('device_group_memberships')
+                ->join('device_groups', 'device_groups.id', '=', 'device_group_memberships.device_group_id')
+                ->whereIn('device_group_memberships.device_group_id', $groups)
+                ->when($tenant !== null, fn ($q) => $q->where('device_groups.tenant_id', $tenant))
+                ->pluck('device_group_memberships.device_id')->map(fn ($id) => (string) $id)->all());
+        }
+
+        return array_fill_keys(array_values(array_unique($ids)), true);
+    }
+
     /** @return list<string> the members of a group of this organization */
     public function devicesForGroup(string $groupId): array
     {

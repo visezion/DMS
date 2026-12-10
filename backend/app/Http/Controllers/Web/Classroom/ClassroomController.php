@@ -153,7 +153,7 @@ class ClassroomController extends Controller
 
     public function lock(Request $request, string $roomId): RedirectResponse
     {
-        return $this->act($request, $roomId, fn (User $u, ClassroomRoom $r) => $this->control->lock($u, $r, (string) $request->input('message', ''), $this->selected($request)), 'Screens locked on %d PC(s).');
+        return $this->act($request, $roomId, fn (User $u, ClassroomRoom $r) => $this->control->lock($u, $r, (string) $request->input('message', ''), $this->selected($request)), 'Screen lock sent to %d PC(s).');
     }
 
     public function unlock(Request $request, string $roomId): RedirectResponse
@@ -194,14 +194,30 @@ class ClassroomController extends Controller
         $user = $this->viewer($request);
         $room = ClassroomRoom::query()->findOrFail($roomId);
         try {
+            // PCs that are offline do not do it now: the command waits for them (GUI test: "locked" was claimed for offline PCs).
+            $offline = $this->offlineTargets($request, $room);
             $count = (int) $action($user, $room);
+            $redirect = back()->with('status', sprintf($okFormat, $count));
 
-            return back()->with('status', sprintf($okFormat, $count));
+            return $offline > 0 && $count > 0 ? $redirect->with('classroom_note', $offline) : $redirect;
         } catch (ClassroomException $e) {
             return back()->with('classroom_error', ['code' => $e->errorCode, 'message' => $e->getMessage()]);
         } catch (\App\Exceptions\ProtectionException $e) {
             return back()->with('classroom_error', ['code' => 'protection', 'message' => $e->getMessage()]);
         }
+    }
+
+    /** How many of the PCs the buttons act on (the ticked ones, or all of the room) have not been seen recently. */
+    private function offlineTargets(Request $request, ClassroomRoom $room): int
+    {
+        try {
+            $targets = $this->control->targets($room, $this->selected($request));
+        } catch (ClassroomException) {
+            return 0;
+        }
+        $online = now()->subMinutes((int) config('classroom.online_minutes', 10));
+
+        return $targets->filter(fn (Device $d) => $d->last_seen_at === null || $d->last_seen_at < $online)->count();
     }
 
     /** @return list<string>|null */

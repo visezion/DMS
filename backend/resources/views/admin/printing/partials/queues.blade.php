@@ -17,7 +17,7 @@
         @endphp
         <div class="mt-4 rounded-xl border border-slate-200 p-4" data-queues-server="{{ $id }}">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="font-medium text-slate-900">{{ $s['instance']->name }}</h4>
+                <h4 class="font-medium text-slate-900" translate="no">{{ $s['instance']->name }}</h4>
                 @if ($can['manage'])
                     <form method="post" action="{{ route('admin.printing.servers.queues.import', ['serverId' => $id]) }}">@csrf<x-ui.button size="sm" type="submit" icon="download">Import queues</x-ui.button></form>
                 @endif
@@ -34,8 +34,8 @@
                                 @php $isPrinter = in_array($queue, $have, true); @endphp
                                 <tr class="border-t border-slate-100" data-queue="{{ $queue }}">
                                     <td class="py-2 pr-3">@if ($can['manage'] && ! $isPrinter)<input type="checkbox" name="queues[]" value="{{ $queue }}" aria-label="Choose {{ $queue }}">@endif</td>
-                                    <td class="py-2 pr-3 font-medium">{{ $queue }}</td>
-                                    <td class="py-2 pr-3 break-all">{{ $uri }}</td>
+                                    <td class="py-2 pr-3 font-medium" translate="no">{{ $queue }}</td>
+                                    <td class="py-2 pr-3 break-all" translate="no">{{ $uri }}</td>
                                     <td class="py-2 pr-3">@if ($isPrinter)<x-ui.badge tone="success" label="Is a printer" />@elseif ($can['manage'])<button type="submit" name="queues[]" value="{{ $queue }}" class="ds-btn ds-btn--secondary ds-btn--sm" data-add-printer>Add as printer</button>@endif</td>
                                 </tr>
                             @endforeach

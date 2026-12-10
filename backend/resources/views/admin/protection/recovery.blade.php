@@ -120,11 +120,11 @@
                 <form method="GET" action="{{ route('admin.protection.recovery') }}" class="flex flex-wrap items-end gap-2">
                     <div>
                         <label for="ro-purpose" class="pr-label">Purpose</label>
-                        <select id="ro-purpose" name="purpose" class="pr-field"><option value="">Any</option>@foreach ($purposes as $value => $label)<option value="{{ $value }}" @selected(($filters['purpose'] ?? null) === $value)>{{ $value }}</option>@endforeach</select>
+                        <select id="ro-purpose" name="purpose" class="pr-field"><option value="">Any</option>@foreach ($purposes as $value => $label)<option value="{{ $value }}" @selected(($filters['purpose'] ?? null) === $value)>{{ $label }}</option>@endforeach</select>
                     </div>
                     <div>
                         <label for="ro-status" class="pr-label">Status</label>
-                        <select id="ro-status" name="status" class="pr-field"><option value="">Any</option>@foreach (['issued', 'pending_approval', 'approved', 'rejected', 'expired'] as $status)<option value="{{ $status }}" @selected(($filters['status'] ?? null) === $status)>{{ $status }}</option>@endforeach</select>
+                        <select id="ro-status" name="status" class="pr-field"><option value="">Any</option>@foreach (['issued', 'pending_approval', 'approved', 'rejected', 'expired'] as $status)<option value="{{ $status }}" @selected(($filters['status'] ?? null) === $status)>{{ \App\Support\Protection\ProtectionFormat::humanize($status) }}</option>@endforeach</select>
                     </div>
                     <button type="submit" class="pr-btn pr-btn-secondary">Filter</button>
                 </form>

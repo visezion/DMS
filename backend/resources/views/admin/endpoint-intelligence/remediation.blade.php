@@ -175,16 +175,17 @@
                             <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <p class="text-sm font-semibold text-slate-900">Plan {{ $plan->id }}</p>
+                                        <p class="text-sm font-semibold text-slate-900"><span>Remediation plan</span> <span class="font-mono text-xs" translate="no">{{ \Illuminate\Support\Str::substr((string) $plan->id, 0, 8) }}</span></p>
                                         <span class="rounded-full border px-2 py-0.5 text-xs capitalize {{ $statusTone($plan->status) }}">
-                                            {{ $plan->status }}
+                                            {{ \App\Support\EnumLabel::words($plan->status) }}
                                         </span>
                                         <span class="rounded-full border px-2 py-0.5 text-xs capitalize {{ $riskTone($plan->risk_level) }}">
-                                            Risk {{ $plan->risk_level }}
+                                            <span>Risk</span> <span>{{ $plan->risk_level }}</span>
                                         </span>
                                     </div>
                                     <p class="mt-2 text-sm text-slate-600">
-                                        {{ $actionCount }} action(s) across {{ $targetCount > 0 ? $targetCount : 'n/a' }} target(s). Created {{ optional($plan->created_at)->diffForHumans() }}.
+                                        <span>{{ $targetCount > 0 ? $actionCount.' action(s) across '.$targetCount.' target(s).' : $actionCount.' action(s), no targets.' }}</span>
+                                        <span>Created</span> <span translate="no">{{ optional($plan->created_at)->diffForHumans() }}</span>
                                     </p>
                                     <p class="mt-1 text-xs text-slate-500">{{ $planGuidance($plan->status) }}</p>
                                 </div>
@@ -204,15 +205,15 @@
                             <div class="mt-4 grid gap-3 lg:grid-cols-3">
                                 <div class="rounded-xl border border-slate-200 bg-white p-3">
                                     <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Scope</p>
-                                    <p class="mt-2 text-sm font-semibold text-slate-900">{{ $targetCount > 0 ? $targetCount : 'No' }} target{{ $targetCount === 1 ? '' : 's' }}</p>
-                                    <p class="mt-1 text-xs text-slate-500">{{ $actionCount }} action{{ $actionCount === 1 ? '' : 's' }} in this plan.</p>
+                                    <p class="mt-2 text-sm font-semibold text-slate-900">{{ $targetCount === 0 ? 'No targets' : $targetCount.($targetCount === 1 ? ' target' : ' targets') }}</p>
+                                    <p class="mt-1 text-xs text-slate-500">{{ $actionCount.($actionCount === 1 ? ' action' : ' actions') }} in this plan.</p>
                                 </div>
                                 <div class="rounded-xl border border-slate-200 bg-white p-3">
                                     <p class="text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500">Main Actions</p>
                                     @if ($previewActions->isNotEmpty())
                                         <div class="mt-2 flex flex-wrap gap-2">
                                             @foreach ($previewActions as $previewAction)
-                                                <span class="ei-chip px-2.5 py-1 text-xs">{{ $previewAction }}</span>
+                                                <span class="ei-chip px-2.5 py-1 text-xs">{{ \App\Support\EnumLabel::action($previewAction) }}</span>
                                             @endforeach
                                         </div>
                                     @else
@@ -236,13 +237,13 @@
                                             <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
                                                 <div class="flex flex-wrap items-start justify-between gap-3">
                                                     <div>
-                                                        <p class="text-sm font-semibold text-slate-900">{{ $action->action_type }}</p>
+                                                        <p class="text-sm font-semibold text-slate-900">{{ \App\Support\EnumLabel::action($action->action_type) }}</p>
                                                         <p class="mt-1 text-xs text-slate-500">
-                                                            Target: {{ $action->target_device_id ?? $action->target_group_id ?? 'n/a' }}
+                                                            <span>Target:</span> @if($action->target_device_id ?? $action->target_group_id)<span class="font-mono" translate="no">{{ $action->target_device_id ?? $action->target_group_id }}</span>@else<span>n/a</span>@endif
                                                         </p>
                                                     </div>
                                                     <span class="rounded-full border px-2 py-0.5 text-xs capitalize {{ $statusTone($action->status) }}">
-                                                        {{ $action->status }}
+                                                        {{ \App\Support\EnumLabel::words($action->status) }}
                                                     </span>
                                                 </div>
                                             </div>
@@ -271,12 +272,12 @@
                             <div class="flex items-start justify-between gap-3">
                                 <div>
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <p class="text-sm font-semibold text-slate-900">Action {{ $result->action_id }}</p>
+                                        <p class="text-sm font-semibold text-slate-900"><span>Action</span> <span class="font-mono text-xs" translate="no">{{ \Illuminate\Support\Str::substr((string) $result->action_id, 0, 8) }}</span></p>
                                         <span class="rounded-full border px-2 py-0.5 text-xs capitalize {{ $resultTone($result->status) }}">
-                                            {{ $result->status }}
+                                            {{ \App\Support\EnumLabel::words($result->status) }}
                                         </span>
                                     </div>
-                                    <p class="mt-1 text-xs text-slate-500">Job {{ $result->job_id ?? 'n/a' }} • {{ optional($result->created_at)->diffForHumans() }}</p>
+                                    <p class="mt-1 text-xs text-slate-500"><span>Job</span> <span class="font-mono" translate="no">{{ $result->job_id ?? '-' }}</span> • <span translate="no">{{ optional($result->created_at)->diffForHumans() }}</span></p>
                                 </div>
                                 <button type="button" class="ei-button-accent rounded-lg border px-3 py-1.5 text-xs" onclick="postJson('{{ route('admin.intelligence.remediation.actions.rollback', $result->action_id) }}')">
                                     Rollback

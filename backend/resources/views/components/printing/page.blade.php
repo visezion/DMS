@@ -14,6 +14,9 @@
     <div class="protection-shell space-y-5" data-printing-page>
         <x-ui.page-header :title="$title" :description="$description" icon="printer" eyebrow="Printing" />
         <x-ui.tabs label="Printing sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
+        @if (! request()->routeIs('admin.printing.index') && app(\App\Services\Printing\PrintingSettings::class)->printerAuthority() === 'papercut_print_deploy')
+            <section class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-papercut-authority>PaperCut Print Deploy manages the printers. DMS only sends the PaperCut client settings and never adds or removes a printer.</section>
+        @endif
         @if (is_string($printingError) && $printingError !== '')
             <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-printing-error><p class="font-semibold">{{ $printingError }}</p></section>
         @endif

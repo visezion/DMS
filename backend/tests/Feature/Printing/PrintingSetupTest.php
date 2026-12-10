@@ -113,14 +113,17 @@ class PrintingSetupTest extends TestCase
             Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'LAB-PC1', 'os_name' => 'Windows 11', 'agent_version' => '1.10.0', 'status' => 'online', 'tags' => []]);
             Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'LAB-PC2', 'os_name' => 'Windows 10', 'agent_version' => '1.8.0', 'status' => 'online', 'tags' => []]);
         });
+        app()->forgetScopedInstances(); // the fleet scan is cached per request; this test changes the fleet within one
         $built = Tenancy::runForTenant($t, fn () => app(PrintingSetupChecklist::class)->build());
         $steps = collect($built['steps'])->keyBy('key');
-        foreach (['enabled', 'server', 'reachable', 'printers', 'assigned', 'pcs'] as $k) {
+        foreach (['enabled', 'server', 'reachable', 'printers', 'assigned'] as $k) {
             $this->assertTrue($steps[$k]['done'], $k);
         }
+        // The PC with the old agent counts as refused at once, even though no sync has run for it yet.
+        $this->assertFalse($steps['pcs']['done']);
         $this->assertStringContainsString('1 of 2 Windows PC(s)', $steps['pcs']['detail']);
-        $this->assertSame($built['summary']['total'], $built['summary']['done']);
-        $this->assertNull($built['summary']['next']);
+        $this->assertStringContainsString('1 PC(s) were refused', $steps['pcs']['detail']);
+        $this->assertSame('pcs', $built['summary']['next']['key']);
     }
 
     public function test_an_unreachable_print_server_is_shown_with_a_scrubbed_reason(): void

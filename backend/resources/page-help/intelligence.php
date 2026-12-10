@@ -294,7 +294,7 @@ return [
     'admin.intelligence.autonomy' => [
         'purpose' => 'Sets how much the platform may do on its own for remediation, per scope. This feature is marked experimental.',
         'actions' => [
-            'Save Policy: creates or updates the policy for the chosen Scope Type and Scope ID. The result is printed in the Save Output box.',
+            'Save Policy: creates or updates the policy for the chosen Scope Type and Scope ID. A message at the top of the page says whether it was saved. For Device and Group the Scope ID must be the ID of an existing one.',
             'Scope Type: Global, Tenant, Group or Device. Scope ID is required for everything except Global.',
             'Autonomy Level: Off, Advisory, Semi Auto or Auto.',
             'Max Parallel Actions: how many actions may run at the same time (1 to 100, default 5).',

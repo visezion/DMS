@@ -1,15 +1,7 @@
 <x-admin-layout title="Devices" heading="Device Fleet">
     @php
         $pageDevices = $devices->getCollection();
-        $isCurrentlyOnline = function ($device) {
-            return $device->last_seen_at && $device->last_seen_at->gt(now()->subMinutes(2));
-        };
-        $effectiveStatus = function ($device) use ($isCurrentlyOnline) {
-            if (in_array($device->status, ['pending', 'quarantined'], true)) {
-                return $device->status;
-            }
-            return $isCurrentlyOnline($device) ? 'online' : 'offline';
-        };
+        $effectiveStatus = fn ($device) => $device->presence();
         $onlineCount = $pageDevices->filter(fn ($d) => $effectiveStatus($d) === 'online')->count();
         $offlineCount = $pageDevices->filter(fn ($d) => $effectiveStatus($d) === 'offline')->count();
         $quarantinedCount = $pageDevices->where('status', 'quarantined')->count();
@@ -46,6 +38,22 @@
                         placeholder="Search hostname, mesh ID, OS, device ID..."
                         class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
                     />
+                    <select name="status" aria-label="Status" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                        <option value="">All statuses</option>
+                        @foreach(['online' => 'Online', 'offline' => 'Offline', 'pending' => 'Pending', 'quarantined' => 'Quarantined'] as $statusValue => $statusLabel)
+                            <option value="{{ $statusValue }}" @selected(($statusFilter ?? '') === $statusValue)>{{ $statusLabel }}</option>
+                        @endforeach
+                    </select>
+                    <select name="sort" aria-label="Sort by" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                        <option value="">Recently updated</option>
+                        <option value="hostname" @selected(($sortKey ?? '') === 'hostname')>Hostname</option>
+                        <option value="last_seen" @selected(($sortKey ?? '') === 'last_seen')>Last Check-in</option>
+                    </select>
+                    <select name="dir" aria-label="Order" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                        <option value="" @selected(! in_array(request()->query('dir'), ['asc', 'desc'], true))>Automatic order</option>
+                        <option value="asc" @selected(request()->query('dir') === 'asc')>Ascending</option>
+                        <option value="desc" @selected(request()->query('dir') === 'desc')>Descending</option>
+                    </select>
                     <button class="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white">Search</button>
                 </form>
                 @if(!empty($searchQuery))
@@ -77,7 +85,7 @@
                                     </svg>
                                 </span>
                                 <span class="h-2 w-2 rounded-full {{ $presenceClass === 'text-emerald-600' ? 'bg-emerald-500' : 'bg-slate-300' }}"></span>
-                                <h4 class="truncate text-sm font-semibold text-slate-900">{{ $device->hostname }}</h4>
+                                <h4 class="truncate text-sm font-semibold text-slate-900" translate="no">{{ $device->hostname }}</h4>
                             </div>
                             <p class="mt-0.5 truncate text-[11px] text-slate-500">{{ $device->os_name }} {{ $device->os_version }}</p>
                         </div>

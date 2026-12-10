@@ -2,7 +2,7 @@
     @php $s = $state; @endphp
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-room-header>
         @if ($run)
-            <p class="text-sm text-slate-700"><strong>{{ $run->title }}</strong> until {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}
+            <p class="text-sm text-slate-700"><strong translate="no">{{ $run->title }}</strong> <span>until</span> {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}
                 @if ($run->exam_mode)<x-protection.badge tone="amber">exam mode</x-protection.badge>@endif</p>
         @else
             <p class="text-sm text-slate-600">No class is running in this room.</p>
@@ -22,11 +22,11 @@
                     <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.message', ['roomId' => $room->id]) }}" data-action="message">Send message</button>
                 </div>
                 <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.logoff', ['roomId' => $room->id]) }}" data-confirm="Sign out the selected PCs? Unsaved work is lost." data-action="logoff">Sign users out</button>
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="restart" data-confirm="Restart the selected PCs?" data-action="restart">Restart</button>
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="shutdown" data-confirm="Shut down the selected PCs?" data-action="shutdown">Shut down</button>
+                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.logoff', ['roomId' => $room->id]) }}" data-confirm-key="logoff" data-action="logoff">Sign users out</button>
+                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="restart" data-confirm-key="restart" data-action="restart">Restart</button>
+                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="shutdown" data-confirm-key="shutdown" data-action="shutdown">Shut down</button>
                     @if ($run)
-                        <button type="submit" class="pr-btn pr-btn-danger" formaction="{{ route('admin.classroom.room.end', ['roomId' => $room->id]) }}" data-confirm="End the class? Restrictions are removed, users are signed out and the PCs are reset." data-action="end">End class</button>
+                        <button type="submit" class="pr-btn pr-btn-danger" formaction="{{ route('admin.classroom.room.end', ['roomId' => $room->id]) }}" data-confirm-key="end" data-action="end">End class</button>
                     @endif
                 </div>
                 {{-- With nothing ticked the buttons act on every PC of the room; that was not said anywhere (GUI test). --}}
@@ -40,24 +40,39 @@
             @foreach ($s['devices'] as $d)
                 <label class="block rounded-2xl border border-slate-200 bg-white p-3 shadow-sm" data-device-card data-device-id="{{ $d['id'] }}">
                     <span class="flex items-start justify-between gap-2">
-                        <span class="text-sm font-semibold text-slate-900">@if ($controls)<input type="checkbox" name="device_ids[]" value="{{ $d['id'] }}" class="mr-2 h-5 w-5 align-middle">@endif{{ $d['seat'] ? $d['seat'].' · ' : '' }}{{ $d['hostname'] }}</span>
+                        <span class="text-sm font-semibold text-slate-900">@if ($controls)<input type="checkbox" name="device_ids[]" value="{{ $d['id'] }}" class="mr-2 h-5 w-5 align-middle">@endif<span translate="no">{{ $d['seat'] ? $d['seat'].' · ' : '' }}{{ $d['hostname'] }}</span></span>
                         <span data-field="online" class="text-xs {{ $d['online'] ? 'text-emerald-700' : 'text-rose-700' }}">{{ $d['online'] ? 'online' : 'offline' }}</span>
                     </span>
-                    <span class="mt-1 block text-sm text-slate-700" data-field="users">{{ count($d['users']) ? 'Signed in: '.implode(', ', $d['users']) : 'Nobody signed in' }}</span>
-                    <span class="mt-1 block text-xs text-slate-500" data-field="state">{{ $d['locked'] ? 'Screen locked' : 'Screen open' }}@if ($d['profile']) &middot; profile {{ $d['profile'] }}@endif</span>
+                    <span class="mt-1 block text-sm text-slate-700" data-field="users">@if (count($d['users']))<span>Signed in:</span> <span translate="no">{{ implode(', ', $d['users']) }}</span>@else Nobody signed in @endif</span>
+                    <span class="mt-1 block text-xs text-slate-500" data-field="state">{{ $d['locked'] ? 'Screen locked' : 'Screen open' }}@if ($d['profile']) &middot; <span>profile</span> <span translate="no">{{ $d['profile'] }}</span>@endif</span>
                 </label>
             @endforeach
         </section>
     </form>
 
+    <span hidden>
+        <span data-label="online">online</span><span data-label="offline">offline</span><span data-label="signed_in">Signed in:</span><span data-label="nobody">Nobody signed in</span>
+        <span data-label="locked">Screen locked</span><span data-label="open">Screen open</span><span data-label="profile">profile</span>
+    </span>
     <script>
         (function () {
             var form = document.getElementById('room-form');
             if (!form) { return; }
+            // [message when PCs are ticked, message when none is ticked and the button acts on every PC of the room]
+            var asks = {
+                logoff: ['Sign out the selected PCs? Unsaved work is lost.', 'Sign out all PCs of this room? Unsaved work is lost.'],
+                restart: ['Restart the selected PCs?', 'Restart all PCs of this room?'],
+                shutdown: ['Shut down the selected PCs?', 'Shut down all PCs of this room?'],
+                end: ['End the class? Restrictions are removed, users are signed out and the PCs are reset.', 'End the class? Restrictions are removed, users are signed out and the PCs are reset.']
+            };
             form.addEventListener('click', function (e) {
-                var btn = e.target.closest('[data-confirm]');
-                if (btn && !window.confirm(btn.getAttribute('data-confirm'))) { e.preventDefault(); }
+                var btn = e.target.closest('[data-confirm-key]');
+                if (!btn || !asks[btn.getAttribute('data-confirm-key')]) { return; }
+                var ticked = form.querySelector('input[name="device_ids[]"]:checked') !== null;
+                if (!window.confirm(asks[btn.getAttribute('data-confirm-key')][ticked ? 0 : 1])) { e.preventDefault(); }
             });
+            // The words shown on the cards come from this hidden list, so they are in the language of the page.
+            function label(key) { var n = document.querySelector('[data-label="' + key + '"]'); return n ? n.textContent : key; }
             var url = @json(route('admin.classroom.room.state', ['roomId' => $room->id]));
             function text(card, field, value, cls) {
                 var n = card.querySelector('[data-field="' + field + '"]');
@@ -72,9 +87,9 @@
                         s.devices.forEach(function (d) {
                             var card = document.querySelector('[data-device-id="' + d.id + '"]');
                             if (!card) { return; }
-                            text(card, 'online', d.online ? 'online' : 'offline', 'text-xs ' + (d.online ? 'text-emerald-700' : 'text-rose-700'));
-                            text(card, 'users', d.users.length ? 'Signed in: ' + d.users.join(', ') : 'Nobody signed in');
-                            text(card, 'state', (d.locked ? 'Screen locked' : 'Screen open') + (d.profile ? ' · profile ' + d.profile : ''));
+                            text(card, 'online', d.online ? label('online') : label('offline'), 'text-xs ' + (d.online ? 'text-emerald-700' : 'text-rose-700'));
+                            text(card, 'users', d.users.length ? label('signed_in') + ' ' + d.users.join(', ') : label('nobody'));
+                            text(card, 'state', (d.locked ? label('locked') : label('open')) + (d.profile ? ' · ' + label('profile') + ' ' + d.profile : ''));
                         });
                     }).catch(function () {});
             }

@@ -89,7 +89,7 @@
                 @endif
             </div>
             @if ($attention === [])
-                <p class="mt-3 text-sm text-slate-600">Nothing needs attention right now.@if ($groupCounts[PlainStatus::GROUP_OFFLINE] > 0) {{ number_format($groupCounts[PlainStatus::GROUP_OFFLINE]) }} {{ \Illuminate\Support\Str::plural('PC is', $groupCounts[PlainStatus::GROUP_OFFLINE]) }} offline, so {{ $groupCounts[PlainStatus::GROUP_OFFLINE] === 1 ? 'its' : 'their' }} protection cannot be confirmed.@endif</p>
+                <p class="mt-3 text-sm text-slate-600"><span>Nothing needs attention right now.</span>@if ($groupCounts[PlainStatus::GROUP_OFFLINE] > 0) @if ($groupCounts[PlainStatus::GROUP_OFFLINE] === 1)<span>1 PC is offline, so its protection cannot be confirmed.</span>@else<span>{{ number_format($groupCounts[PlainStatus::GROUP_OFFLINE]) }} PCs are offline, so their protection cannot be confirmed.</span>@endif @endif</p>
             @else
                 <ul class="mt-3 divide-y divide-slate-200">
                     @foreach ($attention as $row)

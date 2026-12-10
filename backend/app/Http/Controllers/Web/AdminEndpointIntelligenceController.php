@@ -446,7 +446,7 @@ class AdminEndpointIntelligenceController extends Controller
         ]);
     }
 
-    public function saveAutonomyPolicy(Request $request): JsonResponse
+    public function saveAutonomyPolicy(Request $request): JsonResponse|\Illuminate\Http\RedirectResponse
     {
         $payload = $request->validate([
             'scope_type' => ['required', 'in:global,tenant,group,device'],
@@ -458,7 +458,19 @@ class AdminEndpointIntelligenceController extends Controller
             'max_parallel_actions' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
+        $scopeId = trim((string) ($payload['scope_id'] ?? ''));
+        if ($payload['scope_type'] === 'device' && ($scopeId === '' || ! Str::isUuid($scopeId) || ! Device::query()->whereKey($scopeId)->exists())) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['scope_id' => 'The scope ID must be the ID of an existing device.']);
+        }
+        if ($payload['scope_type'] === 'group' && ($scopeId === '' || ! Str::isUuid($scopeId) || ! DeviceGroup::query()->whereKey($scopeId)->exists())) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['scope_id' => 'The scope ID must be the ID of an existing group.']);
+        }
+
         $policy = $this->autonomyPolicies->upsert($payload);
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('admin.intelligence.autonomy')->with('status', 'Autonomy policy saved.');
+        }
 
         return response()->json([
             'message' => 'Autonomy policy saved.',

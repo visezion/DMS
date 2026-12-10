@@ -60,7 +60,7 @@
                 <select id="v-overlay" name="overlay_status" class="pr-field">
                     <option value="">Any overlay state</option>
                     @foreach (ProtectionStatus::OVERLAY_STATUSES as $overlayStatus)
-                        <option value="{{ $overlayStatus }}" @selected(($filters['overlay_status'] ?? null) === $overlayStatus)>{{ $overlayStatus }}</option>
+                        <option value="{{ $overlayStatus }}" @selected(($filters['overlay_status'] ?? null) === $overlayStatus)>{{ \App\Support\Protection\ProtectionFormat::humanize($overlayStatus) }}</option>
                     @endforeach
                 </select>
             </div>

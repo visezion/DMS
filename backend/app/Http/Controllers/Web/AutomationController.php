@@ -19,6 +19,7 @@ use App\Services\Automation\DefinitionValidator;
 use App\Services\Automation\WorkflowService;
 use App\Services\Automation\WorkflowTemplates;
 use App\Services\Security\ActionConfirmation;
+use App\Support\JsonErrorLocator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -244,7 +245,10 @@ class AutomationController extends Controller
     {
         $decoded = json_decode((string) $request->input('definition'), true);
         if (! is_array($decoded)) {
-            throw new AutomationException('invalid_json', 'The definition is not valid JSON.', [json_last_error_msg()]);
+            $at = JsonErrorLocator::locate((string) $request->input('definition'));
+            throw new AutomationException('invalid_json', 'The definition is not valid JSON.', [$at === null
+                ? 'The definition must be a JSON object, written between { and }.'
+                : 'Check the text near line '.$at['line'].', column '.$at['column'].'.']);
         }
 
         return $decoded;

@@ -169,7 +169,7 @@
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <span id="device-status" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700">Status: {{ $device->status }}</span>
+                <span id="device-status" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Status:</span> <span>{{ $device->presence() }}</span></span>
                 <span id="last-checkin" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700">Last check-in: {{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span>
             </div>
         </div>
@@ -261,7 +261,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <p class="text-sm font-semibold text-red-800">Danger Zone: Remote Agent Uninstall</p>
-                    <p class="text-xs text-red-700">Queues <span class="font-mono">uninstall_agent</span> on this device. Requires your admin password.</p>
+                    <p class="text-xs text-red-700">Queues the uninstall job (uninstall_agent) on this device. Requires your admin password.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                 <form method="POST" action="{{ route('admin.devices.reboot', $device->id) }}" class="flex flex-wrap items-center gap-2 js-sensitive-action" data-action-label="reboot" data-action-title="Reboot Device" data-action-description="Restart this device now? Unsaved work on target device may be lost." data-action-confirm="Confirm Reboot">
@@ -605,7 +605,7 @@
         // The live panels below are built in JavaScript, which the page translator does not reach: their labels come from here
         // (GUI test: the device page stayed English in Turkish).
         $jsLocalizer = app(\App\Support\UiTextLocalizer::class);
-        $jsPhrases = ['Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown'];
+        $jsPhrases = ['Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined'];
         $jsDict = collect($jsPhrases)->mapWithKeys(fn (string $p) => [$p => $jsLocalizer->translatePlain($p, app()->getLocale())['text']])->all();
     @endphp
     <script>
@@ -660,7 +660,7 @@
                     return;
                 }
                 const normalized = String(statusValue || 'unknown').toLowerCase();
-                statusNode.textContent = `Status: ${normalized}`;
+                statusNode.textContent = `${tr('Status:')} ${tr(normalized)}`;
                 statusNode.classList.remove('text-slate-700', 'text-green-700', 'text-red-700', 'text-amber-700', 'bg-green-50', 'bg-red-50', 'bg-amber-50');
                 if (normalized === 'online') {
                     statusNode.classList.add('text-green-700', 'bg-green-50');
@@ -721,7 +721,9 @@
                 if (!Number.isFinite(u) || !Number.isFinite(t) || t <= 0) {
                     return '-';
                 }
-                return `${Math.round((u / t) * 100)}%`;
+                const pct = Math.round((u / t) * 100);
+                // Turkish writes the percent sign first (%50).
+                return @json(app()->getLocale() === 'tr') ? `%${pct}` : `${pct}%`;
             }
 
             function classifyUtilization(pct) {
@@ -928,7 +930,7 @@
             }
 
             renderInventory(initialInventory || null);
-            applyDeviceStatus(@json($device->status));
+            applyDeviceStatus(@json($device->presence()));
             poll();
             setInterval(poll, 5000);
         })();

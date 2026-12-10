@@ -57,7 +57,7 @@ final class PrintServerSetupScript
         return preg_match('/^[a-z_][a-z0-9_-]{0,31}$/D', $user) === 1 && ! in_array($user, self::RESERVED_USERS, true);
     }
 
-    /** IPv4 network in CIDR form, prefix 8-32, host bits allowed; returns the normalised text or null. */
+    /** IPv4 network in CIDR form, prefix 8-32, no host bits, not 0.x, loopback or multicast; returns the normalised text or null. */
     public static function normaliseSubnet(string $subnet): ?string
     {
         if (preg_match('/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/D', trim($subnet), $m) !== 1) {
@@ -71,6 +71,16 @@ final class PrintServerSetupScript
         $prefix = (int) $m[5];
         if ($prefix < 8 || $prefix > 32) {
             return null; // /0-/7 would share printers with a large part of the internet
+        }
+
+        $first = (int) $m[1];
+        if ($first === 0 || $first === 127 || $first >= 224) {
+            return null; // "this network", loopback, multicast and reserved ranges are never a PC subnet
+        }
+        $address = ($first << 24) | ((int) $m[2] << 16) | ((int) $m[3] << 8) | (int) $m[4];
+        $mask = $prefix === 32 ? 0xFFFFFFFF : ((0xFFFFFFFF << (32 - $prefix)) & 0xFFFFFFFF);
+        if (($address & $mask) !== $address) {
+            return null; // host bits set: 192.168.10.5/24 is not a network address
         }
 
         return (int) $m[1].'.'.(int) $m[2].'.'.(int) $m[3].'.'.(int) $m[4].'/'.$prefix;
@@ -101,7 +111,7 @@ final class PrintServerSetupScript
         }
         $subnet = self::normaliseSubnet((string) ($o['subnet'] ?? ''));
         if ($subnet === null) {
-            throw new InvalidArgumentException('The subnet must look like 192.168.10.0/24 (prefix 8 to 32).');
+            throw new InvalidArgumentException('The subnet must be a network address like 192.168.10.0/24 (prefix 8 to 32, no host part).');
         }
         $dmsHost = trim((string) ($o['dms_host'] ?? ''));
         if ($dmsHost !== '' && filter_var($dmsHost, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {

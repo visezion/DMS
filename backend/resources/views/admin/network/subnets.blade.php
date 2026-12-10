@@ -3,7 +3,7 @@
         <meta http-equiv="refresh" content="30">
         <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" role="status" data-sweep-running>
             @foreach ($runningSweeps as $sweep)
-                <p><strong>Sweep running</strong> of {{ $sweep['cidr'] ?: 'a subnet' }}@if ($sweep['host']) from {{ $sweep['host'] }}@endif, started {{ $sweep['since']?->diffForHumans() }}.</p>
+                <p><strong>Sweep running</strong> <span>of</span> @if ($sweep['cidr'])<span translate="no">{{ $sweep['cidr'] }}</span>@else<span>a subnet</span>@endif @if ($sweep['host'])<span>from</span> <span translate="no">{{ $sweep['host'] }}</span>@endif <span>started</span> <span translate="no">{{ $sweep['since']?->diffForHumans() }}</span></p>
             @endforeach
             <p class="mt-1 text-xs">New addresses appear when the sweep finishes, usually within one or two minutes. This page refreshes by itself until then.</p>
         </div>
@@ -18,7 +18,7 @@
     @foreach ($stats as $row)
         @php $s = $row['subnet']; @endphp
         <details class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-subnet-edit="{{ $s->cidr }}">
-            <summary class="cursor-pointer text-sm font-semibold">{{ $s->cidr }} {{ $s->name }}</summary>
+            <summary class="cursor-pointer text-sm font-semibold"><span translate="no">{{ $s->cidr }} {{ $s->name }}</span></summary>
             @if ($can['manage'])
                 <form method="post" action="{{ route('admin.network.subnets.update', ['subnetId' => $s->id]) }}" class="mt-3 grid gap-2 sm:grid-cols-4">@csrf
                     <label class="text-xs">Name<input name="name" value="{{ $s->name }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
@@ -53,10 +53,10 @@
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="font-semibold text-slate-900">Add a subnet</h3>
             <form method="post" action="{{ route('admin.network.subnets.store') }}" class="mt-3 grid gap-2 sm:grid-cols-5">@csrf
-                <label class="text-xs">Network (like 192.168.10.0/24)<input name="cidr" required class="mt-1 w-full rounded border-slate-300 text-sm"></label>
-                <label class="text-xs">Name<input name="name" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
-                <label class="text-xs">VLAN<input name="vlan_id" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
-                <label class="text-xs">Gateway<input name="gateway" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                <label class="text-xs">Network (like 192.168.10.0/24)<input name="cidr" required value="{{ old('cidr') }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                <label class="text-xs">Name<input name="name" value="{{ old('name') }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                <label class="text-xs">VLAN<input name="vlan_id" value="{{ old('vlan_id') }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                <label class="text-xs">Gateway<input name="gateway" value="{{ old('gateway') }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
                 <div class="flex items-end"><button class="pr-btn pr-btn-primary pr-btn-sm" type="submit">Add</button></div>
             </form>
         </section>

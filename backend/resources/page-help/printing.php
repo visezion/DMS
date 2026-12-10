@@ -48,7 +48,7 @@ return [
             'Fill in the fields that appear for that kind and click Save.',
         ],
         'sees' => [
-            'Only the fields the chosen kind needs. Wrong characters are refused with a message under the form.',
+            'Only the fields the chosen kind needs. Wrong characters are refused with a message at the top of the page.',
         ],
         'know' => [
             'A direct TCP/IP printer needs the name of a driver that is already installed on the PC. DMS never installs a driver from a file.',
@@ -106,7 +106,7 @@ return [
         ],
         'know' => [
             'With PaperCut Print Deploy, DMS only installs the PaperCut client settings and never adds or removes a printer.',
-            'DMS ships no PaperCut files and needs no paid licence.',
+            'DMS ships no PaperCut files. You need your own PaperCut licence, and you confirm that when you connect PaperCut.',
         ],
         'related' => [['Overview', 'admin.printing.index'], ['Print servers', 'admin.printing.servers']],
     ],

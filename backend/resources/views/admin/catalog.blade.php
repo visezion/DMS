@@ -1,5 +1,6 @@
 <x-admin-layout title="Catalog" heading="Policy Catalog">
     @php
+        $defaultRuleJson = json_encode(['path' => 'HKLM\SYSTEM\CurrentControlSet\Services\USBSTOR', 'name' => 'Start', 'type' => 'DWORD', 'value' => 4], JSON_UNESCAPED_SLASHES);
         $catalogItems = collect($policyCatalog ?? [])->map(function ($item) {
             $isCustom = (($item['source'] ?? 'default') === 'custom');
             $ruleJsonPretty = json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($item['rule_json'] ?? []), JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
@@ -44,7 +45,7 @@
         <section class="ds-stats" aria-label="Catalog summary">
             <x-ui.stat label="Total presets" :value="$totalCatalog" icon="library" />
             <x-ui.stat label="Custom" :value="$customCount" icon="plus" />
-            <x-ui.stat label="Rule types" :value="$ruleTypes" icon="layers" />
+            <x-ui.stat label="Rule types" :value="$ruleTypes" icon="layers" hint="Used by the presets below" />
         </section>
 
         <section class="grid gap-4 lg:grid-cols-[1.05fr,1.45fr]">
@@ -63,44 +64,44 @@
                     <div class="grid gap-3 sm:grid-cols-2">
                         <div>
                             <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Label</label>
-                            <input name="label" placeholder="Disable USB Write" required class="field" />
+                            <input name="label" value="{{ old('label') }}" placeholder="Disable USB Write" required class="field" />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Policy Name</label>
-                            <input name="name" placeholder="USB Storage Lockdown" required class="field" />
+                            <input name="name" value="{{ old('name') }}" placeholder="USB Storage Lockdown" required class="field" />
                         </div>
                     </div>
 
                     <div class="grid gap-3 sm:grid-cols-2">
                         <div>
                             <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Slug</label>
-                            <input name="slug" placeholder="usb-storage-lockdown" required class="field" />
+                            <input name="slug" value="{{ old('slug') }}" placeholder="usb-storage-lockdown" required class="field" />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Category</label>
-                            <input name="category" list="policy-category-options" placeholder="security/device_control" required class="field" />
+                            <input name="category" value="{{ old('category') }}" list="policy-category-options" placeholder="security/device_control" required class="field" />
                         </div>
                     </div>
 
                     <div>
                         <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Description</label>
-                        <input name="description" placeholder="Short note for admins using this preset" class="field" />
+                        <input name="description" value="{{ old('description') }}" placeholder="Short note for admins using this preset" class="field" />
                     </div>
 
                     <div class="grid gap-3 sm:grid-cols-2">
                         <div>
                             <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Applies To</label>
                             <select name="applies_to" class="field">
-                                <option value="both">Device and group</option>
-                                <option value="device">Device only</option>
-                                <option value="group">Group only</option>
+                                <option value="both" @selected(old('applies_to', 'both') === 'both')>Device and group</option>
+                                <option value="device" @selected(old('applies_to') === 'device')>Device only</option>
+                                <option value="group" @selected(old('applies_to') === 'group')>Group only</option>
                             </select>
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Rule Type</label>
                             <select id="catalog-create-rule-type" name="rule_type" class="field">
                                 @foreach(['registry','firewall','dns','network_adapter','time','bitlocker','local_group','windows_update','scheduled_task','command','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
-                                    <option value="{{ $ruleType }}">{{ $ruleType }}</option>
+                                    <option value="{{ $ruleType }}" @selected(old('rule_type') === $ruleType)>{{ $ruleType }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -111,7 +112,7 @@
                             <label class="block text-xs font-medium uppercase tracking-wide text-slate-500">Apply Rule JSON</label>
                             <button type="button" id="catalog-fill-rule-json" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] text-slate-700">Use sample</button>
                         </div>
-                        <textarea id="catalog-create-rule-json" name="rule_json" class="field mono mt-2 min-h-36 text-xs" required>{"path":"HKLM\\SYSTEM\\CurrentControlSet\\Services\\USBSTOR","name":"Start","type":"DWORD","value":4}</textarea>
+                        <textarea id="catalog-create-rule-json" name="rule_json" class="field mono mt-2 min-h-36 text-xs" required>{{ old('rule_json', $defaultRuleJson) }}</textarea>
                     </div>
 
                     <div class="soft-block rounded-2xl p-4 space-y-3">
@@ -123,22 +124,22 @@
                             <div>
                                 <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Remove Mode</label>
                                 <select name="remove_mode" class="field">
-                                    <option value="auto">auto</option>
-                                    <option value="json">json</option>
-                                    <option value="command">command</option>
+                                    <option value="auto" @selected(old('remove_mode', 'auto') === 'auto')>auto</option>
+                                    <option value="json" @selected(old('remove_mode', 'auto') === 'json')>json</option>
+                                    <option value="command" @selected(old('remove_mode', 'auto') === 'command')>command</option>
                                 </select>
                             </div>
                             <div>
                                 <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Remove Rule Type</label>
                                 <select name="remove_rule_type" class="field">
                                     @foreach(['registry','scheduled_task','command','firewall','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
-                                        <option value="{{ $ruleType }}">{{ $ruleType }}</option>
+                                        <option value="{{ $ruleType }}" @selected(old('remove_rule_type') === $ruleType)>{{ $ruleType }}</option>
                                     @endforeach
                                 </select>
                             </div>
                         </div>
-                        <textarea name="remove_rule_json" class="field mono min-h-28 text-xs" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}'></textarea>
-                        <textarea name="remove_command" class="field mono min-h-24 text-xs" placeholder="reg delete HKLM\\... /v NoDrives /f"></textarea>
+                        <textarea name="remove_rule_json" class="field mono min-h-28 text-xs" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}'>{{ old('remove_rule_json') }}</textarea>
+                        <textarea name="remove_command" class="field mono min-h-24 text-xs" placeholder="reg delete HKLM\\... /v NoDrives /f">{{ old('remove_command') }}</textarea>
                     </div>
 
                     <div class="flex justify-end">

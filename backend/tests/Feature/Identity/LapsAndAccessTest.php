@@ -462,7 +462,9 @@ mPzR62Uvm/DfIQGzdXznP7Hqkx7xeyCv3swMNPoFXZFNqJJ9oM0LUgE0
         $this->assertSame(1, DmsJob::query()->where('job_type', IdentityJobs::GRANT)->count());
         $this->assertTrue(AuditLog::query()->where('action', 'access.grant.confirmed')->exists());
         $this->assertTrue(AuditLog::query()->where('action', 'access.grant_approved')->exists());
-        $this->actingAs($a)->get('/admin/directory/access')->assertOk()->assertSee('alice')->assertDontSee('Someone else has to approve');
+        $this->actingAs($a)->get('/admin/directory/access')->assertOk()->assertSee('alice')->assertDontSee('Someone else has to approve')
+            // The button of an approved grant says what it does and asks first (GUI test: "Cancel" revoked it at once).
+            ->assertSee('Revoke', false)->assertSee('Revoke these administrator rights?', false);
 
         // a request that was already waiting is decided with a password, by anyone with the permission (also its requester)
         $pending = $this->access()->request($device, 'bob', 30, 'why', null, $a);

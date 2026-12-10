@@ -42,6 +42,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(TenantContext::class);
         $this->app->singleton(SettingsService::class);
+        $this->app->scoped(\App\Services\Printing\PrintPcReadiness::class);
         $this->app->bind(\App\Services\GroupPolicy\SambaTool\SambaToolRunner::class, \App\Services\GroupPolicy\SambaTool\ChannelSambaToolRunner::class);
         $this->app->bind(\App\Services\Printing\Server\PrintServerRunner::class, \App\Services\Printing\Server\SshPrintServerRunner::class);
         $this->app->bind(\App\Services\GroupPolicy\GpoLdapWriter::class, \App\Services\GroupPolicy\PhpLdapGpoWriter::class);
@@ -53,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Field names in validation messages: readable names for dotted keys too (see FriendlyValidator).
+        \Illuminate\Support\Facades\Validator::resolver(
+            fn ($translator, array $data, array $rules, array $messages, array $attributes) => new \App\Support\FriendlyValidator($translator, $data, $rules, $messages, $attributes)
+        );
         ThreatFinding::observe(ThreatFindingObserver::class);
         CorrelatedIncident::observe(CorrelatedIncidentObserver::class);
         DeviceRiskScore::observe(DeviceRiskScoreObserver::class);

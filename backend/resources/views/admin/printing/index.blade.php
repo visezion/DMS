@@ -17,6 +17,7 @@
                         <div class="min-w-0 flex-1">
                             <p class="text-sm font-medium">{{ $step['title'] }}@if ($step['optional']) <span class="text-xs font-normal text-slate-500">(optional)</span>@endif</p>
                             <p class="text-xs text-slate-600">{{ $step['detail'] }}</p>
+                            @if (! empty($step['items']))<ul class="mt-1 list-disc pl-5 text-xs text-slate-600">@foreach ($step['items'] as $item)<li>{{ $item }}</li>@endforeach</ul>@endif
                             @if ($step['key'] === 'server' && ! $step['done'] && $can['manage'])
                                 <form method="post" action="{{ route('admin.printing.servers.no-server') }}" class="mt-2">@csrf<input type="hidden" name="value" value="1"><button type="submit" class="text-xs underline" data-no-server>I only use direct network printers</button></form>
                             @endif
@@ -65,9 +66,12 @@
             <h3 class="font-semibold text-amber-950">PCs that cannot get printers</h3>
             <ul class="mt-2 space-y-1 text-sm text-amber-950">
                 @foreach ($summary['refused'] as $r)
-                    <li><a class="underline" href="{{ route('admin.devices.show', ['deviceId' => $r['device_id']]) }}">{{ $r['hostname'] }}</a>: {{ $r['reason'] }}</li>
+                    <li><a class="underline" href="{{ route('admin.devices.show', ['deviceId' => $r['device_id']]) }}" translate="no">{{ $r['hostname'] }}</a><span>:</span> <span>{{ $r['reason'] }}</span>@if ($r['agent_old']) <a class="underline" href="{{ route('admin.agent') }}">Update the agent</a>@endif</li>
                 @endforeach
             </ul>
+            @if ($summary['refused_total'] > count($summary['refused']))
+                <p class="mt-2 text-xs text-amber-900">Only the first {{ count($summary['refused']) }} of {{ $summary['refused_total'] }} PCs are listed.</p>
+            @endif
         </section>
     @else
         <section id="refusals" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

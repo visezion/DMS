@@ -65,7 +65,7 @@ final class PointAndPrintGuard
             return '"'.$label.'" must stay 0: any other value weakens Point and Print and allows driver installation without an administrator. DMS does not write it.';
         }
         if ($mode === 'zero' && $number === 0) {
-            return '"'.$label.'" must not be 0: that weakens the print spooler security (PrintNightmare, KB5005010). DMS does not write it.';
+            return '"'.$label.'" must not be 0: that weakens print spooler security and lets standard users install print drivers. DMS does not write it (PrintNightmare, KB5005010).';
         }
 
         return null;

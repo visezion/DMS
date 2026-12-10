@@ -80,6 +80,25 @@ final class PrinterService
         return count($this->sync->devicesForPrinter($printer));
     }
 
+    /** How many of the PCs the printer reaches cannot get it now (agent too old, not Windows). */
+    public function blockedCount(Printer $printer): int
+    {
+        $ids = $this->sync->devicesForPrinter($printer);
+        if ($ids === []) {
+            return 0;
+        }
+        $blocked = 0;
+        foreach (array_chunk($ids, 500) as $chunk) {
+            foreach (Device::query()->whereIn('id', $chunk)->get(['id', 'hostname', 'os_name', 'agent_version']) as $d) {
+                if ($this->sync->deviceRefusal($d) !== null) {
+                    $blocked++;
+                }
+            }
+        }
+
+        return $blocked;
+    }
+
     /**
      * @throws ValidationException when the target is not a device or group of this organization
      */

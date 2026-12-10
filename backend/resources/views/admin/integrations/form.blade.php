@@ -56,6 +56,8 @@
                         @endif
                     @elseif(in_array($type, ['integer', 'number'], true))
                         <input id="{{ $inputId }}" type="number" name="config[{{ $field }}]" value="{{ $current }}" @isset($def['minimum']) min="{{ $def['minimum'] }}" @endisset @isset($def['maximum']) max="{{ $def['maximum'] }}" @endisset class="{{ $inputClass }}" />
+                    @elseif(isset($def['x-rows']))
+                        <textarea id="{{ $inputId }}" name="config[{{ $field }}]" rows="{{ (int) $def['x-rows'] }}" spellcheck="false" placeholder="{{ $def['x-placeholder'] ?? '' }}" class="{{ $inputClass }} font-mono text-xs">{{ $current }}</textarea>
                     @else
                         <input id="{{ $inputId }}" type="text" name="config[{{ $field }}]" value="{{ $current }}" placeholder="{{ $def['x-placeholder'] ?? '' }}" @isset($def['maxLength']) maxlength="{{ $def['maxLength'] }}" @endisset class="{{ $inputClass }}" />
                     @endif

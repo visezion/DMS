@@ -82,10 +82,17 @@ class GroupController extends Controller
                 'm.created_at',
                 'd.hostname',
                 'd.status',
+                'd.last_seen_at',
                 'd.agent_version',
             ])
             ->orderBy('d.hostname')
-            ->get();
+            ->get()
+            // Same online/offline rule as the device list (the stored column stays "online" after a PC goes away).
+            ->map(function ($member) {
+                $member->status = Device::presenceOf($member->status, $member->last_seen_at);
+
+                return $member;
+            });
         $availableDevices = Device::query()
             ->whereNotIn('id', function ($query) use ($group) {
                 $query->select('device_id')
@@ -558,7 +565,7 @@ class GroupController extends Controller
         $group = DeviceGroup::query()->findOrFail($groupId);
         $policyVersion = PolicyVersion::query()->findOrFail($data['policy_version_id']);
         $scopeConfirmed = (bool) ($data['confirm_wide_scope'] ?? false);
-        if ((bool) ($data['queue_now'] ?? true)) {
+        if ($request->boolean('queue_now')) {
             // Refused before the assignment exists: a privileged version needs a password-confirmed approval and a confirmed scope.
             app(\App\Services\Policies\PrivilegedExecutionService::class)->assertDispatchable($policyVersion, 'group', $group->id, $request->user()?->id, $scopeConfirmed);
         }
@@ -585,7 +592,7 @@ class GroupController extends Controller
         }
 
         $queued = false;
-        if ((bool) ($data['queue_now'] ?? true)) {
+        if ($request->boolean('queue_now')) {
             app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, 'group', $group->id, $request->user()?->id, $scopeConfirmed);
             $queued = true;
         }
@@ -625,7 +632,7 @@ class GroupController extends Controller
         $scopeConfirmed = (bool) ($data['confirm_wide_scope'] ?? false);
 
         $group = DeviceGroup::query()->findOrFail($groupId);
-        $queueNow = (bool) ($data['queue_now'] ?? true);
+        $queueNow = $request->boolean('queue_now');
         $matrix = $this->kioskLockdownPresetMatrix();
 
         $selectedKeys = collect($matrix)

@@ -11,7 +11,7 @@ use App\Integrations\Contracts\Outcome;
 use Throwable;
 
 /**
- * PaperCut (customer-run, own licence): READ ONLY. DMS ships no PaperCut files and needs no paid licence; it calls the documented XML-RPC and health
+ * PaperCut (customer-run, own licence): READ ONLY. DMS ships no PaperCut files and you need your own licence; it calls the documented XML-RPC and health
  * APIs to show server status and to check that a username exists. A tenant has at most one papercut instance (ConnectorManager::create).
  */
 final class PaperCutConnector implements Connector

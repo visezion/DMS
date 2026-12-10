@@ -88,9 +88,15 @@
                 </div>
                 <div>
                     <label class="text-xs uppercase text-slate-500">{{ __('ui.profile.new_password') }}</label>
-                    <input type="password" name="password" class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+                    <input type="password" name="password" autocomplete="new-password" minlength="12" class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+                    <p class="mt-1 text-xs text-slate-500">At least 12 characters with letters and numbers. Leave empty to keep your password.</p>
                     <label class="text-xs uppercase text-slate-500 mt-2 block">{{ __('ui.profile.confirm_new_password') }}</label>
-                    <input type="password" name="password_confirmation" class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+                    <input type="password" name="password_confirmation" autocomplete="new-password" class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+                    <label class="text-xs uppercase text-slate-500 mt-2 block">Current password (needed only to change your password)</label>
+                    <input type="password" name="current_password" autocomplete="current-password" class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+                    @error('current_password')
+                        <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
+                    @enderror
                 </div>
                 <div class="md:col-span-2">
                     <button class="rounded bg-skyline text-white px-4 py-2 text-sm">{{ __('ui.profile.save') }}</button>

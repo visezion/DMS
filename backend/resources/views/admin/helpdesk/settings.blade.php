@@ -31,7 +31,7 @@
         @endif
         <form method="post" action="{{ route('admin.helpdesk.settings.self') }}" class="mt-3 space-y-2 text-sm">@csrf
             <label class="flex items-center gap-2"><input type="checkbox" name="enabled" value="1" @checked($selfService['enabled'])> Accept requests through the form</label>
-            @if ($selfService['configured'])<p class="text-xs text-slate-500">A link exists (starts with {{ $selfService['hint'] }}).</p>@endif
+            @if ($selfService['configured'])<p class="text-xs text-slate-500"><span>A link exists. It starts with</span> <code translate="no">{{ $selfService['hint'] }}</code></p>@endif
             <label class="flex items-center gap-2"><input type="checkbox" name="rotate" value="1"> Create a new link (the current one stops working)</label>
             <button class="pr-btn" type="submit">Save</button>
         </form>

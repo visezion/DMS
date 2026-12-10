@@ -19,7 +19,7 @@
                     @if ($ticket->occurrences > 1)<x-protection.badge tone="amber">happened {{ $ticket->occurrences }} times</x-protection.badge>@endif
                 </div>
                 @if ($ticket->description)<p class="mt-3 whitespace-pre-line text-sm text-slate-800">{{ $ticket->description }}</p>@endif
-                <dl class="mt-3 grid gap-2 text-sm md:grid-cols-2">
+                <dl class="mt-3 grid gap-2 text-sm md:grid-cols-2 [&>div]:min-w-0 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere]">
                     <div><dt class="text-xs text-slate-500">Requester</dt><dd>{{ $ticket->requester_name ?: 'unknown' }}{{ $ticket->requester_email ? ' <'.$ticket->requester_email.'>' : '' }}@if ($ticket->requester_directory_user_id) <x-protection.badge tone="emerald">directory</x-protection.badge>@endif</dd></div>
                     <div><dt class="text-xs text-slate-500">Assigned</dt><dd>{{ $assignee?->name ?? 'nobody' }}{{ $ticket->team ? ' ('.$ticket->team.')' : '' }}</dd></div>
                     <div><dt class="text-xs text-slate-500">First response due</dt><dd>{{ $slaLine($ticket->response_due_at, $ticket->response_breached, $ticket->first_response_at) }}</dd></div>
@@ -48,8 +48,8 @@
                 <ul class="mt-3 space-y-3">
                     @foreach ($comments as $c)
                         <li class="rounded-xl border p-3 text-sm {{ $c->visibility === 'internal' ? 'border-amber-200 bg-amber-50 text-amber-950' : 'border-slate-200 bg-slate-50 text-slate-800' }}" data-comment data-visibility="{{ $c->visibility }}">
-                            <p class="text-xs"><strong>{{ $c->author_label ?? 'Someone' }}</strong> - {{ $c->visibility === 'internal' ? 'internal note' : 'public reply' }} - {{ $c->created_at->toDateTimeString() }}@if ($c->ai_draft) - <strong>AI draft, not sent</strong>@endif</p>
-                            <p class="mt-1 whitespace-pre-line">{{ $c->body }}</p>
+                            <p class="text-xs"><strong @if (! $c->ai_draft) translate="no" @endif>{{ $c->author_label ?? 'Someone' }}</strong> - <span>{{ $c->visibility === 'internal' ? 'internal note' : 'public reply' }}</span> - <span>{{ $c->created_at->toDateTimeString() }}</span>@if ($c->ai_draft) - <strong>AI draft, not sent</strong>@endif</p>
+                            <p class="mt-1 whitespace-pre-line" @if (! $c->ai_draft) translate="no" @endif>{{ $c->body }}</p>
                             @if ($c->ai_draft && $can['work'])
                                 <form method="post" action="{{ route('admin.helpdesk.comment.publish', ['ticketId' => $ticket->id, 'commentId' => $c->id]) }}" class="mt-2">@csrf<button class="pr-btn pr-btn-sm" type="submit">I reviewed it: publish as my reply</button></form>
                             @endif
@@ -70,7 +70,7 @@
 
             <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-ticket-history>
                 <h3 class="text-lg font-semibold text-slate-900">History</h3>
-                <ol class="mt-2 space-y-1 text-sm">@foreach ($events as $e)<li class="border-b border-slate-100 pb-1" data-ticket-event data-event-type="{{ $e->type }}">{{ $e->summary }} <span class="text-xs text-slate-500"><span>{{ $e->created_at->toDateTimeString() }}</span>@if ($e->actor_label) · <span translate="no">{{ $e->actor_label }}</span>@endif</span></li>@endforeach</ol>
+                <ol class="mt-2 space-y-1 text-sm">@foreach ($events as $e)<li class="border-b border-slate-100 pb-1" data-ticket-event data-event-type="{{ $e->type }}">@php $localSummary = \App\Services\Helpdesk\EventText::localize((string) $e->summary); @endphp@if ($localSummary !== null)<span translate="no">{{ $localSummary }}</span>@else<span>{{ $e->summary }}</span>@endif <span class="text-xs text-slate-500"><span>{{ $e->created_at->toDateTimeString() }}</span>@if ($e->actor_label) · <span translate="no">{{ $e->actor_label }}</span>@endif</span></li>@endforeach</ol>
             </div>
         </div>
 

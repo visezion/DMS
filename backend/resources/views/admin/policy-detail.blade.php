@@ -115,7 +115,7 @@
                 @endforeach
             </select>
             <label class="text-xs flex items-center gap-2 md:col-span-2">
-                <input type="checkbox" name="assign_now" value="1" checked />
+                <input type="checkbox" name="assign_now" value="1" @checked(old('assign_now')) />
                 Assign now and queue apply_policy job
             </label>
             <div class="md:col-span-2 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">

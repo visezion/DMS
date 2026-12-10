@@ -16,7 +16,7 @@
         </div>
         <ul id="cmdk-list" class="cmdk__list" role="listbox" aria-label="Results"></ul>
         <p id="cmdk-empty" class="cmdk__empty" hidden>Nothing matches. Try another word, or open <a href="{{ route('admin.settings.all') }}">All settings</a>.</p>
-        <p class="cmdk__foot"><span><kbd>Up</kbd> <kbd>Down</kbd> to move</span> <span><kbd>Enter</kbd> to open</span> <span><kbd>Esc</kbd> to close</span></p>
+        <p class="cmdk__foot"><span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to navigate</span> <span><kbd>Enter</kbd> to open</span> <span><kbd>Esc</kbd> to close</span></p>
         <p id="cmdk-status" class="sr-only" role="status" aria-live="polite"></p>
     </div>
 </div>

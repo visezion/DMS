@@ -128,12 +128,12 @@
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-start justify-between gap-3">
                                         <div class="min-w-0">
-                                            <h3 class="truncate text-[15px] font-semibold text-slate-900" title="{{ $package->name }}">{{ $package->name }}</h3>
+                                            <h3 class="truncate text-[15px] font-semibold text-slate-900" title="{{ $package->name }}" translate="no">{{ $package->name }}</h3>
                                             <p class="mt-1 truncate text-xs text-slate-500" title="{{ $package->publisher ?: 'Unknown publisher' }}">
                                                 {{ $package->publisher ?: 'Unknown publisher' }}
                                             </p>
                                         </div>
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-slate-700">
+                                        <span lang="en" class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-slate-700">
                                             {{ $typeLabel }}
                                         </span>
                                     </div>

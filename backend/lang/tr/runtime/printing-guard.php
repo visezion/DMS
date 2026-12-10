@@ -6,6 +6,6 @@ return [
     '# - not offered any more, weakens security: choose another value' => '# - artık sunulmuyor, güvenliği zayıflatır: başka bir değer seçin',
     'not offered any more, weakens security: choose another value' => 'artık sunulmuyor, güvenliği zayıflatır: başka bir değer seçin',
     'must stay 0: any other value weakens Point and Print and allows driver installation without an administrator. DMS does not write it.' => '0 kalmalıdır: başka her değer Point and Print özelliğini zayıflatır ve yönetici olmadan sürücü yüklenmesine izin verir. DMS bunu yazmaz.',
-    'must not be 0: that weakens the print spooler security (PrintNightmare, KB5005010). DMS does not write it.' => '0 olmamalıdır: yazdırma biriktiricisinin güvenliğini zayıflatır (PrintNightmare, KB5005010). DMS bunu yazmaz.',
+    'must not be 0: that weakens print spooler security and lets standard users install print drivers. DMS does not write it (PrintNightmare, KB5005010).' => '0 olmamalıdır: yazdırma biriktiricisinin güvenliğini zayıflatır ve standart kullanıcıların yazıcı sürücüsü yüklemesine izin verir. DMS bunu yazmaz (PrintNightmare, KB5005010).',
     'is a Point and Print security setting and takes a number. DMS does not write it otherwise.' => 'bir Point and Print güvenlik ayarıdır ve sayı alır. DMS bunu başka biçimde yazmaz.',
 ];

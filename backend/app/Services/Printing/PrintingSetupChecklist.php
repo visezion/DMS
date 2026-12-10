@@ -36,7 +36,7 @@ final class PrintingSetupChecklist
 
         $steps[] = $this->step('enabled', 'Printing is turned on', $this->settings->enabled(),
             $this->settings->enabled() ? 'DMS sends printers to PCs.' : 'Printing is off, so no printer is sent to any PC.',
-            route('admin.printing.settings'), 'Turn it on');
+            route('admin.printing.settings', ['enable' => 1]), 'Turn it on');
 
         $hasServer = $servers->isNotEmpty();
         $steps[] = $this->step('server', 'A print server is added', $hasServer || $noServer,
@@ -58,6 +58,17 @@ final class PrintingSetupChecklist
 
         $pcs = $this->pcs();
         $steps[] = $this->step('pcs', 'PCs are ready', $pcs['ready'] > 0 && $pcs['refused'] === 0, $pcs['detail'], $pcs['url'], $pcs['action']);
+
+        if ($this->settings->printerAuthority() === 'papercut_print_deploy') {
+            // PaperCut Print Deploy puts the printers on PCs, so DMS does not need printers or assignments of its own.
+            foreach ($steps as $i => $s) {
+                if (in_array($s['key'], ['printers', 'assigned'], true)) {
+                    $steps[$i]['optional'] = true;
+                    $steps[$i]['done'] = true;
+                    $steps[$i]['detail'] = 'PaperCut Print Deploy manages the printers, so DMS does not add or remove printers on PCs. This step does not apply.';
+                }
+            }
+        }
 
         $steps[] = $this->papercutStep();
 
@@ -96,21 +107,15 @@ final class PrintingSetupChecklist
     /** @return array{ready:int,refused:int,detail:string,url:string,action:string} */
     private function pcs(): array
     {
-        $ready = 0;
-        $windows = 0;
-        Device::query()->select(['id', 'os_name', 'agent_version'])->orderBy('id')->chunk(500, function ($chunk) use (&$ready, &$windows): void {
-            foreach ($chunk as $d) {
-                if (! str_contains(strtolower((string) $d->os_name), 'windows')) {
-                    continue;
-                }
-                $windows++;
-                $v = preg_replace('/[^0-9.].*$/', '', (string) $d->agent_version) ?: '0';
-                if ($v !== '0' && version_compare($v, PrintingRules::MIN_AGENT_VERSION, '>=')) {
-                    $ready++;
-                }
-            }
-        });
-        $refused = PrintDeviceSync::query()->where('status', 'refused')->count();
+        $scan = app(PrintPcReadiness::class)->scan();
+        $windows = $scan['windows'];
+        $ready = $scan['ready'];
+        $tooOld = $this->settings->enabled() ? $scan['too_old'] : [];
+        // Same count as the overview: PCs whose agent is too old (worked out now) plus PCs refused for another stored reason.
+        $other = PrintDeviceSync::query()->where('status', 'refused')->whereNotNull('refusal')
+            ->where('refusal', 'not like', '%Printing needs agent%')->where('refusal', 'not like', '%does not run Windows%')
+            ->pluck('device_id')->map(fn ($id) => (string) $id)->all();
+        $refused = count($tooOld) + count(array_diff($other, array_keys($tooOld)));
         $detail = $windows === 0
             ? 'No Windows PC is enrolled yet.'
             : $ready.' of '.$windows.' Windows PC(s) can get printers (the rest need a newer agent)'.($refused > 0 ? '; '.$refused.' PC(s) were refused (see the list below for why).' : '.');
@@ -141,18 +146,21 @@ final class PrintingSetupChecklist
         $package = $this->settings->papercutPackageVersionId();
         $problems = [];
         if (! $instance->enabled) {
-            $problems[] = 'turn the connector on';
+            $problems[] = 'Turn the connector on.';
         } elseif ($status === null || ! $status['ok']) {
-            $problems[] = 'the PaperCut server does not answer yet (refresh the status)';
+            $problems[] = 'The PaperCut server does not answer yet. Refresh its status.';
         }
         if ($package === null) {
-            $problems[] = 'choose the PaperCut client package in Printing settings';
+            $problems[] = 'Choose the PaperCut client package in Printing settings.';
         }
 
-        return $this->step('papercut', 'PaperCut (connector, client package, username check)', $problems === [],
-            $problems === [] ? 'PaperCut answers and its client package is chosen.' : 'To finish: '.implode('; ', $problems).'.',
+        $step = $this->step('papercut', 'PaperCut (connector, client package, username check)', $problems === [],
+            $problems === [] ? 'PaperCut answers and its client package is chosen.' : 'To finish:',
             $package === null && $instance->enabled ? route('admin.printing.settings') : route('admin.integrations.edit', ['id' => $instance->id]),
             'Finish PaperCut', true);
+        $step['items'] = $problems;
+
+        return $step;
     }
 
     /** @return array<string,mixed> */

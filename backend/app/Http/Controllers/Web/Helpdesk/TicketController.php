@@ -67,6 +67,8 @@ class TicketController extends Controller
 
         return view('admin.helpdesk.create', [
             'device' => $device, 'asset' => $asset, 'people' => $this->people(),
+            'devices' => Device::query()->orderBy('hostname')->limit(500)->get(['id', 'hostname']),
+            'assets' => Asset::query()->orderBy('asset_tag')->limit(500)->get(['id', 'asset_tag', 'name']),
             'technicians' => $this->technicians(), 'can' => $this->can($request),
         ]);
     }

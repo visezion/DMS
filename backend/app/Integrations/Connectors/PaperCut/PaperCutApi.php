@@ -40,6 +40,9 @@ final class PaperCutApi
         }
         $body = self::encodeCall($method, array_merge([$token], $params));
         $r = $this->request($context, 'POST', self::XMLRPC_PATH, ['Content-Type' => 'text/xml; charset=utf-8', 'Accept' => 'text/xml'], $body);
+        if (in_array($r['status'], [401, 403], true)) {
+            throw new RuntimeException('PaperCut refused the XML-RPC token or the health key. Check them in the connector.');
+        }
         if ($r['status'] !== 200) {
             throw new RuntimeException('PaperCut did not answer the API call (HTTP '.$r['status'].').');
         }
@@ -60,6 +63,9 @@ final class PaperCutApi
             throw new RuntimeException('No PaperCut health key is saved.');
         }
         $r = $this->request($context, 'GET', $path, ['Authorization' => $key, 'Accept' => 'application/json'], null);
+        if (in_array($r['status'], [401, 403], true)) {
+            throw new RuntimeException('PaperCut refused the XML-RPC token or the health key. Check them in the connector.');
+        }
         if ($r['status'] !== 200) {
             throw new RuntimeException('PaperCut did not answer the health call (HTTP '.$r['status'].').');
         }
@@ -111,7 +117,8 @@ final class PaperCutApi
                 ? $request->withBody($body, $headers['Content-Type'] ?? 'text/xml')->send($method, $target['url'])
                 : $request->send($method, $target['url']);
         } catch (Throwable $e) {
-            throw new RuntimeException('Could not reach PaperCut: '.$this->scrub($context, preg_replace('/\s+/', ' ', mb_substr($e->getMessage(), 0, 200))));
+            // Plain words only: no library text, no URL, no secret (the raw message is never shown).
+            throw new RuntimeException(self::plainReachError($e->getMessage()));
         } finally {
             if ($caFile !== null) {
                 @unlink($caFile);
@@ -127,6 +134,20 @@ final class PaperCutApi
         }
 
         return ['status' => $status, 'body' => $text];
+    }
+
+    /** One fixed sentence per kind of connection failure (each one is a phrase the page translator knows). */
+    public static function plainReachError(string $raw): string
+    {
+        $m = strtolower($raw);
+
+        return match (true) {
+            str_contains($m, 'curl error 28'), str_contains($m, 'timed out'), str_contains($m, 'timeout') => 'PaperCut did not answer in time. Check the address, the API port and the firewall.',
+            str_contains($m, 'curl error 60:'), str_contains($m, 'curl error 35:'), str_contains($m, 'curl error 51:'), str_contains($m, 'curl error 58:'), str_contains($m, 'ssl'), str_contains($m, 'certificate') => 'The certificate of the PaperCut server is not trusted. Paste the CA certificate that signed it, or check the address.',
+            str_contains($m, 'curl error 6:'), str_contains($m, 'resolve host') => 'The PaperCut server name could not be found. Check the address.',
+            str_contains($m, 'curl error 7:'), str_contains($m, 'failed to connect'), str_contains($m, 'connection refused') => 'DMS could not connect to the PaperCut server. Check the address, the API port and the firewall.',
+            default => 'DMS could not reach the PaperCut server. Check the address, the API port and the firewall.',
+        };
     }
 
     private function scrub(ConnectorContext $context, string $message): string

@@ -17,8 +17,21 @@
     @if($deadCount > 0)
         <x-ui.alert tone="danger">{{ $deadCount }} delivery(ies) gave up after repeated failures. Review the delivery log below and retry after fixing the connection.</x-ui.alert>
     @endif
-    @if($errors->has('test') || $errors->has('delete') || $errors->has('enabled'))
-        <x-ui.alert tone="danger"><span data-integration-error>{{ $errors->first('test') ?: ($errors->first('delete') ?: $errors->first('enabled')) }}</span></x-ui.alert>
+    @php $flash = session('integration_flash'); $testFlash = session('integration_test'); @endphp
+    @if(is_array($flash))
+        <x-ui.alert tone="success">@if(($flash['pre'] ?? '') !== '')<span>{{ $flash['pre'] }}</span> @endif<span translate="no">"{{ $flash['name'] }}"</span> <span>{{ $flash['post'] }}</span></x-ui.alert>
+    @endif
+    @if(is_array($testFlash) && ($testFlash['ok'] ?? false))
+        <x-ui.alert tone="success"><span>Test succeeded for</span> <span translate="no">"{{ $testFlash['name'] }}"</span>: <span>{{ $testFlash['plain'] }}</span></x-ui.alert>
+    @elseif(is_array($testFlash) && $errors->has('test'))
+        <x-ui.alert tone="danger">
+            <span>Test failed for</span> <span translate="no">"{{ $testFlash['name'] }}"</span>: <span data-integration-error>{{ $errors->first('test') }}</span>
+            @if(! empty($testFlash['detail']))
+                <details class="mt-1 text-xs"><summary class="cursor-pointer">Technical detail</summary><code translate="no" class="break-all">{{ $testFlash['detail'] }}</code></details>
+            @endif
+        </x-ui.alert>
+    @elseif($errors->has('test') || $errors->has('delete') || $errors->has('enable') || $errors->has('enabled'))
+        <x-ui.alert tone="danger"><span data-integration-error>{{ $errors->first('test') ?: ($errors->first('delete') ?: ($errors->first('enable') ?: $errors->first('enabled'))) }}</span></x-ui.alert>
     @endif
 
     <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
@@ -31,10 +44,11 @@
                         <div class="font-medium">{{ $instance->name }} <span class="text-xs text-slate-500">({{ $m?->name ?? $instance->connector }})</span></div>
                         <div class="mt-1 flex items-center gap-2 text-xs">
                             <span class="rounded-full px-2 py-0.5 {{ $badge[$instance->state] ?? 'bg-slate-100 text-slate-600' }}" data-state-badge>{{ $instance->state }}</span>
-                            @if($instance->last_checked_at)<span class="text-slate-500">checked {{ $instance->last_checked_at->diffForHumans() }}</span>@endif
-                            @if($instance->circuitOpen())<span class="text-amber-700">paused until {{ $instance->circuit_open_until->format('H:i') }} (repeated failures)</span>@endif
+                            @if($instance->last_checked_at)<span class="text-slate-500"><span>checked</span> <span translate="no">{{ $instance->last_checked_at->diffForHumans() }}</span></span>@endif
+                            @if($instance->circuitOpen())<span class="text-amber-700"><span>paused until</span> <span translate="no">{{ $instance->circuit_open_until->format('H:i') }}</span> <span>(repeated failures)</span></span>@endif
                         </div>
-                        @if($instance->last_error)<div class="mt-1 text-xs text-red-700">Last error: {{ $instance->last_error }}</div>@endif
+                        @if($instance->last_error)@php $lastError = \App\Support\IntegrationErrorText::explain((string) $instance->last_error); @endphp
+                        <div class="mt-1 text-xs text-red-700"><span>Last error:</span> <span>{{ $lastError['plain'] }}</span>@if($lastError['detail'])<details class="inline"><summary class="inline cursor-pointer text-slate-500">Technical detail</summary> <code translate="no" class="break-all">{{ $lastError['detail'] }}</code></details>@endif</div>@endif
                         @if(($m?->can('llm_provider')) && ! empty($instance->config['model']))
                             @php $lic = \App\Ai\ModelLicenceAdvisor::classify((string) $instance->config['model']); $licTone = ['green' => 'bg-green-100 text-green-800', 'amber' => 'bg-amber-100 text-amber-800', 'red' => 'bg-red-100 text-red-800', 'unknown' => 'bg-slate-100 text-slate-700'][$lic['level']]; @endphp
                             <div class="mt-1 text-xs" data-model-licence><span class="rounded-full px-2 py-0.5 {{ $licTone }}">{{ $lic['level'] }}</span> {{ $lic['family'] }} ({{ $lic['licence'] }}): {{ $lic['note'] }} <span class="text-slate-500">Guidance, not legal advice; DMS ships no model weights.</span></div>
@@ -63,6 +77,7 @@
         <h3 class="font-semibold mb-3">Available connectors</h3>
         <div class="grid gap-3 md:grid-cols-3">
             @foreach($manifests as $manifest)
+                @continue($manifest->id === 'papercut' && $instances->contains(fn ($i) => $i->connector === 'papercut'))
                 <div class="border border-slate-200 rounded-xl p-3 flex flex-col">
                     <div class="font-medium">{{ $manifest->name }}</div>
                     <p class="text-xs text-slate-600 mt-1 flex-1">{{ $manifest->description }}</p>
@@ -117,7 +132,8 @@
                         <td class="pr-3"><span class="rounded-full px-2 py-0.5 text-xs {{ $outboxBadge[$row->status] ?? '' }}">{{ $row->status }}</span></td>
                         <td class="pr-3">{{ $row->attempts }}</td>
                         <td class="text-xs text-slate-600">
-                            {{ $row->last_error }}
+                            @php $rowError = \App\Support\IntegrationErrorText::explain((string) $row->last_error); @endphp
+                            <span>{{ $rowError['plain'] }}</span>@if($rowError['detail']) <details class="inline"><summary class="inline cursor-pointer text-slate-500">Technical detail</summary> <code translate="no" class="break-all">{{ $rowError['detail'] }}</code></details>@endif
                             @if($row->status !== 'delivered' && $row->status === 'dead')
                                 <form method="POST" action="{{ route('admin.integrations.retry', $row->id) }}" class="inline">@csrf<button class="underline text-skyline">Retry</button></form>
                             @endif

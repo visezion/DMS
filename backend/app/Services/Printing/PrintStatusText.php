@@ -24,6 +24,12 @@ final class PrintStatusText
         'printui timed out' => 'Windows did not finish adding the shared printer in time. DMS tries again at the next sync.',
     ];
 
+    /** The kind of a printer in plain words. */
+    public static function kind(?string $kind): string
+    {
+        return ['ipp' => 'IPP', 'smb' => 'Shared (SMB)', 'tcpip' => 'Direct TCP/IP'][(string) $kind] ?? (string) $kind;
+    }
+
     public static function status(?string $status): string
     {
         if ($status === null || $status === '') {

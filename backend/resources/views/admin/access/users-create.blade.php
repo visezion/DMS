@@ -34,7 +34,7 @@
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Password</label>
-                        <input name="password" type="password" placeholder="Minimum 8 characters" class="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3" required />
+                        <input name="password" type="password" placeholder="At least 12 characters, with letters and numbers" class="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3" required />
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Confirm Password</label>

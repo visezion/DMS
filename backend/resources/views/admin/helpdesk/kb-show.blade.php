@@ -4,7 +4,7 @@
         @if ($manage)
             <div class="mt-4 flex gap-2">
                 <a class="pr-btn pr-btn-secondary pr-btn-sm" href="{{ route('admin.helpdesk.kb.edit', ['articleId' => $article->id]) }}">Edit</a>
-                <form method="post" action="{{ route('admin.helpdesk.kb.delete', ['articleId' => $article->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Delete</button></form>
+                <form method="post" action="{{ route('admin.helpdesk.kb.delete', ['articleId' => $article->id]) }}" onsubmit="return confirm('Delete this article? This cannot be undone.')">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Delete</button></form>
             </div>
         @endif
     </article>

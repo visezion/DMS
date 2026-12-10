@@ -52,7 +52,9 @@ class PrintingController extends Controller
             return [
                 'instance' => $i,
                 'host' => (string) ($config['host'] ?? ''),
-                'ssh' => (bool) ($config['ssh_enabled'] ?? false),
+                // "SSH on" only once the host key is pinned: before that DMS cannot talk to the server at all.
+                'ssh' => (bool) ($config['ssh_enabled'] ?? false) && trim((string) ($config['ssh_host_key_sha256'] ?? '')) !== '',
+                'ssh_waiting' => (bool) ($config['ssh_enabled'] ?? false) && trim((string) ($config['ssh_host_key_sha256'] ?? '')) === '',
                 'has_key' => (bool) ($view['secrets_set']['ssh_private_key'] ?? false),
                 'printers' => (int) ($counts[$i->id] ?? 0),
                 'answers' => $i->state === ConnectorInstance::STATE_ENABLED,
@@ -80,7 +82,8 @@ class PrintingController extends Controller
         $papercut = ConnectorInstance::query()->where('connector', 'papercut')->first();
 
         return view('admin.printing.settings', [
-            'enabled' => $settings->enabled(),
+            'enabled' => $settings->enabled() || $request->boolean('enable'),
+            'enablePending' => ! $settings->enabled() && $request->boolean('enable'),
             'authority' => $settings->printerAuthority(),
             'packageVersionId' => $settings->papercutPackageVersionId(),
             'versions' => $versions->map(fn ($v) => ['id' => (string) $v->id, 'label' => ($names[$v->package_id] ?? 'Package').' '.$v->version])->all(),

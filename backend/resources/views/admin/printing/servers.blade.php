@@ -17,10 +17,10 @@
                 <tbody>
                 @foreach ($servers as $s)
                     <tr class="border-t border-slate-100" data-server="{{ $s['instance']->id }}">
-                        <td class="py-2 pr-3 font-medium">{{ $s['instance']->name }}</td>
+                        <td class="py-2 pr-3 font-medium" translate="no">{{ $s['instance']->name }}</td>
                         <td class="py-2 pr-3">{{ $s['instance']->connector === 'cups' ? 'CUPS' : 'Samba or Windows' }}</td>
-                        <td class="py-2 pr-3">{{ $s['host'] }}</td>
-                        <td class="py-2 pr-3">{{ $s['ssh'] ? 'SSH on' : 'Off' }}</td>
+                        <td class="py-2 pr-3" translate="no">{{ $s['host'] }}</td>
+                        <td class="py-2 pr-3">{{ $s['ssh'] ? 'SSH on' : ($s['ssh_waiting'] ? 'Waiting for the host key' : 'Off') }}</td>
                         <td class="py-2 pr-3">{{ $s['printers'] }}</td>
                         <td class="py-2 pr-3" id="server-{{ $s['instance']->id }}">
                             @if (! $s['instance']->enabled)

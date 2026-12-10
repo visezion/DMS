@@ -55,9 +55,10 @@ class PrinterController extends Controller
         return view('admin.printing.printers.form', array_merge($this->formData($printer), [
             'assignments' => $assignments,
             'targetNames' => ['device' => $devices, 'group' => $groups],
-            'allDevices' => Device::query()->orderBy('hostname')->limit(500)->get(['id', 'hostname']),
-            'allGroups' => DeviceGroup::query()->orderBy('name')->limit(300)->get(['id', 'name']),
+            'allDevices' => Device::query()->whereNotIn('id', $assignments->where('target_type', 'device')->pluck('target_id')->all())->orderBy('hostname')->limit(500)->get(['id', 'hostname']),
+            'allGroups' => DeviceGroup::query()->whereNotIn('id', $assignments->where('target_type', 'group')->pluck('target_id')->all())->orderBy('name')->limit(300)->get(['id', 'name']),
             'affected' => $this->printers->affectedCount($printer),
+            'blocked' => $this->printers->blockedCount($printer),
             'can' => $this->can($request),
         ]));
     }
@@ -82,7 +83,10 @@ class PrinterController extends Controller
     {
         $printer = Printer::query()->findOrFail($printerId);
         $data = $request->validate(['target_type' => ['required', 'in:device,group'], 'target_id' => ['required', 'string', 'max:64']]);
-        $this->printers->assign($printer, $data['target_type'], $data['target_id'], $request->user()?->id);
+        $assignment = $this->printers->assign($printer, $data['target_type'], $data['target_id'], $request->user()?->id);
+        if (! $assignment->wasRecentlyCreated) {
+            return back()->with('status', 'This printer was already assigned there. Nothing changed.');
+        }
 
         return back()->with('status', 'Printer assigned. PCs that are on get it at their next check-in (about a minute).');
     }
@@ -126,6 +130,7 @@ class PrinterController extends Controller
             'allDevices' => collect(),
             'allGroups' => collect(),
             'affected' => 0,
+            'blocked' => 0,
             'can' => ['manage' => true, 'deploy' => false, 'integrations' => false],
         ];
     }

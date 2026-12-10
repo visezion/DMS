@@ -10,6 +10,9 @@
             <button class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">Filter</button>
             @if ($filtered)<a href="{{ route('admin.audit') }}" class="px-2 py-1.5 text-sm text-sky-700 hover:underline">Clear</a>@endif
         </form>
+        @if ($dateError)
+            <div class="mx-4 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert" data-audit-date-error>{{ $dateError }}</div>
+        @endif
         <div class="ds-table-wrap">
             <table class="ds-table">
                 <thead>
@@ -20,6 +23,7 @@
                         <th>Actor User</th>
                         <th>Actor Device</th>
                         <th>When</th>
+                        <th>Details</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -34,14 +38,39 @@
                         <td>@if ($log->actor_user_id)<span translate="no">{{ $userNames[$log->actor_user_id] ?? ('#'.$log->actor_user_id) }}</span>@endif</td>
                         <td>@if ($log->actor_device_id)<span translate="no">{{ $deviceNames[$log->actor_device_id] ?? $log->actor_device_id }}</span>@endif</td>
                         <td class="text-xs">{{ $log->created_at }}</td>
+                        <td class="text-xs">
+                            @php
+                                $beforeJson = \App\Http\Controllers\Web\Audit\AuditController::pretty($log->before);
+                                $afterJson = \App\Http\Controllers\Web\Audit\AuditController::pretty($log->after);
+                            @endphp
+                            <details data-audit-details="{{ $log->id }}">
+                                <summary class="cursor-pointer text-sky-700 hover:underline">Show details</summary>
+                                <dl class="mt-2 space-y-1 text-slate-700">
+                                    <div><dt class="inline font-medium">IP address:</dt> <dd class="inline font-mono" translate="no">{{ $log->ip_address ?: '-' }}</dd></div>
+                                    <div><dt class="inline font-medium">Browser or client:</dt> <dd class="inline break-all" translate="no">{{ $log->user_agent ?: '-' }}</dd></div>
+                                    <div><dt class="inline font-medium">Request ID:</dt> <dd class="inline font-mono" translate="no">{{ $log->request_id ?: '-' }}</dd></div>
+                                </dl>
+                                @if ($beforeJson !== null)
+                                    <p class="mt-2 font-medium text-slate-700">Before</p>
+                                    <pre class="mt-1 max-h-60 overflow-auto rounded border border-slate-200 bg-slate-50 p-2 text-[11px]">{{ $beforeJson }}</pre>
+                                @endif
+                                @if ($afterJson !== null)
+                                    <p class="mt-2 font-medium text-slate-700">After</p>
+                                    <pre class="mt-1 max-h-60 overflow-auto rounded border border-slate-200 bg-slate-50 p-2 text-[11px]">{{ $afterJson }}</pre>
+                                @endif
+                                @if ($beforeJson === null && $afterJson === null)
+                                    <p class="mt-2 text-slate-500">This event did not store any changes.</p>
+                                @endif
+                            </details>
+                        </td>
                     </tr>
                 @empty
                     @if ($logs->total() > 0)
-                        <tr><td colspan="6"><x-ui.empty icon="scroll-text" title="This page is past the end of the list" text="Go back to the first page." /></td></tr>
+                        <tr><td colspan="7"><x-ui.empty icon="scroll-text" title="This page is past the end of the list" text="Go back to the first page." /></td></tr>
                     @elseif ($filtered)
-                        <tr><td colspan="6"><x-ui.empty icon="scroll-text" title="No audit event matches this filter" text="Change or clear the filter." /></td></tr>
+                        <tr><td colspan="7"><x-ui.empty icon="scroll-text" title="No audit event matches this filter" text="Change or clear the filter." /></td></tr>
                     @else
-                        <tr><td colspan="6"><x-ui.empty icon="scroll-text" title="No audit events yet" text="Actions taken in the dashboard and by agents will be recorded here." /></td></tr>
+                        <tr><td colspan="7"><x-ui.empty icon="scroll-text" title="No audit events yet" text="Actions taken in the dashboard and by agents will be recorded here." /></td></tr>
                     @endif
                 @endforelse
                 </tbody>

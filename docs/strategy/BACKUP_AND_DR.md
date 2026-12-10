@@ -100,6 +100,9 @@ Limits in v1: protection and application-control assignments are not part of a p
 * Restore-file: a snapshot id (hex) and an optional path inside it, restored into a **new** folder `restore_root\<snapshot>-<time>`; never over the originals.
 * The agent code is C# only (no PowerShell) and runs restic with an argument list, credentials in that one process's environment, output scrubbed of them. Tests use a fake runner; restic is never run on a development host.
 
+The restic repository of a policy must be a backend address (`s3:`, `sftp:`, `rest:`, `b2:`, `azure:`, `gs:`, `swift:`, `rclone:`), a network share
+(`\\server\share`) or a folder path (`D:\Backups`, `/srv/backups`); free text is refused when the policy is created.
+
 ## 5. Disaster recovery runbook
 
 ### 5.0 Before the disaster (do this today)

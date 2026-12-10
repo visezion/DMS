@@ -5,21 +5,30 @@
         'help' => 'Map findings and incidents into candidate response actions and priorities.',
     ])
 
+    @if(session('status'))
+        <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status" data-mapping-status>{{ session('status') }}</div>
+    @endif
+
     <section class="mt-5 grid gap-5 xl:grid-cols-[0.9fr,1.1fr]">
         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="text-lg font-semibold text-slate-900">Create Mapping</h3>
             <form method="POST" action="{{ route('admin.intelligence.autonomous.mappings.store') }}" class="mt-4 space-y-4">
                 @csrf
+                @if($errors->any())
+                    <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert" data-mapping-errors>
+                        @foreach($errors->all() as $message)<p>{{ $message }}</p>@endforeach
+                    </div>
+                @endif
                 <div class="grid gap-4 md:grid-cols-2">
                     <div class="md:col-span-2">
-                        <input name="name" class="w-full rounded-xl border border-slate-300 px-4 py-3" placeholder="Malware Containment" required>
+                        <input name="name" value="{{ old('name') }}" class="w-full rounded-xl border border-slate-300 px-4 py-3" placeholder="Malware Containment" required>
                     </div>
-                    <input name="trigger_type" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="malware_detected" required>
-                    <input name="minimum_risk_score" type="number" min="0" max="100" value="0" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Minimum risk score">
-                    <input name="minimum_severity" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="low / medium / high">
-                    <input name="maximum_severity" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="optional max severity">
-                    <input name="priority" type="number" min="1" max="1000" value="100" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Mapping priority">
-                    <input name="maximum_risk_score" type="number" min="0" max="100" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="optional max risk score">
+                    <input name="trigger_type" value="{{ old('trigger_type') }}" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="malware_detected" required>
+                    <input name="minimum_risk_score" type="number" min="0" max="100" value="{{ old('minimum_risk_score', 0) }}" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Minimum risk score">
+                    <input name="minimum_severity" value="{{ old('minimum_severity') }}" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="low / medium / high">
+                    <input name="maximum_severity" value="{{ old('maximum_severity') }}" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="optional max severity">
+                    <input name="priority" type="number" min="1" max="1000" value="{{ old('priority', 100) }}" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Mapping priority">
+                    <input name="maximum_risk_score" type="number" min="0" max="100" value="{{ old('maximum_risk_score') }}" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="optional max risk score">
                 </div>
                 <div class="space-y-3">
                     @for($i = 0; $i < 3; $i++)

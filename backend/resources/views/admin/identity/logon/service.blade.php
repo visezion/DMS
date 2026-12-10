@@ -43,7 +43,7 @@
 
         @if ($canManage)
             <x-ui.card title="Service token" description="The service on this server reads its local token from a file. The token is never shown.">
-                <p class="text-sm">Token file: <code>{{ $tokenFile }}</code></p>
+                <p class="text-sm">Token file: <code translate="no">{{ basename((string) $tokenFile) }}</code></p>
                 <form method="POST" action="{{ route('admin.identity.logon.service.rotate') }}" class="mt-2">@csrf<input type="hidden" name="what" value="token"><x-ui.button type="submit" size="sm" :disabled="! $enabled">Create a new token</x-ui.button></form>
                 <p class="text-xs mt-2">The running service picks up the new token by itself. The old token keeps working for <span>{{ $grace }}</span> minutes so nothing is interrupted.</p>
             </x-ui.card>

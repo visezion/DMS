@@ -57,7 +57,7 @@ class AssetController extends Controller
         $person = $this->resolvePerson((string) $request->input('assigned_to', ''));
         $asset = $this->registry->create($data + $person, $request->user());
 
-        return redirect()->route('admin.assets.register.show', ['assetId' => $asset->id])->with('status', 'Asset '.$asset->asset_tag.' was added.');
+        return redirect()->route('admin.assets.register.show', ['assetId' => $asset->id])->with('status', 'Asset added: '.$asset->asset_tag);
     }
 
     public function show(Request $request, string $assetId): View
@@ -112,7 +112,7 @@ class AssetController extends Controller
         $v = $request->validate(['final' => ['required', 'in:retired,disposed'], 'method' => ['nullable', 'string', 'max:120'], 'note' => ['nullable', 'string', 'max:300']]);
         $this->registry->retire($asset, $v['final'], $v['method'] ?? null, $v['note'] ?? null, $request->user());
 
-        return back()->with('status', 'The asset is now '.$v['final'].'.');
+        return back()->with('status', $v['final'] === 'disposed' ? 'The asset is now disposed.' : 'The asset is now retired.');
     }
 
     public function label(string $assetId): View

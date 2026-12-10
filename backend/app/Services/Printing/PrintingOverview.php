@@ -22,20 +22,63 @@ final class PrintingOverview
     /** @return array<string,mixed> */
     public function summary(): array
     {
-        $byStatus = PrintDeviceSync::query()->selectRaw('status, count(*) as c')->groupBy('status')->pluck('c', 'status')->map(fn ($c) => (int) $c)->all();
-        $refused = PrintDeviceSync::query()->where('status', 'refused')->whereNotNull('refusal')->orderByDesc('updated_at')->limit(10)->get(['device_id', 'refusal']);
-        $hosts = Device::query()->whereIn('id', $refused->pluck('device_id')->all())->pluck('hostname', 'id');
+        $enabled = $this->settings->enabled();
+        // Refusals are worked out here from the device rows too, so the numbers are right before the scheduler has run.
+        $ready = app(PrintPcReadiness::class)->scan();
+        $tooOld = $enabled ? $ready['too_old'] : [];
+        $assigned = $this->sync->assignedDeviceIds();
+
+        $byStatus = [];
+        $refusedIds = array_fill_keys(array_keys($tooOld), true);
+        $stored = [];
+        $seen = [];
+        foreach (PrintDeviceSync::query()->get(['device_id', 'status', 'refusal', 'updated_at']) as $row) {
+            $id = (string) $row->device_id;
+            $seen[$id] = true;
+            $status = (string) $row->status;
+            if (isset($tooOld[$id])) {
+                $status = 'refused';
+            } elseif ($status === 'refused') {
+                $why = (string) $row->refusal;
+                if ($row->refusal === null || str_contains($why, 'Printing needs agent') || str_contains($why, 'does not run Windows')) {
+                    $status = 'idle'; // the PC was updated since: not refused any more
+                } else {
+                    $refusedIds[$id] = true;
+                    $stored[$id] = $why;
+                }
+            }
+            // A PC that has no printer assigned and was never sent anything is not "waiting" for anything.
+            if ($status === 'idle' && ! isset($assigned[$id])) {
+                continue;
+            }
+            $byStatus[$status] = ($byStatus[$status] ?? 0) + 1;
+        }
+        $missing = count(array_diff_key($tooOld, $seen));
+        if ($missing > 0) {
+            $byStatus['refused'] = ($byStatus['refused'] ?? 0) + $missing;
+        }
+
+        $show = array_slice($refusedIds, 0, 25, true);
+        $hosts = Device::query()->whereIn('id', array_keys($show))->pluck('hostname', 'id');
+        $list = [];
+        foreach (array_keys($show) as $id) {
+            $reason = isset($tooOld[$id]) ? self::AGENT_REASON : $this->reason($stored[$id] ?? null);
+            $list[] = ['device_id' => (string) $id, 'hostname' => (string) ($hosts[$id] ?? ''), 'reason' => $reason, 'agent_old' => isset($tooOld[$id])];
+        }
 
         return [
-            'enabled' => $this->settings->enabled(),
+            'enabled' => $enabled,
             'authority' => $this->settings->printerAuthority(),
             'printers' => Printer::query()->count(),
             'printers_enabled' => Printer::query()->where('enabled', true)->count(),
             'assignments' => PrinterAssignment::query()->count(),
             'by_status' => $byStatus,
-            'refused' => $refused->map(fn ($r) => ['device_id' => (string) $r->device_id, 'hostname' => (string) ($hosts[$r->device_id] ?? ''), 'reason' => $this->reason((string) $r->refusal)])->values()->all(),
+            'refused' => $list,
+            'refused_total' => count($refusedIds),
         ];
     }
+
+    private const AGENT_REASON = 'The agent on this PC is too old for printing. Update it first.';
 
     /** One short, translatable sentence for the refusal text the sync engine stored (which names the PC). */
     public function reason(?string $refusal): ?string
@@ -48,7 +91,7 @@ final class PrintingOverview
             str_contains($refusal, 'turned off') => 'Printing is turned off for this organization.',
             str_contains($refusal, 'being removed') => 'This PC is being removed from DMS.',
             str_contains($refusal, 'does not run Windows') => 'This PC does not run Windows.',
-            str_contains($refusal, 'Printing needs agent') => 'The agent on this PC is too old for printing. Update it first.',
+            str_contains($refusal, 'Printing needs agent') => self::AGENT_REASON,
             default => 'DMS cannot change printers on this PC right now.',
         };
     }
@@ -71,6 +114,8 @@ final class PrintingOverview
         $sync = PrintDeviceSync::query()->where('device_id', $device->id)->first();
         $inv = (array) data_get($device->tags, 'inventory.printers', []);
         $pnp = (array) ($inv['point_and_print'] ?? []);
+        $refusalText = $this->sync->refusal($device);
+        $deviceRefusal = $this->sync->deviceRefusal($device);
 
         return [
             'enabled' => $this->settings->enabled(),
@@ -81,7 +126,10 @@ final class PrintingOverview
                 return ['printer' => $p, 'via' => $via, 'status' => $s?->status, 'message' => $s?->message, 'observed_at' => $s?->observed_at];
             })->all(),
             'sync' => $sync,
-            'refusal' => $this->reason($this->sync->refusal($device)),
+            'sync_status' => $refusalText !== null ? 'refused' : ($printers->isEmpty() && in_array((string) ($sync?->status ?? 'idle'), ['idle', 'refused'], true) ? 'nothing' : (($sync?->status ?? 'idle') === 'refused' ? 'idle' : (string) ($sync?->status ?? 'idle'))),
+            'refusal' => $this->reason($refusalText),
+            'agent_old' => $deviceRefusal !== null && str_contains($deviceRefusal, 'Printing needs agent'),
+            'can_sync' => $deviceRefusal === null,
             'reported' => $inv !== [],
             'installed' => array_slice((array) ($inv['printers'] ?? []), 0, 50),
             'wpp' => (bool) ($inv['wpp_enabled'] ?? false),
@@ -127,6 +175,10 @@ final class PrintingOverview
         $assigned = PrinterAssignment::query()->where('target_type', 'group')->where('target_id', $group->id)->get();
         $printers = Printer::query()->whereIn('id', $assigned->pluck('printer_id')->all())->orderBy('name')->get();
 
-        return ['enabled' => $this->settings->enabled(), 'printers' => $printers, 'members' => count($this->sync->devicesForGroup((string) $group->id))];
+        $members = $this->sync->devicesForGroup((string) $group->id);
+        $blocked = $printers->isEmpty() ? 0 : Device::query()->whereIn('id', $members)->get(['id', 'hostname', 'os_name', 'agent_version'])
+            ->filter(fn (Device $d) => $this->sync->deviceRefusal($d) !== null)->count();
+
+        return ['enabled' => $this->settings->enabled(), 'printers' => $printers, 'members' => count($members), 'blocked' => $blocked, 'authority' => $this->settings->printerAuthority()];
     }
 }

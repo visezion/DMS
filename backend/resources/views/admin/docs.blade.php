@@ -901,25 +901,25 @@ Students
             <section id="guide-printing" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Guide</p>
                 <h2>Printing</h2>
-                <p class="dk-lead">Give lab PCs their printers from one place. DMS connects to the CUPS or Samba print server your organization already runs. Open <strong>Printing</strong> in the console.</p>
+                <p class="dk-lead">Give lab PCs their printers from one place. DMS connects to the CUPS or Samba print server your organization already runs. <a href="{{ route('admin.printing.index') }}">Open the Printing page in the console.</a></p>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Pilot</strong>Printing is tested with automated tests only. A real Samba print server and a live PaperCut server have not been tested end to end yet: try a small test group first.</div></x-ui.alert>
                 <ol class="dk-steps">
-                    <li><strong>Turn it on</strong> in Printing, Settings. Printing is off until you do.</li>
-                    <li><strong>Add your print server</strong> in Printing, Print servers: a CUPS server, or a Samba or Windows print server. DMS installs nothing on it. Add the address first (no key). For a new Ubuntu server, then use "Prepare a new print server" on the same page: make the key, run the script it shows, and pin the fingerprint the script prints.</li>
-                    <li><strong>Import the queues</strong> the server already has (read only), or create a queue from DMS. Creating and removing a queue asks for your password again.</li>
-                    <li><strong>Add printers</strong> in Printing, Printers, then <strong>assign</strong> each one to a group or a PC. Start with a pilot group.</li>
-                    <li><strong>Check the PCs.</strong> Each PC shows the state of every printer. Use Sync now on a PC to send the list again.</li>
+                    <li><strong>Turn printing on.</strong> <span>In Printing, Settings, tick "Turn printing on for this organization" and save. Printing is off until you do.</span></li>
+                    <li><strong>Add your print server.</strong> <span>In Printing, Print servers, add a CUPS server or a Samba or Windows print server. DMS installs nothing on it. Add the address first (no key). For a new Ubuntu server, then use "Prepare a new print server" on the same page: make the key, run the script it shows, and pin the fingerprint the script prints.</span></li>
+                    <li><strong>Import the queues.</strong> <span>Import the queues the server already has (read only), or create a new queue from DMS. Creating and removing a queue asks for your password again.</span></li>
+                    <li><strong>Add printers.</strong> <span>In Printing, Printers, add each printer and assign it to a group or a PC. Start with a pilot group.</span></li>
+                    <li><strong>Check the PCs.</strong> <span>Each PC shows the state of every printer. Use "Sync printers now" on a PC to send the list again.</span></li>
                 </ol>
                 <ul class="dk-list">
-                    <li><strong>Printer kinds.</strong> IPP (the default and the safest: no driver to manage), SMB (<code>\\server\queue</code>, appears at the next user sign-in) and direct TCP/IP (the driver must already be on the PC).</li>
-                    <li><strong>What DMS sends.</strong> One list per PC: everything it should have. The agent adds what is missing and removes only printers DMS added. A printer with the same name that DMS did not add is never touched.</li>
-                    <li><strong>States.</strong> installed, waiting for the next sign-in, refused by protected print mode, name already used, or failed with a reason.</li>
-                    <li><strong>Agent 1.10.0 or newer</strong> is needed. Older PCs are shown as refused and get their printers after they upgrade.</li>
-                    <li><strong>PaperCut (optional).</strong> Connect your own PaperCut server (read only: health, printers in error, username check), add the DMS address to PaperCut's allowed addresses, and upload the client installer from your own PaperCut share as a package. DMS ships nothing of PaperCut.</li>
+                    <li><strong>Printer kinds.</strong> <span>IPP is the default and the safest: there is no driver to manage. SMB is a printer shared by your print server and appears at the next user sign-in. A direct TCP/IP printer needs its driver to be on the PC already.</span></li>
+                    <li><strong>What DMS sends.</strong> <span>One list per PC: everything it should have. The agent adds what is missing and removes only printers DMS added. A printer with the same name that DMS did not add is never touched.</span></li>
+                    <li><strong>States.</strong> <span>A printer is installed, waiting for the next sign-in, refused by protected print mode, blocked because the name is already used, or failed with a reason.</span></li>
+                    <li><strong>Agent version.</strong> <span>Agent 1.10.0 or newer is needed. Older PCs are shown as refused and get their printers after they upgrade.</span></li>
+                    <li><strong>PaperCut (optional).</strong> <span>Connect your own PaperCut server (read only: health, printers in error, username check), add the DMS address to the allowed addresses of PaperCut, and upload the client installer from your own PaperCut share as a package. DMS ships nothing of PaperCut.</span></li>
                 </ul>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Windows security is never lowered</strong>DMS refuses any policy or Group Policy setting that would let standard users install printer drivers or turn off print encryption. If Windows 11 cannot print to a Samba share, use IPP instead; do not use the named-pipe workaround.</div></x-ui.alert>
-                <p><strong>Firewall on the print server:</strong> 631 from the PCs (IPP), 445 and 135 plus the Samba RPC port range for SMB printing, 22 from the DMS server only.</p>
-                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions</strong><code>printing.view</code>, <code>printing.manage</code> and <code>printing.deploy</code>. AI cannot add, assign or remove a printer.</div></x-ui.alert>
+                <p><strong>Firewall on the print server.</strong> <span>Open port 631 from the PCs (IPP), ports 445 and 135 plus the Samba RPC port range for SMB printing, and port 22 from the DMS server only.</span></p>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions</strong><code>printing.view</code> <code>printing.manage</code> <code>printing.deploy</code> <span>AI cannot add, assign or remove a printer.</span></div></x-ui.alert>
             </section>
 
             <section id="guide-policies" class="dk-section" data-docs-section>

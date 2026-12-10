@@ -20,15 +20,15 @@
                     <x-ui.button type="submit" icon="flask-conical">Dry run</x-ui.button></form>
             @endif
             @if ($can['run'] && $workflow->status === 'published')
-                <form method="post" action="{{ route('admin.automation.workflows.run', $workflow->id) }}" class="flex items-center gap-2">@csrf
+                <form method="post" action="{{ route('admin.automation.workflows.run', $workflow->id) }}" class="flex items-center gap-2" onsubmit="return confirm('Run this workflow now? It acts on the devices it targets.')">@csrf
                     <select name="device_id" class="rounded border border-slate-300 text-xs" aria-label="Device"><option value="">Targets from the workflow</option>@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select>
                     <x-ui.button type="submit" variant="primary" icon="play">Run now</x-ui.button></form>
             @endif
             @if ($can['publish'] && $workflow->status !== 'published')
-                <form method="post" action="{{ route('admin.automation.workflows.publish', $workflow->id) }}">@csrf<x-ui.button type="submit" variant="primary" icon="circle-check">Publish</x-ui.button></form>
+                <form method="post" action="{{ route('admin.automation.workflows.publish', $workflow->id) }}" onsubmit="return confirm('Publish this workflow? Its scheduled and event triggers go live.')">@csrf<x-ui.button type="submit" variant="primary" icon="circle-check">Publish</x-ui.button></form>
             @endif
             @if ($can['publish'])
-                <form method="post" action="{{ route('admin.automation.workflows.archive', $workflow->id) }}">@csrf<x-ui.button type="submit" variant="danger">Archive</x-ui.button></form>
+                <form method="post" action="{{ route('admin.automation.workflows.archive', $workflow->id) }}" onsubmit="return confirm('Archive this workflow? Its runs in progress are stopped.')">@csrf<x-ui.button type="submit" variant="danger">Archive</x-ui.button></form>
             @endif
             @if ($can['publish'] && $can['platform'] && $workflow->origin !== 'ai')
                 <form method="post" action="{{ route('admin.automation.workflows.pre-approve', $workflow->id) }}">@csrf<input type="hidden" name="on" value="{{ $workflow->pre_approved ? 0 : 1 }}">

@@ -60,7 +60,7 @@
                     <select id="f-provider" name="provider" class="pr-field">
                         <option value="">Any protection type</option>
                         @foreach (ProtectionDeviceQuery::PROVIDERS as $provider)
-                            <option value="{{ $provider }}" @selected(($filters['provider'] ?? null) === $provider)>{{ $provider === 'none' ? 'none (no provider active)' : $provider }}</option>
+                            <option value="{{ $provider }}" @selected(($filters['provider'] ?? null) === $provider)>{{ \App\Support\Protection\ProtectionProviders::label($provider) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -86,7 +86,7 @@
                         <select id="f-overlay" name="overlay_status" class="pr-field">
                             <option value="">Any overlay state</option>
                             @foreach (ProtectionStatus::OVERLAY_STATUSES as $overlayStatus)
-                                <option value="{{ $overlayStatus }}" @selected(($filters['overlay_status'] ?? null) === $overlayStatus)>{{ $overlayStatus }}</option>
+                                <option value="{{ $overlayStatus }}" @selected(($filters['overlay_status'] ?? null) === $overlayStatus)>{{ \App\Support\Protection\ProtectionFormat::humanize($overlayStatus) }}</option>
                             @endforeach
                         </select>
                     </div>

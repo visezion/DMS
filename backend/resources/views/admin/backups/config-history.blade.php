@@ -1,4 +1,8 @@
 <x-admin-layout title="Configuration history" heading="Configuration history">
+    @php
+        // A value as an admin reads it: nothing is "-", not PHP's NULL; lists and maps stay JSON.
+        $showValue = fn ($v) => $v === null ? '-' : (is_bool($v) ? ($v ? 'true' : 'false') : (is_scalar($v) ? (string) $v : json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)));
+    @endphp
     <div class="space-y-5" data-config-history-page>
         <x-ui.page-header title="Configuration history" description="Versions of every setting" help="Every change to policies, protection policies, application control, agent policies and integration settings is kept as a version (secrets are never kept). Compare versions, and roll back by creating a new version from an old one." icon="history">
             <x-ui.button :href="route('admin.backups.index')" icon="hard-drive">Backups</x-ui.button>
@@ -14,8 +18,8 @@
             <x-ui.card title="Items" flush>
                 <ul class="divide-y" data-config-entities>
                     @forelse ($entities as $e)
-                        <li class="p-2"><a href="{{ route('admin.config-history.index', ['type' => $type, 'entity' => $e->entity_type.'|'.$e->entity_id]) }}">{{ $e->label ?: $e->entity_id }}</a>
-                            <div class="text-xs">{{ $types[$e->entity_type] ?? $e->entity_type }} · v{{ $e->version }} · {{ $e->created_at->diffForHumans() }}</div></li>
+                        <li class="p-2"><a href="{{ route('admin.config-history.index', ['type' => $type, 'entity' => $e->entity_type.'|'.$e->entity_id]) }}"><span translate="no">{{ $e->label ?: $e->entity_id }}</span></a>
+                            <div class="text-xs"><span>{{ $types[$e->entity_type] ?? $e->entity_type }}</span> · <span>v{{ $e->version }}</span> · <span>{{ $e->created_at->diffForHumans() }}</span></div></li>
                     @empty
                         <li class="p-3 text-sm">No versions recorded yet. They appear the next time a policy, agent policy or integration changes.</li>
                     @endforelse
@@ -24,7 +28,8 @@
 
             <div class="lg:col-span-2 space-y-5">
                 @if ($selected)
-                    <x-ui.card title="{{ $selected->label }} - versions" flush>
+                    <x-ui.card title="Versions" flush>
+                        <p class="px-3 pt-2 text-sm font-medium" translate="no">{{ $selected->label }}</p>
                         <div class="ds-table-wrap"><table class="ds-table" data-config-versions><thead><tr><th>Version</th><th>When</th><th>Source</th><th>Note</th><th></th></tr></thead><tbody>
                         @foreach ($history as $v)
                             <tr><td>v{{ $v->version }}</td><td>{{ $v->created_at->toDayDateTimeString() }}</td><td>{{ $v->source }}</td><td class="text-xs">{{ $v->note }}</td>
@@ -41,7 +46,7 @@
                         <x-ui.card title="Changes v{{ $from->version }} to v{{ $to->version }}" flush>
                             <div class="ds-table-wrap"><table class="ds-table" data-config-diff><thead><tr><th>Setting</th><th>Change</th><th>Before</th><th>After</th></tr></thead><tbody>
                             @forelse ($diff as $d)
-                                <tr><td class="font-mono text-xs">{{ $d['path'] }}</td><td>{{ $d['change'] }}</td><td class="text-xs break-all">{{ is_scalar($d['old']) || $d['old'] === null ? var_export($d['old'], true) : json_encode($d['old']) }}</td><td class="text-xs break-all">{{ is_scalar($d['new']) || $d['new'] === null ? var_export($d['new'], true) : json_encode($d['new']) }}</td></tr>
+                                <tr><td class="font-mono text-xs">{{ $d['path'] }}</td><td>{{ $d['change'] }}</td><td class="text-xs break-all" translate="no">{{ $showValue($d['old']) }}</td><td class="text-xs break-all" translate="no">{{ $showValue($d['new']) }}</td></tr>
                             @empty
                                 <tr><td colspan="4">No differences.</td></tr>
                             @endforelse

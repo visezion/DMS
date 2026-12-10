@@ -130,7 +130,7 @@
                                 </div>
                                 <p class="ei-msg-content">{{ $message->content }}</p>
                                 @if ($message->role === 'assistant' && is_array($message->citations) && count($message->citations) > 0)
-                                    <p class="mt-2 text-[11px] text-slate-500">Citations: {{ implode(', ', $message->citations) }}</p>
+                                    <p class="mt-2 text-[11px] text-slate-500"><span>Citations:</span> <span translate="no">{{ implode(', ', $message->citations) }}</span></p>
                                 @endif
                             </div>
                         </div>
@@ -258,7 +258,9 @@
             overflow-y: auto;
             padding: 0.75rem;
             display: grid;
+            grid-template-columns: minmax(0, 1fr);
             gap: 0.5rem;
+            overflow-x: hidden;
         }
 
         .endpoint-intelligence-shell .ei-history-item {
@@ -268,6 +270,9 @@
             background: #ffffff;
             color: rgb(51 65 85);
             padding: 0.54rem 0.62rem;
+            min-width: 0;
+            overflow: hidden;
+            overflow-wrap: anywhere;
         }
 
         html[data-theme="dark"] .endpoint-intelligence-shell .ei-history-item,
@@ -609,6 +614,46 @@
             padding: 0.6rem 0.75rem;
             font-size: 0.76rem;
             color: rgb(71 85 105);
+        }
+
+        /* Dark theme: every white surface of the assistant page gets a dark one, so the light text on it stays readable. */
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-thread-head,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-assistant-form,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-guide-step,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-prompt-chip,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-detail-item {
+            background: #111c2d;
+            color: rgb(226 232 240);
+        }
+
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-quick-guide,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-status-bar,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-detail {
+            background: #0f172a;
+            border-color: rgba(148, 163, 184, 0.28);
+            color: rgb(203 213 225);
+        }
+
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-detail summary {
+            color: rgb(203 213 225);
+        }
+
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-history-item.is-active,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-msg-row.is-user .ei-msg-bubble {
+            background: rgba(56, 189, 248, 0.14);
+            color: rgb(241 245 249);
+        }
+
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-side-link:hover,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-prompt-chip:hover {
+            background: rgba(56, 189, 248, 0.14);
+            color: rgb(241 245 249);
+        }
+
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-assistant-form button[type="submit"] {
+            background: var(--ds-accent-strong, #38bdf8);
+            border-color: var(--ds-accent-strong, #38bdf8);
+            color: var(--ds-on-accent, #0b1220);
         }
 
         @media (max-width: 1279px) {

@@ -10,7 +10,7 @@
         $pending = (int) ($deviceStatus['pending'] ?? 0);
         $total = (int) ($metrics['devices_total'] ?? ($online + $offline + $pending));
         $failedJobs = (int) ($metrics['jobs_failed'] ?? 0);
-        $activeJobs = (int) ($metrics['jobs_pending'] ?? 0);
+        $activeJobs = (int) ($metrics['jobs_active'] ?? $metrics['jobs_pending'] ?? 0);
         $retrying = (int) ($metrics['retrying_runs'] ?? 0);
         $nonCompliant = (int) ($metrics['compliance_non_compliant'] ?? 0);
         $complianceRate = $metrics['compliance_rate'] ?? null;

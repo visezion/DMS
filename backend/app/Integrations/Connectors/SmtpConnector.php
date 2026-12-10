@@ -42,7 +42,7 @@ final class SmtpConnector implements Connector, Notifier
                     'password' => ['type' => 'string', 'title' => 'Password (optional)', 'x-secret' => true, 'maxLength' => 500, 'x-order' => 5],
                     'from_address' => ['type' => 'string', 'title' => 'From address', 'format' => 'email', 'x-placeholder' => 'dms@example.org', 'x-order' => 6],
                     'from_name' => ['type' => 'string', 'title' => 'From name (optional)', 'maxLength' => 100, 'x-order' => 7],
-                    'recipients' => ['type' => 'string', 'title' => 'Send to', 'maxLength' => 1000, 'x-help' => 'One or more email addresses, separated by commas.', 'x-placeholder' => 'it-team@example.org, oncall@example.org', 'x-order' => 8],
+                    'recipients' => ['type' => 'string', 'title' => 'Recipients', 'maxLength' => 1000, 'x-help' => 'One or more email addresses, separated by commas.', 'x-placeholder' => 'it-team@example.org, oncall@example.org', 'x-order' => 8],
                 ],
             ],
         );

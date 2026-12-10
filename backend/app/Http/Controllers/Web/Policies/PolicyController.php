@@ -474,7 +474,7 @@ class PolicyController extends Controller
             $data['target_type'] = 'group';
             $data['target_id'] = app(\App\Services\Groups\OuTargetGroups::class)->groupFor($ou, $request->user()?->id)->id;
         }
-        $queueJob = (bool) ($data['queue_job'] ?? true);
+        $queueJob = $request->boolean('queue_job');
         $confirmed = (bool) ($data['confirm_wide_scope'] ?? false);
         if ($queueJob) {
             // Refused before the assignment exists: a privileged version needs a password-confirmed approval and a confirmed scope.

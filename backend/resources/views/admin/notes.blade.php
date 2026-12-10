@@ -55,14 +55,14 @@
                 @forelse($notes as $note)
                     <article class="rounded-xl border {{ $note->is_pinned ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200 bg-slate-50/40' }} p-3">
                         <div class="flex items-start justify-between gap-2">
-                            <h5 class="text-sm font-semibold text-slate-900 leading-tight">{{ $note->title }}</h5>
+                            <h5 class="text-sm font-semibold text-slate-900 leading-tight" translate="no">{{ $note->title }}</h5>
                             @if($note->is_pinned)
                                 <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700">Pinned</span>
                             @endif
                         </div>
-                        <p class="mt-2 line-clamp-6 whitespace-pre-wrap text-xs text-slate-700">{{ $note->body }}</p>
+                        <p class="mt-2 line-clamp-6 whitespace-pre-wrap text-xs text-slate-700" translate="no">{{ $note->body }}</p>
                         <p class="mt-2 text-[11px] text-slate-500">
-                            By {{ $note->author?->name ?? 'Unknown' }} | {{ $note->updated_at?->format('Y-m-d H:i') }}
+                            <span>By</span> @if($note->author?->name)<span translate="no">{{ $note->author->name }}</span>@else<span>Unknown</span>@endif | <span>{{ $note->updated_at?->format('Y-m-d H:i') }}</span>
                         </p>
 
                         <details class="mt-2 rounded-md border border-slate-200 bg-white">
@@ -88,8 +88,13 @@
                     </article>
                 @empty
                     <div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
-                        <p class="text-sm font-medium text-slate-700">No notes yet</p>
-                        <p class="mt-1 text-xs text-slate-500">Create your first admin note from the left panel.</p>
+                        @if(!empty($searchQuery))
+                            <p class="text-sm font-medium text-slate-700">No notes match your search</p>
+                            <p class="mt-1 text-xs text-slate-500">Try other words, or clear the search to see every note.</p>
+                        @else
+                            <p class="text-sm font-medium text-slate-700">No notes yet</p>
+                            <p class="mt-1 text-xs text-slate-500">Create your first admin note from the left panel.</p>
+                        @endif
                     </div>
                 @endforelse
             </div>

@@ -56,6 +56,7 @@
             <div class="sm:col-span-2 grid gap-3 sm:grid-cols-2" data-driver-fields data-kind-only="tcpip smb">
                 <label class="text-xs">Driver name (must already be installed on the PC)<input name="driver_name" value="{{ $v('driver_name') }}" maxlength="200" class="mt-1 w-full rounded border-slate-300 text-sm"><span class="mt-1 block text-slate-500" data-driver-hint>Needed for a direct TCP/IP printer. DMS never installs a driver from a file.</span></label>
                 <label class="text-xs">Package that installs the driver (optional)
+                    <span class="mt-1 block text-slate-500">DMS cannot tell driver packages from other packages, so the list shows every package. Choose the one that installs your printer driver.</span>
                     <select name="driver_package_version_id" class="mt-1 w-full rounded border-slate-300 text-sm">
                         <option value="">None</option>
                         @foreach ($packageVersions as $pv)<option value="{{ $pv['id'] }}" @selected($v('driver_package_version_id') === $pv['id'])>{{ $pv['label'] }}</option>@endforeach
@@ -67,7 +68,7 @@
             <div class="sm:col-span-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-printer-preview aria-live="polite">
                 <p class="font-semibold">What the PC will receive</p>
                 <p class="mt-1" data-preview-text></p>
-                <p class="mt-1 text-xs" data-preview-reach>@if ($editing) This printer reaches {{ $affected }} PC(s) now. @else It reaches no PC until you choose a group or a PC after saving. @endif</p>
+                <p class="mt-1 text-xs" data-preview-reach>@if ($editing) <span>This printer reaches {{ $affected }} PC(s) now.</span> @if ($blocked > 0)<span>Of these, {{ $blocked }} cannot get it yet because their agent is too old or they do not run Windows.</span>@endif @else It reaches no PC until you choose a group or a PC after saving. @endif</p>
             </div>
             <div class="sm:col-span-2 flex gap-2">
                 <x-ui.button variant="primary" type="submit" data-save>Save</x-ui.button>
@@ -143,11 +144,11 @@
     @if ($editing)
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-printer-assignments>
             <h3 class="font-semibold text-slate-900">Who gets this printer</h3>
-            <p class="mt-1 text-sm text-slate-600" data-blast-radius>This printer reaches {{ $affected }} PC(s) now.</p>
+            <p class="mt-1 text-sm text-slate-600" data-blast-radius><span>This printer reaches {{ $affected }} PC(s) now.</span> @if ($blocked > 0)<span>Of these, {{ $blocked }} cannot get it yet because their agent is too old or they do not run Windows.</span>@endif</p>
             <ul class="mt-3 space-y-1 text-sm">
                 @forelse ($assignments as $a)
                     <li class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 px-3 py-2">
-                        <span>{{ $a->target_type === 'group' ? 'Group' : 'PC' }}: {{ $targetNames[$a->target_type][$a->target_id] ?? $a->target_id }}</span>
+                        <span><span>{{ $a->target_type === 'group' ? 'Group' : 'PC' }}:</span> <span translate="no">{{ $targetNames[$a->target_type][$a->target_id] ?? $a->target_id }}</span></span>
                         @if ($can['deploy'])
                             <form method="post" action="{{ route('admin.printing.printers.unassign', ['printerId' => $printer->id, 'assignmentId' => $a->id]) }}" onsubmit="return confirm('Stop sending this printer to these PCs? It is removed from them at their next sync.');">@csrf<button class="ds-btn ds-btn--secondary ds-btn--sm" type="submit">Remove</button></form>
                         @endif
@@ -157,11 +158,11 @@
                 @endforelse
             </ul>
             @if ($can['deploy'])
-                @if (count($allGroups) === 0)<p class="mt-3 text-sm text-slate-600" data-no-groups>No groups yet. Create a group to send this printer to many PCs at once. <a class="underline" href="{{ route('admin.groups') }}">Go to Groups</a></p>@endif
+                @if (count($allGroups) === 0 && $assignments->where('target_type', 'group')->isNotEmpty())<p class="mt-3 text-sm text-slate-600">Every group already gets this printer.</p>@elseif (count($allGroups) === 0)<p class="mt-3 text-sm text-slate-600" data-no-groups>No groups yet. Create a group to send this printer to many PCs at once. <a class="underline" href="{{ route('admin.groups') }}">Go to Groups</a></p>@endif
                 @if (count($allGroups) > 0)
                 <form method="post" action="{{ route('admin.printing.printers.assign', ['printerId' => $printer->id]) }}" class="mt-3 grid gap-2 sm:grid-cols-3" data-assign-group>@csrf
                     <input type="hidden" name="target_type" value="group">
-                    <label class="text-xs sm:col-span-2">Add a group<select name="target_id" class="mt-1 w-full rounded border-slate-300 text-sm">@foreach ($allGroups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach</select></label>
+                    <label class="text-xs sm:col-span-2">Add a group<select name="target_id" class="mt-1 w-full rounded border-slate-300 text-sm" translate="no">@foreach ($allGroups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach</select></label>
                     <div class="flex items-end"><x-ui.button size="sm" type="submit">Add group</x-ui.button></div>
                 </form>
                 @endif
@@ -169,7 +170,7 @@
                 @if (count($allDevices) > 0)
                 <form method="post" action="{{ route('admin.printing.printers.assign', ['printerId' => $printer->id]) }}" class="mt-2 grid gap-2 sm:grid-cols-3" data-assign-device>@csrf
                     <input type="hidden" name="target_type" value="device">
-                    <label class="text-xs sm:col-span-2">Add a PC<select name="target_id" class="mt-1 w-full rounded border-slate-300 text-sm">@foreach ($allDevices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select></label>
+                    <label class="text-xs sm:col-span-2">Add a PC<select name="target_id" class="mt-1 w-full rounded border-slate-300 text-sm" translate="no">@foreach ($allDevices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select></label>
                     <div class="flex items-end"><x-ui.button size="sm" type="submit">Add PC</x-ui.button></div>
                 </form>
                 @endif
@@ -179,7 +180,7 @@
             <section class="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm">
                 <h3 class="font-semibold text-rose-900">Delete this printer</h3>
                 <p class="mt-1 text-sm text-slate-600">It is removed from the {{ $affected }} PC(s) it reaches, at their next sync.</p>
-                <form method="post" action="{{ route('admin.printing.printers.delete', ['printerId' => $printer->id]) }}" class="mt-2" onsubmit="return confirm('Delete this printer and remove it from every PC that has it?');">@csrf<x-ui.button variant="danger" type="submit" icon="trash-2">Delete printer</x-ui.button></form>
+                <form method="post" action="{{ route('admin.printing.printers.delete', ['printerId' => $printer->id]) }}" class="mt-2" onsubmit="return confirm('Delete this printer? It is removed from {{ $affected }} PC(s) that have it.');">@csrf<x-ui.button variant="danger" type="submit" icon="trash-2">Delete printer</x-ui.button></form>
             </section>
         @endif
     @endif

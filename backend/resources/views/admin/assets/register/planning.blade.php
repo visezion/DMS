@@ -23,12 +23,12 @@
             <x-protection.empty title="Nothing meets the thresholds">Set at least one threshold above, or no computer is affected by the ones set.</x-protection.empty>
         @else
             <div class="mt-2 overflow-x-auto"><table class="pr-table w-full text-sm"><thead><tr><th>Asset</th><th>Assigned to</th><th>Why</th></tr></thead><tbody>
-                @foreach ($flagged as $p)<tr data-plan-row><td><a class="text-skyline underline" href="{{ route('admin.assets.register.show', ['assetId' => $p['asset']->id]) }}">{{ $p['asset']->asset_tag }}</a> {{ $p['asset']->name }}</td><td>{{ $p['asset']->assigned_label }}</td><td>{{ implode('; ', $p['reasons']) }}</td></tr>@endforeach
+                @foreach ($flagged as $p)<tr data-plan-row><td><a class="text-skyline underline" href="{{ route('admin.assets.register.show', ['assetId' => $p['asset']->id]) }}"><span translate="no">{{ $p['asset']->asset_tag }}</span></a> <span translate="no">{{ $p['asset']->name }}</span></td><td translate="no">{{ $p['asset']->assigned_label }}</td><td>@foreach ($p['reasons'] as $reason)<span>{{ $reason }}</span>@unless ($loop->last); @endunless @endforeach</td></tr>@endforeach
             </tbody></table></div>
         @endif
         @if ($unknown->isNotEmpty())
             <h3 class="mt-5 text-base font-semibold text-slate-900">Cannot be judged yet ({{ $unknown->count() }})</h3>
-            <ul class="mt-1 list-disc pl-5 text-sm text-slate-600">@foreach ($unknown->take(100) as $p)<li>{{ $p['asset']->asset_tag }} {{ $p['asset']->name }}: missing {{ implode(', ', $p['unknown']) }}</li>@endforeach</ul>
+            <ul class="mt-1 list-disc pl-5 text-sm text-slate-600">@foreach ($unknown->take(100) as $p)<li><span translate="no">{{ $p['asset']->asset_tag }}</span> <span translate="no">{{ $p['asset']->name }}</span>: <span>missing</span> @foreach ($p['unknown'] as $missing)<span>{{ $missing }}</span>@unless ($loop->last), @endunless @endforeach</li>@endforeach</ul>
         @endif
     </section>
 </x-assets.page>

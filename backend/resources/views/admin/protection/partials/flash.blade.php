@@ -18,7 +18,7 @@
         </div>
         @php
             $hint = \App\Support\Protection\ProtectionFormat::errorHint($protectionError['code'] ?? null);
-            $fieldLabel = fn (string $field): string => ucfirst(str_replace(['.', '_'], ' ', preg_replace('/^(params|config|payload)\./', '', $field)));
+            $fieldLabel = function (string $field): string { $bare = preg_replace('/^(params|config|payload)\./', '', $field); $key = 'validation.attributes.'.$bare; $named = trans($key); return $named !== $key ? ucfirst((string) $named) : ucfirst(str_replace(['.', '_'], ' ', $bare)); };
             $fieldErrors = collect($protectionError['errors'] ?? [])->flatMap(fn ($messages, $field) => collect((array) $messages)->map(fn ($m) => [
                 'field' => $fieldLabel((string) $field),
                 'message' => str_ends_with((string) $field, 'target_id') && str_contains((string) $m, 'UUID') ? 'Choose the group or device.' : $m,

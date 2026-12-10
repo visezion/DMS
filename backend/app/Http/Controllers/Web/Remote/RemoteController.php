@@ -191,7 +191,7 @@ class RemoteController extends Controller
         ]);
 
         return $this->run(function () use ($data, $request) {
-            $this->policies->save($data['device_group_id'] ?: null, $data, $request->user()->id);
+            $this->policies->save(($data['device_group_id'] ?? null) ?: null, $data, $request->user()->id);
 
             return back()->with('status', 'Rule saved.');
         });

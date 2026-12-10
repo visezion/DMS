@@ -13,6 +13,7 @@
         <x-ui.button type="button" variant="ghost" data-up-pause style="display:none">Pause</x-ui.button>
         <x-ui.button type="button" variant="ghost" data-up-resume style="display:none">Continue</x-ui.button>
         <x-ui.button type="button" variant="danger" data-up-cancel style="display:none">Cancel upload</x-ui.button>
+        <x-ui.button type="button" variant="ghost" data-up-forget style="display:none">Dismiss this notice</x-ui.button>
     </div>
     <div class="h-2 w-full overflow-hidden rounded bg-slate-200" hidden data-up-bar-wrap><div class="h-2 bg-sky-600" style="width:0%" data-up-bar></div></div>
     <p class="text-sm text-slate-600" role="status" aria-live="polite" data-up-status></p>
@@ -60,6 +61,7 @@
             start: root.querySelector('[data-up-start]'), pause: root.querySelector('[data-up-pause]'),
             resume: root.querySelector('[data-up-resume]'), cancel: root.querySelector('[data-up-cancel]')
         };
+        var forget = root.querySelector('[data-up-forget]');
         var state = { file: null, id: null, offset: 0, chunk: 0, paused: false, busy: false, started: 0, sentSinceStart: 0 };
 
         function show(which) {
@@ -119,7 +121,7 @@
             state.file = input.files && input.files[0];
             if (!state.file) { say('Choose a file first.'); return; }
             if (state.busy) { return; }
-            state.busy = true; state.paused = false; show(['pause', 'cancel']); say('Preparing...');
+            state.busy = true; state.paused = false; show(['pause', 'cancel']); say('Preparing...'); forget.style.display = 'none';
             fingerprint(state.file).then(function (fp) {
                 return api('POST', root.dataset.startUrl, JSON.stringify({ kind: root.dataset.kind, file_name: state.file.name, size_bytes: state.file.size, fingerprint: fp }), { 'Content-Type': 'application/json' });
             }).then(function (res) {
@@ -143,8 +145,16 @@
 
         try {
             var saved = JSON.parse(localStorage.getItem('dms-imaging-upload-' + root.dataset.kind) || 'null');
-            if (saved && saved.name) { say('An upload of ' + saved.name + ' (' + fmt(saved.size) + ') did not finish. Choose the same file and press Upload to continue where it stopped.'); }
+            if (saved && saved.name) {
+                say('An upload of ' + saved.name + ' (' + fmt(saved.size) + ') did not finish. Choose the same file and press Upload to continue where it stopped.');
+                // The note lives in this browser until the upload finishes or is cancelled; an abandoned one can be dismissed.
+                forget.style.display = '';
+            }
         } catch (e) {}
+        forget.addEventListener('click', function () {
+            try { localStorage.removeItem('dms-imaging-upload-' + root.dataset.kind); } catch (e) {}
+            say(''); forget.style.display = 'none';
+        });
     }
 
     // After the whole page is parsed: a page can hold several uploaders and this script follows only the first one.

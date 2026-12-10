@@ -2,7 +2,7 @@
     $canView = auth()->user()?->hasPermission('printing.view');
     $info = $canView ? app(\App\Services\Printing\PrintingOverview::class)->forDevice($device) : null;
     $canDeploy = auth()->user()?->hasPermission('printing.deploy');
-    $syncLabels = ['idle' => 'Waiting', 'queued' => 'Sent to the PC', 'applied' => 'Done', 'partial' => 'Partly done', 'failed' => 'Failed', 'refused' => 'Refused'];
+    $syncLabels = ['idle' => 'Waiting', 'queued' => 'Sent to the PC', 'applied' => 'Done', 'partial' => 'Partly done', 'failed' => 'Failed', 'refused' => 'Refused', 'nothing' => 'Nothing to send'];
 @endphp
 @if ($info)
 <div class="device-detail-panel rounded-2xl bg-white border border-slate-200 p-4 win-panel" data-device-printing>
@@ -11,13 +11,13 @@
         <p class="text-sm text-slate-500">Printing is turned off for this organization.</p>
     @else
         @if ($info['refusal'])
-            <p class="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-printing-refusal>{{ $info['refusal'] }}</p>
+            <p class="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-printing-refusal><span>{{ $info['refusal'] }}</span>@if ($info['agent_old']) <a class="underline" href="{{ route('admin.agent') }}">Update the agent</a>@endif</p>
         @endif
-        <p class="text-xs text-slate-600" data-printing-sync>Sync status: <strong>{{ $syncLabels[$info['sync']?->status ?? 'idle'] ?? 'Waiting' }}</strong>@if ($info['sync']?->last_result_at), last result {{ $info['sync']->last_result_at->diffForHumans() }}@endif</p>
+        <p class="text-xs text-slate-600" data-printing-sync>Sync status: <strong>{{ $syncLabels[$info['sync_status']] ?? 'Waiting' }}</strong>@if ($info['sync']?->last_result_at), last result {{ $info['sync']->last_result_at->diffForHumans() }}@endif</p>
         <div class="mt-2 space-y-2 max-h-80 overflow-auto">
             @forelse ($info['printers'] as $row)
                 <div class="device-detail-list-card rounded-xl border border-slate-200 p-3 text-xs bg-slate-50/60" data-assigned-printer="{{ $row['printer']->id }}">
-                    <p class="font-semibold">{{ $row['printer']->name }} <span class="font-normal text-slate-500">({{ strtoupper($row['printer']->kind) }})</span></p>
+                    <p class="font-semibold"><span translate="no">{{ $row['printer']->name }}</span> <span class="font-normal text-slate-500">(<span>{{ \App\Services\Printing\PrintStatusText::kind($row['printer']->kind) }}</span>)</span></p>
                     <p>Assigned through: {{ implode(', ', $row['via']) }}</p>
                     <p>Status on the PC: <strong>{{ \App\Services\Printing\PrintStatusText::status($row['status']) }}</strong></p>
                     @if ($msg = \App\Services\Printing\PrintStatusText::message($row['message']))<p class="text-slate-600">{{ $msg }}</p>@endif
@@ -26,7 +26,7 @@
                 <p class="text-sm text-slate-500">No printers are assigned to this PC.</p>
             @endforelse
         </div>
-        @if ($canDeploy)
+        @if ($canDeploy && $info['can_sync'])
             <form method="post" action="{{ route('admin.printing.devices.sync', ['deviceId' => $device->id]) }}" class="mt-3">@csrf<x-ui.button size="sm" icon="refresh-cw" type="submit">Sync printers now</x-ui.button></form>
         @endif
     @endif

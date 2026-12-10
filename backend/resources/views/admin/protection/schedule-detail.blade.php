@@ -45,7 +45,7 @@
                     <label for="sd-status" class="pr-label">Status</label>
                     <select id="sd-status" name="status" class="pr-field">
                         <option value="">Any status</option>
-                        @foreach ($statuses as $status)<option value="{{ $status }}" @selected($statusFilter === [$status])>{{ $status }}{{ isset($summary[$status]) ? ' ('.$summary[$status].')' : '' }}</option>@endforeach
+                        @foreach ($statuses as $status)<option value="{{ $status }}" @selected($statusFilter === [$status])>{{ \App\Support\Protection\ProtectionFormat::humanize($status) }}{{ isset($summary[$status]) ? ' ('.$summary[$status].')' : '' }}</option>@endforeach
                     </select>
                 </div>
                 <button type="submit" class="pr-btn pr-btn-secondary">Filter</button>

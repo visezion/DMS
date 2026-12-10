@@ -219,7 +219,7 @@ return [
     'Add one printer. Pick its kind, fill in where it is, then choose who gets it on the next page.' => 'Bir yazıcı ekleyin. Türünü seçin, nerede olduğunu doldurun, sonra bir sonraki sayfada kimin alacağını seçin.',
     'Choose the kind: IPP for a CUPS queue or a network printer, shared for a Samba or Windows print server, direct TCP/IP for a printer with its own address.' => 'Türü seçin: CUPS kuyruğu veya ağ yazıcısı için IPP, Samba veya Windows yazdırma sunucusu için paylaşımlı, kendi adresi olan yazıcı için doğrudan TCP/IP.',
     'Fill in the fields that appear for that kind and click Save.' => 'O tür için görünen alanları doldurun ve Kaydet\'e tıklayın.',
-    'Only the fields the chosen kind needs. Wrong characters are refused with a message under the form.' => 'Yalnızca seçilen türün gerektirdiği alanlar. Yanlış karakterler, formun altında bir iletiyle reddedilir.',
+    'Only the fields the chosen kind needs. Wrong characters are refused with a message at the top of the page.' => 'Yalnızca seçilen türün gerektirdiği alanlar. Yanlış karakterler, sayfanın en üstünde bir iletiyle reddedilir.',
     'A direct TCP/IP printer needs the name of a driver that is already installed on the PC. DMS never installs a driver from a file.' => 'Doğrudan TCP/IP yazıcısı için PC\'de zaten kurulu bir sürücünün adı gerekir. DMS hiçbir zaman dosyadan sürücü kurmaz.',
     'Nothing is sent to a PC until you assign the printer to a PC or a group.' => 'Yazıcıyı bir PC\'ye veya gruba atamadan hiçbir şey PC\'ye gönderilmez.',
     'Change one printer, choose which groups and PCs get it, or delete it.' => 'Bir yazıcıyı değiştirin, hangi grupların ve PC\'lerin alacağını seçin veya silin.',
@@ -242,6 +242,6 @@ return [
     'Choose the PaperCut client package you uploaded, if you use PaperCut.' => 'PaperCut kullanıyorsanız yüklediğiniz PaperCut istemci paketini seçin.',
     'The current settings and the PaperCut connection, if there is one.' => 'Geçerli ayarlar ve varsa PaperCut bağlantısı.',
     'With PaperCut Print Deploy, DMS only installs the PaperCut client settings and never adds or removes a printer.' => 'PaperCut Print Deploy ile DMS yalnızca PaperCut istemci ayarlarını kurar, hiçbir yazıcı eklemez veya kaldırmaz.',
-    'DMS ships no PaperCut files and needs no paid licence.' => 'DMS hiçbir PaperCut dosyası içermez ve ücretli lisans gerektirmez.',
+    'DMS ships no PaperCut files. You need your own PaperCut licence, and you confirm that when you connect PaperCut.' => 'DMS hiçbir PaperCut dosyası içermez. Kendi PaperCut lisansınız olmalıdır ve PaperCut\'ı bağlarken bunu onaylarsınız.',
     'ipps://print.example.org:631/printers/lab1' => 'ipps://print.example.org:631/printers/lab1',
 ];

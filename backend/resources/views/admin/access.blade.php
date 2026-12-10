@@ -83,7 +83,7 @@
                     <div class="mt-3 space-y-3">
                         @foreach($permissionGroups as $group => $groupPermissions)
                             @php
-                                $groupLabel = \Illuminate\Support\Str::headline(str_replace(['_', '-'], ' ', (string) $group));
+                                $groupLabel = \App\Support\Access\PermissionLabels::group((string) $group);
                             @endphp
                             <details class="rounded-lg border border-slate-200 bg-white p-3" {{ $loop->first ? 'open' : '' }}>
                                 <summary class="cursor-pointer list-none text-sm font-medium text-slate-800">
@@ -93,8 +93,8 @@
                                 <div class="mt-3 grid gap-2">
                                     @foreach($groupPermissions as $permission)
                                         @php
-                                            $permissionAction = \Illuminate\Support\Str::headline(\Illuminate\Support\Str::after((string) $permission->slug, '.'));
-                                            $permissionDetail = trim((string) ($permission->description ?? '')) ?: $permissionAction.' access for '.$groupLabel.'.';
+                                            $permissionAction = \App\Support\Access\PermissionLabels::label((string) $permission->slug);
+                                            $permissionDetail = \App\Support\Access\PermissionLabels::description((string) $permission->slug) ?? (trim((string) ($permission->description ?? '')) ?: null) ?? $permissionAction.' access for '.$groupLabel.'.';
                                         @endphp
                                         <label class="flex items-start gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm">
                                             <input type="checkbox" name="permission_ids[]" value="{{ $permission->id }}" @checked(in_array((string) $permission->id, $selectedPermissionIds, true)) class="mt-0.5 rounded border-slate-300">
@@ -171,7 +171,7 @@
                                 @method('PATCH')
                                 @foreach($permissionGroups as $group => $groupPermissions)
                                     @php
-                                        $groupLabel = \Illuminate\Support\Str::headline(str_replace(['_', '-'], ' ', (string) $group));
+                                        $groupLabel = \App\Support\Access\PermissionLabels::group((string) $group);
                                     @endphp
                                     <details class="rounded-xl border border-slate-200 bg-white p-3" {{ $rolePermissionGroups->has($group) ? 'open' : '' }}>
                                         <summary class="cursor-pointer list-none text-sm font-medium text-slate-800">
@@ -181,8 +181,8 @@
                                         <div class="mt-3 grid gap-2 lg:grid-cols-2">
                                             @foreach($groupPermissions as $permission)
                                                 @php
-                                                    $permissionAction = \Illuminate\Support\Str::headline(\Illuminate\Support\Str::after((string) $permission->slug, '.'));
-                                                    $permissionDetail = trim((string) ($permission->description ?? '')) ?: $permissionAction.' access for '.$groupLabel.'.';
+                                                    $permissionAction = \App\Support\Access\PermissionLabels::label((string) $permission->slug);
+                                                    $permissionDetail = \App\Support\Access\PermissionLabels::description((string) $permission->slug) ?? (trim((string) ($permission->description ?? '')) ?: null) ?? $permissionAction.' access for '.$groupLabel.'.';
                                                 @endphp
                                                 <label class="flex items-start gap-3 rounded-lg border border-slate-200 px-3 py-2 text-sm">
                                                     <input type="checkbox" name="permission_ids[]" value="{{ $permission->id }}" @checked(in_array((string) $permission->id, $rolePermissionIds, true)) class="mt-0.5 rounded border-slate-300">
@@ -336,7 +336,7 @@
                             <div class="mt-3 space-y-3">
                                 @forelse($effectivePermissionGroups as $group => $groupPermissions)
                                     <div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-3">
-                                        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ \Illuminate\Support\Str::headline(str_replace(['_', '-'], ' ', (string) $group)) }}</p>
+                                        <p class="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{{ \App\Support\Access\PermissionLabels::group((string) $group) }}</p>
                                         <div class="mt-2 flex flex-wrap gap-2">
                                             @foreach($groupPermissions as $permission)
                                                 <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-mono text-slate-700">{{ $permission->slug }}</span>
@@ -390,14 +390,14 @@
             @foreach($permissionGroups as $group => $groupPermissions)
                 <div class="rounded-xl border border-slate-200 bg-slate-50/60 p-3">
                     <div class="flex items-center justify-between gap-2">
-                        <p class="text-sm font-semibold text-slate-900">{{ \Illuminate\Support\Str::headline(str_replace(['_', '-'], ' ', (string) $group)) }}</p>
+                        <p class="text-sm font-semibold text-slate-900">{{ \App\Support\Access\PermissionLabels::group((string) $group) }}</p>
                         <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-500">{{ $groupPermissions->count() }}</span>
                     </div>
                     <div class="mt-3 space-y-2">
                         @foreach($groupPermissions as $permission)
                             @php
-                                $permissionAction = \Illuminate\Support\Str::headline(\Illuminate\Support\Str::after((string) $permission->slug, '.'));
-                                $permissionDetail = trim((string) ($permission->description ?? '')) ?: $permissionAction.' access for '.\Illuminate\Support\Str::headline(str_replace(['_', '-'], ' ', (string) $group)).'.';
+                                $permissionAction = \App\Support\Access\PermissionLabels::label((string) $permission->slug);
+                                $permissionDetail = \App\Support\Access\PermissionLabels::description((string) $permission->slug) ?? (trim((string) ($permission->description ?? '')) ?: null) ?? $permissionAction.' access for '.\App\Support\Access\PermissionLabels::group((string) $group).'.';
                             @endphp
                             <div class="rounded-lg border border-slate-200 bg-white px-3 py-2">
                                 <p class="font-mono text-[11px] text-slate-700">{{ $permission->slug }}</p>

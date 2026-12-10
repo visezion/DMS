@@ -189,7 +189,11 @@ class UiTextLocalizer
                 return $m[0];
             }
 
-            return "confirm('".htmlspecialchars(addcslashes($translated, "'\\"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false)."')";
+            // The confirm dialog of the admin layout reads this text straight from the attribute (no JavaScript unescaping), so a
+            // backslash before an apostrophe showed up as "PC\'lere". The typographic apostrophe needs no escaping anywhere.
+            $translated = str_replace(["'", '\\'], ["\u{2019}", '/'], $translated);
+
+            return "confirm('".htmlspecialchars($translated, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false)."')";
         }, $tag) ?? $tag;
     }
 
@@ -227,7 +231,37 @@ class UiTextLocalizer
             return ['text' => self::fillNumbers($dict['numbered'][$template], $numbers), 'untranslated' => ''];
         }
 
+        // The help panel title "About <page title>": the page title is often an admin-entered name (a policy, a group), so the
+        // word and the title are translated apart and the title keeps whatever it is when no phrase covers it (the title is
+        // reported where it is the page heading).
+        if (str_starts_with($text, 'About ') && isset($dict['exact']['About'])) {
+            $rest = $this->translateCore(substr($text, 6), $dict);
+
+            return ['text' => $dict['exact']['About'].' '.$rest['text'], 'untranslated' => ''];
+        }
+
+        // A message that quotes a name ("The user name "jdoe" is already in use."): the quoted text is data, so the dictionary holds
+        // the sentence with "#" for it and the translation puts the name back unchanged (numbers and names in order).
+        if (str_contains($text, '"')) {
+            $values = [];
+            $quoted = preg_replace_callback('/"([^"\r\n]{1,200})"|\d+(?:[.,:]\d+)*/u', function (array $m) use (&$values): string {
+                $values[] = ($m[0][0] ?? '') === '"' ? $m[1] : $m[0];
+
+                return ($m[0][0] ?? '') === '"' ? '"#"' : '#';
+            }, $text);
+            if (is_string($quoted) && $quoted !== $template && isset($dict['numbered'][$quoted])) {
+                return ['text' => self::fillNumbers($dict['numbered'][$quoted], $values), 'untranslated' => ''];
+            }
+        }
+
         $result = $this->translateFragments($text, $dict);
+        // Admin-entered names look like "QA Group" or "Lab Devices": capitalised words, no sentence in them. When such a text is only
+        // partly covered (a known word next to an acronym or a name that is no word of ours), it is data, not an interface phrase:
+        // replacing the known word changed the admin's own name ("QA Group" -> "QA Grup"). Sentences always hold a lowercase word.
+        // Texts the dictionary covers completely are left to the rules below; names that match a whole phrase need translate="no".
+        if (self::holdsDataWord($result['untranslated']) && ! preg_match('/\b\p{Ll}\p{L}+\b/u', $text)) {
+            return $this->translateSegments($text, $dict) ?? ['text' => $text, 'untranslated' => $text];
+        }
         // Translated whole or not at all: replacing only the known phrases of a sentence gave half-Turkish texts ("Taşı to Open",
         // "Cihaz and asset") and translated words inside names ("Sandbox Admin" -> "Sandbox Yönetim"). The coverage check still
         // reports the uncovered part.
@@ -292,6 +326,34 @@ class UiTextLocalizer
             }
             // Acronyms (DMS, PC, WIM) and single letters stay as they are in every language.
             if (strlen($word) > 1 && strtoupper($word) !== $word && ! isset($products[strtolower($word)]) && ! isset($ignore[strtolower($word)])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Acronyms the interface itself uses next to words ("DMS Devices", "PC Groups"): not a sign of an admin-entered name. */
+    private const UI_ACRONYMS = [
+        'DMS', 'PC', 'PCS', 'GPO', 'GPOS', 'OU', 'OUS', 'IP', 'MAC', 'DNS', 'DHCP', 'VLAN', 'SNMP', 'USB', 'UWF', 'LAPS', 'MFA', 'SSH',
+        'API', 'URL', 'CSV', 'PDF', 'WIM', 'ISO', 'VHDX', 'SMB', 'LDAP', 'TLS', 'SSL', 'NTP', 'UEFI', 'BIOS', 'CPU', 'RAM', 'GB', 'MB',
+        'ID', 'SLA', 'QR', 'AD', 'SID', 'UTC', 'JSON', 'RDP', 'VNC', 'SSD', 'NIC', 'OS', 'UI', 'PXE', 'MSI', 'EXE', 'CIDR', 'WSUS', 'DC',
+        'DCS', 'CUPS', 'PAPERCUT', 'SIEM', 'KMS', 'MDM', 'RMM', 'IT', 'CA', 'PKI', 'VPN', 'HTTP', 'HTTPS', 'TCP', 'UDP', 'ICMP', 'LAN',
+        'SMTP', 'IMAP', 'POP', 'SMS', 'HTML', 'XML', 'YAML', 'FTP', 'SFTP', 'SAML', 'OIDC', 'SSO', 'TOTP', 'RADIUS', 'NAS', 'WOL', 'ACL',
+        'CSR', 'PEM', 'AES', 'RSA', 'SHA', 'MSIX', 'APPX', 'ADMX', 'ADML', 'UNC', 'RPC', 'WMI', 'SQL', 'CLI', 'SDK', 'SID', 'FQDN',
+    ];
+
+    /**
+     * Whether the part no phrase covered holds a word that is neither a product name nor an acronym the interface uses: a name such
+     * as "QA" or "Notepad++" typed by the admin.
+     */
+    private static function holdsDataWord(string $left): bool
+    {
+        static $known = null;
+        $known ??= array_flip(array_merge(self::UI_ACRONYMS, array_map('strtoupper', self::UNTRANSLATED_WORDS)));
+        preg_match_all('/\p{L}[\p{L}\d]*/u', $left, $w);
+        foreach ($w[0] as $word) {
+            if (! isset($known[strtoupper($word)])) {
                 return true;
             }
         }

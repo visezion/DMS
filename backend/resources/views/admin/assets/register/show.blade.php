@@ -13,24 +13,24 @@
                 </span>
             </div>
             <dl class="mt-3 grid gap-x-6 gap-y-2 text-sm md:grid-cols-2">
-                <div><dt class="text-xs text-slate-500">Status</dt><dd>{{ \App\Models\Assets\Asset::STATUSES[$asset->status] ?? $asset->status }}@if ($asset->condition) , condition {{ \App\Models\Assets\Asset::CONDITIONS[$asset->condition] ?? $asset->condition }}@endif</dd></div>
+                <div><dt class="text-xs text-slate-500">Status</dt><dd><span>{{ \App\Models\Assets\Asset::STATUSES[$asset->status] ?? $asset->status }}</span>@if ($asset->condition) &middot; <span>Physical condition:</span> <span>{{ \App\Models\Assets\Asset::CONDITIONS[$asset->condition] ?? $asset->condition }}</span>@endif</dd></div>
                 <div><dt class="text-xs text-slate-500">Kind</dt><dd>{{ \App\Models\Assets\Asset::KINDS[$asset->kind] ?? $asset->kind }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Manufacturer and model</dt><dd>{{ trim($asset->manufacturer.' '.$asset->model) ?: 'not recorded' }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Serial number</dt><dd>{{ $asset->serial_number ?: 'not recorded' }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Assigned to</dt><dd>@if ($asset->assigned_directory_user_id)<a class="text-skyline underline" href="{{ Route::has('admin.directory.users.show') ? route('admin.directory.users.show', ['userId' => $asset->assigned_directory_user_id]) : route('admin.directory.index') }}">{{ $asset->assigned_label }}</a>@else{{ $asset->assigned_label ?: 'nobody' }}@endif</dd></div>
-                <div><dt class="text-xs text-slate-500">Location</dt><dd>{{ $asset->locationLabel() ?: 'not recorded' }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Purchase</dt><dd>{{ $asset->supplier ?: 'supplier not recorded' }}{{ $asset->purchase_date ? ', '.$asset->purchase_date->toDateString() : '' }}{{ $asset->purchase_cost !== null ? ', '.$asset->purchase_cost.' '.$asset->currency : '' }}{{ $asset->invoice_ref ? ', invoice '.$asset->invoice_ref : '' }}</dd></div>
-                <div><dt class="text-xs text-slate-500">Warranty</dt><dd>{{ $asset->warranty_end ? 'until '.$asset->warranty_end->toDateString() : 'not recorded' }}{{ $asset->warranty_provider ? ' ('.$asset->warranty_provider.')' : '' }}</dd></div>
-                @if ($asset->notes)<div class="md:col-span-2"><dt class="text-xs text-slate-500">Notes</dt><dd class="whitespace-pre-line">{{ $asset->notes }}</dd></div>@endif
+                <div><dt class="text-xs text-slate-500">Manufacturer and model</dt><dd>@if (trim($asset->manufacturer.' '.$asset->model) !== '')<span translate="no">{{ trim($asset->manufacturer.' '.$asset->model) }}</span>@else<span>not recorded</span>@endif</dd></div>
+                <div><dt class="text-xs text-slate-500">Serial number</dt><dd>@if ($asset->serial_number)<span translate="no">{{ $asset->serial_number }}</span>@else<span>not recorded</span>@endif</dd></div>
+                <div><dt class="text-xs text-slate-500">Assigned to</dt><dd>@if ($asset->assigned_directory_user_id)<a class="text-skyline underline" href="{{ Route::has('admin.directory.users.show') ? route('admin.directory.users.show', ['userId' => $asset->assigned_directory_user_id]) : route('admin.directory.index') }}"><span translate="no">{{ $asset->assigned_label }}</span></a>@elseif ($asset->assigned_label)<span translate="no">{{ $asset->assigned_label }}</span>@else<span>nobody</span>@endif</dd></div>
+                <div><dt class="text-xs text-slate-500">Location</dt><dd>@if ($asset->locationLabel())<span translate="no">{{ $asset->locationLabel() }}</span>@else<span>not recorded</span>@endif</dd></div>
+                <div><dt class="text-xs text-slate-500">Purchase</dt><dd>@if ($asset->supplier)<span translate="no">{{ $asset->supplier }}</span>@else<span>supplier not recorded</span>@endif @if ($asset->purchase_date)&middot; <span translate="no">{{ $asset->purchase_date->toDateString() }}</span>@endif @if ($asset->purchase_cost !== null)&middot; <span translate="no">{{ $asset->purchase_cost }} {{ $asset->currency }}</span>@endif @if ($asset->invoice_ref)&middot; <span>Invoice:</span> <span translate="no">{{ $asset->invoice_ref }}</span>@endif</dd></div>
+                <div><dt class="text-xs text-slate-500">Warranty</dt><dd>@if ($asset->warranty_end)<span>until {{ $asset->warranty_end->toDateString() }}</span>@else<span>not recorded</span>@endif @if ($asset->warranty_provider)(<span translate="no">{{ $asset->warranty_provider }}</span>)@endif</dd></div>
+                @if ($asset->notes)<div class="md:col-span-2"><dt class="text-xs text-slate-500">Notes</dt><dd class="whitespace-pre-line" translate="no">{{ $asset->notes }}</dd></div>@endif
             </dl>
             @if ($asset->device)
                 <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm" data-asset-inventory>
-                    <p class="font-medium text-slate-900">Managed device: <a class="text-skyline underline" href="{{ route('admin.devices.show', ['deviceId' => $asset->device_id]) }}">{{ $asset->device->hostname }}</a></p>
+                    <p class="font-medium text-slate-900"><span>Managed device:</span> <a class="text-skyline underline" href="{{ route('admin.devices.show', ['deviceId' => $asset->device_id]) }}" translate="no">{{ $asset->device->hostname }}</a></p>
                     <p class="mt-1 text-slate-600">
-                        @foreach (['cpu' => 'CPU', 'ram_gb' => 'RAM GB', 'disk_gb' => 'Disk GB', 'os' => 'OS', 'bios' => 'BIOS'] as $k => $l)@if (isset($specs[$k]))<span class="mr-3">{{ $l }}: {{ $specs[$k] }}</span>@endif @endforeach
-                        @if (! empty($specs['macs']))<span>MAC: {{ implode(', ', $specs['macs']) }}</span>@endif
+                        @foreach (['cpu' => 'CPU', 'ram_gb' => 'RAM GB', 'disk_gb' => 'Disk GB', 'os' => 'OS', 'bios' => 'BIOS'] as $k => $l)@if (isset($specs[$k]))<span class="mr-3"><span>{{ $l }}:</span> <span translate="no">{{ $specs[$k] }}</span></span>@endif @endforeach
+                        @if (! empty($specs['macs']))<span><span>MAC:</span> <span translate="no">{{ implode(', ', $specs['macs']) }}</span></span>@endif
                     </p>
-                    <p class="mt-1 text-xs text-slate-500">Filled from the agent inventory{{ $asset->last_inventory_at ? ', last at '.$asset->last_inventory_at->toDateTimeString() : '' }}.</p>
+                    <p class="mt-1 text-xs text-slate-500"><span>Filled from the agent inventory.</span>@if ($asset->last_inventory_at) <span>Last inventory:</span> <span translate="no">{{ $asset->last_inventory_at->toDateTimeString() }}</span>@endif</p>
                 </div>
             @endif
         </div>
@@ -63,7 +63,7 @@
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <h3 class="font-semibold text-slate-900">Tickets</h3>
                     <ul class="mt-2 space-y-1 text-sm">
-                        @forelse ($tickets as $t)<li><a class="text-skyline underline" href="{{ route('admin.helpdesk.show', ['ticketId' => $t->id]) }}">{{ $t->reference() }}</a> {{ $t->subject }} <span class="text-xs text-slate-500">({{ \App\Models\Helpdesk\Ticket::STATUSES[$t->status] }})</span></li>@empty<li class="text-slate-500">No tickets for this asset.</li>@endforelse
+                        @forelse ($tickets as $t)<li><a class="text-skyline underline" href="{{ route('admin.helpdesk.show', ['ticketId' => $t->id]) }}">{{ $t->reference() }}</a> <span translate="no">{{ $t->subject }}</span> <span class="text-xs text-slate-500">({{ \App\Models\Helpdesk\Ticket::STATUSES[$t->status] }})</span></li>@empty<li class="text-slate-500">No tickets for this asset.</li>@endforelse
                     </ul>
                     @if (auth()->user()->hasPermission('helpdesk.work'))<a class="pr-btn pr-btn-secondary pr-btn-sm mt-2 inline-block" href="{{ route('admin.helpdesk.create', ['asset' => $asset->id]) }}">New ticket for this asset</a>@endif
                 </div>
@@ -78,8 +78,8 @@
             @foreach ($events as $e)
                 <li class="flex flex-wrap items-start gap-2 border-b border-slate-100 pb-2" data-asset-event data-event-type="{{ $e->type }}">
                     <x-protection.badge :tone="$types[$e->type] ?? 'slate'">{{ $e->type }}</x-protection.badge>
-                    <span class="flex-1">{{ $e->summary }}</span>
-                    <span class="text-xs text-slate-500">{{ $e->occurred_at->toDateTimeString() }} by {{ $e->actor_label }}</span>
+                    <span class="flex-1">@include('admin.assets.partials.event-summary', ['event' => $e])</span>
+                    <span class="text-xs text-slate-500"><span translate="no">{{ $e->occurred_at->toDateTimeString() }}</span> <span>by</span> <span translate="no">{{ $e->actor_label }}</span></span>
                 </li>
             @endforeach
         </ol>

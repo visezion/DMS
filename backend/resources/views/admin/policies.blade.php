@@ -43,18 +43,18 @@
                 @csrf
                 <div class="lg:col-span-4">
                     <label class="text-xs text-slate-500">Policy Name</label>
-                    <input id="policy-name" name="name" placeholder="Block USB Storage" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-name"/>
+                    <input id="policy-name" name="name" value="{{ old('name') }}" placeholder="Block USB Storage" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-name"/>
                 </div>
                 <div class="lg:col-span-4">
                     <label class="text-xs text-slate-500">Slug</label>
-                    <input id="policy-slug" name="slug" placeholder="security-usb-storage-block" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-slug"/>
+                    <input id="policy-slug" name="slug" value="{{ old('slug') }}" placeholder="security-usb-storage-block" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-slug"/>
                 </div>
                 <div class="lg:col-span-3">
                     <label class="text-xs text-slate-500">Category</label>
                     <select name="category" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-category bg-white">
-                        <option value="" selected disabled>Select category</option>
+                        <option value="" @selected(old('category') === null) disabled>Select category</option>
                         @foreach(($policyCategories ?? []) as $cat)
-                            <option value="{{ $cat }}">{{ $cat }}</option>
+                            <option value="{{ $cat }}" @selected(old('category') === $cat) translate="no">{{ ucfirst(str_replace(['_', '/'], [' ', ' / '], (string) $cat)) }}</option>
                         @endforeach
                     </select>
                 </div>

@@ -1,5 +1,5 @@
 @php $a = $asset; $v = fn ($f, $d = '') => old($f, $a?->{$f} instanceof \Carbon\CarbonInterface ? $a->{$f}->toDateString() : ($a?->{$f} ?? $d)); @endphp
-<x-assets.page :title="$a ? 'Edit '.$a->asset_tag : 'Add asset'" description="Register equipment without an agent" help="Equipment that has no agent (monitors, printers, projectors, network gear) is registered here. Fields of a managed computer that the agent reports are filled in automatically; if you change one by hand your value is kept.">
+<x-assets.page :title="$a ? 'Edit asset' : 'Add asset'" description="Register equipment without an agent" help="Equipment that has no agent (monitors, printers, projectors, network gear) is registered here. Fields of a managed computer that the agent reports are filled in automatically; if you change one by hand your value is kept.">
     <form method="post" action="{{ $a ? route('admin.assets.register.update', ['assetId' => $a->id]) : route('admin.assets.register.store') }}" class="space-y-5" data-asset-form>
         @csrf
         <section class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3">
@@ -13,7 +13,7 @@
             <label class="text-xs text-slate-600">Model<input class="pr-field w-full" name="model" value="{{ $v('model') }}" maxlength="190"></label>
             <label class="text-xs text-slate-600">Serial number<input class="pr-field w-full" name="serial_number" value="{{ $v('serial_number') }}" maxlength="190"></label>
             <label class="text-xs text-slate-600">Status<select name="status" class="pr-field w-full">@foreach (\App\Models\Assets\Asset::STATUSES as $k => $l)<option value="{{ $k }}" @selected($v('status', 'in_stock') === $k)>{{ $l }}</option>@endforeach</select></label>
-            <label class="text-xs text-slate-600">Condition<select name="condition" class="pr-field w-full"><option value="">Not set</option>@foreach (\App\Models\Assets\Asset::CONDITIONS as $k => $l)<option value="{{ $k }}" @selected($v('condition') === $k)>{{ $l }}</option>@endforeach</select></label>
+            <label class="text-xs text-slate-600">Physical condition<select name="condition" class="pr-field w-full"><option value="">Not set</option>@foreach (\App\Models\Assets\Asset::CONDITIONS as $k => $l)<option value="{{ $k }}" @selected($v('condition') === $k)>{{ $l }}</option>@endforeach</select></label>
         </section>
         <section class="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm md:grid-cols-3">
             <h3 class="text-lg font-semibold text-slate-900 md:col-span-3">Owner and location</h3>

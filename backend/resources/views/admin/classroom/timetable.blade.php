@@ -4,8 +4,8 @@
         <ul class="mt-2 divide-y divide-slate-100 text-sm">
             @forelse ($runs as $run)
                 <li class="flex flex-wrap items-center justify-between gap-2 py-2" data-run-row>
-                    <span><strong>{{ $run->title }}</strong>, {{ $rooms[$run->room_id]->name ?? 'room' }}, {{ $run->starts_at->timezone($tz)->format('D j M H:i') }} to {{ $run->ends_at->timezone($tz)->format('H:i') }} <x-protection.badge :tone="$run->state === 'active' ? 'emerald' : 'slate'">{{ $run->state }}</x-protection.badge>@if ($run->exam_mode) <x-protection.badge tone="amber">exam</x-protection.badge>@endif</span>
-                    @if ($can['manage'])<form method="post" action="{{ route('admin.classroom.runs.cancel', ['runId' => $run->id]) }}" data-confirm-form>@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">{{ $run->state === 'active' ? 'End now' : 'Cancel this one' }}</button></form>@endif
+                    <span><strong translate="no">{{ $run->title }}</strong>, <span translate="no">{{ $rooms[$run->room_id]->name ?? '' }}, {{ $run->starts_at->timezone($tz)->format('Y-m-d H:i') }}</span> <span>to</span> {{ $run->ends_at->timezone($tz)->format('H:i') }} <x-protection.badge :tone="$run->state === 'active' ? 'emerald' : 'slate'">{{ $run->state }}</x-protection.badge>@if ($run->exam_mode) <x-protection.badge tone="amber">exam</x-protection.badge>@endif</span>
+                    @if ($can['manage'])<form method="post" action="{{ route('admin.classroom.runs.cancel', ['runId' => $run->id]) }}" onsubmit="return confirm('{{ $run->state === 'active' ? 'End this class now?' : 'Cancel this class?' }}');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">{{ $run->state === 'active' ? 'End now' : 'Cancel this one' }}</button></form>@endif
                 </li>
             @empty
                 <li class="py-2 text-slate-500">Nothing scheduled.</li>
@@ -18,8 +18,8 @@
         <ul class="mt-2 divide-y divide-slate-100 text-sm">
             @forelse ($sessions as $s)
                 <li class="flex flex-wrap items-center justify-between gap-2 py-2" data-session-row>
-                    <span><strong>{{ $s->title }}</strong>@if ($s->course_code) ({{ $s->course_code }})@endif, {{ $rooms[$s->room_id]->name ?? 'room' }}, {{ $s->first_starts_at->timezone($tz)->format('D j M Y H:i') }}, {{ $s->duration_minutes }} min, {{ $s->recurrence === 'none' ? 'once' : $s->recurrence.' until '.$s->recurrence_until?->format('j M Y') }}</span>
-                    @if ($can['manage'])<form method="post" action="{{ route('admin.classroom.timetable.cancel', ['sessionId' => $s->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Cancel series</button></form>@endif
+                    <span><strong translate="no">{{ $s->title }}</strong>@if ($s->course_code) <span translate="no">({{ $s->course_code }})</span>@endif, <span translate="no">{{ $rooms[$s->room_id]->name ?? '' }}, {{ $s->first_starts_at->timezone($tz)->format('Y-m-d H:i') }}</span>, <span>{{ $s->duration_minutes }} min</span>, @if ($s->recurrence === 'none')<span>once</span>@else<span>{{ $s->recurrence }} until {{ $s->recurrence_until?->format('Y-m-d') }}</span>@endif</span>
+                    @if ($can['manage'])<form method="post" action="{{ route('admin.classroom.timetable.cancel', ['sessionId' => $s->id]) }}" onsubmit="return confirm('Cancel this whole class series? Every coming class of it is cancelled.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Cancel series</button></form>@endif
                 </li>
             @empty
                 <li class="py-2 text-slate-500">No classes yet.</li>
@@ -34,8 +34,8 @@
                 @csrf
                 <label class="text-xs text-slate-600">Course or class title<input class="pr-field w-full" name="title" required maxlength="190" value="{{ old('title') }}"></label>
                 <label class="text-xs text-slate-600">Course code<input class="pr-field w-full" name="course_code" maxlength="60" value="{{ old('course_code') }}"></label>
-                <label class="text-xs text-slate-600">Room<select name="room_id" class="pr-field w-full" required>@foreach ($rooms as $r)<option value="{{ $r->id }}" @selected(old('room_id') === $r->id)>{{ $r->name }}</option>@endforeach</select></label>
-                <label class="text-xs text-slate-600">Lab profile<select name="profile_id" class="pr-field w-full"><option value="">None (no restrictions)</option>@foreach ($profiles as $p)<option value="{{ $p->id }}" @selected(old('profile_id') === $p->id)>{{ $p->name }}{{ $p->exam_mode ? ' (exam)' : '' }}</option>@endforeach</select></label>
+                <label class="text-xs text-slate-600">Room<select name="room_id" class="pr-field w-full" required>@foreach ($rooms as $r)<option value="{{ $r->id }}" translate="no" @selected(old('room_id') === $r->id)>{{ $r->name }}</option>@endforeach</select></label>
+                <label class="text-xs text-slate-600">Lab profile<select name="profile_id" class="pr-field w-full"><option value="">None (no restrictions)</option>@foreach ($profiles as $p)<option value="{{ $p->id }}" translate="no" @selected(old('profile_id') === $p->id)>{{ $p->name }}{{ $p->exam_mode ? ' · exam' : '' }}</option>@endforeach</select></label>
                 <label class="text-xs text-slate-600">Lecturer (a person from the directory, linked to a console account to teach from it)<select name="lecturer_id" class="pr-field w-full"><option value="">Nobody yet</option>@foreach ($lecturers as $l)<option value="{{ $l->id }}" @selected(old('lecturer_id') === $l->id)>{{ $l->display_name ?: $l->username }}</option>@endforeach</select></label>
                 <label class="text-xs text-slate-600">Student group<select name="student_group_id" class="pr-field w-full"><option value="">Not set</option>@foreach ($groups as $g)<option value="{{ $g->id }}" @selected(old('student_group_id') === $g->id)>{{ $g->name }}</option>@endforeach</select></label>
                 <label class="text-xs text-slate-600"><span>Starts</span> <span translate="no">({{ $tz }})</span><input class="pr-field w-full" type="datetime-local" name="starts_at" required value="{{ old('starts_at') }}"></label>

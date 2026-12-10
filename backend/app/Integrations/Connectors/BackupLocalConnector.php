@@ -27,7 +27,7 @@ final class BackupLocalConnector implements Connector, BackupTarget
                 'required' => ['path'],
                 'additionalProperties' => false,
                 'properties' => [
-                    'path' => ['type' => 'string', 'title' => 'Folder', 'x-placeholder' => '/mnt/nas/dms-backups', 'x-help' => 'Absolute path; it must already exist and be writable by the DMS server. Only encrypted backups are copied there.', 'x-order' => 1],
+                    'path' => ['type' => 'string', 'title' => 'Folder', 'pattern' => '^(?:/|\\\\|[A-Za-z]:[\\\\/])(?!.*(?:[\\\\/]|^)\.\.(?:[\\\\/]|$))', 'x-pattern-message' => 'The folder must be an absolute path without "..", for example /mnt/nas/dms-backups.', 'x-placeholder' => '/mnt/nas/dms-backups', 'x-help' => 'Absolute path; it must already exist and be writable by the DMS server. Only encrypted backups are copied there.', 'x-order' => 1],
                 ],
             ],
         );

@@ -62,11 +62,11 @@
                 <div class="mt-4 space-y-4">
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Recommended Action</p>
-                        <p class="mt-2 text-lg font-semibold text-slate-900">{{ $preview['recommended_action'] ?? 'manual_review' }}</p>
+                        <p class="mt-2 text-lg font-semibold text-slate-900">{{ \App\Support\EnumLabel::action($preview['recommended_action'] ?? null, 'manual_review') }}</p>
                     </div>
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Mode / Status</p>
-                        <p class="mt-2 text-sm text-slate-700">{{ $preview['decision_mode'] }} · {{ $preview['status'] }}</p>
+                        <p class="mt-2 text-sm text-slate-700"><span>{{ \App\Support\EnumLabel::words($preview['decision_mode'] ?? '') }}</span> · <span>{{ \App\Support\EnumLabel::words($preview['status'] ?? '') }}</span></p>
                     </div>
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                         <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Rationale</p>

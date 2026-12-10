@@ -1823,3 +1823,110 @@ html[data-theme="dark"] body.admin-layout-shell .doc-kbd {
     color: var(--theme-text) !important;
     box-shadow: 0 12px 28px rgba(2, 6, 23, 0.18) !important;
 }
+
+/* ------------------------------------------------------------------------------------------------------------------
+   Global form-control and callout fixes for the admin console (round 2).
+   Tailwind's reset sets border-width 0 on everything, and many views only add a border COLOUR class (border-slate-300),
+   so their text inputs, selects and textareas had no visible box. The :where() selectors have zero specificity: any
+   utility or component rule that sets its own border, background or padding still wins.
+   ------------------------------------------------------------------------------------------------------------------ */
+:where(body.admin-layout-shell) :where(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="image"]), select, textarea) {
+    border-width: 1px;
+    border-style: solid;
+    border-color: var(--ds-border-strong, #cbd5e1);
+    border-radius: var(--ds-radius-sm, 0.5rem);
+    background-color: var(--ds-surface, #ffffff);
+    color: var(--ds-text, #0f172a);
+    padding: 0.4rem 0.65rem;
+}
+
+:where(body.admin-layout-shell) :where(input[type="file"]) {
+    max-width: 100%;
+}
+
+/* A bare submit button (no styling class at all) must still look like a button. */
+:where(body.admin-layout-shell) :where(button[type="submit"]:not([class]), input[type="submit"]:not([class])) {
+    border: 1px solid var(--ds-border-strong, #cbd5e1);
+    border-radius: var(--ds-radius-sm, 0.5rem);
+    background-color: var(--ds-surface, #ffffff);
+    color: var(--ds-text, #0f172a);
+    padding: 0.4rem 0.9rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Module buttons (pr-btn) are styled by the protection theme partial; a plain pr-btn with no variant had no background and no
+   border, so it looked like text (the import "Preview" button). Give it the secondary look. */
+.protection-shell .pr-btn:not(.pr-btn-primary):not(.pr-btn-secondary):not(.pr-btn-danger):not(.pr-btn-caution):not(.pr-btn-ghost) {
+    background: var(--ds-surface, #ffffff);
+    border-color: var(--ds-border-strong, #cbd5e1);
+    color: var(--ds-text, #0f172a);
+}
+
+.protection-shell .pr-btn:not(.pr-btn-primary):not(.pr-btn-secondary):not(.pr-btn-danger):not(.pr-btn-caution):not(.pr-btn-ghost):hover:not(:disabled) {
+    border-color: var(--ds-accent-strong, #0369a1);
+}
+
+/* Dark theme. Pale callouts (bg-amber-50 and friends) used to stay pale while the text classes inside them were turned
+   light, which made the setup checklist, preview boxes and notices unreadable. Tint them dark and lighten their text. */
+html[data-theme="dark"] body.admin-layout-shell .text-ink {
+    color: var(--theme-text-strong) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100, .bg-orange-50, .bg-orange-100),
+html[data-theme="dark"] body.admin-layout-shell :is([class*="bg-amber-50/"], [class*="bg-amber-100/"], [class*="bg-yellow-50/"], [class*="bg-orange-50/"]) {
+    background-color: var(--ds-warning-bg) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.bg-emerald-50, .bg-emerald-100, .bg-green-50, .bg-green-100, .bg-teal-50, .bg-teal-100),
+html[data-theme="dark"] body.admin-layout-shell :is([class*="bg-emerald-50/"], [class*="bg-emerald-100/"], [class*="bg-green-50/"], [class*="bg-green-100/"], [class*="bg-teal-50/"]) {
+    background-color: var(--ds-success-bg) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.bg-rose-50, .bg-rose-100, .bg-red-50, .bg-red-100),
+html[data-theme="dark"] body.admin-layout-shell :is([class*="bg-rose-50/"], [class*="bg-rose-100/"], [class*="bg-red-50/"], [class*="bg-red-100/"]) {
+    background-color: var(--ds-danger-bg) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.bg-sky-50, .bg-sky-100, .bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100, .bg-cyan-50, .bg-cyan-100),
+html[data-theme="dark"] body.admin-layout-shell :is([class*="bg-sky-50/"], [class*="bg-blue-50/"], [class*="bg-indigo-50/"], [class*="bg-cyan-50/"]) {
+    background-color: var(--ds-info-bg) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.border-amber-200, .border-amber-300, .border-yellow-200, .border-yellow-300, .border-orange-200, .border-orange-300) {
+    border-color: var(--ds-warning-bd) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.border-emerald-200, .border-emerald-300, .border-green-200, .border-green-300, .border-teal-200) {
+    border-color: var(--ds-success-bd) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.border-rose-200, .border-rose-300, .border-red-200, .border-red-300) {
+    border-color: var(--ds-danger-bd) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.border-sky-200, .border-blue-200, .border-indigo-200, .border-cyan-200) {
+    border-color: var(--ds-info-bd) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-amber-900, .text-amber-950, .text-yellow-700, .text-yellow-800, .text-yellow-900, .text-orange-700, .text-orange-800, .text-orange-900) {
+    color: var(--ds-warning-fg) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900, .text-emerald-950, .text-green-600, .text-green-700, .text-green-800, .text-green-900, .text-teal-700, .text-teal-800) {
+    color: var(--ds-success-fg) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.text-rose-600, .text-rose-700, .text-rose-800, .text-rose-900, .text-rose-950, .text-red-600, .text-red-700, .text-red-800, .text-red-900, .text-red-950) {
+    color: var(--ds-danger-fg) !important;
+}
+
+html[data-theme="dark"] body.admin-layout-shell :is(.text-sky-800, .text-sky-900, .text-sky-950, .text-blue-800, .text-blue-900, .text-blue-950, .text-indigo-700, .text-indigo-800, .text-indigo-900, .text-cyan-800, .text-cyan-900) {
+    color: var(--ds-info-fg) !important;
+}
+
+/* Solid buttons keep their own text colour (white on a strong red or green background). */
+html[data-theme="dark"] body.admin-layout-shell :is(.bg-rose-600, .bg-red-600, .bg-amber-600, .bg-emerald-600, .bg-green-600, .bg-sky-600, .bg-blue-600) {
+    color: #ffffff;
+}

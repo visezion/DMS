@@ -40,6 +40,14 @@ The release workflow copies the section of a version into its GitHub release, so
 - After DMS was moved to another drive or folder (restore, new server), it could no longer read its signing keys because
   their old absolute paths were stored: the keyset was not signed and agents stopped running jobs. DMS now also looks for
   the same key file in its key folder (never outside it).
+- Every page was tested in the browser like a person would (English and Turkish, five copies of DMS with demo data); 111
+  findings were fixed. The most important: changing your own password now asks for the current password and new local
+  passwords need at least 12 characters; Turkish mode no longer rewrites names and notes typed by admins ("QA Group",
+  an asset note "Cancel"); validation messages use readable field names in both languages; forms keep what you typed
+  after an error; destructive buttons (rooms, profiles, licences, articles, workflows, admin-rights grants) ask first;
+  the "Required services are not running" notice no longer blocks every page; inputs and dialogs are readable in the
+  dark theme; PCs with an agent that is too old for printing are shown as refused everywhere; many English texts left
+  on Turkish pages are translated.
 
 ## [0.9.10] - 2026-12-09
 

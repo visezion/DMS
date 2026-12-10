@@ -283,8 +283,8 @@ return [
     'admin.access.roles' => [
         'purpose' => 'Create roles and decide which permissions each role carries.',
         'actions' => [
-            'Open the create tab, then give a name, a slug and pick permissions, then press "Create Role".',
-            'Edit Permissions on a role card: tick or untick permissions and press "Save Permissions".',
+            'Open the create tab, then give a name and a slug, pick the permissions and press the Create Role button.',
+            'On a role card, open Edit Permissions, tick or untick permissions and press the Save Permissions button.',
             'Delete Role removes the role from all users who have it, after a confirmation.',
             'Open Users shows the accounts that hold roles.',
         ],
@@ -481,7 +481,7 @@ return [
     'admin.profile' => [
         'purpose' => 'Your own account: name, email, language, time zone, avatar, password and two-step sign-in with an authenticator app.',
         'actions' => [
-            'Edit full name, email, time zone, language and bio, upload or remove an avatar, set a new password with confirmation, then Save.',
+            'Edit full name, email, time zone, language and bio, upload or remove an avatar, then Save. To set a new password, give your current password, then a new one of at least 12 characters with letters and numbers, and confirm it.',
             'Generate / Rotate Secret creates an authenticator setup secret.',
             'Show QR Code displays the code to scan with your authenticator app.',
             'Enable MFA: enter the 6-digit code from the app.',

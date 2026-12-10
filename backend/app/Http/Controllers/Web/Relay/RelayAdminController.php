@@ -47,6 +47,9 @@ class RelayAdminController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'client_cert_serial' => ['nullable', 'string', 'max:128'],
             'client_cert_fingerprint' => ['nullable', 'string', 'max:128'],
+        ], [
+            // Said in full: "format is invalid" did not tell what a relay id may look like (GUI test).
+            'relay_id.regex' => 'A relay id may only hold letters, digits, dots, dashes and underscores, and must start with a letter or digit (for example branch-north).',
         ]);
         $relay = $this->relays->create($data, $user->id);
         $issued = $this->relays->createToken($relay, $user->id);

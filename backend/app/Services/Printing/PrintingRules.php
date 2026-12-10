@@ -180,7 +180,9 @@ final class PrintingRules
     {
         $e = [];
         $kind = $d['kind'] ?? null;
-        if (! self::name($d['name'] ?? null)) {
+        if (trim((string) ($d['name'] ?? '')) === '') {
+            $e['name'] = 'Give the printer a name.';
+        } elseif (! self::name($d['name'] ?? null)) {
             $e['name'] = 'Use 1-64 letters, digits, spaces and . _ ( ) -, starting with a letter or digit.';
         }
         if (! in_array($kind, self::KINDS, true)) {

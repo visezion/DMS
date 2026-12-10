@@ -5,6 +5,7 @@
             <p>- Security: DMS refuses any policy or Group Policy setting that would let standard users install printer drivers or turn off print encryption. The Group Policy catalog no longer offers "Only administrators install printer drivers: No".</p>
             <p>- Fixed: a PC enrolled with a USB kit or a sealed image into a group now receives that group's policies and packages.</p>
             <p>- Fixed: after DMS was moved to another drive or folder, agents stopped running jobs because the signing keys were looked for at their old path. DMS now also finds them in its key folder.</p>
+            <p>- Every page was tested in the browser in English and Turkish and the problems found were fixed: changing your password asks for the current one, Turkish mode no longer changes names you typed, forms keep your input after an error, delete buttons ask first, and the dark theme is readable everywhere.</p>
             <p>- Pilot: tested with automated tests only. A real Samba print server and a live PaperCut server have not been tested end to end yet.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-before-enroll">

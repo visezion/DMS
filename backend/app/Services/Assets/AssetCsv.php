@@ -158,9 +158,10 @@ class AssetCsv
         }
         if (isset($out['kind'])) {
             $kind = strtolower($out['kind']);
-            $out['kind'] = isset(Asset::KINDS[$kind]) ? $kind : 'other';
+            $out['kind'] = $kind;
         }
-        foreach (['status' => Asset::STATUSES, 'condition' => Asset::CONDITIONS] as $field => $allowed) {
+        // A kind that does not exist was turned into "other" silently (GUI test): it is reported like a bad status now.
+        foreach (['kind' => Asset::KINDS, 'status' => Asset::STATUSES, 'condition' => Asset::CONDITIONS] as $field => $allowed) {
             if (isset($out[$field])) {
                 $val = strtolower(str_replace([' ', '-'], '_', $out[$field]));
                 if (! isset($allowed[$val])) {
@@ -177,6 +178,9 @@ class AssetCsv
                     return ['__error' => "{$field} is not a date."];
                 }
             }
+        }
+        if (isset($out['purchase_date'], $out['warranty_end']) && $out['warranty_end'] < $out['purchase_date']) {
+            return ['__error' => 'the warranty cannot end before the purchase date.'];
         }
         if (isset($out['purchase_cost'])) {
             $clean = str_replace([',', ' '], '', $out['purchase_cost']);

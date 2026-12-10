@@ -25,7 +25,7 @@ final class SshPrintServerRunner implements PrintServerRunner
         try {
             $ssh = PinnedSshSession::connect($target);
         } catch (SshSessionException $e) {
-            throw new PrintServerException(self::scrub($e->getMessage(), $target));
+            throw new PrintServerException(self::plainSshError($e->getMessage()));
         }
         try {
             $command = 'env -i HOME=/tmp LANG=C.UTF-8 PATH='.PinnedSshSession::PATH.' '
@@ -39,7 +39,7 @@ final class SshPrintServerRunner implements PrintServerRunner
                 $timedOut = true;
             }
             if ($timedOut) {
-                throw new PrintServerException('The print server did not answer within '.self::TIMEOUT.' seconds.');
+                throw new PrintServerException('The print server did not answer in time.');
             }
 
             return new PrintServerResult(
@@ -54,6 +54,23 @@ final class SshPrintServerRunner implements PrintServerRunner
             } catch (Throwable) {
             }
         }
+    }
+
+    /**
+     * One plain sentence per SSH connection failure, with no host name, fingerprint or library text in it (each sentence is a
+     * whole phrase the page translator knows, and nothing secret can leak through it).
+     */
+    public static function plainSshError(string $message): string
+    {
+        return match (true) {
+            str_contains($message, 'does not match the pinned fingerprint') => 'The SSH host key of the print server does not match the pinned fingerprint. Check it on the server before pinning it.',
+            str_contains($message, 'host key fingerprint') => 'Pin the SSH host key fingerprint of the print server first, so DMS knows it talks to the right server.',
+            str_contains($message, 'Could not reach') => 'DMS could not reach the print server by SSH. Check the address, the SSH port and the firewall.',
+            str_contains($message, 'private key') => 'The SSH private key of the print server could not be read. Use an OpenSSH or PEM key.',
+            str_contains($message, 'refused the login') => 'The print server refused the SSH login. Check the SSH user and the key.',
+            str_contains($message, 'SSH host and user') => 'Set the SSH host and the SSH user of the print server.',
+            default => 'DMS could not connect to the print server by SSH.',
+        };
     }
 
     /**

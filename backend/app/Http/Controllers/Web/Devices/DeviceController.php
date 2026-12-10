@@ -48,7 +48,43 @@ class DeviceController extends Controller
             });
         }
 
+        // Status filter: "online"/"offline" use the same check-in window as the status shown on each card.
+        $status = (string) $request->query('status', '');
+        if (! in_array($status, ['online', 'offline', 'pending', 'quarantined'], true)) {
+            $status = '';
+        }
+        if ($status === 'pending' || $status === 'quarantined') {
+            $devicesQuery->where('status', $status);
+        } elseif ($status !== '') {
+            $cutoff = now()->subMinutes(Device::onlineWindowMinutes());
+            $devicesQuery->whereNotIn('status', ['pending', 'quarantined']);
+            if ($status === 'online') {
+                $devicesQuery->where('last_seen_at', '>', $cutoff);
+            } else {
+                $devicesQuery->where(fn ($q) => $q->whereNull('last_seen_at')->orWhere('last_seen_at', '<=', $cutoff));
+            }
+        }
+
+        $sort = (string) $request->query('sort', '');
+        if (! in_array($sort, ['hostname', 'last_seen'], true)) {
+            $sort = '';
+        }
+        $dir = strtolower((string) $request->query('dir', '')) === 'asc' ? 'asc' : 'desc';
+        if ($sort === 'hostname' && ! $request->filled('dir')) {
+            $dir = 'asc';
+        }
+        if ($sort === 'hostname') {
+            $devicesQuery->orderBy('hostname', $dir);
+        } elseif ($sort === 'last_seen') {
+            $devicesQuery->orderBy('last_seen_at', $dir);
+        } else {
+            $devicesQuery->latest('updated_at');
+        }
+
         return view('admin.devices', [
+            'statusFilter' => $status,
+            'sortKey' => $sort,
+            'sortDir' => $dir,
             'devices' => $devicesQuery
                 ->addSelect([
                     'failed_runs' => JobRun::query()
@@ -61,7 +97,6 @@ class DeviceController extends Controller
                         ->where('status', 'pending')
                         ->whereNotNull('next_retry_at'),
                 ])
-                ->latest('updated_at')
                 ->paginate(20)
                 ->withQueryString(),
             'searchQuery' => $search,

@@ -13,12 +13,12 @@
 
                 <div>
                     <label class="mb-1 block text-sm font-medium text-slate-700">Group name</label>
-                    <input name="name" placeholder="Finance Workstations - North" required class="field" />
+                    <input name="name" value="{{ old('name') }}" placeholder="Finance Workstations - North" required class="field" />
                 </div>
 
                 <div>
                     <label class="mb-1 block text-sm font-medium text-slate-700">Description</label>
-                    <textarea name="description" placeholder="Short note about what this group is for." class="field min-h-28"></textarea>
+                    <textarea name="description" placeholder="Short note about what this group is for." class="field min-h-28">{{ old('description') }}</textarea>
                 </div>
 
                 <div>
@@ -29,7 +29,7 @@
                     <input id="group-device-search" type="text" placeholder="Search devices" class="field mb-2" />
                     <select id="group-device-select" name="device_ids[]" multiple class="field min-h-72">
                         @foreach($devices as $device)
-                            <option value="{{ $device->id }}">{{ $device->hostname }}</option>
+                            <option value="{{ $device->id }}" @selected(in_array($device->id, (array) old('device_ids', []), true)) translate="no">{{ $device->hostname }}</option>
                         @endforeach
                     </select>
                     <p class="mt-2 text-xs text-slate-500">Optional. Hold Ctrl/Cmd to select multiple devices.</p>

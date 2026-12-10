@@ -23,7 +23,7 @@
                 $scriptHere = ($made['server'] ?? null) === (string) $id ? $made : null;
             @endphp
             <div class="mt-4 rounded-xl border border-slate-200 p-4" data-setup-server="{{ $id }}">
-                <h4 class="font-medium text-slate-900">{{ $s['instance']->name }}</h4>
+                <h4 class="font-medium text-slate-900" translate="no">{{ $s['instance']->name }}</h4>
                 <ol class="mt-2 space-y-4 text-sm">
                     <li>
                         <p class="font-medium">1. Make the DMS key</p>
@@ -49,7 +49,7 @@
                             <label class="text-xs">PCs may print from this subnet<input name="subnet" value="{{ old('subnet') }}" required maxlength="20" placeholder="192.168.10.0/24" class="mt-1 w-full rounded border-slate-300 text-sm"><span class="mt-1 block text-slate-500">The network your PCs are in.</span></label>
                             <label class="text-xs">DMS server address (for the connection test and SSH)<input name="dms_host" value="{{ old('dms_host') }}" maxlength="15" placeholder="192.168.1.5" class="mt-1 w-full rounded border-slate-300 text-sm"><span class="mt-1 block text-slate-500">Leave empty only if the DMS server is inside the subnet. Otherwise the connection test fails after setup.</span></label>
                             <label class="flex items-end gap-2 text-xs"><input type="checkbox" name="samba" value="1" @checked(old('samba'))> Also share the queues with Samba (SMB printers)</label>
-                            <div class="flex items-end"><x-ui.button size="sm" type="submit" icon="terminal">Show the script</x-ui.button></div>
+                            <div class="flex items-end"><x-ui.button size="sm" type="submit" icon="scroll-text">Show the script</x-ui.button></div>
                         </form>
                         @if ($scriptHere)
                             <div class="mt-2" data-setup-script>
@@ -63,7 +63,7 @@
                         <p class="font-medium">3. Pin the server's host key</p>
                         <p class="text-xs text-slate-600">The script ends by printing a fingerprint (SHA256:...). Paste it here so DMS only talks to that server.@if (! empty($cfg['ssh_host_key_sha256'])) A fingerprint is already pinned.@endif</p>
                         <form method="post" action="{{ route('admin.printing.servers.setup.fingerprint', ['serverId' => $id]) }}" class="mt-2 flex flex-wrap items-end gap-2" data-setup-fingerprint-form>@csrf
-                            <label class="text-xs">Host key fingerprint<input name="fingerprint" required maxlength="100" placeholder="SHA256:..." class="mt-1 w-96 max-w-full rounded border-slate-300 font-mono text-sm"></label>
+                            <label class="block text-xs"><span class="block">Host key fingerprint</span><input name="fingerprint" required maxlength="100" placeholder="SHA256:..." class="mt-1 w-96 max-w-full rounded border-slate-300 font-mono text-sm"></label>
                             <x-ui.button size="sm" type="submit">Pin it</x-ui.button>
                         </form>
                     </li>
