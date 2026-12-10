@@ -59,6 +59,10 @@ Windows Server is supported too (native, no Docker): see [`deploy/windows/README
 curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
+If the menu closes at once (newer sudo versions run a piped command in the background, without keyboard input; the
+installer tries to take the keyboard back and otherwise says so), start it this way, which always works:
+`sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"`
+
 A full-screen menu opens. Choose **Install DMS Server**:
 
 ```text

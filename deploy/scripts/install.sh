@@ -300,11 +300,27 @@ tui_glyphs() {
   fi
 }
 
+# sudo 1.9.14+ (Ubuntu 24.04) runs a command that is part of a pipeline, as in `curl ... | sudo bash`, in the BACKGROUND of
+# its pseudo-terminal: the screen works, but keys never reach a background process. When this script is not the terminal's
+# foreground process group, it makes itself the foreground group (perl, part of every Ubuntu/Debian; SIGTTOU ignored so
+# the change is allowed). Nothing else changes; without perl, or when it fails, the menu explains how to start it instead.
+tty_take_foreground() {
+  local tpgid="" pgid=""
+  read -r tpgid pgid < <(ps -o tpgid=,pgid= -p $$ 2>/dev/null || true) || true
+  [[ "$tpgid" =~ ^[0-9]+$ && "$pgid" =~ ^[0-9]+$ && "$tpgid" != "$pgid" ]] || return 0
+  command -v perl >/dev/null 2>&1 || return 0
+  if perl -MPOSIX -e '$SIG{TTOU} = "IGNORE"; open(my $t, "+<", "/dev/tty") or exit 1; tcsetpgrp(fileno($t), getpgrp()) or exit 1' 2>/dev/null; then
+    logline "the terminal's foreground group was $tpgid (a pipeline under sudo); the menu took it to receive keys"
+  fi
+  return 0
+}
+
 # Opens the terminal for drawing (fd 4) and keys (fd 3). Returns 1 when there is no usable terminal.
 tui_init() {
   [[ "${TERM:-dumb}" != "dumb" ]] || return 1
   { exec 3</dev/tty; } 2>/dev/null || return 1
   { exec 4>/dev/tty; } 2>/dev/null || return 1
+  tty_take_foreground
   if locale -a 2>/dev/null | grep -qiE '^c\.utf-?8$'; then export LC_ALL=C.UTF-8; fi
   tui_size
   ((TUI_COLS >= 70 && TUI_ROWS >= 22)) || return 1
@@ -1300,9 +1316,9 @@ main() {
         logline "the menu got no keyboard input from the terminal and closed"
         tui_end
         printf '\nThe DMS menu got no keyboard input from this terminal and closed; nothing was changed.\n' >&4
-        printf 'This happens on some systems when the installer is piped into sudo. Download it and run it directly:\n\n' >&4
-        printf '  curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh -o dms-install.sh\n' >&4
-        printf '  sudo bash dms-install.sh\n\n' >&4
+        printf 'This happens with newer sudo versions when the installer is piped into sudo. Start it like this instead:\n\n' >&4
+        printf '  sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"\n\n' >&4
+        printf 'or as root without sudo:  curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | bash\n\n' >&4
         exit 1
       fi
       exit 0

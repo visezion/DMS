@@ -10,6 +10,10 @@ On a fresh server, as a sudo user:
 curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
+If the menu closes at once (newer sudo versions run a piped command in the background, without keyboard input; the
+installer tries to take the keyboard back and otherwise says so), start it this way, which always works:
+`sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"`
+
 In a terminal it opens a full-screen menu (Install, Upgrade, Configure Integrations, Manage Services, Backup & Restore,
 System Diagnostics, Repair, Uninstall). Install asks for the server address and a confirmation, shows a progress screen and
 installs **the newest stable release**

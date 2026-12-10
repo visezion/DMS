@@ -77,6 +77,10 @@ Take a VM snapshot now ("clean Ubuntu").
 curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
+If the menu closes at once (newer sudo versions run a piped command in the background, without keyboard input; the
+installer tries to take the keyboard back and otherwise says so), start it this way, which always works:
+`sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"`
+
 In a terminal it opens a full-screen menu (arrow keys, Enter, Esc). Choose **Install DMS Server**. It asks two questions,
 the server address (type `https://dms.<your-domain>`) and whether to start Windows sign-in now (you can add it later),
 shows a summary to confirm, and then a progress screen with every step. It:

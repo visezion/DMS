@@ -240,5 +240,21 @@ expect_has "install.sh runs ssh in batch mode" "$gitenv" "BatchMode=yes"
 expect_has "the release lookup has a time limit" "$gitenv" "timeout 30 git ls-remote"
 expect_has "dmsctl turns git prompts off too" "$(sed -n '1,30p' "$DMSCTL")" "GIT_TERMINAL_PROMPT=0"
 
+# curl | sudo bash on sudo 1.9.14+: the script is a background group of the terminal; it takes the foreground (perl) so keys
+# arrive. In the foreground already, nothing is done.
+FG="$WORK/fg"; mkdir -p "$FG"
+printf '#!/usr/bin/env bash\necho "$FAKE_PS"\n' >"$FG/ps"
+printf '#!/usr/bin/env bash\necho perl-called >>"$FG_LOG"\nexit 0\n' >"$FG/perl"
+chmod +x "$FG/ps" "$FG/perl"
+fg_run() { FAKE_PS="$1" FG_LOG="$WORK/fg.log" PATH="$FG:$PATH" DMS_INSTALL_SOURCED=1 LOG_FILE="$WORK/install.log" bash -c 'source "$1"; tty_take_foreground; echo rc=$?' _ "$INSTALL" 2>&1; }
+: >"$WORK/fg.log"; out="$(fg_run '  4242  4300')"
+expect_has "a background group takes the terminal foreground" "$(cat "$WORK/fg.log")" "perl-called"
+expect_has "and carries on" "$out" "rc=0"
+: >"$WORK/fg.log"; fg_run '  4300  4300' >/dev/null
+expect_eq "the foreground group leaves the terminal alone" "$(cat "$WORK/fg.log")" ""
+: >"$WORK/fg.log"; fg_run '' >/dev/null
+expect_eq "no terminal information: nothing is done" "$(cat "$WORK/fg.log")" ""
+expect_has "the no-input message gives the sudo bash -c form" "$(cat "$INSTALL")" 'sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"'
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAILED"
 ((FAILED == 0))
