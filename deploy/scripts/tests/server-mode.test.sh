@@ -214,5 +214,24 @@ printf '#!/bin/bash\ncmd_enable_tls() { :; }\n' >"$BASE/repo/deploy/scripts/dmsc
 drive_menu '\n\nq'
 expect_has "an older release is told to upgrade first" "$SCREEN" "has no server modes yet"
 
+# A terminal that gives no keys at all (end of input, seen with `curl | sudo bash` on some systems): every screen closes, a
+# confirmation counts as No and a text field as cancelled, never as accepted; nothing hangs.
+new_base; install_copy; with_cert good
+: >"$WORK/keys"
+noinput="$(DMS_INSTALL_SOURCED=1 LOG_FILE="$WORK/install.log" timeout 20 bash -c '
+  source "$1"; DIR="$2"; DMSCTL="$DIR/repo/deploy/scripts/dmsctl"; export APP_BASE="$DIR"
+  tui_glyphs; FR=""; TUI=1; TTY_OK=1
+  exec 3<"$3" 4>/dev/null
+  tui_confirm "t" "q" && echo confirm=yes || echo confirm=no
+  TUI_NO_INPUT=0; tui_input "t" "q" "default" && echo input=accepted || echo input=cancelled
+  TUI_NO_INPUT=0; menu_integrations; echo "menu=closed flag=$TUI_NO_INPUT"
+' _ "$INSTALL" "$BASE" "$WORK/keys" 2>&1)"; rc=$?
+expect_eq "no keyboard input never hangs" "$rc" 0
+expect_has "a confirmation without input is No" "$noinput" "confirm=no"
+expect_has "a text field without input is cancelled" "$noinput" "input=cancelled"
+expect_has "the menu closes and remembers why" "$noinput" "menu=closed flag=1"
+expect_eq "and nothing was changed" "$(envv DMS_SERVER_MODE)" testing
+expect_has "the installer explains it instead of closing silently" "$(sed -n '/^      menu_main$/,/exit 0/p' "$INSTALL")" "got no keyboard input"
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAILED"
 ((FAILED == 0))

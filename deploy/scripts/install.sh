@@ -353,7 +353,8 @@ box_wrap() { local line; while IFS= read -r line; do box_row "$line" "${2:-}$lin
 
 tui_key() { # -> KEY: UP DOWN LEFT RIGHT ENTER ESC TAB or the character
   local k="" rest=""
-  IFS= read -rsn1 k <&3 || k=q
+  # End of input on the terminal (it gives no keys, e.g. with `curl | sudo bash` on some systems): leave every screen.
+  if ! IFS= read -rsn1 k <&3; then TUI_NO_INPUT=1; k=q; fi
   if [[ "$k" == $'\e' ]]; then
     IFS= read -rsn2 -t 0.05 rest <&3 || rest=""
     case "$rest" in '[A' | 'OA') k=UP ;; '[B' | 'OB') k=DOWN ;; '[C' | 'OC') k=RIGHT ;; '[D' | 'OD') k=LEFT ;; '') k=ESC ;; *) k=OTHER ;; esac
@@ -445,6 +446,7 @@ tui_confirm() { # tui_confirm "title" "question" [default: yes|no] -> 0 yes, 1 n
     box_row ""
     box_sep; box_center "LEFT/RIGHT Choose    ENTER Confirm    ESC No" "${DIM}LEFT/RIGHT Choose    ENTER Confirm    ESC No$OFF"; box_bot
     tui_key
+    [[ "${TUI_NO_INPUT:-0}" == 1 ]] && return 1 # no keyboard input: answer No, never Yes
     case "$KEY" in
       LEFT | RIGHT | TAB | h | l) sel=$((1 - sel)) ;;
       y | Y) return 0 ;;
@@ -466,7 +468,8 @@ tui_input() { # tui_input "title" "prompt" "default" -> TUI_VALUE; returns 1 on 
     shown="$v"; ((${#shown} > width)) && shown="…${shown: -$((width - 1))}"
     printf '\e[%d;%dH%s%-*s%s' "$row" $((${#M} + 4)) "$REV" "$width" "$shown" "$OFF" >&4
     printf '\e[%d;%dH' "$row" $((${#M} + 4 + ${#shown})) >&4
-    IFS= read -rsn1 k <&3 || k=""
+    # No input at all must never accept the value: cancel.
+    if ! IFS= read -rsn1 k <&3; then TUI_NO_INPUT=1; printf '\e[?25l' >&4; return 1; fi
     case "$k" in
       '') break ;;
       $'\x7f' | $'\b') v="${v%?}" ;;
@@ -1289,6 +1292,15 @@ main() {
       ensure_log
       exec 2>>"$LOG_FILE"
       menu_main
+      if [[ "${TUI_NO_INPUT:-0}" == 1 ]]; then
+        logline "the menu got no keyboard input from the terminal and closed"
+        tui_end
+        printf '\nThe DMS menu got no keyboard input from this terminal and closed; nothing was changed.\n' >&4
+        printf 'This happens on some systems when the installer is piped into sudo. Download it and run it directly:\n\n' >&4
+        printf '  curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh -o dms-install.sh\n' >&4
+        printf '  sudo bash dms-install.sh\n\n' >&4
+        exit 1
+      fi
       exit 0
     fi
     # No usable terminal: fall through to the plain installer.
