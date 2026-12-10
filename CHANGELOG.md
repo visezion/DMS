@@ -10,6 +10,8 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-10
+
 ### Added
 
 - **Printing module (pilot).** Deploy printers to Windows PCs from DMS, with print servers your organization already runs:

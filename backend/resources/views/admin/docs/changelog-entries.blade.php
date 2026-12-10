@@ -1,5 +1,5 @@
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-printing">
-            <p class="font-medium text-slate-900">Printing (pilot): printers from DMS to Windows PCs.</p>
+            <p class="font-medium text-slate-900">0.10.0: Printing (pilot): printers from DMS to Windows PCs.</p>
             <p>- New Printing module: connect your own CUPS or Samba print server, add printers (IPP, SMB or direct TCP/IP) and assign them to groups. It needs agent 1.10.0 or newer and is off until you turn it on.</p>
             <p>- Server mode: the Ubuntu server menu (sudo dms-setup, Configure Integrations, Server mode) switches between testing mode, plain HTTP only for a test server, and production mode, HTTPS only. Production mode checks the server certificate first, and a switch that leaves the dashboard unreachable is undone.</p>
             <p>- DMS can import, create and remove queues on the print server over a pinned SSH connection; every change asks for your password and is audited. An optional read-only PaperCut connector shows health and checks usernames.</p>
