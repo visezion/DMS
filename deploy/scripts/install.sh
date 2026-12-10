@@ -316,26 +316,39 @@ tty_take_foreground() {
   return 0
 }
 
-# In that pipeline case sudo still passes the keys of the user's own terminal on, but leaves that terminal in line mode:
-# keys travel only after Enter (arrows showed up as ^[[B on the screen). The user's terminal (the first parent process on
-# another terminal) is set to pass every key at once, without echo; tui_end puts its settings back.
+# In that pipeline case sudo (use_pty, Ubuntu 24.04) gives the command its OWN pseudo-terminal and feeds it from sudo's
+# stdin, which is the pipe from curl: keys typed on the user's terminal never reach that pseudo-terminal at all (field
+# report: the menu showed and ignored every key, arrows were echoed as ^[[B). Then the menu reads the keys and draws
+# directly on the user's own terminal: the first parent process on another terminal is sudo, and when sudo's stdin is
+# not that terminal (a pipe), nobody else reads it, so reading it here is safe. Without a pipe (sudo bash -c "$(curl ...)")
+# sudo relays the keys itself and nothing changes. The user's terminal is set to pass every key at once, without echo;
+# tui_end puts its settings back.
 USER_TTY=""
 USER_TTY_STTY=""
+PROC_ROOT="${DMS_PROC_ROOT:-/proc}"
 user_tty_keys() {
-  [[ "${TTY_TOOK:-0}" == 1 ]] || return 0
-  local mine pid tty i
+  local mine pid tty i in0
   mine="$(ps -o tty= -p $$ 2>/dev/null | tr -d ' ' || true)"
+  [[ -n "$mine" && "$mine" != "?" ]] || return 0
   pid="$PPID"
   for i in 1 2 3 4 5 6 7 8; do
     [[ "$pid" =~ ^[0-9]+$ ]] && ((pid > 1)) || return 0
     tty="$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
     if [[ -n "$tty" && "$tty" != "?" && "$tty" != "$mine" ]]; then
       [[ -c "/dev/$tty" ]] || return 0
+      # Only when that process (sudo) does not read the terminal itself: its stdin is a pipe or a file, not a terminal.
+      in0="$(readlink "$PROC_ROOT/$pid/fd/0" 2>/dev/null || true)"
+      if [[ -z "$in0" || "$in0" == /dev/pts/* || "$in0" == /dev/tty* || "$in0" == /dev/console ]]; then
+        logline "a parent on /dev/$tty reads the terminal itself (stdin ${in0:-unknown}): keys come through it"
+        return 0
+      fi
       USER_TTY_STTY="$(stty -g <"/dev/$tty" 2>/dev/null || true)"
       [[ -n "$USER_TTY_STTY" ]] || return 0
+      { exec 3<"/dev/$tty"; } 2>/dev/null || return 0
+      { exec 4>"/dev/$tty"; } 2>/dev/null || { exec 3</dev/tty; return 0; }
       USER_TTY="/dev/$tty"
       stty -icanon -echo min 1 time 0 <"$USER_TTY" 2>/dev/null || true
-      logline "keys come through sudo from $USER_TTY: set to pass every key at once"
+      logline "piped into sudo (its stdin: $in0): the menu reads keys and draws directly on $USER_TTY"
       return 0
     fi
     pid="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"

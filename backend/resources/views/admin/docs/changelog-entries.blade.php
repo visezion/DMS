@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-installer-keys">
+            <p class="font-medium text-slate-900">0.10.1: The Ubuntu installer menu reacts to keys with curl | sudo bash.</p>
+            <p>- Fixed: started as curl ... | sudo bash on Ubuntu 24.04, the menu showed but ignored every key. It now reads the keys from your terminal directly. An automatic test presses keys in a real terminal under the same sudo version.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-printing">
             <p class="font-medium text-slate-900">0.10.0: Printing (pilot): printers from DMS to Windows PCs.</p>
             <p>- New Printing module: connect your own CUPS or Samba print server, add printers (IPP, SMB or direct TCP/IP) and assign them to groups. It needs agent 1.10.0 or newer and is off until you turn it on.</p>
