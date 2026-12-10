@@ -10,6 +10,16 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-10
+
+### Fixed
+
+- **Installer menu ignored every key with `curl ... | sudo bash`** on Ubuntu 24.04 (sudo 1.9.15 with `use_pty`): sudo feeds its
+  own pseudo-terminal from its stdin, the pipe from curl, so typed keys never arrived. When sudo's stdin is a pipe, the menu now
+  reads keys and draws directly on the user's terminal (settings restored when it closes). A new CI job runs the menu in a real
+  pseudo-terminal under sudo 1.9.15 with `use_pty` (piped, not piped, without sudo), presses keys, and proves the 0.10.0
+  installer fails the same test.
+
 ## [0.10.0] - 2026-12-10
 
 ### Added
