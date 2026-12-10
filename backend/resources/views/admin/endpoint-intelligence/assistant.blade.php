@@ -130,7 +130,7 @@
                                 </div>
                                 <p class="ei-msg-content">{{ $message->content }}</p>
                                 @if ($message->role === 'assistant' && is_array($message->citations) && count($message->citations) > 0)
-                                    <p class="mt-2 text-[11px] text-slate-500"><span>Citations:</span> <span translate="no">{{ implode(', ', $message->citations) }}</span></p>
+                                    <p class="mt-2 text-[11px] text-slate-500"><span>Citations:</span> @foreach (\App\Support\CitationLabel::labels($message->citations) as $citation)<span>{{ $citation }}</span>@if (! $loop->last), @endif @endforeach</p>
                                 @endif
                             </div>
                         </div>
@@ -743,13 +743,13 @@
 
                 const factsHtml = renderList(answer?.known_facts, (fact) => {
                     const statement = escapeHtml(fact?.statement ?? '');
-                    const citationLabel = asArray(fact?.citations).join(', ');
+                    const citationLabel = citationWords(fact?.citations);
                     return `<div class=\"ei-detail-item\">${statement}<div class=\"ei-detail-item-meta\">${escapeHtml(citationLabel || 'Sources: n/a')}</div></div>`;
                 });
 
                 const inferencesHtml = renderList(answer?.inferences, (inference) => {
                     const statement = escapeHtml(inference?.statement ?? '');
-                    const citationLabel = asArray(inference?.citations).join(', ');
+                    const citationLabel = citationWords(inference?.citations);
                     const confidenceText = formatPercent(inference?.confidence);
                     return `<div class=\"ei-detail-item\">${statement}<div class=\"ei-detail-item-meta\">Confidence ${escapeHtml(confidenceText)} | Sources: ${escapeHtml(citationLabel || 'n/a')}</div></div>`;
                 });
@@ -775,7 +775,7 @@
 
                 const gapsHtml = renderList(answer?.context_gaps, (gap) => `<div class=\"ei-detail-item\">${escapeHtml(gap)}</div>`);
                 const citationHtml = citations.length
-                    ? `<div class=\"ei-detail-item\">${escapeHtml(citations.join(', '))}</div>`
+                    ? `<div class=\"ei-detail-item\">${escapeHtml(citationWords(citations))}</div>`
                     : '<div class=\"ei-detail-item text-slate-500\">No citations provided.</div>';
 
                 return `
@@ -818,10 +818,22 @@
                 `;
             }
 
+            const CITATION_WORDS = @json(collect(\App\Support\CitationLabel::KEYS)->map(fn ($v) => app(\App\Support\UiTextLocalizer::class)->translatePlain((string) $v, app()->getLocale())['text'])->all());
+            const CITATION_KINDS = @json(collect(\App\Support\CitationLabel::KINDS)->map(fn ($v) => app(\App\Support\UiTextLocalizer::class)->translatePlain((string) $v, app()->getLocale())['text'])->all());
+            function citationWords(list) {
+                const seen = [];
+                asArray(list).forEach((key) => {
+                    const text = String(key);
+                    const label = CITATION_WORDS[text] || CITATION_KINDS[text.split(':')[0]] || text;
+                    if (!seen.includes(label)) seen.push(label);
+                });
+                return seen.join(', ');
+            }
+
             function renderPlainBubble(role, content, meta, citations) {
                 const isUser = role === 'user';
                 const citationText = Array.isArray(citations) && citations.length
-                    ? `<p class=\"mt-2 text-[11px] text-slate-500\">Citations: ${escapeHtml(citations.join(', '))}</p>`
+                    ? `<p class=\"mt-2 text-[11px] text-slate-500\">Citations: ${escapeHtml(citationWords(citations))}</p>`
                     : '';
                 return `
                     <div class=\"ei-msg-row ${isUser ? 'is-user' : 'is-assistant'}\" data-chat-role=\"${escapeHtml(role)}\">

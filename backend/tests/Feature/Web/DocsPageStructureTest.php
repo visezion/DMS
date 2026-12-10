@@ -86,8 +86,9 @@ class DocsPageStructureTest extends TestCase
     {
         $this->actingAs($this->makeSuperAdmin());
         $this->get(route('admin.docs'))->assertOk()
-            ->assertSee('# Operations Runbook')
-            ->assertSee('# DMS Function Guide')
+            ->assertSee('<h1>Operations Runbook</h1>', false)
+            ->assertSee('<h1>DMS Function Guide</h1>', false)
+            ->assertDontSee('# Operations Runbook')
             ->assertSee('dms:jobs:housekeeping')
             ->assertDontSee('Document file not found');
     }

@@ -1242,22 +1242,20 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
             <section id="runbooks" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Reference</p>
                 <h2>Embedded runbooks</h2>
-                <details class="dk-details" open>
-                    <summary>Operations Runbook</summary>
-                    <pre class="dk-raw">{{ $operationsRunbook }}</pre>
-                </details>
-                <details class="dk-details">
-                    <summary>Architecture</summary>
-                    <pre class="dk-raw">{{ $architectureDoc }}</pre>
-                </details>
-                <details class="dk-details">
-                    <summary>Functions Guide (Raw)</summary>
-                    <pre class="dk-raw">{{ $functionsGuide }}</pre>
-                </details>
-                <details class="dk-details">
-                    <summary>Docs Maintenance Policy</summary>
-                    <pre class="dk-raw">{{ $docsPolicy }}</pre>
-                </details>
+                @php
+                    $runbookClass = 'dk-runbook max-h-[36rem] overflow-auto text-sm leading-6 [&_h1]:mt-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1 [&_pre]:mt-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-100 [&_pre]:p-3 [&_table]:mt-2 [&_th]:border [&_th]:px-2 [&_td]:border [&_td]:px-2 [&_a]:text-skyline [&_a]:underline';
+                    $renderRunbook = fn (string $text): string => \Illuminate\Support\Str::markdown($text, ['html_input' => 'strip', 'allow_unsafe_links' => false]);
+                    $runbooks = ['Operations Runbook' => $operationsRunbook, 'Architecture' => $architectureDoc, 'Functions Guide' => $functionsGuide, 'Docs Maintenance Policy' => $docsPolicy];
+                @endphp
+                @if (app()->getLocale() !== 'en')
+                    <p class="text-sm text-slate-600" data-runbooks-english-only><span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium">English only</span> <span>The runbooks below are written in English and are not translated.</span></p>
+                @endif
+                @foreach ($runbooks as $runbookTitle => $runbookText)
+                    <details class="dk-details" @if ($loop->first) open @endif>
+                        <summary>{{ $runbookTitle }}</summary>
+                        <article lang="en" translate="no" class="{{ $runbookClass }}">{!! $renderRunbook($runbookText) !!}</article>
+                    </details>
+                @endforeach
             </section>
 
             <section id="sources" class="dk-section" data-docs-section>

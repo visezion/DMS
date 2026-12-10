@@ -134,7 +134,7 @@ class MaintenanceScheduleService
 
         $name = isset($data['name']) && is_string($data['name']) ? trim($data['name']) : '';
         if ($name === '' || mb_strlen($name) > 160) {
-            $errors['name'][] = 'name is required (max 160 characters).';
+            $errors['name'][] = 'Enter a name of up to 160 characters.';
         }
         $description = $data['description'] ?? null;
         if ($description !== null && (! is_string($description) || mb_strlen($description) > 2000)) {
@@ -149,7 +149,7 @@ class MaintenanceScheduleService
         } elseif ($targetType === 'all') {
             $targetId = null;
         } elseif (! is_string($targetId) || ! Str::isUuid($targetId)) {
-            $errors['target_id'][] = 'target_id must be a UUID for device and group targets.';
+            $errors['target_id'][] = 'Choose a group or device.';
         } else {
             $exists = $targetType === 'device' ? Device::query()->whereKey($targetId)->exists() : DeviceGroup::query()->whereKey($targetId)->exists();
             if (! $exists) {
@@ -337,7 +337,7 @@ class MaintenanceScheduleService
 
         $duration = $data['duration_minutes'] ?? null;
         if (! is_int($duration) || $duration < self::MIN_DURATION || $duration > self::MAX_DURATION) {
-            $errors['duration_minutes'][] = sprintf('duration_minutes must be an integer between %d and %d.', self::MIN_DURATION, self::MAX_DURATION);
+            $errors['duration_minutes'][] = sprintf('Enter a duration between %d and %d minutes.', self::MIN_DURATION, self::MAX_DURATION);
             $duration = 60;
         }
 

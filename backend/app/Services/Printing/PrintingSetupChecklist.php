@@ -110,7 +110,7 @@ final class PrintingSetupChecklist
         $scan = app(PrintPcReadiness::class)->scan();
         $windows = $scan['windows'];
         $ready = $scan['ready'];
-        $tooOld = $this->settings->enabled() ? $scan['too_old'] : [];
+        $tooOld = $this->settings->enabled() ? app(PrintSyncService::class)->onlyMeant($scan['too_old']) : [];
         // Same count as the overview: PCs whose agent is too old (worked out now) plus PCs refused for another stored reason.
         $other = PrintDeviceSync::query()->where('status', 'refused')->whereNotNull('refusal')
             ->where('refusal', 'not like', '%Printing needs agent%')->where('refusal', 'not like', '%does not run Windows%')

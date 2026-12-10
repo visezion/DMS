@@ -146,7 +146,7 @@
         try {
             var saved = JSON.parse(localStorage.getItem('dms-imaging-upload-' + root.dataset.kind) || 'null');
             if (saved && saved.name) {
-                say('An upload of ' + saved.name + ' (' + fmt(saved.size) + ') did not finish. Choose the same file and press Upload to continue where it stopped.');
+                say('An upload of {name} ({size}) did not finish. Choose the same file and press Upload to continue where it stopped.'.replace('{name}', function () { return saved.name; }).replace('{size}', function () { return fmt(saved.size); }));
                 // The note lives in this browser until the upload finishes or is cancelled; an abandoned one can be dismissed.
                 forget.style.display = '';
             }

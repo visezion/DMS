@@ -117,11 +117,11 @@
         </div>
 
         <div class="mt-3 rounded-lg border px-3 py-2 text-xs {{ $mfaPolicyRequired ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 text-slate-700' }}">
-            Policy:
+            <span>Policy:</span>
             @if($mfaPolicyRequired)
-                MFA is required by admin auth policy. Disable and rotate actions are restricted to prevent lockout.
+                <span>MFA is required by admin auth policy. Disable and rotate actions are restricted to prevent lockout.</span>
             @else
-                MFA is optional for this account.
+                <span>MFA is optional for this account.</span>
             @endif
         </div>
 

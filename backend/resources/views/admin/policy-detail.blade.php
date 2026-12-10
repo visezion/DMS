@@ -35,10 +35,10 @@
                         $hasCurrentCategory = $categories->contains($policy->category);
                     @endphp
                     @if(!$hasCurrentCategory && !empty($policy->category))
-                        <option value="{{ $policy->category }}" selected>{{ $policy->category }}</option>
+                        <option value="{{ $policy->category }}" selected translate="no">{{ ucfirst(str_replace(['_', '/'], [' ', ' / '], (string) $policy->category)) }}</option>
                     @endif
                     @foreach($categories as $cat)
-                        <option value="{{ $cat }}" @selected($policy->category === $cat)>{{ $cat }}</option>
+                        <option value="{{ $cat }}" @selected($policy->category === $cat) translate="no">{{ ucfirst(str_replace(['_', '/'], [' ', ' / '], (string) $cat)) }}</option>
                     @endforeach
                 </select>
                 <label class="text-xs text-slate-500" for="policy-priority">Priority (0-1000)</label>

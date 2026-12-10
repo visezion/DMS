@@ -121,7 +121,7 @@ class InfrastructureTurkishTest extends TestCase
             'restic_path' => 'C:\\Program Files\\restic\\restic.exe', 'restic_sha256' => str_repeat('a', 64), 'interval_hours' => 24, 'keep_last' => 14,
         ], [], $admin);
         $this->collect($missing, 'backups.endpoints',$this->page(route('admin.backups.endpoints')));
-        $this->collect($missing, 'backups.endpoints.error', (string) $this->withSession(['locale' => 'en', 'errors' => (new \Illuminate\Support\ViewErrorBag)->put('default', new \Illuminate\Support\MessageBag(['endpoint' => ["Folder 'C:\\Windows\\System32': is a system or DMS folder; back up user data only."]]))])->get(route('admin.backups.endpoints'))->getContent());
+        $this->collect($missing, 'backups.endpoints.error', (string) $this->withSession(['locale' => 'en', 'folder_error' => ['C:\Windows\System32', 'is a system or DMS folder; back up user data only.']])->get(route('admin.backups.endpoints'))->getContent());
 
         // ---- assets ----
         $registry = app(AssetRegistry::class);

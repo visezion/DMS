@@ -32,7 +32,7 @@
             <ul class="mt-3 divide-y divide-slate-100">
                 @foreach ($activeRuns as $run)
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2">
-                        <a class="font-medium text-slate-900 underline" href="{{ route('admin.patch.runs.show', ['runId' => $run->id]) }}">{{ $run->name }}</a>
+                        <a class="font-medium text-slate-900 underline" translate="no" href="{{ route('admin.patch.runs.show', ['runId' => $run->id]) }}">{{ $run->name }}</a>
                         <x-protection.badge :tone="$stateTone[$run->status] ?? 'slate'">{{ str_replace('_', ' ', $run->status) }}</x-protection.badge>
                     </li>
                 @endforeach
@@ -48,7 +48,7 @@
             <ul class="mt-3 divide-y divide-slate-100">
                 @foreach ($critical as $row)
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2">
-                        <a class="font-medium text-slate-900 underline" href="{{ route('admin.patch.devices.show', ['deviceId' => $row['device_id']]) }}">{{ $row['hostname'] }}</a>
+                        <a class="font-medium text-slate-900 underline" translate="no" href="{{ route('admin.patch.devices.show', ['deviceId' => $row['device_id']]) }}">{{ $row['hostname'] }}</a>
                         <span class="flex flex-wrap gap-1">
                             <x-protection.badge tone="rose">{{ $row['missing_critical'] }} critical</x-protection.badge>
                             @if ($row['frozen_session'])<x-protection.badge tone="sky">Protected: patched in a window</x-protection.badge>@endif

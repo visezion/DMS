@@ -79,6 +79,9 @@
             <p class="mt-2 text-sm text-slate-600">No PC has been refused.</p>
         </section>
     @endif
+    @if (($summary['agent_old_waiting'] ?? 0) > 0)
+        <p class="text-sm text-slate-600" data-agent-old-waiting><strong>{{ $summary['agent_old_waiting'] }}</strong> <span>PC(s) need agent</span> <span translate="no">{{ $summary['min_agent'] }}</span> <span>before they can get printers. No printer is meant for them yet.</span> <a class="underline" href="{{ route('admin.agent') }}">Update the agent</a></p>
+    @endif
     @if (class_exists(\App\Services\Printing\PaperCutStatus::class))
         @includeIf('admin.printing.partials.papercut')
     @endif

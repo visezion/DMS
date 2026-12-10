@@ -12,7 +12,7 @@
         <p class="mt-1 text-sm text-slate-600">No printers are assigned to this group.</p>
     @endforelse
     @if ($info['printers']->isNotEmpty())
-        <p class="mt-2 text-xs text-slate-500"><span>Each printer reaches the PCs of this group. Assign printers on the printer's page.</span> <span>PCs in this group:</span> <strong>{{ $info['members'] }}</strong>@if ($info['blocked'] > 0)<span>, of which cannot get printers yet (agent too old or not Windows):</span> <strong>{{ $info['blocked'] }}</strong>@endif</p>
+        <p class="mt-2 text-xs text-slate-500"><span>Each printer reaches the PCs of this group. Assign printers on the printer's page.</span> <span>PCs in this group:</span> <strong>{{ $info['members'] }}</strong>@if ($info['blocked'] > 0)<span>, of which</span> <strong>{{ $info['blocked'] }}</strong> <span>cannot get printers yet (agent too old or not Windows).</span>@endif</p>
     @else
         <p class="mt-2 text-xs text-slate-500">Assign printers on the printer's page.</p>
     @endif

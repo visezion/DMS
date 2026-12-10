@@ -5,6 +5,7 @@
 // words by App\Support\FriendlyValidator.
 return [
     'attributes' => [
+        'payload_json' => 'payload',
         'device_id' => 'device',
         'device_ids' => 'devices',
         'device_group_id' => 'device group',

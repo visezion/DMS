@@ -254,7 +254,29 @@ class UiTextLocalizer
             }
         }
 
+        // A package label "<name> latest": the version word is translated and the name is data that stays as typed, so every package
+        // reads the same ("7-Zip en son", "Notepad++ en son").
+        if (isset($dict['exact']['latest']) && preg_match('/^(\S.*\S) latest$/u', $text, $lm)) {
+            $name = $this->translateCore($lm[1], $dict);
+            if ($name['text'] === $lm[1]) {
+                return ['text' => $lm[1].' '.$dict['exact']['latest'], 'untranslated' => ''];
+            }
+        }
+
         $result = $this->translateFragments($text, $dict);
+        // "<interface phrase> - <Name>" (a policy named after what it does and the group it targets): the part after the last " - "
+        // is data when it is made of capitalised words that no phrase covers as a whole ("QA Group"), so only the front is translated.
+        if (preg_match('/^(.*?)(\s[-–—]\s)(\p{Lu}[\p{L}\d+]*(?:\s+\p{Lu}[\p{L}\d+]*)*)$/u', $text, $tail) && $tail[1] !== '' && ! isset($dict['exact'][$tail[3]])) {
+            // The tail stays exactly as typed; only the part in front of it is translated (whole or not at all).
+            $head = $this->translateCore($tail[1], $dict);
+
+            return ['text' => $head['text'].$tail[2].$tail[3], 'untranslated' => $head['untranslated']];
+        }
+        // An all-capitalised name that holds a product name the dictionary keeps as it is ("Notepad++ Team", a package publisher):
+        // the other words are part of the name, not interface words.
+        if ($result['identity'] && $result['text'] !== $text && ! preg_match('/\b\p{Ll}\p{L}+\b/u', $text)) {
+            return ['text' => $text, 'untranslated' => ''];
+        }
         // Admin-entered names look like "QA Group" or "Lab Devices": capitalised words, no sentence in them. When such a text is only
         // partly covered (a known word next to an acronym or a name that is no word of ours), it is data, not an interface phrase:
         // replacing the known word changed the admin's own name ("QA Group" -> "QA Grup"). Sentences always hold a lowercase word.
@@ -393,6 +415,9 @@ class UiTextLocalizer
     {
         $out = '';
         $left = '';
+        $identity = false;
+        static $knownWords = null;
+        $knownWords ??= array_flip(array_merge(self::UI_ACRONYMS, array_map('strtoupper', self::UNTRANSLATED_WORDS)));
         $length = strlen($text);
         $i = 0;
         while ($i < $length) {
@@ -403,6 +428,7 @@ class UiTextLocalizer
                     $n = strlen($phrase);
                     if (substr_compare($text, $phrase, $i, $n) === 0 && ($i + $n >= $length || ! self::isWordByte($text, $i + $n) || ! self::isWordByte($phrase, $n - 1))) {
                         $out .= $dict['exact'][$phrase];
+                        $identity = $identity || ($dict['exact'][$phrase] === $phrase && ! isset($knownWords[strtoupper($phrase)]));
                         $i += $n;
                         continue 2;
                     }
@@ -419,7 +445,7 @@ class UiTextLocalizer
             $left .= $chunk;
         }
 
-        return ['text' => $out, 'untranslated' => $left];
+        return ['text' => $out, 'untranslated' => $left, 'identity' => $identity];
     }
 
     /** The first word of the text at this position (the index key), or its first character when it does not start with a letter. */

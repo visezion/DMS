@@ -8,9 +8,9 @@
         @php $rule = $ring->auto_approve ?? []; @endphp
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-ring-row data-ring-name="{{ $ring->name }}">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-lg font-semibold text-slate-900">{{ $ring->name }}</h3>
+                <h3 class="text-lg font-semibold text-slate-900" translate="no">{{ $ring->name }}</h3>
                 <span class="flex flex-wrap gap-1">
-                    <x-protection.badge tone="sky">{{ $ring->kind }}</x-protection.badge>
+                    <x-protection.badge tone="sky">{{ ['pilot' => 'Pilot', 'broad' => 'Broad', 'late' => 'Late'][$ring->kind] ?? $ring->kind }}</x-protection.badge>
                     <x-protection.badge tone="slate">{{ $ringDevices[$ring->id] ?? 0 }} PC(s)</x-protection.badge>
                     <x-protection.badge :tone="$ring->requires_approval ? 'amber' : 'rose'">{{ $ring->requires_approval ? 'needs approval' : 'installs everything not declined' }}</x-protection.badge>
                 </span>

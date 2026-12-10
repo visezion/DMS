@@ -32,7 +32,7 @@
                         <p class="px-3 pt-2 text-sm font-medium" translate="no">{{ $selected->label }}</p>
                         <div class="ds-table-wrap"><table class="ds-table" data-config-versions><thead><tr><th>Version</th><th>When</th><th>Source</th><th>Note</th><th></th></tr></thead><tbody>
                         @foreach ($history as $v)
-                            <tr><td>v{{ $v->version }}</td><td>{{ $v->created_at->toDayDateTimeString() }}</td><td>{{ $v->source }}</td><td class="text-xs">{{ $v->note }}</td>
+                            <tr><td>v{{ $v->version }}</td><td><span translate="no">{{ $v->created_at->locale(app()->getLocale())->isoFormat('LLL') }}</span></td><td>{{ $v->source }}</td><td class="text-xs">{{ $v->note }}</td>
                                 <td class="whitespace-nowrap">
                                     <a href="{{ route('admin.config-history.index', ['type' => $type, 'entity' => $entity, 'from' => max(1, $v->version - 1), 'to' => $v->version]) }}">Diff to previous</a>
                                     @if ($canRollback && ! $loop->first)

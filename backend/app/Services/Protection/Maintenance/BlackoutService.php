@@ -126,7 +126,7 @@ class BlackoutService
 
         $name = isset($data['name']) && is_string($data['name']) ? trim($data['name']) : '';
         if ($name === '' || mb_strlen($name) > 160) {
-            $errors['name'][] = 'name is required (max 160 characters).';
+            $errors['name'][] = 'Enter a name of up to 160 characters.';
         }
 
         $starts = ProtectionTime::parse($data['starts_at'] ?? null);
@@ -152,7 +152,7 @@ class BlackoutService
         } elseif ($targetType === 'all') {
             $targetId = null;
         } elseif (! is_string($targetId) || ! Str::isUuid($targetId)) {
-            $errors['target_id'][] = 'target_id must be a UUID for device and group targets.';
+            $errors['target_id'][] = 'Choose a group or device.';
         } else {
             $exists = $targetType === 'device' ? Device::query()->whereKey($targetId)->exists() : DeviceGroup::query()->whereKey($targetId)->exists();
             if (! $exists) {

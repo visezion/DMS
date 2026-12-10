@@ -37,7 +37,7 @@
             <ul class="mt-3 divide-y divide-slate-100">
                 @foreach ($runs as $run)
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2" data-run-row>
-                        <div><a class="font-medium text-slate-900 underline" href="{{ route('admin.patch.runs.show', ['runId' => $run->id]) }}">{{ $run->name }}</a>
+                        <div><a class="font-medium text-slate-900 underline" translate="no" href="{{ route('admin.patch.runs.show', ['runId' => $run->id]) }}">{{ $run->name }}</a>
                             <p class="text-xs text-slate-500">Window {{ $run->window_start?->format('Y-m-d H:i') }} to {{ $run->window_end?->format($run->window_end?->isSameDay($run->window_start) ? 'H:i' : 'Y-m-d H:i') }}@if ($run->touches_protected), includes protected PCs @endif</p></div>
                         <x-protection.badge :tone="$tone[$run->status] ?? 'slate'">{{ str_replace('_', ' ', $run->status) }}</x-protection.badge>
                     </li>

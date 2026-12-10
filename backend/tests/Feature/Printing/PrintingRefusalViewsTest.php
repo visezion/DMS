@@ -115,7 +115,7 @@ class PrintingRefusalViewsTest extends TestCase
 
         $this->assign($this->ippPrinter('Lab laser'), 'group', $empty->id);
         $this->actingAs($admin)->get(route('admin.groups.show', ['groupId' => $empty->id]))->assertOk()
-            ->assertSee('Each printer reaches the PCs of this group')->assertSee('cannot get printers yet');
+            ->assertSee('Each printer reaches the PCs of this group')->assertSeeInOrder(['of which', '<strong>1</strong>', 'cannot get printers yet'], false);
     }
 
     public function test_assigning_twice_says_so_and_a_used_group_is_not_offered_again(): void

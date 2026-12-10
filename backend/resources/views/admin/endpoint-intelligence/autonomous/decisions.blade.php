@@ -38,7 +38,7 @@
                             <td class="px-4 py-3 font-medium text-slate-900">{{ number_format((float) $decision->confidence_score, 1) }}</td>
                             <td class="px-4 py-3 text-slate-600">{{ \Illuminate\Support\Str::headline(str_replace('_', ' ', $decision->decision_mode)) }}</td>
                             <td class="px-4 py-3">
-                                <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">{{ \App\Support\EnumLabel::words($decision->status) }}</span>
+                                <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">{{ \App\Support\AutonomyLabels::status($decision->status) }}</span>
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex flex-wrap gap-2">

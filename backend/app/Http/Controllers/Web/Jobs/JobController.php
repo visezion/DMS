@@ -203,6 +203,9 @@ class JobController extends Controller
             'stagger_seconds' => ['nullable', 'integer', 'min:0', 'max:3600'],
             'run_as' => ['nullable', 'in:default,elevated,system'],
             'timeout_seconds' => ['nullable', 'integer', 'min:30', 'max:3600'],
+        ], [
+            'payload_json.json' => 'The payload is not valid JSON.',
+            'payload_json.required' => 'Enter the payload as JSON.',
         ]);
 
         $payload = json_decode($data['payload_json'], true, 512, JSON_THROW_ON_ERROR);

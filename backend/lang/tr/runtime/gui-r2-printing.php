@@ -27,7 +27,8 @@ return [
     // Group panel
     'Each printer reaches the PCs of this group. Assign printers on the printer\'s page.' => 'Her yazıcı bu grubun PC\'lerine ulaşır. Yazıcıları yazıcının kendi sayfasında atayın.',
     'PCs in this group:' => 'Bu gruptaki PC\'ler:',
-    ', of which cannot get printers yet (agent too old or not Windows):' => ', bunlardan henüz yazıcı alamayanlar (ajan çok eski veya Windows değil):',
+    ', of which' => ', bunlardan',
+    'cannot get printers yet (agent too old or not Windows).' => 'tanesi henüz yazıcı alamıyor (ajan çok eski veya Windows değil).',
     'Assign printers on the printer\'s page.' => 'Yazıcıları yazıcının kendi sayfasında atayın.',
 
     // Print servers

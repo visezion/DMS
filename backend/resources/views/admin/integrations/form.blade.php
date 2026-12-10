@@ -14,7 +14,7 @@
         @csrf
         <div class="md:col-span-2">
             <label class="text-xs uppercase text-slate-500" for="name">Name <span class="text-red-600">*</span></label>
-            <input id="name" name="name" value="{{ old('name', $instance->name ?? $manifest->name) }}" maxlength="120" required class="{{ $inputClass }}" />
+            <input id="name" name="name" value="{{ old('name', $instance->name ?? app(\App\Support\UiTextLocalizer::class)->translatePlain($manifest->name, app()->getLocale())['text']) }}" maxlength="120" required class="{{ $inputClass }}" />
             @error('name')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
         </div>
 

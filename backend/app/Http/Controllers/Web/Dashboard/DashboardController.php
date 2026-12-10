@@ -81,7 +81,7 @@ class DashboardController extends Controller
 
             return [
                 'day' => $day,
-                'label' => \Carbon\Carbon::parse($day)->format('M d'),
+                'label' => \Carbon\Carbon::parse($day)->locale(app()->getLocale())->translatedFormat('M d'),
                 'success' => (int) (($rows->firstWhere('status', 'success')->total ?? 0)),
                 'failed' => (int) (($rows->firstWhere('status', 'failed')->total ?? 0)),
                 'active' => (int) $rows
@@ -91,17 +91,17 @@ class DashboardController extends Controller
         })->values();
         $enrollmentTrend = $days->map(fn (string $day) => [
             'day' => $day,
-            'label' => \Carbon\Carbon::parse($day)->format('M d'),
+            'label' => \Carbon\Carbon::parse($day)->locale(app()->getLocale())->translatedFormat('M d'),
             'total' => (int) ($deviceTrendRows[$day] ?? 0),
         ])->values();
         $auditTrend = $days->map(fn (string $day) => [
             'day' => $day,
-            'label' => \Carbon\Carbon::parse($day)->format('M d'),
+            'label' => \Carbon\Carbon::parse($day)->locale(app()->getLocale())->translatedFormat('M d'),
             'total' => (int) ($auditTrendRows[$day] ?? 0),
         ])->values();
         $anomalyTrend = $days->map(fn (string $day) => [
             'day' => $day,
-            'label' => \Carbon\Carbon::parse($day)->format('M d'),
+            'label' => \Carbon\Carbon::parse($day)->locale(app()->getLocale())->translatedFormat('M d'),
             'total' => (int) ($anomalyTrendRows[$day] ?? 0),
         ])->values();
 

@@ -201,6 +201,12 @@ class BackupAdminController extends Controller
         try {
             $this->endpoint->createPolicy($data, $env, $user);
         } catch (\InvalidArgumentException $e) {
+            // A folder problem is flashed as path + problem so the page shows the path as typed next to a translated sentence
+            // (one line; the layout would repeat it as a second line if it were in the error bag).
+            if (preg_match("/^Folder '(.+)': (.+)$/s", $e->getMessage(), $folder) === 1) {
+                return back()->with('folder_error', [$folder[1], $folder[2]])->withInput($request->except(['env_values']));
+            }
+
             return back()->withErrors(['endpoint' => $e->getMessage()])->withInput($request->except(['env_values']));
         }
 

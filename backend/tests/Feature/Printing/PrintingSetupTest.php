@@ -111,7 +111,10 @@ class PrintingSetupTest extends TestCase
             $group = DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => 'Lab 2']);
             PrinterAssignment::query()->create(['id' => (string) Str::uuid(), 'printer_id' => Printer::query()->first()->id, 'target_type' => 'group', 'target_id' => $group->id]);
             Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'LAB-PC1', 'os_name' => 'Windows 11', 'agent_version' => '1.10.0', 'status' => 'online', 'tags' => []]);
-            Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'LAB-PC2', 'os_name' => 'Windows 10', 'agent_version' => '1.8.0', 'status' => 'online', 'tags' => []]);
+            $old = Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'LAB-PC2', 'os_name' => 'Windows 10', 'agent_version' => '1.8.0', 'status' => 'online', 'tags' => []]);
+            \Illuminate\Support\Facades\DB::table('device_group_memberships')->insert(['device_group_id' => $group->id, 'device_id' => $old->id]);
+            // An old-agent PC that no printer is meant for is not refused; it only waits for a newer agent.
+            Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'OFFICE-PC3', 'os_name' => 'Windows 10', 'agent_version' => '1.8.0', 'status' => 'online', 'tags' => []]);
         });
         app()->forgetScopedInstances(); // the fleet scan is cached per request; this test changes the fleet within one
         $built = Tenancy::runForTenant($t, fn () => app(PrintingSetupChecklist::class)->build());
@@ -121,9 +124,41 @@ class PrintingSetupTest extends TestCase
         }
         // The PC with the old agent counts as refused at once, even though no sync has run for it yet.
         $this->assertFalse($steps['pcs']['done']);
-        $this->assertStringContainsString('1 of 2 Windows PC(s)', $steps['pcs']['detail']);
+        $this->assertStringContainsString('1 of 3 Windows PC(s)', $steps['pcs']['detail']);
         $this->assertStringContainsString('1 PC(s) were refused', $steps['pcs']['detail']);
         $this->assertSame('pcs', $built['summary']['next']['key']);
+
+        // The overview agrees: 1 refused (the PC in the group), the other old PC is only waiting for the agent.
+        $summary = Tenancy::runForTenant($t, fn () => app(\App\Services\Printing\PrintingOverview::class)->summary());
+        $this->assertSame(1, $summary['refused_total']);
+        $this->assertSame(1, $summary['agent_old_waiting']);
+        $this->actingAs($admin)->get(route('admin.printing.index'))->assertOk()->assertSee('data-agent-old-waiting', false)->assertSee('before they can get printers');
+    }
+
+    public function test_pcs_with_old_agents_are_not_refused_when_nothing_is_meant_for_them(): void
+    {
+        $t = $this->tenant('org-a');
+        $admin = $this->user($t, self::ALL);
+        Tenancy::runForTenant($t, function () {
+            app(PrintingSettings::class)->setEnabled(true);
+            Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'OLD-1', 'os_name' => 'Windows 10', 'agent_version' => '1.8.0', 'status' => 'online', 'tags' => []]);
+        });
+        app()->forgetScopedInstances();
+        $summary = Tenancy::runForTenant($t, fn () => app(\App\Services\Printing\PrintingOverview::class)->summary());
+        $this->assertSame(0, $summary['refused_total']);
+        $this->assertSame([], $summary['refused']);
+        $this->assertSame(1, $summary['agent_old_waiting']);
+        $this->actingAs($admin)->get(route('admin.printing.index'))->assertOk()->assertSee('No PC has been refused.');
+    }
+
+    public function test_the_subnet_error_is_a_full_sentence(): void
+    {
+        $t = $this->tenant('org-a');
+        $admin = $this->user($t, self::ALL);
+        $cups = $this->cups($t, [], ['ssh_private_key' => PrintServerSetupScript::newKeyPair()['private']]);
+        $this->actingAs($admin)->from(route('admin.printing.servers'))->followingRedirects()
+            ->post(route('admin.printing.servers.setup.script', ['serverId' => $cups->id]), ['ssh_user' => 'dms-print', 'subnet' => '192.168.10.5/24'])
+            ->assertSee('The subnet must be a network address like 192.168.10.0/24');
     }
 
     public function test_an_unreachable_print_server_is_shown_with_a_scrubbed_reason(): void

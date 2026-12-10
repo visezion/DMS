@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -27,6 +27,7 @@
     @else
         <p>Describe the problem or what you need. Do not include passwords.</p>
     @endif
+    @unless ($done)
     <form method="post" action="{{ route('helpdesk.request.submit', ['token' => $token]) }}" data-request-form>
         @csrf
         <input type="hidden" name="stamp" value="{{ $stamp }}">
@@ -38,6 +39,7 @@
         @foreach ($errors->all() as $message)<p class="err">{{ $message }}</p>@endforeach
         <button type="submit">Send request</button>
     </form>
+    @endunless
 </main>
 </body>
 </html>

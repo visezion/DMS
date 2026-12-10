@@ -24,7 +24,7 @@
                             </div>
                         </div>
                         @if (isset($ringApprovals[$u->id]))
-                            <p class="mt-1 text-xs text-slate-500">Ring decisions: @foreach ($ringApprovals[$u->id] as $a){{ ($rings->firstWhere('id', $a->ring_id)?->name ?? 'ring') }}: {{ $a->decision }}{{ $a->automatic ? ' (automatic)' : '' }}@if (! $loop->last), @endif @endforeach</p>
+                            <p class="mt-1 text-xs text-slate-500">Ring decisions: @foreach ($ringApprovals[$u->id] as $a)<span translate="no">{{ ($rings->firstWhere('id', $a->ring_id)?->name ?? 'ring') }}</span>: {{ $a->decision }}{{ $a->automatic ? ' (automatic)' : '' }}@if (! $loop->last), @endif @endforeach</p>
                         @endif
                         @if ($can['approve'])
                             <form method="post" action="{{ route('admin.patch.updates.decide', ['updateId' => $u->id]) }}" class="mt-3 flex flex-wrap items-end gap-2">

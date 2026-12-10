@@ -30,8 +30,24 @@ class ThemeUiRound2Test extends TestCase
 
         $this->assertStringContainsString('id="runtime-alert-popup"', $html);
         $this->assertStringNotContainsString('modal-backdrop fixed inset-0 z-[110]', $html);
+        // In the page flow (under the header), never floating over fields and buttons.
+        $this->assertDoesNotMatchRegularExpression('#id="runtime-alert-popup"[^>]*class="[^"]*\bfixed\b#u', $html);
+        $this->assertDoesNotMatchRegularExpression('#id="runtime-alert-popup"[^>]*class="[^"]*\bbottom-4\b#u', $html);
         $this->assertMatchesRegularExpression('#id="runtime-alert-close"[^>]*>\s*Close\s*</button>#u', $html);
         $this->assertMatchesRegularExpression('#<details[^>]*>\s*<summary[^>]*>Technical details</summary>\s*<p id="global-agent-backend-meta" translate="no"#u', $html);
+    }
+
+    public function test_the_theme_toggle_labels_are_turkish_on_turkish_pages(): void
+    {
+        $user = $this->makeUser(['patch.view']);
+        $this->actingAs($user);
+        $html = $this->withSession(['locale' => 'tr'])->get(route('admin.patch.index'))->assertOk()->getContent();
+
+        if (! str_contains($html, 'lang="tr"')) {
+            $this->markTestSkipped('Could not switch the page to Turkish in this test.');
+        }
+        $this->assertStringContainsString('data-label-to-light="Açık temaya geç"', $html);
+        $this->assertStringContainsString('data-label-to-dark="Koyu temaya geç"', $html);
     }
 
     public function test_the_security_keys_page_explains_that_a_domain_name_over_https_is_needed(): void

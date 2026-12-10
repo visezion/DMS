@@ -31,7 +31,7 @@
                     <tbody>
                         @foreach ($gate['devices'] as $d)
                             <tr data-gate-row="{{ $d['device_id'] }}" data-ready="{{ $d['ready'] ? '1' : '0' }}">
-                                <td><a class="underline-offset-2 hover:underline" href="{{ route('admin.lockdown.devices.show', ['deviceId' => $d['device_id']]) }}">{{ $d['hostname'] }}</a></td>
+                                <td><a class="underline-offset-2 hover:underline" translate="no" href="{{ route('admin.lockdown.devices.show', ['deviceId' => $d['device_id']]) }}">{{ $d['hostname'] }}</a></td>
                                 <td class="text-xs">{{ $d['audit_hours'] ?? 0 }} / {{ $d['required_hours'] }} hours</td>
                                 <td class="text-xs">@if ($d['ready'])<x-protection.badge tone="emerald">Ready</x-protection.badge>@else<x-protection.badge tone="amber">Not ready</x-protection.badge> {{ $d['reason'] }}@endif</td>
                             </tr>

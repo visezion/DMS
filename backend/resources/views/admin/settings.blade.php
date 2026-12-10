@@ -119,10 +119,10 @@
                     <div class="mt-3">
                         <label class="text-xs uppercase text-slate-500">Environment</label>
                         <select name="app_env" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
-                            <option value="production" translate="no" @selected($currentEnv === 'production')>production</option>
-                            <option value="staging" translate="no" @selected($currentEnv === 'staging')>staging</option>
-                            <option value="local" translate="no" @selected($currentEnv === 'local')>local</option>
-                            <option value="testing" translate="no" @selected($currentEnv === 'testing')>testing</option>
+                            <option value="production" @selected($currentEnv === 'production')>Production</option>
+                            <option value="staging" @selected($currentEnv === 'staging')>Staging</option>
+                            <option value="local" @selected($currentEnv === 'local')>Local</option>
+                            <option value="testing" @selected($currentEnv === 'testing')>Testing</option>
                         </select>
                     </div>
                     <div class="mt-3 space-y-2">

@@ -36,7 +36,7 @@
             @foreach ($devices as $rd)
                 <li class="rounded-xl border border-slate-200 p-3" data-run-device data-state="{{ $rd->state }}">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <a class="font-medium text-slate-900 underline" href="{{ route('admin.patch.devices.show', ['deviceId' => $rd->device_id]) }}">{{ $hostnames[$rd->device_id] ?? $rd->device_id }}</a>
+                        <a class="font-medium text-slate-900 underline" translate="no" href="{{ route('admin.patch.devices.show', ['deviceId' => $rd->device_id]) }}">{{ $hostnames[$rd->device_id] ?? $rd->device_id }}</a>
                         <span class="flex flex-wrap gap-1">
                             @if ($rd->protected)<x-protection.badge tone="sky">Protected PC</x-protection.badge>@endif
                             <x-protection.badge :tone="$stateTone[$rd->state] ?? 'sky'">{{ $stateText[$rd->state] ?? $rd->state }}</x-protection.badge>

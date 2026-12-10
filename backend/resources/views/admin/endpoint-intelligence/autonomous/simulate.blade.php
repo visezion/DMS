@@ -5,76 +5,136 @@
         'help' => 'Preview confidence, rationale, and execution mode before allowing autonomous actions.',
     ])
 
+    @php
+        $field = 'mt-1 w-full rounded-xl border border-slate-300 px-4 py-3';
+        $label = 'block text-xs font-medium normal-case tracking-wide text-slate-500';
+        $triggerTypes = ['malware_detected', 'suspicious_login', 'cpu_anomaly_high', 'repeated_non_compliance', 'suspicious_network_burst', 'repeated_agent_failure', 'policy_drift_detected', 'agent_health_degradation', 'sharply_elevated_device_risk', 'protection_not_enforced', 'protection_overlay_critical', 'protection_overlay_exhausted', 'protection_volume_failed', 'protection_state_not_durable', 'protection_engine_unreachable', 'protection_maintenance_failures'];
+        $severities = ['low', 'medium', 'high', 'critical'];
+        $modes = ['recommend_only', 'approval_required', 'auto_execute'];
+    @endphp
     <section class="mt-5 grid gap-5 xl:grid-cols-[0.95fr,1.05fr]">
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="text-lg font-semibold text-slate-900">Simulate Decision</h3>
+            <p class="mt-1 text-sm text-slate-500">Nothing is run and nothing is saved: the preview on the right shows what DMS would recommend.</p>
             <form method="POST" action="{{ route('admin.intelligence.autonomous.simulate.run') }}" class="mt-4 space-y-4">
                 @csrf
+                <input type="hidden" name="trigger_source" value="manual_simulation">
                 <div class="grid gap-4 md:grid-cols-2">
-                    <input name="trigger_source" value="manual_simulation" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Trigger source" required>
-                    <input name="trigger_type" value="malware_detected" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Trigger type" required>
-                    <select name="device_id" class="rounded-xl border border-slate-300 px-4 py-3">
-                        <option value="">Select device</option>
-                        @foreach($devices as $device)
-                            <option value="{{ $device->id }}">{{ $device->hostname }}</option>
-                        @endforeach
-                    </select>
-                    <select name="finding_id" class="rounded-xl border border-slate-300 px-4 py-3">
-                        <option value="">Select finding</option>
-                        @foreach($findings as $finding)
-                            <option value="{{ $finding->id }}">{{ $finding->finding_type }} · {{ $finding->device_id }}</option>
-                        @endforeach
-                    </select>
-                    <select name="incident_id" class="rounded-xl border border-slate-300 px-4 py-3">
-                        <option value="">Select incident</option>
-                        @foreach($incidents as $incident)
-                            <option value="{{ $incident->id }}">{{ $incident->title }}</option>
-                        @endforeach
-                    </select>
-                    <input name="severity" value="high" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Severity">
-                    <input type="number" name="risk_score" value="85" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Risk score">
-                    <input name="requested_mode" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Optional requested mode">
+                    <div>
+                        <label class="{{ $label }}" for="sim-trigger-type">Trigger type</label>
+                        <select id="sim-trigger-type" name="trigger_type" class="{{ $field }}" required>
+                            @foreach($triggerTypes as $type)
+                                <option value="{{ $type }}" @selected(old('trigger_type', 'malware_detected') === $type)>{{ \App\Support\EnumLabel::words($type) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="sim-device">Device</label>
+                        <select id="sim-device" name="device_id" class="{{ $field }}">
+                            <option value="">Select device</option>
+                            @foreach($devices as $device)
+                                <option value="{{ $device->id }}" translate="no">{{ $device->hostname }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="sim-finding">Finding</label>
+                        <select id="sim-finding" name="finding_id" class="{{ $field }}">
+                            <option value="">Select finding</option>
+                            @foreach($findings as $finding)
+                                <option value="{{ $finding->id }}" translate="no">{{ $finding->finding_type }} · {{ $finding->device_id }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="sim-incident">Incident</label>
+                        <select id="sim-incident" name="incident_id" class="{{ $field }}">
+                            <option value="">Select incident</option>
+                            @foreach($incidents as $incident)
+                                <option value="{{ $incident->id }}" translate="no">{{ $incident->title }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="sim-severity">Severity</label>
+                        <select id="sim-severity" name="severity" class="{{ $field }}">
+                            @foreach($severities as $severity)
+                                <option value="{{ $severity }}" @selected(old('severity', 'high') === $severity)>{{ ucfirst($severity) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="sim-risk">Risk score (0 to 100)</label>
+                        <input id="sim-risk" type="number" min="0" max="100" name="risk_score" value="{{ old('risk_score', 85) }}" class="{{ $field }}">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="{{ $label }}" for="sim-mode">Requested mode</label>
+                        <select id="sim-mode" name="requested_mode" class="{{ $field }}">
+                            <option value="">Decided by the autonomy policy</option>
+                            @foreach($modes as $mode)
+                                <option value="{{ $mode }}">{{ \App\Support\EnumLabel::words($mode) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
                 <button class="rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-white">Run Simulation</button>
             </form>
 
             <h3 class="mt-8 text-lg font-semibold text-slate-900">Manual Evaluation</h3>
+            <p class="mt-1 text-sm text-slate-500">Creates a real decision that appears on the Decisions page. Pick a device, or leave it empty for a decision about the whole fleet.</p>
             <form method="POST" action="{{ route('admin.intelligence.autonomous.evaluate') }}" class="mt-4 space-y-4">
                 @csrf
+                <input type="hidden" name="trigger_source" value="manual_evaluation">
                 <div class="grid gap-4 md:grid-cols-2">
-                    <input name="trigger_source" value="manual_evaluation" class="rounded-xl border border-slate-300 px-4 py-3" required>
-                    <input name="trigger_type" value="suspicious_login" class="rounded-xl border border-slate-300 px-4 py-3" required>
-                    <select name="device_id" class="rounded-xl border border-slate-300 px-4 py-3">
-                        <option value="">Select device</option>
-                        @foreach($devices as $device)
-                            <option value="{{ $device->id }}">{{ $device->hostname }}</option>
-                        @endforeach
-                    </select>
-                    <input name="severity" value="high" class="rounded-xl border border-slate-300 px-4 py-3">
+                    <div>
+                        <label class="{{ $label }}" for="eval-trigger-type">Trigger type</label>
+                        <select id="eval-trigger-type" name="trigger_type" class="{{ $field }}" required>
+                            @foreach($triggerTypes as $type)
+                                <option value="{{ $type }}" @selected($type === 'suspicious_login')>{{ \App\Support\EnumLabel::words($type) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="eval-device">Device</label>
+                        <select id="eval-device" name="device_id" class="{{ $field }}">
+                            <option value="">Select device</option>
+                            @foreach($devices as $device)
+                                <option value="{{ $device->id }}" translate="no">{{ $device->hostname }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label class="{{ $label }}" for="eval-severity">Severity</label>
+                        <select id="eval-severity" name="severity" class="{{ $field }}">
+                            @foreach($severities as $severity)
+                                <option value="{{ $severity }}" @selected($severity === 'high')>{{ ucfirst($severity) }}</option>
+                            @endforeach
+                        </select>
+                    </div>
                 </div>
                 <button class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700">Create Decision</button>
             </form>
         </article>
 
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="text-lg font-semibold text-slate-900">Simulation Preview</h3>
             @if($preview)
                 <div class="mt-4 space-y-4">
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Recommended Action</p>
+                        <p class="text-xs tracking-[0.18em] text-slate-500 normal-case">Recommended Action</p>
                         <p class="mt-2 text-lg font-semibold text-slate-900">{{ \App\Support\EnumLabel::action($preview['recommended_action'] ?? null, 'manual_review') }}</p>
                     </div>
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Mode / Status</p>
-                        <p class="mt-2 text-sm text-slate-700"><span>{{ \App\Support\EnumLabel::words($preview['decision_mode'] ?? '') }}</span> · <span>{{ \App\Support\EnumLabel::words($preview['status'] ?? '') }}</span></p>
+                        <p class="text-xs tracking-[0.18em] text-slate-500 normal-case">Mode / Status</p>
+                        <p class="mt-2 text-sm text-slate-700"><span>{{ \App\Support\EnumLabel::words($preview['decision_mode'] ?? '') }}</span> · <span>{{ \App\Support\AutonomyLabels::status($preview['status'] ?? '') }}</span></p>
                     </div>
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Rationale</p>
-                        <p class="mt-2 text-sm leading-6 text-slate-700">{{ $preview['rationale'] }}</p>
+                        <p class="text-xs tracking-[0.18em] text-slate-500 normal-case">Rationale</p>
+                        @include('admin.endpoint-intelligence.autonomous.partials.rationale', ['text' => (string) ($preview['rationale'] ?? '')])
                     </div>
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Preview JSON</p>
-                        <pre class="mt-2 overflow-x-auto text-xs text-slate-600">{{ json_encode($preview, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                        <p class="text-xs tracking-[0.18em] text-slate-500 normal-case">Technical data (JSON)</p>
+                        <pre class="mt-2 max-h-96 max-w-full overflow-auto whitespace-pre-wrap break-all text-xs text-slate-600">{{ json_encode($preview, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
                     </div>
                 </div>
             @else

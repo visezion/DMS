@@ -135,4 +135,60 @@ class InfrastructureFixesTest extends TestCase
         $this->assertStringContainsString('data-up-forget', $html);
         $this->assertStringContainsString("localStorage.removeItem('dms-imaging-upload-' + root.dataset.kind)", $html);
     }
+
+    public function test_round_3_a_relay_token_expiry_is_in_the_turkish_date_format(): void
+    {
+        $manager = $this->makeUser(['relays.view', 'relays.manage']);
+        $html = (string) $this->withSession(['locale' => 'tr'])->actingAs($manager)->followingRedirects()->post(route('admin.relays.store'), [
+            'relay_id' => 'branch-east', 'name' => 'East branch', 'site' => 'East', 'url' => 'https://relay-east.school.example',
+        ])->getContent();
+
+        $this->assertStringContainsString('data-relay-token', $html);
+        $this->assertDoesNotMatchRegularExpression('/(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/', $html);
+        $this->assertMatchesRegularExpression('/(Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık) \d{4}/u', $html);
+    }
+
+    public function test_round_3_a_folder_error_is_one_turkish_line_and_the_unc_example_has_two_backslashes(): void
+    {
+        $admin = $this->makeUser(['endpoint_backup.manage']);
+        $html = (string) $this->withSession(['locale' => 'tr', 'folder_error' => ['C:\\Windows\\System32', 'is a system or DMS folder; back up user data only.']])
+            ->actingAs($admin)->get(route('admin.backups.endpoints'))->getContent();
+
+        $this->assertSame(1, substr_count($html, 'C:\\Windows\\System32'));
+        $this->assertStringContainsString('Klasör', $html);
+        $this->assertStringContainsString('bir sistem veya DMS klasörüdür', $html);
+        $this->assertStringNotContainsString("Folder 'C:", $html);
+        $this->assertStringContainsString('\\\\nas\\backups\\pcs', $html);
+        $this->assertStringNotContainsString('İlke Sil', $html);
+
+        $en = (string) $this->withSession(['locale' => 'en'])->actingAs($admin)->get(route('admin.backups.endpoints'))->getContent();
+        $this->assertStringContainsString('\\\\nas\\backups\\pcs', $en);
+    }
+
+    public function test_round_3_licence_and_verification_words_and_help_quotes_are_clean_turkish(): void
+    {
+        $loc = app(\App\Support\UiTextLocalizer::class);
+        $this->assertSame('(3 fazla)', $loc->translatePlain('(over by 3)', 'tr')['text']);
+        $this->assertSame('hak sayısından fazla kurulum', $loc->translatePlain('more installs than seats', 'tr')['text']);
+        $this->assertSame('Tamam', $loc->translatePlain('OK', 'tr')['text']);
+        $this->assertSame('İlkeyi sil', $loc->translatePlain('Delete policy', 'tr')['text']);
+
+        // no Turkish text carries a visible backslash before a quote
+        foreach (glob(lang_path('tr/runtime/*.php')) ?: [] as $file) {
+            foreach ((array) require $file as $key => $value) {
+                $this->assertStringNotContainsString('\\"', (string) $value, basename($file).': '.$key);
+            }
+        }
+    }
+
+    public function test_round_3_the_unfinished_upload_note_is_translatable(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $en = (string) $this->withSession(['locale' => 'en'])->get(route('admin.imaging.boot'))->getContent();
+        $tr = (string) $this->withSession(['locale' => 'tr'])->get(route('admin.imaging.boot'))->getContent();
+
+        $this->assertStringContainsString("'An upload of {name} ({size}) did not finish.", $en);
+        $this->assertStringNotContainsString('did not finish', $tr);
+        $this->assertStringContainsString('{name} ({size}) dosyasının yüklenmesi tamamlanmadı', $tr);
+    }
 }

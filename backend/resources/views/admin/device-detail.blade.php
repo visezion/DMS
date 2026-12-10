@@ -163,7 +163,7 @@
                 </div>
                 <div>
                     <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Windows Device Overview</p>
-                    <h2 class="text-2xl font-semibold text-slate-900">{{ $device->hostname }}</h2>
+                    <h2 class="text-2xl font-semibold text-slate-900" translate="no">{{ $device->hostname }}</h2>
                     <p id="agent-version-line" class="text-sm text-slate-600">{{ $device->os_name }} {{ $device->os_version }} | Agent {{ $device->agent_version }}</p>
                     <p id="agent-build" class="text-xs text-slate-500 font-mono mt-1">Build: {{ $agentBuild }}</p>
                 </div>
@@ -331,7 +331,7 @@
                     @endphp
                     <div class="device-detail-list-card rounded-xl border border-slate-200 p-3 text-xs bg-slate-50/60">
                         <div class="flex items-start justify-between gap-2">
-                            <p class="font-medium">{{ $policy->policy_name }}</p>
+                            <p class="font-medium" translate="no">{{ $policy->policy_name }}</p>
                             @if(($policy->assignment_source ?? '') === 'device' && !empty($policy->assignment_id))
                                 <form method="POST" action="{{ route('admin.devices.policies.remove', [$device->id, $policy->assignment_id]) }}" onsubmit="return confirm('Remove this device policy assignment and queue reconcile now?');">
                                     @csrf
@@ -406,7 +406,7 @@
                                     <span class="hidden text-sm font-semibold text-slate-600">{{ $packageInitial !== '' ? $packageInitial : '?' }}</span>
                                 </div>
                                 <div class="min-w-0">
-                                <p class="font-medium truncate">{{ $latest->package_name ?? 'Unknown package' }}</p>
+                                <p class="font-medium truncate" @if(filled($latest->package_name ?? null)) translate="no" @endif>{{ $latest->package_name ?? 'Unknown package' }}</p>
                                 <p class="font-mono text-slate-500">{{ $latest->package_slug ?? '-' }} | versions: {{ $groupItems->count() }}</p>
                                 <p class="text-[11px] text-slate-500 mt-1">ok: {{ $installedCount }} | fail: {{ $failedCount }}</p>
                                 </div>
@@ -545,7 +545,11 @@
                         <p>Updated: {{ $assignment->updated_at }}</p>
                     </div>
                 @empty
-                    <p class="device-detail-empty text-sm text-slate-500">No assignments.</p>
+                    @if(collect($effective_policies ?? [])->isNotEmpty())
+                        <p class="device-detail-empty text-sm text-slate-500" data-no-direct-assignments>No policy is assigned to this device directly. The policies it gets from its groups are listed under Policies On This Device.</p>
+                    @else
+                        <p class="device-detail-empty text-sm text-slate-500">No assignments.</p>
+                    @endif
                 @endforelse
             </div>
         </div>

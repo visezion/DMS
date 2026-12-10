@@ -36,7 +36,7 @@ class SelfServiceController extends Controller
         $v = $request->validate([
             'name' => ['required', 'string', 'max:190'], 'email' => ['required', 'email:rfc', 'max:255'],
             'subject' => ['required', 'string', 'max:255'], 'description' => ['required', 'string', 'max:5000'],
-        ]);
+        ], [], $this->fieldNames());
 
         if (trim((string) $request->input('website', '')) !== '' || ! $this->slowEnough((string) $request->input('stamp', ''))) {
             Log::info('helpdesk self-service submission dropped (bot heuristics)', ['ip' => $request->ip()]);
@@ -48,6 +48,22 @@ class SelfServiceController extends Controller
         }
 
         return redirect()->route('helpdesk.request', ['token' => $token])->with('helpdesk_received', true);
+    }
+
+    /**
+     * The field names as the form labels them, in the page language, so an error does not say "ad alanı" next to an English label.
+     *
+     * @return array<string,string>
+     */
+    private function fieldNames(): array
+    {
+        $localizer = app(\App\Support\UiTextLocalizer::class);
+        $locale = app()->getLocale();
+
+        return array_map(
+            fn (string $label): string => $localizer->translatePlain($label, $locale)['text'],
+            ['name' => 'Your name', 'email' => 'Your e-mail address', 'subject' => 'Subject', 'description' => 'What is the problem?']
+        );
     }
 
     private function authorise(string $token): void

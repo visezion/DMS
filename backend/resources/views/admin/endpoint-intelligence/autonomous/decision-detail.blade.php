@@ -10,13 +10,13 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h3 class="text-lg font-semibold text-slate-900">{{ \App\Support\EnumLabel::action($decision->recommended_action, 'manual_review') }}</h3>
-                    <p class="mt-1 text-sm text-slate-500"><span>{{ \App\Support\EnumLabel::words($decision->trigger_source) }}</span> · <span>{{ \App\Support\EnumLabel::words($decision->status) }}</span></p>
+                    <p class="mt-1 text-sm text-slate-500"><span>{{ \App\Support\EnumLabel::words($decision->trigger_source) }}</span> · <span>{{ \App\Support\AutonomyLabels::status($decision->status) }}</span></p>
                 </div>
                 <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-sm text-slate-700">{{ number_format((float) $decision->confidence_score, 1) }} confidence</span>
             </div>
             <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Rationale</p>
-                <p class="mt-2 text-sm leading-6 text-slate-700">{{ $decision->rationale }}</p>
+                @include('admin.endpoint-intelligence.autonomous.partials.rationale', ['text' => (string) $decision->rationale])
             </div>
             <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Execution Context</p>

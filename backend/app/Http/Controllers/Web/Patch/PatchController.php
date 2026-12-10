@@ -105,7 +105,7 @@ class PatchController extends Controller
         return $this->attempt(function () use ($service, $input, $request, $ringId): string {
             $ring = $service->save($input, $this->user($request), $this->actorType($request), $ringId);
 
-            return 'Saved ring '.$ring->name.'.';
+            return 'Saved ring "'.$ring->name.'".';
         });
     }
 

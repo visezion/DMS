@@ -56,7 +56,7 @@ class RelayAdminController extends Controller
 
         return redirect()->route('admin.relays.index')
             ->with('status', 'Relay registered. Copy the token now: it is shown once.')
-            ->with('relay_token', ['relay_id' => $relay->relay_id, 'token' => $issued['token'], 'expires_at' => $issued['expires_at']->toDayDateTimeString()]);
+            ->with('relay_token', ['relay_id' => $relay->relay_id, 'token' => $issued['token'], 'expires_at' => $issued['expires_at']->copy()->locale(app()->getLocale())->isoFormat('LLL')]);
     }
 
     public function update(Request $request, string $relayId): RedirectResponse
@@ -97,7 +97,7 @@ class RelayAdminController extends Controller
         }
 
         return back()->with('status', 'New enrolment token created. Copy it now: it is shown once. Any earlier open token stopped working.')
-            ->with('relay_token', ['relay_id' => $relay->relay_id, 'token' => $issued['token'], 'expires_at' => $issued['expires_at']->toDayDateTimeString()]);
+            ->with('relay_token', ['relay_id' => $relay->relay_id, 'token' => $issued['token'], 'expires_at' => $issued['expires_at']->copy()->locale(app()->getLocale())->isoFormat('LLL')]);
     }
 
     public function revokeToken(Request $request, string $relayId): RedirectResponse

@@ -122,8 +122,8 @@ class ProtectionWebSchedulesTest extends TestCase
         $this->assertSame(0, MaintenanceSchedule::query()->count());
 
         // The failure is rendered on the form page.
-        $this->withSession(['protection_error' => ['message' => 'The given data was invalid.', 'code' => 'validation_failed', 'errors' => ['duration_minutes' => ['duration_minutes must be an integer between 15 and 1440.']], 'details' => []]])
-            ->get(route('admin.protection.schedules.create'))->assertOk()->assertSee('data-protection-error', false)->assertSee('duration_minutes must be an integer between 15 and 1440.');
+        $this->withSession(['protection_error' => ['message' => 'The given data was invalid.', 'code' => 'validation_failed', 'errors' => ['duration_minutes' => ['Enter a duration between 15 and 1440 minutes.']], 'details' => []]])
+            ->get(route('admin.protection.schedules.create'))->assertOk()->assertSee('data-protection-error', false)->assertSee('Enter a duration between 15 and 1440 minutes.');
     }
 
     public function test_a_script_task_is_accepted_once_its_hash_is_approved(): void

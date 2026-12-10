@@ -186,6 +186,12 @@ final class PrintDesiredState
         return null;
     }
 
+    /** True when every PC is meant to get the PaperCut client settings (a connector, a client package and a valid server are set). */
+    public function managesPaperCutClient(): bool
+    {
+        return $this->papercut() !== null;
+    }
+
     /**
      * The PaperCut client block: null (not managed) unless the tenant has a PaperCut connector and a client package chosen.
      * Only the three config.properties values are read from the connector's non-secret config.

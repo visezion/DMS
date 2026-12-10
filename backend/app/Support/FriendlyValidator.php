@@ -28,4 +28,27 @@ class FriendlyValidator extends Validator
 
         return is_string($listed) && $listed !== '' ? $listed : str_replace('_', ' ', Str::snake($last));
     }
+
+    /**
+     * A message that begins with the field name ("parola alanı en az 12 karakter olmalıdır.") starts with a capital letter, with the
+     * Turkish i and ı rules in Turkish.
+     */
+    public function makeReplacements($message, $attribute, $rule, $parameters)
+    {
+        $text = parent::makeReplacements($message, $attribute, $rule, $parameters);
+        if (! is_string($text) || $text === '') {
+            return $text;
+        }
+
+        $first = mb_substr($text, 0, 1);
+        $upper = app()->getLocale() === 'tr'
+            ? match ($first) {
+                'i' => 'İ',
+                'ı' => 'I',
+                default => mb_strtoupper($first),
+            }
+            : mb_strtoupper($first);
+
+        return $upper.mb_substr($text, 1);
+    }
 }

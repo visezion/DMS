@@ -281,7 +281,7 @@
                     <h3 class="text-lg font-semibold text-slate-900">Run Outcomes</h3>
                     <p class="text-xs text-slate-500">Detailed execution timeline per target endpoint.</p>
                 </div>
-                <span class="jd-chip rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">{{ $runs->count() }} runs</span>
+                <span class="jd-chip rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">{{ $runs->count() }} {{ $runs->count() === 1 ? 'run' : 'runs' }}</span>
             </div>
             <div class="space-y-3">
                 @forelse($runs as $run)
@@ -311,7 +311,7 @@
                                 <div>
                                     <p class="jd-mono text-xs text-slate-500">{{ $run->id }}</p>
                                     <p class="mt-1 text-sm font-medium text-slate-900">
-                                        {{ $deviceNames[$run->device_id] ?? 'Unknown Device' }}
+                                        @if(isset($deviceNames[$run->device_id]))<span translate="no">{{ $deviceNames[$run->device_id] }}</span>@else Unknown Device @endif
                                         <span class="jd-mono text-xs text-slate-500">({{ $run->device_id }})</span>
                                     </p>
                                     <p class="mt-1 text-xs text-slate-500">Attempt {{ $run->attempt_count ?? 0 }} | Updated {{ $run->updated_at }}</p>

@@ -95,7 +95,7 @@
                         data-policy-search="{{ strtolower(($policy->name ?? '').' '.($policy->slug ?? '').' '.($policy->category ?? '')) }}">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h3 class="font-semibold text-slate-900 leading-tight">{{ $policy->name }}</h3>
+                                <h3 class="font-semibold text-slate-900 leading-tight" translate="no">{{ $policy->name }}</h3>
                                 <p class="font-mono text-[11px] text-slate-500 mt-1 break-all">{{ $policy->slug }}</p>
                             </div>
                             <svg class="h-5 w-5 text-sky-600 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">

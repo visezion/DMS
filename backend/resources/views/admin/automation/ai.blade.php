@@ -31,28 +31,44 @@
     <div class="grid gap-4 md:grid-cols-2">
         <form method="post" action="{{ route('admin.automation.ai.run', 'summarise-device') }}" class="rounded-2xl border border-slate-200 bg-white p-4" data-ai-form="summarise-device">@csrf
             <h3 class="font-semibold">Summarise a device</h3>
-            <select name="device_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select>
-            <x-ui.button type="submit" class="mt-2">Summarise</x-ui.button>
+            @if ($devices->isEmpty())
+                <p class="mt-2 text-sm text-slate-500" data-ai-empty>No devices yet. Enrol a PC first.</p>
+            @else
+                <select name="device_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select>
+            @endif
+            <x-ui.button type="submit" class="mt-2" :disabled="$devices->isEmpty()">Summarise</x-ui.button>
         </form>
         <form method="post" action="{{ route('admin.automation.ai.run', 'explain-patch-run') }}" class="rounded-2xl border border-slate-200 bg-white p-4" data-ai-form="explain-patch-run">@csrf
             <h3 class="font-semibold">Explain a patch run</h3>
-            <select name="patch_run_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($patchRuns as $r)<option value="{{ $r->id }}">{{ $r->name }} ({{ $r->status }})</option>@endforeach</select>
-            <x-ui.button type="submit" class="mt-2">Explain</x-ui.button>
+            @if ($patchRuns->isEmpty())
+                <p class="mt-2 text-sm text-slate-500" data-ai-empty>No patch runs yet. Start one under Updates, then come back here.</p>
+            @else
+                <select name="patch_run_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($patchRuns as $r)<option value="{{ $r->id }}">{{ $r->name }} ({{ $r->status }})</option>@endforeach</select>
+            @endif
+            <x-ui.button type="submit" class="mt-2" :disabled="$patchRuns->isEmpty()">Explain</x-ui.button>
         </form>
         <form method="post" action="{{ route('admin.automation.ai.run', 'explain-run') }}" class="rounded-2xl border border-slate-200 bg-white p-4" data-ai-form="explain-run">@csrf
             <h3 class="font-semibold">Explain a workflow run</h3>
-            <select name="run_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($autoRuns as $r)<option value="{{ $r->id }}">{{ $r->definition['name'] ?? 'Workflow' }} ({{ $r->status }})</option>@endforeach</select>
-            <x-ui.button type="submit" class="mt-2">Explain</x-ui.button>
+            @if ($autoRuns->isEmpty())
+                <p class="mt-2 text-sm text-slate-500" data-ai-empty>No workflow runs yet.</p>
+            @else
+                <select name="run_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($autoRuns as $r)<option value="{{ $r->id }}">{{ $r->definition['name'] ?? 'Workflow' }} ({{ $r->status }})</option>@endforeach</select>
+            @endif
+            <x-ui.button type="submit" class="mt-2" :disabled="$autoRuns->isEmpty()">Explain</x-ui.button>
         </form>
         <form method="post" action="{{ route('admin.automation.ai.run', 'ticket-reply') }}" class="rounded-2xl border border-slate-200 bg-white p-4" data-ai-form="ticket-reply">@csrf
             <h3 class="font-semibold">Draft a ticket reply</h3>
-            <select name="ticket_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($tickets as $t)<option value="{{ $t->id }}">#{{ $t->number }} {{ \Illuminate\Support\Str::limit($t->subject, 60) }}</option>@endforeach</select>
-            <x-ui.button type="submit" class="mt-2">Draft reply</x-ui.button>
+            @if ($tickets->isEmpty())
+                <p class="mt-2 text-sm text-slate-500" data-ai-empty>No tickets yet.</p>
+            @else
+                <select name="ticket_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($tickets as $t)<option value="{{ $t->id }}">#{{ $t->number }} {{ \Illuminate\Support\Str::limit($t->subject, 60) }}</option>@endforeach</select>
+            @endif
+            <x-ui.button type="submit" class="mt-2" :disabled="$tickets->isEmpty()">Draft reply</x-ui.button>
         </form>
         @if ($can['edit'])
             <form method="post" action="{{ route('admin.automation.ai.run', 'suggest-workflow') }}" class="rounded-2xl border border-slate-200 bg-white p-4 md:col-span-2" data-ai-form="suggest-workflow">@csrf
                 <h3 class="font-semibold">Suggest a workflow</h3>
-                <textarea name="goal" rows="2" maxlength="600" class="mt-2 w-full rounded border border-slate-300 text-sm" placeholder="For example: tell me when a PC has been offline for more than 3 days" required></textarea>
+                <textarea name="goal" rows="2" maxlength="600" class="mt-2 w-full rounded border border-slate-300 text-sm" placeholder="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('For example: tell me when a PC has been offline for more than 3 days', app()->getLocale())['text'] }}" required></textarea>
                 <p class="mt-1 text-xs text-slate-500">Creates a draft only. You review it and publish it yourself.</p>
                 <x-ui.button type="submit" class="mt-2">Create a draft</x-ui.button>
             </form>

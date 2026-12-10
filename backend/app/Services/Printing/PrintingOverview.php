@@ -25,7 +25,9 @@ final class PrintingOverview
         $enabled = $this->settings->enabled();
         // Refusals are worked out here from the device rows too, so the numbers are right before the scheduler has run.
         $ready = app(PrintPcReadiness::class)->scan();
-        $tooOld = $enabled ? $ready['too_old'] : [];
+        // A PC with an old agent is "refused" only when something is meant for it; otherwise it is just not ready yet.
+        $tooOld = $enabled ? $this->sync->onlyMeant($ready['too_old']) : [];
+        $notReady = count($ready['too_old']) - count($tooOld);
         $assigned = $this->sync->assignedDeviceIds();
 
         $byStatus = [];
@@ -75,6 +77,8 @@ final class PrintingOverview
             'by_status' => $byStatus,
             'refused' => $list,
             'refused_total' => count($refusedIds),
+            'agent_old_waiting' => $notReady,
+            'min_agent' => PrintingRules::MIN_AGENT_VERSION,
         ];
     }
 

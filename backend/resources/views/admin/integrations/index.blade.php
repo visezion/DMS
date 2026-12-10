@@ -41,14 +41,19 @@
             <div class="border border-slate-200 rounded-xl p-3 mb-3" data-instance="{{ $instance->id }}">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                        <div class="font-medium">{{ $instance->name }} <span class="text-xs text-slate-500">({{ $m?->name ?? $instance->connector }})</span></div>
+                        @php
+$typeName = (string) ($m?->name ?? $instance->connector);
+$typeNameLocal = app(\App\Support\UiTextLocalizer::class)->translatePlain($typeName, app()->getLocale())['text'];
+$sameAsType = in_array(trim($instance->name), [trim($typeName), trim($typeNameLocal)], true);
+@endphp
+                        <div class="font-medium">@if($sameAsType)<span>{{ $instance->name }}</span>@else<span translate="no">{{ $instance->name }}</span>@endif @if(!$sameAsType) <span class="text-xs text-slate-500">&middot; <span>{{ $typeName }}</span></span>@endif</div>
                         <div class="mt-1 flex items-center gap-2 text-xs">
                             <span class="rounded-full px-2 py-0.5 {{ $badge[$instance->state] ?? 'bg-slate-100 text-slate-600' }}" data-state-badge>{{ $instance->state }}</span>
                             @if($instance->last_checked_at)<span class="text-slate-500"><span>checked</span> <span translate="no">{{ $instance->last_checked_at->diffForHumans() }}</span></span>@endif
                             @if($instance->circuitOpen())<span class="text-amber-700"><span>paused until</span> <span translate="no">{{ $instance->circuit_open_until->format('H:i') }}</span> <span>(repeated failures)</span></span>@endif
                         </div>
                         @if($instance->last_error)@php $lastError = \App\Support\IntegrationErrorText::explain((string) $instance->last_error); @endphp
-                        <div class="mt-1 text-xs text-red-700"><span>Last error:</span> <span>{{ $lastError['plain'] }}</span>@if($lastError['detail'])<details class="inline"><summary class="inline cursor-pointer text-slate-500">Technical detail</summary> <code translate="no" class="break-all">{{ $lastError['detail'] }}</code></details>@endif</div>@endif
+                        <div class="mt-1 text-xs text-red-700"><span>Last error:</span> <span>{{ $lastError['plain'] }}</span>@if($lastError['detail']) <details class="inline"><summary class="inline cursor-pointer text-slate-500">Technical detail</summary> <code translate="no" class="break-all">{{ $lastError['detail'] }}</code></details>@endif</div>@endif
                         @if(($m?->can('llm_provider')) && ! empty($instance->config['model']))
                             @php $lic = \App\Ai\ModelLicenceAdvisor::classify((string) $instance->config['model']); $licTone = ['green' => 'bg-green-100 text-green-800', 'amber' => 'bg-amber-100 text-amber-800', 'red' => 'bg-red-100 text-red-800', 'unknown' => 'bg-slate-100 text-slate-700'][$lic['level']]; @endphp
                             <div class="mt-1 text-xs" data-model-licence><span class="rounded-full px-2 py-0.5 {{ $licTone }}">{{ $lic['level'] }}</span> {{ $lic['family'] }} ({{ $lic['licence'] }}): {{ $lic['note'] }} <span class="text-slate-500">Guidance, not legal advice; DMS ships no model weights.</span></div>

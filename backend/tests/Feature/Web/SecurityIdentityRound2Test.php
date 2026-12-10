@@ -51,7 +51,7 @@ class SecurityIdentityRound2Test extends TestCase
     {
         $user = $this->profileUser();
 
-        foreach (['12345678', 'short1', 'onlylettersonlyletters'] as $weak) {
+        foreach (['12345678', 'short1', 'onlylettersonlyletters', 'aaaaaaaaaaaa'] as $weak) {
             $this->actingAs($user)->post(route('admin.profile.update'), $this->profileData($user, ['password' => $weak, 'password_confirmation' => $weak, 'current_password' => 'current-pass-123']))->assertSessionHasErrors('password');
         }
         $this->assertTrue(Hash::check('current-pass-123', $user->fresh()->password));
@@ -112,7 +112,55 @@ class SecurityIdentityRound2Test extends TestCase
         $this->assertSame('Reveal local administrator passwords', PermissionLabels::label('directory.laps.reveal'));
         $this->assertSame('Assign printers to computers', PermissionLabels::label('printing.deploy'));
         $this->assertNotNull(PermissionLabels::description('printing.manage'));
-        $this->assertSame('View', PermissionLabels::label('assets.view'));
+        $this->assertSame('View assets', PermissionLabels::label('assets.view'));
         $this->assertSame('Group Policy', PermissionLabels::group('gpo'));
+    }
+
+    public function test_every_permission_has_a_short_name_and_a_description_and_no_raw_key_in_the_help(): void
+    {
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        foreach (\App\Models\Permission::query()->pluck('slug') as $slug) {
+            $words = str_word_count(PermissionLabels::label((string) $slug));
+            $this->assertGreaterThanOrEqual(2, $words, $slug.' has a one-word name');
+            $this->assertLessThanOrEqual(5, $words, $slug.' has a long name');
+            $this->assertNotEmpty(PermissionLabels::description((string) $slug), $slug.' has no description');
+        }
+
+        $help = (string) file_get_contents(resource_path('page-help/directory-access-settings.php'));
+        $this->assertStringNotContainsString('access write permission', $help);
+    }
+
+    public function test_a_too_short_new_password_gets_a_clear_message_in_both_languages(): void
+    {
+        $user = $this->profileUser();
+        $data = $this->profileData($user, ['password' => 'short1', 'password_confirmation' => 'short1', 'current_password' => 'current-pass-123']);
+
+        $this->withSession(['locale' => 'en'])->actingAs($user)->post(route('admin.profile.update'), $data)->assertSessionHasErrors(['password' => 'The password field must be at least 12 characters.']);
+
+        $this->withSession(['locale' => 'tr'])->actingAs($user)->post(route('admin.profile.update'), $data)->assertSessionHasErrors(['password' => 'Parola alanı en az 12 karakter olmalıdır.']);
+    }
+
+    public function test_schedule_and_blackout_name_errors_use_a_human_name(): void
+    {
+        try {
+            app(\App\Services\Protection\Maintenance\BlackoutService::class)->create(['name' => ''], null);
+            $this->fail('An empty name must be refused.');
+        } catch (\App\Exceptions\ProtectionException $e) {
+            $this->assertSame(['Enter a name of up to 160 characters.'], $e->errors['name']);
+        }
+
+        try {
+            app(\App\Services\Protection\Maintenance\MaintenanceScheduleService::class)->create(['name' => ''], 1);
+            $this->fail('An empty name must be refused.');
+        } catch (\App\Exceptions\ProtectionException $e) {
+            $this->assertSame(['Enter a name of up to 160 characters.'], $e->errors['name']);
+        }
+    }
+
+    public function test_a_blackout_date_range_has_a_space_after_the_dash(): void
+    {
+        $view = (string) file_get_contents(resource_path('views/admin/protection/schedules.blade.php'));
+        $this->assertStringContainsString('&ndash;</span> <span>', $view);
+        $this->assertStringNotContainsString('&ndash;</span><span>', $view);
     }
 }

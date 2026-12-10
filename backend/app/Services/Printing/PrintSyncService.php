@@ -128,6 +128,25 @@ class PrintSyncService
         return array_fill_keys(array_values(array_unique($ids)), true);
     }
 
+    /**
+     * Of the given device ids, the PCs that are meant to get something from DMS: a printer (directly or through a group) or the
+     * PaperCut client settings. PCs that are not meant for anything are never "refused", whatever their agent version.
+     *
+     * @param  array<string,mixed>  $deviceIdsByKey  keys are device ids
+     * @return array<string,mixed> the same array without the PCs nothing is meant for
+     */
+    public function onlyMeant(array $deviceIdsByKey): array
+    {
+        if ($deviceIdsByKey === []) {
+            return [];
+        }
+        if ($this->desired->managesPaperCutClient()) {
+            return $deviceIdsByKey;
+        }
+
+        return array_intersect_key($deviceIdsByKey, $this->assignedDeviceIds());
+    }
+
     /** @return list<string> the members of a group of this organization */
     public function devicesForGroup(string $groupId): array
     {

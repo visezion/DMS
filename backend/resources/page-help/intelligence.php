@@ -465,6 +465,7 @@ return [
         'sees' => [
             'Simulation Preview: recommended action, mode and status, rationale and the full preview as JSON.',
             'Before you run a simulation the preview area only shows a hint.',
+            'The form labels and preview headings are written out in plain words (for example Trigger source, Risk score); the rationale lists the matched signals and the recommended action in your language.',
             'Device, finding and incident lists show the 50 most recent entries.',
         ],
         'know' => [

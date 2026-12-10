@@ -35,6 +35,8 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- Dashboard texts: the autonomous simulation form and preview use plain labels, runbooks on the Docs page are shown as formatted text,
+  assistant citations and integration card names are shown in the page language without repeating the connector name.
 - A PC enrolled with a USB kit or a sealed-image token into a group never received that group's policies and packages.
   It now does (and also receives that group's printers).
 - After DMS was moved to another drive or folder (restore, new server), it could no longer read its signing keys because

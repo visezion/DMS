@@ -52,7 +52,7 @@ class AiAssistant
         $device = Device::query()->findOrFail($device->id); // tenant-scoped re-read: a device of another organisation is a 404
         $max = (int) config('automation.ai.max_context_items', 40);
         $facts = [
-            'device' => ['hostname' => $device->hostname, 'os' => $device->os_name, 'agent' => $device->agent_version, 'status' => $device->status, 'last_seen' => optional($device->last_seen_at)->toIso8601String()],
+            'device' => ['hostname' => $device->hostname, 'os' => $device->os_name, 'agent' => $device->agent_version, 'status' => $device->presence(), 'last_seen' => optional($device->last_seen_at)->toIso8601String()],
             'protection_events' => ProtectionEvent::query()->where('device_id', $device->id)->latest('occurred_at')->limit(min(15, $max))->get(['type', 'severity', 'message', 'occurred_at'])->toArray(),
             'security_events' => DeviceSecurityEvent::query()->where('device_id', $device->id)->latest('occurred_at')->limit(min(15, $max))->get(['kind', 'severity', 'detail', 'occurred_at'])->toArray(),
             'recent_job_results' => JobRun::query()->where('device_id', $device->id)->latest('created_at')->limit(10)->get(['status', 'last_error', 'created_at'])->toArray(),

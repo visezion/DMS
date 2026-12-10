@@ -38,7 +38,7 @@
                             <button class="pr-btn pr-btn-secondary pr-btn-sm" name="decision" value="reject" type="submit" formnovalidate>Reject</button>
                         </form>
                     @elseif ($approval->status === 'pending')
-                        <p class="mt-1">Waiting for a person with helpdesk.manage, who confirms with their password.</p>
+                        <p class="mt-1">Waiting for a person who manages the helpdesk, who confirms with their password.</p>
                     @endif
                 </div>
             @endif
@@ -59,7 +59,7 @@
                 </ul>
                 @if ($can['work'])
                     <form method="post" action="{{ route('admin.helpdesk.comment', ['ticketId' => $ticket->id]) }}" class="mt-3 space-y-2" data-comment-form>@csrf
-                        <textarea class="pr-field w-full" name="body" rows="3" required maxlength="20000" placeholder="Write a comment"></textarea>
+                        <textarea class="pr-field w-full" name="body" rows="3" required maxlength="20000" placeholder="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Write a comment', app()->getLocale())['text'] }}"></textarea>
                         <div class="flex flex-wrap items-center gap-2">
                             <select name="visibility" class="pr-field"><option value="internal">Internal note (team only)</option><option value="public">Public reply (the requester may see it)</option></select>
                             <button class="pr-btn" type="submit">Add comment</button>
@@ -101,8 +101,8 @@
                     <ul class="mt-2 space-y-1 text-sm">
                         <li>{{ $device->hostname }}: {{ $health['status'] }}, last seen {{ $health['last_seen']?->diffForHumans() ?? 'never' }}</li>
                         <li>{{ $health['os'] }}, agent {{ $health['agent'] ?: 'unknown' }}</li>
-                        <li>Protection: {{ $health['protection'] ?? 'not installed' }}</li>
-                        <li>Health score: {{ $health['health'] ? $health['health']['score'].' ('.$health['health']['band'].')' : 'no score yet' }}</li>
+                        <li><span>Protection</span>: <span>{{ $health['protection'] ?? 'not installed' }}</span></li>
+                        <li><span>Health score</span>: @if ($health['health'])<span translate="no">{{ $health['health']['score'] }}</span> (<span>{{ $health['health']['band'] }}</span>)@else<span>no score yet</span>@endif</li>
                     </ul>
                     @if ($actions !== [])
                         <p class="mt-2 text-xs font-semibold text-slate-600">Go to</p>
@@ -113,8 +113,18 @@
                 @endif
                 @if ($can['work'])
                     <form method="post" action="{{ route('admin.helpdesk.update', ['ticketId' => $ticket->id]) }}" class="mt-3 space-y-2">@csrf
-                        <input class="pr-field w-full" name="device_id" value="{{ $ticket->device_id }}" placeholder="device id">
-                        <input class="pr-field w-full" name="asset_id" value="{{ $ticket->asset_id }}" placeholder="asset id">
+                        <label class="block text-xs text-slate-600">Device
+                            <select name="device_id" class="pr-field w-full"><option value="">No device</option>
+                                @if ($device && ! $devices->contains('id', $device->id))<option value="{{ $device->id }}" selected translate="no">{{ $device->hostname }}</option>@endif
+                                @foreach ($devices as $d)<option value="{{ $d->id }}" @selected((string) $ticket->device_id === (string) $d->id) translate="no">{{ $d->hostname }}</option>@endforeach
+                            </select>
+                        </label>
+                        <label class="block text-xs text-slate-600">Asset
+                            <select name="asset_id" class="pr-field w-full"><option value="">No asset</option>
+                                @if ($asset && ! $assets->contains('id', $asset->id))<option value="{{ $asset->id }}" selected translate="no">{{ $asset->asset_tag }} - {{ $asset->name }}</option>@endif
+                                @foreach ($assets as $a)<option value="{{ $a->id }}" @selected((string) $ticket->asset_id === (string) $a->id) translate="no">{{ $a->asset_tag }} - {{ $a->name }}</option>@endforeach
+                            </select>
+                        </label>
                         <button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Update link</button>
                     </form>
                 @endif

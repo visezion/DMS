@@ -272,7 +272,7 @@ return [
             'A red "super-admin" tag for users that hold the super-admin role.',
         ],
         'know' => [
-            'Needs access permission. Changing accounts needs access write permission.',
+            'You need the "View users and roles" permission to open this page. Changing accounts needs "Change users and roles".',
             'You cannot delete or deactivate your own account.',
             'At least one active platform super-admin must always remain.',
             'Only roles from the same scope as the user can be assigned. Inactive users fail every permission check.',
@@ -294,7 +294,7 @@ return [
             'A note on the super-admin card that it cannot be edited.',
         ],
         'know' => [
-            'Needs access permission. Changing roles needs access write permission.',
+            'You need the "View users and roles" permission to open this page. Changing roles needs "Change users and roles".',
             'The super-admin role has fixed full access. It cannot be edited or deleted.',
             'A slug uses lowercase letters, numbers, dots, dashes or underscores and must be unique.',
             'Keep roles small and specific. Changes take effect for all users with the role.',
@@ -320,7 +320,7 @@ return [
         ],
         'know' => [
             'The HTTPS and environment values are stored in platform settings. The .env file is not changed, and the environment name itself cannot be changed here.',
-            'Kill switch and ops settings need the jobs write permission. Enrollment tokens need the devices write permission.',
+            'The kill switch and operations settings need the "Create and run jobs" permission. Enrollment tokens need the "Change devices" permission.',
             'With Endpoint Intelligence off, its menu entries are hidden and its pages redirect to the overview.',
             'Run commands only if their script hash is allowed, unless auto-allow is ticked.',
         ],

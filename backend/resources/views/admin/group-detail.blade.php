@@ -98,7 +98,7 @@
                 <p class="text-xs text-slate-500 mt-1">Applies composable lockdown controls to this group using your existing policy engine.</p>
             </div>
             <div class="group-detail-subpanel rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
-                Target: <span class="font-semibold text-slate-800">{{ $group->name }}</span>
+                Target: <span class="font-semibold text-slate-800" translate="no">{{ $group->name }}</span>
             </div>
         </div>
 
@@ -301,7 +301,7 @@
                 @forelse($policies as $policy)
                     <div class="group-detail-list-card rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 flex items-start justify-between gap-2">
                         <div class="min-w-0">
-                            <p class="text-sm font-medium text-slate-900 truncate">{{ $policy->policy_name }}</p>
+                            <p class="text-sm font-medium text-slate-900 truncate" translate="no">{{ $policy->policy_name }}</p>
                             <p class="text-[11px] text-slate-500 font-mono truncate">{{ $policy->policy_slug }}</p>
                             <p class="text-[11px] text-slate-500">version: {{ $policy->version_number }} | status: {{ $policy->policy_version_status }}</p>
                         </div>
@@ -372,7 +372,7 @@
                     <div class="group-detail-list-card rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <p class="text-sm font-medium text-slate-900 truncate">{{ $pkg->package_name ?? 'Unknown package' }} <span class="text-[11px] text-slate-500">v{{ $pkg->package_version ?? '-' }}</span></p>
+                                <p class="text-sm font-medium text-slate-900 truncate">@if(filled($pkg->package_name ?? null))<span translate="no">{{ $pkg->package_name }}</span>@else Unknown package @endif <span class="text-[11px] text-slate-500">v{{ $pkg->package_version ?? '-' }}</span></p>
                                 <p class="text-[11px] text-slate-500 font-mono truncate">{{ $pkg->package_slug ?? '-' }} | {{ $pkg->job_type }}</p>
                                 <p class="text-[11px] text-slate-500">
                                     job: {{ $pkg->job_status }} |
