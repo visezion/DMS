@@ -50,6 +50,9 @@ final class HardeningControls
             ->where('updated_at', '>=', now()->subHours(24))
             ->count();
 
+        $trustRoot = app(\App\Services\Trust\TrustRootService::class)->status();
+        $trustRootGood = $trustRoot['state'] === 'ready' && $trustRoot['unpinned_devices'] === 0;
+
         $controls = [
             [
                 'title' => 'Disable signature bypass',
@@ -144,6 +147,19 @@ final class HardeningControls
                 },
                 'action_label' => 'How to change it',
                 'action_route' => route('admin.docs').'#server-mode',
+            ],
+            [
+                'title' => 'Agent trust root',
+                'status' => $trustRootGood ? 'good' : 'warning',
+                'priority' => $trustRoot['state'] === 'ready' ? 'high' : 'critical',
+                'description' => match (true) {
+                    $trustRoot['state'] === 'missing' => 'No agent trust root exists: agents cannot verify commands and every job fails with E_SIG_UNKNOWN_KID. Create it.',
+                    $trustRoot['state'] === 'unreadable' => 'The agent trust root private key cannot be read (APP_KEY changed or key file missing). Restore it from a backup.',
+                    $trustRoot['unpinned_devices'] > 0 => 'Some devices do not trust the agent trust root (their jobs fail with E_SIG_UNKNOWN_KID). Reinstall their agent with a new installer.',
+                    default => 'The agent trust root exists and all reporting devices trust it.',
+                },
+                'action_label' => $trustRootGood ? 'Open Certificates' : 'Fix it',
+                'action_route' => route('admin.settings.certificates.index').'#trust-root',
             ],
             [
                 'title' => 'Monitor stale active job runs',

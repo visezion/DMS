@@ -60,7 +60,7 @@ Route::middleware('guest')->group(function () use ($standaloneMode) {
     Route::post('/admin/login/mfa/cancel', [AdminAuthController::class, 'cancelMfa'])->name('admin.login.mfa.cancel');
 });
 
-Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () use ($standaloneMode) {
+Route::middleware('auth')->prefix('admin')->name('admin.')->whereUuid('deviceId')->group(function () use ($standaloneMode) {
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 
     Route::get('/', [DashboardController::class, 'dashboard'])->name('dashboard');

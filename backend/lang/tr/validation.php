@@ -149,6 +149,7 @@ return [
         'email' => 'e-posta',
         'password' => 'parola',
         'confirm_password' => 'parola onayı',
+        'offer_days' => 'kök teklif süresi (gün)',
         'description' => 'açıklama',
         'category' => 'kategori',
         'version' => 'sürüm',

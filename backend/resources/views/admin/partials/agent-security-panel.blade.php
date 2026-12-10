@@ -17,6 +17,14 @@
             <dt class="text-slate-500">run_command enabled</dt><dd class="font-mono">{{ !empty($agentSecurity['run_command_enabled']) ? 'yes' : 'no' }}</dd>
             <dt class="text-slate-500">Reported</dt><dd class="font-mono">{{ $agentSecurity['reported_at'] ?? '-' }}</dd>
         </dl>
+        @if($trustHint = \App\Support\Admin\AgentTrustHint::forTrustStatus($agentSecurity['trust_status'] ?? null))
+            <div class="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="alert" data-trust-hint>
+                <p>{{ $trustHint }}</p>
+                @if(auth()->user()?->hasPermission('platform.admin'))
+                    <p class="mt-1"><a class="underline" href="{{ route('admin.settings.certificates.index') }}#trust-root">Check the trust root of this server</a></p>
+                @endif
+            </div>
+        @endif
     @else
         <p class="text-sm text-slate-500 mb-3">This agent has not reported its security status (older agent build).</p>
     @endif

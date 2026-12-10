@@ -156,6 +156,7 @@ return [
         'inventory_full_interval_minutes' => 'full inventory interval (minutes)',
         'inventory_collect_interval_seconds' => 'inventory collection interval (seconds)',
         'confirm_password' => 'password confirmation',
+        'offer_days' => 'root offer window (days)',
         'type' => 'type',
         'summary' => 'summary',
         'outcome' => 'outcome',

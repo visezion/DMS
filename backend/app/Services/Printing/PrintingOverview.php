@@ -127,10 +127,10 @@ final class PrintingOverview
         $groupIds = DB::table('device_group_memberships')->where('device_id', $device->id)->pluck('device_group_id')->map(fn ($id) => (string) $id)->all();
         $assignments = PrinterAssignment::query()
             ->where(fn ($q) => $q->where(fn ($d) => $d->where('target_type', 'device')->where('target_id', $device->id))
-                ->orWhere(fn ($g) => $g->where('target_type', 'group')->whereIn('target_id', $groupIds ?: ['-'])))
+                ->when($groupIds !== [], fn ($q2) => $q2->orWhere(fn ($g) => $g->where('target_type', 'group')->whereIn('target_id', $groupIds))))
             ->get();
         $printers = Printer::query()->whereIn('id', $assignments->pluck('printer_id')->unique()->all())->orderBy('name')->get();
-        $groupNames = DeviceGroup::query()->whereIn('id', $groupIds ?: ['-'])->pluck('name', 'id');
+        $groupNames = $groupIds === [] ? collect() : DeviceGroup::query()->whereIn('id', $groupIds)->pluck('name', 'id');
         $states = PrintDeviceState::query()->where('device_id', $device->id)->get()->keyBy('printer_id');
         $sync = PrintDeviceSync::query()->where('device_id', $device->id)->first();
         $inv = (array) data_get($device->tags, 'inventory.printers', []);

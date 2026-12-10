@@ -219,6 +219,11 @@ class AgentReleaseController extends Controller
      */
     private function buildAgentInstallerBundle(Request $request, array $data, AuditLogger $auditLogger): array
     {
+        // Refused, not silently built: an agent installed without the trust root has no command keys and can never run a job.
+        if (app(\App\Services\Trust\TrustRootService::class)->active() === null) {
+            throw new \InvalidArgumentException('No agent trust root exists on this server, so an installer built now would install an agent that can never run a job (E_SIG_UNKNOWN_KID). Create the trust root first (Settings, Certificates and trust, Create the agent trust root; or run php artisan dms:trust-root ensure on the server), then build the installer again.');
+        }
+
         $release = AgentRelease::query()->findOrFail((string) $data['release_id']);
         $expiresAt = now()->addHours((int) ($data['expires_hours'] ?? 24));
         $requestPublicBase = rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/');

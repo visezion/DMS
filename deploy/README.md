@@ -146,7 +146,7 @@ docker compose --env-file docker.env -f docker-compose.prod.yml ps        # all 
 `scripts/dmsctl` wraps the steps above for a Linux host (needs Docker with the compose plugin, openssl, curl). Full reference: `docs/strategy/SETUP_AND_PKI.md`.
 
 ```bash
-deploy/scripts/dmsctl install --url https://dms.example.org   # env files with random secrets, compose up, migrate, prints the setup token
+deploy/scripts/dmsctl install --url https://dms.example.org   # env files with random secrets, compose up, migrate, creates the agent trust root, prints the setup token
 # open http://<host>/setup, enter the token, finish the wizard (admin + MFA, server address, certificates)
 deploy/scripts/dmsctl mode production                         # HTTPS only (nginx on 443, HTTP redirected) with the internal CA certificate
 deploy/scripts/dmsctl mode testing                            # back to plain HTTP only (test servers); dmsctl mode shows the current mode
@@ -155,6 +155,8 @@ DMS_BACKUP_AGE_RECIPIENT=age1... deploy/scripts/dmsctl backup # encrypted: DB + 
 deploy/scripts/dmsctl restore FILE --verify                   # check a backup without touching the system
 deploy/scripts/dmsctl upgrade                                 # dump, pull, build, migrate, health check, rollback on failure
 ```
+
+Agent trust root: `install`, `upgrade` and `restore` (and `docker-deploy.sh`, `deploy.sh`, `deploy/windows/install.ps1` and the setup wizard) run `php artisan dms:trust-root ensure`. It creates the Ed25519 root that every agent pins and that signs the command keys, but only when none exists and no PC is enrolled yet; it never rotates and never replaces a root. Without it a new agent fails every job with `E_SIG_UNKNOWN_KID`. Check: `dmsctl status` prints `dms:trust-root status` (look for `Active root`), or Settings > Certificates & trust. A server that already has PCs and no root is only warned about (`NO TRUST ROOT`); create it on purpose with `dmsctl exec php artisan dms:trust-root init --offer-days=0` or with the button in Settings > Certificates & trust, then reinstall the agent on PCs that were installed before the root existed, with an installer built afterwards (Agent delivery refuses to build one while no root exists). A failing step is shown as a warning and never rolls back an install or upgrade. `install.sh` (menu, upgrade, repair, fresh install) then runs `dmsctl trust-check` and prints a console warning with the fix when there is still no root.
 
 TLS files: the internal CA (or the wizard / Settings > Certificates & trust) writes `fullchain.pem`, `privkey.pem`, `ca.pem`, `ca-chain.pem` to
 `${APP_SHARED_DIR}/storage/app/pki/deploy`. `docker/docker-compose.tls.yml` mounts that folder read-only into nginx and swaps in `docker/nginx/tls.conf`

@@ -344,6 +344,9 @@
                             <div class="jd-failure mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs">
                                 <p class="font-semibold text-rose-800">Failure Diagnostics</p>
                                 <p class="mt-1 text-rose-700">{{ $errorHeadline !== '' ? $errorHeadline : 'No explicit error message was captured.' }}</p>
+                                @if($trustHint = \App\Support\Admin\AgentTrustHint::forError($run->last_error))
+                                    <p class="mt-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900" data-trust-hint>{{ $trustHint }}</p>
+                                @endif
                                 <div class="mt-2 grid gap-1 text-rose-800 sm:grid-cols-2">
                                     <p><span class="font-semibold">Exit Code:</span> {{ $run->exit_code ?? '-' }}</p>
                                     <p><span class="font-semibold">Started:</span> {{ $run->started_at ?: '-' }}</p>

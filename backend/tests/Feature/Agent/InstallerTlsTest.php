@@ -22,6 +22,7 @@ use Tests\TestCase;
 class InstallerTlsTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\CreatesTrustRoot;
 
     private string $dir;
 
@@ -30,6 +31,7 @@ class InstallerTlsTest extends TestCase
         parent::setUp();
         $this->dir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-installer-tls-'.bin2hex(random_bytes(4));
         config(['dms.pki.dir' => $this->dir.'/keys', 'dms.pki.deploy_dir' => $this->dir.'/deploy', 'dms.trust.ca_certificate_path' => null]);
+        $this->createTrustRoot();
     }
 
     protected function tearDown(): void

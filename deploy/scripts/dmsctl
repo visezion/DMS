@@ -99,7 +99,22 @@ compose() {
   "$DOCKER_BIN" compose --env-file "$DOCKER_ENV" "${files[@]}" ${profile[@]+"${profile[@]}"} "$@"
 }
 
-artisan() { compose exec -T app php artisan "$@"; }
+# Artisan and `dmsctl exec` run as the web user (www-data, uid 82 in the alpine image), never as root: files they create in
+# storage (trust root and PKI keys, logs, caches) must stay readable by php-fpm, or the keyset and the dashboard fail with 500.
+WEB_USER="${DMS_WEB_USER:-www-data}"
+artisan() { compose exec -T -u "$WEB_USER" app php artisan "$@"; }
+
+# The agent trust root signs the command keys the PCs verify. A server without one makes every freshly installed agent
+# fail every job with E_SIG_UNKNOWN_KID, so install, upgrade and restore make sure it exists (idempotent: nothing is
+# created when one exists, nothing is rotated, and a server that already has enrolled PCs is only warned about, because
+# creating a root for PCs in their legacy migration window is the operator's decision).
+# A failure is shown loudly but never rolls back or aborts an otherwise good step.
+ensure_trust_root() {
+  if ! artisan dms:trust-root ensure --no-interaction; then
+    warn "The agent trust root is missing or unusable. PCs cannot run any job until it is fixed. Check: dmsctl status; then dmsctl exec php artisan dms:trust-root ensure (or Settings > Certificates and trust in the dashboard)."
+  fi
+  return 0
+}
 
 env_get() { # env_get FILE KEY
   local line
@@ -223,6 +238,7 @@ cmd_install() {
   artisan migrate --force --no-interaction
   artisan storage:link --no-interaction >/dev/null 2>&1 || true
   artisan config:cache --no-interaction >/dev/null 2>&1 || true
+  ensure_trust_root
 
   log "Installed. No account exists yet."
   cmd_setup_token
@@ -558,6 +574,7 @@ cmd_restore() {
   prepare_dirs
   compose up -d
   wait_healthy 60 || fail "The app did not come back after the restore."
+  ensure_trust_root
   log "Restore finished. Check: dmsctl status"
 }
 
@@ -666,11 +683,13 @@ cmd_upgrade() {
   fi
 
   local ok=1
+  prepare_dirs # also gives storage back to the web user if an older dmsctl created root-owned files there
   { compose build && compose up -d && wait_healthy 100 && artisan migrate --force --no-interaction \
       && artisan config:cache --no-interaction >/dev/null && sleep 5 && http_health; } || ok=0
 
   if [[ "$ok" -eq 1 ]]; then
     log "Upgrade succeeded."
+    ensure_trust_root
     return 0
   fi
 
@@ -689,7 +708,10 @@ cmd_upgrade() {
   exit 1
 }
 
-cmd_exec() { need "$DOCKER_BIN"; compose exec app "$@"; }
+cmd_exec() { # runs as the web user; DMS_EXEC_AS_ROOT=1 for the rare root-only task (then fix ownership: dmsctl repair)
+  need "$DOCKER_BIN"
+  if [[ "${DMS_EXEC_AS_ROOT:-0}" == 1 ]]; then compose exec app "$@"; else compose exec -u "$WEB_USER" app "$@"; fi
+}
 
 # Service names come from the compose file; anything else is refused before it reaches docker.
 service_arg() { [[ -z "${1:-}" || "$1" =~ ^[a-z][a-z0-9-]*$ ]] || fail "Unknown service name: $1"; }
@@ -802,6 +824,7 @@ main() {
       [[ -x "$REPO_DIR/deploy/scripts/install.sh" || -f "$REPO_DIR/deploy/scripts/install.sh" ]] || fail "install.sh not found."
       exec bash "$REPO_DIR/deploy/scripts/install.sh" --menu ;;
     exec) cmd_exec "$@" ;;
+    trust-check) artisan dms:trust-root ensure --require --no-interaction ;;
     help | -h | --help) usage ;;
     *) usage; fail "Unknown command: $cmd" ;;
   esac

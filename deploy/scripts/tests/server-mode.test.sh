@@ -21,6 +21,9 @@ STUBS="$WORK/stubs"; mkdir -p "$STUBS"
 cat >"$STUBS/docker" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$STUB_LOG"
+# STUB_FAIL=<text>: any docker call whose arguments contain it fails (exit 1). pg_dump answers with a byte so the upgrade's dump is not empty.
+[[ -n "${STUB_FAIL:-}" && "$*" == *"$STUB_FAIL"* ]] && exit 1
+[[ "$*" == *pg_dump* ]] && printf 'PGDUMP'
 exit 0
 EOF
 cat >"$STUBS/curl" <<'EOF'
@@ -262,6 +265,45 @@ expect_has "a normal start leaves the user's terminal alone" "$keys" "untouched=
 expect_has "tui_end restores the user's terminal" "$keys" 'stty "$USER_TTY_STTY" < "$USER_TTY"'
 desc="$(sed -n '/first_desc=/p' "$INSTALL")"
 expect_has "the menu names a test version given with DMS_REF" "$desc" 'update the installation to $REF (DMS_REF'
+
+
+
+# The agent trust root: install, upgrade and restore make sure one exists (a server without it makes every new agent fail every
+# job with E_SIG_UNKNOWN_KID). A failure of the step is loud and never undoes the install or upgrade.
+echo "agent trust root"
+new_base; rm -rf "$BASE"
+inst="$WORK/inst1"; mkdir -p "$inst"
+out="$(APP_BASE="$inst" bash "$DMSCTL" install --dir "$inst" --url http://dms.test 2>&1)"; rc=$?
+expect_eq "install succeeds" "$rc" 0
+log="$(cat "$STUB_LOG")"
+expect_has "install ensures the trust root" "$log" "artisan dms:trust-root ensure --no-interaction"
+order="$(grep -nE 'artisan migrate|dms:trust-root ensure|dms:setup' "$STUB_LOG" | sed -E 's/.*(artisan migrate|dms:trust-root ensure|dms:setup).*/\1/' | tr '\n' ',')"
+expect_eq "after the migration and before the setup token" "$order" "artisan migrate,dms:trust-root ensure,dms:setup,"
+
+: >"$STUB_LOG"; inst="$WORK/inst2"; mkdir -p "$inst"
+out="$(STUB_FAIL='dms:trust-root ensure' APP_BASE="$inst" bash "$DMSCTL" install --dir "$inst" --url http://dms.test 2>&1)"; rc=$?
+expect_eq "a failing ensure does not fail the install" "$rc" 0
+expect_has "but is shown loudly" "$out" "The agent trust root is missing or unusable"
+expect_has "and the setup token is still issued" "$(cat "$STUB_LOG")" "dms:setup --web"
+
+: >"$STUB_LOG"
+out="$(APP_BASE="$inst" bash "$DMSCTL" upgrade --no-pull 2>&1)"; rc=$?
+expect_eq "upgrade succeeds" "$rc" 0
+expect_has "upgrade ensures the trust root after the migration" "$(grep -nE 'artisan migrate|dms:trust-root ensure' "$STUB_LOG" | tr '\n' ' ')" "artisan migrate"
+expect_has "upgrade runs the ensure step" "$(cat "$STUB_LOG")" "dms:trust-root ensure --no-interaction"
+expect_eq "the ensure step comes after the migration" "$(grep -nE 'artisan migrate|dms:trust-root ensure' "$STUB_LOG" | sed -E 's/.*(artisan migrate|dms:trust-root ensure).*/\1/' | tr '\n' ',')" "artisan migrate,dms:trust-root ensure,"
+
+: >"$STUB_LOG"
+out="$(STUB_FAIL='dms:trust-root ensure' APP_BASE="$inst" bash "$DMSCTL" upgrade --no-pull 2>&1)"; rc=$?
+expect_eq "a failing ensure does not roll back a good upgrade" "$rc" 0
+expect_has "the upgrade is reported as succeeded" "$out" "Upgrade succeeded."
+expect_not "no rollback happened" "$out" "Rolling back"
+expect_has "the failure is shown loudly" "$out" "The agent trust root is missing or unusable"
+
+expect_has "restore ensures the trust root as well" "$(sed -n '/^cmd_restore()/,/^}/p' "$DMSCTL")" "ensure_trust_root"
+expect_has "docker-deploy.sh ensures it after the migration" "$(cat "$HERE/../docker-deploy.sh")" "dms:trust-root ensure --no-interaction"
+expect_has "deploy.sh ensures it after the migration" "$(cat "$HERE/../deploy.sh")" "dms:trust-root ensure --no-interaction"
+expect_has "the Windows installer ensures it after the migration" "$(cat "$HERE/../../windows/install.ps1")" "'dms:trust-root', 'ensure'"
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAILED"
 ((FAILED == 0))

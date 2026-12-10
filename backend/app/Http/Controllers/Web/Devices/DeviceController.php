@@ -206,7 +206,8 @@ class DeviceController extends Controller
                 continue;
             }
             $packageVersionId = (string) ($payload['package_version_id'] ?? '');
-            if ($packageVersionId !== '' && ! array_key_exists($packageVersionId, $packageRunByVersion)) {
+            // The id is looked up in a uuid column below: a payload value that is not a uuid (a winget id, a typo) made PostgreSQL fail with 22P02 and the whole page with a 500.
+            if ($packageVersionId !== '' && \Illuminate\Support\Str::isUuid($packageVersionId) && ! array_key_exists($packageVersionId, $packageRunByVersion)) {
                 $packageRunByVersion[$packageVersionId] = (object) [
                     'run' => $run,
                     'job' => $job,

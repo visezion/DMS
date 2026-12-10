@@ -9,11 +9,12 @@ use Illuminate\Console\Command;
 class TrustRootCommand extends Command
 {
     protected $signature = 'dms:trust-root
-        {action=status : init | export-public | rotate | offer | status}
+        {action=status : init | ensure | export-public | rotate | offer | status}
         {--kid= : Key id for init/rotate (default generated)}
         {--offer-days= : init/offer: days the one-time root offer for pre-pinning agents stays open (0 closes it)}
         {--json : export-public: print the installer config JSON}
-        {--force : rotate: allow a second rotation while the previous one is still being published}';
+        {--force : rotate: allow a second rotation while the previous one is still being published}
+        {--require : ensure: exit with an error when there is still no root afterwards (devices exist, so none was created)}';
 
     protected $description = 'Manage the agent trust root (Ed25519 root key that signs the command keyset, root rotations and packages). Host operator / platform.admin only.';
 
@@ -24,11 +25,12 @@ class TrustRootCommand extends Command
         try {
             return match ($action) {
                 'init' => $this->init($trust, $audit),
+                'ensure' => $this->ensure($trust, $audit),
                 'rotate' => $this->rotate($trust, $audit),
                 'export-public' => $this->exportPublic($trust),
                 'offer' => $this->offer($trust, $audit),
                 'status' => $this->status($trust),
-                default => $this->failWith('Unknown action. Use init, export-public, rotate, offer or status.'),
+                default => $this->failWith('Unknown action. Use init, ensure, export-public, rotate, offer or status.'),
             };
         } catch (\RuntimeException|\InvalidArgumentException $exception) {
             return $this->failWith($exception->getMessage());
@@ -43,6 +45,41 @@ class TrustRootCommand extends Command
         $this->info("Trust root created: {$key->kid}");
 
         return $this->exportPublic($trust);
+    }
+
+    /**
+     * Idempotent: used by install, upgrade and deploy so a server never runs without a root. Prints only public facts.
+     */
+    private function ensure(TrustRootService $trust, AuditLogger $audit): int
+    {
+        $offer = $this->option('offer-days');
+        $outcome = $trust->ensure($offer !== null ? (int) $offer : null, $this->option('kid') ?: null);
+
+        if ($outcome['result'] === 'created') {
+            $key = $outcome['key'];
+            $audit->log('trust.root.init.auto', 'key_material', $key->kid, null, ['kid' => $key->kid, 'fingerprint_sha256' => $key->public_fingerprint_sha256], null);
+            $this->info("Trust root created: {$key->kid} (fingerprint sha256 {$key->public_fingerprint_sha256}). Agent installers built from this server now carry it.");
+
+            return self::SUCCESS;
+        }
+        if ($outcome['result'] === 'exists') {
+            $this->info("Trust root already exists: {$outcome['key']->kid}. Nothing to do.");
+            if (! $trust->isInitialised()) {
+                $this->warn('Its private key is NOT readable (APP_KEY changed or the key file is missing): keysets cannot be signed. Restore storage/app/keys and APP_KEY from the backup.');
+
+                return self::FAILURE;
+            }
+
+            return self::SUCCESS;
+        }
+
+        $this->warn('NO TRUST ROOT, and this server already has enrolled devices, so none was created automatically.');
+        $this->warn('Agents cannot run signed commands (E_SIG_UNKNOWN_KID) until one exists. Decide how to migrate them, then run:');
+        $this->warn('  php artisan dms:trust-root init --offer-days=0     (no one-time root offer; reinstall the agents with a new installer)');
+        $this->warn('  php artisan dms:trust-root init --offer-days=60    (agents enrolled before may pin the root once, during their migration window)');
+        $this->warn('or use Settings > Certificates and trust in the dashboard (Create the agent trust root).');
+
+        return $this->option('require') ? self::FAILURE : self::SUCCESS;
     }
 
     private function rotate(TrustRootService $trust, AuditLogger $audit): int
@@ -97,7 +134,7 @@ class TrustRootCommand extends Command
     {
         $public = $trust->publicKey();
         if (! $public) {
-            $this->warn('No trust root: keysets are served unsigned (legacy). Agents will stop accepting them after their migration window. Run dms:trust-root init.');
+            $this->warn('No trust root: keysets are served unsigned (legacy). A freshly enrolled agent refuses them (E_SIG_UNKNOWN_KID on every job), and agents enrolled earlier stop accepting them after their migration window. Run: php artisan dms:trust-root ensure (or init).');
 
             return self::SUCCESS;
         }

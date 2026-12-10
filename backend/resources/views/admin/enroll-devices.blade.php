@@ -7,6 +7,7 @@
 
 <div class="enroll-shell space-y-5">
     <x-ui.page-header title="Enroll Devices" description="Add new PCs" help="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
+    @include('admin.partials.trust-root-warning')
 
     @if (! empty($fromNetwork))
         <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-enroll-from-network role="note">

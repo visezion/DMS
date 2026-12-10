@@ -104,6 +104,14 @@ sudo dmsctl version     # installed version and the newest stable release
 
 Lost the token or it expired: `sudo dmsctl setup-token`.
 
+The installer also creates the **agent trust root** (the key every PC pins to verify the commands of this server). Without it every job on a new PC fails with `E_SIG_UNKNOWN_KID`. Check it:
+
+```bash
+sudo dmsctl status      # look for "Active root: root-..." in the dms:trust-root lines; "No trust root" is a problem
+```
+
+The same state is on **Settings > Certificates & trust** (card *Agent trust root*). If it is missing, create it there (password confirmation), or with `sudo dmsctl exec php artisan dms:trust-root ensure`.
+
 The same menu is there for everything later: `sudo dms-setup` (upgrade, HTTPS and Windows sign-in, start/stop/restart and
 logs, backup and restore, diagnostics, repair, uninstall). Every command also works directly with `sudo dmsctl ...`. For a
 script or a server without a full terminal, add the answers and it runs in plain text:
@@ -206,8 +214,9 @@ Before the first PC, check this list (also on the dashboard: Docs, "Prepare the 
 - The command made on Enroll Devices shows no red "The server certificate does not cover this address" box. Make a new
   command after you change the certificate or build a new agent.
 
-1. Build the agent installer in **Agent delivery** (`/admin/agent`). Build it *after* the internal CA exists, so the
-   installer carries the root certificate.
+1. Build the agent installer in **Agent delivery** (`/admin/agent`). Build it *after* the internal CA and the agent trust
+   root exist (the install and the wizard create both), so the installer carries the root certificate and the trust
+   root. Agent delivery refuses to build one, with a red warning, while the trust root is missing.
 2. Install it on 2 or 3 test PCs (a VM is best). Check they appear as online under Devices, and run one harmless job
    (inventory refresh) on each.
 3. Try the things you will use: a policy, a Group Policy refresh, a package install, and Windows sign-in if you use it.
@@ -303,6 +312,8 @@ Downgrades are refused: database migrations are not reverted, so going back mean
   the settings file `/opt/dms/shared/.env` is readable by root only, so DMS runs from a settings cache. Rebuild it with
   `sudo dmsctl exec php artisan config:cache`. Do not clear that cache on a Docker installation; change settings in
   `/opt/dms/shared/.env` and run `sudo dmsctl restart`, or use the menu (`sudo dms-setup`).
+- **`/api/v1/device/keyset` answers 500 or 503 (`trust_root_unusable`)**: a key file in storage was created by root (an older `dmsctl exec` ran as root) and the web server cannot read it. Fix: `sudo chown -R 82:82 /opt/dms/shared/storage` (an upgrade does it too). Current dmsctl runs artisan and `exec` as the web user.
+- **Every job on a PC fails with `E_SIG_UNKNOWN_KID`** (the device page says "This PC does not trust this server's command keys"; Agent security shows `not_provisioned` or `rejected`): the PC was installed before the agent trust root existed. Check the root as in A2, create it if it is missing, then **reinstall the agent on that PC with an installer downloaded from this server afterwards** (Agent delivery, then Enroll Devices). The PC cannot be repaired remotely because it cannot verify any command. An upgrade of a server that already has PCs and no root only warns ("NO TRUST ROOT"): create the root on purpose (Settings > Certificates & trust, or `sudo dmsctl exec php artisan dms:trust-root init --offer-days=0`).
 - **Upgrade failed:** `dmsctl upgrade` already put the previous images back. Migrations are not undone automatically.
   If the database must go back too, see "failed upgrade" in `BACKUP_AND_DR.md`.
 - **The whole server is lost:** new server, `install.sh` with the same version, then `dmsctl restore FILE --yes`. The

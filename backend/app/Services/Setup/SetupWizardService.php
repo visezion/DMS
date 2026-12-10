@@ -9,6 +9,7 @@ use App\Services\Pki\PkiService;
 use App\Services\Pki\SanList;
 use App\Services\Settings\SettingsService;
 use App\Services\TotpService;
+use App\Services\Trust\TrustRootService;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -32,6 +33,7 @@ class SetupWizardService
         private readonly AuditLogger $audit,
         private readonly TotpService $totp,
         private readonly MfaService $mfa,
+        private readonly TrustRootService $trust,
     ) {
     }
 
@@ -331,6 +333,24 @@ class SetupWizardService
         $this->settings->forget('setup.token_hash');
         $this->settings->forget('setup.token_expires_at');
         $this->audit->log('setup.completed', 'platform_setting', 'setup', null, ['pki_mode' => $this->settings->get('pki.mode')], $this->wizardAdmin()?->id);
+        $this->ensureTrustRoot();
+    }
+
+    /**
+     * A new server must not go live without the agent trust root: a freshly enrolled agent refuses the unsigned keyset
+     * and every job fails with E_SIG_UNKNOWN_KID. A failure here never blocks the setup (the dashboard shows the
+     * missing root and offers the fix).
+     */
+    private function ensureTrustRoot(): void
+    {
+        try {
+            $outcome = $this->trust->ensure();
+            if ($outcome['result'] === 'created') {
+                $this->audit->log('trust.root.init.auto', 'key_material', $outcome['key']->kid, null, ['kid' => $outcome['key']->kid, 'fingerprint_sha256' => $outcome['key']->public_fingerprint_sha256], $this->wizardAdmin()?->id);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
     }
 
     /**
@@ -346,6 +366,7 @@ class SetupWizardService
             'pki_mode' => $this->settings->get('pki.mode'),
             'root_fingerprint' => $this->pki->trustAnchorFingerprint(),
             'server_cert' => $this->pki->serverCertificate(),
+            'trust_root' => $this->trust->status()['state'],
         ];
     }
 }

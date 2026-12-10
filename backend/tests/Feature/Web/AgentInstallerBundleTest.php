@@ -16,6 +16,13 @@ use Tests\TestCase;
 class AgentInstallerBundleTest extends TestCase
 {
     use RefreshDatabase;
+    use \Tests\Support\CreatesTrustRoot;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->createTrustRoot();
+    }
 
     public function test_generated_installer_bundle_routes_are_accessible(): void
     {

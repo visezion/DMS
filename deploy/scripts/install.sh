@@ -897,6 +897,17 @@ health_check() {
   fail "The dashboard does not answer at $url. See: sudo dmsctl logs app"
 }
 
+# run_long hides the output of dmsctl unless it fails, and a missing agent trust root is only a warning there. Ask again
+# (dmsctl trust-check: ensure --require, which only fails when PCs are enrolled and there is still no root) and say it on the console, because every job fails until fixed.
+trust_root_notice() {
+  [[ -n "$DMSCTL" ]] || return 0
+  if "$DMSCTL" trust-check >>"$LOG_FILE" 2>&1 </dev/null; then
+    ok "The agent trust root is in place"
+  else
+    warn "There is no agent trust root, so PCs cannot run any job (E_SIG_UNKNOWN_KID). Fix: Settings > Certificates and trust in the dashboard (offer days 0), or: sudo dmsctl exec php artisan dms:trust-root init --offer-days=0. Then reinstall the agents with a new installer."
+  fi
+}
+
 finish() {
   step
   if [[ "$WITH_IDENTITY" == "1" ]]; then
@@ -979,7 +990,7 @@ flow_install() {
   install_docker
   fetch_repo
   start_dms
-  health_check
+  health_check; trust_root_notice
   finish
   prog_end
   summary
@@ -1022,7 +1033,7 @@ flow_upgrade() {  FLOW_STEPS=("Checking for a new release" "Upgrading DMS (datab
     || { prog_end; return 0; }
   step
   RUN_EXPECT=420 run_long "Upgrading to $latest" upgrade_to "$latest"
-  health_check
+  health_check; trust_root_notice
   prog_end
   tui_message "Upgraded" "DMS $(installed_version) is running."
 }
@@ -1039,7 +1050,7 @@ flow_repair() {
   ok "Docker is running"
   step
   RUN_EXPECT=300 run_long "Rebuilding and restarting" "$DMSCTL" upgrade --no-pull
-  health_check
+  health_check; trust_root_notice
   prog_end
   tui_message "Repaired" "DMS $(installed_version) is running again."
 }
@@ -1368,7 +1379,7 @@ main() {
   install_docker
   fetch_repo
   start_dms
-  health_check
+  health_check; trust_root_notice
   finish
   flow_done
   summary

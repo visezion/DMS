@@ -102,6 +102,81 @@ class TrustRootService
     }
 
     /**
+     * Idempotent first-start step used by the installers and upgrades (`dms:trust-root ensure`): creates the root only on
+     * a server that has none AND has no enrolled device. It never rotates and never replaces anything.
+     *
+     * Why not when devices exist: a server that already has agents and never had a root runs them in the legacy
+     * migration window. Creating the root changes what those agents must accept, so that is an operator decision
+     * (`dms:trust-root init --offer-days=N`, or the dashboard), never an automatic one. With no device there is nothing to
+     * migrate, so the offer window stays closed unless the caller asks for one.
+     *
+     * @return array{result:string,key:?KeyMaterial}  result: exists | created | devices_exist
+     */
+    public function ensure(?int $offerDays = null, ?string $kid = null): array
+    {
+        $existing = $this->active();
+        if ($existing !== null) {
+            return ['result' => 'exists', 'key' => $existing];
+        }
+        if ($this->enrolledDeviceCount() > 0) {
+            return ['result' => 'devices_exist', 'key' => null];
+        }
+        if (trim((string) config('app.key', '')) === '') {
+            throw new RuntimeException('APP_KEY is empty, so the trust root private key cannot be encrypted. Set APP_KEY first.');
+        }
+
+        return ['result' => 'created', 'key' => $this->init($kid, $offerDays ?? 0)];
+    }
+
+    /**
+     * Number of enrolled devices on the whole server (the root is global, not per tenant).
+     */
+    public function enrolledDeviceCount(): int
+    {
+        return \App\Models\Device::query()->withoutGlobalScopes()->count();
+    }
+
+    /**
+     * What the dashboard shows about the trust root.
+     *
+     * @return array{state:string,kid:?string,fingerprint_sha256:?string,offer_open:bool,offer_until:?string,enrolled_devices:int,unpinned_devices:int,unpinned_names:array<int,string>}
+     */
+    public function status(): array
+    {
+        $key = $this->active();
+        $state = $key === null ? 'missing' : ($this->readSecretKey($key) === null ? 'unreadable' : 'ready');
+        $public = $key ? $this->publicKey() : null;
+        $until = $this->settings->get('trust.root_offer_until');
+
+        $devices = 0;
+        $unpinned = 0;
+        $names = [];
+        \App\Models\Device::query()->withoutGlobalScopes()->select(['id', 'hostname', 'tags'])->orderBy('id')->chunk(500, function ($chunk) use (&$devices, &$unpinned, &$names): void {
+            foreach ($chunk as $device) {
+                $devices++;
+                $trust = data_get($device->tags, 'agent_security.trust_status');
+                if (is_string($trust) && in_array($trust, ['not_provisioned', 'rejected', 'legacy_unsigned'], true)) {
+                    $unpinned++;
+                    if (count($names) < 5) {
+                        $names[] = (string) $device->hostname;
+                    }
+                }
+            }
+        });
+
+        return [
+            'state' => $state,
+            'kid' => $key?->kid,
+            'fingerprint_sha256' => $public['fingerprint_sha256'] ?? null,
+            'offer_open' => $this->offerOpen(),
+            'offer_until' => is_string($until) && $until !== '' ? $until : null,
+            'enrolled_devices' => $devices,
+            'unpinned_devices' => $unpinned,
+            'unpinned_names' => $names,
+        ];
+    }
+
+    /**
      * Creates a new root, signed over by the current one. The old root stays `retiring` so that the rotation (signed by
      * it) can be published for `dms.trust.rotation_publish_days`. Only one hop is supported by the agent: do not rotate
      * again before the fleet has taken the previous rotation.
@@ -372,7 +447,15 @@ class TrustRootService
         if ($path === null) {
             return null;
         }
-        $contents = trim((string) file_get_contents($path));
+        // A key file the web user cannot read (created by root through `docker compose exec` without -u) must not become a PHP
+        // warning and a 500: report it once with the fix and treat the key as unusable.
+        $raw = is_readable($path) ? @file_get_contents($path) : false;
+        if ($raw === false) {
+            \Illuminate\Support\Facades\Log::error('The trust root key file is not readable by the web server user. Fix the ownership: chown -R 82:82 <shared>/storage (dmsctl repair does it).', ['kid' => $key->kid, 'path' => $path]);
+
+            return null;
+        }
+        $contents = trim($raw);
         if (! str_starts_with($contents, self::ENCRYPTED_PREFIX)) {
             return null; // root keys are always written encrypted; refuse anything else
         }

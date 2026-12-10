@@ -27,7 +27,7 @@ class SetupWizardTest extends TestCase
     {
         parent::setUp();
         $this->dir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-setup-test-'.bin2hex(random_bytes(4));
-        config(['dms.pki.dir' => $this->dir.'/keys', 'dms.pki.deploy_dir' => $this->dir.'/deploy']);
+        config(['dms.pki.dir' => $this->dir.'/keys', 'dms.pki.deploy_dir' => $this->dir.'/deploy', 'dms.trust.key_dir' => $this->dir.'/trust']);
     }
 
     protected function tearDown(): void
@@ -138,12 +138,19 @@ class SetupWizardTest extends TestCase
         $this->assertSame('internal', $settings->get('pki.mode'));
         $this->assertEqualsCanonicalizing(['dms.acme.test', '10.0.0.5'], $pki->serverCertificate()->sans);
 
-        $this->get(route('setup.step', ['step' => 'summary']))->assertOk()->assertSee('Acme School')->assertSee('ada@example.test');
+        $this->get(route('setup.step', ['step' => 'summary']))->assertOk()->assertSee('Acme School')->assertSee('ada@example.test')->assertSee('will be created when you finish');
+        $this->assertNull(app(\App\Services\Trust\TrustRootService::class)->active());
         $this->get(route('pki.root-ca'))->assertOk()->assertHeader('Content-Type', 'application/x-pem-file');
 
         $this->post(route('setup.complete'))->assertRedirect(route('admin.login'));
         $this->assertNotNull($settings->get('setup.completed_at'));
         $this->assertNull($settings->get('setup.token_hash'));
+        // Finishing the setup creates the agent trust root (a new server with no root cannot run any agent job); the offer window stays closed.
+        $trust = app(\App\Services\Trust\TrustRootService::class);
+        $this->assertNotNull($trust->active());
+        $this->assertTrue($trust->isInitialised());
+        $this->assertFalse($trust->offerOpen());
+        $this->assertContains('trust.root.init.auto', AuditLog::query()->pluck('action')->all());
 
         // locked for good: even the right (old) token and the unlocked session cannot reopen it
         foreach (['entry', 'unlock'] as $name) {

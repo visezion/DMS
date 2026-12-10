@@ -471,6 +471,9 @@
                             <p><span class="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5">Already Installed (Skipped)</span></p>
                         @endif
                         <p><span>Last Error:</span> <span translate="no">{{ $run->last_error ?: '-' }}</span></p>
+                        @if($trustHint = \App\Support\Admin\AgentTrustHint::forError($run->last_error))
+                            <p class="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900" data-trust-hint>{{ $trustHint }}</p>
+                        @endif
                         @php
                             $sigDebug = is_array($run->result_payload ?? null) ? ($run->result_payload['signature_debug'] ?? null) : null;
                         @endphp
@@ -616,6 +619,7 @@
             $jsDict[$rawStatus] = $jsLocalizer->translatePlain(\App\Support\Admin\JobTypeLabel::statusLabel($rawStatus), app()->getLocale())['text'];
         }
         // Build and agent version values read as a lowercase "unknown" value, not the capitalised status word.
+        $jsDict['trust_hint'] = $jsLocalizer->translatePlain(\App\Support\Admin\AgentTrustHint::TEXT, app()->getLocale())['text'];
         $jsDict['unknown_value'] = $jsLocalizer->translatePlain('unknown', app()->getLocale())['text'];
     @endphp
     <script>
@@ -705,6 +709,7 @@
                             <p>${tr('Status:')} ${escapeHtml(tr(String(run.status || '')))} | ${tr('Attempt:')} ${escapeHtml(run.attempt_count ?? 0)} | ${tr('Next Retry:')} ${escapeHtml(nextRetry)}</p>
                             ${skipBadge}
                             <p>${tr('Last Error:')} ${escapeHtml(lastError)}</p>
+                            ${run.last_error === 'E_SIG_UNKNOWN_KID' ? '<p class="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900" data-trust-hint>' + escapeHtml(tr('trust_hint')) + '</p>' : ''}
                         </div>
                     `;
                 }).join('');

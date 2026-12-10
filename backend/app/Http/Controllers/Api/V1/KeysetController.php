@@ -20,6 +20,14 @@ class KeysetController extends Controller
 
         $keys = $signer->keyset();
 
-        return response()->json($trust->signedKeyset($keys));
+        try {
+            return response()->json($trust->signedKeyset($keys));
+        } catch (\RuntimeException) {
+            // A root exists but its key cannot be used: never fall back to an unsigned keyset; tell the agent to retry later.
+            return response()->json([
+                'error' => 'trust_root_unusable',
+                'message' => 'The server cannot sign the keyset right now (the trust root key is unreadable). An administrator must fix it: dmsctl status.',
+            ], 503);
+        }
     }
 }

@@ -8,6 +8,7 @@ use App\Services\AuditLogger;
 use App\Services\Pki\PkiService;
 use App\Services\Pki\SanList;
 use App\Services\Settings\SettingsService;
+use App\Services\Trust\TrustRootService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,6 +27,7 @@ class CertificatesController extends Controller
         private readonly PkiService $pki,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
+        private readonly TrustRootService $trust,
     ) {
     }
 
@@ -37,8 +39,50 @@ class CertificatesController extends Controller
             'hosts' => (string) $this->settings->get('server.cert_hosts', ''),
             'publicUrls' => (string) $this->settings->get('server.public_urls', ''),
             'deployDir' => $this->pki->deployDirectory(),
+            'trustRoot' => $this->trust->status(),
+            'trustOfferDefault' => $this->trustOfferDefault(),
             'recentDevices' => PkiCertificate::query()->where('kind', 'device')->latest('created_at')->limit(10)->get(),
         ]);
+    }
+
+    /**
+     * Creates the agent trust root (Ed25519 key that signs the command keyset). Platform administrators only, password
+     * confirmed, audited with the key id and fingerprint (never key material). Refuses when a root already exists:
+     * rotating is a separate, deliberate command-line action.
+     */
+    public function createTrustRoot(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'confirm_password' => ['required', 'string', 'max:255'],
+            'offer_days' => ['nullable', 'integer', 'min:0', 'max:365'],
+        ]);
+        $user = $request->user();
+        if (! Hash::check((string) $data['confirm_password'], (string) $user->password)) {
+            $this->audit->log('trust.root.init.web.denied', 'key_material', 'trust_root', null, ['reason' => 'password_confirmation_failed'], $user->id);
+
+            return back()->withErrors(['confirm_password' => 'Password confirmation failed.']);
+        }
+        try {
+            if (trim((string) config('app.key', '')) === '') {
+                throw new RuntimeException('APP_KEY is empty, so the trust root private key cannot be encrypted.');
+            }
+            $offerDays = isset($data['offer_days']) ? (int) $data['offer_days'] : $this->trustOfferDefault();
+            $key = $this->trust->init(null, $offerDays);
+        } catch (InvalidArgumentException|RuntimeException $e) {
+            return back()->withErrors(['trust_root' => $e->getMessage()]);
+        }
+        $this->audit->log('trust.root.init.web', 'key_material', $key->kid, null, [
+            'kid' => $key->kid, 'fingerprint_sha256' => $key->public_fingerprint_sha256, 'offer_days' => $offerDays,
+        ], $user->id);
+
+        return redirect()->to(route('admin.settings.certificates.index').'#trust-root')
+            ->with('status', 'Agent trust root created. Download a new agent installer from Agent delivery; PCs installed before this need to be reinstalled with it.');
+    }
+
+    /** Always 0: opening the one-time migration window for enrolled agents must be a number the operator types. */
+    private function trustOfferDefault(): int
+    {
+        return 0;
     }
 
     public function downloadRoot(): Response|RedirectResponse

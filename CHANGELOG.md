@@ -44,6 +44,26 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **Agent trust root is created on install.** On a fresh Ubuntu/Docker server every job on the only PC failed with `E_SIG_UNKNOWN_KID`:
+  nothing ever ran `dms:trust-root init`, so `/api/v1/device/keyset` carried no `root_signature` and a freshly enrolled agent (no pinned root,
+  not enrolled before) rejected it as `not_provisioned`. New idempotent `php artisan dms:trust-root ensure` (creates the root only when none
+  exists and no device is enrolled, offer window closed, never rotates, audited as `trust.root.init.auto`; `--require` fails when devices exist
+  and there is still no root) runs from `dmsctl install`, `upgrade` and `restore`, `docker-deploy.sh`, `deploy.sh`, `deploy/windows/install.ps1`
+  and the setup wizard finish. A failure is a loud warning and never rolls back an install or upgrade. A server with enrolled PCs and no root is
+  warned about, not changed. The agent is unchanged: it still never accepts an unsigned keyset outside its migration window.
+- **Dashboard: no root, no installer.** Settings > Certificates & trust has an *Agent trust root* card and a password-confirmed, audited
+  *Create the agent trust root* action (platform.admin; refuses when a root exists). Agent delivery and Enroll Devices warn in red and refuse to
+  build an installer (and the signed install-script link answers 409) while there is no root. New Security hardening control and a setup summary line.
+  Job details and the device page explain `E_SIG_UNKNOWN_KID` and `not_provisioned`/`rejected` in plain words (English and Turkish).
+  PCs installed before the root existed must be reinstalled with a new installer (docs: SETUP_AND_PKI, UBUNTU_GO_LIVE, deploy/README).
+- **Keyset 500 after a root created as root.** `dmsctl exec`/artisan ran as root inside the container, so a key file it created
+  (`storage/app/keys/root-*.sk`, mode 0600) could not be read by php-fpm and `/api/v1/device/keyset` answered 500. dmsctl now runs artisan
+  and `exec` as the web user (`DMS_EXEC_AS_ROOT=1` to opt out), `upgrade` gives storage back to the web user first, an unreadable key is
+  logged with the fix, and the keyset answers 503 `trust_root_unusable` (never an unsigned keyset). Recovery on an older server:
+  `sudo chown -R 82:82 /opt/dms/shared/storage`.
+- **Device page 500 on PostgreSQL.** `PrintingOverview::forDevice` compared uuid columns with the placeholder `'-'` for a PC in no group (SQLSTATE
+  22P02; SQLite accepts it, so tests passed). Fixed; a non-uuid `package_version_id` in a job payload is skipped; device routes now require a uuid.
+  New tests inspect the query bindings so the SQLite suite catches this class of bug.
 - Round 6 fixes: every validation message now shows (not only the first), enrollment token and sealed profile dates use the page language format, the Access users counter line is translated in Turkish, and the autonomy list no longer prints "Global global".
 - Dashboard texts: the autonomous simulation form and preview use plain labels, runbooks on the Docs page are shown as formatted text,
   assistant citations and integration card names are shown in the page language without repeating the connector name.
