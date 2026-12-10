@@ -10,6 +10,21 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-10
+
+### Fixed
+
+- **The installer menu's result screens ignored q with `curl ... | sudo bash`** (Status, Diagnostics and every other "Press q to
+  go back" screen). They used `less`, which reads keys from the process's own terminal; under sudo's `use_pty` that is sudo's
+  pseudo-terminal, which receives no keys. When the menu reads the user's terminal directly (the 0.10.1 fix), the result screens
+  now use a built-in viewer that reads keys the same way (arrows, Page Up/Down, Home/End, q). The real-terminal CI job now opens a
+  result screen, scrolls, presses q and requires the menu to come back, and proves that `less` (the 0.10.2 behaviour) fails the
+  piped case. Verified on Ubuntu 24.04 with sudo 1.9.15.
+- **nginx was always reported unhealthy in production mode** (`dmsctl status`, `docker compose ps`), although the dashboard
+  worked. The health check fetched `/`, which production mode redirects to HTTPS, and it tested the second `$?` (the result of the
+  first test) instead of wget's exit code. It now fetches `/pki/root-ca.pem`, answered on plain HTTP in every mode, and keeps
+  wget's exit code. Takes effect with `dmsctl upgrade`.
+
 ## [0.10.2] - 2026-12-10
 
 ### Fixed

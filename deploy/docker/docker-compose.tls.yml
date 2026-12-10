@@ -10,8 +10,9 @@ services:
       - ./nginx/tls.conf:/etc/nginx/conf.d/default.conf:ro
       - ${APP_SHARED_DIR}/storage/app/pki/deploy:/etc/dms/tls:ro
     healthcheck:
-      # Plain HTTP on :80 only redirects (301) in TLS mode; any answer, including wget exit 8, proves nginx is serving.
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null 2>&1; [ $$? -eq 0 ] || [ $$? -eq 8 ]"]
+      # Plain HTTP on :80 only redirects (301) in TLS mode, except /pki/root-ca.pem; any answer, including wget exit 8, proves nginx
+      # is serving. The exit code is kept in rc: a second $$? would be the result of the first test.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/pki/root-ca.pem >/dev/null 2>&1; rc=$$?; [ $$rc -eq 0 ] || [ $$rc -eq 8 ]"]
       interval: 30s
       timeout: 5s
       retries: 3
