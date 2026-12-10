@@ -256,5 +256,12 @@ expect_eq "the foreground group leaves the terminal alone" "$(cat "$WORK/fg.log"
 expect_eq "no terminal information: nothing is done" "$(cat "$WORK/fg.log")" ""
 expect_has "the no-input message gives the sudo bash -c form" "$(cat "$INSTALL")" 'sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"'
 
+# The user's terminal is only changed in that pipeline case, and tui_end puts it back.
+keys="$(DMS_INSTALL_SOURCED=1 LOG_FILE="$WORK/install.log" PATH="$FG:$PATH" FAKE_PS='pts/9' bash -c 'source "$1"; TTY_TOOK=0; user_tty_keys; echo "untouched=[$USER_TTY]"; declare -f tui_end' _ "$INSTALL" 2>&1)"
+expect_has "a normal start leaves the user's terminal alone" "$keys" "untouched=[]"
+expect_has "tui_end restores the user's terminal" "$keys" 'stty "$USER_TTY_STTY" < "$USER_TTY"'
+desc="$(sed -n '/first_desc=/p' "$INSTALL")"
+expect_has "the menu names a test version given with DMS_REF" "$desc" 'update the installation to $REF (DMS_REF'
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAILED"
 ((FAILED == 0))

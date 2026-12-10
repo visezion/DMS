@@ -311,7 +311,35 @@ tty_take_foreground() {
   command -v perl >/dev/null 2>&1 || return 0
   if perl -MPOSIX -e '$SIG{TTOU} = "IGNORE"; open(my $t, "+<", "/dev/tty") or exit 1; tcsetpgrp(fileno($t), getpgrp()) or exit 1' 2>/dev/null; then
     logline "the terminal's foreground group was $tpgid (a pipeline under sudo); the menu took it to receive keys"
+    TTY_TOOK=1
   fi
+  return 0
+}
+
+# In that pipeline case sudo still passes the keys of the user's own terminal on, but leaves that terminal in line mode:
+# keys travel only after Enter (arrows showed up as ^[[B on the screen). The user's terminal (the first parent process on
+# another terminal) is set to pass every key at once, without echo; tui_end puts its settings back.
+USER_TTY=""
+USER_TTY_STTY=""
+user_tty_keys() {
+  [[ "${TTY_TOOK:-0}" == 1 ]] || return 0
+  local mine pid tty i
+  mine="$(ps -o tty= -p $$ 2>/dev/null | tr -d ' ' || true)"
+  pid="$PPID"
+  for i in 1 2 3 4 5 6 7 8; do
+    [[ "$pid" =~ ^[0-9]+$ ]] && ((pid > 1)) || return 0
+    tty="$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+    if [[ -n "$tty" && "$tty" != "?" && "$tty" != "$mine" ]]; then
+      [[ -c "/dev/$tty" ]] || return 0
+      USER_TTY_STTY="$(stty -g <"/dev/$tty" 2>/dev/null || true)"
+      [[ -n "$USER_TTY_STTY" ]] || return 0
+      USER_TTY="/dev/$tty"
+      stty -icanon -echo min 1 time 0 <"$USER_TTY" 2>/dev/null || true
+      logline "keys come through sudo from $USER_TTY: set to pass every key at once"
+      return 0
+    fi
+    pid="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+  done
   return 0
 }
 
@@ -321,6 +349,7 @@ tui_init() {
   { exec 3</dev/tty; } 2>/dev/null || return 1
   { exec 4>/dev/tty; } 2>/dev/null || return 1
   tty_take_foreground
+  user_tty_keys
   if locale -a 2>/dev/null | grep -qiE '^c\.utf-?8$'; then export LC_ALL=C.UTF-8; fi
   tui_size
   ((TUI_COLS >= 70 && TUI_ROWS >= 22)) || return 1
@@ -346,6 +375,7 @@ tui_end() { # EXIT trap: restores the terminal and keeps the script's exit code
     printf '\e[?25h\e[?1049l' >&4
     if [[ -n "${TUI_STTY:-}" ]]; then stty "$TUI_STTY" <&3 2>/dev/null || true; fi
   fi
+  if [[ -n "${USER_TTY:-}" ]]; then stty "$USER_TTY_STTY" <"$USER_TTY" 2>/dev/null || true; USER_TTY=""; fi
   return "$rc"
 }
 
@@ -1233,7 +1263,11 @@ menu_main() {  local status latest="" sel first_desc=""
       # Install stays available: on an existing installation it finishes or updates it (newest stable release, then the
       # dmsctl of that release does the work).
       MENU_OFF=""
-      first_desc="DMS is installed: run this again to finish or update the installation to the newest stable release (safe)."
+      if [[ "$REF" == latest ]]; then
+        first_desc="DMS is installed: run this again to finish or update the installation to the newest stable release (safe)."
+      else
+        first_desc="DMS is installed: update the installation to $REF (DMS_REF; a test version, not a stable release). A database dump is made first."
+      fi
     else
       status="Not installed on this server${latest:+  ·  newest release $latest}"
       MENU_OFF=" 1 2 3 4 6 7 "
