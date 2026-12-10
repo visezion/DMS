@@ -32,13 +32,13 @@ What it does (safe to run again; a re-run upgrades the existing install, with a 
 
 The full output is in `/var/log/dms-install.log` (root only).
 
-Ports to open in the server firewall: **80** (HTTP, and the redirect to HTTPS), **443** (after `dmsctl enable-tls`), and **9443** only with `--with-identity` (the PCs reach the sign-in service there). Database and cache are never published.
+Ports to open in the server firewall: **80** (HTTP, and the redirect to HTTPS), **443** (production mode), and **9443** only with `--with-identity` (the PCs reach the sign-in service there). Database and cache are never published.
 
 Printing (optional, pilot): the DMS server needs no new port. A print server (CUPS, optionally Samba) is a separate machine
 that you run; open on **it** TCP 631 (IPP from the PCs), 445 and 135 plus the Samba RPC range (SMB printing only) and 22 from
 the DMS server only. Details and the `ufw` lines: `UBUNTU_GO_LIVE.md` (A7, "a print server for the Printing module").
 
-After install: open `http://<server>/setup`, enter the setup token, finish the wizard, then `sudo dmsctl enable-tls`. Add Windows sign-in later with `sudo dmsctl enable-identity` (details below). Upgrades: `sudo dmsctl version` shows the newest stable release, `sudo dmsctl upgrade` installs it. Deploying from GitHub with an approval step: `docs/RELEASING.md`.
+After install: open `http://<server>/setup`, enter the setup token, finish the wizard, then switch from testing mode (plain HTTP only, how a new server starts) to production mode (HTTPS only, HTTP redirected): `sudo dmsctl mode production`, or `sudo dms-setup` > Configure Integrations > Server mode. Add Windows sign-in later with `sudo dmsctl enable-identity` (details below). Upgrades: `sudo dmsctl version` shows the newest stable release, `sudo dmsctl upgrade` installs it. Deploying from GitHub with an approval step: `docs/RELEASING.md`.
 
 ### Windows Server
 
@@ -144,7 +144,8 @@ docker compose --env-file docker.env -f docker-compose.prod.yml ps        # all 
 ```bash
 deploy/scripts/dmsctl install --url https://dms.example.org   # env files with random secrets, compose up, migrate, prints the setup token
 # open http://<host>/setup, enter the token, finish the wizard (admin + MFA, server address, certificates)
-deploy/scripts/dmsctl enable-tls                              # nginx on 443 with the certificate issued by the internal CA
+deploy/scripts/dmsctl mode production                         # HTTPS only (nginx on 443, HTTP redirected) with the internal CA certificate
+deploy/scripts/dmsctl mode testing                            # back to plain HTTP only (test servers); dmsctl mode shows the current mode
 deploy/scripts/dmsctl status
 DMS_BACKUP_AGE_RECIPIENT=age1... deploy/scripts/dmsctl backup # encrypted: DB + keys + CA + .env (never unencrypted)
 deploy/scripts/dmsctl restore FILE --verify                   # check a backup without touching the system

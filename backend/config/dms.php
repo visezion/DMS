@@ -2,6 +2,10 @@
 
 return [
     'standalone_mode' => env('DMS_STANDALONE_MODE', true),
+    // Server mode chosen in the server menu (sudo dms-setup > Configure Integrations > Server mode, or dmsctl mode):
+    // testing = plain HTTP only, for a test server; production = HTTPS only (secure cookies, https links). Empty on
+    // installations made before server modes existed: nothing is changed. Applied by App\Support\ServerMode.
+    'server_mode' => env('DMS_SERVER_MODE', ''),
     // Prometheus metrics at GET /metrics (counts and timestamps only). Off unless a token is set; the scraper sends it as a bearer token.
     'metrics' => [
         'token' => env('DMS_METRICS_TOKEN', ''),

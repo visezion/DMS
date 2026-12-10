@@ -22,6 +22,15 @@ The release workflow copies the section of a version into its GitHub release, so
   Docs: `docs/strategy/PRINTING.md`, runbook "Printing", Docs page guide "Printing". **Status: pilot.** Tested with
   automated tests and fakes only: a real Samba print server and a live PaperCut server are **not yet tested** end to end.
   PaperCut files are never shipped; the customer uploads their own client MSI as a package.
+- **Server mode: testing or production.** The Ubuntu server menu (`sudo dms-setup` > Configure Integrations > Server mode)
+  and `dmsctl mode testing|production` switch the server between **testing mode** (plain HTTP only, for a test server)
+  and **production mode** (HTTPS only: HTTP is redirected, sign-in cookies are secure, links use https). Production mode
+  refuses to switch unless the server certificate exists, has not expired and names the address. A switch that leaves the
+  dashboard unreachable is undone automatically. Stored as `DMS_SERVER_MODE` in the server `.env`; the application
+  applies it over the address and secure-cookie values saved in Settings, and Security hardening shows it. A new server
+  starts in testing mode; existing installations keep their behaviour until a mode is chosen. `dmsctl enable-tls` now
+  means `dmsctl mode production`. Tested with a shell test that drives the menu and dmsctl against stubbed Docker (60
+  checks) and backend tests; **not yet run on a real Ubuntu server with Docker**.
 
 ### Security
 

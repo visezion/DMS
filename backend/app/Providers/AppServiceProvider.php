@@ -156,6 +156,8 @@ class AppServiceProvider extends ServiceProvider
      */
     private function applyRuntimeSettings(): void
     {
+        // APP_URL from .env, before the database setting replaces it: the server mode below needs it.
+        $envUrl = (string) config('app.url', '');
         try {
             $settings = $this->app->make(SettingsService::class);
             $appUrl = $settings->get('app.url');
@@ -179,5 +181,8 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable) {
             // Database not available yet (fresh install, migrations): settings default to config values.
         }
+
+        // The server mode (testing = HTTP only, production = HTTPS only) wins over the settings above.
+        \App\Support\ServerMode::apply($envUrl);
     }
 }

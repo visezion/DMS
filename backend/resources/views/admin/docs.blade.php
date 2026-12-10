@@ -525,7 +525,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <p>Do these once, in this order. The install command for a PC is made from the active agent release and the server certificate, so both must be ready first.</p>
                 <ol class="dk-steps">
                     <li><strong>Finish the setup wizard.</strong> Open <code>/setup</code>, create the first administrator with MFA, enter every address PCs will use to reach the server (a DNS name, the LAN IP, or both) and choose the internal CA.</li>
-                    <li><strong>Turn on HTTPS.</strong> On Ubuntu run <code>sudo dmsctl enable-tls</code> (Windows Server: install with <code>-EnableTls</code>). From then on open the dashboard with <code>https://</code>.</li>
+                    <li><strong>Switch the server to production mode (HTTPS only).</strong> On Ubuntu run <code>sudo dmsctl mode production</code>, or open <code>sudo dms-setup</code> and choose Configure Integrations, then Server mode (Windows Server: install with <code>-EnableTls</code>). From then on open the dashboard with <code>https://</code>. See <a href="#server-mode">Server mode</a>.</li>
                     <li><strong>Check that the server certificate covers the address PCs use.</strong> Open <strong>Settings, Certificates and trust</strong> and compare its addresses with the address in the install command. If one is missing, issue the server certificate again with every address, then reload the proxy. The agent refuses a certificate made for another address, for example a certificate for a name when the command uses the IP.</li>
                     <li><strong>Build the agent.</strong> Open <strong>Agent delivery</strong> (<code>https://&lt;your server&gt;/admin/agent</code>), keep <strong>Activate after build</strong> ticked and click <strong>Build and Register</strong>. Keep the tab open until it finishes. You can also use <strong>Upload Release</strong> and then <strong>Make Active</strong>.</li>
                     <li><strong>Check that one release is Active</strong> in the Agent Releases table. Enroll Devices makes install commands only from the active release.</li>
@@ -1184,6 +1184,14 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
 
                 <h3 id="server-settings">Server settings (.env)</h3>
                 <p>Some settings belong to the server, not the dashboard: <code>APP_URL</code> (use https://), <code>APP_ENV</code> (production), <code>APP_DEBUG</code> (false in production) and <code>SESSION_SECURE_COOKIE</code> (true with HTTPS). Change them in <code>/opt/dms/shared/.env</code> on the DMS server, then run <code>sudo dmsctl restart</code>. Security hardening shows whether they are set.</p>
+
+                <h3 id="server-mode">Server mode: testing or production</h3>
+                <p>The Ubuntu server runs in one of two modes. Choose it in the server menu (<code>sudo dms-setup</code>, then Configure Integrations, then Server mode) or with <code>sudo dmsctl mode testing</code> or <code>sudo dmsctl mode production</code>. <code>sudo dmsctl mode</code> shows the current mode.</p>
+                <ul class="dk-list">
+                    <li><strong>Testing mode:</strong> plain HTTP only, for a test server or a first look. A new server starts in this mode, because the certificate HTTPS needs is made in the setup wizard. Passwords and agent commands cross the network unencrypted, so never use it with real accounts. PCs need the lab HTTP override, which the PC install script sets when plain HTTP is allowed.</li>
+                    <li><strong>Production mode:</strong> HTTPS only. Every HTTP request is redirected to HTTPS, sign-in cookies travel over HTTPS only and every link uses https. It needs the server certificate, and the certificate must name the address PCs use: DMS checks this before it switches.</li>
+                </ul>
+                <p>The mode wins over the address and the secure cookie setting saved in Settings. If the dashboard does not answer after a switch, the previous mode comes back by itself. Agents installed with an http address stop checking in after the switch to production: install them again with the https address. Security hardening shows the mode.</p>
 
                 <h3 id="confirm-password">Dangerous actions are confirmed with your password</h3>
                 <p>DMS asks for your own password before an action that can change many PCs or reach their administrator rights, and then runs it at once. No second person is needed.</p>

@@ -5,6 +5,8 @@
 #
 # In a terminal this opens a full-screen menu (arrow keys, Enter, Esc): install, upgrade, integrations, services, backup and
 # restore, diagnostics, repair, uninstall. After installing, open it again with `sudo dms-setup` (or `sudo dmsctl menu`).
+# A new server starts in TESTING mode (plain HTTP only). After the setup wizard made the certificate, switch to PRODUCTION mode
+# (HTTPS only, HTTP redirected): Configure Integrations > Server mode, or `sudo dmsctl mode production`.
 # For scripts, give the answers and it runs without questions in plain text:
 #   ... | sudo bash -s -- --url https://dms.example.org --yes [--ref latest|vX.Y.Z|<branch>] [--dir /opt/dms] [--port 80]
 #                          [--with-identity] [--auth-port 9443] [--repo URL]
@@ -223,6 +225,29 @@ require_root() { [[ "${EUID:-$(id -u)}" -eq 0 ]] || fail "Run as root: put 'sudo
 ensure_log() { { touch "$LOG_FILE" && chmod 600 "$LOG_FILE"; } 2>/dev/null || fail "Cannot write the log file $LOG_FILE."; }
 
 installed() { [[ -f "$DIR/shared/.env" && -f "$DIR/repo/deploy/scripts/dmsctl" ]]; }
+env_value() { # env_value FILE KEY  (a value from a KEY=value file; empty when missing)
+  local line; line="$(grep -E "^$2=" "$1" 2>/dev/null | head -n1 || true)"
+  line="${line#"$2"=}"; line="${line%\"}"; line="${line#\"}"; printf '%s' "$line"
+}
+# Server mode, as dmsctl reads it: testing (plain HTTP only), production (HTTPS only), or empty (older installations).
+current_mode() {
+  local m; m="$(env_value "$DIR/shared/.env" DMS_SERVER_MODE | tr '[:upper:]' '[:lower:]')"
+  case "$m" in testing | production) printf '%s' "$m" ;; *) printf '' ;; esac
+}
+mode_text() {
+  case "$1" in
+    production) printf 'Production (HTTPS only)' ;;
+    testing) printf 'Testing (HTTP only)' ;;
+    *) printf 'Not chosen (HTTPS when a certificate exists)' ;;
+  esac
+}
+tls_port_value() { local p; p="$(env_value "$DIR/shared/docker.env" APP_TLS_PORT)"; printf '%s' "${p:-443}"; }
+# nginx serves HTTPS: the same rule as dmsctl (never in testing mode, else when the certificate exists).
+https_served() {
+  [[ "$(current_mode)" != testing && -f "$DIR/shared/storage/app/pki/deploy/fullchain.pem" && -f "$DIR/shared/storage/app/pki/deploy/privkey.pem" ]]
+}
+# Releases before server modes have no `dmsctl mode`.
+dmsctl_has_modes() { grep -q '^cmd_mode()' "$DIR/repo/deploy/scripts/dmsctl" 2>/dev/null; }
 installed_version() { tr -d '[:space:]' <"$DIR/repo/VERSION" 2>/dev/null || true; }
 latest_release() {
   git ls-remote --tags --refs "$REPO" 'v*' 2>>"$LOG_FILE" | awk '{sub("refs/tags/", "", $2); print $2}' \
@@ -612,7 +637,7 @@ check_system() {
         if [[ "$p" == "${PORT:-80}" ]]; then
           fail "Port $p is already used by ${who:-another program}. Stop it, or choose another port with --port 8080."
         fi
-        warn "Port $p is already used by ${who:-another program}; HTTPS (enable-tls) will need it later."
+        warn "Port $p is already used by ${who:-another program}; production mode (HTTPS) will need it later."
       fi
     done
     ok "Port ${PORT:-80} is free"
@@ -811,7 +836,7 @@ health_check() {
   step
   local port url i
   port="$(grep -E '^APP_PORT=' "$DIR/shared/docker.env" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '"' || true)"
-  if [[ -f "$DIR/shared/storage/app/pki/deploy/fullchain.pem" ]]; then url="https://127.0.0.1/up"; else url="http://127.0.0.1:${port:-80}/up"; fi
+  if https_served; then url="https://127.0.0.1:$(tls_port_value)/up"; else url="http://127.0.0.1:${port:-80}/up"; fi
   for i in $(seq 1 30); do
     if curl -fsSk --max-time 5 -o /dev/null "$url" 2>>"$LOG_FILE"; then ok "The dashboard answers ($url)"; return 0; fi
     PROG_PART="$(printf '0.%02d' $((i * 3)))"; ((TUI)) && TUI_ACTIVITY="Waiting for the dashboard to answer ($i/30)" && prog_draw
@@ -859,7 +884,7 @@ summary() {
   if ((TUI)); then
     local msg="DMS $version is $([[ "$EXISTING" -eq 1 ]] && echo upgraded || echo installed)."
     if [[ -n "$TOKEN" ]]; then
-      msg+=$'\n\n'"Next: open $setup_url in a browser and enter the setup token:"$'\n\n'"    $TOKEN"$'\n\n'"It is valid for 2 hours (new one: Configure Integrations > Show a new setup token). The wizard creates the administrator with MFA, sets the address $shown and the certificates. Then turn on HTTPS under Configure Integrations."
+      msg+=$'\n\n'"Next: open $setup_url in a browser and enter the setup token:"$'\n\n'"    $TOKEN"$'\n\n'"It is valid for 2 hours (new one: Configure Integrations > Show a new setup token). The wizard creates the administrator with MFA, sets the address $shown and the certificates."$'\n\n'"The server starts in testing mode (plain HTTP only). Before real use, switch to production mode (HTTPS only): Configure Integrations > Server mode."
     else
       msg+=$'\n\n'"Open $shown and sign in."
     fi
@@ -873,7 +898,8 @@ summary() {
     printf '  %sNext:%s open %s%s%s in a browser and enter the setup token\n' "$B" "$OFF" "$CYN" "$setup_url" "$OFF"
     printf '        %s%s%s   (valid 2 hours; new one: sudo dmsctl setup-token)\n' "$B" "$TOKEN" "$OFF"
     printf '        The wizard creates the administrator (with MFA), sets the address %s and the certificates.\n' "$shown"
-    printf '  %sThen:%s sudo dmsctl enable-tls      HTTPS with the certificate from the wizard\n' "$B" "$OFF"
+    printf '  %sThen:%s sudo dmsctl mode production   the server starts in testing mode (plain HTTP only);\n' "$B" "$OFF"
+    printf '        production mode serves HTTPS only, with the certificate from the wizard (or: sudo dms-setup > Configure Integrations > Server mode)\n'
   else
     printf '  Open %s and sign in.\n' "$shown"
   fi
@@ -1078,13 +1104,60 @@ menu_services() {
   done
 }
 
+# Testing mode = plain HTTP only (a test server); production mode = HTTPS only (HTTP is redirected, cookies are secure).
+# dmsctl does the switch and goes back to the previous mode by itself when the dashboard does not answer afterwards.
+menu_server_mode() {
+  local mode url host port cert="$DIR/shared/storage/app/pki/deploy/fullchain.pem" new
+  if ! dmsctl_has_modes; then
+    tui_message "Server mode" "DMS $(installed_version) has no server modes yet. Choose Upgrade DMS in the main menu first, then come back here." warn
+    return 0
+  fi
+  while :; do
+    mode="$(current_mode)"; url="$(env_value "$DIR/shared/.env" APP_URL)"
+    host="${url#*://}"; host="${host%%[:/]*}"
+    MENU_DESC=(
+      "Plain HTTP only, for a test server or a first look. Passwords and agent commands are not encrypted on the network."
+      "HTTPS only: every HTTP request is redirected to HTTPS and sign-in cookies are secure. Needs the server certificate."
+      "The mode, the address and whether the certificate names it (changes nothing)."
+      "Back to Configure Integrations."
+    )
+    MENU_OFF=""
+    menu_select "Server mode" "Now: $(mode_text "$mode")${url:+  ·  $url}" "Testing mode (HTTP only)" "Production mode (HTTPS forced)" "Show the current mode" "Back"
+    case "$MENU_CHOICE" in
+      0)
+        if [[ "$mode" == testing ]]; then tui_message "Testing mode" "The server is already in testing mode${url:+ at $url}."; continue; fi
+        tui_confirm "Testing mode" "Switch to testing mode? DMS then answers on plain HTTP only${host:+, at http://$host}. Passwords, sign-in cookies and agent commands cross the network unencrypted: use it on a test server only. PCs need the lab HTTP override, which the PC install script sets when plain HTTP is allowed." no warn || continue
+        tui_output "Testing mode" env APP_BASE="$DIR" "$DMSCTL" mode testing || true
+        ;;
+      1)
+        if [[ ! -f "$cert" ]]; then
+          tui_message "No certificate yet" "Production mode needs the server certificate. Create it in the setup wizard (Certificates step) or in the dashboard under Settings > Certificates & trust, with the name PCs use. Then choose Production mode again." warn
+          continue
+        fi
+        port="$(tls_port_value)"
+        if [[ -z "$host" || "$host" == localhost || "$host" == 127.0.0.1 ]]; then new="https://"; else new="https://$host"; fi
+        [[ "$port" == 443 || "$new" == "https://" ]] || new+=":$port"
+        tui_input "Production mode" "Address PCs and people will use. It must be a name or IP address that the server certificate names." "$new" || continue
+        new="${TUI_VALUE%/}"
+        if [[ ! "$new" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then tui_message "Not an https address" "Enter the address like https://dms.example.org" error; continue; fi
+        tui_confirm "Production mode" "Switch to production mode at $new? Plain HTTP is then redirected to HTTPS and sign-in cookies travel over HTTPS only. PCs need TCP $port. Agents installed with an http:// address stop checking in until they are installed again with the https address. If DMS does not answer afterwards, the previous mode comes back by itself." || continue
+        if tui_output "Production mode" env APP_BASE="$DIR" "$DMSCTL" mode production --url "$new"; then
+          open_firewall "$port/tcp"
+        fi
+        ;;
+      2) tui_output "Server mode" env APP_BASE="$DIR" "$DMSCTL" mode || true ;;
+      *) return 0 ;;
+    esac
+  done
+}
+
 menu_integrations() {
   while :; do
-    MENU_DESC=("Serve the dashboard on 443 with the certificate the setup wizard created." "Start the service Windows PCs use to sign people in with their directory accounts." "Issue a new one-time token for the setup wizard (only before setup is finished)." "Back to the main menu.")
+    MENU_DESC=("Testing: plain HTTP only, for a test server. Production: HTTPS only, HTTP is redirected to HTTPS." "Start the service Windows PCs use to sign people in with their directory accounts." "Issue a new one-time token for the setup wizard (only before setup is finished)." "Back to the main menu.")
     MENU_OFF=""
-    menu_select "Configure Integrations" "" "Turn on HTTPS" "Start the Windows sign-in service" "Show a new setup token" "Back"
+    menu_select "Configure Integrations" "Server mode: $(mode_text "$(current_mode)")" "Server mode (testing / production)" "Start the Windows sign-in service" "Show a new setup token" "Back"
     case "$MENU_CHOICE" in
-      0) tui_output "Turn on HTTPS" env APP_BASE="$DIR" "$DMSCTL" enable-tls || true ;;
+      0) menu_server_mode ;;
       1)
         tui_input "Windows sign-in service" "TCP port the PCs use to reach the sign-in service. Turn the service on in the dashboard first (Identity > Windows sign-in): that creates its token." "${AUTH_PORT:-9443}" || continue
         [[ "$TUI_VALUE" =~ ^[0-9]+$ ]] || { tui_message "Not a port" "Enter a number such as 9443." error; continue; }
@@ -1146,7 +1219,7 @@ menu_main() {  local status latest="" sel first_desc=""
     MENU_DESC=(
       "$first_desc"
       "Install the newest stable release (database dump first, rollback on failure)."
-      "HTTPS certificate, Windows sign-in service, setup token."
+      "Server mode (testing: HTTP only, production: HTTPS forced), Windows sign-in service, setup token."
       "Status, start, stop, restart, logs."
       "Encrypted backups, check a backup, restore."
       "Check the server and the installation (changes nothing)."

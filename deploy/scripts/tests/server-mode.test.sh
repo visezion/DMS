@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# Tests of the server mode (dmsctl mode testing|production and the install.sh menu helpers) without Docker: docker, curl and
+# sleep are stubs, the certificates are real (openssl). Runs on Linux and in Git Bash:  bash deploy/scripts/tests/server-mode.test.sh
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DMSCTL="$HERE/../dmsctl"
+INSTALL="$HERE/../install.sh"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+PASS=0 FAILED=0
+ok() { PASS=$((PASS + 1)); printf '  ok    %s\n' "$1"; }
+bad() { FAILED=$((FAILED + 1)); printf '  FAIL  %s\n' "$1"; [[ -n "${2:-}" ]] && printf '        %s\n' "$2"; }
+expect_eq() { if [[ "$2" == "$3" ]]; then ok "$1"; else bad "$1" "expected '$3', got '$2'"; fi; }
+expect_has() { if grep -qF -- "$3" <<<"$2"; then ok "$1"; else bad "$1" "'$3' not found in: $(tail -n 5 <<<"$2")"; fi; }
+expect_not() { if grep -qF -- "$3" <<<"$2"; then bad "$1" "'$3' should not be in the output"; else ok "$1"; fi; }
+
+# --- stubs: docker records its arguments; curl answers unless FAKE_HEALTH=fail; sleep returns at once.
+STUBS="$WORK/stubs"; mkdir -p "$STUBS"
+cat >"$STUBS/docker" <<'EOF'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$STUB_LOG"
+exit 0
+EOF
+cat >"$STUBS/curl" <<'EOF'
+#!/usr/bin/env bash
+printf 'curl %s\n' "$*" >>"$STUB_LOG"
+[[ "${FAKE_HEALTH:-ok}" == fail ]] && exit 7
+exit 0
+EOF
+printf '#!/usr/bin/env bash\nexit 0\n' >"$STUBS/sleep"
+chmod +x "$STUBS/docker" "$STUBS/curl" "$STUBS/sleep"
+export PATH="$STUBS:$PATH" DOCKER_BIN="$STUBS/docker" STUB_LOG="$WORK/docker.log" NO_COLOR=1
+
+# A certificate for dms.test and 10.0.0.5, one for other.test, and an expired one.
+CERTS="$WORK/certs"; mkdir -p "$CERTS"
+make_cert() { # make_cert NAME SAN DAYS
+  # Relative paths: Git Bash must not rewrite "/CN=dms" as a path (MSYS_NO_PATHCONV), which also stops it converting paths.
+  (cd "$CERTS" && MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -keyout "$1.key" -out "$1.pem" -days "$3" \
+    -subj "/CN=dms" -addext "subjectAltName=$2" >/dev/null 2>&1) || { echo "openssl could not create the test certificate $1" >&2; exit 2; }
+}
+make_cert good "DNS:dms.test,IP:10.0.0.5" 30
+make_cert other "DNS:other.test" 30
+
+# new_base: an install base with the settings files of a fresh install in testing mode.
+new_base() {
+  BASE="$WORK/base$((++BASES))"
+  mkdir -p "$BASE/shared/storage/app/pki/deploy"
+  printf 'APP_ENV=production\nAPP_URL=http://dms.test\nSESSION_SECURE_COOKIE=false\nDMS_SERVER_MODE=testing\n' >"$BASE/shared/.env"
+  printf 'APP_PORT=80\nAPP_SHARED_DIR=%s\n' "$BASE/shared" >"$BASE/shared/docker.env"
+  : >"$STUB_LOG"
+}
+BASES=0
+with_cert() { cp "$CERTS/$1.pem" "$BASE/shared/storage/app/pki/deploy/fullchain.pem"; cp "$CERTS/$1.key" "$BASE/shared/storage/app/pki/deploy/privkey.pem"; }
+envv() { grep -E "^$1=" "$BASE/shared/.env" | head -n1 | cut -d= -f2-; }
+ctl() { APP_BASE="$BASE" bash "$DMSCTL" "$@" 2>&1; }
+
+echo "dmsctl mode"
+
+new_base
+out="$(ctl mode)"
+expect_has "shows the mode" "$out" "Server mode: testing (plain HTTP only"
+expect_has "says there is no certificate yet" "$out" "Server certificate: none yet"
+
+new_base
+out="$(ctl mode production)"; rc=$?
+expect_eq "production without a certificate is refused" "$rc" 1
+expect_has "and says where to create it" "$out" "No server certificate yet"
+expect_eq "nothing is changed" "$(envv DMS_SERVER_MODE)" testing
+expect_eq "docker is not touched" "$(cat "$STUB_LOG")" ""
+
+new_base; with_cert other
+out="$(ctl mode production)"; rc=$?
+expect_eq "a certificate that does not name the address is refused" "$rc" 1
+expect_has "with the name in the message" "$out" "does not name dms.test"
+expect_eq "nothing is changed (certificate)" "$(envv DMS_SERVER_MODE)" testing
+
+new_base; with_cert good
+out="$(ctl mode production --url http://dms.test)"; rc=$?
+expect_eq "production with an http:// address is refused" "$rc" 1
+
+new_base; with_cert good
+out="$(ctl mode production)"; rc=$?
+expect_eq "production with a fitting certificate works" "$rc" 0
+expect_eq "mode written" "$(envv DMS_SERVER_MODE)" production
+expect_eq "address becomes https" "$(envv APP_URL)" "https://dms.test"
+expect_eq "secure cookies on" "$(envv SESSION_SECURE_COOKIE)" true
+log="$(cat "$STUB_LOG")"
+expect_has "nginx gets the HTTPS configuration" "$log" "docker-compose.tls.yml"
+expect_has "nginx is recreated" "$log" "up -d --no-build nginx"
+expect_has "app, queue and scheduler restart" "$log" "restart app queue scheduler"
+expect_has "configuration cache rebuilt" "$log" "artisan config:cache"
+expect_has "health checked over HTTPS" "$log" "curl -fsSkL --max-time 10 -o /dev/null https://127.0.0.1:443/up"
+expect_has "status shows production" "$(ctl status)" "Server mode: production (HTTPS only"
+
+# Back to testing: plain HTTP, the HTTPS configuration is dropped even though the certificate stays.
+: >"$STUB_LOG"
+out="$(ctl mode testing)"; rc=$?
+expect_eq "testing works" "$rc" 0
+expect_eq "mode testing written" "$(envv DMS_SERVER_MODE)" testing
+expect_eq "address becomes http" "$(envv APP_URL)" "http://dms.test"
+expect_eq "secure cookies off" "$(envv SESSION_SECURE_COOKIE)" false
+log="$(cat "$STUB_LOG")"
+expect_not "no HTTPS configuration in testing mode" "$log" "docker-compose.tls.yml"
+expect_has "health checked over HTTP" "$log" "http://127.0.0.1:80/up"
+expect_has "testing warns about plain HTTP" "$out" "unencrypted"
+
+new_base; with_cert good
+printf 'APP_PORT=8080\nAPP_TLS_PORT=8443\nAPP_SHARED_DIR=%s\n' "$BASE/shared" >"$BASE/shared/docker.env"
+ctl mode production >/dev/null
+expect_eq "a non-standard HTTPS port goes into the address" "$(envv APP_URL)" "https://dms.test:8443"
+ctl mode testing >/dev/null
+expect_eq "a non-standard HTTP port goes into the address" "$(envv APP_URL)" "http://dms.test:8080"
+
+new_base; with_cert good
+printf 'APP_URL=http://10.0.0.5\nDMS_SERVER_MODE=testing\n' >"$BASE/shared/.env"
+ctl mode production >/dev/null; rc=$?
+expect_eq "an IP address named in the certificate works" "$rc" 0
+expect_eq "https IP address" "$(envv APP_URL)" "https://10.0.0.5"
+
+new_base; with_cert good
+ctl mode production --url https://other.test >/dev/null; rc=$?
+expect_eq "--url with a name the certificate lacks is refused" "$rc" 1
+
+# A switch after which the dashboard does not answer is undone.
+new_base; with_cert good
+out="$(FAKE_HEALTH=fail ctl mode production)"; rc=$?
+expect_eq "a failed switch exits 1" "$rc" 1
+expect_has "and says the previous mode is back" "$out" "the previous mode is back"
+expect_eq "previous mode restored" "$(envv DMS_SERVER_MODE)" testing
+expect_eq "previous address restored" "$(envv APP_URL)" "http://dms.test"
+expect_eq "previous cookie setting restored" "$(envv SESSION_SECURE_COOKIE)" false
+
+new_base; with_cert good
+ctl enable-tls >/dev/null; rc=$?
+expect_eq "enable-tls is production mode" "$(envv DMS_SERVER_MODE)" production
+
+# Older installations without a mode keep the old rule: HTTPS as soon as a certificate exists.
+new_base; with_cert good
+printf 'APP_URL=https://dms.test\n' >"$BASE/shared/.env"
+ctl status >/dev/null
+expect_has "no mode + certificate: HTTPS as before" "$(cat "$STUB_LOG")" "docker-compose.tls.yml"
+expect_has "status says no mode was chosen" "$(ctl status)" "not chosen"
+
+new_base; with_cert good
+ctl status >/dev/null
+expect_not "testing mode + certificate: still plain HTTP" "$(cat "$STUB_LOG")" "docker-compose.tls.yml"
+
+out="$(ctl mode staging)"; rc=$?
+expect_eq "an unknown mode is refused" "$rc" 1
+
+echo "install.sh menu helpers"
+new_base; with_cert good
+# shellcheck disable=SC1090
+helpers="$(DMS_INSTALL_SOURCED=1 DIR="$BASE" bash -c '
+  source "$1"; DIR="$2"
+  mkdir -p "$DIR/repo/deploy/scripts"; cp "$3" "$DIR/repo/deploy/scripts/dmsctl"
+  printf "mode=%s|text=%s|https=%s|modes=%s\n" "$(current_mode)" "$(mode_text "$(current_mode)")" "$(https_served && echo yes || echo no)" "$(dmsctl_has_modes && echo yes || echo no)"
+  sed -i "s/^DMS_SERVER_MODE=.*/DMS_SERVER_MODE=production/" "$DIR/shared/.env"
+  printf "mode=%s|https=%s\n" "$(current_mode)" "$(https_served && echo yes || echo no)"
+  printf "#!/bin/bash\ncmd_enable_tls() { :; }\n" >"$DIR/repo/deploy/scripts/dmsctl"
+  printf "old=%s\n" "$(dmsctl_has_modes && echo yes || echo no)"
+' _ "$INSTALL" "$BASE" "$DMSCTL" 2>&1)"
+expect_has "menu reads testing mode" "$helpers" "mode=testing|text=Testing (HTTP only)|https=no|modes=yes"
+expect_has "menu reads production mode" "$helpers" "mode=production|https=yes"
+expect_has "an older dmsctl without modes is recognised" "$helpers" "old=no"
+
+echo "install.sh menu, driven with keys"
+# The full-screen menu reads keys on fd 3 and draws on fd 4: feed it a key file and keep what it drew.
+drive_menu() { # drive_menu KEYS -> SCREEN (what was drawn)
+  printf "$1" >"$WORK/keys"
+  DMS_INSTALL_SOURCED=1 LOG_FILE="$WORK/install.log" bash -c '
+    source "$1"; DIR="$2"; DMSCTL="$DIR/repo/deploy/scripts/dmsctl"; export APP_BASE="$DIR"
+    tui_glyphs; FR=""; TUI=1; TTY_OK=1
+    exec 3<"$3" 4>"$4"
+    menu_integrations
+  ' _ "$INSTALL" "$BASE" "$WORK/keys" "$WORK/screen" >/dev/null 2>&1
+  SCREEN="$(sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$WORK/screen")"
+}
+install_copy() { mkdir -p "$BASE/repo/deploy/scripts" "$BASE/repo/deploy/docker"; cp "$DMSCTL" "$BASE/repo/deploy/scripts/dmsctl"; cp "$HERE"/../../docker/*.yml "$BASE/repo/deploy/docker/"; }
+
+# Enter = Server mode; Down, Enter = Production mode; no certificate -> message, Enter; q back; q back.
+new_base; install_copy
+drive_menu '\n\e[B\n\nqq'
+expect_has "Configure Integrations shows the server mode" "$SCREEN" "Server mode: Testing (HTTP only)"
+expect_has "the Server mode item" "$SCREEN" "Server mode (testing / production)"
+expect_has "the testing choice" "$SCREEN" "Testing mode (HTTP only)"
+expect_has "the production choice" "$SCREEN" "Production mode (HTTPS forced)"
+expect_has "production without a certificate explains what to do" "$SCREEN" "No certificate yet"
+expect_eq "and changes nothing" "$(envv DMS_SERVER_MODE)" testing
+
+# With the certificate: Production mode, accept the proposed address (Enter), confirm (y), then q q.
+new_base; install_copy; with_cert good
+drive_menu '\n\e[B\n\nyqq'
+expect_has "the address is proposed from the current one" "$SCREEN" "https://dms.test"
+expect_has "the confirmation warns about http agents" "$SCREEN" "Agents installed with an http://"
+expect_eq "the menu switched the server to production" "$(envv DMS_SERVER_MODE)" production
+expect_eq "with the https address" "$(envv APP_URL)" "https://dms.test"
+expect_has "the menu then shows production" "$SCREEN" "Now: Production (HTTPS only)"
+
+# Back to testing: Enter = Server mode, Enter = Testing mode, confirm (y; the default is No), q q.
+drive_menu '\n\nyqq'
+expect_has "testing asks with a warning" "$SCREEN" "cross the network unencrypted"
+expect_eq "the menu switched the server to testing" "$(envv DMS_SERVER_MODE)" testing
+
+# Answering No changes nothing.
+drive_menu '\n\e[B\n\nnqq'
+expect_eq "No at the confirmation changes nothing" "$(envv DMS_SERVER_MODE)" testing
+
+# An older release without server modes: the menu says to upgrade first.
+new_base; install_copy
+printf '#!/bin/bash\ncmd_enable_tls() { :; }\n' >"$BASE/repo/deploy/scripts/dmsctl"
+drive_menu '\n\nq'
+expect_has "an older release is told to upgrade first" "$SCREEN" "has no server modes yet"
+
+printf '\n%d passed, %d failed\n' "$PASS" "$FAILED"
+((FAILED == 0))

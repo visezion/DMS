@@ -5,7 +5,7 @@ folder (`scripts/install.sh` and `scripts/dmsctl`, Docker based). Details of eac
 [SETUP_AND_PKI.md](../docs/strategy/SETUP_AND_PKI.md), [BACKUP_AND_DR.md](../docs/strategy/BACKUP_AND_DR.md) and the
 [operations runbook](../docs/runbooks/operations.md).
 
-> **Read first.** The Linux install path (`install.sh`, `dmsctl install`, `enable-tls`, `backup`, `restore`, `upgrade`)
+> **Read first.** The Linux install path (`install.sh`, `dmsctl install`, `mode`, `backup`, `restore`, `upgrade`)
 > has automated checks but has **not yet been run on a real Linux server**. So do it twice: first on a **test server**
 > (Part A), fix anything that goes wrong there, and only then build the **live server** (Part B). Never go straight to
 > live.
@@ -117,11 +117,19 @@ Open `http://<server-ip-or-name>/setup` in a browser and enter the token. The wi
 
 "Finish" closes the wizard for good. No default account or password exists.
 
-### A4. Turn on HTTPS
+### A4. Switch to production mode (HTTPS only)
+
+The server starts in **testing mode** (plain HTTP only). Switch it to **production mode** now:
 
 ```bash
-sudo dmsctl enable-tls
+sudo dmsctl mode production --url https://dms.<your-domain>
 ```
+
+or open `sudo dms-setup` > **Configure Integrations** > **Server mode** > **Production mode (HTTPS forced)**. DMS first
+checks that the server certificate exists, has not expired and names the address; then nginx serves HTTPS only (HTTP is
+redirected), sign-in cookies are secure and every link uses https://. If the dashboard does not answer afterwards, the
+previous mode comes back by itself. `sudo dmsctl mode` shows the current mode. Testing mode (`sudo dmsctl mode testing`)
+is for test servers only: passwords and agent commands cross the network unencrypted, and PCs need the lab HTTP override.
 
 Open `https://dms.<your-domain>`. Your browser will warn until you trust the DMS root certificate: download it from
 **Settings > Certificates & trust**, compare the SHA-256 fingerprint shown there, and install it on your PC under

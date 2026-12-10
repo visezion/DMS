@@ -4,6 +4,7 @@ namespace App\Services\Security;
 
 use App\Models\JobRun;
 use App\Support\Admin\ReadsControlPlaneSettings;
+use App\Support\ServerMode;
 
 /**
  * The security hardening checks and their score. The Security hardening page and the score in the header both use this:
@@ -38,6 +39,7 @@ final class HardeningControls
         $sessionSecure = (bool) config('session.secure', false);
         $appEnv = strtolower((string) config('app.env', 'local'));
         $httpsConfigured = str_starts_with(strtolower($appUrl), 'https://');
+        $serverMode = ServerMode::current();
 
         $staleActiveRuns = JobRun::query()
             ->whereIn('status', ['pending', 'acked', 'running'])
@@ -130,6 +132,18 @@ final class HardeningControls
                 'description' => $sessionSecure ? 'session.secure=true.' : 'Set SESSION_SECURE_COOKIE=true for HTTPS.',
                 'action_label' => 'How to change it',
                 'action_route' => route('admin.docs').'#server-settings',
+            ],
+            [
+                'title' => 'Run the server in production mode',
+                'status' => $serverMode === ServerMode::PRODUCTION ? 'good' : 'warning',
+                'priority' => 'high',
+                'description' => match ($serverMode) {
+                    ServerMode::PRODUCTION => 'Production mode: HTTPS only, plain HTTP is redirected to HTTPS.',
+                    ServerMode::TESTING => 'Testing mode: plain HTTP only, for a test server. Switch to production in the server menu: sudo dms-setup, Configure Integrations, Server mode.',
+                    default => 'No server mode chosen. Choose it in the server menu: sudo dms-setup, Configure Integrations, Server mode.',
+                },
+                'action_label' => 'How to change it',
+                'action_route' => route('admin.docs').'#server-mode',
             ],
             [
                 'title' => 'Monitor stale active job runs',
