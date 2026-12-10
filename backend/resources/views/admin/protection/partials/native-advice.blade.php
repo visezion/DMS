@@ -10,17 +10,17 @@
     <ul class="mt-1 list-disc space-y-0.5 pl-5">
         @if ($scope === 'volume')
             <li data-advice-kind="system" @if ($advice['no_system_volume'] === 0 && $advice['system_not_ready'] === 0) class="text-emerald-900" @endif>
-                Protecting C: with the native driver needs the <span class="pr-mono">system_volume</span> capability and a ready system.
-                <strong data-advice-no-system>{{ number_format($advice['no_system_volume']) }}</strong> of {{ number_format($total) }} {{ $noun($advice['no_system_volume']) }} no <span class="pr-mono">system_volume</span> capability (the engine refuses C: there with <span class="pr-mono">driver_lacks_capability</span>),
-                <strong data-advice-not-ready>{{ number_format($advice['system_not_ready']) }}</strong> {{ $advice['system_not_ready'] === 1 ? 'reports' : 'report' }} readiness problems (paging file, hibernation, Fast Startup, System Restore, dump file or defragmentation; <span class="pr-mono">system_volume_not_ready</span>).
+                Protecting C: with the native driver needs a driver that can protect the system volume, and a system that is ready.
+                <strong data-advice-no-system>{{ number_format($advice['no_system_volume']) }}</strong> of {{ number_format($total) }} {{ $noun($advice['no_system_volume']) }} no driver that can protect the system volume (the engine refuses C: there),
+                <strong data-advice-not-ready>{{ number_format($advice['system_not_ready']) }}</strong> {{ $advice['system_not_ready'] === 1 ? 'reports' : 'report' }} readiness problems (paging file, hibernation, Fast Startup, System Restore, dump file or defragmentation).
                 A restart is required after the engine prepares C:.
             </li>
             <li data-advice-kind="disk">
-                A disk overlay needs the <span class="pr-mono">disk_overlay</span> capability: <strong data-advice-no-disk>{{ number_format($advice['no_disk_overlay']) }}</strong> of {{ number_format($total) }} {{ $noun($advice['no_disk_overlay']) }} none.
+                A disk overlay needs a driver that supports it: <strong data-advice-no-disk>{{ number_format($advice['no_disk_overlay']) }}</strong> of {{ number_format($total) }} {{ $noun($advice['no_disk_overlay']) }} none.
             </li>
         @else
             <li data-advice-kind="persistent">
-                Creating or deleting a persistent space changes the volume layout, so the host volume must be thawed (<span class="pr-mono">persistent_space_requires_thawed</span>).
+                Creating or deleting a persistent space changes the volume layout, so the host volume must be thawed (<span class="pr-mono" translate="no">persistent_space_requires_thawed</span>).
                 <strong data-advice-frozen>{{ number_format($advice['frozen_hosts']) }}</strong> of {{ number_format($total) }} {{ $advice['frozen_hosts'] === 1 ? 'device has' : 'devices have' }} a frozen volume right now; thaw {{ $advice['frozen_hosts'] === 1 ? 'it' : 'them' }} first.
             </li>
         @endif

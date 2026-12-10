@@ -112,7 +112,7 @@
                     <select id="h-status" name="status" class="pr-field">
                         <option value="">Any status</option>
                         @foreach ($statuses as $status)
-                            <option value="{{ $status }}" @selected($statusFilter === [$status])>{{ $status }}</option>
+                            <option value="{{ $status }}" @selected($statusFilter === [$status])>{{ \App\Support\Protection\ProtectionFormat::humanize($status) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -156,11 +156,11 @@
                         <article class="rounded-xl border border-slate-200 bg-slate-50 p-4" data-blackout-row="{{ $blackout['id'] }}">
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p class="font-semibold text-slate-900">{{ $blackout['name'] }}
+                                    <p class="font-semibold text-slate-900"><span translate="no">{{ $blackout['name'] }}</span>
                                         @if ($activeNow)<x-protection.badge tone="rose">active now</x-protection.badge>@endif
                                         @unless ($blackout['enabled'])<x-protection.badge tone="amber">disabled</x-protection.badge>@endunless</p>
-                                    <p class="text-xs text-slate-600">{{ ProtectionFormat::dateTime($blackout['starts_at']) }} to {{ ProtectionFormat::dateTime($blackout['ends_at']) }} · {{ $blackout['target']['name'] ?? 'Unknown target' }} ({{ $blackout['target']['type'] }})</p>
-                                    @if ($blackout['reason'])<p class="mt-1 text-xs italic text-slate-500">"{{ $blackout['reason'] }}"</p>@endif
+                                    <p class="text-xs text-slate-600"><span>{{ ProtectionFormat::dateTime($blackout['starts_at']) }}</span> <span aria-hidden="true">&ndash;</span> <span>{{ ProtectionFormat::dateTime($blackout['ends_at']) }}</span> · @if (($blackout['target']['type'] ?? '') === 'all')<span>All devices</span>@elseif (($blackout['target']['type'] ?? '') === 'group')<span>Group</span> <span translate="no">{{ $blackout['target']['name'] ?? '' }}</span>@elseif (($blackout['target']['type'] ?? '') === 'device')<span>Device</span> <span translate="no">{{ $blackout['target']['name'] ?? '' }}</span>@else<span>Unknown target</span>@endif</p>
+                                    @if ($blackout['reason'])<p class="mt-1 text-xs italic text-slate-500"><span translate="no">"{{ $blackout['reason'] }}"</span></p>@endif
                                 </div>
                                 @if ($can['manage'])
                                     <form method="POST" action="{{ route('admin.protection.blackouts.destroy', ['blackoutId' => $blackout['id']]) }}" onsubmit="return confirm('Delete this blackout period?');">@csrf @method('DELETE')<button class="pr-btn pr-btn-danger pr-btn-sm">Delete</button></form>

@@ -28,6 +28,7 @@ class HelpdeskReports
             $res = $group->filter(fn (Ticket $t) => $t->resolved_at !== null && $t->resolved_at->gte($since));
             $byTech[] = [
                 'name' => $uid ? ($names[$uid] ?? 'User '.$uid) : 'Unassigned',
+                'unassigned' => ! $uid,
                 'open' => $group->whereIn('status', Ticket::ACTIVE)->count(),
                 'resolved' => $res->count(),
                 'mttr_minutes' => $mttr($res),

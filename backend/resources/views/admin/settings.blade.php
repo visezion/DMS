@@ -97,7 +97,7 @@
                     <p class="text-sm font-medium text-slate-900">Enforce HTTPS App URL</p>
                     <p class="mt-1 text-xs text-slate-600">Set <span class="font-mono">APP_URL</span> to HTTPS and optionally enforce secure cookie mode.</p>
                     <div class="mt-3">
-                        <label class="text-xs uppercase text-slate-500">APP URL (HTTPS)</label>
+                        <label class="text-xs uppercase text-slate-500">Application address (HTTPS)</label>
                         <input name="app_url" type="url" required value="{{ old('app_url', (string) ($httpsPolicy['app_url'] ?? '')) }}" placeholder="https://your-domain.example" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
                     </div>
                     <label class="mt-3 inline-flex items-center gap-2 text-sm">
@@ -105,7 +105,7 @@
                         Also set SESSION_SECURE_COOKIE=true
                     </label>
                     @error('https_app_url')
-                        <p class="mt-2 text-xs text-rose-600">{{ $message }}</p>
+                        <p class="mt-2 text-xs font-medium text-red-700" role="alert" data-https-error>{{ $message }}</p>
                     @enderror
                     <div class="mt-3 flex justify-end">
                         <button class="rounded bg-ink px-3 py-2 text-xs text-white">Save HTTPS Policy</button>
@@ -119,10 +119,10 @@
                     <div class="mt-3">
                         <label class="text-xs uppercase text-slate-500">Environment</label>
                         <select name="app_env" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2">
-                            <option value="production" @selected($currentEnv === 'production')>production</option>
-                            <option value="staging" @selected($currentEnv === 'staging')>staging</option>
-                            <option value="local" @selected($currentEnv === 'local')>local</option>
-                            <option value="testing" @selected($currentEnv === 'testing')>testing</option>
+                            <option value="production" @selected($currentEnv === 'production')>Production</option>
+                            <option value="staging" @selected($currentEnv === 'staging')>Staging</option>
+                            <option value="local" @selected($currentEnv === 'local')>Local</option>
+                            <option value="testing" @selected($currentEnv === 'testing')>Testing</option>
                         </select>
                     </div>
                     <div class="mt-3 space-y-2">

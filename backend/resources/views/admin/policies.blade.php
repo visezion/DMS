@@ -43,18 +43,18 @@
                 @csrf
                 <div class="lg:col-span-4">
                     <label class="text-xs text-slate-500">Policy Name</label>
-                    <input id="policy-name" name="name" placeholder="Block USB Storage" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-name"/>
+                    <input id="policy-name" name="name" value="{{ old('name') }}" placeholder="Block USB Storage" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-name"/>
                 </div>
                 <div class="lg:col-span-4">
                     <label class="text-xs text-slate-500">Slug</label>
-                    <input id="policy-slug" name="slug" placeholder="security-usb-storage-block" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-slug"/>
+                    <input id="policy-slug" name="slug" value="{{ old('slug') }}" placeholder="security-usb-storage-block" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-slug"/>
                 </div>
                 <div class="lg:col-span-3">
                     <label class="text-xs text-slate-500">Category</label>
                     <select name="category" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-category bg-white">
-                        <option value="" selected disabled>Select category</option>
+                        <option value="" @selected(old('category') === null) disabled>Select category</option>
                         @foreach(($policyCategories ?? []) as $cat)
-                            <option value="{{ $cat }}">{{ $cat }}</option>
+                            <option value="{{ $cat }}" @selected(old('category') === $cat) {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($cat) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($cat) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -95,7 +95,7 @@
                         data-policy-search="{{ strtolower(($policy->name ?? '').' '.($policy->slug ?? '').' '.($policy->category ?? '')) }}">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h3 class="font-semibold text-slate-900 leading-tight">{{ $policy->name }}</h3>
+                                <h3 class="font-semibold text-slate-900 leading-tight" translate="no">{{ $policy->name }}</h3>
                                 <p class="font-mono text-[11px] text-slate-500 mt-1 break-all">{{ $policy->slug }}</p>
                             </div>
                             <svg class="h-5 w-5 text-sky-600 shrink-0" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -105,7 +105,7 @@
 
                         <div class="flex flex-wrap items-center gap-2 text-xs">
                             <x-ui.badge :tone="$statusTone" :label="$policy->status" />
-                            <span class="policy-pill rounded-full px-2 py-1 text-slate-700">{{ $policy->category }}</span>
+                            <span class="policy-pill rounded-full px-2 py-1 text-slate-700" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($policy->category) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($policy->category) }}</span>
                             <span class="policy-pill rounded-full px-2 py-1 text-slate-700">{{ $versions->count() }} versions</span>
                             @if(isset($privilegedPolicyIds[$policy->id]))
                                 <span class="rounded-full border border-amber-400 bg-amber-100 px-2 py-1 font-semibold text-amber-950">Privileged (runs as SYSTEM)</span>
@@ -113,7 +113,7 @@
                         </div>
 
                         <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
-                            <p>Updated: {{ $policy->updated_at }}</p>
+                            <p><span>Updated:</span> {{ $policy->updated_at?->isoFormat('L LT') }}</p>
                         </div>
 
                         <div class="flex items-center gap-2 pt-1">

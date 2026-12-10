@@ -60,7 +60,7 @@
                 <select id="v-overlay" name="overlay_status" class="pr-field">
                     <option value="">Any overlay state</option>
                     @foreach (ProtectionStatus::OVERLAY_STATUSES as $overlayStatus)
-                        <option value="{{ $overlayStatus }}" @selected(($filters['overlay_status'] ?? null) === $overlayStatus)>{{ $overlayStatus }}</option>
+                        <option value="{{ $overlayStatus }}" @selected(($filters['overlay_status'] ?? null) === $overlayStatus)>{{ \App\Support\Protection\ProtectionFormat::humanize($overlayStatus) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -144,8 +144,8 @@
                         <div class="mt-3 hidden rounded-lg border border-sky-200 bg-sky-50 p-3 text-xs text-sky-950" data-native-notice>
                             <p class="font-semibold">DMS Kernel Protection (research): what it can and cannot do</p>
                             <ul class="mt-1 list-disc space-y-0.5 pl-5">
-                                <li>Secondary volumes (D:, E:, ...) always. The system volume C: only when the device's driver reports the <span class="pr-mono">system_volume</span> capability and the system is ready; the engine prepares C: (paging file, hibernation, Fast Startup, System Restore, dump file, defragmentation) and a restart is required.</li>
-                                <li>RAM or disk overlay (disk needs the <span class="pr-mono">disk_overlay</span> capability; 4096 MiB is the default for C:). One overlay budget (the size above) is split evenly across the protected volumes, 16 MiB to 16 GiB each; a RAM overlay is also capped at a quarter of the RAM.</li>
+                                <li>Secondary volumes (D:, E:, ...) always. The system volume C: only when the device's driver can protect the system volume and the system is ready; the engine prepares C: (paging file, hibernation, Fast Startup, System Restore, dump file, defragmentation) and a restart is required.</li>
+                                <li>RAM or disk overlay (disk needs a driver that supports a disk overlay; 4096 MiB is the default for C:). One overlay budget (the size above) is split evenly across the protected volumes, 16 MiB to 16 GiB each; a RAM overlay is also capped at a quarter of the RAM.</li>
                                 <li>No file or registry exclusions, no commit and no servicing mode: those stay available with UWF only. Persistent spaces work with the native driver but need the host volume thawed (see Persistent Storage).</li>
                                 <li>Changes take effect at the next restart. The driver is test-signed and loads only on devices with Windows test signing turned on (lab use).</li>
                             </ul>
@@ -156,7 +156,7 @@
                             @else
                                 <p class="mt-2">No device has reported a secondary volume yet.</p>
                             @endif
-                            <p class="mt-2 hidden font-semibold text-amber-900" data-native-system-warning>C: is the system volume. The native driver freezes it only with the system_volume capability and a ready system; see the device counts below. A restart is required after the engine prepares C:.</p>
+                            <p class="mt-2 hidden font-semibold text-amber-900" data-native-system-warning>C: is the system volume. The native driver freezes it only with a driver that can protect the system volume and a ready system; see the device counts below. A restart is required after the engine prepares C:.</p>
                         </div>
                         <div class="mt-3">@include('admin.protection.partials.native-advice', ['advice' => $nativeAdvice, 'scope' => 'volume'])</div>
                         <div class="mt-3 flex flex-wrap items-center gap-4">
@@ -238,7 +238,7 @@
                             if (!provider) { return; }
                             var native = provider.value === 'native';
                             if (notice) { notice.classList.toggle('hidden', !native); }
-                            if (diskOption) { diskOption.disabled = false; diskOption.textContent = native ? 'disk (needs the disk_overlay capability)' : 'disk'; }
+                            if (diskOption) { diskOption.disabled = false; diskOption.textContent = native ? 'disk (needs a driver that supports a disk overlay)' : 'disk'; }
                             var isSystem = volume && /^c:$/i.test(volume.value.trim());
                             if (systemWarning) { systemWarning.classList.toggle('hidden', !(native && isSystem)); }
                             var max = form.querySelector('#cv-max');

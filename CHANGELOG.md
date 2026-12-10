@@ -10,6 +10,89 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-10
+
+### Added
+
+- **Printing module (pilot).** Deploy printers to Windows PCs from DMS, with print servers your organization already runs:
+  CUPS, Samba with CUPS, a Windows print server, and an optional read-only PaperCut connector. Needs **agent 1.10.0**
+  (older PCs are shown as refused and picked up after they upgrade). Printers can be `ipp`/`ipps` (default), `smb`
+  (`\\server\queue`) or direct `tcpip`; assign them to groups or single PCs. Each PC gets one `print_sync` job with the
+  complete list it should have (desired state); DMS removes only printers it added; `dms:printing:tick` reconciles every
+  5 minutes. Queues can be imported, created and removed on the print server over pinned SSH (password-confirmed,
+  audited). New inventory section `printers`. New permissions `printing.view`, `printing.manage`, `printing.deploy`.
+  Docs: `docs/strategy/PRINTING.md`, runbook "Printing", Docs page guide "Printing". **Status: pilot.** Tested with
+  automated tests and fakes only: a real Samba print server and a live PaperCut server are **not yet tested** end to end.
+  PaperCut files are never shipped; the customer uploads their own client MSI as a package.
+- **Server mode: testing or production.** The Ubuntu server menu (`sudo dms-setup` > Configure Integrations > Server mode)
+  and `dmsctl mode testing|production` switch the server between **testing mode** (plain HTTP only, for a test server)
+  and **production mode** (HTTPS only: HTTP is redirected, sign-in cookies are secure, links use https). Production mode
+  refuses to switch unless the server certificate exists, has not expired and names the address. A switch that leaves the
+  dashboard unreachable is undone automatically. Stored as `DMS_SERVER_MODE` in the server `.env`; the application
+  applies it over the address and secure-cookie values saved in Settings, and Security hardening shows it. A new server
+  starts in testing mode; existing installations keep their behaviour until a mode is chosen. `dmsctl enable-tls` now
+  means `dmsctl mode production`. Tested with a shell test that drives the menu and dmsctl against stubbed Docker (60
+  checks) and backend tests; **not yet run on a real Ubuntu server with Docker**.
+
+### Security
+
+- **Point and Print can no longer be weakened.** DMS refuses any policy, Group Policy entry, catalog entry or older stored
+  rule that would let standard users install printer drivers or switch off print encryption
+  (`NoWarningNoElevationOnInstall`, `UpdatePromptSettings`, `RestrictDriverInstallationToAdministrators` = 0,
+  `RpcUseNamedPipeProtocol`, `RpcAuthnLevelPrivacyEnabled` = 0), in the dashboard and in the admin API (which had no such
+  check). A refused older rule skips only that policy and no longer blocks a PC's other policies.
+- The Group Policy catalog no longer offers "Only administrators install printer drivers: No". A GPO that already stores
+  that value cannot be saved until the setting is changed.
+
+### Fixed
+
+- **Agent trust root is created on install.** On a fresh Ubuntu/Docker server every job on the only PC failed with `E_SIG_UNKNOWN_KID`:
+  nothing ever ran `dms:trust-root init`, so `/api/v1/device/keyset` carried no `root_signature` and a freshly enrolled agent (no pinned root,
+  not enrolled before) rejected it as `not_provisioned`. New idempotent `php artisan dms:trust-root ensure` (creates the root only when none
+  exists and no device is enrolled, offer window closed, never rotates, audited as `trust.root.init.auto`; `--require` fails when devices exist
+  and there is still no root) runs from `dmsctl install`, `upgrade` and `restore`, `docker-deploy.sh`, `deploy.sh`, `deploy/windows/install.ps1`
+  and the setup wizard finish. A failure is a loud warning and never rolls back an install or upgrade. A server with enrolled PCs and no root is
+  warned about, not changed. The agent is unchanged: it still never accepts an unsigned keyset outside its migration window.
+- **Dashboard: no root, no installer.** Settings > Certificates & trust has an *Agent trust root* card and a password-confirmed, audited
+  *Create the agent trust root* action (platform.admin; refuses when a root exists). Agent delivery and Enroll Devices warn in red and refuse to
+  build an installer (and the signed install-script link answers 409) while there is no root. New Security hardening control and a setup summary line.
+  Job details and the device page explain `E_SIG_UNKNOWN_KID` and `not_provisioned`/`rejected` in plain words (English and Turkish).
+  PCs installed before the root existed must be reinstalled with a new installer (docs: SETUP_AND_PKI, UBUNTU_GO_LIVE, deploy/README).
+- **Keyset 500 after a root created as root.** `dmsctl exec`/artisan ran as root inside the container, so a key file it created
+  (`storage/app/keys/root-*.sk`, mode 0600) could not be read by php-fpm and `/api/v1/device/keyset` answered 500. dmsctl now runs artisan
+  and `exec` as the web user (`DMS_EXEC_AS_ROOT=1` to opt out), `upgrade` gives storage back to the web user first, an unreadable key is
+  logged with the fix, and the keyset answers 503 `trust_root_unusable` (never an unsigned keyset). Recovery on an older server:
+  `sudo chown -R 82:82 /opt/dms/shared/storage`.
+- **Device page 500 on PostgreSQL.** `PrintingOverview::forDevice` compared uuid columns with the placeholder `'-'` for a PC in no group (SQLSTATE
+  22P02; SQLite accepts it, so tests passed). Fixed; a non-uuid `package_version_id` in a job payload is skipped; device routes now require a uuid.
+  New tests inspect the query bindings so the SQLite suite catches this class of bug.
+- Round 6 fixes: every validation message now shows (not only the first), enrollment token and sealed profile dates use the page language format, the Access users counter line is translated in Turkish, and the autonomy list no longer prints "Global global".
+- Dashboard texts: the autonomous simulation form and preview use plain labels, runbooks on the Docs page are shown as formatted text,
+  assistant citations and integration card names are shown in the page language without repeating the connector name.
+- A PC enrolled with a USB kit or a sealed-image token into a group never received that group's policies and packages.
+  It now does (and also receives that group's printers).
+- After DMS was moved to another drive or folder (restore, new server), it could no longer read its signing keys because
+  their old absolute paths were stored: the keyset was not signed and agents stopped running jobs. DMS now also looks for
+  the same key file in its key folder (never outside it).
+- Every page was tested in the browser like a person would (English and Turkish, five copies of DMS with demo data); 111
+  findings were fixed. The most important: changing your own password now asks for the current password and new local
+  passwords need at least 12 characters; Turkish mode no longer rewrites names and notes typed by admins ("QA Group",
+  an asset note "Cancel"); validation messages use readable field names in both languages; forms keep what you typed
+  after an error; destructive buttons (rooms, profiles, licences, articles, workflows, admin-rights grants) ask first;
+  the "Required services are not running" notice no longer blocks every page; inputs and dialogs are readable in the
+  dark theme; PCs with an agent that is too old for printing are shown as refused everywhere; many English texts left
+  on Turkish pages are translated.
+- The database grew by about 300 KB per PC for every check-in, without limit: each health snapshot stored a full copy of
+  the PC's inventory and telemetry, and no history was ever deleted (a lab server reached 3.6 GB with two PCs). Only the
+  newest snapshot of a PC now keeps the raw telemetry, and the new daily command `dms:intelligence:prune` deletes health
+  snapshots, health and risk scores and feature snapshots older than `DMS_INTELLIGENCE_HISTORY_DAYS` (default 30). The
+  newest row of each PC is always kept. On an existing server, run the command once and reclaim the space (SQLite
+  `VACUUM`, MySQL `OPTIMIZE TABLE device_health_snapshots`). Incident timelines also got an unchanged new version on
+  every check-in; a new version is now written only when the incident summary or narrative changes.
+- Round 5 dashboard fixes: the print server list explains a connection error as a translated sentence with the address in code;
+  a new integration keeps its English default name when you do not change it; text areas show their placeholder in Turkish;
+  the DMS agent is called "ajan" everywhere in Turkish; a second PaperCut connection message uses "organization".
+
 ## [0.9.10] - 2026-12-09
 
 ### Changed

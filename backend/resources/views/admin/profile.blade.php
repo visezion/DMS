@@ -43,7 +43,7 @@
                     </span>
                 @endif
                 <div>
-                    <p class="font-medium">{{ $user->name }}</p>
+                    <p class="font-medium" translate="no">{{ $user->name }}</p>
                     <p class="text-xs text-slate-500">{{ $user->email }}</p>
                 </div>
             </div>
@@ -53,6 +53,7 @@
             <h3 class="font-semibold">{{ __('ui.profile.preferences') }}</h3>
             <form method="POST" action="{{ route('admin.profile.update') }}" enctype="multipart/form-data" class="grid gap-3 md:grid-cols-2 mt-4">
                 @csrf
+                <input type="hidden" name="_form" value="profile">
                 <div>
                     <label class="text-xs uppercase text-slate-500">{{ __('ui.profile.full_name') }}</label>
                     <input name="name" value="{{ old('name', $user->name) }}" required class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
@@ -88,9 +89,20 @@
                 </div>
                 <div>
                     <label class="text-xs uppercase text-slate-500">{{ __('ui.profile.new_password') }}</label>
-                    <input type="password" name="password" class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+                    <input type="password" name="password" autocomplete="new-password" minlength="12" class="mt-1 w-full rounded border border-slate-300 px-3 py-2" @error('password') aria-invalid="true" aria-describedby="profile-password-error" @enderror>
+                    @if (old('_form') === 'profile')
+                        @error('password')
+                            <p id="profile-password-error" class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>
+                        @enderror
+                    @endif
+                    <p class="mt-1 text-xs text-slate-500">At least 12 characters with letters and numbers. Leave empty to keep your password.</p>
                     <label class="text-xs uppercase text-slate-500 mt-2 block">{{ __('ui.profile.confirm_new_password') }}</label>
-                    <input type="password" name="password_confirmation" class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+                    <input type="password" name="password_confirmation" autocomplete="new-password" class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+                    <label class="text-xs uppercase text-slate-500 mt-2 block">Current password (needed only to change your password)</label>
+                    <input type="password" name="current_password" autocomplete="current-password" class="mt-1 w-full rounded border border-slate-300 px-3 py-2">
+                    @error('current_password')
+                        <p class="mt-1 text-xs text-red-700">{{ $message }}</p>
+                    @enderror
                 </div>
                 <div class="md:col-span-2">
                     <button class="rounded bg-skyline text-white px-4 py-2 text-sm">{{ __('ui.profile.save') }}</button>
@@ -111,11 +123,11 @@
         </div>
 
         <div class="mt-3 rounded-lg border px-3 py-2 text-xs {{ $mfaPolicyRequired ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-slate-200 bg-slate-50 text-slate-700' }}">
-            Policy:
+            <span>Policy:</span>
             @if($mfaPolicyRequired)
-                MFA is required by admin auth policy. Disable and rotate actions are restricted to prevent lockout.
+                <span>MFA is required by admin auth policy. Disable and rotate actions are restricted to prevent lockout.</span>
             @else
-                MFA is optional for this account.
+                <span>MFA is optional for this account.</span>
             @endif
         </div>
 
@@ -131,9 +143,12 @@
         @error('code')
             <div class="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">{{ $message }}</div>
         @enderror
-        @error('password')
-            <div class="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">{{ $message }}</div>
-        @enderror
+        {{-- The new-password errors of the profile form are shown beside its password fields, not here. --}}
+        @if (old('_form') !== 'profile')
+            @error('password')
+                <div class="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">{{ $message }}</div>
+            @enderror
+        @endif
 
         <div class="mt-4 grid gap-4 lg:grid-cols-2">
             <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
@@ -208,7 +223,7 @@
                 </div>
                 <p class="mt-1 text-xs text-slate-500">Scan with Microsoft Authenticator, Google Authenticator, or similar app.</p>
                 <div class="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3 flex items-center justify-center">
-                    <div class="h-64 w-64 rounded bg-white border border-slate-200 p-1 [&>svg]:h-full [&>svg]:w-full">{!! \App\Support\QrCode::svg((string) $mfaProvisioningUri, 256) !!}</div>
+                    <div id="mfa-qr-box" class="h-64 w-64 rounded bg-white border border-slate-200 p-1"><style>#mfa-qr-box svg { width: 100%; height: 100%; }</style>{!! \App\Support\QrCode::svg((string) $mfaProvisioningUri, 256) !!}</div>
                 </div>
                 <div class="mt-3 flex justify-end">
                     <button type="button" id="mfa-qr-done-btn" class="rounded bg-skyline text-white px-3 py-2 text-xs">Done</button>

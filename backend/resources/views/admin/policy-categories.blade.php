@@ -7,7 +7,7 @@
         $inUseCount = $categoryRows->filter(fn ($row) => ((int) ($row['policy_count'] ?? 0) + (int) ($row['preset_count'] ?? 0)) > 0)->count();
     @endphp
 <div class="policy-cat-shell space-y-4">
-        <x-ui.page-header title="Policy Categories" description="Organise policies by category" help="Organise policies and catalog presets under stable category paths, then rename or retire them safely." icon="layers">
+        <x-ui.page-header title="Policy Categories" description="Organize policies by category" help="Organize policies and catalog presets under stable category paths, then rename or retire them safely." icon="layers">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
         </x-ui.page-header>
 
@@ -63,7 +63,8 @@
                         <article class="policy-category-card panel rounded-3xl p-5" data-filter="{{ strtolower($name) }}">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p class="mono text-sm font-semibold text-slate-900 break-all">{{ $name }}</p>
+                                    <p class="text-sm font-semibold text-slate-900 break-all" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($name) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($name) }}</p>
+                                    <p class="mono mt-1 text-xs text-slate-500 break-all" translate="no">{{ $name }}</p>
                                     <p class="mt-2 text-xs text-slate-500">Policy usage and preset dependency are shown below before rename or deletion.</p>
                                 </div>
                                 <span class="rounded-full px-2.5 py-1 text-[11px] {{ $usageTone }}">

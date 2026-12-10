@@ -10,7 +10,7 @@ return [
         'profile' => 'Profil',
         'settings' => 'Ayarlar',
         'access_control' => 'Erişim Denetimi',
-        'security_hardening' => 'Güvenlik Sıkılaştırması',
+        'security_hardening' => 'Güvenlik sıkılaştırması',
         'documentation' => 'Dokümantasyon',
         'admin_notes' => 'Yönetici Notları',
         'logout' => 'Oturumu Kapat',

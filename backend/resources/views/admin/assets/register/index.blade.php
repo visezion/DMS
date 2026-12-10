@@ -34,13 +34,13 @@
                     @foreach ($assets as $a)
                         <tr data-asset-row>
                             <td><a class="font-medium text-skyline underline" href="{{ route('admin.assets.register.show', ['assetId' => $a->id]) }}">{{ $a->asset_tag }}</a></td>
-                            <td>{{ $a->name }} @if ($a->device_id)<x-protection.badge tone="sky">managed</x-protection.badge>@endif</td>
+                            <td><span translate="no">{{ $a->name }}</span> @if ($a->device_id)<x-protection.badge tone="sky">managed</x-protection.badge>@endif</td>
                             <td>{{ \App\Models\Assets\Asset::KINDS[$a->kind] ?? $a->kind }}</td>
                             <td>{{ trim($a->manufacturer.' '.$a->model) }}</td>
                             <td>{{ $a->serial_number }}</td>
                             <td><x-protection.badge :tone="match ($a->status) { 'deployed' => 'emerald', 'in_repair' => 'amber', 'retired', 'disposed' => 'slate', default => 'sky' }">{{ \App\Models\Assets\Asset::STATUSES[$a->status] ?? $a->status }}</x-protection.badge></td>
                             <td>{{ $a->assigned_label }}</td>
-                            <td>{{ $a->locationLabel() }}</td>
+                            <td translate="no">{{ $a->locationLabel() }}</td>
                             <td>{{ $a->warranty_end?->toDateString() }}</td>
                         </tr>
                     @endforeach

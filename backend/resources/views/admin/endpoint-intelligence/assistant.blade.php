@@ -1,8 +1,22 @@
 <x-admin-layout title="AI Ops Assistant" heading="AI Ops Assistant">
     @php
+        $assistantLocale = app()->getLocale();
+        $assistantTr = fn (string $phrase): string => app(\App\Support\UiTextLocalizer::class)->translatePlain($phrase, $assistantLocale)['text'];
+        // Words the script puts into the thread in the user's language (the text of an answer itself is generated in English).
+        $assistantWords = collect(['n/a', 'No items.', 'yes', 'no', 'Sources', 'Confidence', 'Target', 'Approval required', 'Rollback possible', 'No citations provided.',
+            'Assistant', 'You', 'now', 'just now', 'Risk', 'Human review', 'Approval', 'required', 'not required', 'Rollback', 'possible', 'not guaranteed',
+            'Recommended Actions', 'Known Facts', 'Inferences', 'Context Gaps', 'Citations', 'Citations:', 'Assistant response received.', 'Untitled conversation',
+            'Device:', 'Group:', 'Package:', 'Fleet scope', 'Question is required.', 'Analyzing context...', 'Assistant is working...', 'Assistant request failed.',
+            'Request failed (HTTP #).', 'Response ready. Risk: #.', 'Assistant request failed before server response.'])
+            ->mapWithKeys(fn (string $word): array => [$word => $assistantTr($word)])->all();
+        $assistantWords['answer-language-note'] = $assistantTr('Answers are written in English. The labels around them follow your language.');
+        $assistantWords['percent'] = $assistantLocale === 'tr' ? '%#' : '#%';
+        foreach (['low' => 'Low', 'medium' => 'Medium', 'high' => 'High', 'critical' => 'Critical', 'unknown' => 'Unknown'] as $level => $word) {
+            $assistantWords['risk:'.$level] = $assistantTr($word);
+        }
         $assistantRuleBased = ! app(\App\Domain\Assistant\OpenAiChatClient::class)->isConfigured();
         $heroBadges = [
-            ['class' => 'ei-chip ei-chip-primary', 'label' => 'Messages: '.((int) ($metrics['assistant_messages'] ?? 0))],
+            ['class' => 'ei-chip ei-chip-primary', 'metric' => 'assistant_messages', 'label' => 'Messages: '.((int) ($metrics['assistant_messages'] ?? 0))],
             ['class' => 'ei-chip', 'label' => 'Open incidents: '.((int) ($metrics['open_incidents'] ?? 0))],
             ['class' => 'ei-chip', 'label' => 'Pending approvals: '.((int) ($metrics['pending_approvals'] ?? 0))],
         ];
@@ -16,8 +30,8 @@
             ['href' => route('admin.intelligence.assistant', ['new' => 1]), 'class' => 'ei-button-primary rounded-xl px-4 py-3 text-sm font-medium text-white', 'label' => 'New Chat'],
         ];
         $summaryCards = [
-            ['label' => 'Sessions 24h', 'value' => (int) ($metrics['sessions_24h'] ?? 0), 'description' => 'Recent assistant sessions started in the last day.'],
-            ['label' => 'Assistant Messages', 'value' => (int) ($metrics['assistant_messages'] ?? 0), 'description' => 'Stored operator and assistant conversation messages.'],
+            ['metric' => 'sessions_24h', 'label' => 'Sessions 24h', 'value' => (int) ($metrics['sessions_24h'] ?? 0), 'description' => 'Recent assistant sessions started in the last day.'],
+            ['metric' => 'assistant_messages', 'label' => 'Assistant Messages', 'value' => (int) ($metrics['assistant_messages'] ?? 0), 'description' => 'Stored operator and assistant conversation messages.'],
             ['label' => 'Devices With Scores', 'value' => (int) ($metrics['devices_with_scores'] ?? 0), 'description' => 'Endpoints with current intelligence scoring data.'],
             ['class' => 'rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm', 'label_class' => 'text-xs uppercase tracking-[0.18em] text-amber-700', 'value_class' => 'mt-2 text-3xl font-semibold text-amber-900', 'description_class' => 'mt-1 text-sm text-amber-800', 'label' => 'Open Findings', 'value' => (int) ($metrics['open_findings'] ?? 0), 'description' => 'Signals you may want the assistant to explain.'],
         ];
@@ -125,12 +139,13 @@
                         <div class="ei-msg-row {{ $message->role === 'user' ? 'is-user' : 'is-assistant' }}" data-chat-role="{{ $message->role }}">
                             <div class="ei-msg-bubble">
                                 <div class="ei-msg-meta">
-                                    <span>{{ $message->role }}</span>
+                                    <span>{{ $message->role === 'user' ? 'You' : 'Assistant' }}</span>
                                     <span>{{ optional($message->created_at)->diffForHumans() }}</span>
                                 </div>
-                                <p class="ei-msg-content">{{ $message->content }}</p>
+                                <p class="ei-msg-content" @if ($message->role !== 'user' && $assistantLocale !== 'en') lang="en" translate="no" @endif>{{ $message->content }}</p>
+                                @if ($message->role !== 'user' && $assistantLocale !== 'en')<p class="mt-1 text-[11px] text-slate-500">Answers are written in English. The labels around them follow your language.</p>@endif
                                 @if ($message->role === 'assistant' && is_array($message->citations) && count($message->citations) > 0)
-                                    <p class="mt-2 text-[11px] text-slate-500">Citations: {{ implode(', ', $message->citations) }}</p>
+                                    <p class="mt-2 text-[11px] text-slate-500"><span>Citations:</span> @foreach (\App\Support\CitationLabel::labels($message->citations) as $citation)<span>{{ $citation }}</span>@if (! $loop->last), @endif @endforeach</p>
                                 @endif
                             </div>
                         </div>
@@ -219,7 +234,7 @@
             display: grid;
             grid-template-columns: 290px minmax(0, 1fr);
             gap: 1rem;
-            align-items: stretch;
+            align-items: start;
         }
 
         .endpoint-intelligence-shell .ei-assistant-sidebar,
@@ -240,7 +255,6 @@
         .endpoint-intelligence-shell .ei-assistant-sidebar {
             display: flex;
             flex-direction: column;
-            min-height: 680px;
         }
 
         .endpoint-intelligence-shell .ei-sidebar-head {
@@ -258,7 +272,9 @@
             overflow-y: auto;
             padding: 0.75rem;
             display: grid;
+            grid-template-columns: minmax(0, 1fr);
             gap: 0.5rem;
+            overflow-x: hidden;
         }
 
         .endpoint-intelligence-shell .ei-history-item {
@@ -268,6 +284,9 @@
             background: #ffffff;
             color: rgb(51 65 85);
             padding: 0.54rem 0.62rem;
+            min-width: 0;
+            overflow: hidden;
+            overflow-wrap: anywhere;
         }
 
         html[data-theme="dark"] .endpoint-intelligence-shell .ei-history-item,
@@ -611,6 +630,46 @@
             color: rgb(71 85 105);
         }
 
+        /* Dark theme: every white surface of the assistant page gets a dark one, so the light text on it stays readable. */
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-thread-head,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-assistant-form,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-guide-step,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-prompt-chip,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-detail-item {
+            background: #111c2d;
+            color: rgb(226 232 240);
+        }
+
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-quick-guide,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-status-bar,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-detail {
+            background: #0f172a;
+            border-color: rgba(148, 163, 184, 0.28);
+            color: rgb(203 213 225);
+        }
+
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-detail summary {
+            color: rgb(203 213 225);
+        }
+
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-history-item.is-active,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-msg-row.is-user .ei-msg-bubble {
+            background: rgba(56, 189, 248, 0.14);
+            color: rgb(241 245 249);
+        }
+
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-side-link:hover,
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-prompt-chip:hover {
+            background: rgba(56, 189, 248, 0.14);
+            color: rgb(241 245 249);
+        }
+
+        html[data-theme="dark"] .endpoint-intelligence-shell .ei-assistant-form button[type="submit"] {
+            background: var(--ds-accent-strong, #38bdf8);
+            border-color: var(--ds-accent-strong, #38bdf8);
+            color: var(--ds-on-accent, #0b1220);
+        }
+
         @media (max-width: 1279px) {
             .endpoint-intelligence-shell .ei-assistant-workspace {
                 grid-template-columns: 1fr;
@@ -660,18 +719,25 @@
                 return Array.isArray(value) ? value : [];
             }
 
+            // Words of the page in the user's language (the server translates them; the text of an answer itself is generated in English).
+            const WORDS = @json($assistantWords);
+            const ENGLISH_ANSWERS = @json(app()->getLocale() !== 'en');
+            function t(key) {
+                return WORDS[key] ?? key;
+            }
+
             function formatPercent(value) {
                 const numeric = Number(value);
                 if (Number.isNaN(numeric)) {
-                    return 'n/a';
+                    return t('n/a');
                 }
-                return `${Math.round(numeric * 100)}%`;
+                return t('percent').replace('#', String(Math.round(numeric * 100)));
             }
 
             function renderList(items, formatter) {
                 const rows = asArray(items);
                 if (rows.length === 0) {
-                    return '<div class=\"ei-detail-item text-slate-500\">No items.</div>';
+                    return '<div class="ei-detail-item text-slate-500">' + escapeHtml(t('No items.')) + '</div>';
                 }
                 return rows.map((row, index) => formatter(row, index)).join('');
             }
@@ -684,29 +750,49 @@
                 if (!keys.length) {
                     return '';
                 }
-                return `<pre class=\"ei-detail-code\">${escapeHtml(JSON.stringify(value, null, 2))}</pre>`;
+                return `<pre class="ei-detail-code">${escapeHtml(JSON.stringify(value, null, 2))}</pre>`;
+            }
+
+            function yesNo(value) {
+                return value ? t('yes') : t('no');
+            }
+
+            // Sources named by the facts and inferences are sources of the answer too (the saved message lists the same ones).
+            function allCitations(answer) {
+                const keys = [];
+                const add = (list) => asArray(list).forEach((key) => { if (!keys.includes(key)) keys.push(key); });
+                add(answer?.citations);
+                asArray(answer?.known_facts).forEach((fact) => add(fact?.citations));
+                asArray(answer?.inferences).forEach((inference) => add(inference?.citations));
+                return keys;
+            }
+
+            function detailsBlock(title, count, body) {
+                return `<details class="ei-detail"${count > 0 ? ' open' : ''}><summary>${escapeHtml(title)}</summary><div class="ei-detail-list">${body}</div></details>`;
             }
 
             function renderAssistantBubble(answer, meta) {
-                const reasoning = String(answer?.reasoning_summary ?? 'Assistant response received.');
+                const reasoning = String(answer?.reasoning_summary ?? t('Assistant response received.'));
                 const riskLevel = String(answer?.risk_level ?? 'unknown');
                 const confidence = formatPercent(answer?.confidence_score);
                 const requiresHuman = Boolean(answer?.requires_human_review);
                 const approvalRequired = Boolean(answer?.approval_required);
                 const rollbackPossible = Boolean(answer?.rollback_possible);
-                const citations = asArray(answer?.citations);
+                const citations = allCitations(answer);
 
-                const factsHtml = renderList(answer?.known_facts, (fact) => {
+                const facts = asArray(answer?.known_facts);
+                const factsHtml = renderList(facts, (fact) => {
                     const statement = escapeHtml(fact?.statement ?? '');
-                    const citationLabel = asArray(fact?.citations).join(', ');
-                    return `<div class=\"ei-detail-item\">${statement}<div class=\"ei-detail-item-meta\">${escapeHtml(citationLabel || 'Sources: n/a')}</div></div>`;
+                    const citationLabel = citationWords(fact?.citations);
+                    return `<div class="ei-detail-item">${statement}<div class="ei-detail-item-meta">${escapeHtml(t('Sources'))}: ${escapeHtml(citationLabel || t('n/a'))}</div></div>`;
                 });
 
-                const inferencesHtml = renderList(answer?.inferences, (inference) => {
+                const inferences = asArray(answer?.inferences);
+                const inferencesHtml = renderList(inferences, (inference) => {
                     const statement = escapeHtml(inference?.statement ?? '');
-                    const citationLabel = asArray(inference?.citations).join(', ');
+                    const citationLabel = citationWords(inference?.citations);
                     const confidenceText = formatPercent(inference?.confidence);
-                    return `<div class=\"ei-detail-item\">${statement}<div class=\"ei-detail-item-meta\">Confidence ${escapeHtml(confidenceText)} | Sources: ${escapeHtml(citationLabel || 'n/a')}</div></div>`;
+                    return `<div class="ei-detail-item">${statement}<div class="ei-detail-item-meta">${escapeHtml(t('Confidence'))} ${escapeHtml(confidenceText)} | ${escapeHtml(t('Sources'))}: ${escapeHtml(citationLabel || t('n/a'))}</div></div>`;
                 });
 
                 const actions = asArray(answer?.recommended_actions);
@@ -715,77 +801,75 @@
                     const targetType = escapeHtml(action?.target_scope?.type ?? 'unknown');
                     const targetId = escapeHtml(action?.target_scope?.id ?? 'n/a');
                     const why = escapeHtml(action?.why_this_action ?? answer?.why_this_action ?? '');
-                    const actionRollback = action?.rollback_possible ? 'yes' : 'no';
-                    const actionApproval = action?.approval_required ? 'yes' : 'no';
                     return `
-                        <div class=\"ei-detail-item\">
-                            <div class=\"font-semibold text-slate-900\">${actionType}</div>
-                            <div class=\"ei-detail-item-meta\">Target ${targetType}:${targetId}</div>
-                            <div class=\"ei-detail-item-meta\">Approval required: ${actionApproval} | Rollback possible: ${actionRollback}</div>
-                            ${why ? `<div class=\"mt-1\">${why}</div>` : ''}
+                        <div class="ei-detail-item">
+                            <div class="font-semibold text-slate-900">${actionType}</div>
+                            <div class="ei-detail-item-meta">${escapeHtml(t('Target'))} ${targetType}:${targetId}</div>
+                            <div class="ei-detail-item-meta">${escapeHtml(t('Approval required'))}: ${escapeHtml(yesNo(action?.approval_required))} | ${escapeHtml(t('Rollback possible'))}: ${escapeHtml(yesNo(action?.rollback_possible))}</div>
+                            ${why ? `<div class="mt-1">${why}</div>` : ''}
                             ${formatActionArguments(action?.arguments)}
                         </div>
                     `;
                 });
 
-                const gapsHtml = renderList(answer?.context_gaps, (gap) => `<div class=\"ei-detail-item\">${escapeHtml(gap)}</div>`);
+                const gaps = asArray(answer?.context_gaps);
+                const gapsHtml = renderList(gaps, (gap) => `<div class="ei-detail-item">${escapeHtml(gap)}</div>`);
                 const citationHtml = citations.length
-                    ? `<div class=\"ei-detail-item\">${escapeHtml(citations.join(', '))}</div>`
-                    : '<div class=\"ei-detail-item text-slate-500\">No citations provided.</div>';
+                    ? `<div class="ei-detail-item">${escapeHtml(citationWords(citations))}</div>`
+                    : `<div class="ei-detail-item text-slate-500">${escapeHtml(t('No citations provided.'))}</div>`;
+                const englishNote = ENGLISH_ANSWERS ? `<p class="mt-1 text-[11px] text-slate-500">${escapeHtml(t('answer-language-note'))}</p>` : '';
 
                 return `
-                    <div class=\"ei-msg-row is-assistant\" data-chat-role=\"assistant\">
-                        <div class=\"ei-msg-bubble\">
-                            <div class=\"ei-msg-meta\">
-                                <span>assistant</span>
-                                <span>${escapeHtml(meta || 'now')}</span>
+                    <div class="ei-msg-row is-assistant" data-chat-role="assistant">
+                        <div class="ei-msg-bubble">
+                            <div class="ei-msg-meta">
+                                <span>${escapeHtml(t('Assistant'))}</span>
+                                <span>${escapeHtml(meta || t('now'))}</span>
                             </div>
-                            <p class=\"ei-msg-content\">${escapeHtml(reasoning)}</p>
-                            <div class=\"ei-response-kpis\">
-                                <span class=\"chip\">Risk: ${escapeHtml(riskLevel)}</span>
-                                <span class=\"chip\">Confidence: ${escapeHtml(confidence)}</span>
-                                <span class=\"chip\">Human review: ${requiresHuman ? 'yes' : 'no'}</span>
-                                <span class=\"chip\">Approval: ${approvalRequired ? 'required' : 'not required'}</span>
-                                <span class=\"chip\">Rollback: ${rollbackPossible ? 'possible' : 'not guaranteed'}</span>
+                            <p class="ei-msg-content" lang="en">${escapeHtml(reasoning)}</p>
+                            ${englishNote}
+                            <div class="ei-response-kpis">
+                                <span class="chip">${escapeHtml(t('Risk'))}: ${escapeHtml(t('risk:' + riskLevel))}</span>
+                                <span class="chip">${escapeHtml(t('Confidence'))}: ${escapeHtml(confidence)}</span>
+                                <span class="chip">${escapeHtml(t('Human review'))}: ${escapeHtml(yesNo(requiresHuman))}</span>
+                                <span class="chip">${escapeHtml(t('Approval'))}: ${escapeHtml(approvalRequired ? t('required') : t('not required'))}</span>
+                                <span class="chip">${escapeHtml(t('Rollback'))}: ${escapeHtml(rollbackPossible ? t('possible') : t('not guaranteed'))}</span>
                             </div>
-                            <details class=\"ei-detail\" open>
-                                <summary>Recommended Actions (${actions.length})</summary>
-                                <div class=\"ei-detail-list\">${actionsHtml}</div>
-                            </details>
-                            <details class=\"ei-detail\">
-                                <summary>Known Facts</summary>
-                                <div class=\"ei-detail-list\">${factsHtml}</div>
-                            </details>
-                            <details class=\"ei-detail\">
-                                <summary>Inferences</summary>
-                                <div class=\"ei-detail-list\">${inferencesHtml}</div>
-                            </details>
-                            <details class=\"ei-detail\">
-                                <summary>Context Gaps</summary>
-                                <div class=\"ei-detail-list\">${gapsHtml}</div>
-                            </details>
-                            <details class=\"ei-detail\">
-                                <summary>Citations</summary>
-                                <div class=\"ei-detail-list\">${citationHtml}</div>
-                            </details>
+                            ${detailsBlock(t('Recommended Actions') + ' (' + actions.length + ')', actions.length, actionsHtml)}
+                            ${detailsBlock(t('Known Facts'), facts.length, factsHtml)}
+                            ${detailsBlock(t('Inferences'), inferences.length, inferencesHtml)}
+                            ${detailsBlock(t('Context Gaps'), gaps.length, gapsHtml)}
+                            ${detailsBlock(t('Citations'), citations.length, citationHtml)}
                         </div>
                     </div>
                 `;
             }
 
+            const CITATION_WORDS = @json(collect(\App\Support\CitationLabel::KEYS)->map(fn ($v) => app(\App\Support\UiTextLocalizer::class)->translatePlain((string) $v, app()->getLocale())['text'])->all());
+            const CITATION_KINDS = @json(collect(\App\Support\CitationLabel::KINDS)->map(fn ($v) => app(\App\Support\UiTextLocalizer::class)->translatePlain((string) $v, app()->getLocale())['text'])->all());
+            function citationWords(list) {
+                const seen = [];
+                asArray(list).forEach((key) => {
+                    const text = String(key);
+                    const label = CITATION_WORDS[text] || CITATION_KINDS[text.split(':')[0]] || text;
+                    if (!seen.includes(label)) seen.push(label);
+                });
+                return seen.join(', ');
+            }
+
             function renderPlainBubble(role, content, meta, citations) {
                 const isUser = role === 'user';
                 const citationText = Array.isArray(citations) && citations.length
-                    ? `<p class=\"mt-2 text-[11px] text-slate-500\">Citations: ${escapeHtml(citations.join(', '))}</p>`
+                    ? `<p class="mt-2 text-[11px] text-slate-500">${escapeHtml(t('Citations:'))} ${escapeHtml(citationWords(citations))}</p>`
                     : '';
                 return `
-                    <div class=\"ei-msg-row ${isUser ? 'is-user' : 'is-assistant'}\" data-chat-role=\"${escapeHtml(role)}\">
-                        <div class=\"ei-msg-bubble\">
-                            <div class=\"ei-msg-meta\">
-                                <span>${escapeHtml(role)}</span>
-                                <span>${escapeHtml(meta || 'now')}</span>
+                    <div class="ei-msg-row ${isUser ? 'is-user' : 'is-assistant'}" data-chat-role="${escapeHtml(role)}">
+                        <div class="ei-msg-bubble">
+                            <div class="ei-msg-meta">
+                                <span>${escapeHtml(isUser ? t('You') : t('Assistant'))}</span>
+                                <span>${escapeHtml(meta || t('now'))}</span>
                             </div>
-                            <p class=\"ei-msg-content\">${escapeHtml(content)}</p>
+                            <p class="ei-msg-content">${escapeHtml(content)}</p>
                             ${citationText}
                         </div>
                     </div>
@@ -829,6 +913,24 @@
                 box.className = 'ei-status-bar';
             }
 
+            // The counters in the header and the tiles follow the stored totals the server returns with each answer (no reload needed).
+            function updateMetrics(metrics) {
+                if (!metrics || typeof metrics !== 'object') return;
+                Object.keys(metrics).forEach((key) => {
+                    const value = String(parseInt(metrics[key], 10));
+                    if (value === 'NaN') return;
+                    document.querySelectorAll('[data-metric="' + key + '"]').forEach((element) => {
+                        const tile = element.querySelector('.ds-stat__value');
+                        if (tile) {
+                            tile.textContent = value;
+                            return;
+                        }
+                        const label = element.querySelector('span:last-child');
+                        if (label) label.textContent = label.textContent.replace(/\d+(?!.*\d)/, value);
+                    });
+                });
+            }
+
             function markActiveConversation(conversationId) {
                 document.querySelectorAll('[data-conversation-id]').forEach((element) => {
                     if (!(element instanceof HTMLElement)) return;
@@ -857,7 +959,7 @@
                     const label = existing.querySelector('p');
                     if (label && title) label.textContent = title;
                     const meta = existing.querySelector('p + p');
-                    if (meta) meta.textContent = 'just now';
+                    if (meta) meta.textContent = t('just now');
                     list.prepend(existing);
                     markActiveConversation(String(conversationId));
                     return;
@@ -867,7 +969,7 @@
                 anchor.href = `${assistantPageUrl}?conversation_id=${encodeURIComponent(conversationId)}`;
                 anchor.dataset.conversationId = String(conversationId);
                 anchor.className = 'ei-history-item is-active';
-                anchor.innerHTML = `<p class=\"truncate text-sm font-medium\">${escapeHtml(title || 'Untitled conversation')}</p><p class=\"mt-1 text-[11px] text-slate-500\">just now</p>`;
+                anchor.innerHTML = `<p class="truncate text-sm font-medium">${escapeHtml(title || t('Untitled conversation'))}</p><p class="mt-1 text-[11px] text-slate-500">${escapeHtml(t('just now'))}</p>`;
 
                 const emptyState = list.querySelector('.ei-history-empty');
                 if (emptyState) emptyState.remove();
@@ -885,23 +987,23 @@
 
                 const chips = [];
                 if (deviceSelect.value) {
-                    chips.push(`Device: ${deviceSelect.options[deviceSelect.selectedIndex]?.text || deviceSelect.value}`);
+                    chips.push(`${t('Device:')} ${deviceSelect.options[deviceSelect.selectedIndex]?.text || deviceSelect.value}`);
                 }
                 if (groupSelect.value) {
-                    chips.push(`Group: ${groupSelect.options[groupSelect.selectedIndex]?.text || groupSelect.value}`);
+                    chips.push(`${t('Group:')} ${groupSelect.options[groupSelect.selectedIndex]?.text || groupSelect.value}`);
                 }
                 if (packageSelect.value) {
-                    chips.push(`Package: ${packageSelect.options[packageSelect.selectedIndex]?.text || packageSelect.value}`);
+                    chips.push(`${t('Package:')} ${packageSelect.options[packageSelect.selectedIndex]?.text || packageSelect.value}`);
                 }
                 if (!chips.length) {
-                    chips.push('Fleet scope');
+                    chips.push(t('Fleet scope'));
                 }
 
                 scope.innerHTML = chips.map((label, index) => {
-                    const className = index === 0 && label === 'Fleet scope'
+                    const className = index === 0 && label === t('Fleet scope')
                         ? 'ei-chip ei-chip-primary px-2.5 py-1 text-xs'
                         : 'ei-chip px-2.5 py-1 text-xs';
-                    return `<span class=\"${className}\">${escapeHtml(label)}</span>`;
+                    return `<span class="${className}">${escapeHtml(label)}</span>`;
                 }).join('');
             }
 
@@ -926,7 +1028,7 @@
                 payload.question = String(payload.question ?? '').trim();
 
                 if (!payload.question) {
-                    setStatus('Question is required.', 'error');
+                    setStatus(t('Question is required.'), 'error');
                     return;
                 }
 
@@ -940,13 +1042,13 @@
                     submitButton.classList.add('opacity-70', 'cursor-not-allowed');
                 }
 
-                appendPlainMessage('user', payload.question, 'just now', []);
-                const typing = appendPlainMessage('assistant', 'Analyzing context...', 'now', []);
+                appendPlainMessage('user', payload.question, t('just now'), []);
+                const typing = appendPlainMessage('assistant', t('Analyzing context...'), t('now'), []);
                 if (typing) typing.id = 'assistant-typing';
 
                 const questionInput = document.getElementById('assistant-question');
                 if (questionInput instanceof HTMLTextAreaElement) questionInput.value = '';
-                setStatus('Assistant is working...', 'working');
+                setStatus(t('Assistant is working...'), 'working');
 
                 try {
                     const response = await fetch(askUrl, {
@@ -964,14 +1066,15 @@
                     document.getElementById('assistant-typing')?.remove();
 
                     if (!response.ok) {
-                        appendPlainMessage('assistant', json.message ?? 'Assistant request failed.', 'now', []);
-                        setStatus(`Request failed (HTTP ${response.status}).`, 'error');
+                        appendPlainMessage('assistant', json.message ?? t('Assistant request failed.'), t('now'), []);
+                        setStatus(t('Request failed (HTTP #).').replace('#', String(response.status)), 'error');
                         return;
                     }
 
                     const answer = json?.answer ?? {};
-                    appendAssistantMessage(answer, 'now');
-                    setStatus(`Response ready. Risk: ${String(answer?.risk_level ?? 'n/a')}.`, 'ok');
+                    appendAssistantMessage(answer, t('now'));
+                    updateMetrics(json?.metrics);
+                    setStatus(t('Response ready. Risk: #.').replace('#', t('risk:' + String(answer?.risk_level ?? 'unknown'))), 'ok');
 
                     const hiddenConversation = document.getElementById('assistant-conversation-id');
                     if (hiddenConversation && json?.conversation_id) {
@@ -982,7 +1085,7 @@
                     }
                 } catch (error) {
                     document.getElementById('assistant-typing')?.remove();
-                    appendPlainMessage('assistant', 'Assistant request failed before server response.', 'now', []);
+                    appendPlainMessage('assistant', t('Assistant request failed before server response.'), t('now'), []);
                     setStatus(error instanceof Error ? error.message : String(error), 'error');
                 } finally {
                     if (submitButton instanceof HTMLButtonElement) {

@@ -1,11 +1,11 @@
-<x-admin-layout title="Certificates & trust" heading="Certificates & trust">
+<x-admin-layout title="Certificates and trust" heading="Certificates and trust">
     @php
         $fmt = fn ($d) => $d ? $d->format('Y-m-d') : '-';
         $fp = fn ($v) => $v ? implode(':', str_split(strtoupper($v), 2)) : '-';
         $mode = $status['mode'];
     @endphp
 
-    <x-ui.page-header title="Certificates & trust" description="Trust for devices and browsers" help="The certificates that let devices and browsers trust this server. Check expiry dates here and download the root certificate for new devices." icon="file-badge" />
+    <x-ui.page-header title="Certificates and trust" description="Trust for devices and browsers" help="The certificates that let devices and browsers trust this server. Check expiry dates here and download the root certificate for new devices." icon="file-badge" />
 
     @error('pki')
         <div class="mb-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert" data-pki-error>{{ $message }}</div>
@@ -23,6 +23,40 @@
             The DMS agent only trusts the root below (it is pinned at install time through the installer trust bundle).
             Browsers on PCs where this root is not installed will show a certificate warning; that is expected, not a fault.
         </p>
+    </div>
+
+    @error('trust_root')
+        <div class="mb-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert" data-trust-root-error>{{ $message }}</div>
+    @enderror
+
+    <div id="trust-root" class="rounded-2xl bg-white border @if ($trustRoot['state'] === 'ready' && $trustRoot['unpinned_devices'] === 0) border-slate-200 @else border-rose-300 @endif p-4 mb-4" data-trust-root-card data-trust-root-state="{{ $trustRoot['state'] }}">
+        <h3 class="font-semibold">Agent trust root</h3>
+        <p class="text-xs text-slate-600 mt-1">The key that signs the command keys of this server. Every agent pins its public part when it is installed from an installer of this server, and refuses every command it cannot verify. Without it, no agent can run a job.</p>
+        @if ($trustRoot['state'] === 'ready')
+            <dl class="mt-2 text-xs text-slate-700 space-y-1">
+                <div><dt class="inline text-slate-500">Key id:</dt> <dd class="inline font-mono break-all">{{ $trustRoot['kid'] }}</dd></div>
+                <div><dt class="inline text-slate-500">SHA-256:</dt> <dd class="inline break-all font-mono">{{ $fp($trustRoot['fingerprint_sha256']) }}</dd></div>
+                <div><dt class="inline text-slate-500">One-time offer to agents enrolled before:</dt> <dd class="inline">{{ $trustRoot['offer_open'] ? 'open' : 'closed' }}</dd></div>
+                <div><dt class="inline text-slate-500">Enrolled devices:</dt> <dd class="inline">{{ $trustRoot['enrolled_devices'] }}</dd></div>
+                <div><dt class="inline text-slate-500">Devices that do not trust the root yet:</dt> <dd class="inline">{{ $trustRoot['unpinned_devices'] }}</dd></div>
+            </dl>
+            @if ($trustRoot['unpinned_devices'] > 0)
+                <p class="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="alert" data-trust-root-unpinned>Some devices do not trust this root. Their jobs fail with E_SIG_UNKNOWN_KID. Reinstall the agent on them with an installer downloaded from this server (Agent delivery). <span>Affected:</span> <span translate="no">{{ implode(', ', $trustRoot['unpinned_names']) }}</span></p>
+            @endif
+        @elseif ($trustRoot['state'] === 'unreadable')
+            <p class="mt-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900" role="alert" data-trust-root-unreadable>The trust root exists but its private key cannot be read (APP_KEY changed or the key file is missing). The server cannot sign keysets. Restore the key folder and APP_KEY from a backup (dmsctl restore).</p>
+        @else
+            <p class="mt-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900" role="alert" data-trust-root-missing>No trust root exists on this server. A newly installed agent refuses the unsigned command keys and every job on it fails with E_SIG_UNKNOWN_KID. Create the trust root, then download a new agent installer. PCs installed before the root existed must be reinstalled with it.</p>
+            <form method="POST" action="{{ route('admin.settings.certificates.trust-root') }}" class="mt-3 space-y-3" data-trust-root-form>
+                @csrf
+                <label class="block text-xs text-slate-700">Let agents that are already enrolled pin this root once (days, 0 = never)
+                    <input type="number" name="offer_days" min="0" max="365" value="{{ old('offer_days', $trustOfferDefault) }}" class="mt-1 w-32 rounded border border-slate-300 px-3 py-2 text-xs">
+                </label>
+                <p class="text-xs text-slate-500">Use 0 when no PC was installed yet, or when you will reinstall the agents. A number above 0 opens a one-time window in which agents that were enrolled while the server had no root can pin it at their next check-in.</p>
+                <input type="password" name="confirm_password" required autocomplete="current-password" placeholder="Your password to confirm" class="w-full max-w-xs rounded border border-slate-300 px-3 py-2 text-xs">
+                <button class="rounded bg-skyline text-white px-3 py-2 text-xs">Create the agent trust root</button>
+            </form>
+        @endif
     </div>
 
     @if ($mode !== 'acme')
@@ -64,7 +98,7 @@
             @endif
         </p>
         <ul class="mt-3 list-disc pl-5 text-xs text-slate-700 space-y-1">
-            <li><strong>Agents:</strong> nothing to do. Installers built from Deployment Center carry the root (<code>CaCertificatePem</code>); script installs use <code>php artisan dms:trust-root export-public --json</code>.</li>
+            <li><strong>Agents:</strong> download the installer from Agent delivery after the agent trust root above exists: it carries the trust root and the root CA (<code>CaCertificatePem</code>). Script installs use <code>php artisan dms:trust-root export-public --json</code>. A PC installed before the trust root existed must be reinstalled with a new installer.</li>
             <li><strong>Windows without Group Policy/Intune:</strong> double-click the file, Install Certificate, Local Machine, "Trusted Root Certification Authorities"; or from an elevated prompt: <code>certutil -addstore -f Root dms-root-ca.pem</code>.</li>
             <li><strong>Linux:</strong> copy to <code>/usr/local/share/ca-certificates/dms-root-ca.crt</code> and run <code>update-ca-certificates</code>. <strong>Firefox</strong> keeps its own store (Settings, Certificates, Import) unless enterprise roots are enabled.</li>
             <li><strong>Android/iOS:</strong> open the file and install it as a CA certificate (iOS also needs Settings, General, About, Certificate Trust Settings).</li>

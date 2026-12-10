@@ -1,0 +1,36 @@
+name: Installer scripts
+
+# The Ubuntu installer (deploy/scripts/install.sh, the sudo dms-setup menu) and dmsctl: syntax, and the server mode tests
+# (testing = plain HTTP only, production = HTTPS only) against stubbed Docker with real certificates. No Docker is used.
+on:
+  pull_request:
+    paths:
+      - deploy/**
+      - .github/workflows/installer.yml
+  push:
+    branches: [main]
+    paths:
+      - deploy/**
+      - .github/workflows/installer.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    name: Installer and dmsctl
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Syntax
+        run: |
+          for f in deploy/scripts/install.sh deploy/scripts/dmsctl deploy/scripts/*.sh deploy/scripts/tests/*.sh; do
+            bash -n "$f" && echo "ok  $f"
+          done
+      - name: Server mode tests (dmsctl mode and the Configure Integrations menu)
+        run: bash deploy/scripts/tests/server-mode.test.sh

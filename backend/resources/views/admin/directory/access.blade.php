@@ -16,7 +16,7 @@
                         <form method="POST" action="{{ route('admin.directory.access.decide', $g->id) }}" class="flex flex-wrap items-end gap-1">@csrf<x-ui.confirm-password /><button name="decision" value="approve" class="rounded bg-skyline text-white px-2 py-1">Approve</button><button name="decision" value="reject" class="rounded bg-slate-100 px-2 py-1">Reject</button></form>
                     @endif
                     @if(in_array($g->status, ['requested', 'approved', 'active']) && $canRequest)
-                        <form method="POST" action="{{ route('admin.directory.access.revoke', $g->id) }}" class="mt-1">@csrf<button class="rounded bg-red-50 text-red-700 px-2 py-1">{{ $g->status === 'active' ? 'Revoke now' : 'Cancel' }}</button></form>
+                        <form method="POST" action="{{ route('admin.directory.access.revoke', $g->id) }}" class="mt-1" onsubmit="return confirm('{{ $g->status === 'requested' ? 'Cancel this request for administrator rights?' : 'Revoke these administrator rights? The computer removes them the next time it checks in.' }}');">@csrf<button class="rounded bg-red-50 text-red-700 px-2 py-1">{{ ['active' => 'Revoke now', 'approved' => 'Revoke'][$g->status] ?? 'Cancel request' }}</button></form>
                     @endif
                 </td>
             </tr>

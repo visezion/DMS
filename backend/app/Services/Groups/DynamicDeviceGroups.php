@@ -53,7 +53,7 @@ class DynamicDeviceGroups
             $conditions[] = ['attribute' => $attr, 'op' => $op, 'value' => $value];
         }
         if ($conditions === []) {
-            throw new RuntimeException('A dynamic group needs at least one condition, for example ou within /Campus/Lab 1.');
+            throw new RuntimeException('A dynamic group needs at least one condition, for example OU of the computer is in or below /Campus/Lab 1.');
         }
 
         return ['match' => (($input['match'] ?? 'all') === 'any') ? 'any' : 'all', 'conditions' => array_slice($conditions, 0, 20)];

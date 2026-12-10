@@ -57,6 +57,12 @@ internal static class DeviceInventoryCollector
             data["identity_logon"] = identityLogon;
         }
 
+        // Printers, machine connections and Point and Print settings (read only; left out when the spooler cannot be queried).
+        if (await Dms.Agent.Core.Printing.PrintInventory.CollectDefaultAsync(cancellationToken) is { } printers)
+        {
+            data["printers"] = printers;
+        }
+
         lock (Sync)
         {
             _cached = data;

@@ -61,8 +61,8 @@
                             </td>
                             <td class="px-3 py-2 align-top">
                                 @if($client->last_deployment_type !== '')
-                                    <p class="text-slate-900">{{ $client->last_deployment_type }}</p>
-                                    <p class="text-xs text-slate-500">Status {{ $client->last_deployment_status !== '' ? $client->last_deployment_status : 'unknown' }}</p>
+                                    <p class="text-slate-900">{{ \App\Support\Admin\JobTypeLabel::label($client->last_deployment_type) }}</p>
+                                    <p class="text-xs text-slate-500"><span>Status</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($client->last_deployment_status !== '' ? $client->last_deployment_status : 'unknown') }}</span></p>
                                     <p class="text-xs text-slate-500">{{ $client->last_deployment_at ? \Carbon\Carbon::parse($client->last_deployment_at)->diffForHumans() : 'n/a' }}</p>
                                 @else
                                     <p class="text-slate-500">No deployment activity</p>

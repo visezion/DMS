@@ -139,7 +139,7 @@
 
                     @if(!$isSuperAdminRole)
                         <div class="mt-2 flex items-center justify-end">
-                            <form method="POST" action="{{ route('admin.access.roles.delete', $role->id) }}" onsubmit="return confirm('Delete role {{ $role->name }}? This removes it from all assigned users.');">
+                            <form method="POST" action="{{ route('admin.access.roles.delete', $role->id) }}" onsubmit="return confirm('Delete role &quot;{{ $role->name }}&quot;? This removes it from all assigned users.');">
                                 @csrf
                                 @method('DELETE')
                                 <button class="rounded-md border border-rose-300 px-2.5 py-1 text-[11px] font-medium text-rose-700">Delete Role</button>
@@ -159,7 +159,7 @@
                                 @method('PATCH')
                                 @foreach($permissionGroups as $group => $groupPermissions)
                                     @php
-                                        $groupLabel = \Illuminate\Support\Str::headline(str_replace(['_', '-'], ' ', (string) $group));
+                                        $groupLabel = \App\Support\Access\PermissionLabels::group((string) $group);
                                     @endphp
                                     <details class="rounded-md border border-slate-200 bg-slate-50">
                                         <summary class="cursor-pointer px-2 py-1.5 text-[11px] font-medium text-slate-700">
@@ -171,7 +171,8 @@
                                                 <label class="flex items-start gap-2 rounded-md border border-slate-200 bg-white px-2 py-1.5 text-[11px] text-slate-700">
                                                     <input type="checkbox" name="permission_ids[]" value="{{ $permission->id }}" @checked(in_array((string) $permission->id, $rolePermissionIds, true)) class="mt-0.5 rounded border-slate-300">
                                                     <span class="min-w-0">
-                                                        <span class="block font-medium text-slate-900">{{ \Illuminate\Support\Str::headline(\Illuminate\Support\Str::after((string) $permission->slug, '.')) }}</span>
+                                                        <span class="block font-medium text-slate-900">{{ \App\Support\Access\PermissionLabels::label((string) $permission->slug) }}</span>
+                                                        @if (\App\Support\Access\PermissionLabels::description((string) $permission->slug))<span class="block text-[10px] text-slate-500">{{ \App\Support\Access\PermissionLabels::description((string) $permission->slug) }}</span>@endif
                                                         <span class="block font-mono text-[10px] text-slate-500">{{ $permission->slug }}</span>
                                                     </span>
                                                 </label>
@@ -235,7 +236,7 @@
                             <div class="mt-4 space-y-3">
                                 @foreach($permissionGroups as $group => $groupPermissions)
                                     @php
-                                        $groupLabel = \Illuminate\Support\Str::headline(str_replace(['_', '-'], ' ', (string) $group));
+                                        $groupLabel = \App\Support\Access\PermissionLabels::group((string) $group);
                                     @endphp
                                     <details class="rounded-xl border border-slate-200 bg-slate-50/70 p-3" {{ $loop->first ? 'open' : '' }}>
                                         <summary class="cursor-pointer list-none text-sm font-medium text-slate-800">
@@ -247,7 +248,8 @@
                                                 <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm">
                                                     <input type="checkbox" name="permission_ids[]" value="{{ $permission->id }}" @checked(in_array((string) $permission->id, $selectedPermissionIds, true)) class="mt-0.5 rounded border-slate-300">
                                                     <span class="min-w-0">
-                                                        <span class="block font-medium text-slate-900">{{ \Illuminate\Support\Str::headline(\Illuminate\Support\Str::after((string) $permission->slug, '.')) }}</span>
+                                                        <span class="block font-medium text-slate-900">{{ \App\Support\Access\PermissionLabels::label((string) $permission->slug) }}</span>
+                                                        @if (\App\Support\Access\PermissionLabels::description((string) $permission->slug))<span class="block text-[10px] text-slate-500">{{ \App\Support\Access\PermissionLabels::description((string) $permission->slug) }}</span>@endif
                                                         <span class="block font-mono text-[11px] text-slate-500">{{ $permission->slug }}</span>
                                                     </span>
                                                 </label>

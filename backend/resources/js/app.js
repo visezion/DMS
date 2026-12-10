@@ -43,8 +43,11 @@ function applyThemePreference(preference) {
         const nextTheme = resolvedTheme === 'dark' ? 'light' : 'dark';
 
         button.dataset.themeCurrent = resolvedTheme;
-        button.setAttribute('aria-label', `Switch to ${nextTheme} theme`);
-        button.setAttribute('title', `Switch to ${nextTheme} theme`);
+        // The labels are rendered by the server in the page language (data-label-to-light / data-label-to-dark).
+        const label = (nextTheme === 'light' ? button.dataset.labelToLight : button.dataset.labelToDark)
+            || `Switch to ${nextTheme} theme`;
+        button.setAttribute('aria-label', label);
+        button.setAttribute('title', label);
     });
 }
 

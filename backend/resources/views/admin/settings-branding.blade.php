@@ -24,43 +24,43 @@
                 @csrf
                 <div>
                     <label class="text-xs uppercase text-slate-500">Project Name</label>
-                    <input name="project_name" value="{{ $branding['project_name'] }}" class="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
+                    <input name="project_name" value="{{ old('project_name', $branding['project_name']) }}" class="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
                 </div>
                 <div>
                     <label class="text-xs uppercase text-slate-500">Project Tagline</label>
-                    <input name="project_tagline" value="{{ $branding['project_tagline'] }}" class="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
+                    <input name="project_tagline" value="{{ old('project_tagline', $branding['project_tagline']) }}" class="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
                 </div>
                 <div>
                     <label class="text-xs uppercase text-slate-500">Primary Color</label>
                     <div class="mt-1 flex items-center gap-2">
                         <input type="color" value="{{ $branding['primary_color'] }}" data-target="primary_color" class="brand-color-picker h-10 w-14 rounded border border-slate-300 p-1" />
-                        <input name="primary_color" value="{{ $branding['primary_color'] }}" class="w-full rounded border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
+                        <input name="primary_color" value="{{ old('primary_color', $branding['primary_color']) }}" class="w-full rounded border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
                     </div>
                 </div>
                 <div>
                     <label class="text-xs uppercase text-slate-500">Accent Color</label>
                     <div class="mt-1 flex items-center gap-2">
                         <input type="color" value="{{ $branding['accent_color'] }}" data-target="accent_color" class="brand-color-picker h-10 w-14 rounded border border-slate-300 p-1" />
-                        <input name="accent_color" value="{{ $branding['accent_color'] }}" class="w-full rounded border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
+                        <input name="accent_color" value="{{ old('accent_color', $branding['accent_color']) }}" class="w-full rounded border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
                     </div>
                 </div>
                 <div>
                     <label class="text-xs uppercase text-slate-500">Background Color</label>
                     <div class="mt-1 flex items-center gap-2">
                         <input type="color" value="{{ $branding['background_color'] }}" data-target="background_color" class="brand-color-picker h-10 w-14 rounded border border-slate-300 p-1" />
-                        <input name="background_color" value="{{ $branding['background_color'] }}" class="w-full rounded border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
+                        <input name="background_color" value="{{ old('background_color', $branding['background_color']) }}" class="w-full rounded border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
                     </div>
                 </div>
                 <div>
                     <label class="text-xs uppercase text-slate-500">Sidebar Tint</label>
                     <div class="mt-1 flex items-center gap-2">
                         <input type="color" value="{{ $branding['sidebar_tint'] }}" data-target="sidebar_tint" class="brand-color-picker h-10 w-14 rounded border border-slate-300 p-1" />
-                        <input name="sidebar_tint" value="{{ $branding['sidebar_tint'] }}" class="w-full rounded border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
+                        <input name="sidebar_tint" value="{{ old('sidebar_tint', $branding['sidebar_tint']) }}" class="w-full rounded border border-slate-300 px-3 py-2 font-mono text-xs uppercase" />
                     </div>
                 </div>
                 <div>
                     <label class="text-xs uppercase text-slate-500">Global Border Radius (px)</label>
-                    <input type="number" min="0" max="32" name="border_radius_px" value="{{ (int) ($branding['border_radius_px'] ?? 12) }}" class="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
+                    <input type="number" min="0" max="32" name="border_radius_px" value="{{ old('border_radius_px', (int) ($branding['border_radius_px'] ?? 12)) }}" class="mt-1 w-full rounded border border-slate-300 px-3 py-2" />
                     <p class="mt-1 text-xs text-slate-500">Applies to cards, forms, buttons, and panels across admin pages.</p>
                 </div>
                 <div>

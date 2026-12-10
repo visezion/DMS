@@ -1,15 +1,7 @@
 <x-admin-layout title="Devices" heading="Device Fleet">
     @php
         $pageDevices = $devices->getCollection();
-        $isCurrentlyOnline = function ($device) {
-            return $device->last_seen_at && $device->last_seen_at->gt(now()->subMinutes(2));
-        };
-        $effectiveStatus = function ($device) use ($isCurrentlyOnline) {
-            if (in_array($device->status, ['pending', 'quarantined'], true)) {
-                return $device->status;
-            }
-            return $isCurrentlyOnline($device) ? 'online' : 'offline';
-        };
+        $effectiveStatus = fn ($device) => $device->presence();
         $onlineCount = $pageDevices->filter(fn ($d) => $effectiveStatus($d) === 'online')->count();
         $offlineCount = $pageDevices->filter(fn ($d) => $effectiveStatus($d) === 'offline')->count();
         $quarantinedCount = $pageDevices->where('status', 'quarantined')->count();
@@ -21,7 +13,7 @@
     </x-ui.page-header>
 
     <section class="ds-stats" aria-label="Fleet summary">
-        <x-ui.stat label="Total Fleet" :value="$devices->total()" icon="monitor" />
+        <x-ui.stat label="Total Fleet" :value="$fleetTotal ?? $devices->total()" icon="monitor" />
         <x-ui.stat label="Online (page)" :value="$onlineCount" icon="circle-check" />
         <x-ui.stat label="Offline (page)" :value="$offlineCount" icon="circle-dashed" />
         <x-ui.stat label="Pending (page)" :value="$pendingCount" icon="clock" :tone="$pendingCount > 0 ? 'warning' : null" />
@@ -46,6 +38,22 @@
                         placeholder="Search hostname, mesh ID, OS, device ID..."
                         class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-xs"
                     />
+                    <select name="status" aria-label="Status" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                        <option value="">All statuses</option>
+                        @foreach(['online' => 'Online', 'offline' => 'Offline', 'pending' => 'Pending', 'quarantined' => 'Quarantined'] as $statusValue => $statusLabel)
+                            <option value="{{ $statusValue }}" @selected(($statusFilter ?? '') === $statusValue)>{{ $statusLabel }}</option>
+                        @endforeach
+                    </select>
+                    <select name="sort" aria-label="Sort by" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                        <option value="">Recently updated</option>
+                        <option value="hostname" @selected(($sortKey ?? '') === 'hostname')>Hostname</option>
+                        <option value="last_seen" @selected(($sortKey ?? '') === 'last_seen')>Last Check-in</option>
+                    </select>
+                    <select name="dir" aria-label="Order" class="rounded-lg border border-slate-300 px-2 py-1.5 text-xs">
+                        <option value="" @selected(! in_array(request()->query('dir'), ['asc', 'desc'], true))>Automatic order</option>
+                        <option value="asc" @selected(request()->query('dir') === 'asc')>Ascending</option>
+                        <option value="desc" @selected(request()->query('dir') === 'desc')>Descending</option>
+                    </select>
                     <button class="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white">Search</button>
                 </form>
                 @if(!empty($searchQuery))
@@ -77,11 +85,11 @@
                                     </svg>
                                 </span>
                                 <span class="h-2 w-2 rounded-full {{ $presenceClass === 'text-emerald-600' ? 'bg-emerald-500' : 'bg-slate-300' }}"></span>
-                                <h4 class="truncate text-sm font-semibold text-slate-900">{{ $device->hostname }}</h4>
+                                <h4 class="truncate text-sm font-semibold text-slate-900" translate="no">{{ $device->hostname }}</h4>
                             </div>
                             <p class="mt-0.5 truncate text-[11px] text-slate-500">{{ $device->os_name }} {{ $device->os_version }}</p>
                         </div>
-                        <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $statusClass }}">{{ $currentStatus }}</span>
+                        <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $statusClass }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($currentStatus) }}</span>
                     </div>
 
                     <div class="mt-2 grid grid-cols-1 gap-1.5 text-[11px]">
@@ -117,7 +125,7 @@
                             @method('PATCH')
                             <select name="status" class="w-full rounded-md border border-slate-300 px-2 py-1 text-[11px]">
                                 @foreach(['pending','online','offline','quarantined'] as $status)
-                                    <option value="{{ $status }}" @selected($device->status === $status)>{{ $status }}</option>
+                                    <option value="{{ $status }}" @selected($device->status === $status)>{{ \App\Support\Admin\JobTypeLabel::statusLabel($status) }}</option>
                                 @endforeach
                             </select>
                             <button class="rounded-md bg-ink px-2.5 py-1 text-[11px] font-medium text-white">Save</button>
@@ -125,7 +133,11 @@
                     </details>
                 </article>
             @empty
-                <x-ui.empty class="col-span-full" icon="monitor" title="No devices found" text="Use Enroll Devices to onboard your first endpoint." />
+                @if(($searchQuery ?? '') !== '' || ($statusFilter ?? '') !== '')
+                    <x-ui.empty class="col-span-full" icon="monitor" title="No device matches your search" text="Change the search text or the status filter, or press Clear to see every device." />
+                @else
+                    <x-ui.empty class="col-span-full" icon="monitor" title="No devices found" text="Use Enroll Devices to onboard your first endpoint." />
+                @endif
             @endforelse
         </div>
 

@@ -111,10 +111,11 @@ return [
         'sees' => [
             'Result columns: IP address, MAC, vendor, name, status and last seen.',
             'Status shows "enrolled device" when the address belongs to a computer with the agent, otherwise the address status (for example unknown).',
+            'Enrolled computers whose name matches but that have no address yet are listed under the table.',
             'A message says "Nothing found" when there is no match.',
         ],
         'know' => [
-            'The search covers only addresses DMS has already seen. It does not scan the network.',
+            'The search covers the addresses DMS has already seen and the names of enrolled computers. It does not scan the network.',
         ],
         'related' => [['Network overview', 'admin.network.index'], ['Subnets', 'admin.network.subnets'], ['Unknown devices', 'admin.network.unknown']],
     ],

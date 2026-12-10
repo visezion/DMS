@@ -100,7 +100,11 @@ class NetworkController extends Controller
     {
         $term = trim((string) $request->query('q', ''));
 
-        return view('admin.network.search', ['term' => $term, 'results' => $inventory->search($term), 'can' => $this->can($request)]);
+        $results = $inventory->search($term);
+        // Enrolled computers by name; the ones that already show up through an address are not listed twice.
+        $devices = $inventory->searchDevices($term)->reject(fn ($d) => $results->contains('device_id', $d->id))->values();
+
+        return view('admin.network.search', ['term' => $term, 'results' => $results, 'devices' => $devices, 'can' => $this->can($request)]);
     }
 
     public function settings(Request $request, OuiRegistry $oui, ConnectorManager $connectors): View
@@ -208,7 +212,7 @@ class NetworkController extends Controller
             $job = $jobs->queueDiscover($sensor, $subnet->sweep_enabled ? $subnet : null, $request->user()?->id);
             $this->audit('network.discover.queued', $subnet, null, ['device_id' => $sensor->id, 'sweep' => (bool) $subnet->sweep_enabled, 'job_id' => $job->id], $request);
 
-            return $subnet->sweep_enabled ? 'Sweep of '.$subnet->cidr.' queued on '.$sensor->hostname.'.' : 'Discovery queued on '.$sensor->hostname.' (it reads its own network information, nothing is sent).';
+            return $subnet->sweep_enabled ? 'Sweep queued: '.$subnet->cidr.', '.$sensor->hostname : 'Discovery queued (it reads its own network information, nothing is sent): '.$sensor->hostname;
         });
     }
 
@@ -218,7 +222,7 @@ class NetworkController extends Controller
             $device = Device::query()->findOrFail($deviceId);
             $jobs->queueDiscover($device, null, $request->user()?->id);
 
-            return 'Discovery queued on '.$device->hostname.'.';
+            return 'Discovery queued: '.$device->hostname;
         });
     }
 

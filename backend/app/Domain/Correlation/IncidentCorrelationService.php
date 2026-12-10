@@ -112,17 +112,22 @@ class IncidentCorrelationService
             ->where('occurred_at', '>=', now()->subDays(7))
             ->update(['incident_id' => $incident->id]);
 
-        $version = ((int) IncidentTimeline::query()->where('incident_id', $incident->id)->max('version')) + 1;
-        IncidentTimeline::query()->create([
-            'id' => (string) Str::uuid(),
-            'tenant_id' => $device->tenant_id,
-            'incident_id' => $incident->id,
-            'version' => $version,
-            'summary' => $summary,
-            'narrative' => $this->buildNarrative($device, $openFindings),
-            'generated_by' => 'correlation',
-            'generated_at' => now(),
-        ]);
+        // A new timeline version only when the story changed: correlation runs on every check-in, and an unchanged
+        // version per check-in made this table grow without limit.
+        $narrative = $this->buildNarrative($device, $openFindings);
+        $latest = IncidentTimeline::query()->where('incident_id', $incident->id)->orderByDesc('version')->first();
+        if ($latest === null || $latest->summary !== $summary || $latest->narrative !== $narrative) {
+            IncidentTimeline::query()->create([
+                'id' => (string) Str::uuid(),
+                'tenant_id' => $device->tenant_id,
+                'incident_id' => $incident->id,
+                'version' => ((int) ($latest?->version ?? 0)) + 1,
+                'summary' => $summary,
+                'narrative' => $narrative,
+                'generated_by' => 'correlation',
+                'generated_at' => now(),
+            ]);
+        }
 
         return $incident;
     }

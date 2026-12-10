@@ -10,7 +10,7 @@
         @if (auth()->user()->hasPermission('helpdesk.view'))
             <ul class="mt-2 space-y-1 text-sm">
                 @forelse (($dmsTickets ?? collect()) as $t)
-                    <li><a class="text-skyline underline" href="{{ route('admin.helpdesk.show', ['ticketId' => $t->id]) }}">{{ $t->reference() }}</a> {{ $t->subject }} <span class="text-xs text-slate-500">({{ \App\Models\Helpdesk\Ticket::STATUSES[$t->status] ?? $t->status }}, {{ $t->priority }})</span></li>
+                    <li><a class="text-skyline underline" href="{{ route('admin.helpdesk.show', ['ticketId' => $t->id]) }}">{{ $t->reference() }}</a> <span translate="no">{{ $t->subject }}</span> <span class="text-xs text-slate-600">(<span>{{ \App\Models\Helpdesk\Ticket::statusLabel($t->status) }}</span>, <span>{{ \App\Models\Helpdesk\Ticket::PRIORITIES[$t->priority] ?? $t->priority }}</span>)</span></li>
                 @empty
                     <li class="text-slate-500">No open tickets for this device.</li>
                 @endforelse

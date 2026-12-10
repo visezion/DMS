@@ -4,6 +4,9 @@
         $required = $manifest->requiredFields();
         $action = $instance ? route('admin.integrations.update', $instance->id) : route('admin.integrations.store', $manifest->id);
         $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm';
+        // A choice of a connector setting as words (the stored value stays the plain key).
+        $optionWords = ['starttls' => 'StartTLS', 'ssl' => 'SSL/TLS', 'tls' => 'TLS', 'ldaps' => 'LDAPS', 'none' => 'None', 'tcp' => 'TCP', 'udp' => 'UDP', 'http' => 'HTTP', 'https' => 'HTTPS'];
+        $optionLabel = fn (mixed $option): string => $optionWords[(string) $option] ?? ucfirst(str_replace('_', ' ', (string) $option));
     @endphp
 
     <x-ui.page-header :title="$manifest->name" description="Integration settings" :help="$manifest->description" icon="plug">
@@ -14,7 +17,7 @@
         @csrf
         <div class="md:col-span-2">
             <label class="text-xs uppercase text-slate-500" for="name">Name <span class="text-red-600">*</span></label>
-            <input id="name" name="name" value="{{ old('name', $instance->name ?? $manifest->name) }}" maxlength="120" required class="{{ $inputClass }}" />
+            <input id="name" name="name" value="{{ old('name', $instance->name ?? app(\App\Support\UiTextLocalizer::class)->translatePlain($manifest->name, app()->getLocale())['text']) }}" maxlength="120" required class="{{ $inputClass }}" />
             @error('name')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
         </div>
 
@@ -39,7 +42,7 @@
                     @if(isset($def['enum']))
                         <select id="{{ $inputId }}" name="config[{{ $field }}]" class="{{ $inputClass }}">
                             @foreach($def['enum'] as $option)
-                                <option value="{{ $option }}" @selected((string) $current === (string) $option)>{{ $option }}</option>
+                                <option value="{{ $option }}" @selected((string) $current === (string) $option)>{{ $optionLabel($option) }}</option>
                             @endforeach
                         </select>
                     @elseif($isSecret)
@@ -56,6 +59,8 @@
                         @endif
                     @elseif(in_array($type, ['integer', 'number'], true))
                         <input id="{{ $inputId }}" type="number" name="config[{{ $field }}]" value="{{ $current }}" @isset($def['minimum']) min="{{ $def['minimum'] }}" @endisset @isset($def['maximum']) max="{{ $def['maximum'] }}" @endisset class="{{ $inputClass }}" />
+                    @elseif(isset($def['x-rows']))
+                        <textarea id="{{ $inputId }}" name="config[{{ $field }}]" rows="{{ (int) $def['x-rows'] }}" spellcheck="false" placeholder="{{ $def['x-placeholder'] ?? '' }}" class="{{ $inputClass }} font-mono text-xs">{{ $current }}</textarea>
                     @else
                         <input id="{{ $inputId }}" type="text" name="config[{{ $field }}]" value="{{ $current }}" placeholder="{{ $def['x-placeholder'] ?? '' }}" @isset($def['maxLength']) maxlength="{{ $def['maxLength'] }}" @endisset class="{{ $inputClass }}" />
                     @endif

@@ -5,6 +5,8 @@
 #
 # In a terminal this opens a full-screen menu (arrow keys, Enter, Esc): install, upgrade, integrations, services, backup and
 # restore, diagnostics, repair, uninstall. After installing, open it again with `sudo dms-setup` (or `sudo dmsctl menu`).
+# A new server starts in TESTING mode (plain HTTP only). After the setup wizard made the certificate, switch to PRODUCTION mode
+# (HTTPS only, HTTP redirected): Configure Integrations > Server mode, or `sudo dmsctl mode production`.
 # For scripts, give the answers and it runs without questions in plain text:
 #   ... | sudo bash -s -- --url https://dms.example.org --yes [--ref latest|vX.Y.Z|<branch>] [--dir /opt/dms] [--port 80]
 #                          [--with-identity] [--auth-port 9443] [--repo URL]
@@ -34,6 +36,9 @@
 #   --plain          plain step-by-step output instead of the full-screen screens
 #   --demo           show the full-screen screens with a simulated installation; changes nothing, needs no root
 set -Eeuo pipefail
+# git must never wait for an answer nobody sees (a password or host-key prompt hidden behind the menu, a stalled connection):
+# it fails instead, and release lookups are limited in time.
+export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}"
 
 URL="${DMS_URL:-}"
 REF="${DMS_REF:-latest}"
@@ -223,9 +228,32 @@ require_root() { [[ "${EUID:-$(id -u)}" -eq 0 ]] || fail "Run as root: put 'sudo
 ensure_log() { { touch "$LOG_FILE" && chmod 600 "$LOG_FILE"; } 2>/dev/null || fail "Cannot write the log file $LOG_FILE."; }
 
 installed() { [[ -f "$DIR/shared/.env" && -f "$DIR/repo/deploy/scripts/dmsctl" ]]; }
+env_value() { # env_value FILE KEY  (a value from a KEY=value file; empty when missing)
+  local line; line="$(grep -E "^$2=" "$1" 2>/dev/null | head -n1 || true)"
+  line="${line#"$2"=}"; line="${line%\"}"; line="${line#\"}"; printf '%s' "$line"
+}
+# Server mode, as dmsctl reads it: testing (plain HTTP only), production (HTTPS only), or empty (older installations).
+current_mode() {
+  local m; m="$(env_value "$DIR/shared/.env" DMS_SERVER_MODE | tr '[:upper:]' '[:lower:]')"
+  case "$m" in testing | production) printf '%s' "$m" ;; *) printf '' ;; esac
+}
+mode_text() {
+  case "$1" in
+    production) printf 'Production (HTTPS only)' ;;
+    testing) printf 'Testing (HTTP only)' ;;
+    *) printf 'Not chosen (HTTPS when a certificate exists)' ;;
+  esac
+}
+tls_port_value() { local p; p="$(env_value "$DIR/shared/docker.env" APP_TLS_PORT)"; printf '%s' "${p:-443}"; }
+# nginx serves HTTPS: the same rule as dmsctl (never in testing mode, else when the certificate exists).
+https_served() {
+  [[ "$(current_mode)" != testing && -f "$DIR/shared/storage/app/pki/deploy/fullchain.pem" && -f "$DIR/shared/storage/app/pki/deploy/privkey.pem" ]]
+}
+# Releases before server modes have no `dmsctl mode`.
+dmsctl_has_modes() { grep -q '^cmd_mode()' "$DIR/repo/deploy/scripts/dmsctl" 2>/dev/null; }
 installed_version() { tr -d '[:space:]' <"$DIR/repo/VERSION" 2>/dev/null || true; }
 latest_release() {
-  git ls-remote --tags --refs "$REPO" 'v*' 2>>"$LOG_FILE" | awk '{sub("refs/tags/", "", $2); print $2}' \
+  timeout 30 git ls-remote --tags --refs "$REPO" 'v*' 2>>"$LOG_FILE" | awk '{sub("refs/tags/", "", $2); print $2}' \
     | grep -E "$STABLE_TAG_RE" | sort -V | tail -n 1 || true
 }
 
@@ -272,11 +300,56 @@ tui_glyphs() {
   fi
 }
 
+# sudo 1.9.14+ (Ubuntu 24.04) runs a command that is part of a pipeline, as in `curl ... | sudo bash`, in the BACKGROUND of
+# its pseudo-terminal: the screen works, but keys never reach a background process. When this script is not the terminal's
+# foreground process group, it makes itself the foreground group (perl, part of every Ubuntu/Debian; SIGTTOU ignored so
+# the change is allowed). Nothing else changes; without perl, or when it fails, the menu explains how to start it instead.
+tty_take_foreground() {
+  local tpgid="" pgid=""
+  read -r tpgid pgid < <(ps -o tpgid=,pgid= -p $$ 2>/dev/null || true) || true
+  [[ "$tpgid" =~ ^[0-9]+$ && "$pgid" =~ ^[0-9]+$ && "$tpgid" != "$pgid" ]] || return 0
+  command -v perl >/dev/null 2>&1 || return 0
+  if perl -MPOSIX -e '$SIG{TTOU} = "IGNORE"; open(my $t, "+<", "/dev/tty") or exit 1; tcsetpgrp(fileno($t), getpgrp()) or exit 1' 2>/dev/null; then
+    logline "the terminal's foreground group was $tpgid (a pipeline under sudo); the menu took it to receive keys"
+    TTY_TOOK=1
+  fi
+  return 0
+}
+
+# In that pipeline case sudo still passes the keys of the user's own terminal on, but leaves that terminal in line mode:
+# keys travel only after Enter (arrows showed up as ^[[B on the screen). The user's terminal (the first parent process on
+# another terminal) is set to pass every key at once, without echo; tui_end puts its settings back.
+USER_TTY=""
+USER_TTY_STTY=""
+user_tty_keys() {
+  [[ "${TTY_TOOK:-0}" == 1 ]] || return 0
+  local mine pid tty i
+  mine="$(ps -o tty= -p $$ 2>/dev/null | tr -d ' ' || true)"
+  pid="$PPID"
+  for i in 1 2 3 4 5 6 7 8; do
+    [[ "$pid" =~ ^[0-9]+$ ]] && ((pid > 1)) || return 0
+    tty="$(ps -o tty= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+    if [[ -n "$tty" && "$tty" != "?" && "$tty" != "$mine" ]]; then
+      [[ -c "/dev/$tty" ]] || return 0
+      USER_TTY_STTY="$(stty -g <"/dev/$tty" 2>/dev/null || true)"
+      [[ -n "$USER_TTY_STTY" ]] || return 0
+      USER_TTY="/dev/$tty"
+      stty -icanon -echo min 1 time 0 <"$USER_TTY" 2>/dev/null || true
+      logline "keys come through sudo from $USER_TTY: set to pass every key at once"
+      return 0
+    fi
+    pid="$(ps -o ppid= -p "$pid" 2>/dev/null | tr -d ' ' || true)"
+  done
+  return 0
+}
+
 # Opens the terminal for drawing (fd 4) and keys (fd 3). Returns 1 when there is no usable terminal.
 tui_init() {
   [[ "${TERM:-dumb}" != "dumb" ]] || return 1
   { exec 3</dev/tty; } 2>/dev/null || return 1
   { exec 4>/dev/tty; } 2>/dev/null || return 1
+  tty_take_foreground
+  user_tty_keys
   if locale -a 2>/dev/null | grep -qiE '^c\.utf-?8$'; then export LC_ALL=C.UTF-8; fi
   tui_size
   ((TUI_COLS >= 70 && TUI_ROWS >= 22)) || return 1
@@ -302,6 +375,7 @@ tui_end() { # EXIT trap: restores the terminal and keeps the script's exit code
     printf '\e[?25h\e[?1049l' >&4
     if [[ -n "${TUI_STTY:-}" ]]; then stty "$TUI_STTY" <&3 2>/dev/null || true; fi
   fi
+  if [[ -n "${USER_TTY:-}" ]]; then stty "$USER_TTY_STTY" <"$USER_TTY" 2>/dev/null || true; USER_TTY=""; fi
   return "$rc"
 }
 
@@ -328,7 +402,8 @@ box_wrap() { local line; while IFS= read -r line; do box_row "$line" "${2:-}$lin
 
 tui_key() { # -> KEY: UP DOWN LEFT RIGHT ENTER ESC TAB or the character
   local k="" rest=""
-  IFS= read -rsn1 k <&3 || k=q
+  # End of input on the terminal (it gives no keys, e.g. with `curl | sudo bash` on some systems): leave every screen.
+  if ! IFS= read -rsn1 k <&3; then TUI_NO_INPUT=1; k=q; fi
   if [[ "$k" == $'\e' ]]; then
     IFS= read -rsn2 -t 0.05 rest <&3 || rest=""
     case "$rest" in '[A' | 'OA') k=UP ;; '[B' | 'OB') k=DOWN ;; '[C' | 'OC') k=RIGHT ;; '[D' | 'OD') k=LEFT ;; '') k=ESC ;; *) k=OTHER ;; esac
@@ -420,6 +495,7 @@ tui_confirm() { # tui_confirm "title" "question" [default: yes|no] -> 0 yes, 1 n
     box_row ""
     box_sep; box_center "LEFT/RIGHT Choose    ENTER Confirm    ESC No" "${DIM}LEFT/RIGHT Choose    ENTER Confirm    ESC No$OFF"; box_bot
     tui_key
+    [[ "${TUI_NO_INPUT:-0}" == 1 ]] && return 1 # no keyboard input: answer No, never Yes
     case "$KEY" in
       LEFT | RIGHT | TAB | h | l) sel=$((1 - sel)) ;;
       y | Y) return 0 ;;
@@ -441,7 +517,8 @@ tui_input() { # tui_input "title" "prompt" "default" -> TUI_VALUE; returns 1 on 
     shown="$v"; ((${#shown} > width)) && shown="…${shown: -$((width - 1))}"
     printf '\e[%d;%dH%s%-*s%s' "$row" $((${#M} + 4)) "$REV" "$width" "$shown" "$OFF" >&4
     printf '\e[%d;%dH' "$row" $((${#M} + 4 + ${#shown})) >&4
-    IFS= read -rsn1 k <&3 || k=""
+    # No input at all must never accept the value: cancel.
+    if ! IFS= read -rsn1 k <&3; then TUI_NO_INPUT=1; printf '\e[?25l' >&4; return 1; fi
     case "$k" in
       '') break ;;
       $'\x7f' | $'\b') v="${v%?}" ;;
@@ -612,7 +689,7 @@ check_system() {
         if [[ "$p" == "${PORT:-80}" ]]; then
           fail "Port $p is already used by ${who:-another program}. Stop it, or choose another port with --port 8080."
         fi
-        warn "Port $p is already used by ${who:-another program}; HTTPS (enable-tls) will need it later."
+        warn "Port $p is already used by ${who:-another program}; production mode (HTTPS) will need it later."
       fi
     done
     ok "Port ${PORT:-80} is free"
@@ -811,13 +888,24 @@ health_check() {
   step
   local port url i
   port="$(grep -E '^APP_PORT=' "$DIR/shared/docker.env" 2>/dev/null | head -n1 | cut -d= -f2- | tr -d '"' || true)"
-  if [[ -f "$DIR/shared/storage/app/pki/deploy/fullchain.pem" ]]; then url="https://127.0.0.1/up"; else url="http://127.0.0.1:${port:-80}/up"; fi
+  if https_served; then url="https://127.0.0.1:$(tls_port_value)/up"; else url="http://127.0.0.1:${port:-80}/up"; fi
   for i in $(seq 1 30); do
     if curl -fsSk --max-time 5 -o /dev/null "$url" 2>>"$LOG_FILE"; then ok "The dashboard answers ($url)"; return 0; fi
     PROG_PART="$(printf '0.%02d' $((i * 3)))"; ((TUI)) && TUI_ACTIVITY="Waiting for the dashboard to answer ($i/30)" && prog_draw
     sleep 2
   done
   fail "The dashboard does not answer at $url. See: sudo dmsctl logs app"
+}
+
+# run_long hides the output of dmsctl unless it fails, and a missing agent trust root is only a warning there. Ask again
+# (dmsctl trust-check: ensure --require, which only fails when PCs are enrolled and there is still no root) and say it on the console, because every job fails until fixed.
+trust_root_notice() {
+  [[ -n "$DMSCTL" ]] || return 0
+  if "$DMSCTL" trust-check >>"$LOG_FILE" 2>&1 </dev/null; then
+    ok "The agent trust root is in place"
+  else
+    warn "There is no agent trust root, so PCs cannot run any job (E_SIG_UNKNOWN_KID). Fix: Settings > Certificates and trust in the dashboard (offer days 0), or: sudo dmsctl exec php artisan dms:trust-root init --offer-days=0. Then reinstall the agents with a new installer."
+  fi
 }
 
 finish() {
@@ -859,7 +947,7 @@ summary() {
   if ((TUI)); then
     local msg="DMS $version is $([[ "$EXISTING" -eq 1 ]] && echo upgraded || echo installed)."
     if [[ -n "$TOKEN" ]]; then
-      msg+=$'\n\n'"Next: open $setup_url in a browser and enter the setup token:"$'\n\n'"    $TOKEN"$'\n\n'"It is valid for 2 hours (new one: Configure Integrations > Show a new setup token). The wizard creates the administrator with MFA, sets the address $shown and the certificates. Then turn on HTTPS under Configure Integrations."
+      msg+=$'\n\n'"Next: open $setup_url in a browser and enter the setup token:"$'\n\n'"    $TOKEN"$'\n\n'"It is valid for 2 hours (new one: Configure Integrations > Show a new setup token). The wizard creates the administrator with MFA, sets the address $shown and the certificates."$'\n\n'"The server starts in testing mode (plain HTTP only). Before real use, switch to production mode (HTTPS only): Configure Integrations > Server mode."
     else
       msg+=$'\n\n'"Open $shown and sign in."
     fi
@@ -873,7 +961,8 @@ summary() {
     printf '  %sNext:%s open %s%s%s in a browser and enter the setup token\n' "$B" "$OFF" "$CYN" "$setup_url" "$OFF"
     printf '        %s%s%s   (valid 2 hours; new one: sudo dmsctl setup-token)\n' "$B" "$TOKEN" "$OFF"
     printf '        The wizard creates the administrator (with MFA), sets the address %s and the certificates.\n' "$shown"
-    printf '  %sThen:%s sudo dmsctl enable-tls      HTTPS with the certificate from the wizard\n' "$B" "$OFF"
+    printf '  %sThen:%s sudo dmsctl mode production   the server starts in testing mode (plain HTTP only);\n' "$B" "$OFF"
+    printf '        production mode serves HTTPS only, with the certificate from the wizard (or: sudo dms-setup > Configure Integrations > Server mode)\n'
   else
     printf '  Open %s and sign in.\n' "$shown"
   fi
@@ -901,7 +990,7 @@ flow_install() {
   install_docker
   fetch_repo
   start_dms
-  health_check
+  health_check; trust_root_notice
   finish
   prog_end
   summary
@@ -933,8 +1022,9 @@ flow_upgrade() {  FLOW_STEPS=("Checking for a new release" "Upgrading DMS (datab
   REPO="$(git -C "$DIR/repo" remote get-url origin 2>/dev/null || echo "$REPO")"
   local current latest
   current="v$(installed_version)"
+  info "Asking $REPO for the newest release (up to 30 seconds)"
   latest="$(latest_release)"
-  [[ -n "$latest" ]] || fail "No stable release found in $REPO (no network, or no release yet)."
+  [[ -n "$latest" ]] || fail "No stable release found in $REPO within 30 seconds: GitHub not reachable from this server (check: curl -I https://github.com), a private repository, or no release yet."
   if [[ "$latest" == "$current" ]] || [[ "$(printf '%s\n%s\n' "$latest" "$current" | sort -V | tail -n 1)" == "$current" ]]; then
     prog_end; tui_message "Up to date" "DMS $current is installed. It is the newest stable release."; return 0
   fi
@@ -943,7 +1033,7 @@ flow_upgrade() {  FLOW_STEPS=("Checking for a new release" "Upgrading DMS (datab
     || { prog_end; return 0; }
   step
   RUN_EXPECT=420 run_long "Upgrading to $latest" upgrade_to "$latest"
-  health_check
+  health_check; trust_root_notice
   prog_end
   tui_message "Upgraded" "DMS $(installed_version) is running."
 }
@@ -960,7 +1050,7 @@ flow_repair() {
   ok "Docker is running"
   step
   RUN_EXPECT=300 run_long "Rebuilding and restarting" "$DMSCTL" upgrade --no-pull
-  health_check
+  health_check; trust_root_notice
   prog_end
   tui_message "Repaired" "DMS $(installed_version) is running again."
 }
@@ -1078,13 +1168,60 @@ menu_services() {
   done
 }
 
+# Testing mode = plain HTTP only (a test server); production mode = HTTPS only (HTTP is redirected, cookies are secure).
+# dmsctl does the switch and goes back to the previous mode by itself when the dashboard does not answer afterwards.
+menu_server_mode() {
+  local mode url host port cert="$DIR/shared/storage/app/pki/deploy/fullchain.pem" new
+  if ! dmsctl_has_modes; then
+    tui_message "Server mode" "DMS $(installed_version) has no server modes yet. Choose Upgrade DMS in the main menu first, then come back here." warn
+    return 0
+  fi
+  while :; do
+    mode="$(current_mode)"; url="$(env_value "$DIR/shared/.env" APP_URL)"
+    host="${url#*://}"; host="${host%%[:/]*}"
+    MENU_DESC=(
+      "Plain HTTP only, for a test server or a first look. Passwords and agent commands are not encrypted on the network."
+      "HTTPS only: every HTTP request is redirected to HTTPS and sign-in cookies are secure. Needs the server certificate."
+      "The mode, the address and whether the certificate names it (changes nothing)."
+      "Back to Configure Integrations."
+    )
+    MENU_OFF=""
+    menu_select "Server mode" "Now: $(mode_text "$mode")${url:+  ·  $url}" "Testing mode (HTTP only)" "Production mode (HTTPS forced)" "Show the current mode" "Back"
+    case "$MENU_CHOICE" in
+      0)
+        if [[ "$mode" == testing ]]; then tui_message "Testing mode" "The server is already in testing mode${url:+ at $url}."; continue; fi
+        tui_confirm "Testing mode" "Switch to testing mode? DMS then answers on plain HTTP only${host:+, at http://$host}. Passwords, sign-in cookies and agent commands cross the network unencrypted: use it on a test server only. PCs need the lab HTTP override, which the PC install script sets when plain HTTP is allowed." no warn || continue
+        tui_output "Testing mode" env APP_BASE="$DIR" "$DMSCTL" mode testing || true
+        ;;
+      1)
+        if [[ ! -f "$cert" ]]; then
+          tui_message "No certificate yet" "Production mode needs the server certificate. Create it in the setup wizard (Certificates step) or in the dashboard under Settings > Certificates & trust, with the name PCs use. Then choose Production mode again." warn
+          continue
+        fi
+        port="$(tls_port_value)"
+        if [[ -z "$host" || "$host" == localhost || "$host" == 127.0.0.1 ]]; then new="https://"; else new="https://$host"; fi
+        [[ "$port" == 443 || "$new" == "https://" ]] || new+=":$port"
+        tui_input "Production mode" "Address PCs and people will use. It must be a name or IP address that the server certificate names." "$new" || continue
+        new="${TUI_VALUE%/}"
+        if [[ ! "$new" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?$ ]]; then tui_message "Not an https address" "Enter the address like https://dms.example.org" error; continue; fi
+        tui_confirm "Production mode" "Switch to production mode at $new? Plain HTTP is then redirected to HTTPS and sign-in cookies travel over HTTPS only. PCs need TCP $port. Agents installed with an http:// address stop checking in until they are installed again with the https address. If DMS does not answer afterwards, the previous mode comes back by itself." || continue
+        if tui_output "Production mode" env APP_BASE="$DIR" "$DMSCTL" mode production --url "$new"; then
+          open_firewall "$port/tcp"
+        fi
+        ;;
+      2) tui_output "Server mode" env APP_BASE="$DIR" "$DMSCTL" mode || true ;;
+      *) return 0 ;;
+    esac
+  done
+}
+
 menu_integrations() {
   while :; do
-    MENU_DESC=("Serve the dashboard on 443 with the certificate the setup wizard created." "Start the service Windows PCs use to sign people in with their directory accounts." "Issue a new one-time token for the setup wizard (only before setup is finished)." "Back to the main menu.")
+    MENU_DESC=("Testing: plain HTTP only, for a test server. Production: HTTPS only, HTTP is redirected to HTTPS." "Start the service Windows PCs use to sign people in with their directory accounts." "Issue a new one-time token for the setup wizard (only before setup is finished)." "Back to the main menu.")
     MENU_OFF=""
-    menu_select "Configure Integrations" "" "Turn on HTTPS" "Start the Windows sign-in service" "Show a new setup token" "Back"
+    menu_select "Configure Integrations" "Server mode: $(mode_text "$(current_mode)")" "Server mode (testing / production)" "Start the Windows sign-in service" "Show a new setup token" "Back"
     case "$MENU_CHOICE" in
-      0) tui_output "Turn on HTTPS" env APP_BASE="$DIR" "$DMSCTL" enable-tls || true ;;
+      0) menu_server_mode ;;
       1)
         tui_input "Windows sign-in service" "TCP port the PCs use to reach the sign-in service. Turn the service on in the dashboard first (Identity > Windows sign-in): that creates its token." "${AUTH_PORT:-9443}" || continue
         [[ "$TUI_VALUE" =~ ^[0-9]+$ ]] || { tui_message "Not a port" "Enter a number such as 9443." error; continue; }
@@ -1137,7 +1274,11 @@ menu_main() {  local status latest="" sel first_desc=""
       # Install stays available: on an existing installation it finishes or updates it (newest stable release, then the
       # dmsctl of that release does the work).
       MENU_OFF=""
-      first_desc="DMS is installed: run this again to finish or update the installation to the newest stable release (safe)."
+      if [[ "$REF" == latest ]]; then
+        first_desc="DMS is installed: run this again to finish or update the installation to the newest stable release (safe)."
+      else
+        first_desc="DMS is installed: update the installation to $REF (DMS_REF; a test version, not a stable release). A database dump is made first."
+      fi
     else
       status="Not installed on this server${latest:+  ·  newest release $latest}"
       MENU_OFF=" 1 2 3 4 6 7 "
@@ -1146,7 +1287,7 @@ menu_main() {  local status latest="" sel first_desc=""
     MENU_DESC=(
       "$first_desc"
       "Install the newest stable release (database dump first, rollback on failure)."
-      "HTTPS certificate, Windows sign-in service, setup token."
+      "Server mode (testing: HTTP only, production: HTTPS forced), Windows sign-in service, setup token."
       "Status, start, stop, restart, logs."
       "Encrypted backups, check a backup, restore."
       "Check the server and the installation (changes nothing)."
@@ -1216,6 +1357,15 @@ main() {
       ensure_log
       exec 2>>"$LOG_FILE"
       menu_main
+      if [[ "${TUI_NO_INPUT:-0}" == 1 ]]; then
+        logline "the menu got no keyboard input from the terminal and closed"
+        tui_end
+        printf '\nThe DMS menu got no keyboard input from this terminal and closed; nothing was changed.\n' >&4
+        printf 'This happens with newer sudo versions when the installer is piped into sudo. Start it like this instead:\n\n' >&4
+        printf '  sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"\n\n' >&4
+        printf 'or as root without sudo:  curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | bash\n\n' >&4
+        exit 1
+      fi
       exit 0
     fi
     # No usable terminal: fall through to the plain installer.
@@ -1229,7 +1379,7 @@ main() {
   install_docker
   fetch_repo
   start_dms
-  health_check
+  health_check; trust_root_notice
   finish
   flow_done
   summary

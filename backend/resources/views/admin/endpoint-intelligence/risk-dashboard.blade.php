@@ -1,6 +1,6 @@
 <x-admin-layout title="Risk & Threat Dashboard" heading="Risk & Threat Dashboard">
     @php
-        $fleetRiskAverage = isset($metrics['fleet_risk_average']) ? number_format((float) $metrics['fleet_risk_average'], 1) : 'N/A';
+        $fleetRiskAverage = isset($metrics['fleet_risk_average']) ? \App\Support\LocaleNumber::format((float) $metrics['fleet_risk_average'], 1) : 'N/A';
         $openFindingsCount = (int) ($metrics['open_findings'] ?? 0);
         $highOrCriticalCount = (int) ($metrics['high_or_critical'] ?? 0);
         $devicesAtRiskCount = (int) ($metrics['devices_at_risk'] ?? 0);

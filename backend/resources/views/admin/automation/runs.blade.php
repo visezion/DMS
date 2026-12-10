@@ -6,10 +6,10 @@
         @forelse ($runs as $run)
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 first:border-t-0" data-run-row>
                 <div>
-                    <a class="font-medium underline" href="{{ route('admin.automation.runs.show', $run->id) }}">{{ $run->workflow->name ?? ($run->definition['name'] ?? 'Workflow') }}</a>
-                    <p class="text-xs text-slate-500">{{ $run->created_at->format('Y-m-d H:i') }}, {{ $run->trigger_type }}, {{ $run->device_count }} device(s)@if ($run->dry_run), dry run @endif</p>
+                    <a class="font-medium underline" href="{{ route('admin.automation.runs.show', $run->id) }}">@if ($run->workflow?->name ?? ($run->definition['name'] ?? null))<span translate="no">{{ $run->workflow->name ?? $run->definition['name'] }}</span>@else<span>Workflow</span>@endif</a>
+                    <p class="text-xs text-slate-600"><span translate="no">{{ $run->created_at->isoFormat('lll') }}</span>, <span>{{ \App\Support\AutomationLabels::trigger($run->trigger_type) }}</span>, <span translate="no">{{ $run->device_count }}</span> <span>device(s)</span>@if ($run->dry_run), <span>dry run</span>@endif</p>
                 </div>
-                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{{ str_replace('_', ' ', $run->status) }}</span>
+                <span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{{ \App\Support\AutomationLabels::status($run->status) }}</span>
             </div>
         @empty
             <p class="text-sm text-slate-600">No runs yet.</p>

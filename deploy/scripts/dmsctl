@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # dmsctl: install, operate, back up and upgrade a DMS Docker deployment on a Linux host.
 #   dmsctl install [--url https://dms.example.org] [--port 80] [--dir /opt/dms]
-#   dmsctl status | setup-token | enable-tls | reload-proxy
+#   dmsctl status | setup-token | reload-proxy
+#   dmsctl mode [testing|production] [--url URL]   show or change the server mode: testing = plain HTTP only (test servers),
+#                                    production = HTTPS only, HTTP redirects to HTTPS (enable-tls = mode production)
 #   dmsctl enable-identity [--port 9443]   start the Windows sign-in Authentication Service (compose profile "identity")
 #   dmsctl backup [--out DIR]        encrypted archive: database + storage/app/{keys,pki} + .env
 #   dmsctl restore FILE --verify     decrypt and check an archive WITHOUT touching the running system
@@ -14,6 +16,9 @@
 #   dmsctl uninstall [--purge --confirm <host name>]   remove the containers; --purge also deletes all DMS data
 # Documentation: docs/strategy/SETUP_AND_PKI.md, docs/RELEASING.md and deploy/README.md. Needs: docker (with compose plugin), openssl, tar, curl.
 set -Eeuo pipefail
+# git must never wait for an answer nobody sees (a password or host-key prompt hidden behind the menu, a stalled connection):
+# it fails instead, and release lookups are limited in time.
+export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}"
 
 REPO_DIR="${REPO_DIR:-}"
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -57,7 +62,7 @@ fail() { printf '%s[dmsctl] error:%s %s\n' "$C_ERR" "$C_OFF" "$*" >&2; exit 1; }
 STABLE_TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+$'
 installed_version() { tr -d '[:space:]' <"$REPO_DIR/VERSION" 2>/dev/null || true; }
 latest_stable_tag() { # newest stable tag on the remote (empty when there is none)
-  git -C "$REPO_DIR" ls-remote --tags --refs origin 'v*' 2>/dev/null | awk '{sub("refs/tags/", "", $2); print $2}' \
+  timeout 30 git -C "$REPO_DIR" ls-remote --tags --refs origin 'v*' 2>/dev/null | awk '{sub("refs/tags/", "", $2); print $2}' \
     | grep -E "$STABLE_TAG_RE" | sort -V | tail -n 1 || true
 }
 version_lt() { [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" == "$1" ]]; }
@@ -66,11 +71,25 @@ need() { command -v "$1" >/dev/null 2>&1 || fail "'$1' is required but not insta
 
 tls_files_present() { [[ -f "$SHARED_DIR/storage/app/pki/deploy/fullchain.pem" && -f "$SHARED_DIR/storage/app/pki/deploy/privkey.pem" ]]; }
 
+# Server mode (DMS_SERVER_MODE in .env; the application reads it too): testing = plain HTTP only, production = HTTPS only.
+# Empty on installations made before server modes existed: HTTPS as soon as a certificate exists, as before.
+server_mode() {
+  local m; m="$(env_get "$LARAVEL_ENV" DMS_SERVER_MODE | tr '[:upper:]' '[:lower:]')"
+  case "$m" in testing | production) printf '%s' "$m" ;; *) printf '' ;; esac
+}
+# nginx serves HTTPS: production mode (when the certificate exists), never in testing mode, else when a certificate exists.
+tls_active() {
+  case "$(server_mode)" in
+    testing) return 1 ;;
+    *) tls_files_present ;;
+  esac
+}
+
 identity_enabled() { [[ ",$(env_get "$DOCKER_ENV" COMPOSE_PROFILES)," == *",identity,"* ]]; }
 
 compose() {
   local files=(-f "$COMPOSE_BASE") profile=()
-  if tls_files_present; then
+  if tls_active; then
     files+=(-f "$COMPOSE_TLS")
   fi
   if identity_enabled; then
@@ -80,7 +99,22 @@ compose() {
   "$DOCKER_BIN" compose --env-file "$DOCKER_ENV" "${files[@]}" ${profile[@]+"${profile[@]}"} "$@"
 }
 
-artisan() { compose exec -T app php artisan "$@"; }
+# Artisan and `dmsctl exec` run as the web user (www-data, uid 82 in the alpine image), never as root: files they create in
+# storage (trust root and PKI keys, logs, caches) must stay readable by php-fpm, or the keyset and the dashboard fail with 500.
+WEB_USER="${DMS_WEB_USER:-www-data}"
+artisan() { compose exec -T -u "$WEB_USER" app php artisan "$@"; }
+
+# The agent trust root signs the command keys the PCs verify. A server without one makes every freshly installed agent
+# fail every job with E_SIG_UNKNOWN_KID, so install, upgrade and restore make sure it exists (idempotent: nothing is
+# created when one exists, nothing is rotated, and a server that already has enrolled PCs is only warned about, because
+# creating a root for PCs in their legacy migration window is the operator's decision).
+# A failure is shown loudly but never rolls back or aborts an otherwise good step.
+ensure_trust_root() {
+  if ! artisan dms:trust-root ensure --no-interaction; then
+    warn "The agent trust root is missing or unusable. PCs cannot run any job until it is fixed. Check: dmsctl status; then dmsctl exec php artisan dms:trust-root ensure (or Settings > Certificates and trust in the dashboard)."
+  fi
+  return 0
+}
 
 env_get() { # env_get FILE KEY
   local line
@@ -105,6 +139,8 @@ env_set() { # env_set FILE KEY VALUE   (value written verbatim, no sed metachara
 
 random_secret() { openssl rand -hex 24; }
 
+tls_port() { local p; p="$(env_get "$DOCKER_ENV" APP_TLS_PORT)"; printf '%s' "${p:-443}"; }
+
 prepare_dirs() {
   mkdir -p "$SHARED_DIR/storage/app/keys" "$SHARED_DIR/storage/app/pki/deploy" "$SHARED_DIR/storage/app/identity" "$SHARED_DIR/storage/framework/cache" \
            "$SHARED_DIR/storage/framework/sessions" "$SHARED_DIR/storage/framework/views" "$SHARED_DIR/storage/logs" "$BACKUP_DIR"
@@ -128,8 +164,8 @@ wait_healthy() {
 http_health() {
   local port="" url
   port="$(env_get "$DOCKER_ENV" APP_PORT)"; port="${port:-80}"
-  if tls_files_present; then
-    url="https://127.0.0.1:${DMS_TLS_PORT:-443}/up"
+  if tls_active; then
+    url="https://127.0.0.1:$(tls_port)/up"
   else
     url="http://127.0.0.1:${port}/up"
   fi
@@ -182,6 +218,12 @@ cmd_install() {
     env_set "$LARAVEL_ENV" APP_KEY "base64:$(openssl rand -base64 32)"
     warn "A new APP_KEY was generated in $LARAVEL_ENV. It encrypts the CA/signing keys: back it up (dmsctl backup does)."
   fi
+  # A new server starts in testing mode (plain HTTP): the certificate HTTPS needs is made in the setup wizard. Afterwards:
+  # dmsctl mode production (or sudo dms-setup > Configure Integrations > Server mode).
+  if [[ "$first_install" -eq 1 && -z "$(server_mode)" ]]; then
+    env_set "$LARAVEL_ENV" DMS_SERVER_MODE testing
+    env_set "$LARAVEL_ENV" SESSION_SECURE_COOKIE false
+  fi
   if [[ -n "$url" ]]; then
     env_set "$LARAVEL_ENV" APP_URL "${url%/}"
   elif [[ "$first_install" -eq 1 ]]; then
@@ -196,6 +238,7 @@ cmd_install() {
   artisan migrate --force --no-interaction
   artisan storage:link --no-interaction >/dev/null 2>&1 || true
   artisan config:cache --no-interaction >/dev/null 2>&1 || true
+  ensure_trust_root
 
   log "Installed. No account exists yet."
   cmd_setup_token
@@ -211,6 +254,7 @@ cmd_setup_token() {
 cmd_status() {
   need "$DOCKER_BIN"
   log "DMS $(installed_version) in $APP_BASE"
+  log "Server mode: $(mode_label "$(server_mode)")"
   compose ps || true
   echo
   if http_health; then log "HTTP health: OK"; else warn "HTTP health: FAILED"; fi
@@ -223,10 +267,123 @@ cmd_status() {
   if [[ -n "$latest" ]]; then log "Latest backup: $latest"; else warn "No backup found in $BACKUP_DIR. Run: dmsctl backup"; fi
 }
 
-cmd_enable_tls() {
-  tls_files_present || fail "No server certificate yet. Create one in the wizard, Settings > Certificates & trust, or: dmsctl exec php artisan dms:pki init --host=dms.example.org"
-  log "Restarting nginx with TLS (ports 80 -> 443)"
-  compose up -d nginx
+# ----------------------------------------------------------------------------------------------- server mode
+
+# Older name of `dmsctl mode production`.
+cmd_enable_tls() { cmd_mode production "$@"; }
+
+url_host() { local h="${1#*://}"; h="${h%%/*}"; h="${h%%:*}"; printf '%s' "$h"; }
+
+# Does the server certificate name this host (a DNS name, or an IP address)? openssl 1.1.1 or newer.
+cert_covers() {
+  local how=-checkhost
+  [[ "$1" =~ ^[0-9.]+$ ]] && how=-checkip
+  openssl x509 -in "$SHARED_DIR/storage/app/pki/deploy/fullchain.pem" -noout "$how" "$1" 2>/dev/null | grep -q ' does match'
+}
+cert_valid() { openssl x509 -in "$SHARED_DIR/storage/app/pki/deploy/fullchain.pem" -noout -checkend 0 >/dev/null 2>&1; }
+
+mode_label() {
+  case "$1" in
+    production) printf 'production (HTTPS only; plain HTTP is redirected to HTTPS)' ;;
+    testing) printf 'testing (plain HTTP only; for a test server, not for production)' ;;
+    *) printf 'not chosen (older installation: HTTPS when a certificate exists)' ;;
+  esac
+}
+
+mode_show() {
+  local url host
+  url="$(env_get "$LARAVEL_ENV" APP_URL)"; host="$(url_host "$url")"
+  log "Server mode: $(mode_label "$(server_mode)")"
+  log "Address: ${url:-not set}"
+  if ! tls_files_present; then
+    log "Server certificate: none yet (made in the setup wizard, or Settings > Certificates & trust)"
+  elif ! cert_valid; then
+    warn "Server certificate: expired. Renew it in Settings > Certificates & trust."
+  elif [[ -n "$host" ]] && cert_covers "$host"; then
+    log "Server certificate: valid, names $host"
+  else
+    warn "Server certificate: valid, but it does not name ${host:-the address}"
+  fi
+  log "Change it: dmsctl mode testing    or    dmsctl mode production [--url https://dms.example.org]"
+}
+
+mode_write() { # mode_write MODE URL SECURE_COOKIE
+  env_set "$LARAVEL_ENV" DMS_SERVER_MODE "$1"
+  env_set "$LARAVEL_ENV" APP_URL "$2"
+  env_set "$LARAVEL_ENV" SESSION_SECURE_COOKIE "${3:-false}"
+}
+
+# nginx is recreated with or without the HTTPS configuration (with the sign-in service, which shares its network), then the
+# app, queue and scheduler restart on a fresh configuration cache so they read the new .env. 0 when the dashboard answers.
+mode_apply() {
+  local svcs=(nginx) i
+  identity_enabled && svcs+=(auth-service)
+  compose up -d --no-build "${svcs[@]}" || return 1
+  wait_healthy 40 || return 1
+  artisan config:cache --no-interaction >/dev/null || return 1
+  compose restart app queue scheduler >/dev/null || return 1
+  wait_healthy 40 || return 1
+  for i in $(seq 1 15); do http_health && return 0; sleep 2; done
+  return 1
+}
+
+# dmsctl mode                      show the mode, the address and whether the certificate fits
+# dmsctl mode testing [--url http://...]        plain HTTP only (a test server)
+# dmsctl mode production [--url https://...]    HTTPS only: needs the server certificate, which must name the address
+# A switch that leaves the dashboard unreachable is undone automatically.
+cmd_mode() {
+  local want="" url=""
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      testing | production) want="$1"; shift ;;
+      --url) url="${2:?--url needs a value}"; shift 2 ;;
+      --yes | -y) shift ;; # accepted for scripts; switching asks nothing
+      *) fail "Unknown option for mode: $1 (use: dmsctl mode testing | production [--url URL])" ;;
+    esac
+  done
+  [[ -f "$LARAVEL_ENV" && -f "$DOCKER_ENV" ]] || fail "No settings in $SHARED_DIR: install DMS first."
+  if [[ -z "$want" ]]; then mode_show; return 0; fi
+  need "$DOCKER_BIN"; need openssl
+  url="${url%/}"
+  [[ -z "$url" || "$url" =~ ^https?://[A-Za-z0-9.-]+(:[0-9]+)?$ ]] || fail "The address must look like https://dms.example.org (got: $url)."
+
+  local current_url host port new_url
+  current_url="$(env_get "$LARAVEL_ENV" APP_URL)"
+  host="$(url_host "${url:-$current_url}")"
+  if [[ "$want" == production ]]; then
+    [[ -z "$url" || "$url" == https://* ]] || fail "Production mode needs an https:// address (got: $url)."
+    tls_files_present || fail "No server certificate yet. Create it in the setup wizard or Settings > Certificates & trust (or: dmsctl exec php artisan dms:pki init --host=dms.example.org), then run: dmsctl mode production"
+    [[ -n "$host" && "$host" != localhost && "$host" != 127.0.0.1 ]] || fail "Give the address PCs and people use: dmsctl mode production --url https://dms.example.org"
+    cert_valid || fail "The server certificate has expired. Renew it in Settings > Certificates & trust, then try again."
+    cert_covers "$host" || fail "The server certificate does not name $host. Issue one that does (Settings > Certificates & trust), or give a name it has: dmsctl mode production --url https://<name in the certificate>"
+    port="$(tls_port)"
+    new_url="${url:-https://$host$([[ "$port" == 443 ]] || printf ':%s' "$port")}"
+  else
+    [[ -z "$url" || "$url" == http://* ]] || fail "Testing mode needs an http:// address (got: $url)."
+    [[ -n "$host" ]] || host="$(hostname -I 2>/dev/null | awk '{print $1}')"
+    port="$(env_get "$DOCKER_ENV" APP_PORT)"; port="${port:-80}"
+    new_url="${url:-http://${host:-localhost}$([[ "$port" == 80 ]] || printf ':%s' "$port")}"
+  fi
+
+  local old_mode old_secure
+  old_mode="$(env_get "$LARAVEL_ENV" DMS_SERVER_MODE)"
+  old_secure="$(env_get "$LARAVEL_ENV" SESSION_SECURE_COOKIE)"
+  log "Switching to $(mode_label "$want")"
+  log "Address: $new_url"
+  mode_write "$want" "$new_url" "$([[ "$want" == production ]] && echo true || echo false)"
+  if mode_apply; then
+    log "Done: the server is in $want mode at $new_url"
+    if [[ "$want" == production ]]; then
+      log "PCs and people need TCP $(tls_port) (HTTPS). Agents installed with an http:// address stop checking in: install them again (Agents) with the https address."
+    else
+      warn "Testing mode: passwords and agent commands cross the network unencrypted. Use it only on a test server. Agents need the lab HTTP override, which the PC install script sets when plain HTTP is allowed."
+    fi
+    return 0
+  fi
+  warn "DMS did not answer in $want mode. Going back to the previous settings."
+  mode_write "$old_mode" "$current_url" "$old_secure"
+  mode_apply || warn "DMS does not answer with the previous settings either: dmsctl status; dmsctl logs nginx"
+  fail "Switching to $want mode failed; the previous mode is back. See: dmsctl logs nginx"
 }
 
 cmd_enable_identity() {
@@ -417,6 +574,7 @@ cmd_restore() {
   prepare_dirs
   compose up -d
   wait_healthy 60 || fail "The app did not come back after the restore."
+  ensure_trust_root
   log "Restore finished. Check: dmsctl status"
 }
 
@@ -525,11 +683,13 @@ cmd_upgrade() {
   fi
 
   local ok=1
+  prepare_dirs # also gives storage back to the web user if an older dmsctl created root-owned files there
   { compose build && compose up -d && wait_healthy 100 && artisan migrate --force --no-interaction \
       && artisan config:cache --no-interaction >/dev/null && sleep 5 && http_health; } || ok=0
 
   if [[ "$ok" -eq 1 ]]; then
     log "Upgrade succeeded."
+    ensure_trust_root
     return 0
   fi
 
@@ -548,7 +708,10 @@ cmd_upgrade() {
   exit 1
 }
 
-cmd_exec() { need "$DOCKER_BIN"; compose exec app "$@"; }
+cmd_exec() { # runs as the web user; DMS_EXEC_AS_ROOT=1 for the rare root-only task (then fix ownership: dmsctl repair)
+  need "$DOCKER_BIN"
+  if [[ "${DMS_EXEC_AS_ROOT:-0}" == 1 ]]; then compose exec app "$@"; else compose exec -u "$WEB_USER" app "$@"; fi
+}
 
 # Service names come from the compose file; anything else is refused before it reaches docker.
 service_arg() { [[ -z "${1:-}" || "$1" =~ ^[a-z][a-z0-9-]*$ ]] || fail "Unknown service name: $1"; }
@@ -593,7 +756,20 @@ cmd_doctor() { # read-only checks of the host and the deployment; exit 1 when so
   check "Settings files present" "[[ -f \"$LARAVEL_ENV\" && -f \"$DOCKER_ENV\" ]]" "run the installer"
   check "All containers running" "[[ -n \"\$(compose ps -q 2>/dev/null)\" ]] && ! compose ps --format '{{.State}}' 2>/dev/null | grep -qv running" "dmsctl status"
   check "Dashboard answers (HTTP health)" "http_health" "dmsctl logs app"
-  check "HTTPS certificate in place" "tls_files_present" "dmsctl enable-tls after the setup wizard"
+  case "$(server_mode)" in
+    production)
+      check "Server mode: production (HTTPS only)" "true"
+      check "HTTPS certificate in place" "tls_files_present" "create it in Settings > Certificates & trust"
+      check "HTTPS certificate valid and names the address" "cert_valid && cert_covers \"\$(url_host \"\$(env_get \"$LARAVEL_ENV\" APP_URL)\")\"" "renew or reissue it in Settings > Certificates & trust"
+      ;;
+    testing)
+      printf '  %s!%s %s\n' "$C_WARN" "$C_OFF" "Server mode: testing (plain HTTP only). Fine for a test server; for production: dmsctl mode production"
+      ;;
+    *)
+      check "HTTPS certificate in place" "tls_files_present" "dmsctl mode production after the setup wizard"
+      printf '  %s!%s %s\n' "$C_WARN" "$C_OFF" "No server mode chosen: dmsctl mode testing, or dmsctl mode production"
+      ;;
+  esac
   check "A backup exists" "ls -1 \"$BACKUP_DIR\"/dms-backup-* >/dev/null 2>&1" "dmsctl backup"
   return $(( problems > 0 ))
 }
@@ -632,7 +808,8 @@ main() {
     install) cmd_install "$@" ;;
     status) cmd_status ;;
     setup-token) cmd_setup_token ;;
-    enable-tls) cmd_enable_tls ;;
+    mode) cmd_mode "$@" ;;
+    enable-tls) cmd_enable_tls "$@" ;;
     enable-identity) cmd_enable_identity "$@" ;;
     reload-proxy) cmd_reload_proxy ;;
     backup) cmd_backup "$@" ;;
@@ -647,6 +824,7 @@ main() {
       [[ -x "$REPO_DIR/deploy/scripts/install.sh" || -f "$REPO_DIR/deploy/scripts/install.sh" ]] || fail "install.sh not found."
       exec bash "$REPO_DIR/deploy/scripts/install.sh" --menu ;;
     exec) cmd_exec "$@" ;;
+    trust-check) artisan dms:trust-root ensure --require --no-interaction ;;
     help | -h | --help) usage ;;
     *) usage; fail "Unknown command: $cmd" ;;
   esac

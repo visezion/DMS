@@ -20,6 +20,30 @@ class Ticket extends Model
     public const PRIORITIES = ['low' => 'Low', 'medium' => 'Medium', 'high' => 'High', 'critical' => 'Critical'];
     public const STATUSES = ['new' => 'New', 'open' => 'Open', 'pending' => 'Waiting for requester', 'resolved' => 'Resolved', 'closed' => 'Closed', 'cancelled' => 'Cancelled'];
     public const ACTIVE = ['new', 'open', 'pending'];
+    /** Where a ticket came from, as words for a page. */
+    public const SOURCES = ['admin' => 'Opened by staff', 'self_service' => 'Request form', 'event' => 'Automatic event'];
+
+    /** The source of a ticket as words ("admin" is not a word a reader knows). */
+    public static function sourceLabel(?string $source): string
+    {
+        return self::SOURCES[(string) $source] ?? ucfirst(str_replace('_', ' ', (string) $source));
+    }
+
+    /**
+     * A status as a word for a page. "Open" is also the button that opens something (Turkish "Aç", a verb), so in another language the
+     * status uses its own phrase ("Açık").
+     */
+    public static function statusLabel(?string $status): string
+    {
+        $label = self::STATUSES[(string) $status] ?? (string) $status;
+        $locale = app()->getLocale();
+        if ($locale === 'en') {
+            return $label;
+        }
+        $word = (new \App\Support\UiTextLocalizer)->translatePlain($status === 'open' ? 'Open (ticket status)' : $label, $locale);
+
+        return $word['untranslated'] === '' ? $word['text'] : $label;
+    }
 
     protected $attributes = ['response_breached' => false, 'resolve_breached' => false, 'occurrences' => 1];
 

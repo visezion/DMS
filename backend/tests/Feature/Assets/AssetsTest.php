@@ -253,4 +253,29 @@ class AssetsTest extends TestCase
         $this->actingAs($user)->get(route('admin.devices.show', ['deviceId' => $device->id]))->assertOk()->assertSee('data-device-helpdesk-panel', false);
         $this->actingAs($user)->get(route('admin.assets'))->assertOk()->assertSee('data-asset-register-card', false);
     }
+
+    public function test_history_and_client_management_show_words_not_raw_keys(): void
+    {
+        $asset = app(AssetRegistry::class)->create(['name' => 'Words test', 'kind' => 'printer']);
+        $viewer = $this->makeUser(['assets.view', 'devices.read']);
+        $this->actingAs($viewer)->get(route('admin.assets.register.show', ['assetId' => $asset->id]))
+            ->assertOk()->assertSee('>Created</span>', false)->assertDontSee('>created</span>', false);
+        $this->assertSame('Reconcile software inventory', \App\Support\Admin\JobTypeLabel::label('reconcile_software_inventory'));
+    }
+
+    public function test_client_management_page_renders_the_last_deployment_as_words(): void
+    {
+        $device = $this->makeDevice();
+        $job = \App\Models\DmsJob::query()->create([
+            'id' => (string) Str::uuid(), 'job_type' => 'reconcile_software_inventory', 'status' => 'queued', 'priority' => 100,
+            'payload' => [], 'target_type' => 'device', 'target_id' => $device->id, 'created_by' => null,
+        ]);
+        \App\Models\JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $job->id, 'device_id' => $device->id, 'status' => 'pending']);
+
+        $html = $this->actingAs($this->makeSuperAdmin())->get(route('admin.assets.clients'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('Reconcile software inventory', $html);
+        $this->assertStringContainsString('<span>Pending</span>', $html);
+        $this->assertStringNotContainsString('reconcile_software_inventory', $html);
+    }
 }

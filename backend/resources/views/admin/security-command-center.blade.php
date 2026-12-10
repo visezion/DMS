@@ -115,7 +115,7 @@
     </x-ui.page-header>
 
     <section class="ds-stats">
-        <x-ui.stat label="Security Score" :value="$scoreSafe.'%'" :hint="'Checked: '.$summary['checked_at']" icon="shield-check" />
+        <x-ui.stat label="Security Score" :value="app()->getLocale() === 'tr' ? '%'.$scoreSafe : $scoreSafe.'%'" :hint="'Checked: '.$summary['checked_at']" icon="shield-check" />
         <x-ui.stat label="Good" :value="$summary['good']" icon="circle-check" />
         <x-ui.stat label="Needs Action" :value="$summary['warning']" icon="triangle-alert" :tone="$summary['warning'] > 0 ? 'warning' : null" />
         <x-ui.stat label="Info" :value="$summary['info']" icon="info" />
@@ -124,7 +124,7 @@
     <x-ui.card title="Hardening Radar" icon="scan-search" description="Live risk view generated from runtime controls, environment flags, and current job health.">
         <div class="sh-score-panel text-sm text-slate-600">
             <p>Checked: {{ $summary['checked_at'] }}</p>
-            <p class="mt-1">Warning pressure: {{ $summary['warning_pressure'] }}%</p>
+            <p class="mt-1">Warning pressure: {{ app()->getLocale() === 'tr' ? str_replace('.', ',', (string) $summary['warning_pressure']) : $summary['warning_pressure'] }}%</p>
             <p class="mt-1">Target: keep warnings under 10%</p>
         </div>
     </x-ui.card>

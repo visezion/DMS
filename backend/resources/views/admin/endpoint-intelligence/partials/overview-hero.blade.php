@@ -19,7 +19,7 @@
     <div class="flex flex-wrap gap-2">
         @if ($experimental)<x-ui.badge tone="warning" label="Experimental" />@endif
         @foreach ($badges as $badge)
-            <x-ui.badge :tone="str_contains((string) ($badge['class'] ?? ''), 'primary') ? 'info' : 'neutral'" :label="$badge['label'] ?? ''" />
+            <x-ui.badge :tone="str_contains((string) ($badge['class'] ?? ''), 'primary') ? 'info' : 'neutral'" :label="$badge['label'] ?? ''" :data-metric="$badge['metric'] ?? null" />
         @endforeach
     </div>
 @endif

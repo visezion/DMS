@@ -34,7 +34,7 @@
     <section class="space-y-4">
         @foreach($permissionGroups as $group => $groupPermissions)
             @php
-                $groupLabel = \Illuminate\Support\Str::headline(str_replace(['_', '-'], ' ', (string) $group));
+                $groupLabel = \App\Support\Access\PermissionLabels::group((string) $group);
             @endphp
             <article class="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div class="flex flex-wrap items-start justify-between gap-3">
@@ -48,8 +48,8 @@
                 <div class="mt-5 grid gap-3 xl:grid-cols-2">
                     @foreach($groupPermissions as $permission)
                         @php
-                            $permissionAction = \Illuminate\Support\Str::headline(\Illuminate\Support\Str::after((string) $permission->slug, '.'));
-                            $permissionDetail = trim((string) ($permission->description ?? '')) ?: $permissionAction.' access for '.$groupLabel.'.';
+                            $permissionAction = \App\Support\Access\PermissionLabels::label((string) $permission->slug);
+                            $permissionDetail = \App\Support\Access\PermissionLabels::description((string) $permission->slug) ?? (trim((string) ($permission->description ?? '')) ?: null) ?? $permissionAction.' access for '.$groupLabel.'.';
                             $coverageRoles = collect($roles ?? [])->filter(
                                 fn ($role) => $role->permissions->contains(fn ($rolePermission) => (string) $rolePermission->id === (string) $permission->id)
                             )->values();

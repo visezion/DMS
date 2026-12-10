@@ -179,7 +179,7 @@ class EndpointBackupTest extends TestCase
         $this->actingAs($this->makeUser(['backup.manage']))->get(route('admin.backups.endpoints'))->assertForbidden();
         $this->actingAs($this->makeUser(['endpoint_backup.manage']))->get(route('admin.backups.endpoints'))->assertOk()->assertSee('data-endpoint-backup-page', false);
         $this->actingAs($this->makeUser(['endpoint_backup.manage']))->post(route('admin.backups.endpoints.policies.store'), $this->input(['target_id' => DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => 'G'])->id, 'paths' => 'C:\\Windows']))
-            ->assertSessionHasErrors('endpoint');
+            ->assertSessionHas('folder_error');
     }
 
     public function test_tick_queues_only_due_devices(): void

@@ -7,6 +7,7 @@
 
 <div class="enroll-shell space-y-5">
     <x-ui.page-header title="Enroll Devices" description="Add new PCs" help="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
+    @include('admin.partials.trust-root-warning')
 
     @if (! empty($fromNetwork))
         <div class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-enroll-from-network role="note">
@@ -257,15 +258,15 @@
                         @endphp
                         <tr class="border-b align-top">
                             <td class="py-2 font-mono text-xs text-slate-700">{{ $token->id }}</td>
-                            <td class="py-2 text-xs text-slate-600">{{ $token->created_at }}</td>
-                            <td class="py-2 text-xs text-slate-600">{{ $token->expires_at }}</td>
+                            <td class="py-2 text-xs text-slate-600">{{ $token->created_at?->isoFormat('L LT') }}</td>
+                            <td class="py-2 text-xs text-slate-600">{{ $token->expires_at?->isoFormat('L LT') }}</td>
                             <td class="py-2">
                                 @if($isUsed)
                                     <span class="rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-700">Used</span>
                                 @elseif($isExpired)
                                     <span class="rounded-full bg-rose-100 px-2 py-1 text-xs text-rose-700">Expired</span>
                                 @else
-                                    <span class="rounded-full bg-sky-100 px-2 py-1 text-xs text-sky-700">Active</span>
+                                    <span class="rounded-full bg-sky-100 px-2 py-1 text-xs text-sky-700">active</span>
                                 @endif
                             </td>
                             <td class="py-2 text-xs text-slate-600">{{ $token->used_by_device_id ?: '-' }}</td>

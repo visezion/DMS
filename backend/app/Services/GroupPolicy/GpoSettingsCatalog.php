@@ -147,7 +147,7 @@ final class GpoSettingsCatalog
 
             // Network and printers.
             self::e('machine_llmnr_off', 'Turn off multicast name resolution (LLMNR)', 'network', 'MACHINE', 'Software\\Policies\\Microsoft\\Windows NT\\DNSClient', 'EnableMulticast', 'REG_DWORD', [0 => 'Off (recommended)', 1 => 'On']),
-            self::e('machine_printer_drivers_admins', 'Only administrators install printer drivers', 'network', 'MACHINE', 'Software\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint', 'RestrictDriverInstallationToAdministrators', 'REG_DWORD', [1 => 'Yes (recommended)', 0 => 'No']),
+            self::e('machine_printer_drivers_admins', 'Only administrators install printer drivers', 'network', 'MACHINE', 'Software\\Policies\\Microsoft\\Windows NT\\Printers\\PointAndPrint', 'RestrictDriverInstallationToAdministrators', 'REG_DWORD', [1 => 'Yes (recommended)'], 'DMS does not offer "No": it would let users install printer drivers without an administrator (PrintNightmare). An existing GPO that still holds No is shown and flagged; choose Yes or Not configured to fix it.'),
 
             // Browsers.
             self::e('machine_edge_homepage', 'Edge: home page', 'browsers', 'MACHINE', self::EDGE, 'HomepageLocation', 'REG_SZ', null, 'For example https://www.example.edu', 2048, '#^https?://\S+$#'),
@@ -227,6 +227,9 @@ final class GpoSettingsCatalog
     {
         $def = self::find($key, $catalog) ?? throw new \InvalidArgumentException('Unknown setting.');
         $value = is_string($value) ? trim($value) : $value;
+        if ($def['class'] === 'MACHINE' && ($refusal = \App\Services\Printing\PointAndPrintGuard::violation('HKLM\\'.$def['keyname'], $def['valuename'], $value)) !== null) {
+            throw new \InvalidArgumentException('"'.$def['label'].'": '.$refusal);
+        }
         if (is_array($def['options']) && ! in_array((string) $value, array_map('strval', array_keys($def['options'])), true)) {
             throw new \InvalidArgumentException('Choose one of the listed values for "'.$def['label'].'".');
         }

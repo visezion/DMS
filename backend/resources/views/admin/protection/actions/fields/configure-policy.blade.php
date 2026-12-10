@@ -13,7 +13,7 @@
         </dl>
         <p class="pr-hint">Configuration only. It never changes the current freeze or thaw mode of a device that already has one.</p>
     @else
-        <p class="mt-2 rounded-lg border border-rose-300 bg-rose-50 p-2 text-sm text-rose-900">That policy version has no workstation_protection rule, so there is nothing to push. Go back and pick a protection policy version.</p>
+        <p class="mt-2 rounded-lg border border-rose-300 bg-rose-50 p-2 text-sm text-rose-900">That policy version has no workstation protection rule, so there is nothing to push. Go back and pick a protection policy version.</p>
     @endif
     @error('policy_version_id')<p class="pr-error">{{ $message }}</p>@enderror
 </section>

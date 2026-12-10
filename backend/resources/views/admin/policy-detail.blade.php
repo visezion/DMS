@@ -1,5 +1,5 @@
 <x-admin-layout title="Policy Detail" heading="Policy Detail">
-<x-ui.page-header :title="$policy->name" description="Policy settings and versions" :help="'Policy '.$policy->slug.' in category '.$policy->category.'. Edit its settings and manage its versions below.'" icon="scroll-text">
+<x-ui.page-header :title="$policy->name" description="Policy settings and versions" help="Edit this policy's settings and manage its versions below." icon="scroll-text">
         <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
         <form method="POST" action="{{ route('admin.policies.delete', $policy->id) }}" onsubmit="return confirm('Delete this policy? Versions must be deleted first.')">
             @csrf
@@ -12,7 +12,7 @@
     @include('admin.policies.partials.dms-conflicts', ['policy' => $policy])
 
     <section class="ds-stats" aria-label="Policy summary">
-        <x-ui.stat label="Category" :value="$policy->category" icon="layers" />
+        <x-ui.stat label="Category" :value="\App\Support\Admin\PolicyCategoryLabel::label($policy->category)" icon="layers" :no-translate="! \App\Support\Admin\PolicyCategoryLabel::isShipped($policy->category)" />
         <x-ui.stat label="Status" :value="$policy->status" icon="circle-check" />
         <x-ui.stat label="Versions" :value="$versions->count()" icon="clock" />
         <x-ui.stat label="Priority" :value="(int) ($policy->priority ?? 50)" icon="sliders-horizontal" />
@@ -35,10 +35,10 @@
                         $hasCurrentCategory = $categories->contains($policy->category);
                     @endphp
                     @if(!$hasCurrentCategory && !empty($policy->category))
-                        <option value="{{ $policy->category }}" selected>{{ $policy->category }}</option>
+                        <option value="{{ $policy->category }}" selected {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($policy->category) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($policy->category) }}</option>
                     @endif
                     @foreach($categories as $cat)
-                        <option value="{{ $cat }}" @selected($policy->category === $cat)>{{ $cat }}</option>
+                        <option value="{{ $cat }}" @selected($policy->category === $cat) {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($cat) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($cat) }}</option>
                     @endforeach
                 </select>
                 <label class="text-xs text-slate-500" for="policy-priority">Priority (0-1000)</label>
@@ -60,7 +60,7 @@
             <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-2 max-h-64 overflow-auto">
                 @foreach($rulePresetJson as $presetType => $presetConfig)
                     <div class="policy-subtle rounded-lg p-2">
-                        <p class="font-semibold text-slate-800">{{ $presetType }}</p>
+                        <p class="font-semibold text-slate-800">{{ \App\Support\Admin\RuleTypeLabel::label($presetType) }}</p>
                         <p class="font-mono text-[11px] break-all mt-1">{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($presetConfig), JSON_UNESCAPED_SLASHES) }}</p>
                     </div>
                 @endforeach
@@ -76,47 +76,47 @@
         <form method="POST" action="{{ route('admin.policies.versions.create', $policy->id) }}" class="grid gap-2 md:grid-cols-2 policy-rule-form">
             @csrf
             <label class="text-xs text-slate-500">Version Number</label>
-            <input name="version_number" type="number" min="1" value="{{ $nextVersion }}" required class="rounded border border-slate-300 px-2 py-1"/>
+            <input name="version_number" type="number" min="1" value="{{ old('version_number', $nextVersion) }}" required class="rounded border border-slate-300 px-2 py-1"/>
             <label class="text-xs text-slate-500">Apply Mode</label>
             <select name="apply_mode" class="rounded border border-slate-300 px-2 py-1 apply-mode-select">
-                <option value="json">Apply mode: JSON</option>
-                <option value="command">Apply mode: Command</option>
+                <option value="json" @selected(old('apply_mode', 'json') === 'json')>Apply mode: JSON</option>
+                <option value="command" @selected(old('apply_mode') === 'command')>Apply mode: Command</option>
             </select>
             <label class="text-xs text-slate-500">Rule Type</label>
             <select name="rule_type" class="rounded border border-slate-300 px-2 py-1 rule-type-select apply-json-field">
-                <option value="firewall">firewall</option>
-                <option value="dns">dns</option>
-                <option value="network_adapter">network_adapter</option>
-                <option value="time">time</option>
-                <option value="registry">registry</option>
-                <option value="bitlocker">bitlocker</option>
-                <option value="local_group">local_group</option>
-                <option value="windows_update">windows_update</option>
-                <option value="scheduled_task">scheduled_task</option>
-                <option value="command">command</option>
-                <option value="baseline_profile">baseline_profile</option>
-                <option value="reboot_restore_mode">reboot_restore_mode</option>
-                <option value="uwf">uwf</option>
+                <option value="firewall" @selected(old('rule_type') === 'firewall')>{{ \App\Support\Admin\RuleTypeLabel::label('firewall') }}</option>
+                <option value="dns" @selected(old('rule_type') === 'dns')>{{ \App\Support\Admin\RuleTypeLabel::label('dns') }}</option>
+                <option value="network_adapter" @selected(old('rule_type') === 'network_adapter')>{{ \App\Support\Admin\RuleTypeLabel::label('network_adapter') }}</option>
+                <option value="time" @selected(old('rule_type') === 'time')>{{ \App\Support\Admin\RuleTypeLabel::label('time') }}</option>
+                <option value="registry" @selected(old('rule_type') === 'registry')>{{ \App\Support\Admin\RuleTypeLabel::label('registry') }}</option>
+                <option value="bitlocker" @selected(old('rule_type') === 'bitlocker')>{{ \App\Support\Admin\RuleTypeLabel::label('bitlocker') }}</option>
+                <option value="local_group" @selected(old('rule_type') === 'local_group')>{{ \App\Support\Admin\RuleTypeLabel::label('local_group') }}</option>
+                <option value="windows_update" @selected(old('rule_type') === 'windows_update')>{{ \App\Support\Admin\RuleTypeLabel::label('windows_update') }}</option>
+                <option value="scheduled_task" @selected(old('rule_type') === 'scheduled_task')>{{ \App\Support\Admin\RuleTypeLabel::label('scheduled_task') }}</option>
+                <option value="command" @selected(old('rule_type') === 'command')>{{ \App\Support\Admin\RuleTypeLabel::label('command') }}</option>
+                <option value="baseline_profile" @selected(old('rule_type') === 'baseline_profile')>{{ \App\Support\Admin\RuleTypeLabel::label('baseline_profile') }}</option>
+                <option value="reboot_restore_mode" @selected(old('rule_type') === 'reboot_restore_mode')>{{ \App\Support\Admin\RuleTypeLabel::label('reboot_restore_mode') }}</option>
+                <option value="uwf" @selected(old('rule_type') === 'uwf')>{{ \App\Support\Admin\RuleTypeLabel::label('uwf') }}</option>
             </select>
             <label class="text-xs text-slate-500">Assignment Target Type</label>
             <select name="target_type" class="rounded border border-slate-300 px-2 py-1">
                 <option value="">No assignment</option>
-                <option value="group">group</option>
-                <option value="device">device</option>
+                <option value="group" @selected(old('target_type') === 'group')>Group</option>
+                <option value="device" @selected(old('target_type') === 'device')>Device</option>
             </select>
             <label class="text-xs text-slate-500">Assignment Target</label>
             <select name="target_id" class="rounded border border-slate-300 px-2 py-1">
                 <option value="" data-kind="all">Select target</option>
                 @foreach($groups as $group)
-                    <option value="{{ $group->id }}" data-kind="group">Group: {{ $group->name }}</option>
+                    <option value="{{ $group->id }}" data-kind="group" @selected(old('target_id') === $group->id)>Group: {{ $group->name }}</option>
                 @endforeach
                 @foreach($devices as $device)
-                    <option value="{{ $device->id }}" data-kind="device">Device: {{ $device->hostname }}</option>
+                    <option value="{{ $device->id }}" data-kind="device" @selected(old('target_id') === $device->id)>Device: {{ $device->hostname }}</option>
                 @endforeach
             </select>
             <label class="text-xs flex items-center gap-2 md:col-span-2">
-                <input type="checkbox" name="assign_now" value="1" checked />
-                Assign now and queue apply_policy job
+                <input type="checkbox" name="assign_now" value="1" @checked(old('assign_now')) />
+                Assign now and queue a policy job
             </label>
             <div class="md:col-span-2 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
                 <button type="button" class="rounded border border-slate-300 bg-white px-3 py-1 text-xs use-preset-btn">Use Preset</button>
@@ -128,14 +128,14 @@
                 </select>
                 <button type="button" class="rounded border border-slate-300 bg-white px-3 py-1 text-xs apply-catalog-btn">Apply Catalog</button>
                 <label class="text-xs flex items-center gap-2">
-                    <input type="checkbox" class="custom-json-toggle" />
+                    <input type="checkbox" class="custom-json-toggle" @checked(old('rule_json') !== null || old('apply_command') !== null) />
                     custom JSON / command
                 </label>
             </div>
             <p class="md:col-span-2 text-[11px] text-slate-500">Auto mode fills apply + remove details (including remove path/task when possible). Enable custom to edit manually.</p>
             <p class="md:col-span-2 text-xs text-slate-600 catalog-info-hint hidden"></p>
             <label class="md:col-span-2 text-xs text-slate-500">Apply JSON</label>
-            <textarea name="rule_json" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-28 rule-json-input apply-json-field" required>{{ json_encode($rulePresetJson['firewall'] ?? ['enabled' => true, 'profiles' => ['domain', 'private', 'public']], JSON_UNESCAPED_SLASHES) }}</textarea>
+            <textarea name="rule_json" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-28 rule-json-input apply-json-field" required>{{ old('rule_json', json_encode($rulePresetJson['firewall'] ?? ['enabled' => true, 'profiles' => ['domain', 'private', 'public']], JSON_UNESCAPED_SLASHES)) }}</textarea>
             <div class="md:col-span-2 space-y-3 rounded-xl border p-4 apply-dns-field hidden dns-shell">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
@@ -529,43 +529,43 @@ C:\ProgramData\DMS\Uwf</textarea>
                 <label class="md:col-span-2 text-xs text-slate-500 apply-scheduled-power-field">Message (optional)</label>
                 <input name="apply_scheduled_message" value="Scheduled daily shutdown by DMS policy" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 apply-scheduled-power-field" />
                 <label class="md:col-span-2 text-xs text-slate-500 apply-scheduled-custom-label hidden">Custom Command</label>
-                <textarea name="apply_scheduled_custom_command" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-20 apply-scheduled-custom-field hidden" placeholder='e.g. powershell.exe -NoProfile -Command "Stop-Computer -Force"'></textarea>
+                <textarea name="apply_scheduled_custom_command" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-20 apply-scheduled-custom-field hidden" placeholder="{{ \App\Support\Admin\UiText::t('e.g. powershell.exe -NoProfile -Command "Stop-Computer -Force"') }}"></textarea>
                 <p class="md:col-span-2 text-[11px] text-slate-500">Choose a template or customize task name, schedule, and action. Custom command gives full control.</p>
             </div>
             <label class="md:col-span-2 text-xs text-slate-500 apply-command-label hidden">Apply Command</label>
-            <textarea name="apply_command" placeholder="Apply command (example: reg add HKLM\\...)" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 apply-command-field hidden"></textarea>
+            <textarea name="apply_command" placeholder="{{ \App\Support\Admin\UiText::t('Apply command (example: reg add HKLM\...)') }}" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 apply-command-field hidden">{{ old('apply_command') }}</textarea>
             <label class="text-xs text-slate-500 apply-command-option-label hidden">Run As</label>
             <select name="apply_run_as" class="rounded border border-slate-300 px-2 py-1 apply-command-option-field hidden">
-                <option value="default" selected>default (agent context)</option>
-                <option value="elevated">elevated (admin)</option>
-                <option value="system">system</option>
+                <option value="default" @selected(old('apply_run_as', 'default') === 'default')>default (agent context)</option>
+                <option value="elevated" @selected(old('apply_run_as') === 'elevated')>elevated (admin)</option>
+                <option value="system" @selected(old('apply_run_as') === 'system')>system</option>
             </select>
             <label class="text-xs text-slate-500 apply-command-option-label hidden">Timeout Seconds</label>
-            <input name="apply_timeout_seconds" type="number" min="30" max="3600" value="300" class="rounded border border-slate-300 px-2 py-1 apply-command-option-field hidden" />
+            <input name="apply_timeout_seconds" type="number" min="30" max="3600" value="{{ old('apply_timeout_seconds', 300) }}" class="rounded border border-slate-300 px-2 py-1 apply-command-option-field hidden" />
             <label class="md:col-span-2 text-xs text-slate-500">Remove Mode</label>
             <select name="remove_mode" class="rounded border border-slate-300 px-2 py-1 remove-mode-select md:col-span-2">
-                <option value="auto">Remove mode: Auto (generated)</option>
-                <option value="json">Remove mode: JSON</option>
-                <option value="command">Remove mode: Command</option>
+                <option value="auto" @selected(old('remove_mode', 'auto') === 'auto')>Remove mode: Auto (generated)</option>
+                <option value="json" @selected(old('remove_mode') === 'json')>Remove mode: JSON</option>
+                <option value="command" @selected(old('remove_mode') === 'command')>Remove mode: Command</option>
             </select>
             <label class="text-xs text-slate-500 remove-json-type-label hidden">Remove Rule Type</label>
             <select name="remove_rule_type" class="rounded border border-slate-300 px-2 py-1 remove-json-field">
-                <option value="registry">registry</option>
-                <option value="scheduled_task">scheduled_task</option>
-                <option value="command">command</option>
-                <option value="firewall">firewall</option>
-                <option value="dns">dns</option>
-                <option value="network_adapter">network_adapter</option>
-                <option value="bitlocker">bitlocker</option>
-                <option value="local_group">local_group</option>
-                <option value="windows_update">windows_update</option>
-                <option value="reboot_restore_mode">reboot_restore_mode</option>
-                <option value="uwf">uwf</option>
+                <option value="registry" @selected(old('remove_rule_type') === 'registry')>{{ \App\Support\Admin\RuleTypeLabel::label('registry') }}</option>
+                <option value="scheduled_task" @selected(old('remove_rule_type') === 'scheduled_task')>{{ \App\Support\Admin\RuleTypeLabel::label('scheduled_task') }}</option>
+                <option value="command" @selected(old('remove_rule_type') === 'command')>{{ \App\Support\Admin\RuleTypeLabel::label('command') }}</option>
+                <option value="firewall" @selected(old('remove_rule_type') === 'firewall')>{{ \App\Support\Admin\RuleTypeLabel::label('firewall') }}</option>
+                <option value="dns" @selected(old('remove_rule_type') === 'dns')>{{ \App\Support\Admin\RuleTypeLabel::label('dns') }}</option>
+                <option value="network_adapter" @selected(old('remove_rule_type') === 'network_adapter')>{{ \App\Support\Admin\RuleTypeLabel::label('network_adapter') }}</option>
+                <option value="bitlocker" @selected(old('remove_rule_type') === 'bitlocker')>{{ \App\Support\Admin\RuleTypeLabel::label('bitlocker') }}</option>
+                <option value="local_group" @selected(old('remove_rule_type') === 'local_group')>{{ \App\Support\Admin\RuleTypeLabel::label('local_group') }}</option>
+                <option value="windows_update" @selected(old('remove_rule_type') === 'windows_update')>{{ \App\Support\Admin\RuleTypeLabel::label('windows_update') }}</option>
+                <option value="reboot_restore_mode" @selected(old('remove_rule_type') === 'reboot_restore_mode')>{{ \App\Support\Admin\RuleTypeLabel::label('reboot_restore_mode') }}</option>
+                <option value="uwf" @selected(old('remove_rule_type') === 'uwf')>{{ \App\Support\Admin\RuleTypeLabel::label('uwf') }}</option>
             </select>
             <label class="md:col-span-2 text-xs text-slate-500 remove-json-label hidden">Remove JSON</label>
-            <textarea name="remove_rule_json" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}' class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 remove-json-field hidden"></textarea>
+            <textarea name="remove_rule_json" translate="no" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}' class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 remove-json-field hidden">{{ old('remove_rule_json') }}</textarea>
             <label class="md:col-span-2 text-xs text-slate-500 remove-command-label hidden">Remove Command</label>
-            <textarea name="remove_command" placeholder="Remove command (example: reg delete HKLM\\... /v NoDrives /f)" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 remove-command-field hidden"></textarea>
+            <textarea name="remove_command" placeholder="{{ \App\Support\Admin\UiText::t('Remove command (example: reg delete HKLM\... /v NoDrives /f)') }}" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 remove-command-field hidden">{{ old('remove_command') }}</textarea>
             <button class="rounded bg-skyline text-white px-3 py-2 text-sm md:col-span-2">Publish Version</button>
         </form>
     </div>
@@ -684,7 +684,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                     <label class="text-xs text-slate-500">Rule Type</label>
                     <select name="rule_type" class="rounded border border-slate-300 px-2 py-1 rule-type-select apply-json-field">
                         @foreach(['firewall','dns','network_adapter','time','registry','bitlocker','local_group','windows_update','scheduled_task','command','baseline_profile','reboot_restore_mode','uwf'] as $type)
-                            <option value="{{ $type }}" @selected(($rule->rule_type ?? 'registry') === $type)>{{ $type }}</option>
+                            <option value="{{ $type }}" @selected(($rule->rule_type ?? 'registry') === $type)>{{ \App\Support\Admin\RuleTypeLabel::label($type) }}</option>
                         @endforeach
                     </select>
                     <label class="text-xs flex items-center gap-2">
@@ -1100,11 +1100,11 @@ C:\ProgramData\DMS\Uwf</textarea>
                         <label class="md:col-span-2 text-xs text-slate-500 apply-scheduled-power-field">Message (optional)</label>
                         <input name="apply_scheduled_message" value="Scheduled daily shutdown by DMS policy" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 apply-scheduled-power-field" />
                         <label class="md:col-span-2 text-xs text-slate-500 apply-scheduled-custom-label hidden">Custom Command</label>
-                        <textarea name="apply_scheduled_custom_command" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-20 apply-scheduled-custom-field hidden" placeholder='e.g. powershell.exe -NoProfile -Command "Stop-Computer -Force"'></textarea>
+                        <textarea name="apply_scheduled_custom_command" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-20 apply-scheduled-custom-field hidden" placeholder="{{ \App\Support\Admin\UiText::t('e.g. powershell.exe -NoProfile -Command "Stop-Computer -Force"') }}"></textarea>
                         <p class="md:col-span-2 text-[11px] text-slate-500">Choose a template or customize task name, schedule, and action. Custom command gives full control.</p>
                     </div>
                     <label class="md:col-span-2 text-xs text-slate-500 apply-command-label hidden">Apply Command</label>
-                    <textarea name="apply_command" placeholder="Apply command" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 apply-command-field {{ $applyModeDefault === 'command' ? '' : 'hidden' }}">{{ $applyCommandDefault }}</textarea>
+                    <textarea name="apply_command" placeholder="{{ \App\Support\Admin\UiText::t('Apply command') }}" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 apply-command-field {{ $applyModeDefault === 'command' ? '' : 'hidden' }}">{{ $applyCommandDefault }}</textarea>
                     <label class="text-xs text-slate-500 apply-command-option-label {{ $applyModeDefault === 'command' ? '' : 'hidden' }}">Run As</label>
                     <select name="apply_run_as" class="rounded border border-slate-300 px-2 py-1 apply-command-option-field {{ $applyModeDefault === 'command' ? '' : 'hidden' }}">
                         <option value="default" @selected($applyRunAsDefault === 'default')>default (agent context)</option>
@@ -1122,13 +1122,13 @@ C:\ProgramData\DMS\Uwf</textarea>
                     <label class="text-xs text-slate-500 remove-json-type-label hidden">Remove Rule Type</label>
                     <select name="remove_rule_type" class="rounded border border-slate-300 px-2 py-1 remove-json-field {{ $removeModeDefault === 'json' ? '' : 'hidden' }}">
                         @foreach(['registry','scheduled_task','command','firewall','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $type)
-                            <option value="{{ $type }}" @selected($removeRuleType === $type)>{{ $type }}</option>
+                            <option value="{{ $type }}" @selected($removeRuleType === $type)>{{ \App\Support\Admin\RuleTypeLabel::label($type) }}</option>
                         @endforeach
                     </select>
                     <label class="md:col-span-2 text-xs text-slate-500 remove-json-label hidden">Remove JSON</label>
-                    <textarea name="remove_rule_json" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 remove-json-field {{ $removeModeDefault === 'json' ? '' : 'hidden' }}" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}'>{{ $removeRuleJsonDefault }}</textarea>
+                    <textarea name="remove_rule_json" translate="no" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 remove-json-field {{ $removeModeDefault === 'json' ? '' : 'hidden' }}" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}'>{{ $removeRuleJsonDefault }}</textarea>
                     <label class="md:col-span-2 text-xs text-slate-500 remove-command-label hidden">Remove Command</label>
-                    <textarea name="remove_command" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 remove-command-field {{ $removeModeDefault === 'command' ? '' : 'hidden' }}" placeholder="Remove command">{{ $removeCommandDefault }}</textarea>
+                    <textarea name="remove_command" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 remove-command-field {{ $removeModeDefault === 'command' ? '' : 'hidden' }}" placeholder="{{ \App\Support\Admin\UiText::t('Remove command') }}">{{ $removeCommandDefault }}</textarea>
                     <button class="rounded bg-ink text-white px-3 py-1 text-sm md:col-span-2">Save Version Changes</button>
                 </form>
 
@@ -1170,8 +1170,8 @@ C:\ProgramData\DMS\Uwf</textarea>
                         <label class="text-xs text-slate-500 md:col-span-1">Target</label>
                         <span class="text-xs text-slate-500 md:col-span-1">Queue</span>
                         <select name="target_type" class="rounded border border-slate-300 px-2 py-1 text-xs" data-assignment-target-type>
-                            <option value="group">group</option>
-                            <option value="device">device</option>
+                            <option value="group">Group</option>
+                            <option value="device">Device</option>
                             <option value="ou">OU (and below)</option>
                             <option value="directory_group">People in a directory group</option>
                             <option value="directory_user">One person</option>

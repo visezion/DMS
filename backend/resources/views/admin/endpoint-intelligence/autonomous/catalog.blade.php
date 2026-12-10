@@ -22,13 +22,13 @@
                         <tr class="align-top">
                             <td class="px-4 py-3">
                                 <p class="font-medium text-slate-900">{{ $entry['display_name'] }}</p>
-                                <p class="mt-1 text-xs text-slate-500">{{ $entry['key'] }}</p>
+                                <p class="mt-1 text-xs text-slate-500"><code translate="no">{{ $entry['key'] }}</code></p>
                                 <p class="mt-2 text-xs text-slate-600">{{ $entry['description'] }}</p>
                             </td>
-                            <td class="px-4 py-3 text-slate-700">{{ $entry['safety_class'] }}</td>
-                            <td class="px-4 py-3 text-slate-700">{{ $entry['recommended_approval_mode'] }}</td>
-                            <td class="px-4 py-3 text-slate-700">{{ implode(', ', $entry['supported_target_types'] ?? []) }}</td>
-                            <td class="px-4 py-3 text-slate-700">{{ $entry['execution_strategy'] }}</td>
+                            <td class="px-4 py-3 text-slate-700">{{ \App\Support\EnumLabel::words($entry['safety_class']) }}</td>
+                            <td class="px-4 py-3 text-slate-700">{{ \App\Support\EnumLabel::words($entry['recommended_approval_mode']) }}</td>
+                            <td class="px-4 py-3 text-slate-700">@foreach(($entry['supported_target_types'] ?? []) as $targetType)<span>{{ $targetType }}</span>@if(! $loop->last), @endif @endforeach</td>
+                            <td class="px-4 py-3 text-slate-700">{{ \App\Support\EnumLabel::words($entry['execution_strategy']) }}</td>
                         </tr>
                     @endforeach
                 </tbody>

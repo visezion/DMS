@@ -23,7 +23,7 @@
                             <span class="rounded-full bg-slate-200 px-2 py-1 text-xs text-slate-700">{{ $event->risk_delta }}</span>
                         </div>
                         @if(!empty($event->evidence))
-                            <pre class="mt-2 whitespace-pre-wrap break-all text-xs text-slate-600">{{ json_encode($event->evidence, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                            <pre class="mt-2 whitespace-pre-wrap break-all text-xs text-slate-600">{{ json_encode($event->evidence, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
                         @endif
                     </div>
                 @empty

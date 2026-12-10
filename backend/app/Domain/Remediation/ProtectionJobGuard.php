@@ -134,6 +134,15 @@ final class ProtectionJobGuard
             ];
         }
 
+        // Printer deployment adds and removes printers on PCs: the Printing module only, never remediation, AI or autonomous response.
+        if (\App\Services\Printing\PrintingRules::isPrintJobType($type)) {
+            return [
+                'code' => 'print_person_only',
+                'message' => 'Printer deployment is done only by the Printing module (assignments made by a person), never by remediation, AI or autonomous response.',
+                'details' => ['job_type' => $type],
+            ];
+        }
+
         // Re-imaging replaces a PC's Windows: only a person on the Imaging pages, never remediation, AI or autonomous response.
         if (\App\Services\Imaging\ImageDeploymentService::isImagingJobType($type)) {
             return [

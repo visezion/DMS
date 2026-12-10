@@ -20,7 +20,7 @@
                 <select id="s-status" name="space_status" class="pr-field">
                     <option value="">Any status</option>
                     @foreach (['attached', 'detached', 'missing', 'error'] as $status)
-                        <option value="{{ $status }}" @selected(($filters['status'] ?? null) === $status)>{{ $status }}</option>
+                        <option value="{{ $status }}" @selected(($filters['status'] ?? null) === $status)>{{ \App\Support\Protection\ProtectionFormat::humanize($status) }}</option>
                     @endforeach
                 </select>
             </div>

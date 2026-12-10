@@ -64,7 +64,7 @@ class EndpointBackupService
             throw new InvalidArgumentException('The restic path must be an absolute Windows path ending in restic.exe (for example C:\\Program Files\\restic\\restic.exe).');
         }
         $repository = trim((string) ($in['repository'] ?? ''));
-        if ($repository === '' || preg_match('/[\r\n"]/', $repository) === 1) {
+        if (! self::looksLikeRepository($repository)) {
             throw new InvalidArgumentException('Give the restic repository (for example s3:https://s3.example.org/bucket/pcs or \\\\nas\\backups\\pcs).');
         }
         $restoreRoot = trim((string) ($in['restore_root'] ?? 'C:\\DMS-Restore'));
@@ -87,6 +87,23 @@ class EndpointBackupService
         $this->audit->log('endpoint_backup.policy.create', 'endpoint_backup_policy', $policy->id, null, ['name' => $policy->name, 'paths' => $paths, 'repository' => $repository, 'target' => $policy->target_type.':'.$policy->target_id], $actor->id);
 
         return $policy;
+    }
+
+    /**
+     * A restic repository is a backend address (s3:, sftp:, rest:, b2:, azure:, gs:, swift:, rclone:), a network share (\\server\share)
+     * or a folder path (D:\Backups or /srv/backups). Free text such as "not a repo" was accepted before (GUI test).
+     */
+    public static function looksLikeRepository(string $repository): bool
+    {
+        if ($repository === '' || preg_match('/[\r\n\0"<>|*?]/', $repository) === 1) {
+            return false;
+        }
+        if (preg_match('~^(?:s3|b2|azure|gs|swift|rest|rclone|sftp):\S+$~i', $repository) === 1) {
+            return true;
+        }
+
+        // A share or a folder: spaces are allowed inside a name, but it must start like a path.
+        return preg_match('~^(?:\\\\\\\\[^\\\\/]+[\\\\/].+|[A-Za-z]:[\\\\/].+|/[^\s].*)$~', $repository) === 1;
     }
 
     /** Folders the agent will back up must be user-data folders on a fixed drive; the agent re-checks this independently. */

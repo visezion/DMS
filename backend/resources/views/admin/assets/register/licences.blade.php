@@ -5,16 +5,16 @@
         @if ($compliance->isEmpty())
             <x-protection.empty title="No licences recorded">Add a licence below to see how many devices have that software installed against the seats you hold.</x-protection.empty>
         @else
-            <div class="mt-2 overflow-x-auto"><table class="pr-table w-full text-sm"><thead><tr><th>Software</th><th>Matches</th><th>Installed</th><th>Seats</th><th>Expires</th><th>Key</th><th>State</th>@if ($can['manage'])<th></th>@endif</tr></thead><tbody>
+            <div class="mt-2 overflow-x-auto"><table class="pr-table w-full text-sm"><thead><tr><th>Software</th><th>Matches</th><th>Installed</th><th>Seats</th><th>Expires</th><th>Licence key</th><th>State</th>@if ($can['manage'])<th></th>@endif</tr></thead><tbody>
             @foreach ($compliance as $row)
                 @php $l = $row['license']; @endphp
                 <tr data-license-row data-license-state="{{ $row['status'] }}">
-                    <td>{{ $l->name }}<div class="text-xs text-slate-500">{{ $l->publisher }}</div></td>
+                    <td><span translate="no">{{ $l->name }}</span><div class="text-xs text-slate-500" translate="no">{{ $l->publisher }}</div></td>
                     <td><code>{{ $l->match_pattern }}</code></td>
                     <td>{{ $row['installed'] }}</td>
                     <td>{{ $row['seats'] }}@if ($row['over_by'] > 0) <span class="text-rose-700">(over by {{ $row['over_by'] }})</span>@endif</td>
                     <td>{{ $l->expires_at?->toDateString() }}</td>
-                    <td>{{ $l->license_key !== null ? 'stored, ends ...'.substr($l->license_key, -4) : '' }}</td>
+                    <td>@if ($l->license_key !== null)<span>stored, ends in</span> <span translate="no">...{{ substr($l->license_key, -4) }}</span>@endif</td>
                     <td><x-protection.badge :tone="$tone[$row['status']] ?? 'slate'">{{ $label[$row['status']] ?? $row['status'] }}</x-protection.badge></td>
                     @if ($can['manage'])
                         <td>
@@ -28,7 +28,7 @@
                                     <label class="text-xs"><input type="checkbox" name="clear_key" value="1"> Remove the stored key</label>
                                     <button class="pr-btn pr-btn-sm" type="submit">Save</button>
                                 </form>
-                                <form method="post" action="{{ route('admin.assets.licences.delete', ['licenseId' => $l->id]) }}" class="mt-1">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Delete</button></form>
+                                <form method="post" action="{{ route('admin.assets.licences.delete', ['licenseId' => $l->id]) }}" class="mt-1" onsubmit="return confirm('Delete this licence record? The installed software stays.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Delete</button></form>
                             </details>
                         </td>
                     @endif

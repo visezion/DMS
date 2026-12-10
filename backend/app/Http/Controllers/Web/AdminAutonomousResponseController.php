@@ -233,6 +233,10 @@ class AdminAutonomousResponseController extends Controller
     public function execute(string $decisionId, Request $request): RedirectResponse
     {
         $decision = AutonomousDecision::query()->findOrFail($decisionId);
+        // A recommend-only decision is advice: running it created a blocked remediation plan and a failed decision (GUI test).
+        if ($decision->decision_mode === 'recommend_only' && $decision->status === \App\Domain\Autonomy\Enums\AutonomousDecisionStatus::GENERATED) {
+            return back()->withErrors(['decision' => 'This decision is a recommendation only. Nothing is run automatically; handle it by hand.']);
+        }
         $decision = $this->executor->execute($decision, $request->user());
 
         // It said "executed" also when the plan was blocked and the decision failed (GUI test).

@@ -6,8 +6,23 @@
 <x-protection.page title="Engine updates" description="Protection software versions" help="The protection software versions PCs install and update from. Deploy to PCs from the Computers page.">
     <section class="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950" data-driver-notice>
         <p class="text-base font-semibold">Native kernel driver: test-signed, lab only.</p>
-        <p class="mt-2">The driver protects secondary volumes and, with the <span class="pr-mono">system_volume</span> capability (Phase 6, protocol 3), the system volume C:, with a RAM or disk overlay. It is signed with a <strong>test certificate</strong>, so it loads only on devices where Windows test signing is turned on. A production-signed driver does not exist yet, so do not deploy it to devices you cannot put in test-signing mode.</p>
-        <p class="mt-2">The driver is not registered or deployed on its own: it travels inside an engine release package (<span class="pr-mono">driver/driver.json</span> plus the driver files) and is installed together with the engine. This page reads that manifest when you register a package and shows it per release. The native driver works on Windows 10 and 11 Pro and every other edition. For production it needs an attestation-signed driver (EV certificate and Microsoft Partner Center).</p>
+        <ul class="mt-2 list-disc space-y-1 pl-5">
+            <li>The driver protects the other volumes of a PC.</li>
+            <li>On newer builds it can also protect the system volume C: with a RAM or disk overlay.</li>
+            <li>It is signed with a test certificate.</li>
+            <li>It loads only on PCs where Windows test signing is turned on.</li>
+            <li>A production-signed driver does not exist yet.</li>
+            <li>Do not deploy it to PCs that cannot be put in test-signing mode.</li>
+        </ul>
+        <p class="mt-3 font-semibold">How it is installed</p>
+        <ul class="mt-1 list-disc space-y-1 pl-5">
+            <li>The driver is not registered or deployed on its own.</li>
+            <li>It travels inside an engine release package, together with a small manifest file.</li>
+            <li>It is installed together with the engine.</li>
+            <li>This page reads the manifest when you register a package and shows the driver per release.</li>
+            <li>It works on Windows 10 and 11, Pro and every other edition.</li>
+            <li>For production it needs a driver signed through Microsoft Partner Center, which needs an EV certificate.</li>
+        </ul>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

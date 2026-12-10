@@ -30,7 +30,7 @@
                     <li class="rounded-xl border border-slate-200 p-3" data-app-row data-app-key="{{ $app['key'] }}">
                         <div class="flex flex-wrap items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <p class="font-medium text-slate-900 break-words">{{ $app['name'] }}</p>
+                                <p class="font-medium text-slate-900 break-words" translate="no">{{ $app['name'] }}</p>
                                 <p class="pr-mono break-all text-xs text-slate-500" title="{{ $app['file'] }}">{{ $app['file'] }}</p>
                             </div>
                             <div class="flex flex-wrap gap-1">
@@ -85,7 +85,7 @@
             <div class="mt-3 rounded-xl border border-slate-200 p-3" data-policy-card="{{ $card['policy']->id }}" data-ready="{{ $card['ready_to_enforce'] ? '1' : '0' }}">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="min-w-0">
-                        <a href="{{ route('admin.lockdown.policies.show', ['policyId' => $card['policy']->id]) }}" class="font-medium text-slate-900 underline-offset-2 hover:underline break-words">{{ $card['policy']->name }}</a>
+                        <a href="{{ route('admin.lockdown.policies.show', ['policyId' => $card['policy']->id]) }}" class="font-medium text-slate-900 underline-offset-2 hover:underline break-words" translate="no">{{ $card['policy']->name }}</a>
                         <p class="text-xs text-slate-500">{{ $gate['ready_count'] }} of {{ $gate['total'] }} PCs ready, {{ $card['required_hours'] }} hours of audit required</p>
                     </div>
                     <x-protection.badge :tone="\App\Services\Lockdown\LockdownText::MODE_TONES[$card['mode']]">{{ LockdownText::mode($card['mode']) }}</x-protection.badge>
@@ -99,7 +99,7 @@
                     @else
                         <ul class="mt-2 space-y-1 text-xs text-slate-600">
                             @foreach (collect($gate['devices'])->where('ready', false)->take(5) as $d)
-                                <li><span class="font-medium">{{ $d['hostname'] }}</span>: {{ $d['reason'] }}@if ($d['code'] === 'audit_period_not_met' && $d['audit_hours'] !== null) ({{ $d['audit_hours'] }} of {{ $d['required_hours'] }} hours)@endif</li>
+                                <li><span class="font-medium" translate="no">{{ $d['hostname'] }}</span>: {{ $d['reason'] }}@if ($d['code'] === 'audit_period_not_met' && $d['audit_hours'] !== null) ({{ $d['audit_hours'] }} of {{ $d['required_hours'] }} hours)@endif</li>
                             @endforeach
                             @if ($gate['total'] === 0)<li>This policy is not assigned to a PC yet.</li>@endif
                         </ul>
@@ -122,7 +122,7 @@
                     <tbody>
                         @foreach ($devices as $row)
                             <tr data-device-row="{{ $row['device_id'] }}">
-                                <td><a href="{{ route('admin.lockdown.devices.show', ['deviceId' => $row['device_id']]) }}" class="font-medium underline-offset-2 hover:underline">{{ $row['hostname'] }}</a>
+                                <td><a href="{{ route('admin.lockdown.devices.show', ['deviceId' => $row['device_id']]) }}" class="font-medium underline-offset-2 hover:underline" translate="no">{{ $row['hostname'] }}</a>
                                     @if ($row['drift'])<br><x-protection.badge tone="rose">Policy missing</x-protection.badge>@endif
                                     @if ($row['reboot_required'])<br><x-protection.badge tone="amber">Restart needed</x-protection.badge>@endif
                                 </td>

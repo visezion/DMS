@@ -240,7 +240,7 @@ return [
             'The response code is shown once, on the next page, and is not stored. Do not refresh that page.',
             'A PC with no stored recovery key cannot get a code until its engine delivers the key.',
             'Uninstall and emergency recovery need your own password and run at once. Requests left waiting (for example from the automated assistant) expire after 24 hours.',
-            'Giving codes and viewing the audit table need the protection.recovery permission; without it you only see coverage and waiting approvals.',
+            'Giving codes and viewing the audit table need the "Recover protection" permission; without it you only see coverage and waiting approvals.',
             'A PC refuses engine uninstall while a drive is protected: thaw it first.',
         ],
         'related' => [
@@ -344,7 +344,7 @@ return [
         'purpose' => 'Maintenance windows. Changes on a protected PC are erased at restart unless made in a window, which thaws the PC, runs the tasks and refreezes it.',
         'actions' => [
             'Four tabs: Schedules, Run history, Blackout periods, Run maintenance now.',
-            'Schedules tab: filter by name, state (enabled or paused) and target. Per row, Pause or Enable, Edit, Delete. The create button at the top starts a new one. These need the manage permission.',
+            'Schedules tab: filter by name, state (enabled or paused) and target. Per row, Pause or Enable, Edit, Delete. The create button at the top starts a new one. These need the "Manage protection" permission.',
             'Click a schedule name to see its details and run history.',
             'Run history tab: filter by status and dates to see every run per PC.',
             'Blackout periods tab: add, edit or delete periods in which no maintenance may run, for a target of all PCs, a group or one PC.',
@@ -428,7 +428,7 @@ return [
     'admin.protection.schedules.show' => [
         'purpose' => 'One maintenance schedule: its settings, tasks and the history of its runs on each PC.',
         'actions' => [
-            'Pause or Enable the schedule (needs the manage permission).',
+            'Pause or Enable the schedule (needs the "Manage protection" permission).',
             'Edit opens the schedule form.',
             'Filter the run history by status; the status list shows counts.',
             'Click a PC in the history to open it. "All schedules" returns to the list.',
@@ -466,7 +466,7 @@ return [
             'Operating notes: running migrations, the Laravel scheduler, the test-signed driver, system volume protection, the provider model and native device problems.',
         ],
         'know' => [
-            'Changing settings, setting or pushing the password needs the protection.manage permission. Without it the values are read-only.',
+            'Changing settings, setting or pushing the password needs the "Manage protection" permission. Without it the values are read-only.',
             'The server stores only a salted hash of the password and sends only the hash to PCs. PCs keep the hash they already have until you push a new one.',
             'Removing the password does not remove it from PCs that already received it.',
             'The artifact base URL must be reachable from the PCs; a localhost link is refused.',

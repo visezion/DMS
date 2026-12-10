@@ -4,6 +4,10 @@
     <form method="post" action="{{ route('admin.automation.workflows.store') }}" class="space-y-3">
         @csrf
         @if ($template)<input type="hidden" name="template" value="{{ $template }}">@endif
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700" data-workflow-guide>
+            <p class="font-semibold">How a definition is written</p>
+            <p class="mt-1">A workflow is one JSON object. It has a name, a trigger, optional targets and limits, and a list of steps. Each step has an id and an action; the box below starts with a working example. The actions you can use are listed under Available actions.</p>
+        </div>
         <label class="block text-sm font-medium">Definition (JSON)
             <textarea name="definition" rows="28" class="mt-1 w-full rounded-lg border border-slate-300 p-2 font-mono text-xs" spellcheck="false">{{ old('definition', $json) }}</textarea>
         </label>

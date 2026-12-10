@@ -10,6 +10,10 @@ On a fresh server, as a sudo user:
 curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
+If the menu closes at once (newer sudo versions run a piped command in the background, without keyboard input; the
+installer tries to take the keyboard back and otherwise says so), start it this way, which always works:
+`sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"`
+
 In a terminal it opens a full-screen menu (Install, Upgrade, Configure Integrations, Manage Services, Backup & Restore,
 System Diagnostics, Repair, Uninstall). Install asks for the server address and a confirmation, shows a progress screen and
 installs **the newest stable release**
@@ -32,9 +36,13 @@ What it does (safe to run again; a re-run upgrades the existing install, with a 
 
 The full output is in `/var/log/dms-install.log` (root only).
 
-Ports to open in the server firewall: **80** (HTTP, and the redirect to HTTPS), **443** (after `dmsctl enable-tls`), and **9443** only with `--with-identity` (the PCs reach the sign-in service there). Database and cache are never published.
+Ports to open in the server firewall: **80** (HTTP, and the redirect to HTTPS), **443** (production mode), and **9443** only with `--with-identity` (the PCs reach the sign-in service there). Database and cache are never published.
 
-After install: open `http://<server>/setup`, enter the setup token, finish the wizard, then `sudo dmsctl enable-tls`. Add Windows sign-in later with `sudo dmsctl enable-identity` (details below). Upgrades: `sudo dmsctl version` shows the newest stable release, `sudo dmsctl upgrade` installs it. Deploying from GitHub with an approval step: `docs/RELEASING.md`.
+Printing (optional, pilot): the DMS server needs no new port. A print server (CUPS, optionally Samba) is a separate machine
+that you run; open on **it** TCP 631 (IPP from the PCs), 445 and 135 plus the Samba RPC range (SMB printing only) and 22 from
+the DMS server only. Details and the `ufw` lines: `UBUNTU_GO_LIVE.md` (A7, "a print server for the Printing module").
+
+After install: open `http://<server>/setup`, enter the setup token, finish the wizard, then switch from testing mode (plain HTTP only, how a new server starts) to production mode (HTTPS only, HTTP redirected): `sudo dmsctl mode production`, or `sudo dms-setup` > Configure Integrations > Server mode. Add Windows sign-in later with `sudo dmsctl enable-identity` (details below). Upgrades: `sudo dmsctl version` shows the newest stable release, `sudo dmsctl upgrade` installs it. Deploying from GitHub with an approval step: `docs/RELEASING.md`.
 
 ### Windows Server
 
@@ -138,14 +146,17 @@ docker compose --env-file docker.env -f docker-compose.prod.yml ps        # all 
 `scripts/dmsctl` wraps the steps above for a Linux host (needs Docker with the compose plugin, openssl, curl). Full reference: `docs/strategy/SETUP_AND_PKI.md`.
 
 ```bash
-deploy/scripts/dmsctl install --url https://dms.example.org   # env files with random secrets, compose up, migrate, prints the setup token
+deploy/scripts/dmsctl install --url https://dms.example.org   # env files with random secrets, compose up, migrate, creates the agent trust root, prints the setup token
 # open http://<host>/setup, enter the token, finish the wizard (admin + MFA, server address, certificates)
-deploy/scripts/dmsctl enable-tls                              # nginx on 443 with the certificate issued by the internal CA
+deploy/scripts/dmsctl mode production                         # HTTPS only (nginx on 443, HTTP redirected) with the internal CA certificate
+deploy/scripts/dmsctl mode testing                            # back to plain HTTP only (test servers); dmsctl mode shows the current mode
 deploy/scripts/dmsctl status
 DMS_BACKUP_AGE_RECIPIENT=age1... deploy/scripts/dmsctl backup # encrypted: DB + keys + CA + .env (never unencrypted)
 deploy/scripts/dmsctl restore FILE --verify                   # check a backup without touching the system
 deploy/scripts/dmsctl upgrade                                 # dump, pull, build, migrate, health check, rollback on failure
 ```
+
+Agent trust root: `install`, `upgrade` and `restore` (and `docker-deploy.sh`, `deploy.sh`, `deploy/windows/install.ps1` and the setup wizard) run `php artisan dms:trust-root ensure`. It creates the Ed25519 root that every agent pins and that signs the command keys, but only when none exists and no PC is enrolled yet; it never rotates and never replaces a root. Without it a new agent fails every job with `E_SIG_UNKNOWN_KID`. Check: `dmsctl status` prints `dms:trust-root status` (look for `Active root`), or Settings > Certificates & trust. A server that already has PCs and no root is only warned about (`NO TRUST ROOT`); create it on purpose with `dmsctl exec php artisan dms:trust-root init --offer-days=0` or with the button in Settings > Certificates & trust, then reinstall the agent on PCs that were installed before the root existed, with an installer built afterwards (Agent delivery refuses to build one while no root exists). A failing step is shown as a warning and never rolls back an install or upgrade. `install.sh` (menu, upgrade, repair, fresh install) then runs `dmsctl trust-check` and prints a console warning with the fix when there is still no root.
 
 TLS files: the internal CA (or the wizard / Settings > Certificates & trust) writes `fullchain.pem`, `privkey.pem`, `ca.pem`, `ca-chain.pem` to
 `${APP_SHARED_DIR}/storage/app/pki/deploy`. `docker/docker-compose.tls.yml` mounts that folder read-only into nginx and swaps in `docker/nginx/tls.conf`

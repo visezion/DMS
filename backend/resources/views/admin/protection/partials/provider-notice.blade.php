@@ -4,7 +4,7 @@
     <ul class="mt-1 list-disc space-y-0.5 pl-5">
         <li>Certificate-free: Windows boots from a protected VHDX baseline and a disposable differencing child. It protects the system volume C: only in this version; overlay settings do not apply.</li>
         <li><span class="font-semibold">BitLocker is not available with this provider</span> (Microsoft does not support BitLocker on the host volume or inside a VHDX that Windows boots from).</li>
-        <li>Pending validation on lab devices. Devices that are not booted from the DMS virtual disk report <span class="pr-mono">native_boot_not_active</span> and stay unprotected.</li>
+        <li>Pending validation on lab devices. Devices that are not booted from the DMS virtual disk report <span class="pr-mono" translate="no">native_boot_not_active</span> and stay unprotected.</li>
     </ul>
 </div>
 <script>

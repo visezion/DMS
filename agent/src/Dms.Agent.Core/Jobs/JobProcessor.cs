@@ -109,6 +109,7 @@ public sealed class JobProcessor
     private readonly Dms.Agent.Core.Identity.IdentityRuntime _identity;
     private readonly Dms.Agent.Core.Identity.Logon.LogonRuntime _logon;
     private readonly Dms.Agent.Core.Classroom.ClassroomRuntime _classroom;
+    private readonly Dms.Agent.Core.Printing.PrintRuntime _printing;
     private readonly SemaphoreSlim _softwareGate = new(1, 1);
     private readonly Func<bool> _signatureBypassActive;
     private readonly TimeSpan _noticeMaxAge;
@@ -228,10 +229,12 @@ public sealed class JobProcessor
         // Classroom & lab management (lab profiles, screen lock, usage report): agent/src/Dms.Agent.Core/Classroom.
         _classroom = Dms.Agent.Core.Classroom.ClassroomRuntime.CreateDefault(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory);
         handlers.AddRange(_classroom.Handlers);
+        // Printing (print_sync): printers and PaperCut client settings, re-applied at service start: agent/src/Dms.Agent.Core/Printing.
+        _printing = Dms.Agent.Core.Printing.PrintRuntime.CreateDefault(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory);
 
         _handlers = new Dictionary<string, IJobHandler>(StringComparer.OrdinalIgnoreCase);
         // Patch management (patch_scan / patch_install / patch_policy): WUA COM + WUfB policy registry values, protection aware.
-        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(Dms.Agent.Core.Remote.RemoteHandlers.Create()).Concat(Dms.Agent.Core.Network.NetworkHandlers.Create()).Concat(Dms.Agent.Core.GroupPolicy.GroupPolicyHandlers.Create(new Dms.Agent.Core.Protection.Platform.WtsApi())).Concat(Dms.Agent.Core.Backup.BackupHandlers.Create(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory)).Concat(_imaging is null ? [] : Dms.Agent.Core.Imaging.ImagingHandlers.Create(_imaging, () => _lifetime)).Concat(_sealHandler is null ? [] : [_sealHandler]).Concat(options.Handlers ?? []))
+        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(Dms.Agent.Core.Remote.RemoteHandlers.Create()).Concat(Dms.Agent.Core.Network.NetworkHandlers.Create()).Concat(Dms.Agent.Core.GroupPolicy.GroupPolicyHandlers.Create(new Dms.Agent.Core.Protection.Platform.WtsApi())).Concat(Dms.Agent.Core.Printing.PrintingHandlers.Create(_printing)).Concat(Dms.Agent.Core.Backup.BackupHandlers.Create(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory)).Concat(_imaging is null ? [] : Dms.Agent.Core.Imaging.ImagingHandlers.Create(_imaging, () => _lifetime)).Concat(_sealHandler is null ? [] : [_sealHandler]).Concat(options.Handlers ?? []))
         {
             _handlers[handler.JobType] = handler;
         }
@@ -257,6 +260,7 @@ public sealed class JobProcessor
         _logon.Start(); // crash-loop watch of the sign-in credential provider (only does anything when it is installed)
         _identity.Start(); // enforces the expiry of temporary admin rights, also after a restart
         _classroom.Start(); // resumes (or reverts, once expired) the lab profile of a running class
+        _printing.Start(lifetime); // re-applies the stored signed printer state (once per process, in the background)
     }
 
     /// <summary>The native install runner (tests drive it directly).</summary>
@@ -605,6 +609,11 @@ public sealed class JobProcessor
         if (ShortJobTypes.Contains(jobType))
         {
             return TimeSpan.FromMinutes(2);
+        }
+
+        if (string.Equals(jobType, Dms.Agent.Core.Printing.PrintSyncHandler.Type, StringComparison.OrdinalIgnoreCase))
+        {
+            return TimeSpan.FromMinutes(15);
         }
 
         return ProtectionJobTypes.MaintenanceTaskTypes.Contains(jobType) ? TimeSpan.FromHours(8) : TimeSpan.FromHours(2);

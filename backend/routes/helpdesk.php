@@ -22,6 +22,8 @@ Route::middleware('auth')->prefix('admin/helpdesk')->name('admin.helpdesk.')->gr
     $id = '[0-9a-fA-F-]{36}';
 
     Route::get('/', [TicketController::class, 'index'])->middleware('permission:helpdesk.view')->name('index');
+    // A bare /tickets used to answer 405 (only POST exists there): go to the ticket list instead.
+    Route::get('/tickets', fn () => redirect()->route('admin.helpdesk.index'))->middleware('permission:helpdesk.view');
     Route::get('/tickets/new', [TicketController::class, 'create'])->middleware('permission:helpdesk.work')->name('create');
     Route::post('/tickets', [TicketController::class, 'store'])->middleware('permission:helpdesk.work')->name('store');
     Route::get('/tickets/{ticketId}', [TicketController::class, 'show'])->where('ticketId', $id)->middleware('permission:helpdesk.view')->name('show');

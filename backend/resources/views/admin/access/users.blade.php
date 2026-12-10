@@ -10,6 +10,8 @@
         $userCollection = collect($users ?? []);
         $platformUsers = $userCollection->whereNull('tenant_id')->count();
         $tenantUsers = $userCollection->whereNotNull('tenant_id')->count();
+        // Without scopes (the standalone default) every card says "Global", so the counters split by role instead of by a scope that is not shown.
+        $usersWithoutRole = $userCollection->filter(fn ($user) => $user->roles->isEmpty())->count();
         $activeUsers = $userCollection->where('is_active', true)->count();
         $inactiveUsers = $userCollection->where('is_active', false)->count();
         $superAdminUsers = $userCollection->filter(
@@ -66,8 +68,13 @@
                 <p class="text-xl font-semibold text-slate-700">{{ $inactiveUsers }}</p>
             </div>
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <p class="text-xs text-amber-700">Platform Users</p>
-                <p class="text-xl font-semibold text-amber-700">{{ $platformUsers }}</p>
+                @if($tenantScopedMode)
+                    <p class="text-xs text-amber-700">Platform Users</p>
+                    <p class="text-xl font-semibold text-amber-700">{{ $platformUsers }}</p>
+                @else
+                    <p class="text-xs text-amber-700">Users without a role</p>
+                    <p class="text-xl font-semibold text-amber-700">{{ $usersWithoutRole }}</p>
+                @endif
             </div>
             <div class="rounded-xl border border-rose-200 bg-rose-50 p-3">
                 <p class="text-xs text-rose-700">Super Admins</p>
@@ -122,7 +129,7 @@
             </div>
         </div>
 
-        <p class="mb-3 text-xs text-slate-500">Showing {{ $userCollection->count() }} users | Tenant users {{ $tenantUsers }}</p>
+        <p class="mb-3 text-xs text-slate-500"><span>Showing</span> {{ $userCollection->count() }} <span>users</span> @if($tenantScopedMode)| <span>Tenant users</span> {{ $tenantUsers }}@else| <span>Users without a role</span> {{ $usersWithoutRole }}@endif</p>
 
         <div id="access-users-gallery-view" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             @forelse(($users ?? []) as $user)
@@ -202,7 +209,7 @@
                             {{ $isCurrentUser ? 'Current session account.' : 'Edit details or remove this account.' }}
                         </p>
                         @if(!$isCurrentUser)
-                            <form method="POST" action="{{ route('admin.access.users.delete', $user->id) }}" onsubmit="return confirm('Delete user {{ $user->email }}? This removes their access immediately.');">
+                            <form method="POST" action="{{ route('admin.access.users.delete', $user->id) }}" onsubmit="return confirm('Delete user &quot;{{ $user->email }}&quot;? This removes their access immediately.');">
                                 @csrf
                                 @method('DELETE')
                                 <button class="rounded-md border border-rose-300 px-2.5 py-1 text-[11px] font-medium text-rose-700">Delete User</button>
@@ -360,7 +367,7 @@
                                             Edit
                                         </button>
                                         @if((int) auth()->id() !== (int) $user->id)
-                                            <form method="POST" action="{{ route('admin.access.users.delete', $user->id) }}" onsubmit="return confirm('Delete user {{ $user->email }}? This removes their access immediately.');">
+                                            <form method="POST" action="{{ route('admin.access.users.delete', $user->id) }}" onsubmit="return confirm('Delete user &quot;{{ $user->email }}&quot;? This removes their access immediately.');">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button class="rounded-md border border-rose-300 px-3 py-1.5 text-[11px] font-medium text-rose-700">Delete</button>
@@ -428,7 +435,7 @@
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Password</label>
-                        <input name="password" type="password" placeholder="Minimum 8 characters" class="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3" required />
+                        <input name="password" type="password" placeholder="At least 12 characters, with letters and numbers" class="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3" required />
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Confirm Password</label>

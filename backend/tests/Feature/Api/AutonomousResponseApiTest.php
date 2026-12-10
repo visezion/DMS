@@ -200,6 +200,7 @@ class AutonomousResponseApiTest extends TestCase
             'os_version' => '24H2',
             'agent_version' => '1.0.0',
             'status' => 'online',
+            'last_seen_at' => now(),
             'tags' => ['criticality' => 'medium'],
         ]);
     }

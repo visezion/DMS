@@ -8,7 +8,7 @@
                 <tbody>
                 @foreach ($unknown as $a)
                     <tr class="border-t border-slate-100" data-unknown="{{ $a->ip }}">
-                        <td class="py-1.5 pr-3 font-mono">{{ $a->ip }}</td><td class="pr-3 font-mono">{{ $a->mac }}</td><td class="pr-3">{{ $a->vendor ?? 'unknown vendor' }}</td><td class="pr-3">{{ $a->hostname }}</td><td class="pr-3">{{ $a->last_seen_at?->diffForHumans() }}</td>
+                        <td class="py-1.5 pr-3 font-mono">{{ $a->ip }}</td><td class="pr-3 font-mono">{{ $a->mac }}</td><td class="pr-3">{{ $a->vendor ?? 'unknown vendor' }}</td><td class="pr-3" translate="no">{{ $a->hostname }}</td><td class="pr-3">{{ $a->last_seen_at?->diffForHumans() }}</td>
                         <td class="flex flex-wrap gap-1 py-1">
                             @if ($canEnroll)
                                 {{-- Only opens the Enroll Devices page: nothing is sent to the device from here. --}}

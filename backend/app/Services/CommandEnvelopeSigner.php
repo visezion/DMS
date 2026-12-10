@@ -119,8 +119,9 @@ class CommandEnvelopeSigner
 
     private function readSecretKey(KeyMaterial $key): ?string
     {
-        $secretPath = Arr::get($key->metadata, 'private_key_path');
-        if (! is_string($secretPath) || trim($secretPath) === '' || ! is_file($secretPath)) {
+        // Moved installs: the stored absolute path may be stale while the file sits in the key folder.
+        $secretPath = \App\Support\KeyFileLocator::resolve(Arr::get($key->metadata, 'private_key_path'), storage_path('app/keys'));
+        if ($secretPath === null) {
             return null;
         }
 

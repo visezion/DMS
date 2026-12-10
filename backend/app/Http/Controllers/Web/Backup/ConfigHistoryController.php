@@ -28,7 +28,7 @@ class ConfigHistoryController extends Controller
 
         $entities = ConfigVersion::query()
             ->when(array_key_exists($type, ConfigVersionService::TYPES), fn ($q) => $q->where('entity_type', $type))
-            ->orderByDesc('created_at')->limit(600)->get()
+            ->orderByDesc('created_at')->orderByDesc('version')->limit(600)->get()
             ->groupBy(fn ($v) => $v->entity_id)
             ->map(fn ($g) => $g->first())->take(80);
 

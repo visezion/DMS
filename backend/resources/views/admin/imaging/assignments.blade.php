@@ -39,13 +39,13 @@
             <x-ui.card title="Give a group its image" icon="plus" description="Saving again for the same group replaces its settings.">
                 <form method="POST" action="{{ route('admin.imaging.assignments.store') }}" class="grid gap-3 md:grid-cols-3" data-imaging-assign>@csrf
                     <x-ui.field label="Group" for="a-group"><select id="a-group" class="ds-select" name="group_id" required>@foreach ($groups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach</select></x-ui.field>
-                    <x-ui.field label="Image" for="a-image"><select id="a-image" class="ds-select" name="golden_image_id" required>@foreach ($images as $i)<option value="{{ $i->id }}">{{ $i->name }}</option>@endforeach</select></x-ui.field>
+                    <x-ui.field label="Image" for="a-image"><select id="a-image" class="ds-select" name="golden_image_id" required @disabled($images->isEmpty())>@foreach ($images as $i)<option value="{{ $i->id }}" translate="no">{{ $i->name }}</option>@endforeach</select>@if ($images->isEmpty())<p class="mt-1 text-xs text-amber-700" data-no-images><span>Create an image first.</span> <a class="underline" href="{{ route('admin.imaging.index') }}">Open the image library</a></p>@endif</x-ui.field>
                     <x-ui.field label="Version" for="a-pin"><select id="a-pin" class="ds-select" name="pinned_version_id"><option value="">newest version that passed its pilot</option>@foreach ($images as $i)@foreach ($i->versions->where('status', 'approved') as $v)<option value="{{ $v->id }}">{{ $i->name }} v{{ $v->version }} (pinned)</option>@endforeach @endforeach</select></x-ui.field>
                     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="auto_replace" value="1"> Replace other PCs automatically</label>
                     <x-ui.field label="On" for="a-day"><select id="a-day" class="ds-select" name="replace_weekday">@foreach ($days as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select></x-ui.field>
                     <x-ui.field label="At (start of the window, 1 hour)" for="a-time"><input id="a-time" type="time" class="ds-input" name="replace_time" value="22:00"></x-ui.field>
                     <x-ui.field label="PCs per window" for="a-wave"><input id="a-wave" type="number" min="1" max="100" class="ds-input" name="wave_size" value="10"></x-ui.field>
-                    <div class="md:col-span-3"><x-ui.button type="submit" variant="primary" icon="circle-check">Save group image</x-ui.button></div>
+                    <div class="md:col-span-3"><x-ui.button type="submit" variant="primary" icon="circle-check" :disabled="$images->isEmpty()">Save group image</x-ui.button></div>
                 </form>
             </x-ui.card>
         @endif

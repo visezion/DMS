@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 class ProfileController extends Controller
@@ -69,13 +70,18 @@ class ProfileController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id],
-            'password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'password' => ['nullable', 'string', 'confirmed', Password::min(12)->letters()->numbers()],
+            'current_password' => ['nullable', 'string', 'max:255'],
             'timezone' => ['nullable', 'string', 'max:64', 'timezone:all'],
             'locale' => ['nullable', 'string', 'max:16', Rule::in(array_keys(LocaleManager::supported()))],
             'bio' => ['nullable', 'string', 'max:600'],
             'avatar' => ['nullable', 'image', 'max:2048'],
             'remove_avatar' => ['nullable', 'boolean'],
         ]);
+
+        if (! empty($data['password']) && ! Hash::check((string) ($data['current_password'] ?? ''), (string) $user->password)) {
+            return back()->withErrors(['current_password' => 'The current password is not correct.'])->withInput($request->except(['password', 'password_confirmation', 'current_password']));
+        }
 
         $before = [
             'name' => $user->name,
@@ -159,7 +165,8 @@ class ProfileController extends Controller
             'locale' => $locale,
         ], $user->id);
 
-        return back()->with('status', __('ui.locale.updated'));
+        // In the language just chosen (the request still runs in the previous one).
+        return back()->with('status', __('ui.locale.updated', [], $locale));
     }
 
     private function normalizeAvatarPath(mixed $value): ?string

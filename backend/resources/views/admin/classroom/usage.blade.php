@@ -10,7 +10,7 @@
                 <tbody>
                     @foreach ($occupancy as $row)
                         <tr class="border-t border-slate-100" data-occupancy-row data-room-name="{{ $row['room']->name }}">
-                            <td class="py-1 pr-3 font-medium text-slate-800">{{ $row['room']->name }}</td><td class="pr-3">{{ $row['pcs'] }}</td><td class="pr-3">{{ $row['signins'] }}</td>
+                            <td class="py-1 pr-3 font-medium text-slate-800" translate="no">{{ $row['room']->name }}</td><td class="pr-3">{{ $row['pcs'] }}</td><td class="pr-3">{{ $row['signins'] }}</td>
                             @for ($h = 6; $h <= 22; $h++)
                                 @php $v = $row['hours'][$h]; $pct = $row['pcs'] > 0 ? min(100, (int) round($v * 100 / $row['pcs'])) : 0; @endphp
                                 <td class="px-1 text-center" title="{{ $v }} of {{ $row['pcs'] }} PCs"><span class="inline-block min-w-[1.6rem] rounded px-1 {{ $v === 0 ? 'text-slate-300' : ($pct >= 70 ? 'bg-emerald-200 text-emerald-900' : 'bg-sky-100 text-sky-900') }}">{{ $v }}</span></td>
@@ -25,7 +25,7 @@
         <h3 class="text-lg font-semibold text-slate-900">Recent classes</h3>
         <ul class="mt-2 divide-y divide-slate-100 text-sm">
             @forelse ($runs as $run)
-                <li class="py-2" data-run-usage-row>{{ $run->starts_at->timezone(config('app.timezone'))->format('D j M H:i') }} &middot; <strong>{{ $run->title }}</strong> in {{ $rooms[$run->room_id]->name ?? 'room' }}: {{ $summary[$run->id]['students'] ?? 0 }} user(s) on {{ $summary[$run->id]['pcs'] ?? 0 }} PC(s)</li>
+                <li class="py-2" data-run-usage-row><span translate="no">{{ $run->starts_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</span> &middot; <strong translate="no">{{ $run->title }}</strong> <span translate="no">{{ $rooms[$run->room_id]->name ?? '' }}</span>: <span>{{ $summary[$run->id]['students'] ?? 0 }} user(s) on {{ $summary[$run->id]['pcs'] ?? 0 }} PC(s)</span></li>
             @empty
                 <li class="py-2 text-slate-500">No classes have run yet.</li>
             @endforelse

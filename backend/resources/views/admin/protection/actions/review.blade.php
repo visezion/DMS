@@ -2,7 +2,7 @@
     $tone = $op->tone;
     $confirmClass = match ($tone) { 'danger' => 'pr-btn-danger', 'caution' => 'pr-btn-caution', default => 'pr-btn-primary' };
     $warnBox = $tone === 'danger' ? 'border-rose-300 bg-rose-50 text-rose-950' : 'border-amber-300 bg-amber-50 text-amber-950';
-    $noun = \Illuminate\Support\Str::plural('device', $count);
+    $noun = trans_choice('protection-review.devices', $count);
     $returnTo = $payload['return_to'] ?? route('admin.protection.devices');
     $skipped = $skipped ?? [];
     $sendCount = max(0, $count - count($skipped));
@@ -15,7 +15,7 @@
         <p class="mt-1 text-sm text-slate-600">{{ $payload['description'] }}</p>
         <p class="mt-3 flex flex-wrap gap-1.5">
             @foreach ($payload['sample'] as $device)
-                <x-protection.badge wrap>{{ $device['hostname'] ?? $device['id'] }}</x-protection.badge>
+                <x-protection.badge wrap translate="no">{{ $device['hostname'] ?? $device['id'] }}</x-protection.badge>
             @endforeach
             @if ($count > count($payload['sample']))
                 <span class="text-xs text-slate-500">and {{ number_format($count - count($payload['sample'])) }} more</span>
@@ -95,7 +95,7 @@
                     <div>
                         <label for="rv-stagger" class="pr-label">Spread delivery (seconds between devices, 0-3600)</label>
                         <input id="rv-stagger" type="number" name="stagger_seconds" min="0" max="3600" value="{{ $v['stagger_seconds'] }}" placeholder="0 (all at once)" class="pr-field">
-                        <p class="pr-hint">Device n becomes deliverable n times this many seconds later. Useful so a whole lab does not restart at once.</p>
+                        <p class="pr-hint">Each device becomes deliverable this many seconds after the one before it. Useful so a whole lab does not restart at once.</p>
                         @error('stagger_seconds')<p class="pr-error">{{ $message }}</p>@enderror
                     </div>
                 </div>
@@ -109,7 +109,7 @@
         @endif
 
         <div class="flex flex-wrap items-center gap-3">
-            <button type="submit" class="pr-btn {{ $confirmClass }}" data-confirm-action>{{ $op->label }} on {{ number_format($sendCount) }} {{ \Illuminate\Support\Str::plural('device', $sendCount) }}</button>
+            <button type="submit" class="pr-btn {{ $confirmClass }}" data-confirm-action>{{ trans_choice('protection-review.confirm', $sendCount, ['label' => app(\App\Support\UiTextLocalizer::class)->translatePlain($op->label, app()->getLocale())['text'], 'count' => number_format($sendCount)]) }}</button>
             <a href="{{ $returnTo }}" class="pr-btn pr-btn-secondary">Cancel, send nothing</a>
         </div>
     </form>

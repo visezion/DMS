@@ -110,4 +110,31 @@ class UiTextLocalizerTest extends TestCase
 
         $this->assertSame(['Unknown words here'], $missing);
     }
+
+    public function test_code_inside_a_translate_no_block_is_restored(): void
+    {
+        $html = '<div translate="no"><p>Health <code>stale_*</code> and <code>x</code></p></div><p>Save <code>a</code></p>';
+
+        $out = $this->tr($html);
+
+        $this->assertStringNotContainsString('dms-keep', $out);
+        $this->assertSame('<div translate="no"><p>Health <code>stale_*</code> and <code>x</code></p></div><p>Kaydet <code>a</code></p>', $out);
+    }
+
+    public function test_addresses_urls_paths_and_free_text_with_names_stay_as_typed(): void
+    {
+        UiTextLocalizer::fake(['user' => 'kullanıcı', 'support ticket' => 'destek talebi', 'unknown' => 'bilinmiyor', 'Devices' => 'Cihazlar', 'docs' => 'belgeler']);
+
+        $this->assertSame('<p>QA support ticket A</p>', $this->tr('<p>QA support ticket A</p>'));
+        $this->assertSame('<p>bilinmiyor &lt;user@example.test&gt;</p>', $this->tr('<p>unknown &lt;user@example.test&gt;</p>'));
+        $this->assertStringContainsString('https://docs.example.test/user', $this->tr('<p>unknown see https://docs.example.test/user and /admin/docs</p>'));
+        $this->assertStringContainsString('/admin/docs', $this->tr('<p>unknown see https://docs.example.test/user and /admin/docs</p>'));
+        $this->assertStringContainsString('dc01.user.local', $this->tr('<p>unknown dc01.user.local</p>'));
+    }
+
+    public function test_a_known_phrase_with_a_product_name_or_acronym_and_no_final_stop_still_translates(): void
+    {
+        $this->assertSame('<p>Cihazlar</p><p>Kaydet</p>', $this->tr('<p>Devices</p><p>Save</p>'));
+        $this->assertSame('<p>Kaydet DMS</p>', $this->tr('<p>Save DMS</p>'));
+    }
 }

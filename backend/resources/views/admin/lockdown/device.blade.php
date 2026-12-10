@@ -74,7 +74,7 @@
             <h3 class="text-lg font-semibold text-slate-900">Policies on this PC</h3>
             <ul class="mt-2 space-y-1 text-xs text-slate-600">
                 @foreach ($policies as $p)
-                    <li><span class="font-medium">{{ $p['name'] ?? $p['policy_id'] }}</span> {{ $p['version'] }} @if ($p['system_policy'])<x-protection.badge>Windows policy, never changed by DMS</x-protection.badge>@endif @if ($p['enforced'] === true)<x-protection.badge tone="emerald">enforced</x-protection.badge>@elseif ($p['enforced'] === false)<x-protection.badge tone="sky">audit</x-protection.badge>@endif</li>
+                    <li><span class="font-medium" translate="no">{{ $p['name'] ?? $p['policy_id'] }}</span> {{ $p['version'] }} @if ($p['system_policy'])<x-protection.badge>Windows policy, never changed by DMS</x-protection.badge>@endif @if ($p['enforced'] === true)<x-protection.badge tone="emerald">enforced</x-protection.badge>@elseif ($p['enforced'] === false)<x-protection.badge tone="sky">audit</x-protection.badge>@endif</li>
                 @endforeach
             </ul>
         </section>

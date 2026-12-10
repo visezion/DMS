@@ -26,6 +26,8 @@ class AgentDeliveryController extends Controller
     public function agentInstallScript(Request $request, string $releaseId): Response
     {
         $release = $this->signedRelease($request, $releaseId);
+        // A link generated before the trust root existed: the script would install an agent without command keys (it could never run a job).
+        abort_if(app(\App\Services\Trust\TrustRootService::class)->active() === null, 409, 'This server has no agent trust root yet, so an agent installed from this link could never run a job. Ask the administrator to create the trust root (Settings, Certificates and trust) and generate the installer again.');
         $publicBaseUrl = rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/');
         $expiresAt = null;
         $expiresRaw = (string) $request->query('expires_at', '');

@@ -128,12 +128,10 @@
                                 <div class="min-w-0 flex-1">
                                     <div class="flex items-start justify-between gap-3">
                                         <div class="min-w-0">
-                                            <h3 class="truncate text-[15px] font-semibold text-slate-900" title="{{ $package->name }}">{{ $package->name }}</h3>
-                                            <p class="mt-1 truncate text-xs text-slate-500" title="{{ $package->publisher ?: 'Unknown publisher' }}">
-                                                {{ $package->publisher ?: 'Unknown publisher' }}
-                                            </p>
+                                            <h3 class="truncate text-[15px] font-semibold text-slate-900" title="{{ $package->name }}" translate="no">{{ $package->name }}</h3>
+                                            @if(filled($package->publisher))<p class="mt-1 truncate text-xs text-slate-500" title="{{ $package->publisher }}" translate="no">{{ $package->publisher }}</p>@else<p class="mt-1 truncate text-xs text-slate-500">Unknown publisher</p>@endif
                                         </div>
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-slate-700">
+                                        <span lang="en" class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[10px] font-medium uppercase tracking-wide text-slate-700">
                                             {{ $typeLabel }}
                                         </span>
                                     </div>
@@ -161,7 +159,7 @@
 
                             <div class="meta-box rounded-xl px-3 py-2.5">
                                 <p class="text-[10px] uppercase tracking-wide text-slate-500">Last Updated</p>
-                                <p class="mt-1 text-xs font-medium text-slate-700">{{ $package->updated_at }}</p>
+                                <p class="mt-1 text-xs font-medium text-slate-700">{{ $package->updated_at?->isoFormat('L LT') }}</p>
                             </div>
 
                             <div class="mt-auto flex items-center gap-2">

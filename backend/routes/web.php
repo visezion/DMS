@@ -53,13 +53,14 @@ Route::middleware('guest')->group(function () use ($standaloneMode) {
     }
     Route::get('/admin/login', [AdminAuthController::class, 'loginForm'])->name('admin.login');
     Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:admin-login')->name('admin.login.submit');
+    Route::post('/admin/login/language', [AdminAuthController::class, 'guestLocale'])->name('admin.login.language');
     Route::get('/admin/login/captcha-refresh', [AdminAuthController::class, 'refreshCaptcha'])->name('admin.login.captcha.refresh');
     Route::get('/admin/login/mfa', [AdminAuthController::class, 'mfaForm'])->name('admin.login.mfa.form');
     Route::post('/admin/login/mfa', [AdminAuthController::class, 'verifyMfa'])->middleware('throttle:admin-login')->name('admin.login.mfa.verify');
     Route::post('/admin/login/mfa/cancel', [AdminAuthController::class, 'cancelMfa'])->name('admin.login.mfa.cancel');
 });
 
-Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () use ($standaloneMode) {
+Route::middleware('auth')->prefix('admin')->name('admin.')->whereUuid('deviceId')->group(function () use ($standaloneMode) {
     Route::post('/logout', [AdminAuthController::class, 'logout'])->name('logout');
 
     Route::get('/', [DashboardController::class, 'dashboard'])->name('dashboard');
@@ -384,6 +385,9 @@ require __DIR__.'/relays.php';
 
 // Network visibility: subnets, devices seen on the network, switches and ports (docs/strategy/NETWORK.md).
 require __DIR__.'/network.php';
+
+// Printing: printers deployed to PCs by the agent, print servers, settings (docs/strategy/PRINTING.md).
+require __DIR__.'/printing.php';
 
 // Automation: workflows, runs, approvals, AI helpers (docs/strategy/AUTOMATION_AND_AI.md).
 require __DIR__.'/automation.php';

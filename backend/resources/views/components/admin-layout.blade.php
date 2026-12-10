@@ -390,13 +390,25 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
-    <title>{{ \App\Support\Branding::title($title ?? null) }}</title>
+    @php
+        // Module pages pass "<page> - <module>"; when both halves are the same word ("Updates - Updates") show it once.
+        $pageTitle = isset($title) && $title !== '' ? trim((string) $title) : null;
+        if ($pageTitle !== null && preg_match('/^(.+?) - \1$/u', $pageTitle, $titleParts)) {
+            $pageTitle = $titleParts[1];
+        }
+    @endphp
+    <title{!! ! empty($titleIsData) ? ' translate="no"' : '' !!}>{{ \App\Support\Branding::title($pageTitle) }}</title>
     @include('partials.theme-init')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     {{-- No external fonts or icons: system font stack, inline Lucide icons. Tokens and components are inlined below. --}}
     @include('partials.design-system')
     @include('partials.navigation-extras')
     @include('partials.branding-head')
+    @php
+        // CSS cannot be translated by the page translator: the Show / Hide cue of disclosure sections gets its words here.
+        $uiPhrase = fn (string $word): string => addcslashes(app(\App\Support\UiTextLocalizer::class)->translatePlain($word, app()->getLocale())['text'], '"\\<>&');
+    @endphp
+    <style>:root { --ui-details-show: "{!! $uiPhrase('Show') !!}"; --ui-details-hide: "{!! $uiPhrase('Hide') !!}"; }</style>
 </head>
 <body
     class="min-h-screen text-ink admin-layout-shell"
@@ -435,7 +447,7 @@
                                 @if($crumb['url'] && ! $crumb['current'])
                                     <a href="{{ $crumb['url'] }}">{{ $crumb['label'] }}</a>
                                 @elseif($crumb['current'])
-                                    <strong aria-current="page">{{ $crumb['label'] }}</strong>
+                                    <strong aria-current="page"{!! ! empty($titleIsData) && ! empty($crumb['fallback']) ? ' translate="no"' : '' !!}>{{ $crumb['label'] }}</strong>
                                 @else
                                     <span>{{ $crumb['label'] }}</span>
                                 @endif
@@ -507,7 +519,7 @@
                     </button>
                     <div id="topbar-profile-menu" class="hidden ds-menu">
                         <div class="px-3 py-2" style="border-bottom:1px solid var(--ds-border)">
-                            <p class="text-sm font-semibold truncate" style="color:var(--ds-text)">{{ $topbarUserName }}</p>
+                            <p class="text-sm font-semibold truncate" translate="no" style="color:var(--ds-text)">{{ $topbarUserName }}</p>
                             <p class="text-xs truncate" style="color:var(--ds-muted)">{{ $topbarUser?->email }}</p>
                         </div>
                         <div class="p-1">
@@ -564,52 +576,51 @@
                     />
                     <a href="{{ route('admin.profile') }}" class="ds-btn ds-btn--secondary" style="width:100%;justify-content:space-between">
                         <span>{{ __('ui.menu.open_profile') }}</span>
-                        <span class="text-xs" style="color:var(--ds-muted)">{{ $topbarUserName }}</span>
+                        <span class="text-xs" translate="no" style="color:var(--ds-muted)">{{ $topbarUserName }}</span>
                     </a>
                 </div>
             </aside>
         </div>
 
         <div class="ds-page" id="main-content" tabindex="-1">
+            {{-- Not a modal and not floating: a banner in the page flow under the header, so it never covers a field or a button. Closing it keeps it closed for the browser session. --}}
+            <div id="runtime-alert-popup" role="status" class="@if(! $showRuntimePopup) hidden @endif mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <h4 class="text-sm font-semibold text-amber-900">Required services are not running</h4>
+                        <div id="runtime-alert-agent-card" class="@if(! $agentBackendConfigured || $agentBackendRunning) hidden @endif mt-1">
+                            <p class="text-sm text-slate-800">Agent backend server is not running</p>
+                            <p class="mt-1 text-xs text-slate-600">DMS cannot reach it. Policy/install actions that depend on it may fail.</p>
+                            <details class="mt-2 text-xs text-slate-600">
+                                <summary class="cursor-pointer">Technical details</summary>
+                                <p id="global-agent-backend-meta" translate="no" class="mt-1 break-words text-[11px] font-mono text-slate-500">{{ $agentBackendHost }}:{{ $agentBackendPort }}@if($agentBackendError) | {{ $agentBackendError }}@endif</p>
+                                <p class="mt-2 text-xs text-slate-600">The server restarts it by itself. If this stays, check it on the server: <span translate="no" class="font-mono">sudo dmsctl logs agent-backend</span></p>
+                                <p class="mt-2 text-[11px] text-slate-600">This check refreshes automatically every 10 seconds. Closing this notice hides it in this browser tab until the service has recovered and stops again.</p>
+                            </details>
+                            @unless(request()->routeIs('admin.agent'))
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <a href="{{ route('admin.agent') }}" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Open Agent Delivery</a>
+                            </div>
+                            @endunless
+                        </div>
+                    </div>
+                    <button type="button" id="runtime-alert-close" class="shrink-0 rounded-md border border-amber-300 bg-white px-2.5 py-1 text-xs font-medium text-amber-800">Close</button>
+                </div>
+            </div>
+
             {{-- Not repeated when the page shows the same message itself (several pages did, so it appeared twice). --}}
             @php $slotHtml = (string) $slot; @endphp
             @if(session('status') && ! str_contains($slotHtml, e((string) session('status'))))
                 <x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>
             @endif
-            @if($errors->any() && ! str_contains($slotHtml, e((string) $errors->first())))
-                <x-ui.alert tone="warning">{{ $errors->first() }}</x-ui.alert>
+            @php $missingErrors = array_values(array_filter(array_unique($errors->all()), fn ($m) => ! str_contains($slotHtml, e((string) $m)))); @endphp
+            @if($missingErrors !== [])
+                <x-ui.alert tone="warning">@foreach($missingErrors as $errorMessage)<span class="block">{{ $errorMessage }}</span>@endforeach</x-ui.alert>
             @endif
 
             {{ $slot }}
         </div>
     </main>
-    </div>
-    <div id="runtime-alert-popup" class="@if(! $showRuntimePopup) hidden @endif modal-backdrop fixed inset-0 z-[110] flex items-center justify-center p-4">
-        <div class="w-full max-w-lg rounded-3xl border border-amber-300 bg-amber-50 p-5 shadow-2xl">
-            <div class="flex items-start justify-between gap-3">
-                <div>
-                    <p class="text-xs uppercase tracking-wide text-amber-700">Runtime Notification</p>
-                    <h4 class="text-base font-semibold text-amber-900">Required services are not running</h4>
-                </div>
-                <button type="button" id="runtime-alert-close" class="rounded-md border border-amber-200 bg-white px-2 py-0.5 text-xs text-amber-700">x</button>
-            </div>
-            <div class="mt-4 space-y-3">
-<div id="runtime-alert-agent-card" class="@if(! $agentBackendConfigured || $agentBackendRunning) hidden @endif rounded-xl border border-amber-200 bg-white p-4">
-                    <p class="text-sm font-medium text-slate-900">Agent backend server is not running</p>
-                    <p class="mt-1 text-xs text-slate-600">Policy/install actions that depend on it may fail.</p>
-                    <p id="global-agent-backend-meta" class="mt-2 text-[11px] font-mono text-slate-500">{{ $agentBackendHost }}:{{ $agentBackendPort }}@if($agentBackendError) | {{ $agentBackendError }}@endif</p>
-                    <p class="mt-2 text-xs text-slate-600">The server restarts it by itself. If this stays, check it on the server: <span translate="no" class="font-mono">sudo dmsctl logs agent-backend</span></p>
-                    @unless(request()->routeIs('admin.agent'))
-                    <div class="mt-3 flex flex-wrap gap-2">
-                        <a href="{{ route('admin.agent') }}" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700">Open Agent Delivery</a>
-                    </div>
-                    @endunless
-                </div>
-                <div class="rounded-xl border border-amber-200 bg-white/80 px-3 py-2 text-[11px] text-slate-600">
-                    This check refreshes automatically every 10 seconds. Closing this notice hides it in this browser tab until the service has recovered and stops again.
-                </div>
-            </div>
-        </div>
     </div>
 <div id="kill-switch-modal" class="modal-backdrop hidden fixed inset-0 z-[115] px-4">
     <div class="flex min-h-full items-center justify-center">
@@ -665,7 +676,7 @@
     <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div class="border-b border-slate-200 px-5 py-4">
             <p class="text-sm uppercase tracking-wide text-slate-500">Please Confirm</p>
-            <h3 class="text-lg font-semibold text-ink">Action Confirmation</h3>
+            <h3 class="text-lg font-semibold text-slate-900">Action Confirmation</h3>
         </div>
         <div class="px-5 py-4">
             <p id="confirm-modal-message" class="text-sm text-slate-700"></p>
@@ -679,7 +690,7 @@
 <script>
     (function () {
         window.syncAdminModalState = function () {
-            const modalIds = ['runtime-alert-popup', 'kill-switch-modal', 'confirm-modal'];
+            const modalIds = ['kill-switch-modal', 'confirm-modal'];
             const hasOpenModal = modalIds.some(function (id) {
                 const el = document.getElementById(id);
                 return !!el && !el.classList.contains('hidden');

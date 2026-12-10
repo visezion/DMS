@@ -186,8 +186,8 @@
                 default => 'warning',
             };
         @endphp
-        <x-ui.page-header :title="$job->job_type" description="Device job" :help="'Job '.$job->id.'. Shows the status of this job on each device and lets you retry or cancel it where allowed.'" icon="list-checks">
-            <x-ui.badge :tone="$statusBadgeTone" :label="$job->status" />
+        <x-ui.page-header :title="\App\Support\Admin\JobTypeLabel::label($job->job_type)" :description="match ((string) ($job->target_type ?? '')) { 'group' => 'Group job', 'device' => 'Device job', default => 'Job' }" :help="'Job '.$job->id.'. Shows the status of this job on each device and lets you retry or cancel it where allowed.'" icon="list-checks">
+            <x-ui.badge :tone="$statusBadgeTone" :label="\App\Support\Admin\JobTypeLabel::statusLabel($job->status)" />
             @unless($isProtectionJob)
             <form method="POST" action="{{ route('admin.jobs.rerun', $job->id) }}" onsubmit="return confirm('Re-run this job with the same payload and target?');">
                 @csrf
@@ -239,7 +239,7 @@
         @endif
 
         <section class="ds-stats">
-            <x-ui.stat label="Target Type" :value="$job->target_type" icon="server" />
+            <x-ui.stat label="Target Type" :value="\App\Support\Admin\JobTypeLabel::targetTypeLabel($job->target_type)" icon="server" />
             <x-ui.stat label="Priority" :value="$job->priority" icon="layers" />
             <x-ui.stat label="Runs Total" :value="$runSummary['total']" icon="list-checks" />
             <x-ui.stat label="Runs Success" :value="$runSummary['success']" icon="circle-check" />
@@ -256,15 +256,15 @@
                     </div>
                     <div>
                         <p class="jd-label">Created</p>
-                        <p class="mt-1 text-slate-800">{{ $job->created_at }}</p>
+                        <p class="mt-1 text-slate-800">{{ $job->created_at?->isoFormat('L LT') }}</p>
                     </div>
                     <div>
                         <p class="jd-label">Updated</p>
-                        <p class="mt-1 text-slate-800">{{ $job->updated_at }}</p>
+                        <p class="mt-1 text-slate-800">{{ $job->updated_at?->isoFormat('L LT') }}</p>
                     </div>
                     <div>
                         <p class="jd-label">Current Status</p>
-                        <p class="mt-1"><x-ui.badge :tone="$statusBadgeTone" :label="$job->status" /></p>
+                        <p class="mt-1"><x-ui.badge :tone="$statusBadgeTone" :label="\App\Support\Admin\JobTypeLabel::statusLabel($job->status)" /></p>
                     </div>
                 </div>
             </div>
@@ -281,7 +281,7 @@
                     <h3 class="text-lg font-semibold text-slate-900">Run Outcomes</h3>
                     <p class="text-xs text-slate-500">Detailed execution timeline per target endpoint.</p>
                 </div>
-                <span class="jd-chip rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">{{ $runs->count() }} runs</span>
+                <span class="jd-chip rounded-full bg-slate-100 px-2 py-1 text-xs text-slate-600">{{ $runs->count() }} {{ $runs->count() === 1 ? 'run' : 'runs' }}</span>
             </div>
             <div class="space-y-3">
                 @forelse($runs as $run)
@@ -311,13 +311,13 @@
                                 <div>
                                     <p class="jd-mono text-xs text-slate-500">{{ $run->id }}</p>
                                     <p class="mt-1 text-sm font-medium text-slate-900">
-                                        {{ $deviceNames[$run->device_id] ?? 'Unknown Device' }}
+                                        @if(isset($deviceNames[$run->device_id]))<span translate="no">{{ $deviceNames[$run->device_id] }}</span>@else Unknown Device @endif
                                         <span class="jd-mono text-xs text-slate-500">({{ $run->device_id }})</span>
                                     </p>
-                                    <p class="mt-1 text-xs text-slate-500">Attempt {{ $run->attempt_count ?? 0 }} | Updated {{ $run->updated_at }}</p>
+                                    <p class="mt-1 text-xs text-slate-500"><span>Attempt</span> {{ $run->attempt_count ?? 0 }} | <span>Updated</span> {{ $run->updated_at?->isoFormat('L LT') }}</p>
                                 </div>
                                 <div class="text-right">
-                                    <p><span class="rounded-full px-2 py-1 text-xs {{ $runTone }}">{{ $run->status }}</span></p>
+                                    <p><span class="rounded-full px-2 py-1 text-xs {{ $runTone }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($run->status) }}</span></p>
                                     @if($protectionNotice)
                                         <p class="mt-1"><span class="rounded-full bg-amber-100 px-2 py-1 text-[11px] text-amber-800">discarded at restart</span></p>
                                     @endif
@@ -344,6 +344,9 @@
                             <div class="jd-failure mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs">
                                 <p class="font-semibold text-rose-800">Failure Diagnostics</p>
                                 <p class="mt-1 text-rose-700">{{ $errorHeadline !== '' ? $errorHeadline : 'No explicit error message was captured.' }}</p>
+                                @if($trustHint = \App\Support\Admin\AgentTrustHint::forError($run->last_error))
+                                    <p class="mt-1 rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900" data-trust-hint>{{ $trustHint }}</p>
+                                @endif
                                 <div class="mt-2 grid gap-1 text-rose-800 sm:grid-cols-2">
                                     <p><span class="font-semibold">Exit Code:</span> {{ $run->exit_code ?? '-' }}</p>
                                     <p><span class="font-semibold">Started:</span> {{ $run->started_at ?: '-' }}</p>

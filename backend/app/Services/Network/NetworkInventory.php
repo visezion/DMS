@@ -76,10 +76,28 @@ class NetworkInventory
 
         return NetworkAddress::query()->where(function (Builder $q) use ($term, $hex, $like): void {
             $q->where('ip', 'like', $like)->orWhere('hostname', 'like', $like)->orWhere('vendor', 'like', $like);
+            // The name of the enrolled computer an address belongs to (its network name can differ from the name DMS shows).
+            $q->orWhereIn('device_id', \App\Models\Device::query()->where('hostname', 'like', $like)->select('id'));
             if (strlen($hex) >= 4 && preg_match('/^[0-9A-Fa-f:.\- ]+$/', $term) === 1) {
                 $q->orWhere('mac', 'like', '%'.implode('-', str_split(substr($hex, 0, strlen($hex) - (strlen($hex) % 2)), 2)).'%');
             }
         })->orderBy('ip_int')->limit($limit)->get();
+    }
+
+    /**
+     * Enrolled computers whose name matches the search, so a known PC is found even before its address was seen on the network.
+     *
+     * @return Collection<int,\App\Models\Device>
+     */
+    public function searchDevices(string $term, int $limit = 25): Collection
+    {
+        $term = trim($term);
+        if ($term === '') {
+            return collect();
+        }
+        $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $term).'%';
+
+        return \App\Models\Device::query()->where('hostname', 'like', $like)->orderBy('hostname')->limit($limit)->get(['id', 'hostname']);
     }
 
     /**

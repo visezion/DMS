@@ -95,12 +95,16 @@ Schedule::command('dms:protection:dispatch-maintenance')
 
 Schedule::command('dms:protection:prune-events')->dailyAt('03:15');
 
+// Endpoint intelligence: every check-in adds health/risk history rows; keep DMS_INTELLIGENCE_HISTORY_DAYS (default 30).
+Schedule::command('dms:intelligence:prune')->dailyAt('03:20')->withoutOverlapping(60);
+
 // Patch management (Updates): runs, automatic approvals and daily read-only scans.
 Schedule::command('dms:patch:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:automation:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:classroom:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:network:tick')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('dms:gpo:tick')->hourly()->withoutOverlapping(10);
+Schedule::command('dms:printing:tick')->everyFiveMinutes()->withoutOverlapping(10);
 
 // Jobs: close runs of deleted devices, expired jobs and devices that never answered, so nothing stays queued forever.
 Schedule::command('dms:jobs:housekeeping')->everyFifteenMinutes()->withoutOverlapping(10);

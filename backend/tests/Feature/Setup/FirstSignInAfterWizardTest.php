@@ -25,7 +25,7 @@ class FirstSignInAfterWizardTest extends TestCase
     {
         parent::setUp();
         $this->dir = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-first-signin-'.bin2hex(random_bytes(4));
-        config(['dms.pki.dir' => $this->dir.'/keys', 'dms.pki.deploy_dir' => $this->dir.'/deploy']);
+        config(['dms.pki.dir' => $this->dir.'/keys', 'dms.pki.deploy_dir' => $this->dir.'/deploy', 'dms.trust.key_dir' => $this->dir.'/trust']);
     }
 
     protected function tearDown(): void

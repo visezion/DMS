@@ -7,8 +7,18 @@
         <label class="text-xs text-slate-600">Requester (a person from the directory, or an e-mail address)<input class="pr-field w-full" name="requester" list="ticket-people" value="{{ old('requester') }}" maxlength="255"></label>
         <datalist id="ticket-people">@foreach ($people as $p)<option value="{{ $p }}"></option>@endforeach</datalist>
         <label class="text-xs text-slate-600">Category<input class="pr-field w-full" name="category" value="{{ old('category') }}" maxlength="120"></label>
-        <label class="text-xs text-slate-600">Device<input class="pr-field w-full" name="device_id" value="{{ old('device_id', $device?->id) }}" placeholder="device id">@if ($device)<span class="text-xs text-slate-500">{{ $device->hostname }}</span>@endif</label>
-        <label class="text-xs text-slate-600">Asset<input class="pr-field w-full" name="asset_id" value="{{ old('asset_id', $asset?->id) }}" placeholder="asset id">@if ($asset)<span class="text-xs text-slate-500">{{ $asset->asset_tag }}</span>@endif</label>
+        <label class="text-xs text-slate-600">Device
+            <select name="device_id" class="pr-field w-full"><option value="">No device</option>
+                @if ($device && ! $devices->contains('id', $device->id))<option value="{{ $device->id }}" selected translate="no">{{ $device->hostname }}</option>@endif
+                @foreach ($devices as $d)<option value="{{ $d->id }}" @selected((string) old('device_id', $device?->id) === (string) $d->id) translate="no">{{ $d->hostname }}</option>@endforeach
+            </select>
+        </label>
+        <label class="text-xs text-slate-600">Asset
+            <select name="asset_id" class="pr-field w-full"><option value="">No asset</option>
+                @if ($asset && ! $assets->contains('id', $asset->id))<option value="{{ $asset->id }}" selected translate="no">{{ $asset->asset_tag }} - {{ $asset->name }}</option>@endif
+                @foreach ($assets as $a)<option value="{{ $a->id }}" @selected((string) old('asset_id', $asset?->id) === (string) $a->id) translate="no">{{ $a->asset_tag }} - {{ $a->name }}</option>@endforeach
+            </select>
+        </label>
         <label class="text-xs text-slate-600">Team<input class="pr-field w-full" name="team" value="{{ old('team') }}" maxlength="120"></label>
         <label class="text-xs text-slate-600">Assign to
             <select name="assignee_user_id" class="pr-field w-full"><option value="">Nobody yet</option>
@@ -17,6 +27,6 @@
         </label>
         <label class="text-xs text-slate-600 md:col-span-2">Description<textarea class="pr-field w-full" name="description" rows="6" maxlength="20000">{{ old('description') }}</textarea></label>
         <div class="md:col-span-2"><button class="pr-btn" type="submit">Create ticket</button> <a class="pr-btn pr-btn-secondary" href="{{ route('admin.helpdesk.index') }}">Cancel</a></div>
-        <p class="text-xs text-slate-500 md:col-span-2">A change ticket also opens an approval request. Work on it can start only after a person with helpdesk.manage approves it by confirming with their password.</p>
+        <p class="text-xs text-slate-500 md:col-span-2">A change ticket also opens an approval request. Work on it can start only after a person who manages the helpdesk approves it by confirming with their password.</p>
     </form>
 </x-helpdesk.page>

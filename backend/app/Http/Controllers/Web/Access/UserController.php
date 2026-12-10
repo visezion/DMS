@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 
 class UserController extends Controller
 {
@@ -25,7 +26,7 @@ class UserController extends Controller
         $data = $request->validate([
             'display_name' => ['required', 'string', 'max:255'],
             'login_email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
-            'new_password' => ['nullable', 'string', 'min:8', 'confirmed'],
+            'new_password' => ['nullable', 'string', 'confirmed', Password::min(12)->letters()->numbers()],
             'role_ids' => ['nullable', 'array'],
             'role_ids.*' => ['uuid', 'exists:roles,id'],
             'is_active' => ['nullable', 'boolean'],
@@ -174,7 +175,7 @@ class UserController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
-            'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'password' => ['required', 'string', 'confirmed', Password::min(12)->letters()->numbers()],
             'role_ids' => ['nullable', 'array'],
             'role_ids.*' => ['uuid', 'exists:roles,id'],
             'is_active' => ['nullable', 'boolean'],

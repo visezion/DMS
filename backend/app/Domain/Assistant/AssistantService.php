@@ -31,6 +31,16 @@ use Illuminate\Support\Str;
 
 class AssistantService
 {
+    /** The suggested questions on the assistant page (English; the page shows them in the user's language and the engine understands both). */
+    public const QUICK_PROMPTS = [
+        'Show the top 5 risky devices and why.',
+        'Summarize today\'s critical findings with confidence.',
+        'What safe remediation can run without approval right now?',
+        'Which group needs immediate triage and why?',
+        'Give me a step-by-step guided fix for a degraded endpoint.',
+        'What context is missing before we can auto-remediate?',
+    ];
+
     public function __construct(
         private readonly OpenAiChatClient $openAi,
         private readonly AssistantSchemaValidator $validator,
@@ -177,7 +187,7 @@ class AssistantService
                 'hostname' => $device->hostname,
                 'os_name' => $device->os_name,
                 'os_version' => $device->os_version,
-                'status' => $device->status,
+                'status' => $device->presence(),
             ] : null,
             'group' => $groupContext,
             'package' => $packageContext,
@@ -447,6 +457,7 @@ class AssistantService
      */
     private function resolveEffectiveQuestion(string $question, array $historyMessages): string
     {
+        $question = $this->canonicalQuestion($question);
         $trimmed = trim($question);
         if ($trimmed === '') {
             return $question;
@@ -465,7 +476,7 @@ class AssistantService
                     return false;
                 }
 
-                $content = strtolower(trim((string) ($message['content'] ?? '')));
+                $content = strtolower(trim($this->canonicalQuestion((string) ($message['content'] ?? ''))));
 
                 return $content !== '' && $content !== $normalized;
             });
@@ -474,7 +485,32 @@ class AssistantService
             return $question;
         }
 
-        return (string) ($priorUserMessage['content'] ?? $question);
+        return $this->canonicalQuestion((string) ($priorUserMessage['content'] ?? $question));
+    }
+
+    /**
+     * A suggested question that the page showed in another language, put back to its English text, which the built-in engine reads. The
+     * stored message keeps the words the person saw; any other question is returned as it is.
+     */
+    private function canonicalQuestion(string $question): string
+    {
+        $typed = mb_strtolower(trim($question));
+        if ($typed === '' || strlen($question) === mb_strlen($question)) {
+            return $question;
+        }
+        $localizer = new \App\Support\UiTextLocalizer;
+        foreach (array_keys(\App\Support\LocaleManager::supported()) as $locale) {
+            if ($locale === 'en') {
+                continue;
+            }
+            foreach (self::QUICK_PROMPTS as $english) {
+                if (mb_strtolower(trim($localizer->translatePlain($english, $locale)['text'])) === $typed) {
+                    return $english;
+                }
+            }
+        }
+
+        return $question;
     }
 
     private function isLowInformationAnswer(array $answer, array $context): bool
@@ -908,7 +944,8 @@ class AssistantService
     private function fleetContext(string $question): array
     {
         $deviceCount = Device::query()->count();
-        $onlineDeviceCount = Device::query()->where('status', 'online')->count();
+        // Online means a recent check-in (the shared presence rule), not the stored status column that stays "online" after a PC goes away.
+        $onlineDeviceCount = Device::query()->whereNotIn('status', ['pending', 'quarantined'])->where('last_seen_at', '>', now()->subMinutes(Device::onlineWindowMinutes()))->count();
         $groupCount = DeviceGroup::query()->count();
         $packageCount = PackageModel::query()->count();
         $activePackageCount = PackageModel::query()->where('is_active', true)->count();
@@ -1674,6 +1711,8 @@ class AssistantService
             if ($topRiskySummary !== '') {
                 $reasoningSummary .= ' Highest risk devices: '.$topRiskySummary.'.';
             }
+        } elseif (empty($context['device']) && $questionIntent === 'fleet_size') {
+            $reasoningSummary = 'The fleet has '.$devicesTotal.' devices, '.$devicesOnline.' of them online.';
         } elseif (empty($context['device']) && in_array($questionIntent, ['fleet_status', 'risk_today', 'general'], true)) {
             if ($openFindingsTotal > 0 || $topRiskySummary !== '') {
                 $reasoningSummary = 'Today, there are '.$openFindingsTotal.' open findings across '.$devicesTotal.' devices ('.$devicesOnline.' online).';
@@ -1743,17 +1782,27 @@ class AssistantService
 
     private function inferQuestionIntent(string $question): string
     {
-        $normalized = strtolower(trim($question));
+        $normalized = mb_strtolower(trim($question));
         if ($normalized === '') {
             return 'general';
         }
 
-        if (in_array($normalized, ['hi', 'hello', 'hey', 'good morning', 'good afternoon'], true)) {
+        if (in_array($normalized, ['hi', 'hello', 'hey', 'good morning', 'good afternoon', 'merhaba', 'selam'], true)) {
             return 'greeting';
+        }
+
+        // "How many devices are in the fleet?" asks for the size of the fleet, not for findings.
+        if (
+            preg_match('/\b(?:how many|number of|count of)\b.*\b(?:devices?|computers?|pcs?|endpoints?|machines?)\b/', $normalized) === 1
+            || str_contains($normalized, 'fleet size')
+            || preg_match('/(?:kaç|kac)\s+(?:cihaz|bilgisayar)|cihaz sayısı|bilgisayar sayısı/u', $normalized) === 1
+        ) {
+            return 'fleet_size';
         }
 
         if (
             str_contains($normalized, 'today')
+            || str_contains($normalized, 'bugün')
             || str_contains($normalized, 'what is bad')
             || str_contains($normalized, "what's bad")
             || str_contains($normalized, 'what is wrong')
@@ -1768,6 +1817,8 @@ class AssistantService
             || str_contains($normalized, 'issue')
             || str_contains($normalized, 'problem')
             || str_contains($normalized, 'risk')
+            || str_contains($normalized, 'durum')
+            || str_contains($normalized, 'sorun')
         ) {
             return 'fleet_status';
         }

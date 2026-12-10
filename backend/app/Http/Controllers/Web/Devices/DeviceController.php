@@ -32,7 +32,7 @@ class DeviceController extends Controller
 {
     use ReadsControlPlaneSettings;
 
-    public function devices(Request $request): View
+    public function devices(Request $request): View|RedirectResponse
     {
         $search = trim((string) $request->query('q', ''));
 
@@ -48,7 +48,51 @@ class DeviceController extends Controller
             });
         }
 
+        // Status filter: "online"/"offline" use the same check-in window as the status shown on each card.
+        $status = (string) $request->query('status', '');
+        if (! in_array($status, ['online', 'offline', 'pending', 'quarantined'], true)) {
+            $status = '';
+        }
+        if ($status === 'pending' || $status === 'quarantined') {
+            $devicesQuery->where('status', $status);
+        } elseif ($status !== '') {
+            $cutoff = now()->subMinutes(Device::onlineWindowMinutes());
+            $devicesQuery->whereNotIn('status', ['pending', 'quarantined']);
+            if ($status === 'online') {
+                $devicesQuery->where('last_seen_at', '>', $cutoff);
+            } else {
+                $devicesQuery->where(fn ($q) => $q->whereNull('last_seen_at')->orWhere('last_seen_at', '<=', $cutoff));
+            }
+        }
+
+        $sort = (string) $request->query('sort', '');
+        if (! in_array($sort, ['hostname', 'last_seen'], true)) {
+            $sort = '';
+        }
+        $dir = strtolower((string) $request->query('dir', '')) === 'asc' ? 'asc' : 'desc';
+        if ($sort === 'hostname' && ! $request->filled('dir')) {
+            $dir = 'asc';
+        }
+        if ($sort === 'hostname') {
+            $devicesQuery->orderBy('hostname', $dir);
+        } elseif ($sort === 'last_seen') {
+            $devicesQuery->orderBy('last_seen_at', $dir);
+        } else {
+            $devicesQuery->latest('updated_at');
+        }
+
+        // A page past the end (an old bookmark, a hand-typed number) goes to the last page instead of showing an empty list that
+        // reads like a fleet without devices.
+        $matching = (clone $devicesQuery)->reorder()->count();
+        $lastPage = max(1, (int) ceil($matching / 20));
+        if ($matching > 0 && (int) $request->query('page', 1) > $lastPage) {
+            return redirect()->route('admin.devices', array_merge($request->query(), ['page' => $lastPage]));
+        }
+
         return view('admin.devices', [
+            'statusFilter' => $status,
+            'sortKey' => $sort,
+            'sortDir' => $dir,
             'devices' => $devicesQuery
                 ->addSelect([
                     'failed_runs' => JobRun::query()
@@ -61,10 +105,11 @@ class DeviceController extends Controller
                         ->where('status', 'pending')
                         ->whereNotNull('next_retry_at'),
                 ])
-                ->latest('updated_at')
                 ->paginate(20)
                 ->withQueryString(),
             'searchQuery' => $search,
+            // The tile shows the whole fleet, not the size of the current search or filter.
+            'fleetTotal' => Device::query()->count(),
         ]);
     }
 
@@ -161,7 +206,8 @@ class DeviceController extends Controller
                 continue;
             }
             $packageVersionId = (string) ($payload['package_version_id'] ?? '');
-            if ($packageVersionId !== '' && ! array_key_exists($packageVersionId, $packageRunByVersion)) {
+            // The id is looked up in a uuid column below: a payload value that is not a uuid (a winget id, a typo) made PostgreSQL fail with 22P02 and the whole page with a 500.
+            if ($packageVersionId !== '' && \Illuminate\Support\Str::isUuid($packageVersionId) && ! array_key_exists($packageVersionId, $packageRunByVersion)) {
                 $packageRunByVersion[$packageVersionId] = (object) [
                     'run' => $run,
                     'job' => $job,
@@ -373,6 +419,7 @@ class DeviceController extends Controller
                     'status' => $run->status,
                     'attempt_count' => (int) ($run->attempt_count ?? 0),
                     'next_retry_at' => $run->next_retry_at?->toDateTimeString(),
+                    'next_retry_label' => $run->next_retry_at?->isoFormat('L LT'),
                     'last_error' => (string) ($run->last_error ?? ''),
                     'already_installed' => (bool) ($resultPayload['already_installed'] ?? false),
                     'updated_at' => $run->updated_at?->toDateTimeString(),

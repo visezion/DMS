@@ -22,6 +22,12 @@ class UiTextLocalizer
      */
     private const NO_TRANSLATE = '/<([a-z][a-z0-9-]*)\b[^>]*\stranslate=(["\'])no\2[^>]*>.*?<\/\1>/is';
 
+    /**
+     * Data that is never translated, wherever it stands in a text: e-mail addresses, URLs, Windows and Unix paths and host or file
+     * names (user@example.test, https://dms.local/x, C:\Temp\a.msi, /admin/docs, dc01.lab.local). Matched at a given offset (\G).
+     */
+    private const DATA_TOKEN = '#\G(?:[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?|ftp|ldaps?|smb)://\S+|[A-Za-z]:\\\\\S+|\\\\\\\\[\w.$-]+(?:\\\\\S*)?|/(?:[\w.~-]+/)+[\w.~-]*|[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-]))#';
+
     /** @var array<string, array{exact:array<string,string>,numbered:array<string,string>,index:array<string,list<string>>,stamp:string}> */
     private static array $compiled = [];
 
@@ -66,12 +72,19 @@ class UiTextLocalizer
 
             return $token;
         };
-        $html = preg_replace_callback('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', $keep, $html) ?? $html;
+        $html = preg_replace_callback('/<('.self::PROTECTED_ELEMENTS.')\b([^>]*>)(.*?<\/\1>)/is', function (array $m) use ($keep, $dict): string {
+            // A textarea keeps its content, but its placeholder, title and aria-label are translated like any other tag's.
+            if (strtolower($m[1]) === 'textarea' && ! preg_match('/translate=["\']?no/i', $m[2])) {
+                $m[0] = $this->translateTag('<'.$m[1].$m[2], $dict).$m[3];
+            }
+
+            return $keep($m);
+        }, $html) ?? $html;
         $html = preg_replace_callback(self::NO_TRANSLATE, $keep, $html) ?? $html;
 
         $segments = preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
         if (! is_array($segments)) {
-            return strtr($html, $protected);
+            return self::restore($html, $protected);
         }
         foreach ($segments as $i => $segment) {
             if ($segment === '') {
@@ -80,7 +93,22 @@ class UiTextLocalizer
             $segments[$i] = str_starts_with($segment, '<') ? $this->translateTag($segment, $dict) : $this->translateHtmlText($segment, $dict);
         }
 
-        return strtr(implode('', $segments), $protected);
+        return self::restore(implode('', $segments), $protected);
+    }
+
+    /**
+     * Puts the protected elements back. A protected element can itself hold a token (code inside a translate="no" block, such as
+     * rendered Markdown), so the tokens are restored until none is left; a single strtr() left "<dms-keep-139>" in the page.
+     *
+     * @param  array<string,string>  $protected
+     */
+    private static function restore(string $html, array $protected): string
+    {
+        for ($pass = 0; $pass < 10 && $protected !== [] && str_contains($html, '<dms-keep-'); $pass++) {
+            $html = strtr($html, $protected);
+        }
+
+        return $html;
     }
 
     /**
@@ -109,7 +137,8 @@ class UiTextLocalizer
     {
         $dict = $this->dictionary($locale) ?? ['exact' => [], 'numbered' => [], 'index' => [], 'stamp' => ''];
         // Code splits the text exactly as in translateHtml(): each side is its own text.
-        $html = (string) preg_replace('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', '<dms-keep>', $html);
+        // A textarea keeps its opening tag (placeholder, title, aria-label are translated); its content stays untouched.
+        $html = (string) preg_replace_callback('/<('.self::PROTECTED_ELEMENTS.')\b([^>]*>).*?<\/\1>/is', fn (array $m): string => strtolower($m[1]) === 'textarea' && ! preg_match('/translate=["\']?no/i', $m[2]) ? '<'.$m[1].$m[2].'<dms-keep>' : '<dms-keep>', $html);
         $html = (string) preg_replace(self::NO_TRANSLATE, '<dms-keep>', $html);
         $texts = [];
         foreach (preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $segment) {
@@ -189,7 +218,11 @@ class UiTextLocalizer
                 return $m[0];
             }
 
-            return "confirm('".htmlspecialchars(addcslashes($translated, "'\\"), ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false)."')";
+            // The confirm dialog of the admin layout reads this text straight from the attribute (no JavaScript unescaping), so a
+            // backslash before an apostrophe showed up as "PC\'lere". The typographic apostrophe needs no escaping anywhere.
+            $translated = str_replace(["'", '\\'], ["\u{2019}", '/'], $translated);
+
+            return "confirm('".htmlspecialchars($translated, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8', false)."')";
         }, $tag) ?? $tag;
     }
 
@@ -227,7 +260,82 @@ class UiTextLocalizer
             return ['text' => self::fillNumbers($dict['numbered'][$template], $numbers), 'untranslated' => ''];
         }
 
+        // The help panel title "About <page title>": the page title is often an admin-entered name (a policy, a group), so the
+        // word and the title are translated apart and the title keeps whatever it is when no phrase covers it (the title is
+        // reported where it is the page heading).
+        if (str_starts_with($text, 'About ') && isset($dict['exact']['About'])) {
+            $rest = $this->translateCore(substr($text, 6), $dict);
+
+            return ['text' => $dict['exact']['About'].' '.$rest['text'], 'untranslated' => ''];
+        }
+
+        // A message that quotes a name ("The user name "jdoe" is already in use."): the quoted text is data, so the dictionary holds
+        // the sentence with "#" for it and the translation puts the name back unchanged (numbers and names in order).
+        if (str_contains($text, '"')) {
+            $values = [];
+            $quoted = preg_replace_callback('/"([^"\r\n]{1,200})"|\d+(?:[.,:]\d+)*/u', function (array $m) use (&$values): string {
+                $values[] = ($m[0][0] ?? '') === '"' ? $m[1] : $m[0];
+
+                return ($m[0][0] ?? '') === '"' ? '"#"' : '#';
+            }, $text);
+            if (is_string($quoted) && $quoted !== $template && isset($dict['numbered'][$quoted])) {
+                return ['text' => self::fillNumbers($dict['numbered'][$quoted], $values), 'untranslated' => ''];
+            }
+        }
+
+        // A package label "<name> latest": the version word is translated and the name is data that stays as typed, so every package
+        // reads the same ("7-Zip en son", "Notepad++ en son").
+        if (isset($dict['exact']['latest']) && preg_match('/^(\S.*\S) latest$/u', $text, $lm)) {
+            $name = $this->translateCore($lm[1], $dict);
+            if ($name['text'] === $lm[1]) {
+                return ['text' => $lm[1].' '.$dict['exact']['latest'], 'untranslated' => ''];
+            }
+        }
+
+        // Several sentences in one text (a form error that lists every invalid field): each sentence is translated whole, and the
+        // result is used only when every sentence is covered, so one known sentence never half-translates another.
+        $sentences = preg_split('/(?<=[.!?])\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
+        if ($sentences !== false && count($sentences) > 1 && ! str_contains($text, "
+")) {
+            $joined = [];
+            foreach ($sentences as $sentence) {
+                $one = $this->translateCore($sentence, $dict);
+                if ($one['untranslated'] !== '' || $one['text'] === $sentence) {
+                    $joined = [];
+                    break;
+                }
+                $joined[] = $one['text'];
+            }
+            if ($joined !== []) {
+                return ['text' => implode(' ', $joined), 'untranslated' => ''];
+            }
+        }
+
         $result = $this->translateFragments($text, $dict);
+        // "<interface phrase> - <Name>" (a policy named after what it does and the group it targets): the part after the last " - "
+        // is data when it is made of capitalised words that no phrase covers as a whole ("QA Group"), so only the front is translated.
+        if (preg_match('/^(.*?)(\s[-–—]\s)(\p{Lu}[\p{L}\d+]*(?:\s+\p{Lu}[\p{L}\d+]*)*)$/u', $text, $tail) && $tail[1] !== '' && ! isset($dict['exact'][$tail[3]])) {
+            // The tail stays exactly as typed; only the part in front of it is translated (whole or not at all).
+            $head = $this->translateCore($tail[1], $dict);
+
+            return ['text' => $head['text'].$tail[2].$tail[3], 'untranslated' => $head['untranslated']];
+        }
+        // An all-capitalised name that holds a product name the dictionary keeps as it is ("Notepad++ Team", a package publisher):
+        // the other words are part of the name, not interface words.
+        if ($result['identity'] && $result['text'] !== $text && ! preg_match('/\b\p{Ll}\p{L}+\b/u', $text)) {
+            return ['text' => $text, 'untranslated' => ''];
+        }
+        // Admin-entered names look like "QA Group" or "Lab Devices": capitalised words, no sentence in them. When such a text is only
+        // partly covered (a known word next to an acronym or a name that is no word of ours), it is data, not an interface phrase:
+        // replacing the known word changed the admin's own name ("QA Group" -> "QA Grup"). Sentences always hold a lowercase word.
+        // Texts the dictionary covers completely are left to the rules below; names that match a whole phrase need translate="no".
+        // The same when what no phrase covers is only names and acronyms ("QA support ticket A" is a ticket subject, not an interface
+        // sentence: replacing "support ticket" changed the user's own words).
+        // A sentence that ends with a full stop ("REF-PC will seal its agent ...") is interface text around a name and is still translated.
+        if (self::holdsDataWord($result['untranslated']) && preg_match('/\b\p{Lu}/u', $result['untranslated'])
+            && (! preg_match('/\b\p{Ll}\p{L}+\b/u', $text) || (! preg_match('/\b\p{Ll}\p{L}+\b/u', $result['untranslated']) && ! preg_match('/[.!?:]\s*$/u', $text)))) {
+            return $this->translateSegments($text, $dict) ?? ['text' => $text, 'untranslated' => $text];
+        }
         // Translated whole or not at all: replacing only the known phrases of a sentence gave half-Turkish texts ("Taşı to Open",
         // "Cihaz and asset") and translated words inside names ("Sandbox Admin" -> "Sandbox Yönetim"). The coverage check still
         // reports the uncovered part.
@@ -299,6 +407,34 @@ class UiTextLocalizer
         return false;
     }
 
+    /** Acronyms the interface itself uses next to words ("DMS Devices", "PC Groups"): not a sign of an admin-entered name. */
+    private const UI_ACRONYMS = [
+        'DMS', 'PC', 'PCS', 'GPO', 'GPOS', 'OU', 'OUS', 'IP', 'MAC', 'DNS', 'DHCP', 'VLAN', 'SNMP', 'USB', 'UWF', 'LAPS', 'MFA', 'SSH',
+        'API', 'URL', 'CSV', 'PDF', 'WIM', 'ISO', 'VHDX', 'SMB', 'LDAP', 'TLS', 'SSL', 'NTP', 'UEFI', 'BIOS', 'CPU', 'RAM', 'GB', 'MB',
+        'ID', 'SLA', 'QR', 'AD', 'SID', 'UTC', 'JSON', 'RDP', 'VNC', 'SSD', 'NIC', 'OS', 'UI', 'PXE', 'MSI', 'EXE', 'CIDR', 'WSUS', 'DC',
+        'DCS', 'CUPS', 'PAPERCUT', 'SIEM', 'KMS', 'MDM', 'RMM', 'IT', 'CA', 'PKI', 'VPN', 'HTTP', 'HTTPS', 'TCP', 'UDP', 'ICMP', 'LAN',
+        'SMTP', 'IMAP', 'POP', 'SMS', 'HTML', 'XML', 'YAML', 'FTP', 'SFTP', 'SAML', 'OIDC', 'SSO', 'TOTP', 'RADIUS', 'NAS', 'WOL', 'ACL',
+        'CSR', 'PEM', 'AES', 'RSA', 'SHA', 'MSIX', 'APPX', 'ADMX', 'ADML', 'UNC', 'RPC', 'WMI', 'SQL', 'CLI', 'SDK', 'SID', 'FQDN',
+    ];
+
+    /**
+     * Whether the part no phrase covered holds a word that is neither a product name nor an acronym the interface uses: a name such
+     * as "QA" or "Notepad++" typed by the admin.
+     */
+    private static function holdsDataWord(string $left): bool
+    {
+        static $known = null;
+        $known ??= array_flip(array_merge(self::UI_ACRONYMS, array_map('strtoupper', self::UNTRANSLATED_WORDS)));
+        preg_match_all('/\p{L}[\p{L}\d]*/u', $left, $w);
+        foreach ($w[0] as $word) {
+            if (! isset($known[strtoupper($word)])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** The translation of the whole text (exact or with numbers), never of fragments; null when there is none. */
     private function translateWhole(string $text, array $dict): ?string
     {
@@ -331,16 +467,28 @@ class UiTextLocalizer
     {
         $out = '';
         $left = '';
+        $identity = false;
+        static $knownWords = null;
+        $knownWords ??= array_flip(array_merge(self::UI_ACRONYMS, array_map('strtoupper', self::UNTRANSLATED_WORDS)));
         $length = strlen($text);
+        $hasData = preg_match('~[@./\\\\]~', $text) === 1;
         $i = 0;
         while ($i < $length) {
             $atWordStart = $i === 0 || ! self::isWordByte($text, $i - 1);
+            if ($atWordStart && $hasData && preg_match(self::DATA_TOKEN, $text, $dm, 0, $i) === 1 && ! isset($dict['exact'][$dm[0]])) {
+                // An address, URL, path or host name is data: copied as it is, never translated inside.
+                $out .= $dm[0];
+                $i += strlen($dm[0]);
+
+                continue;
+            }
             if ($atWordStart) {
                 $key = self::firstToken($text, $i);
                 foreach ($dict['index'][$key] ?? [] as $phrase) {
                     $n = strlen($phrase);
                     if (substr_compare($text, $phrase, $i, $n) === 0 && ($i + $n >= $length || ! self::isWordByte($text, $i + $n) || ! self::isWordByte($phrase, $n - 1))) {
                         $out .= $dict['exact'][$phrase];
+                        $identity = $identity || ($dict['exact'][$phrase] === $phrase && ! isset($knownWords[strtoupper($phrase)]));
                         $i += $n;
                         continue 2;
                     }
@@ -357,7 +505,7 @@ class UiTextLocalizer
             $left .= $chunk;
         }
 
-        return ['text' => $out, 'untranslated' => $left];
+        return ['text' => $out, 'untranslated' => $left, 'identity' => $identity];
     }
 
     /** The first word of the text at this position (the index key), or its first character when it does not start with a letter. */

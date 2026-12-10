@@ -52,7 +52,7 @@ class AiAssistant
         $device = Device::query()->findOrFail($device->id); // tenant-scoped re-read: a device of another organisation is a 404
         $max = (int) config('automation.ai.max_context_items', 40);
         $facts = [
-            'device' => ['hostname' => $device->hostname, 'os' => $device->os_name, 'agent' => $device->agent_version, 'status' => $device->status, 'last_seen' => optional($device->last_seen_at)->toIso8601String()],
+            'device' => ['hostname' => $device->hostname, 'os' => $device->os_name, 'agent' => $device->agent_version, 'status' => $device->presence(), 'last_seen' => optional($device->last_seen_at)->toIso8601String()],
             'protection_events' => ProtectionEvent::query()->where('device_id', $device->id)->latest('occurred_at')->limit(min(15, $max))->get(['type', 'severity', 'message', 'occurred_at'])->toArray(),
             'security_events' => DeviceSecurityEvent::query()->where('device_id', $device->id)->latest('occurred_at')->limit(min(15, $max))->get(['kind', 'severity', 'detail', 'occurred_at'])->toArray(),
             'recent_job_results' => JobRun::query()->where('device_id', $device->id)->latest('created_at')->limit(10)->get(['status', 'last_error', 'created_at'])->toArray(),
@@ -230,7 +230,7 @@ class AiAssistant
     {
         $lines = [];
         $device = $facts['device'];
-        $lines[] = "{$device['hostname']} ({$device['os']}), status {$device['status']}, last seen ".($device['last_seen'] ?? 'never').'.';
+        $lines[] = "{$device['hostname']} ({$device['os']}), status {$device['status']}, last seen ".self::readableTime($device['last_seen'] ?? null).'.';
         foreach (['protection_events' => 'type', 'security_events' => 'kind'] as $key => $field) {
             $events = collect($facts[$key]);
             $critical = $events->where('severity', 'critical')->count();
@@ -241,6 +241,19 @@ class AiAssistant
         $lines[] = $failed > 0 ? "{$failed} of the last 10 jobs failed." : 'The last jobs did not report failures.';
 
         return implode(' ', $lines);
+    }
+
+    /** An ISO time as "2026-12-08 20:09 UTC" for the plain-language answer ("never" when the device was never seen). */
+    private static function readableTime(?string $iso): string
+    {
+        if ($iso === null || $iso === '') {
+            return 'never';
+        }
+        try {
+            return \Illuminate\Support\Carbon::parse($iso)->utc()->format('Y-m-d H:i').' UTC';
+        } catch (\Throwable) {
+            return $iso;
+        }
     }
 
     private function matchTemplate(string $goal): ?string

@@ -23,26 +23,26 @@ class UsersController extends DirectoryController
 
     public function index(Request $request): View
     {
-        $q = trim((string) $request->query('q', ''));
+        $q = trim(\App\Support\QueryText::get($request, 'q', ''));
         $query = DirectoryUser::query()->orderBy('username');
         if ($q !== '') {
             $like = '%'.str_replace(['%', '_'], ['', ''], mb_strtolower($q)).'%';
             $query->where(fn ($w) => $w->whereRaw('lower(username) like ?', [$like])->orWhereRaw('lower(display_name) like ?', [$like])
                 ->orWhereRaw('lower(email) like ?', [$like])->orWhereRaw('lower(employee_id) like ?', [$like])->orWhereRaw('lower(department) like ?', [$like]));
         }
-        $state = (string) $request->query('state', 'live');
+        $state = \App\Support\QueryText::get($request, 'state', 'live');
         if ($state === 'live') {
             $query->where('state', '!=', 'deleted');
         } elseif (in_array($state, DirectoryUser::STATES, true)) {
             $query->where('state', $state);
         }
-        $source = (string) $request->query('source', '');
+        $source = \App\Support\QueryText::get($request, 'source', '');
         if ($source === 'local') {
             $query->where('source', 'local');
         } elseif ($source === 'directory') {
             $query->where('source', '!=', 'local');
         }
-        if ($ou = (string) $request->query('ou', '')) {
+        if ($ou = \App\Support\QueryText::get($request, 'ou', '')) {
             $query->where('ou_id', $ou);
         }
 
@@ -76,7 +76,7 @@ class UsersController extends DirectoryController
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules(), $this->messages());
         $actor = $request->user()->id;
 
         return $this->attempt(function () use ($data, $actor) {
@@ -90,13 +90,16 @@ class UsersController extends DirectoryController
         $user = DirectoryUser::query()->findOrFail($id);
         // A person from a directory source is read-only; only the link to a console account can change.
         $data = $user->source === 'local'
-            ? $request->validate($this->rules() + ['console_user_id' => ['nullable', 'integer']])
+            ? $request->validate($this->rules() + ['console_user_id' => ['nullable', 'integer']], $this->messages())
             : $request->validate(['console_user_id' => ['nullable', 'integer']]) + $request->only(DirectoryService::USER_FIELDS); // the service refuses changes to sourced fields
         if ($user->source === 'local' && $request->has('custom_attributes')) {
             [$attributes, $refused] = $this->customAttributes((string) $request->input('custom_attributes', ''));
             // Refused lines were dropped silently before, so a typing mistake erased the saved details.
             if ($refused !== []) {
-                return back()->withInput()->withErrors(['custom_attributes' => 'These lines are not "name = value" (name: letters, digits, _ . -, at most 40; at most 20 lines): '.implode(' | ', array_map(fn ($l) => mb_substr($l, 0, 60), $refused))]);
+                // The lines are what the admin typed: kept apart from the sentence so the page shows them as typed (translate="no").
+                return back()->withInput()
+                    ->withErrors(['custom_attributes' => 'These lines are not "name = value" (name: letters, digits, _ . -, at most 40; at most 20 lines):'])
+                    ->with('custom_attribute_lines', implode(' | ', array_map(fn ($l) => mb_substr($l, 0, 60), $refused)));
             }
             $data['custom_attributes'] = $attributes;
         }
@@ -164,10 +167,17 @@ class UsersController extends DirectoryController
     /**
      * @return array<string,array<int,string>>
      */
+    /** @return array<string,string> */
+    private function messages(): array
+    {
+        return ['username.regex' => 'User names may contain letters, digits and . _ - @ only.'];
+    }
+
     private function rules(): array
     {
         return [
-            'username' => ['required', 'string', 'max:190'], 'display_name' => ['nullable', 'string', 'max:255'], 'email' => ['nullable', 'string', 'max:255'],
+            // The same checks as DirectoryService::cleanUserData, so one submit lists every problem and the typed values stay in the form.
+            'username' => ['required', 'string', 'max:190', 'regex:/^[A-Za-z0-9][A-Za-z0-9._@'.chr(92).'-]*$/'], 'display_name' => ['nullable', 'string', 'max:255'], 'email' => ['nullable', 'string', 'max:255', 'email'],
             'employee_id' => ['nullable', 'string', 'max:120'], 'department' => ['nullable', 'string', 'max:190'], 'title' => ['nullable', 'string', 'max:190'],
             'location' => ['nullable', 'string', 'max:190'], 'ou_id' => ['nullable', 'uuid'],
         ];

@@ -10,19 +10,19 @@
     @foreach ($profiles as $profile)
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-profile-row data-profile-name="{{ $profile->name }}">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h3 class="text-lg font-semibold text-slate-900">{{ $profile->name }}</h3>
+                <h3 class="text-lg font-semibold text-slate-900" translate="no">{{ $profile->name }}</h3>
                 <span class="flex flex-wrap gap-1">
                     @if ($profile->exam_mode)<x-protection.badge tone="amber">exam mode</x-protection.badge>@endif
-                    <x-protection.badge tone="slate">web: {{ $profile->web_mode }}</x-protection.badge>
-                    <x-protection.badge tone="slate">programs: {{ $profile->app_mode }}</x-protection.badge>
+                    <x-protection.badge tone="slate"><span>web:</span> <span>{{ $profile->web_mode }}</span></x-protection.badge>
+                    <x-protection.badge tone="slate"><span>programs:</span> <span>{{ $profile->app_mode }}</span></x-protection.badge>
                     @if ($profile->usb_block)<x-protection.badge tone="sky">USB blocked</x-protection.badge>@endif
                 </span>
             </div>
             @if ($can['manage'])
                 @include('admin.classroom.partials.profile-form', ['profile' => $profile, 'action' => route('admin.classroom.profiles.update', ['profileId' => $profile->id])])
-                <form method="post" action="{{ route('admin.classroom.profiles.delete', ['profileId' => $profile->id]) }}" class="mt-2">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Delete this profile</button></form>
+                <form method="post" action="{{ route('admin.classroom.profiles.delete', ['profileId' => $profile->id]) }}" class="mt-2" onsubmit="return confirm('Delete this lab profile?');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Delete this profile</button></form>
             @else
-                <p class="mt-2 text-sm text-slate-600">{{ $profile->description }}</p>
+                <p class="mt-2 text-sm text-slate-600" translate="no">{{ $profile->description }}</p>
             @endif
         </section>
     @endforeach

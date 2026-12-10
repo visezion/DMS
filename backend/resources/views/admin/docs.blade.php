@@ -351,6 +351,7 @@
                 ['guide-group-policy', 'Group Policy (Samba AD)'],
                 ['guide-imaging', 'Windows images (Imaging)'],
                 ['guide-network', 'Network'],
+                ['guide-printing', 'Printing'],
                 ['guide-policies', 'Policies'],
                 ['guide-patching', 'Patching'],
                 ['guide-remote', 'Remote support'],
@@ -452,6 +453,7 @@
                         <input type="search" placeholder="Search the docs" aria-label="Search the documentation" data-docs-search autocomplete="off">
                     </label>
                     <p class="dk-muted" data-docs-count aria-live="polite"></p>
+                    <p hidden><span data-docs-word-one>section matches</span> <span data-docs-word-many>sections match</span></p>
                     @foreach ($toc as $group => $items)
                         <p class="dk-nav-group" data-docs-group="{{ $group }}">{{ $group }}</p>
                         @foreach ($items as $item)
@@ -523,13 +525,15 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <p>Do these once, in this order. The install command for a PC is made from the active agent release and the server certificate, so both must be ready first.</p>
                 <ol class="dk-steps">
                     <li><strong>Finish the setup wizard.</strong> Open <code>/setup</code>, create the first administrator with MFA, enter every address PCs will use to reach the server (a DNS name, the LAN IP, or both) and choose the internal CA.</li>
-                    <li><strong>Turn on HTTPS.</strong> On Ubuntu run <code>sudo dmsctl enable-tls</code> (Windows Server: install with <code>-EnableTls</code>). From then on open the dashboard with <code>https://</code>.</li>
-                    <li><strong>Check that the server certificate covers the address PCs use.</strong> Open <strong>Settings, Certificates &amp; trust</strong> and compare its addresses with the address in the install command. If one is missing, issue the server certificate again with every address, then reload the proxy. The agent refuses a certificate made for another address, for example a certificate for a name when the command uses the IP.</li>
+                    <li><strong>Switch the server to production mode (HTTPS only).</strong> On Ubuntu run <code>sudo dmsctl mode production</code>, or open <code>sudo dms-setup</code> and choose Configure Integrations, then Server mode (Windows Server: install with <code>-EnableTls</code>). From then on open the dashboard with <code>https://</code>. See <a href="#server-mode">Server mode</a>.</li>
+                    <li><strong>Check that the server certificate covers the address PCs use.</strong> Open <strong>Settings, Certificates and trust</strong> and compare its addresses with the address in the install command. If one is missing, issue the server certificate again with every address, then reload the proxy. The agent refuses a certificate made for another address, for example a certificate for a name when the command uses the IP.</li>
+                    <li><strong>Check the agent trust root.</strong> It is the key every PC pins to verify the commands of this server, and it is created for you by the install and the setup wizard. Open <strong>Settings, Certificates and trust</strong>: the card <em>Agent trust root</em> must show a key id (on the server: <code>sudo dmsctl status</code> prints it). If it says that none exists, create it there. Without it every job on a new PC fails with <code>E_SIG_UNKNOWN_KID</code> and Agent delivery refuses to build an installer. A PC installed before the root existed must be reinstalled with an installer built afterwards.</li>
                     <li><strong>Build the agent.</strong> Open <strong>Agent delivery</strong> (<code>https://&lt;your server&gt;/admin/agent</code>), keep <strong>Activate after build</strong> ticked and click <strong>Build and Register</strong>. Keep the tab open until it finishes. You can also use <strong>Upload Release</strong> and then <strong>Make Active</strong>.</li>
                     <li><strong>Check that one release is Active</strong> in the Agent Releases table. Enroll Devices makes install commands only from the active release.</li>
                     <li><strong>Run Connectivity Test</strong> on Agent delivery. It checks from the server that the agent endpoints answer.</li>
                     <li><strong>Open the network path.</strong> PCs must reach the server on TCP 443 (port 80 only redirects to 443). Use a DNS name the PCs can resolve or the LAN IP of the server, never localhost.</li>
                     <li><strong>Optional: create a group</strong> in Groups, for example one per lab room, so new PCs can go straight into it.</li>
+                    <li><strong>Optional: printing.</strong> If you will deploy printers, you need agent 1.10.0 or newer and a CUPS or Samba print server of your own. See <a href="#guide-printing">Printing</a>. It can wait until the first PCs are enrolled.</li>
                 </ol>
                 <p class="dk-label">Ubuntu: check and fix the certificate addresses from a terminal</p>
                 <div class="dk-code"><pre><code>sudo dmsctl exec php artisan dms:pki status
@@ -896,6 +900,30 @@ Students
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions</strong><code>network.view</code>, <code>network.manage</code> and <code>network.probe</code>. AI cannot scan, sweep, poll or wake a device.</div></x-ui.alert>
             </section>
 
+            <section id="guide-printing" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Printing</h2>
+                <p class="dk-lead">Give lab PCs their printers from one place. DMS connects to the CUPS or Samba print server your organization already runs. <a href="{{ route('admin.printing.index') }}">Open the Printing page in the console.</a></p>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Pilot</strong>Printing is tested with automated tests only. A real Samba print server and a live PaperCut server have not been tested end to end yet: try a small test group first.</div></x-ui.alert>
+                <ol class="dk-steps">
+                    <li><strong>Turn printing on.</strong> <span>In Printing, Settings, tick "Turn printing on for this organization" and save. Printing is off until you do.</span></li>
+                    <li><strong>Add your print server.</strong> <span>In Printing, Print servers, add a CUPS server or a Samba or Windows print server. DMS installs nothing on it. Add the address first (no key). For a new Ubuntu server, then use "Prepare a new print server" on the same page: make the key, run the script it shows, and pin the fingerprint the script prints.</span></li>
+                    <li><strong>Import the queues.</strong> <span>Import the queues the server already has (read only), or create a new queue from DMS. Creating and removing a queue asks for your password again.</span></li>
+                    <li><strong>Add printers.</strong> <span>In Printing, Printers, add each printer and assign it to a group or a PC. Start with a pilot group.</span></li>
+                    <li><strong>Check the PCs.</strong> <span>Each PC shows the state of every printer. Use "Sync printers now" on a PC to send the list again.</span></li>
+                </ol>
+                <ul class="dk-list">
+                    <li><strong>Printer kinds.</strong> <span>IPP is the default and the safest: there is no driver to manage. SMB is a printer shared by your print server and appears at the next user sign-in. A direct TCP/IP printer needs its driver to be on the PC already.</span></li>
+                    <li><strong>What DMS sends.</strong> <span>One list per PC: everything it should have. The agent adds what is missing and removes only printers DMS added. A printer with the same name that DMS did not add is never touched.</span></li>
+                    <li><strong>States.</strong> <span>A printer is installed, waiting for the next sign-in, refused by protected print mode, blocked because the name is already used, or failed with a reason.</span></li>
+                    <li><strong>Agent version.</strong> <span>Agent 1.10.0 or newer is needed. Older PCs are shown as refused and get their printers after they upgrade.</span></li>
+                    <li><strong>PaperCut (optional).</strong> <span>Connect your own PaperCut server (read only: health, printers in error, username check), add the DMS address to the allowed addresses of PaperCut, and upload the client installer from your own PaperCut share as a package. DMS ships nothing of PaperCut.</span></li>
+                </ul>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Windows security is never lowered</strong>DMS refuses any policy or Group Policy setting that would let standard users install printer drivers or turn off print encryption. If Windows 11 cannot print to a Samba share, use IPP instead; do not use the named-pipe workaround.</div></x-ui.alert>
+                <p><strong>Firewall on the print server.</strong> <span>Open port 631 from the PCs (IPP), ports 445 and 135 plus the Samba RPC port range for SMB printing, and port 22 from the DMS server only.</span></p>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions</strong><span>{{ \App\Support\Access\PermissionLabels::label('printing.view') }}, {{ \App\Support\Access\PermissionLabels::label('printing.manage') }}, {{ \App\Support\Access\PermissionLabels::label('printing.deploy') }}.</span><span>AI cannot add, assign or remove a printer.</span></div></x-ui.alert>
+            </section>
+
             <section id="guide-policies" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Guide</p>
                 <h2>Policies</h2>
@@ -980,7 +1008,7 @@ Students
                     <li>Alerts are queued and delivered in the background with retries, so an offline mail server never slows DMS.</li>
                     <li><strong>Directory:</strong> people, groups, units and computers, with CSV import and export. Local admin passwords are random per PC and shown only after you re-enter your password. Temporary admin rights need approval and expire by themselves.</li>
                     <li><strong>Automation:</strong> workflows with approvals and templates. AI is optional and only proposes: it can never run, approve or publish.</li>
-                    <li><strong>Settings, Certificates and trust</strong> manages the internal certificate authority and the optional mutual TLS switch.</li>
+                    <li><strong>Settings, Certificates and trust</strong> manages the internal certificate authority, the agent trust root (the key agents pin to verify commands; a platform administrator can create it there if it is missing) and the optional mutual TLS switch.</li>
                 </ul>
             </section>
 
@@ -1158,6 +1186,14 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                 <h3 id="server-settings">Server settings (.env)</h3>
                 <p>Some settings belong to the server, not the dashboard: <code>APP_URL</code> (use https://), <code>APP_ENV</code> (production), <code>APP_DEBUG</code> (false in production) and <code>SESSION_SECURE_COOKIE</code> (true with HTTPS). Change them in <code>/opt/dms/shared/.env</code> on the DMS server, then run <code>sudo dmsctl restart</code>. Security hardening shows whether they are set.</p>
 
+                <h3 id="server-mode">Server mode: testing or production</h3>
+                <p>The Ubuntu server runs in one of two modes. Choose it in the server menu (<code>sudo dms-setup</code>, then Configure Integrations, then Server mode) or with <code>sudo dmsctl mode testing</code> or <code>sudo dmsctl mode production</code>. <code>sudo dmsctl mode</code> shows the current mode.</p>
+                <ul class="dk-list">
+                    <li><strong>Testing mode:</strong> plain HTTP only, for a test server or a first look. A new server starts in this mode, because the certificate HTTPS needs is made in the setup wizard. Passwords and agent commands cross the network unencrypted, so never use it with real accounts. PCs need the lab HTTP override, which the PC install script sets when plain HTTP is allowed.</li>
+                    <li><strong>Production mode:</strong> HTTPS only. Every HTTP request is redirected to HTTPS, sign-in cookies travel over HTTPS only and every link uses https. It needs the server certificate, and the certificate must name the address PCs use: DMS checks this before it switches.</li>
+                </ul>
+                <p>The mode wins over the address and the secure cookie setting saved in Settings. If the dashboard does not answer after a switch, the previous mode comes back by itself. Agents installed with an http address stop checking in after the switch to production: install them again with the https address. Security hardening shows the mode.</p>
+
                 <h3 id="confirm-password">Dangerous actions are confirmed with your password</h3>
                 <p>DMS asks for your own password before an action that can change many PCs or reach their administrator rights, and then runs it at once. No second person is needed.</p>
                 <ul>
@@ -1216,22 +1252,20 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
             <section id="runbooks" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Reference</p>
                 <h2>Embedded runbooks</h2>
-                <details class="dk-details" open>
-                    <summary>Operations Runbook</summary>
-                    <pre class="dk-raw">{{ $operationsRunbook }}</pre>
-                </details>
-                <details class="dk-details">
-                    <summary>Architecture</summary>
-                    <pre class="dk-raw">{{ $architectureDoc }}</pre>
-                </details>
-                <details class="dk-details">
-                    <summary>Functions Guide (Raw)</summary>
-                    <pre class="dk-raw">{{ $functionsGuide }}</pre>
-                </details>
-                <details class="dk-details">
-                    <summary>Docs Maintenance Policy</summary>
-                    <pre class="dk-raw">{{ $docsPolicy }}</pre>
-                </details>
+                @php
+                    $runbookClass = 'dk-runbook max-h-[36rem] overflow-auto text-sm leading-6 [&_h1]:mt-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1 [&_pre]:mt-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-100 [&_pre]:p-3 [&_table]:mt-2 [&_th]:border [&_th]:px-2 [&_td]:border [&_td]:px-2 [&_a]:text-skyline [&_a]:underline';
+                    $renderRunbook = fn (string $text): string => \Illuminate\Support\Str::markdown(\App\Support\RunbookLocalizer::localize($text, app()->getLocale()), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
+                    $runbooks = ['Operations Runbook' => $operationsRunbook, 'Architecture' => $architectureDoc, 'Functions Guide' => $functionsGuide, 'Docs Maintenance Policy' => $docsPolicy];
+                @endphp
+                @if (app()->getLocale() !== 'en')
+                    <x-ui.alert tone="info" data-runbooks-english-only><span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">English reference</span> <span>The headings, the short steps and a summary of each guide below are in your language.</span> <span>The long technical explanations are an English reference text.</span> <span>Commands and file names stay exactly as written, so they can be copied as they are.</span></x-ui.alert>
+                @endif
+                @foreach ($runbooks as $runbookTitle => $runbookText)
+                    <details class="dk-details" @if ($loop->first) open @endif>
+                        <summary>{{ $runbookTitle }}@if (app()->getLocale() !== 'en') <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800"><span>English reference</span></span>@endif</summary>
+                        <article {!! app()->getLocale() === 'en' ? 'lang="en" ' : '' !!}translate="no" class="{{ $runbookClass }}">{!! $renderRunbook($runbookText) !!}</article>
+                    </details>
+                @endforeach
             </section>
 
             <section id="sources" class="dk-section" data-docs-section>
@@ -1337,6 +1371,9 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
         // Search: filters the table of contents and hides sections without a match.
         var input = root.querySelector('[data-docs-search]');
         var count = root.querySelector('[data-docs-count]');
+        // The words of the counter come from the page, so they are in the page language.
+        var wordOne = (root.querySelector('[data-docs-word-one]') || {}).textContent || 'section matches';
+        var wordMany = (root.querySelector('[data-docs-word-many]') || {}).textContent || 'sections match';
         var empty = root.querySelector('[data-docs-empty]');
         var changelog = root.querySelector('[data-docs-changelog]');
         var texts = sections.map(function (s) { return (s.textContent || '').toLowerCase(); });
@@ -1357,7 +1394,7 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
             });
             if (changelog) changelog.open = words.length > 0 && !sections.filter(function (s) { return s.id === 'ui-updates'; })[0].hidden;
             if (empty) empty.hidden = shown !== 0;
-            if (count) count.textContent = words.length ? (shown + (shown === 1 ? ' section matches' : ' sections match')) : '';
+            if (count) count.textContent = words.length ? (shown + ' ' + (shown === 1 ? wordOne : wordMany)) : '';
         }
         if (input) { input.addEventListener('input', filter); input.addEventListener('keydown', function (e) { if (e.key === 'Escape') { input.value = ''; filter(); } }); }
 

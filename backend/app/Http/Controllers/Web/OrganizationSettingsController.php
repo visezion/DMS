@@ -37,7 +37,7 @@ class OrganizationSettingsController extends Controller
         return view('admin.settings-organization', [
             'values' => $values,
             'timezones' => \DateTimeZone::listIdentifiers(),
-            'locales' => ['en' => 'English', 'fr' => 'Francais', 'es' => 'Espanol', 'de' => 'Deutsch', 'pt' => 'Portugues'],
+            'locales' => ['en' => 'English', 'fr' => 'Français', 'es' => 'Español', 'de' => 'Deutsch', 'pt' => 'Português'],
             'canSave' => (bool) $request->user()?->hasPermission('platform.admin'),
         ]);
     }

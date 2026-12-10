@@ -42,7 +42,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(TenantContext::class);
         $this->app->singleton(SettingsService::class);
+        $this->app->scoped(\App\Services\Printing\PrintPcReadiness::class);
         $this->app->bind(\App\Services\GroupPolicy\SambaTool\SambaToolRunner::class, \App\Services\GroupPolicy\SambaTool\ChannelSambaToolRunner::class);
+        $this->app->bind(\App\Services\Printing\Server\PrintServerRunner::class, \App\Services\Printing\Server\SshPrintServerRunner::class);
         $this->app->bind(\App\Services\GroupPolicy\GpoLdapWriter::class, \App\Services\GroupPolicy\PhpLdapGpoWriter::class);
         $this->app->bind(\App\Services\GroupPolicy\Setup\SambaDirectoryAdmin::class, \App\Services\GroupPolicy\Setup\PhpLdapSambaDirectoryAdmin::class);
     }
@@ -52,6 +54,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Field names in validation messages: readable names for dotted keys too (see FriendlyValidator).
+        \Illuminate\Support\Facades\Validator::resolver(
+            fn ($translator, array $data, array $rules, array $messages, array $attributes) => new \App\Support\FriendlyValidator($translator, $data, $rules, $messages, $attributes)
+        );
         ThreatFinding::observe(ThreatFindingObserver::class);
         CorrelatedIncident::observe(CorrelatedIncidentObserver::class);
         DeviceRiskScore::observe(DeviceRiskScoreObserver::class);
@@ -150,6 +156,8 @@ class AppServiceProvider extends ServiceProvider
      */
     private function applyRuntimeSettings(): void
     {
+        // APP_URL from .env, before the database setting replaces it: the server mode below needs it.
+        $envUrl = (string) config('app.url', '');
         try {
             $settings = $this->app->make(SettingsService::class);
             $appUrl = $settings->get('app.url');
@@ -173,5 +181,8 @@ class AppServiceProvider extends ServiceProvider
         } catch (\Throwable) {
             // Database not available yet (fresh install, migrations): settings default to config values.
         }
+
+        // The server mode (testing = HTTP only, production = HTTPS only) wins over the settings above.
+        \App\Support\ServerMode::apply($envUrl);
     }
 }

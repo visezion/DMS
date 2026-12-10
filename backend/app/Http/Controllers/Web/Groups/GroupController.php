@@ -82,10 +82,17 @@ class GroupController extends Controller
                 'm.created_at',
                 'd.hostname',
                 'd.status',
+                'd.last_seen_at',
                 'd.agent_version',
             ])
             ->orderBy('d.hostname')
-            ->get();
+            ->get()
+            // Same online/offline rule as the device list (the stored column stays "online" after a PC goes away).
+            ->map(function ($member) {
+                $member->status = Device::presenceOf($member->status, $member->last_seen_at);
+
+                return $member;
+            });
         $availableDevices = Device::query()
             ->whereNotIn('id', function ($query) use ($group) {
                 $query->select('device_id')
@@ -251,7 +258,12 @@ class GroupController extends Controller
     public function createGroup(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail): void {
+                // DeviceGroup is tenant scoped, so this only compares with the groups of the current tenant.
+                if (DeviceGroup::nameTaken((string) $value)) {
+                    $fail('A group with this name already exists. Choose a different name.');
+                }
+            }],
             'description' => ['nullable', 'string', 'max:1000'],
             'device_ids' => ['nullable', 'array'],
             'device_ids.*' => ['uuid'],
@@ -259,7 +271,7 @@ class GroupController extends Controller
 
         $group = DeviceGroup::query()->create([
             'id' => (string) Str::uuid(),
-            'name' => $data['name'],
+            'name' => trim($data['name']),
             'description' => $data['description'] ?? null,
         ]);
 
@@ -437,28 +449,11 @@ class GroupController extends Controller
         if (\App\Services\Groups\DynamicDeviceGroups::isDynamic($group)) {
             return back()->withErrors(['group' => 'The members of a dynamic group follow its rule. Change the rule instead.']);
         }
-        $groupPolicyVersionIds = \DB::table('policy_assignments')
-            ->where('target_type', 'group')
-            ->where('target_id', $group->id)
-            ->pluck('policy_version_id')
-            ->filter()
-            ->unique()
-            ->values();
-        $deleted = \DB::table('device_group_memberships')
-            ->where('device_group_id', $group->id)
-            ->where('device_id', $deviceId)
-            ->delete();
-
-        $queuedPolicyReconcile = 0;
-        $queuedPolicyRemove = 0;
-        $queuedPackageUninstalls = 0;
-        if ($deleted > 0) {
-            foreach ($groupPolicyVersionIds as $policyVersionId) {
-                $queuedPolicyRemove += app(PolicyRemovalRuleBuilder::class)->queuePolicyRemovalProfileForDevice($deviceId, (string) $policyVersionId, $request->user()?->id);
-            }
-            $queuedPolicyReconcile = app(PolicyDispatchService::class)->queuePolicyReconcileForDevice($deviceId, $request->user()?->id);
-            $queuedPackageUninstalls = $this->queueGroupPackageUninstallsForDevice($group->id, $deviceId, $request->user()?->id);
-        }
+        $left = app(\App\Services\Groups\DeviceGroupMembership::class)->leave($group->id, $deviceId, $request->user()?->id);
+        $deleted = $left['removed'] ? 1 : 0;
+        $queuedPolicyRemove = $left['policy_remove_jobs'];
+        $queuedPolicyReconcile = $left['policy_reconcile_jobs'];
+        $queuedPackageUninstalls = $left['package_uninstall_jobs'];
 
         $auditLogger->log('group.member.remove.web', 'device_group', $group->id, null, [
             'device_id' => $deviceId,
@@ -575,7 +570,7 @@ class GroupController extends Controller
         $group = DeviceGroup::query()->findOrFail($groupId);
         $policyVersion = PolicyVersion::query()->findOrFail($data['policy_version_id']);
         $scopeConfirmed = (bool) ($data['confirm_wide_scope'] ?? false);
-        if ((bool) ($data['queue_now'] ?? true)) {
+        if ($request->boolean('queue_now')) {
             // Refused before the assignment exists: a privileged version needs a password-confirmed approval and a confirmed scope.
             app(\App\Services\Policies\PrivilegedExecutionService::class)->assertDispatchable($policyVersion, 'group', $group->id, $request->user()?->id, $scopeConfirmed);
         }
@@ -602,7 +597,7 @@ class GroupController extends Controller
         }
 
         $queued = false;
-        if ((bool) ($data['queue_now'] ?? true)) {
+        if ($request->boolean('queue_now')) {
             app(PolicyDispatchService::class)->queueApplyPolicyJob($policyVersion, 'group', $group->id, $request->user()?->id, $scopeConfirmed);
             $queued = true;
         }
@@ -642,7 +637,7 @@ class GroupController extends Controller
         $scopeConfirmed = (bool) ($data['confirm_wide_scope'] ?? false);
 
         $group = DeviceGroup::query()->findOrFail($groupId);
-        $queueNow = (bool) ($data['queue_now'] ?? true);
+        $queueNow = $request->boolean('queue_now');
         $matrix = $this->kioskLockdownPresetMatrix();
 
         $selectedKeys = collect($matrix)

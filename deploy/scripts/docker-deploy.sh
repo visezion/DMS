@@ -375,6 +375,12 @@ if [[ "$RUN_SEEDERS" == "1" ]]; then
   esac
   compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan db:seed --force
 fi
+# The agent trust root: without it every freshly installed agent fails every job (E_SIG_UNKNOWN_KID). Idempotent; a server that already
+# has enrolled PCs is only warned about. A failure is shown loudly and does not undo the deploy.
+if ! compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan dms:trust-root ensure --no-interaction; then
+  printf '[docker-deploy] WARNING: the agent trust root is missing or unusable. PCs cannot run any job until it is fixed (php artisan dms:trust-root ensure, or Settings > Certificates and trust).
+' >&2
+fi
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan storage:link || true
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan optimize:clear
 compose --env-file "$DOCKER_ENV_FILE" -f "$COMPOSE_FILE" exec -T app php artisan config:cache

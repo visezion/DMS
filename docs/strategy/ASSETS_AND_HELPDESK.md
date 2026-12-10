@@ -38,6 +38,8 @@ Existing pages (`/admin/assets`, `/hardware`, `/software`, `/clients`) keep `dev
 * **CSV.** Export and import (`asset_tag, name, kind, manufacturer, model, serial_number, status, condition, assigned_to, site, building, room,
   supplier, purchase_date, purchase_cost, currency, invoice_ref, warranty_end, warranty_provider, notes`). Import is preview first, then apply
   with a one-time token tied to the person. Rows match by tag, else serial. Exported cells starting with `= + - @` are neutralised.
+  A row with an unknown `kind`, `status` or `condition`, or a warranty that ends before the purchase date, is listed as an error in the preview and
+  is not imported (it used to be changed to `other` silently). The asset form refuses the same warranty/purchase order.
 * **Warranty lookup is manual or CSV only.** Manufacturers' warranty pages forbid automated scraping in their terms and have no stable public
   API; scraping would be fragile and risk the organisation's standing with the vendor. If a vendor offers a licensed API later, add a connector
   through the Integrations framework rather than screen-scraping.

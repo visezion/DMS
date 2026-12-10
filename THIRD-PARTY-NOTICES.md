@@ -23,3 +23,14 @@ so no notice is owed for redistribution today; they are listed so the owner know
 | phpseclib 4 | MIT (checked in the LICENSE file of phpseclib 4.0.4) | A `composer.json` dependency: SSH and SFTP to the domain controller for Group Policy (samba-tool over SSH) and the optional SFTP backup target |
 | libsodium / paragonie/sodium_compat | ISC (libsodium), MIT (sodium_compat; already a DMS dependency) | Sealed-box key wrapping for backups (32-byte operations) |
 | mysqldump, pg_dump | GPL-2.0 (MySQL/MariaDB client), PostgreSQL licence | Run as separate programs when present (never linked or redistributed by DMS). The production app image installs `postgresql-client` through the distribution package manager |
+
+## Printing (nothing below is bundled)
+
+The Printing module (`docs/strategy/PRINTING.md`) connects to print servers that the customer installs and runs. DMS ships
+none of this software, so no licence text travels with DMS today.
+
+| Component | Licence | How it is used |
+| --- | --- | --- |
+| CUPS (OpenPrinting) | Apache-2.0 | Installed and run by the customer on their own print server. DMS talks to it over IPP and runs the `lpstat`/`lpadmin` programs on it over SSH. Not bundled |
+| Samba | GPL-3.0-or-later | Installed and run by the customer (print sharing of CUPS queues, domain membership). DMS only connects over SMB/RPC from Windows PCs and over SSH; no Samba code is linked into or shipped with DMS (the Samba AD integration already uses the customer's own `samba-tool`) |
+| PaperCut | Trademark of PaperCut Software Pty Ltd; proprietary software | Optional. The customer uses their own PaperCut server and uploads their own client MSI as a package. DMS ships no PaperCut file, code or documentation and needs no PaperCut licence of its own; the name is used only to say what DMS can connect to |

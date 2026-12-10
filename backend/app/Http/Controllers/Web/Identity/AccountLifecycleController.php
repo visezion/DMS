@@ -23,7 +23,7 @@ class AccountLifecycleController extends Controller
 
     public function index(Request $request): View
     {
-        $state = in_array($request->query('state'), DirectoryAdAccount::STATES, true) ? (string) $request->query('state') : null;
+        $state = in_array($request->query('state'), DirectoryAdAccount::STATES, true) ? \App\Support\QueryText::get($request, 'state') : null;
         $filter = $request->query('filter') === 'problems' ? 'problems' : null;
         $accounts = DirectoryAdAccount::query()->with('user:id,username,display_name,state')
             ->when($state, fn ($q) => $q->where('state', $state))

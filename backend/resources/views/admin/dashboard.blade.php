@@ -10,11 +10,14 @@
         $pending = (int) ($deviceStatus['pending'] ?? 0);
         $total = (int) ($metrics['devices_total'] ?? ($online + $offline + $pending));
         $failedJobs = (int) ($metrics['jobs_failed'] ?? 0);
-        $activeJobs = (int) ($metrics['jobs_pending'] ?? 0);
+        $activeJobs = (int) ($metrics['jobs_active'] ?? $metrics['jobs_pending'] ?? 0);
         $retrying = (int) ($metrics['retrying_runs'] ?? 0);
         $nonCompliant = (int) ($metrics['compliance_non_compliant'] ?? 0);
         $complianceRate = $metrics['compliance_rate'] ?? null;
         $jobSuccessRate = $metrics['job_success_rate'] ?? null;
+        // Percentages use the decimal sign of the page language (76,9 in Turkish).
+        $decimalSign = app()->getLocale() === 'tr' ? ',' : '.';
+        $localRate = fn ($rate) => str_replace('.', $decimalSign, (string) $rate);
         $killSwitchOn = (bool) ($ops['kill_switch'] ?? false);
         $deviceAuthWarning = $deviceAuthWarning ?? null;
 
@@ -101,8 +104,8 @@
         <x-ui.stat label="Offline" :value="$offline" icon="circle-dashed" hint="Enrolled, not checking in" :tone="$offline > 0 ? 'warning' : null" />
         <x-ui.stat label="Waiting to enroll" :value="$pending" icon="clock" hint="Pending enrollment" />
         <x-ui.stat label="Active jobs" :value="$activeJobs" icon="list-checks" hint="Pending, sent or running" :href="($can('jobs.read') || $can('jobs.write')) ? route('admin.jobs') : null" />
-        <x-ui.stat label="Failed job runs" :value="$failedJobs" icon="circle-x" :hint="$jobSuccessRate !== null ? 'Success rate '.$jobSuccessRate.'% of finished runs' : 'No finished runs yet'" :tone="$failedJobs > 0 ? 'danger' : null" />
-        <x-ui.stat label="Policy compliance" :value="$complianceRate !== null ? $complianceRate.'%' : 'No data'" icon="scroll-text" :hint="$complianceRate !== null ? $nonCompliant.' non-compliant result(s)' : 'No compliance results reported yet'" />
+        <x-ui.stat label="Failed job runs" :value="$failedJobs" icon="circle-x" :hint="$jobSuccessRate !== null ? 'Success rate '.$localRate($jobSuccessRate).'% of finished runs' : 'No finished runs yet'" :tone="$failedJobs > 0 ? 'danger' : null" />
+        <x-ui.stat label="Policy compliance" :value="$complianceRate !== null ? (app()->getLocale() === 'tr' ? '%'.$localRate($complianceRate) : $localRate($complianceRate).'%') : 'No data'" icon="scroll-text" :hint="$complianceRate !== null ? $nonCompliant.' non-compliant result(s)' : 'No compliance results reported yet'" />
     </section>
 
     <div class="ds-grid-2">
@@ -137,7 +140,7 @@
         <div class="ds-table-wrap">
             <table class="ds-table" data-job-activity>
                 <thead>
-                    <tr><th>Day</th><th>Succeeded</th><th>Failed</th><th>Active</th></tr>
+                    <tr><th>Day</th><th>Succeeded</th><th>Failed</th><th>Active runs</th></tr>
                 </thead>
                 <tbody>
                     @foreach($jobTrend as $point)
@@ -215,7 +218,7 @@
         <dl class="grid gap-3 sm:grid-cols-3 text-sm">
             <div>
                 <dt class="ds-help">Latest signing key created</dt>
-                <dd class="font-semibold">{{ $metrics['last_key_rotation'] ? \Illuminate\Support\Carbon::parse($metrics['last_key_rotation'])->toDayDateTimeString() : 'No key recorded' }}</dd>
+                <dd class="font-semibold">@if ($metrics['last_key_rotation'])<span translate="no">{{ \Illuminate\Support\Carbon::parse($metrics['last_key_rotation'])->locale(app()->getLocale())->isoFormat('LLL') }}</span>@else No key recorded @endif</dd>
             </div>
             <div>
                 <dt class="ds-help">Replay attempts rejected</dt>

@@ -11,7 +11,7 @@
             <ul class="mt-2 divide-y divide-slate-100 text-sm">
                 @foreach ($mine as $run)
                     <li class="flex flex-wrap items-center justify-between gap-2 py-2">
-                        <span><strong>{{ $run->title }}</strong> in {{ $roomsById[$run->room_id]->name ?? 'a room' }}, {{ $run->starts_at->timezone(config('app.timezone'))->format('D j M H:i') }} to {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}</span>
+                        <span><strong translate="no">{{ $run->title }}</strong> <span translate="no">{{ $roomsById[$run->room_id]->name ?? '' }}</span>, <span translate="no">{{ $run->starts_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</span> <span>to</span> {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}</span>
                         @if ($run->state === 'active' && isset($roomsById[$run->room_id]))
                             <a class="pr-btn pr-btn-primary pr-btn-sm" href="{{ route('admin.classroom.room', ['roomId' => $run->room_id]) }}">Open room</a>
                         @else
@@ -34,16 +34,16 @@
             <article class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" data-room-card data-room-name="{{ $room->name }}">
                 <div class="flex items-start justify-between gap-2">
                     <div>
-                        <h3 class="text-base font-semibold text-slate-900">{{ $room->name }}</h3>
-                        <p class="text-xs text-slate-500">{{ collect([$room->building, $room->site])->filter()->implode(', ') ?: 'No building set' }}@if ($room->capacity) &middot; seats {{ $room->capacity }}@endif</p>
+                        <h3 class="text-base font-semibold text-slate-900" translate="no">{{ $room->name }}</h3>
+                        <p class="text-xs text-slate-500">@if (collect([$room->building, $room->site])->filter()->isNotEmpty())<span translate="no">{{ collect([$room->building, $room->site])->filter()->implode(', ') }}</span>@else<span>No building set</span>@endif @if ($room->capacity)&middot; <span>{{ $room->capacity }} seats</span>@endif</p>
                     </div>
                     <x-protection.badge :tone="$run ? 'emerald' : 'slate'">{{ $run ? ($run->exam_mode ? 'exam running' : 'class running') : 'free' }}</x-protection.badge>
                 </div>
                 <p class="mt-2 text-sm text-slate-700">{{ $onlineCount }} of {{ $links->count() }} PC(s) online</p>
                 @if ($run)
-                    <p class="mt-1 text-sm text-slate-700"><strong>{{ $run->title }}</strong> until {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}</p>
+                    <p class="mt-1 text-sm text-slate-700"><strong translate="no">{{ $run->title }}</strong> <span>until</span> {{ $run->ends_at->timezone(config('app.timezone'))->format('H:i') }}</p>
                 @elseif ($nextRun)
-                    <p class="mt-1 text-sm text-slate-600">Next: {{ $nextRun->title }}, {{ $nextRun->starts_at->timezone(config('app.timezone'))->format('D j M H:i') }}</p>
+                    <p class="mt-1 text-sm text-slate-600"><span>Next:</span> <span translate="no">{{ $nextRun->title }}, {{ $nextRun->starts_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</span></p>
                 @endif
                 <div class="mt-3">
                     @if ($canOpen)

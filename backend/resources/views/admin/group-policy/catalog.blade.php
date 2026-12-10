@@ -63,7 +63,7 @@
                     <x-ui.field label="Type" for="c-type"><select id="c-type" class="ds-select" name="type">@foreach (\App\Services\GroupPolicy\GpoRegistryEntry::EDITABLE_TYPES as $t)<option @selected(old('type', $form?->type ?? 'REG_DWORD') === $t)>{{ $t }}</option>@endforeach</select></x-ui.field>
                     <x-ui.field label="Help text (optional)" for="c-help"><input id="c-help" class="ds-input" name="help" maxlength="500" value="{{ old('help', $form?->help) }}"></x-ui.field>
                     <x-ui.field label="Allowed values (optional), one per line: value = label" for="c-options" help="Leave empty to allow any value (or give a range for numbers).">
-                        <textarea id="c-options" class="ds-input font-mono text-xs" name="options" rows="4" placeholder="1 = On&#10;0 = Off">{{ old('options', $optionLines) }}</textarea>
+                        <textarea id="c-options" translate="no" class="ds-input font-mono text-xs" name="options" rows="4" placeholder="1 = On&#10;0 = Off">{{ old('options', $optionLines) }}</textarea>
                     </x-ui.field>
                     <div class="grid grid-cols-2 gap-3">
                         <x-ui.field label="Smallest number (optional)" for="c-min"><input id="c-min" type="number" min="0" class="ds-input" name="range_min" value="{{ old('range_min', $form?->range_min) }}"></x-ui.field>

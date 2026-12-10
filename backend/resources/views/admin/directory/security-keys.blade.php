@@ -25,7 +25,7 @@
         <input id="key-name" maxlength="120" placeholder="Name, for example Office YubiKey" class="{{ $inputClass }}">
         <input id="key-password" type="password" placeholder="Your password" autocomplete="current-password" class="{{ $inputClass }}">
         <button id="key-add" type="button" class="rounded bg-skyline text-white px-4 py-2 text-sm">Add key</button>
-        <p id="key-msg" class="text-xs md:col-span-3 hidden"></p>
+        <p id="key-msg" class="text-xs md:col-span-3 hidden" role="status" aria-live="polite"></p>
     </div>
 
     <form method="POST" action="{{ route('admin.account.recovery') }}" class="rounded-2xl bg-white border border-slate-200 p-4 flex flex-wrap items-end gap-3">@csrf
@@ -44,8 +44,18 @@
             const say = (t, ok) => { msg.textContent = t; msg.className = 'text-xs md:col-span-3 ' + (ok ? 'text-green-800' : 'text-rose-700'); };
             if (!window.PublicKeyCredential) { btn.disabled = true; say('This browser does not support security keys.', false); return; }
             const post = (url, body) => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': csrf }, body: JSON.stringify(body || {}) }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.message || 'That did not work.'); return j; });
+            // WebAuthn is bound to a domain name over HTTPS; browsers refuse an IP address ("This is an invalid domain.").
+            const hostIsIp = /^[0-9.]+$/.test(location.hostname) || location.hostname.indexOf(':') !== -1;
+            const needsDomain = !window.isSecureContext || hostIsIp;
+            const domainMessage = 'Security keys need this console to be opened with a domain name over HTTPS, for example https://dms.example.org. They cannot work on an IP address or on plain HTTP. Ask your administrator to open the console through its domain name.';
+            if (needsDomain) { say(domainMessage, false); }
             btn.addEventListener('click', async () => {
+                if (needsDomain) { say(domainMessage, false); return; }
+                if (document.getElementById('key-name').value.trim() === '' || document.getElementById('key-password').value === '') {
+                    say('Type a name for the key and your password first.', false); return;
+                }
                 try {
+                    say('Waiting for your security key: touch it or confirm on your device when it asks.', true);
                     const opts = await post("{{ route('admin.account.keys.options') }}");
                     opts.challenge = b64uToBuf(opts.challenge); opts.user.id = b64uToBuf(opts.user.id);
                     opts.excludeCredentials = (opts.excludeCredentials || []).map((c) => ({ ...c, id: b64uToBuf(c.id) }));
@@ -57,7 +67,11 @@
                     });
                     if (res.recovery_codes) { alert('Your recovery codes (shown once):\n\n' + res.recovery_codes.join('\n')); }
                     say('Key added.', true); window.location.reload();
-                } catch (e) { say(e && e.message ? e.message : 'The key was not added.', false); }
+                } catch (e) {
+                    if (e && e.name === 'SecurityError') { say(domainMessage, false); }
+                    else if (e && e.name === 'NotAllowedError') { say('The request was cancelled or timed out. Try again and touch your key when it asks.', false); }
+                    else { say(e && e.message ? e.message : 'The key was not added.', false); }
+                }
             });
         })();
     </script>

@@ -30,15 +30,15 @@
                         <tr class="align-top">
                             <td class="px-4 py-3">
                                 <a href="{{ route('admin.intelligence.autonomous.decisions.show', $decision->id) }}" class="font-medium text-slate-900 hover:text-skyline">
-                                    {{ $decision->trigger_source }}
+                                    {{ \App\Support\EnumLabel::words($decision->trigger_source) }}
                                 </a>
-                                <p class="mt-1 text-xs text-slate-500">{{ data_get($decision->input_context, 'device.hostname', $decision->device_id ?: 'fleet') }}</p>
+                                <p class="mt-1 text-xs text-slate-500">@if(data_get($decision->input_context, 'device.hostname'))<span translate="no">{{ data_get($decision->input_context, 'device.hostname') }}</span>@elseif($decision->device_id)<span translate="no">{{ $decision->device_id }}</span>@else<span>fleet</span>@endif</p>
                             </td>
-                            <td class="px-4 py-3 text-slate-700">{{ $decision->recommended_action ?: 'manual_review' }}</td>
-                            <td class="px-4 py-3 font-medium text-slate-900">{{ number_format((float) $decision->confidence_score, 1) }}</td>
+                            <td class="px-4 py-3 text-slate-700">{{ \App\Support\EnumLabel::action($decision->recommended_action, 'manual_review') }}</td>
+                            <td class="px-4 py-3 font-medium text-slate-900">{{ \App\Support\LocaleNumber::format((float) $decision->confidence_score,2) }}</td>
                             <td class="px-4 py-3 text-slate-600">{{ \Illuminate\Support\Str::headline(str_replace('_', ' ', $decision->decision_mode)) }}</td>
                             <td class="px-4 py-3">
-                                <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">{{ $decision->status }}</span>
+                                <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">{{ \App\Support\AutonomyLabels::status($decision->status) }}</span>
                             </td>
                             <td class="px-4 py-3">
                                 <div class="flex flex-wrap gap-2">
@@ -52,7 +52,9 @@
                                             <button class="rounded-lg border border-rose-300 px-3 py-1.5 text-xs font-medium text-rose-700">Reject</button>
                                         </form>
                                     @endif
-                                    @if(in_array($decision->status, ['approved', 'generated'], true))
+                                    @if($decision->status === 'generated' && $decision->decision_mode === 'recommend_only')
+                                        <span class="text-xs text-slate-500" data-recommend-only>Recommendation only: nothing is run automatically.</span>
+                                    @elseif(in_array($decision->status, ['approved', 'generated'], true))
                                         <form method="POST" action="{{ route('admin.intelligence.autonomous.decisions.execute', $decision->id) }}">
                                             @csrf
                                             <button class="rounded-lg border border-sky-300 px-3 py-1.5 text-xs font-medium text-sky-700">Execute</button>

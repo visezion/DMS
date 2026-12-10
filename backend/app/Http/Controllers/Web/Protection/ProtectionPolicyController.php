@@ -18,7 +18,7 @@ class ProtectionPolicyController extends ProtectionWebController
 {
     public function index(Request $request, ProtectionPolicyQuery $policies): View
     {
-        $search = mb_substr(trim((string) $request->query('search', '')), 0, 100);
+        $search = mb_substr(trim(\App\Support\QueryText::get($request, 'search', '')), 0, 100);
         $user = $this->actor($request);
 
         return view('admin.protection.policies', [

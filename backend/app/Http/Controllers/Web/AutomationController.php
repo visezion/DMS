@@ -19,6 +19,7 @@ use App\Services\Automation\DefinitionValidator;
 use App\Services\Automation\WorkflowService;
 use App\Services\Automation\WorkflowTemplates;
 use App\Services\Security\ActionConfirmation;
+use App\Support\JsonErrorLocator;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,7 +56,7 @@ class AutomationController extends Controller
             : ['name' => 'New workflow', 'trigger' => ['type' => 'manual'], 'targets' => [], 'limits' => ['max_devices' => 10], 'steps' => [['id' => 'tell', 'action' => 'notify', 'params' => ['title' => 'Hello', 'message' => 'A workflow ran.']]]];
 
         return view('admin.automation.workflow-form', [
-            'workflow' => null, 'json' => json_encode($definition, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), 'template' => isset(WorkflowTemplates::catalog()[$key]) ? $key : null,
+            'workflow' => null, 'json' => json_encode($definition, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'template' => isset(WorkflowTemplates::catalog()[$key]) ? $key : null,
             'actions' => app(ActionRegistry::class)->all(), 'groups' => DeviceGroup::query()->orderBy('name')->get(['id', 'name']),
         ]);
     }
@@ -81,7 +82,7 @@ class AutomationController extends Controller
             'workflow' => $workflow,
             'runs' => AutomationRun::query()->where('workflow_id', $workflow->id)->latest()->limit(15)->get(),
             'safety' => $validator->safetyProblems((array) $workflow->definition, (bool) $workflow->pre_approved),
-            'json' => json_encode($workflow->definition, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES),
+            'json' => json_encode($workflow->definition, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             'actions' => app(ActionRegistry::class)->all(),
             'devices' => Device::query()->orderBy('hostname')->limit(300)->get(['id', 'hostname']),
             'can' => $this->can($request),
@@ -209,10 +210,10 @@ class AutomationController extends Controller
         $user = $this->user($request);
         try {
             $result = match ($feature) {
-                'summarise-device' => $assistant->summariseDevice(Device::query()->findOrFail((string) $request->validate(['device_id' => 'required|string|max:64'])['device_id']), $user),
-                'explain-patch-run' => $assistant->explainPatchRun(PatchRun::query()->findOrFail((string) $request->validate(['patch_run_id' => 'required|string|max:64'])['patch_run_id']), $user),
-                'explain-run' => $assistant->explainAutomationRun(AutomationRun::query()->findOrFail((string) $request->validate(['run_id' => 'required|string|max:64'])['run_id']), $user),
-                'ticket-reply' => $assistant->draftTicketReply(Ticket::query()->findOrFail((string) $request->validate(['ticket_id' => 'required|string|max:64'])['ticket_id']), $user),
+                'summarise-device' => $assistant->summariseDevice(Device::query()->findOrFail((string) $request->validate(['device_id' => 'required|string|max:64'], ['device_id.required' => 'Choose a device first.'])['device_id']), $user),
+                'explain-patch-run' => $assistant->explainPatchRun(PatchRun::query()->findOrFail((string) $request->validate(['patch_run_id' => 'required|string|max:64'], ['patch_run_id.required' => 'Choose a patch run first.'])['patch_run_id']), $user),
+                'explain-run' => $assistant->explainAutomationRun(AutomationRun::query()->findOrFail((string) $request->validate(['run_id' => 'required|string|max:64'], ['run_id.required' => 'Choose a workflow run first.'])['run_id']), $user),
+                'ticket-reply' => $assistant->draftTicketReply(Ticket::query()->findOrFail((string) $request->validate(['ticket_id' => 'required|string|max:64'], ['ticket_id.required' => 'Choose a ticket first.'])['ticket_id']), $user),
                 'suggest-workflow' => $this->suggest($request, $assistant, $user),
                 default => abort(404),
             };
@@ -227,7 +228,7 @@ class AutomationController extends Controller
     {
         abort_unless($user->hasPermission('automation.edit'), 403);
 
-        return $assistant->suggestWorkflow((string) $request->validate(['goal' => 'required|string|max:600'])['goal'], $user);
+        return $assistant->suggestWorkflow((string) $request->validate(['goal' => 'required|string|max:600'], ['goal.required' => 'Describe what the workflow should do.'])['goal'], $user);
     }
 
     // ---- legacy ------------------------------------------------------------------------------------------------------
@@ -244,7 +245,10 @@ class AutomationController extends Controller
     {
         $decoded = json_decode((string) $request->input('definition'), true);
         if (! is_array($decoded)) {
-            throw new AutomationException('invalid_json', 'The definition is not valid JSON.', [json_last_error_msg()]);
+            $at = JsonErrorLocator::locate((string) $request->input('definition'));
+            throw new AutomationException('invalid_json', 'The definition is not valid JSON.', [$at === null
+                ? 'The definition must be a JSON object, written between { and }.'
+                : 'Check the text near line '.$at['line'].', column '.$at['column'].'.']);
         }
 
         return $decoded;

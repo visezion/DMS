@@ -362,14 +362,11 @@ class AdminEndpointIntelligenceController extends Controller
                 'group' => $selectedGroupName,
                 'package' => $selectedPackageName,
             ],
-            'quickPrompts' => [
-                'Show the top 5 risky devices and why.',
-                'Summarize today\'s critical findings with confidence.',
-                'What safe remediation can run without approval right now?',
-                'Which group needs immediate triage and why?',
-                'Give me a step-by-step guided fix for a degraded endpoint.',
-                'What context is missing before we can auto-remediate?',
-            ],
+            // The suggested questions in the page language (the assistant reads these texts as the English ones they stand for).
+            'quickPrompts' => array_map(
+                fn (string $prompt): string => app(\App\Support\UiTextLocalizer::class)->translatePlain($prompt, app()->getLocale())['text'],
+                \App\Domain\Assistant\AssistantService::QUICK_PROMPTS
+            ),
             'assistantFlow' => [
                 [
                     'title' => 'Scope',
@@ -446,7 +443,7 @@ class AdminEndpointIntelligenceController extends Controller
         ]);
     }
 
-    public function saveAutonomyPolicy(Request $request): JsonResponse
+    public function saveAutonomyPolicy(Request $request): JsonResponse|\Illuminate\Http\RedirectResponse
     {
         $payload = $request->validate([
             'scope_type' => ['required', 'in:global,tenant,group,device'],
@@ -458,7 +455,19 @@ class AdminEndpointIntelligenceController extends Controller
             'max_parallel_actions' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
 
+        $scopeId = trim((string) ($payload['scope_id'] ?? ''));
+        if ($payload['scope_type'] === 'device' && ($scopeId === '' || ! Str::isUuid($scopeId) || ! Device::query()->whereKey($scopeId)->exists())) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['scope_id' => 'The scope ID must be the ID of an existing device.']);
+        }
+        if ($payload['scope_type'] === 'group' && ($scopeId === '' || ! Str::isUuid($scopeId) || ! DeviceGroup::query()->whereKey($scopeId)->exists())) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['scope_id' => 'The scope ID must be the ID of an existing group.']);
+        }
+
         $policy = $this->autonomyPolicies->upsert($payload);
+
+        if (! $request->expectsJson()) {
+            return redirect()->route('admin.intelligence.autonomy')->with('status', 'Autonomy policy saved.');
+        }
 
         return response()->json([
             'message' => 'Autonomy policy saved.',
@@ -483,6 +492,11 @@ class AdminEndpointIntelligenceController extends Controller
         $recommendedActions = is_array($answer['recommended_actions'] ?? null) ? $answer['recommended_actions'] : [];
         $needsApproval = collect($recommendedActions)->contains(fn (mixed $action): bool => (bool) data_get($action, 'approval_required', false));
 
+        // The page counters (header chip and tiles) after this answer was stored, so they are right without a reload.
+        $result['metrics'] = [
+            'assistant_messages' => AssistantMessage::query()->count(),
+            'sessions_24h' => AssistantSession::query()->where('created_at', '>=', now()->subDay())->count(),
+        ];
         $result['flow'] = [
             'mode' => (string) ($payload['mode'] ?? 'investigate'),
             'risk_level' => (string) ($answer['risk_level'] ?? 'unknown'),

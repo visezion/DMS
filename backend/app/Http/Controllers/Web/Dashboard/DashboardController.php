@@ -41,6 +41,8 @@ class DashboardController extends Controller
         $devicesEnrolled = Device::query()->where('status', '!=', 'pending')->count();
         $devicesOffline = max(0, $devicesTotal - $devicesOnline - $devicesPending);
         $jobsPending = JobRun::query()->whereIn('status', ['pending', 'acked', 'running'])->count();
+        // The Jobs page counts jobs that still have an unfinished run, so the home tile counts the same (not the runs).
+        $jobsActive = (int) JobRun::query()->whereIn('status', ['pending', 'acked', 'running'])->distinct()->count('job_id');
         $jobsFailed = JobRun::query()->where('status', 'failed')->count();
         $jobsSuccess = JobRun::query()->where('status', 'success')->count();
         $replayRejects = JobRun::query()
@@ -79,7 +81,7 @@ class DashboardController extends Controller
 
             return [
                 'day' => $day,
-                'label' => \Carbon\Carbon::parse($day)->format('M d'),
+                'label' => \Carbon\Carbon::parse($day)->locale(app()->getLocale())->translatedFormat('M d'),
                 'success' => (int) (($rows->firstWhere('status', 'success')->total ?? 0)),
                 'failed' => (int) (($rows->firstWhere('status', 'failed')->total ?? 0)),
                 'active' => (int) $rows
@@ -89,17 +91,17 @@ class DashboardController extends Controller
         })->values();
         $enrollmentTrend = $days->map(fn (string $day) => [
             'day' => $day,
-            'label' => \Carbon\Carbon::parse($day)->format('M d'),
+            'label' => \Carbon\Carbon::parse($day)->locale(app()->getLocale())->translatedFormat('M d'),
             'total' => (int) ($deviceTrendRows[$day] ?? 0),
         ])->values();
         $auditTrend = $days->map(fn (string $day) => [
             'day' => $day,
-            'label' => \Carbon\Carbon::parse($day)->format('M d'),
+            'label' => \Carbon\Carbon::parse($day)->locale(app()->getLocale())->translatedFormat('M d'),
             'total' => (int) ($auditTrendRows[$day] ?? 0),
         ])->values();
         $anomalyTrend = $days->map(fn (string $day) => [
             'day' => $day,
-            'label' => \Carbon\Carbon::parse($day)->format('M d'),
+            'label' => \Carbon\Carbon::parse($day)->locale(app()->getLocale())->translatedFormat('M d'),
             'total' => (int) ($anomalyTrendRows[$day] ?? 0),
         ])->values();
 
@@ -112,6 +114,7 @@ class DashboardController extends Controller
                 'devices_pending' => $devicesPending,
                 'devices_enrolled' => $devicesEnrolled,
                 'jobs_pending' => $jobsPending,
+                'jobs_active' => $jobsActive,
                 'jobs_failed' => $jobsFailed,
                 'jobs_success' => $jobsSuccess,
                 'packages_total' => PackageModel::query()->count(),

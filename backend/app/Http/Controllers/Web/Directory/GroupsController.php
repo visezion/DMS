@@ -20,7 +20,7 @@ class GroupsController extends DirectoryController
 
     public function index(Request $request): View
     {
-        $q = trim((string) $request->query('q', ''));
+        $q = trim(\App\Support\QueryText::get($request, 'q', ''));
         $groups = DirectoryGroup::query()->when($q !== '', fn ($w) => $w->whereRaw('lower(name) like ?', ['%'.mb_strtolower(str_replace(['%', '_'], '', $q)).'%']))->orderBy('name')->paginate(50)->withQueryString();
         $counts = DirectoryGroupMember::query()->whereIn('group_id', $groups->pluck('id'))->selectRaw('group_id, count(*) as n')->groupBy('group_id')->pluck('n', 'group_id');
 

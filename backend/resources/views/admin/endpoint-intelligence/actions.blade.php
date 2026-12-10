@@ -59,7 +59,7 @@
                             @if (!empty($result->evidence))
                                 <details class="mt-3 rounded-xl border border-slate-200 bg-white p-3">
                                     <summary class="cursor-pointer text-xs font-medium text-slate-700">View evidence</summary>
-                                    <pre class="mt-3 whitespace-pre-wrap break-all text-xs text-slate-600">{{ json_encode($result->evidence, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                                    <pre class="mt-3 whitespace-pre-wrap break-all text-xs text-slate-600">{{ json_encode($result->evidence, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
                                 </details>
                             @endif
                         </article>
@@ -87,7 +87,7 @@
                                     </p>
                                 </div>
                             </div>
-                            <pre class="mt-3 whitespace-pre-wrap break-all text-xs text-slate-600">{{ json_encode($rollback->rollback_args, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                            <pre class="mt-3 whitespace-pre-wrap break-all text-xs text-slate-600">{{ json_encode($rollback->rollback_args, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
                         </article>
                     @empty
                         <div class="rounded-xl border border-slate-200 bg-slate-50 p-6 text-sm text-slate-500">

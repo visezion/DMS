@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ app()->getLocale() }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,7 +15,7 @@
         button { margin-top: 16px; padding: 10px 18px; border: 0; border-radius: 6px; background: var(--brand-primary-strong, #0f4c81); color: var(--brand-primary-on-strong, #fff); font: inherit; cursor: pointer; }
         .ok { background: #ecfdf5; border: 1px solid #6ee7b7; padding: 12px; border-radius: 8px; }
         .err { color: #b91c1c; font-size: 13px; }
-        .trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+        .trap { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); opacity: 0; pointer-events: none; }
     </style>
 </head>
 <body>
@@ -27,6 +27,7 @@
     @else
         <p>Describe the problem or what you need. Do not include passwords.</p>
     @endif
+    @unless ($done)
     <form method="post" action="{{ route('helpdesk.request.submit', ['token' => $token]) }}" data-request-form>
         @csrf
         <input type="hidden" name="stamp" value="{{ $stamp }}">
@@ -38,6 +39,7 @@
         @foreach ($errors->all() as $message)<p class="err">{{ $message }}</p>@endforeach
         <button type="submit">Send request</button>
     </form>
+    @endunless
 </main>
 </body>
 </html>

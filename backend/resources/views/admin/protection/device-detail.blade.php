@@ -427,7 +427,7 @@
                             <tr>
                                 <td><x-protection.time :value="$event['occurred_at']" /></td>
                                 <td><x-protection.severity :severity="$event['severity']" /></td>
-                                <td><span class="pr-mono text-xs">{{ $event['type'] }}</span>@if ($event['message'])<p class="text-xs text-slate-600">{{ $event['message'] }}</p>@endif
+                                <td><span class="text-xs font-medium" title="{{ $event['type'] }}">{{ ProtectionFormat::eventTypeLabel($event['type']) }}</span>@if ($event['message'])<p class="text-xs text-slate-600">{{ $event['message'] }}</p>@endif
                                     @if (! empty($event['details']))<details class="mt-1"><summary class="pr-summary text-[11px] text-slate-500 underline">details</summary><pre class="pr-code mt-1">{{ ProtectionFormat::json($event['details']) }}</pre></details>@endif</td>
                                 <td class="text-xs text-slate-500">{{ $event['source'] }}</td>
                             </tr>

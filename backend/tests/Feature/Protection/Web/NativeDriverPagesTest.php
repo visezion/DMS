@@ -154,7 +154,7 @@ class NativeDriverPagesTest extends TestCase
             ->assertSee('id="cv-provider"', false)
             ->assertSee('DMS Kernel Protection (research) - C: needs a capable driver')
             ->assertSee('data-native-notice', false)
-            ->assertSee('system_volume')
+            ->assertSee('can protect the system volume')
             ->assertSee('data-pick-volume="D:"', false)
             ->assertSee('data-disk-option', false);
 
@@ -191,9 +191,9 @@ class NativeDriverPagesTest extends TestCase
         // The review step counts the targeted devices that cannot honour it (this lab device reports no system_volume capability).
         $this->get(route('admin.protection.actions.review', $token))->assertOk()
             ->assertSee('data-native-advice', false)
-            ->assertSee('driver_lacks_capability')
-            ->assertSee('system_volume_not_ready')
-            ->assertSee('disk_overlay');
+            ->assertSee('no driver that can protect the system volume')
+            ->assertSee('readiness problems')
+            ->assertSee('A disk overlay needs a driver that supports it');
 
         $this->confirm($token, ['provider' => 'native', 'volume' => 'C:', 'protect' => '1', 'overlay_type' => 'disk', 'overlay_max_mb' => '4096', 'restart_when' => 'none'])
             ->assertSessionHasNoErrors();

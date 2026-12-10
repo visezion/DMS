@@ -10,50 +10,56 @@
             <h3 class="text-lg font-semibold text-slate-900">Create Policy</h3>
             <form method="POST" action="{{ route('admin.intelligence.autonomous.policies.store') }}" class="mt-4 space-y-4">
                 @csrf
+                @if($errors->any())
+                    <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert" data-policy-errors>
+                        @foreach($errors->all() as $message)<p>{{ $message }}</p>@endforeach
+                    </div>
+                @endif
                 <div class="grid gap-4 md:grid-cols-2">
                     <div class="md:col-span-2">
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Name</label>
-                        <input name="name" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" required>
+                        <input name="name" value="{{ old('name') }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" required>
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Scope Type</label>
                         <select name="scope_type" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                             @foreach(['global', 'tenant', 'group', 'device', 'incident_type', 'finding_type'] as $scope)
-                                <option value="{{ $scope }}">{{ \Illuminate\Support\Str::headline($scope) }}</option>
+                                <option value="{{ $scope }}" @selected(old('scope_type', 'global') === $scope)>{{ \Illuminate\Support\Str::headline($scope) }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Scope Id</label>
-                        <input name="scope_id" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" placeholder="optional">
+                        <input name="scope_id" value="{{ old('scope_id') }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" placeholder="optional">
+                        <p class="mt-1 text-[11px] text-slate-500">A group or a device scope needs the ID of an existing group or device.</p>
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Trigger Type</label>
-                        <input name="trigger_type" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" value="any" required>
+                        <input name="trigger_type" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" value="{{ old('trigger_type', 'any') }}" required>
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Autonomy Mode</label>
                         <select name="autonomy_mode" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                             @foreach(['recommend_only', 'approval_required', 'auto_execute'] as $mode)
-                                <option value="{{ $mode }}">{{ \Illuminate\Support\Str::headline(str_replace('_', ' ', $mode)) }}</option>
+                                <option value="{{ $mode }}" @selected(old('autonomy_mode', 'recommend_only') === $mode)>{{ \Illuminate\Support\Str::headline(str_replace('_', ' ', $mode)) }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Minimum Risk Score</label>
-                        <input type="number" name="minimum_risk_score" min="0" max="100" value="0" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <input type="number" name="minimum_risk_score" min="0" max="100" value="{{ old('minimum_risk_score', 0) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Minimum Confidence</label>
-                        <input type="number" name="minimum_confidence" min="0" max="100" value="70" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <input type="number" name="minimum_confidence" min="0" max="100" value="{{ old('minimum_confidence', 70) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Max Actions / Hour</label>
-                        <input type="number" name="max_actions_per_hour" min="1" max="100" value="4" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <input type="number" name="max_actions_per_hour" min="1" max="100" value="{{ old('max_actions_per_hour', 4) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Cooldown Minutes</label>
-                        <input type="number" name="cooldown_minutes" min="0" max="1440" value="30" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <input type="number" name="cooldown_minutes" min="0" max="1440" value="{{ old('cooldown_minutes', 30) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                     </div>
                 </div>
 
@@ -62,7 +68,7 @@
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Allowed Actions</label>
                         <select name="allowed_actions[]" multiple class="mt-1.5 h-56 w-full rounded-xl border border-slate-300 px-4 py-3">
                             @foreach($catalog as $entry)
-                                <option value="{{ $entry['key'] }}">{{ $entry['display_name'] }}</option>
+                                <option value="{{ $entry['key'] }}" @selected(in_array($entry['key'], (array) old('allowed_actions', []), true))>{{ $entry['display_name'] }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -70,19 +76,19 @@
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Blocked Actions</label>
                         <select name="blocked_actions[]" multiple class="mt-1.5 h-56 w-full rounded-xl border border-slate-300 px-4 py-3">
                             @foreach($catalog as $entry)
-                                <option value="{{ $entry['key'] }}">{{ $entry['display_name'] }}</option>
+                                <option value="{{ $entry['key'] }}" @selected(in_array($entry['key'], (array) old('blocked_actions', []), true))>{{ $entry['display_name'] }}</option>
                             @endforeach
                         </select>
                     </div>
                 </div>
 
                 <label class="inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                    <input type="checkbox" name="requires_rollback_plan" value="1" class="rounded border-slate-300">
+                    <input type="checkbox" name="requires_rollback_plan" value="1" @checked(old('requires_rollback_plan')) class="rounded border-slate-300">
                     Require rollback plan for eligible actions
                 </label>
 
                 <label class="inline-flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
-                    <input type="checkbox" name="enabled" value="1" checked class="rounded border-slate-300">
+                    <input type="checkbox" name="enabled" value="1" @checked(old('_token') === null || old('enabled')) class="rounded border-slate-300">
                     Enabled
                 </label>
 
@@ -103,7 +109,11 @@
                             </div>
                             <div>
                                 <label class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Scope</label>
-                                <input name="scope_type" value="{{ $policy->scope_type }}" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3">
+                                <select name="scope_type" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3">
+                                    @foreach(['global', 'tenant', 'group', 'device', 'incident_type', 'finding_type'] as $scope)
+                                        <option value="{{ $scope }}" @selected($policy->scope_type === $scope)>{{ \Illuminate\Support\Str::headline($scope) }}</option>
+                                    @endforeach
+                                </select>
                             </div>
                             <div>
                                 <label class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Scope Id</label>
@@ -111,7 +121,8 @@
                             </div>
                             <div>
                                 <label class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Trigger</label>
-                                <input name="trigger_type" value="{{ $policy->trigger_type }}" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3">
+                                <input name="trigger_type" value="{{ $policy->trigger_type }}" class="mt-1 w-full rounded-xl border border-slate-300 px-4py-3">
+                                <p class="mt-1 text-[11px] text-slate-500">Write any to match every trigger.</p>
                             </div>
                             <div>
                                 <label class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Mode</label>
@@ -136,10 +147,10 @@
                         @endforeach
                         <div class="mt-3 flex flex-wrap gap-2 text-xs">
                             @foreach($policy->allowed_actions ?? [] as $allowedAction)
-                                <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-700">allow {{ $allowedAction }}</span>
+                                <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-emerald-800"><span>Allowed</span>: <span>{{ \App\Support\EnumLabel::action($allowedAction) }}</span></span>
                             @endforeach
                             @foreach($policy->blocked_actions ?? [] as $blockedAction)
-                                <span class="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-rose-700">block {{ $blockedAction }}</span>
+                                <span class="rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-rose-800"><span>Blocked</span>: <span>{{ \App\Support\EnumLabel::action($blockedAction) }}</span></span>
                             @endforeach
                         </div>
                         <div class="mt-4 flex flex-wrap items-center gap-4">

@@ -4,6 +4,7 @@ namespace App\Services\Security;
 
 use App\Models\JobRun;
 use App\Support\Admin\ReadsControlPlaneSettings;
+use App\Support\ServerMode;
 
 /**
  * The security hardening checks and their score. The Security hardening page and the score in the header both use this:
@@ -38,6 +39,7 @@ final class HardeningControls
         $sessionSecure = (bool) config('session.secure', false);
         $appEnv = strtolower((string) config('app.env', 'local'));
         $httpsConfigured = str_starts_with(strtolower($appUrl), 'https://');
+        $serverMode = ServerMode::current();
 
         $staleActiveRuns = JobRun::query()
             ->whereIn('status', ['pending', 'acked', 'running'])
@@ -47,6 +49,9 @@ final class HardeningControls
             ->whereIn('status', ['failed', 'non_compliant'])
             ->where('updated_at', '>=', now()->subHours(24))
             ->count();
+
+        $trustRoot = app(\App\Services\Trust\TrustRootService::class)->status();
+        $trustRootGood = $trustRoot['state'] === 'ready' && $trustRoot['unpinned_devices'] === 0;
 
         $controls = [
             [
@@ -132,6 +137,31 @@ final class HardeningControls
                 'action_route' => route('admin.docs').'#server-settings',
             ],
             [
+                'title' => 'Run the server in production mode',
+                'status' => $serverMode === ServerMode::PRODUCTION ? 'good' : 'warning',
+                'priority' => 'high',
+                'description' => match ($serverMode) {
+                    ServerMode::PRODUCTION => 'Production mode: HTTPS only, plain HTTP is redirected to HTTPS.',
+                    ServerMode::TESTING => 'Testing mode: plain HTTP only, for a test server. Switch to production in the server menu: sudo dms-setup, Configure Integrations, Server mode.',
+                    default => 'No server mode chosen. Choose it in the server menu: sudo dms-setup, Configure Integrations, Server mode.',
+                },
+                'action_label' => 'How to change it',
+                'action_route' => route('admin.docs').'#server-mode',
+            ],
+            [
+                'title' => 'Agent trust root',
+                'status' => $trustRootGood ? 'good' : 'warning',
+                'priority' => $trustRoot['state'] === 'ready' ? 'high' : 'critical',
+                'description' => match (true) {
+                    $trustRoot['state'] === 'missing' => 'No agent trust root exists: agents cannot verify commands and every job fails with E_SIG_UNKNOWN_KID. Create it.',
+                    $trustRoot['state'] === 'unreadable' => 'The agent trust root private key cannot be read (APP_KEY changed or key file missing). Restore it from a backup.',
+                    $trustRoot['unpinned_devices'] > 0 => 'Some devices do not trust the agent trust root (their jobs fail with E_SIG_UNKNOWN_KID). Reinstall their agent with a new installer.',
+                    default => 'The agent trust root exists and all reporting devices trust it.',
+                },
+                'action_label' => $trustRootGood ? 'Open Certificates' : 'Fix it',
+                'action_route' => route('admin.settings.certificates.index').'#trust-root',
+            ],
+            [
                 'title' => 'Monitor stale active job runs',
                 'status' => $staleActiveRuns === 0 ? 'good' : 'warning',
                 'priority' => 'medium',
@@ -159,7 +189,7 @@ final class HardeningControls
                 'title' => 'Environment posture',
                 'status' => $appEnv === 'production' ? 'good' : 'warning',
                 'priority' => 'high',
-                'description' => $appEnv === 'production' ? 'APP_ENV is production.' : "APP_ENV is {$appEnv}. Use production profile for hardened deployment.",
+                'description' => $appEnv === 'production' ? 'APP_ENV is production.' : 'APP_ENV is "'.$appEnv.'". Use the production profile for a hardened setup.',
                 'action_label' => 'How to change it',
                 'action_route' => route('admin.docs').'#server-settings',
             ],

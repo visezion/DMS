@@ -123,7 +123,7 @@ class BackupAdminController extends Controller
         $this->settings->set(['recipient' => $recipient, 'key_id' => $keyId], $user->id);
         $this->audit->log('backup.key.set', 'backup', 'key', ['key_id' => $old], ['key_id' => $keyId], $user->id);
 
-        return back()->with('status', 'Encryption key set (id '.$keyId.'). The server keeps only the public half. Older backups can only be opened with the key they were made with.');
+        return back()->with('status', 'Encryption key set. The server keeps only the public half. Older backups can only be opened with the key they were made with.');
     }
 
     public function run(Request $request): RedirectResponse
@@ -135,9 +135,10 @@ class BackupAdminController extends Controller
             return back()->withErrors(['backup' => $e->getMessage()]);
         }
 
+        // The file name and the reason are data: they are shown apart from the sentence so the sentence can be translated.
         return $run->status === 'success'
-            ? back()->with('status', 'Backup created: '.$run->file_name)
-            : back()->withErrors(['backup' => 'Backup failed: '.$run->error]);
+            ? back()->with('status', 'Backup created.')->with('status_detail', (string) $run->file_name)
+            : back()->withErrors(['backup' => 'Backup failed. The reason is in the list below.']);
     }
 
     public function verify(Request $request, string $id): RedirectResponse
@@ -146,7 +147,9 @@ class BackupAdminController extends Controller
         $data = $request->validate(['secret' => ['nullable', 'string', 'max:400']]);
         $r = $this->verifier->verify(BackupRun::query()->findOrFail($id), $data['secret'] ?? null, $user->id);
 
-        return $r['ok'] ? back()->with('status', 'Verified ('.$r['level'].'): '.$r['detail']) : back()->withErrors(['backup' => 'Verification FAILED: '.$r['detail']]);
+        return $r['ok']
+            ? back()->with('status', 'Backup verified.')->with('status_detail', $r['detail'])
+            : back()->withErrors(['backup' => 'Verification failed. The reason is in the list below.']);
     }
 
     public function drill(Request $request, string $id): RedirectResponse
@@ -198,6 +201,12 @@ class BackupAdminController extends Controller
         try {
             $this->endpoint->createPolicy($data, $env, $user);
         } catch (\InvalidArgumentException $e) {
+            // A folder problem is flashed as path + problem so the page shows the path as typed next to a translated sentence
+            // (one line; the layout would repeat it as a second line if it were in the error bag).
+            if (preg_match("/^Folder '(.+)': (.+)$/s", $e->getMessage(), $folder) === 1) {
+                return back()->with('folder_error', [$folder[1], $folder[2]])->withInput($request->except(['env_values']));
+            }
+
             return back()->withErrors(['endpoint' => $e->getMessage()])->withInput($request->except(['env_values']));
         }
 

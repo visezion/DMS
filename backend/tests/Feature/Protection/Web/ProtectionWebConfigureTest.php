@@ -110,7 +110,7 @@ class ProtectionWebConfigureTest extends TestCase
         PolicyRule::query()->create(['id' => (string) Str::uuid(), 'policy_version_id' => $version->id, 'order_index' => 0, 'rule_type' => 'time', 'rule_config' => ['timezone' => 'UTC'], 'enforce' => true]);
 
         $token = $this->tokenOf($this->post(route('admin.protection.actions.start'), ['op' => 'configure_policy', 'policy_version_id' => $version->id, 'device_ids' => [$device->id]]));
-        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('has no workstation_protection rule');
+        $this->get(route('admin.protection.actions.review', $token))->assertOk()->assertSee('has no workstation protection rule');
 
         $this->confirm($token, ['policy_version_id' => $version->id, 'restart_when' => 'none']);
 

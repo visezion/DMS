@@ -30,8 +30,8 @@ class ProtectionEventController extends ProtectionWebController
             'can' => $this->access($request)->flags(),
             'events' => $this->linkable($events->paginate($filters + $this->dateBounds($request), self::PER_PAGE, $this->pageNumber($request)), $request),
             'filters' => $filters,
-            'fromInput' => (string) $request->query('from', ''),
-            'toInput' => (string) $request->query('to', ''),
+            'fromInput' => \App\Support\QueryText::get($request, 'from', ''),
+            'toInput' => \App\Support\QueryText::get($request, 'to', ''),
             'types' => $types,
             'severities' => ProtectionStatus::SEVERITIES,
             'groups' => $this->groupOptions(),
@@ -47,26 +47,26 @@ class ProtectionEventController extends ProtectionWebController
     {
         $filters = [];
 
-        $device = strtolower(trim((string) $request->query('device_id', '')));
+        $device = strtolower(trim(\App\Support\QueryText::get($request, 'device_id', '')));
         if (Str::isUuid($device)) {
             $filters['device_id'] = $device;
         }
-        $group = strtolower(trim((string) $request->query('group_id', '')));
+        $group = strtolower(trim(\App\Support\QueryText::get($request, 'group_id', '')));
         if (Str::isUuid($group)) {
             $filters['group_id'] = $group;
         }
-        $type = trim((string) $request->query('type', ''));
+        $type = trim(\App\Support\QueryText::get($request, 'type', ''));
         if ($type !== '') {
             $filters['type'] = mb_substr($type, 0, 100);
         }
-        $severity = array_values(array_intersect(array_filter(array_map('trim', explode(',', (string) $request->query('severity', '')))), ProtectionStatus::SEVERITIES));
+        $severity = array_values(array_intersect(array_filter(array_map('trim', explode(',', \App\Support\QueryText::get($request, 'severity', '')))), ProtectionStatus::SEVERITIES));
         if ($severity !== []) {
             $filters['severity'] = $severity;
         }
         if (in_array($request->query('source'), ['engine', 'server'], true)) {
-            $filters['source'] = (string) $request->query('source');
+            $filters['source'] = \App\Support\QueryText::get($request, 'source');
         }
-        $search = trim((string) $request->query('search', ''));
+        $search = trim(\App\Support\QueryText::get($request, 'search', ''));
         if ($search !== '') {
             $filters['search'] = mb_substr($search, 0, 100);
         }
@@ -85,10 +85,10 @@ class ProtectionEventController extends ProtectionWebController
     private function dateBounds(Request $request): array
     {
         $bounds = [];
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('from', '')) === 1) {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', \App\Support\QueryText::get($request, 'from', '')) === 1) {
             $bounds['from'] = $request->query('from').' 00:00:00';
         }
-        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query('to', '')) === 1) {
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', \App\Support\QueryText::get($request, 'to', '')) === 1) {
             $bounds['to'] = $request->query('to').' 23:59:59';
         }
 

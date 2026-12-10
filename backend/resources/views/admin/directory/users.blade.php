@@ -47,22 +47,22 @@
             <form method="POST" action="{{ route('admin.directory.users.store') }}" class="rounded-2xl bg-white border border-slate-200 p-4 grid gap-3 md:grid-cols-2">
                 @csrf
                 <h3 class="font-semibold md:col-span-2">Add a person</h3>
-                <div><label class="text-xs uppercase text-slate-500">User name *</label><input name="username" required maxlength="190" class="{{ $inputClass }}"></div>
-                <div><label class="text-xs uppercase text-slate-500">Full name</label><input name="display_name" maxlength="255" class="{{ $inputClass }}"></div>
-                <div><label class="text-xs uppercase text-slate-500">Email</label><input name="email" type="email" maxlength="255" class="{{ $inputClass }}"></div>
-                <div><label class="text-xs uppercase text-slate-500">Employee id</label><input name="employee_id" maxlength="120" class="{{ $inputClass }}"></div>
-                <div><label class="text-xs uppercase text-slate-500">Department</label><input name="department" maxlength="190" class="{{ $inputClass }}"></div>
-                <div><label class="text-xs uppercase text-slate-500">Job title</label><input name="title" maxlength="190" class="{{ $inputClass }}"></div>
-                <div><label class="text-xs uppercase text-slate-500">Location</label><input name="location" maxlength="190" class="{{ $inputClass }}"></div>
+                <div><label class="text-xs uppercase text-slate-500">User name *</label><input name="username" value="{{ old('username') }}" required maxlength="190" class="{{ $inputClass }}">@error('username')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror</div>
+                <div><label class="text-xs uppercase text-slate-500">Full name</label><input name="display_name" value="{{ old('display_name') }}" maxlength="255" class="{{ $inputClass }}">@error('display_name')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror</div>
+                <div><label class="text-xs uppercase text-slate-500">Email</label><input name="email" value="{{ old('email') }}" type="email" maxlength="255" class="{{ $inputClass }}">@error('email')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror</div>
+                <div><label class="text-xs uppercase text-slate-500">Employee id</label><input name="employee_id" value="{{ old('employee_id') }}" maxlength="120" class="{{ $inputClass }}">@error('employee_id')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror</div>
+                <div><label class="text-xs uppercase text-slate-500">Department</label><input name="department" value="{{ old('department') }}" maxlength="190" class="{{ $inputClass }}">@error('department')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror</div>
+                <div><label class="text-xs uppercase text-slate-500">Job title</label><input name="title" value="{{ old('title') }}" maxlength="190" class="{{ $inputClass }}">@error('title')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror</div>
+                <div><label class="text-xs uppercase text-slate-500">Location</label><input name="location" value="{{ old('location') }}" maxlength="190" class="{{ $inputClass }}">@error('location')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror</div>
                 <div><label class="text-xs uppercase text-slate-500">Unit</label>
-                    <select name="ou_id" class="{{ $inputClass }}"><option value="">(none)</option>@foreach($ous as $ou)<option value="{{ $ou->id }}">{{ $ou->path }}</option>@endforeach</select></div>
+                    <select name="ou_id" class="{{ $inputClass }}"><option value="">(none)</option>@foreach($ous as $ou)<option value="{{ $ou->id }}" @selected(old('ou_id') === $ou->id)>{{ $ou->path }}</option>@endforeach</select></div>
                 <div class="md:col-span-2 flex items-center gap-3"><button class="rounded bg-skyline text-white px-4 py-2 text-sm">Add person</button>
                     <a href="{{ route('admin.directory.users.import') }}" class="rounded bg-slate-100 text-slate-700 px-3 py-2 text-xs">Import from CSV</a></div>
             </form>
 
             <div class="rounded-2xl bg-white border border-slate-200 p-4">
                 <h3 class="font-semibold mb-2">Units</h3>
-                <p class="text-xs text-slate-600 mb-3">Units group people, groups and computers, for example by campus or lab. They can be nested.</p>
+                <p class="text-xs text-slate-600 mb-3">Units are folders for people, groups and computers, for example by campus or lab. They can be nested.</p>
                 <ul class="text-sm mb-3">
                     @forelse($ous as $ou)
                         <li class="flex items-center justify-between border-b border-slate-100 py-1">
@@ -75,8 +75,8 @@
                 </ul>
                 <form method="POST" action="{{ route('admin.directory.ous.store') }}" class="grid gap-2 md:grid-cols-3">
                     @csrf
-                    <input name="name" required maxlength="190" placeholder="New unit name" class="{{ $inputClass }}">
-                    <select name="parent_id" class="{{ $inputClass }}"><option value="">(top level)</option>@foreach($ous as $ou)<option value="{{ $ou->id }}">inside {{ $ou->path }}</option>@endforeach</select>
+                    <input name="name" required maxlength="190" placeholder="New unit name" value="{{ old('name') }}" class="{{ $inputClass }}">
+                    <select name="parent_id" class="{{ $inputClass }}"><option value="">(top level)</option>@foreach($ous as $ou)<option value="{{ $ou->id }}" @selected((string) old('parent_id') === (string) $ou->id)>@if(app()->getLocale() === 'tr'){{ $ou->path }} içinde @else inside {{ $ou->path }}@endif</option>@endforeach</select>
                     <button class="rounded bg-slate-100 text-slate-800 px-3 py-2 text-sm">Create unit</button>
                 </form>
             </div>

@@ -145,6 +145,18 @@
                     />
                 </div>
 
+                <form method="POST" action="{{ route('admin.login.language') }}" class="mt-4 flex items-center gap-2 text-xs" data-login-language aria-label="{{ __('ui.locale.label') }}">
+                    @csrf
+                    <span class="text-slate-600">{{ __('ui.locale.label') }}</span>
+                    @foreach(\App\Support\LocaleManager::supported() as $localeCode => $localeLabel)
+                        <button type="submit" name="locale" value="{{ $localeCode }}" translate="no" lang="{{ $localeCode }}" @if(app()->getLocale() === $localeCode) aria-current="true" @endif
+                            class="rounded-md border px-2.5 py-1 font-semibold {{ app()->getLocale() === $localeCode ? 'border-sky-700 bg-sky-700 text-white' : 'border-slate-300 bg-white text-slate-700' }}">{{ $localeLabel }}</button>
+                    @endforeach
+                </form>
+
+                @if(session('status'))
+                    <div class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700" data-login-status>{{ session('status') }}</div>
+                @endif
                 @if($errors->any())
                     <div class="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ $errors->first() }}</div>
                 @endif

@@ -49,6 +49,11 @@ the LLDP-MIB remote table over SNMP gives each port's neighbour (name, port, cha
 - **Vendor names (OUI).** Not bundled: the IEEE registry's redistribution terms were not verified. An administrator downloads the free `oui.csv` (or `oui.txt`) from
   standards-oui.ieee.org and imports it under Network > Settings. Without it the vendor shows as unknown.
 
+## Finding an address
+
+`Find an address` searches the addresses DMS has seen (IP, MAC, name, vendor) and the names of enrolled computers. A computer whose name matches is found
+even if no address of it was reported yet; it is then listed under the table with a note. The search never scans the network.
+
 ## Wake-on-LAN across subnets
 
 The protection `wake_on_lan` command already sends the magic packet from an online agent in the target's subnet (`WakeOnLanPlanner` chooses the relay, the agent's `wake_on_lan` handler

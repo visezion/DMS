@@ -105,7 +105,7 @@ class PatchController extends Controller
         return $this->attempt(function () use ($service, $input, $request, $ringId): string {
             $ring = $service->save($input, $this->user($request), $this->actorType($request), $ringId);
 
-            return 'Saved ring '.$ring->name.'.';
+            return 'Saved ring "'.$ring->name.'".';
         });
     }
 
@@ -159,7 +159,8 @@ class PatchController extends Controller
                 app(ActionConfirmation::class)->require($user, $request->input('confirm_password'), 'patch.run.create', 'patch_run', 'new');
             });
         } catch (PatchException $e) {
-            return back()->with('patch_error', ['message' => $e->getMessage(), 'code' => $e->errorCode]);
+            // withInput(): the form keeps what was typed (a ring form with a wrong number used to come back empty).
+            return back()->withInput(request()->except(['confirm_password', 'admin_password', 'password', '_token']))->with('patch_error', ['message' => $e->getMessage(), 'code' => $e->errorCode]);
         }
 
         return redirect()->route('admin.patch.runs.show', ['runId' => $run->id])->with('status', $run->status === 'awaiting_approval'
@@ -294,7 +295,8 @@ class PatchController extends Controller
         try {
             $message = $action();
         } catch (PatchException $e) {
-            return back()->with('patch_error', ['message' => $e->getMessage(), 'code' => $e->errorCode]);
+            // withInput(): the form keeps what was typed (a ring form with a wrong number used to come back empty).
+            return back()->withInput(request()->except(['confirm_password', 'admin_password', 'password', '_token']))->with('patch_error', ['message' => $e->getMessage(), 'code' => $e->errorCode]);
         }
 
         return back()->with('status', is_string($message) ? $message : 'Done.');

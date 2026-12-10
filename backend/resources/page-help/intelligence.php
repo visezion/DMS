@@ -22,7 +22,7 @@ return [
             'High-priority alerts: findings with type, device (or Fleet scope), severity, confidence and when last seen.',
         ],
         'know' => [
-            'Needs the health.read permission. The page only reads data; nothing here changes a device.',
+            'Needs the View health scores permission. The page only reads data; nothing here changes a device.',
             'Scores are only as good as the last check-in. A device with stale or missing data can look better or worse than it really is.',
             'The score and risk engine is a built-in calculation over the telemetry the agent reports. It is not a guarantee that a device is safe.',
         ],
@@ -47,7 +47,7 @@ return [
             'Recent Findings: findings for this device with severity and when they were last seen.',
         ],
         'know' => [
-            'Needs the health.read permission. Read-only page.',
+            'Needs the View health scores permission. Read-only page.',
             'If there is no contributor breakdown yet, the device has not been scored; check that it checks in regularly.',
         ],
         'related' => [
@@ -73,7 +73,7 @@ return [
             'Raw Snapshot: the complete stored payload.',
         ],
         'know' => [
-            'Needs the health.read permission. Read-only.',
+            'Needs the View health scores permission. Read-only.',
             'The raw data can be long and may contain hostnames, usernames and network details. Share screenshots with care.',
         ],
         'related' => [
@@ -94,7 +94,7 @@ return [
             'Recent Action Outcomes: remediation actions that ran for this device, with status, job reference and age.',
         ],
         'know' => [
-            'Needs the health.read permission. Read-only.',
+            'Needs the View health scores permission. Read-only.',
             'The summary is built from stored scores and findings. It is a snapshot; check the freshness on the device health page before relying on it.',
         ],
         'related' => [
@@ -120,7 +120,7 @@ return [
             'Current risk queue table: Finding, Priority (severity), Status, Device and Action.',
         ],
         'know' => [
-            'Needs the risk.read permission. Read-only.',
+            'Needs the View risk scores permission. Read-only.',
             'Data Gaps lower your confidence in the numbers: a device with no recent score is not necessarily safe.',
             'A finding with no linked device shows No linked action; there is nothing to open for it.',
         ],
@@ -145,7 +145,7 @@ return [
             'No summary available means the incident has not had a narrative built yet.',
         ],
         'know' => [
-            'Needs the incidents.read permission. Read-only.',
+            'Needs the View incidents permission. Read-only.',
             'Incidents are produced by the built-in correlation of findings. Confidence is an estimate, not proof.',
         ],
         'related' => [
@@ -166,7 +166,7 @@ return [
             'Narrative Versions: generated summaries of the incident, numbered by version, with the time each was generated.',
         ],
         'know' => [
-            'Needs the incidents.read permission. Read-only.',
+            'Needs the View incidents permission. Read-only.',
             'If no events or narratives are attached, the incident has not been built out yet; this is normal for new incidents.',
         ],
         'related' => [
@@ -194,10 +194,11 @@ return [
             'Workflow box in the side panel: the suggested order of steps (explain, check risk, approve, remediate).',
         ],
         'know' => [
-            'Needs the assistant.use permission.',
+            'Needs the Use the guided assistant permission.',
             'Without an AI model the assistant answers from fixed rules and stored data. It still works, but it is less flexible. The model is set under Settings, Integrations.',
             'The assistant only recommends. It does not run remediation, approve anything or change a device from this page.',
             'Answers can be wrong or incomplete. Check the cited data before acting on a recommendation.',
+            'Answers are written in English, also on the Turkish page. The headings and labels around them follow your language.',
         ],
         'related' => [
             ['Fleet health', 'admin.intelligence.health'],
@@ -221,7 +222,7 @@ return [
             'A message under the table after each click (or the reason it was refused).',
         ],
         'know' => [
-            'Needs the remediation.approve permission.',
+            'Needs the Approve remediation permission.',
             'Protection approvals cannot be decided here. They have their own permission and password confirmation and are refused by this page; use the protection area instead.',
             'The list shows the latest 40 requests. Approve and Reject act immediately, with no confirmation question.',
             'Workflow approvals from Automation are decided on the run page, not here.',
@@ -253,7 +254,7 @@ return [
             'Recent Results: action ID, result status, job ID and age, with an output log when one exists.',
         ],
         'know' => [
-            'Needs the remediation.read permission to see the page. The Approve, Execute and Rollback requests are checked again on the server.',
+            'Needs the View remediation plans permission to see the page. The Approve, Execute and Rollback requests are checked again on the server.',
             'A plan that requires approval cannot run until it is approved. Workstation protection actions are handed to the protection module, which applies its own approvals and rules.',
             'Rollback is limited: it works only when the device reported a rollback hint for that action. Otherwise the request is only recorded as requested.',
             'Protection and freeze actions are refused as rollback targets here.',
@@ -280,7 +281,7 @@ return [
             'n/a means the value was not reported.',
         ],
         'know' => [
-            'Needs the remediation.read permission. Read-only.',
+            'Needs the View remediation plans permission. Read-only.',
             'Failed actions may need manual review or a rollback from the Remediation page.',
             'A rollback record with status requested only means someone asked for it; it does not prove the change was undone.',
         ],
@@ -294,10 +295,10 @@ return [
     'admin.intelligence.autonomy' => [
         'purpose' => 'Sets how much the platform may do on its own for remediation, per scope. This feature is marked experimental.',
         'actions' => [
-            'Save Policy: creates or updates the policy for the chosen Scope Type and Scope ID. The result is printed in the Save Output box.',
+            'Save Policy: creates or updates the policy for the chosen Scope Type and Scope ID. A message at the top of the page says whether it was saved. For Device and Group the Scope ID must be the ID of an existing one.',
             'Scope Type: Global, Tenant, Group or Device. Scope ID is required for everything except Global.',
             'Autonomy Level: Off, Advisory, Semi Auto or Auto.',
-            'Max Parallel Actions: how many actions may run at the same time (1 to 100, default 5).',
+            'Maximum parallel actions: how many actions may run at the same time (1 to 100, default 5).',
             'Header buttons: Open Remediation, Approvals, Action History and Ask AI Assistant.',
         ],
         'sees' => [
@@ -306,7 +307,7 @@ return [
             'Current Policies: scope and ID, level, active or inactive, max parallel actions and last update.',
         ],
         'know' => [
-            'Needs the autonomy.manage permission. The Experimental badge is shown because this feature is not proven in production.',
+            'Needs the Manage AI autonomy level permission. The Experimental badge is shown because this feature is not proven in production.',
             'This page saves the setting only. It does not run anything by itself. Actions are still limited by plan approvals and the safety checks of the remediation flow.',
             'Advisory is the safe starting level. Raise it only after you have watched the results on the Remediation and Action History pages.',
             'The separate Autonomous Response pages have their own, more detailed policies.',
@@ -338,7 +339,7 @@ return [
             'Pages of 20 decisions, newest first.',
         ],
         'know' => [
-            'Viewing needs autonomous.read. Approve and Reject need autonomous.approve. Execute and Rollback need autonomous.execute.',
+            'Viewing needs the View autonomous actions permission. Approve and Reject need the Approve autonomous actions permission. Execute and Rollback need the Run autonomous actions permission.',
             'Experimental. It has not been verified on real devices in production, so treat Auto modes with care and start with approval required.',
             'Buttons act at once with no confirmation question. Executing creates real remediation work.',
             'With no AI model, confidence and rationale come from fixed rules, not from a learned model.',
@@ -365,7 +366,7 @@ return [
             'Execution Results: each action name and its status, with the command payload when stored.',
         ],
         'know' => [
-            'Needs the autonomous.read permission.',
+            'Needs the View autonomous actions permission.',
             'Experimental. The confidence number is the engine estimate, not a guarantee that the action is correct or safe.',
             'No evidence factors recorded or no execution records simply means nothing has been recorded yet.',
         ],
@@ -388,11 +389,12 @@ return [
         'sees' => [
             'Autonomy mode values: Recommend Only, Approval Required, Auto Execute.',
             'Scope types: Global, Tenant, Group, Device, Incident Type, Finding Type.',
+            'A Group or Device scope needs the ID of a group or device that exists in DMS; an ID that does not exist is refused with a message under the field. Global needs no ID.',
             'Current Policies: one editable form per policy, with allow and block tags for its actions.',
             'Badges: Experimental, and Rule-based mode when no AI model is configured.',
         ],
         'know' => [
-            'Viewing needs autonomous.read. Saving and updating need autonomous.manage.',
+            'Viewing needs the View autonomous actions permission. Saving and updating need the Manage autonomous response permission.',
             'Experimental. Auto Execute lets the engine act without a person; use it only for low-impact actions and keep Approval Required as the default.',
             'The update form keeps the allowed and blocked actions that were already stored; to change them, review the saved tags after updating.',
             'Rate limits (max per hour, cooldown) are the main brake against repeated actions.',
@@ -419,7 +421,7 @@ return [
             'Badges: Experimental, and Rule-based mode when no AI model is configured.',
         ],
         'know' => [
-            'Viewing needs autonomous.read. Saving and updating need autonomous.manage.',
+            'Viewing needs the View autonomous actions permission. Saving and updating need the Manage autonomous response permission.',
             'Experimental. A mapping only suggests candidate actions; policies decide whether one may run and in which mode.',
             'A mapping does nothing unless Enabled is ticked.',
         ],
@@ -444,7 +446,7 @@ return [
             'Execution: the strategy used to carry it out.',
         ],
         'know' => [
-            'Needs the autonomous.read permission.',
+            'Needs the View autonomous actions permission.',
             'Experimental. The safety class and recommended approval are guidance for your policies, not a guarantee about what happens on a device.',
             'Use the approval recommendation when you choose a policy mode for an action.',
         ],
@@ -465,10 +467,11 @@ return [
         'sees' => [
             'Simulation Preview: recommended action, mode and status, rationale and the full preview as JSON.',
             'Before you run a simulation the preview area only shows a hint.',
+            'The form labels and preview headings are written out in plain words (for example Trigger source, Risk score); the rationale lists the matched signals and the recommended action in your language.',
             'Device, finding and incident lists show the 50 most recent entries.',
         ],
         'know' => [
-            'Needs the autonomous.manage permission.',
+            'Needs the Manage autonomous response permission.',
             'Experimental. Run Simulation is safe. Create Decision is not a simulation: it writes a decision that may then be approved or executed from the Decisions page, depending on the policy.',
             'Simulation results depend on the policies and mappings you have saved, so empty policies give a manual review result.',
         ],
@@ -485,8 +488,8 @@ return [
     'admin.automation.index' => [
         'purpose' => 'The home of workflows: automations that run on a schedule, on a DMS event or by hand. Anything that changes protection, power or software waits for a person approval, and every step is recorded.',
         'actions' => [
-            'New workflow: opens an empty workflow form (needs automation.edit).',
-            'Use this template: starts a new workflow from a ready-made template (needs automation.edit).',
+            'New workflow: opens an empty workflow form (needs the Edit automations permission).',
+            'Use this template: starts a new workflow from a ready-made template (needs the Edit automations permission).',
             'Workflow name link: opens the workflow to review, dry run, run or publish it.',
             'Run links under Waiting for an approval and Recent runs: open the run page.',
         ],
@@ -498,7 +501,7 @@ return [
             'Recent runs: workflow name, a dry run tag, and status.',
         ],
         'know' => [
-            'Needs the automation.view permission. Creating and editing needs automation.edit, running needs automation.run, publishing needs automation.publish.',
+            'Needs the View automations permission. Creating and editing needs the Edit automations permission, running needs the Run automations permission, publishing needs the Publish automations permission.',
             'New workflows are saved as drafts and cannot run for real until a person publishes them.',
             'There is no API route and no AI path that publishes, runs or approves a workflow.',
         ],
@@ -524,9 +527,9 @@ return [
             'Error box: if the definition is not accepted, the reasons are shown above the form.',
         ],
         'know' => [
-            'Needs the automation.edit permission.',
+            'Needs the Edit automations permission.',
             'Actions marked change need an approval.require step before them.',
-            'Saving only creates a draft. Test it with a dry run, then have someone with automation.publish publish it.',
+            'Saving only creates a draft. Test it with a dry run, then have someone with the Publish automations permission publish it.',
         ],
         'related' => [
             ['Automation', 'admin.automation.index'],
@@ -537,21 +540,21 @@ return [
     'admin.automation.workflows.show' => [
         'purpose' => 'Shows one workflow, its status and safety checks, and lets you dry run, run, publish, archive or edit it.',
         'actions' => [
-            'Dry run: runs the workflow in simulation, optionally against a sample device. Steps that would change something are only simulated (needs automation.edit).',
-            'Run now: starts a real run, only for published workflows (needs automation.run). You may pick one device or use the targets in the workflow.',
-            'Publish: makes a draft or archived workflow live (needs automation.publish).',
-            'Archive: retires the workflow (needs automation.publish).',
-            'The pre-approval switch on a workflow: lets changing steps run without an approval step. Needs automation.publish and platform.admin, and is not offered for AI drafts.',
+            'Dry run: runs the workflow in simulation, optionally against a sample device. Steps that would change something are only simulated (needs the Edit automations permission).',
+            'Run now: starts a real run, only for published workflows (needs the Run automations permission). You may pick one device or use the targets in the workflow.',
+            'Publish: makes a draft or archived workflow live (needs the Publish automations permission).',
+            'Archive: retires the workflow (needs the Publish automations permission).',
+            'The pre-approval switch on a workflow: lets changing steps run without an approval step. Needs the Publish automations permission and the Administer the platform permission, and is not offered for AI drafts.',
             'Save as new draft version: saves your JSON edits as a new version.',
         ],
         'sees' => [
             'Status and version, plus a note when it was drafted by AI or is pre-approved.',
             'Safety problems: a list of issues found in the definition that should be fixed before publishing.',
-            'Definition (JSON): editable with automation.edit, otherwise shown read-only.',
+            'Definition (JSON): editable with the Edit automations permission, otherwise shown read-only.',
             'Runs: the runs of this workflow with date, a dry run tag and status.',
         ],
         'know' => [
-            'Needs the automation.view permission to open the page.',
+            'Needs the View automations permission to open the page.',
             'Saving an edit creates a new draft version and removes any pre-approval, so it must be published again.',
             'An AI drafted workflow must be reviewed step by step by a person before publishing.',
             'Pre-approval removes the approval pause for changing steps. Use it only for workflows you fully trust.',
@@ -574,7 +577,7 @@ return [
             'Status on the right: for example running, awaiting approval, succeeded, failed or cancelled.',
         ],
         'know' => [
-            'Needs the automation.view permission. Read-only.',
+            'Needs the View automations permission. Read-only.',
             'Dry runs are marked and never change anything.',
         ],
         'related' => [
@@ -586,8 +589,8 @@ return [
     'admin.automation.runs.show' => [
         'purpose' => 'Shows every step of one workflow run and what became of it, and is where a waiting approval is decided.',
         'actions' => [
-            'Approve and Reject (with an optional note): decide the approval step of a run that is awaiting approval (needs automation.run).',
-            'Cancel this run: stops a run that has not finished (needs automation.run).',
+            'Approve and Reject (with an optional note): decide the approval step of a run that is awaiting approval (needs the Run automations permission).',
+            'Cancel this run: stops a run that has not finished (needs the Run automations permission).',
             'All runs: returns to the runs list.',
         ],
         'sees' => [
@@ -596,7 +599,7 @@ return [
             'Steps: step ID, action, a simulated tag for dry runs, status (with attempt number when retried) and a message.',
         ],
         'know' => [
-            'Needs the automation.view permission to open the page.',
+            'Needs the View automations permission to open the page.',
             'Approving it asks for your password; the person who started the run may approve it.',
             'Dry runs never change anything: simulated steps are only shown as what would happen.',
         ],
@@ -613,7 +616,7 @@ return [
             'Explain (patch run): explains a chosen patch run.',
             'Explain (workflow run): explains a chosen automation run.',
             'Draft reply: drafts a reply for a chosen help desk ticket. It is saved as an internal draft comment only a person can publish.',
-            'Create a draft (Suggest a workflow): turns a goal you type into a draft workflow to review and publish yourself (needs automation.edit).',
+            'Create a draft (Suggest a workflow): turns a goal you type into a draft workflow to review and publish yourself (needs the Edit automations permission).',
             'AI model settings: opens the integrations page where the model is connected.',
         ],
         'sees' => [
@@ -622,7 +625,7 @@ return [
             'Result box: the answer, marked AI proposal (not applied) or Rule-based answer, with the model name.',
         ],
         'know' => [
-            'Needs the ai.use permission. Each helper call is limited to 20 per minute.',
+            'Needs the Use AI helpers permission. Each helper call is limited to 20 per minute.',
             'With a model connected, prompts contain only your organisation data, trimmed and scrubbed of secrets, and every call is audited.',
             'DMS ships no model weights. You download the model and accept its licence; the licence note is guidance, not legal advice.',
             'AI answers can be wrong. Check them before acting.',
@@ -645,7 +648,7 @@ return [
             'Tags: legacy, and legacy plus experimental for the autonomy pages.',
         ],
         'know' => [
-            'Needs the automation.view permission. Each link also needs its own permission.',
+            'Needs the View automations permission. Each link also needs its own permission.',
             'The legacy pages keep their data and routes, but overlap with workflows. Prefer a workflow for anything new, because workflows have approvals, a dry run and a full audit trail.',
             'Workflow approvals are decided on the run page, not on the legacy Approvals page.',
         ],

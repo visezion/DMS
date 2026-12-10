@@ -12,7 +12,7 @@
             <x-ui.button :href="route('admin.backups.endpoints')" icon="monitor">Endpoint file backup</x-ui.button>
         </x-ui.page-header>
 
-        @if (session('status'))<x-ui.alert tone="success"><span data-backup-status>{{ session('status') }}</span></x-ui.alert>@endif
+        @if (session('status'))<x-ui.alert tone="success"><span data-backup-status>{{ session('status') }}</span>@if (session('status_detail')) @include('admin.backups.partials.verify-detail', ['text' => session('status_detail')])@endif</x-ui.alert>@endif
         @if ($errors->any())<x-ui.alert tone="danger">@foreach ($errors->all() as $m)<p data-backup-error>{{ $m }}</p>@endforeach</x-ui.alert>@endif
         @if ($stale)<x-ui.alert tone="warning"><span data-backup-stale>Backups are enabled but the last successful one is older than {{ config('backup.stale_after_hours') }} hours (or there is none).</span></x-ui.alert>@endif
         @if ($cfg['recipient'] === '')<x-ui.alert tone="warning">No encryption key is set yet. Backups are never written unencrypted, so set a key below first.</x-ui.alert>@endif
@@ -31,16 +31,16 @@
                     <tbody>
                     @forelse ($runs as $run)
                         <tr data-backup-run-id="{{ $run->id }}">
-                            <td>{{ ($run->finished_at ?? $run->created_at)->toDayDateTimeString() }}<br><span class="text-xs">{{ $run->trigger }}</span></td>
+                            <td><span translate="no">{{ ($run->finished_at ?? $run->created_at)->isoFormat('lll') }}</span><br><span class="text-xs">{{ $run->trigger }}</span></td>
                             <td>@if ($run->status === 'success')<x-ui.badge tone="success">Success</x-ui.badge>@elseif ($run->status === 'failed')<x-ui.badge tone="danger">Failed</x-ui.badge><p class="text-xs mt-1">{{ $run->error }}</p>@else<x-ui.badge tone="info">Running</x-ui.badge>@endif</td>
-                            <td class="text-xs">@if ($run->file_name){{ $run->file_name }}<br>{{ $fmtBytes($run->size_bytes) }} · {{ $run->encryption }} · key {{ $run->key_id }}<br><span class="font-mono break-all">{{ $run->sha256 }}</span>@if ($run->pruned)<br><em>pruned</em>@endif @endif</td>
-                            <td class="text-xs">@if ($run->verify_status)<x-ui.badge :tone="$run->verify_status === 'ok' ? 'success' : 'danger'">{{ $run->verify_status === 'ok' ? 'OK' : 'Failed' }} ({{ $run->verify_level }})</x-ui.badge><br>{{ $run->verify_detail }}@else - @endif</td>
+                            <td class="text-xs">@if ($run->file_name)<span translate="no">{{ $run->file_name }}</span><br><span>{{ $fmtBytes($run->size_bytes) }}</span> &middot; <span translate="no">{{ $run->encryption }}</span> &middot; <span>key</span> <code>{{ $run->key_id }}</code><br><span class="font-mono break-all" translate="no">{{ $run->sha256 }}</span>@if ($run->pruned)<br><em>pruned</em>@endif @endif</td>
+                            <td class="text-xs">@if ($run->verify_status)<x-ui.badge :tone="$run->verify_status === 'ok' ? 'success' : 'danger'"><span>{{ $run->verify_status === 'ok' ? 'OK' : 'Failed' }}</span> (<span>{{ $run->verify_level }}</span>)</x-ui.badge><br>@include('admin.backups.partials.verify-detail', ['text' => $run->verify_detail])@else - @endif</td>
                             <td class="text-xs">
                                 @if ($run->drill_status)
                                     <x-ui.badge :tone="$run->drill_status === 'ok' ? 'success' : 'danger'">{{ $run->drill_status === 'ok' ? 'Passed' : 'Failed' }}</x-ui.badge> {{ $run->drill_at?->diffForHumans() }}
                                     <details><summary>Report</summary>
-                                        <p>{{ $run->drill_report['source'] ?? '' }} ({{ $run->drill_report['level'] ?? '' }}, {{ $run->drill_report['seconds'] ?? '' }} s)</p>
-                                        <ul>@foreach (($run->drill_report['checks'] ?? []) as $c)<li>{{ $c['ok'] ? 'ok' : 'FAIL' }} - {{ $c['name'] }}: {{ $c['detail'] }}</li>@endforeach</ul>
+                                        <p><span>{{ $run->drill_report['source'] ?? '' }}</span> (<span>{{ $run->drill_report['level'] ?? '' }}</span>, <span>{{ $run->drill_report['seconds'] ?? '' }} s</span>)</p>
+                                        <ul>@foreach (($run->drill_report['checks'] ?? []) as $c)<li><span>{{ $c['ok'] ? 'ok' : 'FAIL' }}</span> - <span>{{ $c['name'] }}</span>: <span>{{ $c['detail'] }}</span></li>@endforeach</ul>
                                     </details>
                                 @else - @endif
                             </td>
@@ -93,12 +93,12 @@
                     <label class="flex gap-2 items-center"><input type="checkbox" name="enabled" value="1" @checked($cfg['enabled'])> Run scheduled backups</label>
                     <div class="grid grid-cols-3 gap-2">
                         <x-ui.field label="Frequency"><select class="ds-select" name="frequency">@foreach (['hourly', 'daily', 'weekly'] as $f)<option value="{{ $f }}" @selected($cfg['frequency'] === $f)>{{ $f }}</option>@endforeach</select></x-ui.field>
-                        <x-ui.field label="Time (server)"><input class="ds-input" name="time" value="{{ $cfg['time'] }}" pattern="[0-2][0-9]:[0-5][0-9]"></x-ui.field>
+                        <x-ui.field label="Time (server)"><input class="ds-input" name="time" value="{{ old('time', $cfg['time']) }}" pattern="[0-2][0-9]:[0-5][0-9]"></x-ui.field>
                         <x-ui.field label="Weekday (weekly)"><select class="ds-select" name="weekday">@foreach (['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as $i => $d)<option value="{{ $i }}" @selected((int) $cfg['weekday'] === $i)>{{ $d }}</option>@endforeach</select></x-ui.field>
                     </div>
                     <div class="grid grid-cols-2 gap-2">
-                        <x-ui.field label="Keep the newest"><input class="ds-input" type="number" name="keep_last" min="1" max="365" value="{{ $cfg['keep_last'] }}"></x-ui.field>
-                        <x-ui.field label="and anything newer than (days)"><input class="ds-input" type="number" name="keep_days" min="1" max="3650" value="{{ $cfg['keep_days'] }}"></x-ui.field>
+                        <x-ui.field label="Keep the newest"><input class="ds-input" type="number" name="keep_last" min="1" max="365" value="{{ old('keep_last', $cfg['keep_last']) }}"></x-ui.field>
+                        <x-ui.field label="and anything newer than (days)"><input class="ds-input" type="number" name="keep_days" min="1" max="3650" value="{{ old('keep_days', $cfg['keep_days']) }}"></x-ui.field>
                     </div>
                     <label class="flex gap-2 items-center"><input type="checkbox" name="include_env" value="1" @checked($cfg['include_env'])> Include the server .env (needed to rebuild on a new host; contains APP_KEY and passwords)</label>
                     <label class="flex gap-2 items-center"><input type="checkbox" name="include_artifacts" value="1" @checked($cfg['include_artifacts'])> Include uploaded agent releases and package files (can be large)</label>

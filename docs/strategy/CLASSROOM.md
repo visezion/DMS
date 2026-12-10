@@ -66,6 +66,13 @@ The helper is framework-dependent in the solution build; the release script must
 
 `classroom_report` returns the interactive users. The server stores the first and last time a user was seen on a PC during a class (`classroom_attendance`) and the latest state per PC. The agent has no logon-time field; sign-in time is the first report that sees the user, so it is accurate to the report interval (3 minutes while a class runs). Outside classes nothing is polled, so occupancy covers class time only. Attendance rows name users and are deleted after `classroom.attendance_retention_days` (180).
 
+## Controls and offline PCs
+
+The room console says what it did: after Lock, Unlock, Message, Sign out, Restart or Shut down it reports how many PCs got the command, and a second
+note says how many of them are offline. An offline PC does not act at once: the command waits and applies only if the PC comes back online before
+it expires (10 to 30 minutes). With no PC ticked a button acts on every PC of the room, and its confirmation says so ("all PCs of this room").
+Deleting a room or profile and cancelling a class series ask for confirmation; a failed save of the room or profile form keeps what was typed.
+
 ## Privacy and monitoring
 
 Principles: a classroom tool must not become a surveillance tool.

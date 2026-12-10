@@ -67,6 +67,8 @@ class TicketController extends Controller
 
         return view('admin.helpdesk.create', [
             'device' => $device, 'asset' => $asset, 'people' => $this->people(),
+            'devices' => Device::query()->orderBy('hostname')->limit(500)->get(['id', 'hostname']),
+            'assets' => Asset::query()->orderBy('asset_tag')->limit(500)->get(['id', 'asset_tag', 'name']),
             'technicians' => $this->technicians(), 'can' => $this->can($request),
         ]);
     }
@@ -106,6 +108,8 @@ class TicketController extends Controller
             'technicians' => $this->technicians(),
             'device' => $device,
             'asset' => $ticket->asset_id ? Asset::query()->find($ticket->asset_id) : null,
+            'devices' => Device::query()->orderBy('hostname')->limit(500)->get(['id', 'hostname']),
+            'assets' => Asset::query()->orderBy('asset_tag')->limit(500)->get(['id', 'asset_tag', 'name']),
             'health' => $device ? $this->deviceHealth($device) : null,
             'actions' => $device ? $this->deviceActions($device, $request) : [],
             'approval' => $ticket->approval_request_id ? ApprovalRequest::query()->find($ticket->approval_request_id) : null,
@@ -281,7 +285,7 @@ class TicketController extends Controller
         $protection = DeviceProtectionState::query()->where('device_id', $device->id)->first();
 
         return [
-            'status' => $device->status, 'last_seen' => $device->last_seen_at, 'os' => trim($device->os_name.' '.$device->os_version),
+            'status' => $device->presence(), 'last_seen' => $device->last_seen_at, 'os' => trim($device->os_name.' '.$device->os_version),
             'agent' => $device->agent_version, 'protection' => $protection?->effective_state, 'health' => $health,
         ];
     }

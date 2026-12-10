@@ -126,20 +126,20 @@ class BlackoutService
 
         $name = isset($data['name']) && is_string($data['name']) ? trim($data['name']) : '';
         if ($name === '' || mb_strlen($name) > 160) {
-            $errors['name'][] = 'name is required (max 160 characters).';
+            $errors['name'][] = 'Enter a name of up to 160 characters.';
         }
 
         $starts = ProtectionTime::parse($data['starts_at'] ?? null);
         $ends = ProtectionTime::parse($data['ends_at'] ?? null);
         if ($starts === null) {
-            $errors['starts_at'][] = 'starts_at must be a valid ISO-8601 timestamp.';
+            $errors['starts_at'][] = 'The start time must be a valid ISO-8601 timestamp.';
         }
         if ($ends === null) {
-            $errors['ends_at'][] = 'ends_at must be a valid ISO-8601 timestamp.';
+            $errors['ends_at'][] = 'The end time must be a valid ISO-8601 timestamp.';
         }
         if ($starts !== null && $ends !== null) {
             if ($ends->lte($starts)) {
-                $errors['ends_at'][] = 'ends_at must be after starts_at.';
+                $errors['ends_at'][] = 'The end time must be after the start time.';
             } elseif ($starts->diffInDays($ends) > self::MAX_SPAN_DAYS) {
                 $errors['ends_at'][] = sprintf('A blackout period may not be longer than %d days.', self::MAX_SPAN_DAYS);
             }
@@ -152,7 +152,7 @@ class BlackoutService
         } elseif ($targetType === 'all') {
             $targetId = null;
         } elseif (! is_string($targetId) || ! Str::isUuid($targetId)) {
-            $errors['target_id'][] = 'target_id must be a UUID for device and group targets.';
+            $errors['target_id'][] = 'Choose a group or device.';
         } else {
             $exists = $targetType === 'device' ? Device::query()->whereKey($targetId)->exists() : DeviceGroup::query()->whereKey($targetId)->exists();
             if (! $exists) {

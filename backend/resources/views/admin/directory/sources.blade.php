@@ -9,7 +9,7 @@
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <div class="font-medium">{{ $i->name }} <span class="text-xs text-slate-500">({{ $i->connector === 'ldap' ? 'directory server: read-only sync' : 'single sign-on (OpenID Connect)' }})</span></div>
-                        <div class="text-xs mt-1"><span class="rounded-full px-2 py-0.5 bg-slate-100 text-slate-700">{{ $i->state }}</span>
+                        <div class="text-xs mt-1"><span class="rounded-full px-2 py-0.5 bg-slate-100 text-slate-700">{{ \App\Models\ConnectorInstance::stateLabel($i->state) }}</span>
                             @if($i->last_checked_at) checked {{ $i->last_checked_at->diffForHumans() }}@endif</div>
                         @if($i->last_error)<div class="text-xs text-red-700 mt-1">Last error: {{ $i->last_error }}</div>@endif
                     </div>

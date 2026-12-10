@@ -25,6 +25,18 @@ class ConnectorInstance extends Model
     protected $keyType = 'string';
     protected $hidden = ['secrets'];
 
+    /** The state as words for a page ("degraded" is shown as "Partly working": the last check or delivery failed). */
+    public static function stateLabel(?string $state): string
+    {
+        return match ($state) {
+            self::STATE_ENABLED => 'Enabled',
+            self::STATE_DEGRADED => 'Partly working',
+            self::STATE_DISABLED => 'Disabled',
+            self::STATE_UNCONFIGURED => 'Not configured',
+            default => (string) $state,
+        };
+    }
+
     /** The oldest enabled instance of a connector, e.g. the Samba AD connection Group Policy works on. */
     public static function firstEnabled(string $connector): ?self
     {

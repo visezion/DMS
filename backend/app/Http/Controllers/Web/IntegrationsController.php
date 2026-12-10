@@ -15,6 +15,9 @@ use App\Services\Integrations\OutboxDispatcher;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
+use App\Support\IntegrationErrorText;
+use App\Support\UiTextLocalizer;
 
 /**
  * Settings > Integrations. Protected by the settings.manage permission (routes/integrations.php).
@@ -46,9 +49,13 @@ class IntegrationsController extends Controller
         ]);
     }
 
-    public function create(string $connector): View
+    public function create(string $connector): View|RedirectResponse
     {
         abort_unless($this->registry->has($connector), 404);
+        // One PaperCut connection per organisation: send the admin to the existing one (saving a second is refused as a backstop).
+        if ($connector === 'papercut' && ($existing = ConnectorInstance::query()->where('connector', 'papercut')->first()) !== null) {
+            return redirect()->route('admin.integrations.edit', $existing->id);
+        }
 
         return view('admin.integrations.form', [
             'manifest' => $this->registry->manifest($connector),
@@ -61,9 +68,23 @@ class IntegrationsController extends Controller
     public function store(Request $request, string $connector): RedirectResponse
     {
         abort_unless($this->registry->has($connector), 404);
+        $this->assertSafeFolder($connector, (array) $request->input('config', []));
         $instance = $this->manager->create($connector, (string) $request->input('name', ''), (array) $request->input('config', []), $request->user()?->id);
 
-        return redirect()->route('admin.integrations.index')->with('status', "Integration \"{$instance->name}\" saved. It is disabled until you test it and switch it on.");
+        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => 'Integration', 'name' => $this->shownName($instance), 'post' => 'saved. It is disabled until you test it and switch it on.']);
+    }
+
+    /** The default name (the connector's own name) is shown in the reader's language, like the pre-filled form field; a name an admin typed stays as typed. */
+    private function shownName(ConnectorInstance $instance): string
+    {
+        if (! $this->registry->has($instance->connector)) {
+            return $instance->name;
+        }
+        $default = $this->registry->manifest($instance->connector)->name;
+
+        return trim($instance->name) === trim($default)
+            ? app(UiTextLocalizer::class)->translatePlain($default, app()->getLocale())['text']
+            : $instance->name;
     }
 
     public function edit(string $id): View
@@ -83,9 +104,10 @@ class IntegrationsController extends Controller
     {
         $instance = ConnectorInstance::query()->findOrFail($id);
         $clear = array_keys(array_filter((array) $request->input('clear_secret', [])));
+        $this->assertSafeFolder($instance->connector, (array) $request->input('config', []));
         $this->manager->update($instance, (string) $request->input('name', $instance->name), (array) $request->input('config', []), $request->user()?->id, $clear);
 
-        return redirect()->route('admin.integrations.index')->with('status', "Integration \"{$instance->name}\" updated.");
+        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => 'Integration', 'name' => $this->shownName($instance), 'post' => 'updated.']);
     }
 
     public function test(Request $request, string $id): RedirectResponse
@@ -94,10 +116,32 @@ class IntegrationsController extends Controller
         $outcome = $this->manager->test($instance, $request->user()?->id);
 
         $back = redirect()->route('admin.integrations.index');
+        $explained = IntegrationErrorText::explain((string) $outcome->message);
+        // Name, reason and technical detail are separate texts so each one is translated (or left alone) on its own.
+        $back = $back->with('integration_test', ['name' => $this->shownName($instance), 'ok' => (bool) $outcome->ok, 'plain' => $explained['plain'], 'detail' => $explained['detail']]);
 
-        return $outcome->ok
-            ? $back->with('status', "Test succeeded for \"{$instance->name}\": ".$outcome->message)
-            : $back->withErrors(['test' => "Test failed for \"{$instance->name}\": ".$outcome->message]);
+        return $outcome->ok ? $back : $back->withErrors(['test' => $explained['plain']]);
+    }
+
+    /**
+     * A local backup folder must be an absolute path without "..": "../../etc" was accepted when saving and only refused at the
+     * first test.
+     *
+     * @param  array<string,mixed>  $config
+     */
+    private function assertSafeFolder(string $connector, array $config): void
+    {
+        if ($connector !== 'backup_local') {
+            return;
+        }
+        $path = trim((string) ($config['path'] ?? ''));
+        if ($path === '') {
+            return; // the required-field check reports it
+        }
+        $absolute = str_starts_with($path, '/') || str_starts_with($path, '\\') || preg_match('~^[A-Za-z]:[\\\\/]~', $path) === 1;
+        if (! $absolute || preg_match('~(^|[\\\\/])\.\.([\\\\/]|$)~', $path) === 1) {
+            throw ValidationException::withMessages(['path' => 'The folder must be an absolute path without "..", for example /mnt/nas/dms-backups.']);
+        }
     }
 
     public function enable(Request $request, string $id): RedirectResponse
@@ -107,12 +151,12 @@ class IntegrationsController extends Controller
         // button that could only fail.
         if (! $instance->enabled && ($instance->last_checked_at === null || $instance->last_error !== null)) {
             return redirect()->route('admin.integrations.index')->withErrors(['enable' => $instance->last_checked_at === null
-                ? "Test \"{$instance->name}\" first: it is switched on only after a test that succeeds."
-                : "The last test of \"{$instance->name}\" failed. Correct the settings and test again before switching it on."]);
+                ? 'Test this integration first: it is switched on only after a test that succeeds.'
+                : 'The last test of this integration failed. Correct the settings and test again before switching it on.']);
         }
         $this->manager->setEnabled($instance, true, $request->user()?->id);
 
-        return redirect()->route('admin.integrations.index')->with('status', "\"{$instance->name}\" is enabled.");
+        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => '', 'name' => $this->shownName($instance), 'post' => 'is enabled.']);
     }
 
     public function disable(Request $request, string $id): RedirectResponse
@@ -120,7 +164,7 @@ class IntegrationsController extends Controller
         $instance = ConnectorInstance::query()->findOrFail($id);
         $this->manager->setEnabled($instance, false, $request->user()?->id);
 
-        return redirect()->route('admin.integrations.index')->with('status', "\"{$instance->name}\" is disabled. Its settings and queued items are kept.");
+        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => '', 'name' => $this->shownName($instance), 'post' => 'is disabled. Its settings and queued items are kept.']);
     }
 
     public function destroy(Request $request, string $id): RedirectResponse

@@ -258,22 +258,22 @@ return [
         'purpose' => 'Send actions to devices and follow their progress. A job is one action aimed at a device or a group, and it produces one run per device.',
         'actions' => [
             'Queue New Job: choose a job type, a target (device or group), priority and stagger seconds, give a payload as JSON, then press Queue Job.',
-            'Quick Templates fill in a payload for a chosen job type, such as run_command, create_snapshot, restore_snapshot, update_agent, uninstall_agent, install_custom, uninstall_exe or reconcile_software_inventory.',
+            'Quick Templates fill in a payload for a chosen job type, such as Run command, Create snapshot, Restore snapshot, Update agent, Uninstall agent, Install custom package, Uninstall EXE or Reconcile software inventory.',
             'The status filter and the quick filter box narrow the Jobs Timeline.',
             'Details opens the job. Re-run repeats a job with the same payload and target after confirmation.',
-            'Store + Clear Completed saves a snapshot and clears completed jobs. Store + Clear All does the same for all jobs.',
+            'Archive and clear completed saves a snapshot and clears completed jobs. Archive and clear all does the same for all jobs.',
         ],
         'sees' => [
             'Header chips: kill switch enabled or disabled, retry attempts and backoff seconds.',
             'Jobs Timeline columns: Job, Type, Target, Status, Priority, Created, Actions.',
-            'Statuses: pending, acked, running, completed, failed, non_compliant, cancelled, expired.',
+            'Statuses: pending, acked, running, completed, failed, not compliant, cancelled, expired.',
             'Runtime Policy Snapshot: kill switch, retry policy, backoff and allowed hashes. Change them in the settings page, not here.',
             'Jobs that were skipped because the software was already installed show a "Skipped installed" count.',
         ],
         'know' => [
             'When the kill switch is on, new commands are not sent to devices.',
-            'run_command is off by default on agents. A device runs it only after a signed agent policy enables it, and only for allowlisted script hashes.',
-            'Store + Clear All cannot be undone in the interface.',
+            'Run command is off by default on agents. A device runs it only after a signed agent policy enables it, and only for allowlisted script hashes.',
+            'Archive and clear all cannot be undone in the interface.',
             'Workstation Protection jobs cannot be re-run from here.',
             'Jobs that can never finish are closed every 15 minutes: cancelled when the device was deleted, expired when it did not pick the job up before it expired or sent no answer within 24 hours. The reason is in the last error of the run.',
         ],
@@ -552,6 +552,7 @@ return [
         ],
         'know' => [
             'Keep one stable active release for production.',
+            'An installer cannot be built while the server has no agent trust root: a red warning explains it and links to Settings, Certificates and trust, where a platform administrator creates the root.',
             'Over HTTPS the command trusts only the certificate authority of this server, so a new PC needs nothing installed. The address in the command must be in the server certificate; if it is not, a red warning names it.',
             'Auto build runs on the Laravel server and needs the .NET 8 SDK and PowerShell. Do not close the tab while it builds.',
             'Downgrade is not supported below version 1.7.0, because the device loses its protected key.',
@@ -570,6 +571,7 @@ return [
         'actions' => [
             'Read the list from newest to oldest.',
             'Use the paging links under the table to go to older entries.',
+            'Press Show details on a row to see the IP address and what changed (before and after). Secrets are never shown. A date that is not valid is reported above the table.',
         ],
         'sees' => [
             'Columns: # (entry number), Action, Entity (type and ID), Actor User, Actor Device and When.',

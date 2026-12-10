@@ -4,7 +4,7 @@
         @if ($articles->isEmpty())
             <x-protection.empty class="mt-3" title="No articles">@if ($manage)Write the first article with New article.@else Nothing has been published yet.@endif</x-protection.empty>
         @else
-            <ul class="mt-3 divide-y divide-slate-100" data-kb-list>@foreach ($articles as $a)<li class="py-2"><a class="font-medium text-skyline underline" href="{{ route('admin.helpdesk.kb.show', ['slug' => $a->slug]) }}">{{ $a->title }}</a> @if ($a->status !== 'published')<x-protection.badge tone="amber">draft</x-protection.badge>@endif <span class="text-xs text-slate-500">{{ $a->category }}</span></li>@endforeach</ul>
+            <ul class="mt-3 divide-y divide-slate-100" data-kb-list>@foreach ($articles as $a)<li class="py-2"><a class="font-medium text-skyline underline" href="{{ route('admin.helpdesk.kb.show', ['slug' => $a->slug]) }}"><span translate="no">{{ $a->title }}</span></a> @if ($a->status !== 'published')<x-protection.badge tone="amber">Draft</x-protection.badge>@endif <span class="text-xs text-slate-600" translate="no">{{ $a->category }}</span></li>@endforeach</ul>
             <div class="mt-3">{{ $articles->links() }}</div>
         @endif
     </section>

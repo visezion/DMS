@@ -2,8 +2,8 @@
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         @forelse ($switches as $s)
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 first:border-0" data-switch="{{ $s->address }}">
-                <div><a class="font-semibold underline" href="{{ route('admin.network.switches.show', ['switchId' => $s->id]) }}">{{ $s->name }}</a>
-                    <span class="text-sm text-slate-600">{{ $s->address }} &middot; {{ $s->last_poll_status === 'ok' ? 'read '.$s->last_polled_at?->diffForHumans() : ($s->last_poll_status === 'failed' ? 'last read failed: '.$s->last_error : 'not read yet') }}</span></div>
+                <div><a class="font-semibold underline" href="{{ route('admin.network.switches.show', ['switchId' => $s->id]) }}" translate="no">{{ $s->name }}</a>
+                    <span class="text-sm text-slate-600"><span translate="no">{{ $s->address }}</span> &middot; @if ($s->last_poll_status === 'ok')<span>read {{ $s->last_polled_at?->diffForHumans() }}</span>@elseif ($s->last_poll_status === 'failed')<span>last read failed</span>: <span translate="no">{{ $s->last_error }}</span>@else<span>not read yet</span>@endif</span></div>
                 @if ($can['probe'])<form method="post" action="{{ route('admin.network.switches.poll', ['switchId' => $s->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Poll now</button></form>@endif
             </div>
         @empty

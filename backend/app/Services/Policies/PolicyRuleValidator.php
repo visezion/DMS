@@ -2,6 +2,7 @@
 
 namespace App\Services\Policies;
 
+use App\Services\Printing\PointAndPrintGuard;
 use Illuminate\Support\Facades\URL;
 
 class PolicyRuleValidator
@@ -71,7 +72,7 @@ class PolicyRuleValidator
             if (! is_array($regCheck)) {
                 return sprintf('Baseline registry_values[%d] must be an object.', $idx);
             }
-            $error = $this->validateRegistryRuleConfig($regCheck);
+            $error = $this->validateRegistryRuleConfig($regCheck, true);
             if ($error !== null) {
                 return sprintf('Baseline registry_values[%d] invalid: %s', $idx, $error);
             }
@@ -417,7 +418,7 @@ class PolicyRuleValidator
         return app(PolicyCommandClassifier::class)->parameterError([['type' => 'command', 'config' => $config]]);
     }
 
-    private function validateRegistryRuleConfig(array $config): ?string
+    private function validateRegistryRuleConfig(array $config, bool $checkOnly = false): ?string
     {
         $path = trim((string) ($config['path'] ?? ''));
         $name = trim((string) ($config['name'] ?? ''));
@@ -438,7 +439,14 @@ class PolicyRuleValidator
         if (! array_key_exists('value', $config)) {
             return 'Registry rule requires "value".';
         }
-        return null;
+
+        // Baseline registry_values only compare the PC with an expected value and never write, so they may describe a weakened state.
+        // Nested remediation/remove rules go through validateRuleConfig and are guarded as normal registry rules.
+        if ($checkOnly) {
+            return null;
+        }
+
+        return PointAndPrintGuard::violation($path, $name, $config['value'], $ensure);
     }
 
     private function validateFirewallRuleConfig(array $config): ?string

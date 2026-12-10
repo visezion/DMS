@@ -9,7 +9,12 @@ use App\Integrations\Contracts\Manifest;
 use App\Integrations\Contracts\Outcome;
 use App\Integrations\Support\SchemaValidator;
 use App\Models\ConnectorInstance;
+use App\Models\Printing\Printer;
 use App\Services\AuditLogger;
+use App\Support\Tenancy;
+use App\Support\UiTextLocalizer;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -34,8 +39,58 @@ class ConnectorManager
      */
     public function create(string $connectorId, string $name, array $input, ?int $userId = null): ConnectorInstance
     {
+        if ($connectorId !== 'papercut') {
+            return $this->createInstance($connectorId, $name, $input, $userId);
+        }
+        // One PaperCut connection per organisation: the check and the insert run under one lock so two requests cannot both pass.
+        $lock = Cache::lock('connector-create:papercut:'.(Tenancy::currentId() ?? 'platform'), 15);
+        try {
+            $lock->block(5);
+        } catch (LockTimeoutException) {
+            throw ValidationException::withMessages(['connector' => 'Another PaperCut connection is being saved. Try again in a moment.']);
+        }
+        try {
+            return $this->createInstance($connectorId, $name, $input, $userId);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Stores one secret field (for example a generated SSH key) without touching anything else, and audits that it was set
+     * (never the value). The caller shows the value only if it is public.
+     */
+    public function storeSecret(ConnectorInstance $instance, string $field, string $value, ?int $userId = null): ConnectorInstance
+    {
+        $manifest = $this->registry->manifest($instance->connector);
+        if (! in_array($field, $manifest->secretFields(), true)) {
+            throw ValidationException::withMessages(['secret' => 'This setting is not a secret field of the integration.']);
+        }
+        $before = $this->auditShape($manifest, $instance);
+        $secrets = (array) ($instance->secrets ?? []);
+        $secrets[$field] = $value;
+        $instance->secrets = $secrets;
+        $instance->save();
+        $this->audit->log('integration.secret_set', 'connector_instance', $instance->id, $before, $this->auditShape($manifest, $instance) + ['secret_field' => $field], $userId);
+
+        return $instance;
+    }
+
+    /**
+     * @param  array<string,mixed>  $input
+     */
+    private function createInstance(string $connectorId, string $name, array $input, ?int $userId): ConnectorInstance
+    {
         $manifest = $this->registry->manifest($connectorId);
         $name = $this->cleanName($name);
+        // The create form pre-fills the translated default name; when it is unchanged the English manifest name is stored, so the
+        // name is translated for each reader instead of being saved in one language.
+        if ($name === app(UiTextLocalizer::class)->translatePlain($manifest->name, 'tr')['text']) {
+            $name = $manifest->name;
+        }
+        if ($connectorId === 'papercut' && ConnectorInstance::query()->where('connector', 'papercut')->exists()) {
+            throw ValidationException::withMessages(['connector' => 'This organization already has a PaperCut connection. Edit that one instead.']);
+        }
         [$config, $secrets] = $this->split($manifest, $input, []);
         $errors = $this->validator->validate($manifest->schema, $config + $secrets);
         $this->throwIfInvalid($errors);
@@ -105,6 +160,9 @@ class ConnectorManager
 
     public function delete(ConnectorInstance $instance, ?int $userId = null): void
     {
+        if (Printer::query()->where('connector_instance_id', $instance->id)->exists()) {
+            throw ValidationException::withMessages(['delete' => 'Printers use this integration. Remove or move them before deleting it.']);
+        }
         $manifest = $this->registry->manifest($instance->connector);
         $before = $this->auditShape($manifest, $instance);
         $id = $instance->id;

@@ -163,14 +163,14 @@
                 </div>
                 <div>
                     <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Windows Device Overview</p>
-                    <h2 class="text-2xl font-semibold text-slate-900">{{ $device->hostname }}</h2>
-                    <p id="agent-version-line" class="text-sm text-slate-600">{{ $device->os_name }} {{ $device->os_version }} | Agent {{ $device->agent_version }}</p>
-                    <p id="agent-build" class="text-xs text-slate-500 font-mono mt-1">Build: {{ $agentBuild }}</p>
+                    <h2 class="text-2xl font-semibold text-slate-900" translate="no">{{ $device->hostname }}</h2>
+                    <p id="agent-version-line" class="text-sm text-slate-600"><span translate="no">{{ $device->os_name }} {{ $device->os_version }}</span> | <span>Agent</span> <span translate="no">{{ $device->agent_version }}</span></p>
+                    <p id="agent-build" class="text-xs text-slate-500 font-mono mt-1"><span>Build:</span> <span @if($agentBuild !== 'unknown') translate="no" @endif>{{ $agentBuild }}</span></p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <span id="device-status" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700">Status: {{ $device->status }}</span>
-                <span id="last-checkin" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700">Last check-in: {{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span>
+                <span id="device-status" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($device->presence()) }}</span></span>
+                <span id="last-checkin" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Last check-in:</span> <span>{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span></span>
             </div>
         </div>
         <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -261,7 +261,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <p class="text-sm font-semibold text-red-800">Danger Zone: Remote Agent Uninstall</p>
-                    <p class="text-xs text-red-700">Queues <span class="font-mono">uninstall_agent</span> on this device. Requires your admin password.</p>
+                    <p class="text-xs text-red-700">Queues the uninstall job (uninstall_agent) on this device. Requires your admin password.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                 <form method="POST" action="{{ route('admin.devices.reboot', $device->id) }}" class="flex flex-wrap items-center gap-2 js-sensitive-action" data-action-label="reboot" data-action-title="Reboot Device" data-action-description="Restart this device now? Unsaved work on target device may be lost." data-action-confirm="Confirm Reboot">
@@ -303,8 +303,8 @@
                 Device Inventory
             </h4>
             <div class="text-right">
-                <p id="inventory-updated" class="text-xs text-slate-500">Synced: {{ $inventoryUpdatedAt !== '' ? $inventoryUpdatedAt : 'n/a' }}</p>
-                <p id="inventory-collected" class="text-xs text-slate-500">Snapshot: {{ $inventoryCollectedAt !== '' ? $inventoryCollectedAt : 'n/a' }}</p>
+                <p id="inventory-updated" class="text-xs text-slate-500"><span>Synced:</span> <span>{{ $inventoryUpdatedAt !== '' ? $inventoryUpdatedAt : 'n/a' }}</span></p>
+                <p id="inventory-collected" class="text-xs text-slate-500"><span>Snapshot:</span> <span>{{ $inventoryCollectedAt !== '' ? $inventoryCollectedAt : 'n/a' }}</span></p>
             </div>
         </div>
         <div id="inventory-panel" class="space-y-3"></div>
@@ -331,7 +331,7 @@
                     @endphp
                     <div class="device-detail-list-card rounded-xl border border-slate-200 p-3 text-xs bg-slate-50/60">
                         <div class="flex items-start justify-between gap-2">
-                            <p class="font-medium">{{ $policy->policy_name }}</p>
+                            <p class="font-medium" translate="no">{{ $policy->policy_name }}</p>
                             @if(($policy->assignment_source ?? '') === 'device' && !empty($policy->assignment_id))
                                 <form method="POST" action="{{ route('admin.devices.policies.remove', [$device->id, $policy->assignment_id]) }}" onsubmit="return confirm('Remove this device policy assignment and queue reconcile now?');">
                                     @csrf
@@ -406,7 +406,7 @@
                                     <span class="hidden text-sm font-semibold text-slate-600">{{ $packageInitial !== '' ? $packageInitial : '?' }}</span>
                                 </div>
                                 <div class="min-w-0">
-                                <p class="font-medium truncate">{{ $latest->package_name ?? 'Unknown package' }}</p>
+                                <p class="font-medium truncate" @if(filled($latest->package_name ?? null)) translate="no" @endif>{{ $latest->package_name ?? 'Unknown package' }}</p>
                                 <p class="font-mono text-slate-500">{{ $latest->package_slug ?? '-' }} | versions: {{ $groupItems->count() }}</p>
                                 <p class="text-[11px] text-slate-500 mt-1">ok: {{ $installedCount }} | fail: {{ $failedCount }}</p>
                                 </div>
@@ -466,11 +466,14 @@
                                 : false;
                         @endphp
                         <p class="font-mono">{{ $run->id }}</p>
-                        <p>Status: {{ $run->status }} | Attempt: {{ $run->attempt_count ?? 0 }} | Next Retry: {{ $run->next_retry_at ?: '-' }}</p>
+                        <p><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($run->status) }}</span> | <span>Attempt:</span> {{ $run->attempt_count ?? 0 }} | <span>Next Retry:</span> {{ $run->next_retry_at ? \Illuminate\Support\Carbon::parse($run->next_retry_at)->isoFormat('L LT') : '-' }}</p>
                         @if($alreadyInstalled)
                             <p><span class="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5">Already Installed (Skipped)</span></p>
                         @endif
-                        <p>Last Error: {{ $run->last_error ?: '-' }}</p>
+                        <p><span>Last Error:</span> <span translate="no">{{ $run->last_error ?: '-' }}</span></p>
+                        @if($trustHint = \App\Support\Admin\AgentTrustHint::forError($run->last_error))
+                            <p class="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900" data-trust-hint>{{ $trustHint }}</p>
+                        @endif
                         @php
                             $sigDebug = is_array($run->result_payload ?? null) ? ($run->result_payload['signature_debug'] ?? null) : null;
                         @endphp
@@ -545,7 +548,11 @@
                         <p>Updated: {{ $assignment->updated_at }}</p>
                     </div>
                 @empty
-                    <p class="device-detail-empty text-sm text-slate-500">No assignments.</p>
+                    @if(collect($effective_policies ?? [])->isNotEmpty())
+                        <p class="device-detail-empty text-sm text-slate-500" data-no-direct-assignments>No policy is assigned to this device directly. The policies it gets from its groups are listed under Policies On This Device.</p>
+                    @else
+                        <p class="device-detail-empty text-sm text-slate-500">No assignments.</p>
+                    @endif
                 @endforelse
             </div>
         </div>
@@ -573,6 +580,7 @@
         @include('admin.group-policy.partials.device-card', ['device' => $device])
 
         @include('admin.partials.agent-security-panel', ['device' => $device])
+        @include('admin.printing.partials.device-panel', ['device' => $device])
     </div>
 
     <div id="job-toast-container" class="fixed top-5 right-5 z-50 space-y-2 pointer-events-none"></div>
@@ -604,8 +612,15 @@
         // The live panels below are built in JavaScript, which the page translator does not reach: their labels come from here
         // (GUI test: the device page stayed English in Turkish).
         $jsLocalizer = app(\App\Support\UiTextLocalizer::class);
-        $jsPhrases = ['Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown'];
+        $jsPhrases = ['Agent', 'Job succeeded', 'Job failed', 'Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined', 'Last check-in:', 'Build:', 'never', 'n/a', 'Attempt:', 'Next Retry:', 'Last Error:', 'success', 'failed', 'acked', 'running', 'completed', 'non_compliant', 'cancelled', 'expired', 'Active', 'Disconnected', 'Idle', 'console'];
         $jsDict = collect($jsPhrases)->mapWithKeys(fn (string $p) => [$p => $jsLocalizer->translatePlain($p, app()->getLocale())['text']])->all();
+        // Statuses the live script prints (a device status, a job run status) read as capitalised words, like the rest of the page.
+        foreach (['pending', 'queued', 'acked', 'running', 'completed', 'success', 'failed', 'cancelled', 'expired', 'non_compliant', 'awaiting_approval', 'online', 'offline', 'quarantined', 'unknown'] as $rawStatus) {
+            $jsDict[$rawStatus] = $jsLocalizer->translatePlain(\App\Support\Admin\JobTypeLabel::statusLabel($rawStatus), app()->getLocale())['text'];
+        }
+        // Build and agent version values read as a lowercase "unknown" value, not the capitalised status word.
+        $jsDict['trust_hint'] = $jsLocalizer->translatePlain(\App\Support\Admin\AgentTrustHint::TEXT, app()->getLocale())['text'];
+        $jsDict['unknown_value'] = $jsLocalizer->translatePlain('unknown', app()->getLocale())['text'];
     @endphp
     <script>
         window.dmsDeviceI18n = @json($jsDict);
@@ -659,7 +674,7 @@
                     return;
                 }
                 const normalized = String(statusValue || 'unknown').toLowerCase();
-                statusNode.textContent = `Status: ${normalized}`;
+                statusNode.textContent = `${tr('Status:')} ${tr(normalized)}`;
                 statusNode.classList.remove('text-slate-700', 'text-green-700', 'text-red-700', 'text-amber-700', 'bg-green-50', 'bg-red-50', 'bg-amber-50');
                 if (normalized === 'online') {
                     statusNode.classList.add('text-green-700', 'bg-green-50');
@@ -684,16 +699,17 @@
 
                 jobRunsList.innerHTML = runs.map((run) => {
                     const lastError = run.last_error && run.last_error !== '' ? run.last_error : '-';
-                    const nextRetry = run.next_retry_at && run.next_retry_at !== '' ? run.next_retry_at : '-';
+                    const nextRetry = run.next_retry_label || (run.next_retry_at && run.next_retry_at !== '' ? run.next_retry_at : '-');
                     const skipBadge = run.already_installed
                         ? '<p><span class="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5">Already Installed (Skipped)</span></p>'
                         : '';
                     return `
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-2 text-xs">
                             <p class="font-mono">${escapeHtml(run.id)}</p>
-                            <p>Status: ${escapeHtml(run.status)} | Attempt: ${escapeHtml(run.attempt_count ?? 0)} | Next Retry: ${escapeHtml(nextRetry)}</p>
+                            <p>${tr('Status:')} ${escapeHtml(tr(String(run.status || '')))} | ${tr('Attempt:')} ${escapeHtml(run.attempt_count ?? 0)} | ${tr('Next Retry:')} ${escapeHtml(nextRetry)}</p>
                             ${skipBadge}
-                            <p>Last Error: ${escapeHtml(lastError)}</p>
+                            <p>${tr('Last Error:')} ${escapeHtml(lastError)}</p>
+                            ${run.last_error === 'E_SIG_UNKNOWN_KID' ? '<p class="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900" data-trust-hint>' + escapeHtml(tr('trust_hint')) + '</p>' : ''}
                         </div>
                     `;
                 }).join('');
@@ -720,7 +736,9 @@
                 if (!Number.isFinite(u) || !Number.isFinite(t) || t <= 0) {
                     return '-';
                 }
-                return `${Math.round((u / t) * 100)}%`;
+                const pct = Math.round((u / t) * 100);
+                // Turkish writes the percent sign first (%50).
+                return @json(app()->getLocale() === 'tr') ? `%${pct}` : `${pct}%`;
             }
 
             function classifyUtilization(pct) {
@@ -840,7 +858,7 @@
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
                             <p class="text-sm font-semibold mb-2 flex items-center gap-1"><span class="inline-flex text-sky-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.33 0-8 2.17-8 5v1h16v-1c0-2.83-3.67-5-8-5z"/></svg></span>${tr('Logged-in Sessions')}</p>
                             <div class="space-y-1 max-h-40 overflow-auto text-xs">
-                                ${sessions.length ? sessions.map((s) => `<p>${escapeHtml(s.username || '-')} | ${escapeHtml(s.state || '-')} | ${escapeHtml(s.session_name || '-')}</p>`).join('') : '<p class="device-detail-empty text-slate-500">' + tr('No session data.') + '</p>'}
+                                ${sessions.length ? sessions.map((s) => `<p>${escapeHtml(s.username || '-')} | ${escapeHtml(s.state ? tr(String(s.state)) : '-')} | ${escapeHtml(s.session_name ? (String(s.session_name).toLowerCase() === 'console' ? tr('console') : String(s.session_name)) : '-')}</p>`).join('') : '<p class="device-detail-empty text-slate-500">' + tr('No session data.') + '</p>'}
                             </div>
                         </div>
                     </div>
@@ -890,15 +908,15 @@
                     const data = await res.json();
                     if (data?.device) {
                         applyDeviceStatus(data.device.status ?? 'unknown');
-                        checkinNode.textContent = `Last check-in: ${data.device.last_seen_human ?? 'never'}`;
-                        buildNode.textContent = `Build: ${data.device.agent_build ?? 'unknown'}`;
+                        checkinNode.textContent = `${tr('Last check-in:')} ${data.device.last_seen_human ?? tr('never')}`;
+                        buildNode.textContent = `${tr('Build:')} ${(data.device.agent_build && data.device.agent_build !== 'unknown') ? data.device.agent_build : tr('unknown_value')}`;
                         const osLabel = @json(($device->os_name ?? '').' '.($device->os_version ?? ''));
-                        versionLineNode.textContent = `${osLabel.trim()} | Agent ${data.device.agent_version ?? 'unknown'}`;
+                        versionLineNode.textContent = `${osLabel.trim()} | ${tr('Agent')} ${data.device.agent_version ?? tr('unknown_value')}`;
                         if (inventoryUpdatedNode) {
-                            inventoryUpdatedNode.textContent = `${tr('Synced:')} ${data.device.inventory_updated_at || 'n/a'}`;
+                            inventoryUpdatedNode.textContent = `${tr('Synced:')} ${data.device.inventory_updated_at || tr('n/a')}`;
                         }
                         if (inventoryCollectedNode) {
-                            inventoryCollectedNode.textContent = `${tr('Snapshot:')} ${(data.device.inventory && data.device.inventory.collected_at) ? data.device.inventory.collected_at : 'n/a'}`;
+                            inventoryCollectedNode.textContent = `${tr('Snapshot:')} ${(data.device.inventory && data.device.inventory.collected_at) ? data.device.inventory.collected_at : tr('n/a')}`;
                         }
                         if (inventoryJsonNode) {
                             inventoryJsonNode.textContent = JSON.stringify(data.device.inventory || null, null, 2);
@@ -913,10 +931,10 @@
                             continue;
                         }
                         if (run.status === 'success' && rememberNotification(run.id, run.status)) {
-                            toast(`Job ${run.id} succeeded`, true);
+                            toast(`${tr('Job succeeded')}: ${run.id}`, true);
                         } else if (run.status === 'failed' && rememberNotification(run.id, run.status)) {
                             const err = run.last_error ? ` (${run.last_error})` : '';
-                            toast(`Job ${run.id} failed${err}`, false);
+                            toast(`${tr('Job failed')}: ${run.id}${err}`, false);
                         }
                     }
                 } catch (e) {
@@ -927,7 +945,7 @@
             }
 
             renderInventory(initialInventory || null);
-            applyDeviceStatus(@json($device->status));
+            applyDeviceStatus(@json($device->presence()));
             poll();
             setInterval(poll, 5000);
         })();

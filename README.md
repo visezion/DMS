@@ -59,6 +59,10 @@ Windows Server is supported too (native, no Docker): see [`deploy/windows/README
 curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
+If the menu closes at once (newer sudo versions run a piped command in the background, without keyboard input; the
+installer tries to take the keyboard back and otherwise says so), start it this way, which always works:
+`sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"`
+
 A full-screen menu opens. Choose **Install DMS Server**:
 
 ```text
@@ -102,10 +106,13 @@ Open `http://<server>/setup` in a browser and enter the token. The wizard create
 3. the server address;
 4. the certificates. Choose **internal CA**: DMS becomes its own free certificate authority.
 
-### 3. Turn on HTTPS
+### 3. Switch to production mode (HTTPS)
+
+A new server starts in **testing mode**: plain HTTP only, for a first look or a test server. After the wizard made the
+certificate, switch to **production mode**: HTTPS only, every HTTP request is redirected to HTTPS.
 
 ```bash
-sudo dmsctl enable-tls
+sudo dmsctl mode production          # or: sudo dms-setup > Configure Integrations > Server mode
 ```
 
 Install the DMS root certificate on your PC (Settings → Certificates & trust shows how and its fingerprint). Push it to the lab PCs

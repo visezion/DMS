@@ -39,6 +39,8 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {
+        // The admin password typed to confirm a sensitive action is never flashed back into the session when validation fails.
+        $exceptions->dontFlash(['admin_password', 'confirm_password']);
         // An address no route matches never reaches the web middleware: its error page is translated here, from the language cookie.
         $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $e, \Illuminate\Http\Request $request) {
             $locale = (string) $request->cookies->get(SetPreferredLocale::COOKIE, '');

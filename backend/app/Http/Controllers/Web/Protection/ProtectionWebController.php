@@ -115,34 +115,34 @@ abstract class ProtectionWebController extends Controller
         $filters = [];
 
         $status = array_values(array_intersect(
-            array_filter(array_map('trim', explode(',', (string) $request->query('status', '')))),
+            array_filter(array_map('trim', explode(',', \App\Support\QueryText::get($request, 'status', '')))),
             ProtectionStatus::DISPLAY_STATUSES
         ));
         if ($status !== []) {
             $filters['status'] = $status;
         }
 
-        $group = strtolower(trim((string) $request->query('group_id', '')));
+        $group = strtolower(trim(\App\Support\QueryText::get($request, 'group_id', '')));
         if (Str::isUuid($group)) {
             $filters['group_id'] = $group;
         }
 
         foreach (['search', 'engine_version'] as $key) {
-            $value = trim((string) $request->query($key, ''));
+            $value = trim(\App\Support\QueryText::get($request, $key));
             if ($value !== '') {
                 $filters[$key] = mb_substr($value, 0, 100);
             }
         }
 
-        $provider = (string) $request->query('provider', '');
+        $provider = \App\Support\QueryText::get($request, 'provider', '');
         if (in_array($provider, ProtectionDeviceQuery::PROVIDERS, true)) {
             $filters['provider'] = $provider;
         }
-        $overlay = (string) $request->query('overlay_status', '');
+        $overlay = \App\Support\QueryText::get($request, 'overlay_status', '');
         if (in_array($overlay, ProtectionStatus::OVERLAY_STATUSES, true)) {
             $filters['overlay_status'] = $overlay;
         }
-        $mode = (string) $request->query('requested_mode', '');
+        $mode = \App\Support\QueryText::get($request, 'requested_mode', '');
         if (in_array($mode, ProtectionStatus::REQUESTED_MODES, true)) {
             $filters['requested_mode'] = $mode;
         }

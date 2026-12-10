@@ -17,7 +17,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span class="flex flex-wrap items-center gap-1.5">
                         <a href="{{ route('admin.protection.devices', ['provider' => $row['id']]) }}" class="font-medium text-slate-800 hover:underline">{{ $row['label'] }}</a>
-                        @if ($row['stability'])<x-protection.badge :tone="$row['stability_tone']">{{ $row['stability'] }}</x-protection.badge>@endif
+                        @if ($row['stability'])<x-protection.badge :tone="$row['stability_tone']">{{ \App\Support\Protection\ProtectionProviders::stabilityLabel($row['id']) }}</x-protection.badge>@endif
                     </span>
                     <span class="text-xs text-slate-500"><span class="text-base font-semibold text-slate-900" data-provider-devices>{{ number_format($row['devices']) }}</span> {{ \Illuminate\Support\Str::plural('device', $row['devices']) }} · {{ number_format($row['protected']) }} protected</span>
                 </div>
@@ -25,7 +25,7 @@
             </li>
         @endforeach
     </ul>
-    <h4 class="mt-5 text-sm font-semibold text-slate-800">DMS Native Protection (experimental)</h4>
+    <h4 class="mt-5 text-sm font-semibold text-slate-800">DMS Native Protection <span class="font-normal">(experimental)</span></h4>
     <dl class="mt-2 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4" data-vhdx-fleet>
         <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Booted from the DMS disk</dt><dd class="text-xl font-semibold" data-vhdx-native-boot>{{ number_format($vhdxFleet['native_boot_devices']) }}</dd><dd class="text-[11px] text-slate-500">native-boot devices</dd></div>
         <div><dt class="text-[11px] uppercase tracking-wide text-slate-500">Low host space</dt><dd class="text-xl font-semibold {{ $vhdxFleet['low_host_space_devices'] > 0 ? 'text-amber-700' : '' }}" data-vhdx-low-space>{{ number_format($vhdxFleet['low_host_space_devices']) }}</dd><dd class="text-[11px] text-slate-500">{{ number_format($vhdxFleet['critical_host_space_devices']) }} critical</dd></div>

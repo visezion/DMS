@@ -107,6 +107,10 @@ log "Running Laravel optimize + migrations"
   cd "$BACKEND_PATH"
   "$PHP_BIN" artisan optimize:clear
   "$PHP_BIN" artisan migrate --force
+  # The agent trust root: without it every freshly installed agent fails every job (E_SIG_UNKNOWN_KID). Idempotent; a server that
+  # already has enrolled PCs is only warned about. A failure is shown loudly and does not undo the deploy.
+  "$PHP_BIN" artisan dms:trust-root ensure --no-interaction || printf '[deploy] WARNING: the agent trust root is missing or unusable. PCs cannot run any job until it is fixed (php artisan dms:trust-root ensure, or Settings > Certificates and trust).
+' >&2
   "$PHP_BIN" artisan config:cache
   "$PHP_BIN" artisan route:cache
   "$PHP_BIN" artisan view:cache

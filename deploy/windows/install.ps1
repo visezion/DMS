@@ -1067,6 +1067,15 @@ function Initialize-Database {
     Invoke-Artisan -Arguments @('migrate', '--force', '--no-interaction') -What 'php artisan migrate'
     Invoke-Artisan -Arguments @('storage:link', '--force', '--no-interaction') -What 'php artisan storage:link' -OkCodes @(0, 1)
     Invoke-Artisan -Arguments @('config:cache', '--no-interaction') -What 'php artisan config:cache'
+    # The agent trust root signs the command keys the PCs verify; without it every freshly installed agent fails every job
+    # (E_SIG_UNKNOWN_KID). Idempotent: nothing is created when one exists, nothing is rotated, and a server that already has
+    # enrolled PCs is only warned about. A failure is shown loudly but never undoes an otherwise good install or upgrade.
+    try {
+        Invoke-Artisan -Arguments @('dms:trust-root', 'ensure', '--no-interaction') -What 'php artisan dms:trust-root ensure'
+    }
+    catch {
+        Write-Warn "The agent trust root is missing or unusable: PCs cannot run any job until it is fixed. $($_.Exception.Message) Run: php artisan dms:trust-root ensure, or use Settings > Certificates and trust in the dashboard."
+    }
 }
 
 # ------------------------------------------------------------------------------------------------------- PostgreSQL

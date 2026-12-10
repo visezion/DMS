@@ -5,7 +5,7 @@ folder (`scripts/install.sh` and `scripts/dmsctl`, Docker based). Details of eac
 [SETUP_AND_PKI.md](../docs/strategy/SETUP_AND_PKI.md), [BACKUP_AND_DR.md](../docs/strategy/BACKUP_AND_DR.md) and the
 [operations runbook](../docs/runbooks/operations.md).
 
-> **Read first.** The Linux install path (`install.sh`, `dmsctl install`, `enable-tls`, `backup`, `restore`, `upgrade`)
+> **Read first.** The Linux install path (`install.sh`, `dmsctl install`, `mode`, `backup`, `restore`, `upgrade`)
 > has automated checks but has **not yet been run on a real Linux server**. So do it twice: first on a **test server**
 > (Part A), fix anything that goes wrong there, and only then build the **live server** (Part B). Never go straight to
 > live.
@@ -77,6 +77,10 @@ Take a VM snapshot now ("clean Ubuntu").
 curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | sudo bash
 ```
 
+If the menu closes at once (newer sudo versions run a piped command in the background, without keyboard input; the
+installer tries to take the keyboard back and otherwise says so), start it this way, which always works:
+`sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"`
+
 In a terminal it opens a full-screen menu (arrow keys, Enter, Esc). Choose **Install DMS Server**. It asks two questions,
 the server address (type `https://dms.<your-domain>`) and whether to start Windows sign-in now (you can add it later),
 shows a summary to confirm, and then a progress screen with every step. It:
@@ -100,6 +104,14 @@ sudo dmsctl version     # installed version and the newest stable release
 
 Lost the token or it expired: `sudo dmsctl setup-token`.
 
+The installer also creates the **agent trust root** (the key every PC pins to verify the commands of this server). Without it every job on a new PC fails with `E_SIG_UNKNOWN_KID`. Check it:
+
+```bash
+sudo dmsctl status      # look for "Active root: root-..." in the dms:trust-root lines; "No trust root" is a problem
+```
+
+The same state is on **Settings > Certificates & trust** (card *Agent trust root*). If it is missing, create it there (password confirmation), or with `sudo dmsctl exec php artisan dms:trust-root ensure`.
+
 The same menu is there for everything later: `sudo dms-setup` (upgrade, HTTPS and Windows sign-in, start/stop/restart and
 logs, backup and restore, diagnostics, repair, uninstall). Every command also works directly with `sudo dmsctl ...`. For a
 script or a server without a full terminal, add the answers and it runs in plain text:
@@ -117,11 +129,19 @@ Open `http://<server-ip-or-name>/setup` in a browser and enter the token. The wi
 
 "Finish" closes the wizard for good. No default account or password exists.
 
-### A4. Turn on HTTPS
+### A4. Switch to production mode (HTTPS only)
+
+The server starts in **testing mode** (plain HTTP only). Switch it to **production mode** now:
 
 ```bash
-sudo dmsctl enable-tls
+sudo dmsctl mode production --url https://dms.<your-domain>
 ```
+
+or open `sudo dms-setup` > **Configure Integrations** > **Server mode** > **Production mode (HTTPS forced)**. DMS first
+checks that the server certificate exists, has not expired and names the address; then nginx serves HTTPS only (HTTP is
+redirected), sign-in cookies are secure and every link uses https://. If the dashboard does not answer afterwards, the
+previous mode comes back by itself. `sudo dmsctl mode` shows the current mode. Testing mode (`sudo dmsctl mode testing`)
+is for test servers only: passwords and agent commands cross the network unencrypted, and PCs need the lab HTTP override.
 
 Open `https://dms.<your-domain>`. Your browser will warn until you trust the DMS root certificate: download it from
 **Settings > Certificates & trust**, compare the SHA-256 fingerprint shown there, and install it on your PC under
@@ -194,11 +214,31 @@ Before the first PC, check this list (also on the dashboard: Docs, "Prepare the 
 - The command made on Enroll Devices shows no red "The server certificate does not cover this address" box. Make a new
   command after you change the certificate or build a new agent.
 
-1. Build the agent installer in **Agent delivery** (`/admin/agent`). Build it *after* the internal CA exists, so the
-   installer carries the root certificate.
+1. Build the agent installer in **Agent delivery** (`/admin/agent`). Build it *after* the internal CA and the agent trust
+   root exist (the install and the wizard create both), so the installer carries the root certificate and the trust
+   root. Agent delivery refuses to build one, with a red warning, while the trust root is missing.
 2. Install it on 2 or 3 test PCs (a VM is best). Check they appear as online under Devices, and run one harmless job
    (inventory refresh) on each.
 3. Try the things you will use: a policy, a Group Policy refresh, a package install, and Windows sign-in if you use it.
+
+#### Optional: a print server for the Printing module (pilot)
+
+Skip this unless you will deploy printers with DMS (runbook: `docs/runbooks/operations.md`, "Printing"). The print server is a
+**separate Ubuntu machine** (CUPS, optionally Samba), never the DMS server and never the domain controller. The DMS
+server's own ports (80, 443, 9443) do not change. On the print server open:
+
+```bash
+sudo ufw allow from <PC-network>/16 to any port 631 proto tcp      # IPP/IPPS from the PCs
+sudo ufw allow from <PC-network>/16 to any port 445 proto tcp      # SMB printing (only if you share queues with Samba)
+sudo ufw allow from <PC-network>/16 to any port 135 proto tcp      # RPC endpoint mapper (SMB printing, Windows 11)
+sudo ufw allow from <PC-network>/16 to any port 49152:49200 proto tcp   # Samba's RPC range; pin it in smb.conf: rpc server dynamic port range = 49152-49200
+sudo ufw allow from <DMS-server-IP> to any port 22 proto tcp       # SSH from DMS only (queue management)
+```
+
+Open 445, 135 and the RPC range only when you use SMB printers; IPP-only setups need just 631 and 22. If PaperCut is used,
+the DMS server must reach the PaperCut web-services port (default 9192) and PaperCut must list the DMS address in
+`auth.webservices.allowed-addresses`. Do not enable the Windows named-pipe printing workaround to avoid opening these
+ports: use IPP instead. Not yet tested against a real Samba print server.
 
 ### A8. Checks before you build the live server
 
@@ -272,6 +312,8 @@ Downgrades are refused: database migrations are not reverted, so going back mean
   the settings file `/opt/dms/shared/.env` is readable by root only, so DMS runs from a settings cache. Rebuild it with
   `sudo dmsctl exec php artisan config:cache`. Do not clear that cache on a Docker installation; change settings in
   `/opt/dms/shared/.env` and run `sudo dmsctl restart`, or use the menu (`sudo dms-setup`).
+- **`/api/v1/device/keyset` answers 500 or 503 (`trust_root_unusable`)**: a key file in storage was created by root (an older `dmsctl exec` ran as root) and the web server cannot read it. Fix: `sudo chown -R 82:82 /opt/dms/shared/storage` (an upgrade does it too). Current dmsctl runs artisan and `exec` as the web user.
+- **Every job on a PC fails with `E_SIG_UNKNOWN_KID`** (the device page says "This PC does not trust this server's command keys"; Agent security shows `not_provisioned` or `rejected`): the PC was installed before the agent trust root existed. Check the root as in A2, create it if it is missing, then **reinstall the agent on that PC with an installer downloaded from this server afterwards** (Agent delivery, then Enroll Devices). The PC cannot be repaired remotely because it cannot verify any command. An upgrade of a server that already has PCs and no root only warns ("NO TRUST ROOT"): create the root on purpose (Settings > Certificates & trust, or `sudo dmsctl exec php artisan dms:trust-root init --offer-days=0`).
 - **Upgrade failed:** `dmsctl upgrade` already put the previous images back. Migrations are not undone automatically.
   If the database must go back too, see "failed upgrade" in `BACKUP_AND_DR.md`.
 - **The whole server is lost:** new server, `install.sh` with the same version, then `dmsctl restore FILE --yes`. The
