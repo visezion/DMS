@@ -50,6 +50,12 @@ The release workflow copies the section of a version into its GitHub release, so
   the "Required services are not running" notice no longer blocks every page; inputs and dialogs are readable in the
   dark theme; PCs with an agent that is too old for printing are shown as refused everywhere; many English texts left
   on Turkish pages are translated.
+- The database grew by about 300 KB per PC for every check-in, without limit: each health snapshot stored a full copy of
+  the PC's inventory and telemetry, and no history was ever deleted (a lab server reached 3.6 GB with two PCs). Only the
+  newest snapshot of a PC now keeps the raw telemetry, and the new daily command `dms:intelligence:prune` deletes health
+  snapshots, health and risk scores and feature snapshots older than `DMS_INTELLIGENCE_HISTORY_DAYS` (default 30). The
+  newest row of each PC is always kept. On an existing server, run the command once and reclaim the space (SQLite
+  `VACUUM`, MySQL `OPTIMIZE TABLE device_health_snapshots`).
 
 ## [0.9.10] - 2026-12-09
 

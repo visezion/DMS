@@ -67,6 +67,15 @@ class BuildDeviceIntelligenceJob implements ShouldQueue
             'ingest_version' => 'v1',
         ]);
 
+        // Only the newest snapshot keeps the full raw telemetry (about 300 KB with the inventory); every reader uses the
+        // newest one. Older rows keep their metrics for history, so the table does not grow by the raw payload per check-in.
+        DeviceHealthSnapshot::query()->withoutGlobalScopes()
+            ->where('device_id', $device->id)
+            ->whereKeyNot($snapshot->id)
+            ->where('snapshot_at', '<', $snapshot->snapshot_at) // a row from the same second may still be read as the newest
+            ->whereNotNull('raw_payload')
+            ->update(['raw_payload' => null]);
+
         $health = $healthScoring->score($telemetry['metrics']);
         DeviceHealthScore::query()->create([
             'id' => (string) Str::uuid(),

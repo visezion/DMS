@@ -525,6 +525,9 @@ Source: `backend/routes/console.php`
   - `--now` evaluates as of another instant (diagnostics: it dispatches real jobs). `--skip-housekeeping` skips the expiry of undelivered commands. Prints counters (windows opened, missed and ended, skipped, dispatched, failed, timed out, commands expired). While the jobs kill switch is on nothing is dispatched.
 - `php artisan dms:protection:prune-events [--days=N]`
   - Deletes protection events and finished maintenance runs older than the retention (`--days`, default the setting `protection.events.retention_days`, 365). Commands and audit logs are kept. Scheduled daily at 03:15.
+- `php artisan dms:intelligence:prune [--days=N]`
+  - Deletes endpoint-intelligence history older than the retention (`--days`, default `DMS_INTELLIGENCE_HISTORY_DAYS`, 30): health snapshots, health and risk scores and feature snapshots. Every check-in adds a row to each, so without this the database grows without limit. The newest row of each PC is always kept. Findings, incidents, decisions and audit logs are not touched. Scheduled daily at 03:20.
+  - Only the newest health snapshot of a PC keeps the full raw telemetry (inventory, event and process lists, about 300 KB); older snapshots keep their metrics. On an existing server, run the command once after updating and then reclaim the space (SQLite: `VACUUM`; MySQL: `OPTIMIZE TABLE device_health_snapshots`).
 - `php artisan dms:jobs:housekeeping`
   - Closes runs of deleted devices and of cancelled jobs, runs not picked up before their job expired, runs without an answer after `jobs.stale_running_hours` (default 24) and jobs left without runs (see 1.8). Prints what it closed. Scheduled every 15 minutes, without overlapping.
 - `php artisan dms:imaging:process [--limit=3]`

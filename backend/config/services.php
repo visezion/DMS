@@ -53,6 +53,8 @@ return [
         'queue' => env('DMS_INTELLIGENCE_QUEUE', 'default'),
         'dispatch_debounce_seconds' => (int) env('DMS_INTELLIGENCE_DISPATCH_DEBOUNCE_SECONDS', 45),
         'finding_stale_minutes' => (int) env('DMS_FINDING_STALE_MINUTES', 30),
+        // Days of health snapshots, health/risk scores and feature snapshots kept by dms:intelligence:prune (newest of each PC is always kept).
+        'history_retention_days' => (int) env('DMS_INTELLIGENCE_HISTORY_DAYS', 30),
         'freshness_stale_minutes' => (int) env('DMS_INTELLIGENCE_FRESHNESS_STALE_MINUTES', 120),
         'allow_behavior_checkin_fallback' => (bool) env('DMS_BEHAVIOR_LOG_ALLOW_CHECKIN_FALLBACK', false),
         'behavior_checkin_fallback_window_minutes' => (int) env('DMS_BEHAVIOR_LOG_CHECKIN_FALLBACK_WINDOW_MINUTES', 15),
