@@ -10,6 +10,19 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-10
+
+### Fixed
+
+- **Upgrade to 0.10.0/0.10.1 failed and left every page answering 500.** 0.10.0 made dmsctl run artisan as the web user, but the
+  mounted `.env` is readable by root only, so Laravel fell back to SQLite ("database.sqlite does not exist") and, after the
+  rollback, the app ran without its configuration. Artisan and `dmsctl exec` run as root again; files they create in storage
+  (keys, logs) are handed back to the web user (uid 82) after every run, so the keyset 500 from root-owned keys stays fixed.
+- Verified on a wiped Ubuntu 24.04 server (2 CPU, 4 GB, Docker 29, PostgreSQL): fresh install with the trust root created, setup
+  wizard with MFA, 164 dashboard pages without an error, `dmsctl upgrade`, `dmsctl mode production` (HTTP redirects to HTTPS,
+  certificate for the address), and an agent build (1.10.0) on the server. Not yet verified there: a Windows PC enrolling and
+  running jobs against it.
+
 ## [0.10.1] - 2026-12-10
 
 ### Fixed

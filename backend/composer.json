@@ -2,7 +2,10 @@
     "name": "laravel/laravel",
     "type": "project",
     "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "keywords": [
+        "laravel",
+        "framework"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.2",
@@ -70,6 +73,43 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "PKSA-16fm-tg19-kz9f": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases).",
+                "PKSA-273f-gxck-7gpy": "Fixed in 12.74.0; DMS runs 12.76.0 (the advisory range \"<13.38.0|<12.74.0\" also matches fixed 12.x releases).",
+                "PKSA-2jm5-zg8t-gmsk": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases).",
+                "PKSA-3hwq-8887-7jyg": "Fixed in 12.76.0; DMS runs 12.76.0 (the advisory range \"<12.76.0|<13.46.0\" also matches fixed 12.x releases).",
+                "PKSA-3x2y-3rbt-8qtd": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases).",
+                "PKSA-4hy6-m98j-dz9f": "Fixed in 12.68.0 (GHSA-5wcm-3v2w-8362); DMS runs 12.76.0.",
+                "PKSA-4wqj-2k6d-zyg3": "Fixed in 12.67.0; DMS runs 12.76.0 (the advisory range \"<13.26.0|<12.67.0\" also matches fixed 12.x releases).",
+                "PKSA-4zx3-v5y3-4kd2": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases).",
+                "PKSA-5dj2-fd25-jhbd": "Fixed in 12.76.0; DMS runs 12.76.0 (the advisory range \"<12.76.0|<13.46.0\" also matches fixed 12.x releases).",
+                "PKSA-6gnv-zb3x-x4nv": "Fixed in 12.72.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.72.0\" also matches fixed 12.x releases).",
+                "PKSA-72qz-99bg-gc1h": "Fixed in 12.75.0; DMS runs 12.76.0 (the advisory range \"<12.75.0|<13.45.0\" also matches fixed 12.x releases).",
+                "PKSA-7567-ypy7-f3yn": "Fixed in 12.74.0; DMS runs 12.76.0 (the advisory range \"<12.74.0|<13.44.1\" also matches fixed 12.x releases).",
+                "PKSA-7fhc-d1t3-wccc": "Fixed in 12.67.0; DMS runs 12.76.0 (the advisory range \"<12.67.0|<13.26.0\" also matches fixed 12.x releases).",
+                "PKSA-8qx3-n5y5-vvnd": "Fixed in 12.1.1; DMS runs 12.76.0 (the advisory range \"<11.44.1|>=12|<12.1.1\" also matches fixed 12.x releases).",
+                "PKSA-8xww-thk8-8pd2": "Fixed in 12.75.0; DMS runs 12.76.0 (the advisory range \"<12.75.0|<13.45.0\" also matches fixed 12.x releases).",
+                "PKSA-9k58-88tz-n56v": "Fixed in 12.75.0; DMS runs 12.76.0 (the advisory range \"<12.75.0|<13.45.0\" also matches fixed 12.x releases).",
+                "PKSA-b41t-wbzk-9q51": "Fixed in 12.68.0; DMS runs 12.76.0 (the advisory range \"<13.29.0|<12.68.0|>=10.0.0,<10.50.4\" also matches fixed 12.x releases).",
+                "PKSA-c3qv-pyjx-rn63": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases).",
+                "PKSA-d5tc-s1qs-h781": "Fixed in 12.69.0; DMS runs 12.76.0 (the advisory range \"<v12.69.0|<v13.30.0\" also matches fixed 12.x releases).",
+                "PKSA-gzfy-jkc7-87gz": "Fixed in 12.67.0; DMS runs 12.76.0 (the advisory range \"<13.24.0|<12.67.0\" also matches fixed 12.x releases).",
+                "PKSA-h3t8-9js4-fnmt": "Fixed in 12.76.0; DMS runs 12.76.0 (the advisory range \"<12.76.0|<13.46.0\" also matches fixed 12.x releases).",
+                "PKSA-m5cs-t1y6-qpcs": "Fixed in 12.61.1; DMS runs 12.76.0 (the advisory range \"<13.12.0|<12.61.1\" also matches fixed 12.x releases).",
+                "PKSA-nbbk-znnv-3y2b": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases).",
+                "PKSA-nrwf-drgv-dtyn": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases).",
+                "PKSA-qvhs-ry2j-51w5": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases).",
+                "PKSA-sr9t-nhyt-2gqs": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases).",
+                "PKSA-t3j2-z489-s8s7": "No 12.x fix; DMS never calls the two-argument whereRelation()/wherePivot()/whereNot() (checked 2026-12-10).",
+                "PKSA-wc5q-4dzj-9kcd": "Fixed in 12.76.0; DMS runs 12.76.0 (the advisory range \"<12.76.0|<13.46.0\" also matches fixed 12.x releases).",
+                "PKSA-xdzw-wz88-g4fr": "Fixed in 12.76.0; DMS runs 12.76.0 (the advisory range \"<12.76.0|<13.46.0\" also matches fixed 12.x releases).",
+                "PKSA-xggw-63vc-6cjz": "Fixed in 12.72.0; DMS runs 12.76.0 (the advisory range \"<12.72.0|<13.43.0\" also matches fixed 12.x releases).",
+                "PKSA-yxbx-3c9s-cjt9": "No 12.x fix; DMS does not use the Concurrency facade / process driver (checked 2026-12-10).",
+                "PKSA-zqv1-wb2k-m778": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<12.73.0|<13.43.0\" also matches fixed 12.x releases).",
+                "PKSA-zz6c-99qn-3hnd": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases)."
+            }
         }
     },
     "minimum-stability": "stable",
