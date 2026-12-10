@@ -615,6 +615,8 @@
         foreach (['pending', 'queued', 'acked', 'running', 'completed', 'success', 'failed', 'cancelled', 'expired', 'non_compliant', 'awaiting_approval', 'online', 'offline', 'quarantined', 'unknown'] as $rawStatus) {
             $jsDict[$rawStatus] = $jsLocalizer->translatePlain(\App\Support\Admin\JobTypeLabel::statusLabel($rawStatus), app()->getLocale())['text'];
         }
+        // Build and agent version values read as a lowercase "unknown" value, not the capitalised status word.
+        $jsDict['unknown_value'] = $jsLocalizer->translatePlain('unknown', app()->getLocale())['text'];
     @endphp
     <script>
         window.dmsDeviceI18n = @json($jsDict);
@@ -902,9 +904,9 @@
                     if (data?.device) {
                         applyDeviceStatus(data.device.status ?? 'unknown');
                         checkinNode.textContent = `${tr('Last check-in:')} ${data.device.last_seen_human ?? tr('never')}`;
-                        buildNode.textContent = `${tr('Build:')} ${(data.device.agent_build && data.device.agent_build !== 'unknown') ? data.device.agent_build : tr('unknown')}`;
+                        buildNode.textContent = `${tr('Build:')} ${(data.device.agent_build && data.device.agent_build !== 'unknown') ? data.device.agent_build : tr('unknown_value')}`;
                         const osLabel = @json(($device->os_name ?? '').' '.($device->os_version ?? ''));
-                        versionLineNode.textContent = `${osLabel.trim()} | ${tr('Agent')} ${data.device.agent_version ?? tr('unknown')}`;
+                        versionLineNode.textContent = `${osLabel.trim()} | ${tr('Agent')} ${data.device.agent_version ?? tr('unknown_value')}`;
                         if (inventoryUpdatedNode) {
                             inventoryUpdatedNode.textContent = `${tr('Synced:')} ${data.device.inventory_updated_at || tr('n/a')}`;
                         }

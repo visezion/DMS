@@ -113,7 +113,7 @@
                         </div>
 
                         <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
-                            <p>Updated: {{ $policy->updated_at }}</p>
+                            <p><span>Updated:</span> {{ $policy->updated_at?->isoFormat('L LT') }}</p>
                         </div>
 
                         <div class="flex items-center gap-2 pt-1">

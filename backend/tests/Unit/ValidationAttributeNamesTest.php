@@ -33,6 +33,35 @@ class ValidationAttributeNamesTest extends TestCase
         $this->assertSame('The service timeout (ms) field is required.', Validator::make([], ['bridge_timeout_ms' => 'required'])->errors()->first('bridge_timeout_ms'));
     }
 
+    public function test_english_messages_use_the_form_labels(): void
+    {
+        app()->setLocale('en');
+        $v = Validator::make(['max_age_years' => -1], ['oui_file' => 'required', 'max_age_years' => 'integer|min:0', 'confirm' => 'required', 'match_pattern' => 'required']);
+        $this->assertSame('The OUI file field is required.', $v->errors()->first('oui_file'));
+        $this->assertSame('The maximum age (years) field must be at least 0.', $v->errors()->first('max_age_years'));
+        $this->assertSame('The confirmation field is required.', $v->errors()->first('confirm'));
+        $this->assertSame('The installed title field is required.', $v->errors()->first('match_pattern'));
+    }
+
+    public function test_no_turkish_text_has_a_letter_glued_to_zeka(): void
+    {
+        // A spelling sweep once dropped the space after "zekâ" ("zekâyardımcıları"); only the suffixes -sı and -nın are real words.
+        $bad = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(base_path('lang/tr')));
+        foreach ($files as $file) {
+            if (! str_ends_with((string) $file, '.php')) {
+                continue;
+            }
+            if (preg_match_all('/zekâ[[:alpha:]]+/u', (string) file_get_contents((string) $file), $m)) {
+                $bad[basename((string) $file)] = array_values(array_diff($m[0], ['zekâsı', 'zekânın']));
+                if ($bad[basename((string) $file)] === []) {
+                    unset($bad[basename((string) $file)]);
+                }
+            }
+        }
+        $this->assertSame([], $bad);
+    }
+
     public function test_service_messages_are_translated(): void
     {
         $localizer = app(UiTextLocalizer::class);
@@ -45,7 +74,18 @@ class ValidationAttributeNamesTest extends TestCase
 
     public function test_every_validated_field_of_the_admin_forms_has_a_turkish_name(): void
     {
-        $names = require base_path('lang/tr/validation.php');
+        $this->assertSame([], $this->fieldsWithoutName('tr'), 'Fields without a Turkish name in lang/tr/validation.php');
+    }
+
+    public function test_every_validated_field_of_the_admin_forms_has_an_english_name(): void
+    {
+        $this->assertSame([], $this->fieldsWithoutName('en'), 'Fields without an English name in lang/en/validation.php');
+    }
+
+    /** @return array<string, string> */
+    private function fieldsWithoutName(string $locale): array
+    {
+        $names = require base_path('lang/'.$locale.'/validation.php');
         $names = $names['attributes'];
         $missing = [];
         $files = [];
@@ -77,7 +117,7 @@ class ValidationAttributeNamesTest extends TestCase
             }
         }
 
-        $this->assertSame([], $missing, 'Fields without a Turkish name in lang/tr/validation.php: '.implode(', ', array_keys($missing)));
+        return $missing;
     }
 
     public function test_turkish_messages_use_turkish_field_names_and_words(): void

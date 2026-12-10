@@ -154,9 +154,9 @@
                                 <div>
                                     <label class="mb-1 block text-xs font-medium text-slate-600">Target Scope</label>
                                     <select name="target_scope" class="deploy-target-scope rounded-lg border border-slate-300 px-3 py-2.5 w-full">
-                                        <option value="device">device</option>
-                                        <option value="group">group</option>
-                                        <option value="all">all devices</option>
+                                        <option value="device">Device</option>
+                                        <option value="group">Group</option>
+                                        <option value="all">All devices</option>
                                     </select>
                                 </div>
                                 <div>

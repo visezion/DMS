@@ -314,7 +314,7 @@
                                         @if(isset($deviceNames[$run->device_id]))<span translate="no">{{ $deviceNames[$run->device_id] }}</span>@else Unknown Device @endif
                                         <span class="jd-mono text-xs text-slate-500">({{ $run->device_id }})</span>
                                     </p>
-                                    <p class="mt-1 text-xs text-slate-500">Attempt {{ $run->attempt_count ?? 0 }} | Updated {{ $run->updated_at?->isoFormat('L LT') }}</p>
+                                    <p class="mt-1 text-xs text-slate-500"><span>Attempt</span> {{ $run->attempt_count ?? 0 }} | <span>Updated</span> {{ $run->updated_at?->isoFormat('L LT') }}</p>
                                 </div>
                                 <div class="text-right">
                                     <p><span class="rounded-full px-2 py-1 text-xs {{ $runTone }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($run->status) }}</span></p>

@@ -60,7 +60,7 @@
             <div class="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700 space-y-2 max-h-64 overflow-auto">
                 @foreach($rulePresetJson as $presetType => $presetConfig)
                     <div class="policy-subtle rounded-lg p-2">
-                        <p class="font-semibold text-slate-800">{{ $presetType }}</p>
+                        <p class="font-semibold text-slate-800">{{ \App\Support\Admin\RuleTypeLabel::label($presetType) }}</p>
                         <p class="font-mono text-[11px] break-all mt-1">{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($presetConfig), JSON_UNESCAPED_SLASHES) }}</p>
                     </div>
                 @endforeach
@@ -101,8 +101,8 @@
             <label class="text-xs text-slate-500">Assignment Target Type</label>
             <select name="target_type" class="rounded border border-slate-300 px-2 py-1">
                 <option value="">No assignment</option>
-                <option value="group" @selected(old('target_type') === 'group')>group</option>
-                <option value="device" @selected(old('target_type') === 'device')>device</option>
+                <option value="group" @selected(old('target_type') === 'group')>Group</option>
+                <option value="device" @selected(old('target_type') === 'device')>Device</option>
             </select>
             <label class="text-xs text-slate-500">Assignment Target</label>
             <select name="target_id" class="rounded border border-slate-300 px-2 py-1">
@@ -1170,8 +1170,8 @@ C:\ProgramData\DMS\Uwf</textarea>
                         <label class="text-xs text-slate-500 md:col-span-1">Target</label>
                         <span class="text-xs text-slate-500 md:col-span-1">Queue</span>
                         <select name="target_type" class="rounded border border-slate-300 px-2 py-1 text-xs" data-assignment-target-type>
-                            <option value="group">group</option>
-                            <option value="device">device</option>
+                            <option value="group">Group</option>
+                            <option value="device">Device</option>
                             <option value="ou">OU (and below)</option>
                             <option value="directory_group">People in a directory group</option>
                             <option value="directory_user">One person</option>

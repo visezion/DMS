@@ -401,6 +401,7 @@ Sign in with the local administrator (reveal the password from the progress page
 - Find what is missing: `DMS_I18N_REPORT=missing.json php artisan test --filter=TurkishCoverageTest` (lists each phrase and the pages it appears on).
 - Add the phrases to `backend/lang/tr/runtime/manual.php` (English exactly as rendered => Turkish; `#` for numbers). Use proper Turkish letters and the same terms as the rest (cihaz, ajan, ilke, görev, imaj, etki alanı).
 - Text in code blocks, commands, file names and form values stays English on purpose. Error messages shown after an action are in `messages.php`.
+- The guides embedded on the docs page (this runbook, the architecture, the function guide, the docs policy) are Markdown files. Their Turkish lines are in `backend/lang/tr/runbooks.php` (key: the Markdown line without its `#` or list marker; `summary:<title>` is the paragraph under a title). A line without an entry stays English and the page labels it as an English reference. A new heading needs an entry (`GuiRound6PlatformTest` checks this).
 - No restart is needed: the dictionaries are reloaded when a file changes (with OPcache, after its revalidation interval).
 
 ## Group Policy: a GPO does not apply to a PC or person it should

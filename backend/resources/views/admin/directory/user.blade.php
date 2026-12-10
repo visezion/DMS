@@ -46,7 +46,8 @@
             @else<select name="ou_id" @disabled(!$canManage) class="{{ $inputClass }}"><option value="">(none)</option>@foreach($ous as $ou)<option value="{{ $ou->id }}" @selected(old('ou_id', $person->ou_id) === $ou->id)>{{ $ou->path }}</option>@endforeach</select>@endif</div>
         @unless($readOnly)
             <div class="md:col-span-2"><label class="text-xs uppercase text-slate-500">More details (one "name = value" per line, for example cost-centre = 4711)</label>
-                <textarea name="custom_attributes" rows="3" @disabled(!$canManage) class="{{ $inputClass }}">{{ old('custom_attributes', collect($person->custom_attributes ?? [])->map(fn ($v, $k) => $k.' = '.$v)->implode("\n")) }}</textarea></div>
+                <textarea name="custom_attributes" rows="3" @disabled(!$canManage) class="{{ $inputClass }}">{{ old('custom_attributes', collect($person->custom_attributes ?? [])->map(fn ($v, $k) => $k.' = '.$v)->implode("\n")) }}</textarea>
+                @error('custom_attributes')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }} <span translate="no">{{ session('custom_attribute_lines') }}</span></p>@enderror</div>
         @endunless
         <div class="md:col-span-2"><label class="text-xs uppercase text-slate-500">Linked console administrator account (optional)</label>
             <select name="console_user_id" @disabled(!$canManage) class="{{ $inputClass }}"><option value="">(not an administrator)</option>

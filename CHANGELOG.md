@@ -44,6 +44,7 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- Round 6 fixes: every validation message now shows (not only the first), enrollment token and sealed profile dates use the page language format, the Access users counter line is translated in Turkish, and the autonomy list no longer prints "Global global".
 - Dashboard texts: the autonomous simulation form and preview use plain labels, runbooks on the Docs page are shown as formatted text,
   assistant citations and integration card names are shown in the page language without repeating the connector name.
 - A PC enrolled with a USB kit or a sealed-image token into a group never received that group's policies and packages.

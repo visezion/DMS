@@ -120,10 +120,10 @@ class PrintServerSetupController extends Controller
 
         return [
             'ssh_user' => $label('SSH user'),
-            'admin_password' => $label('Your admin password'),
-            'subnet' => $label('PCs may print from this subnet'),
+            'admin_password' => $label('admin password'),
+            'subnet' => $label('subnet'),
             'dms_host' => $label('DMS server address'),
-            'fingerprint' => $label('Host key fingerprint'),
+            'fingerprint' => $label('host key fingerprint'),
         ];
     }
 

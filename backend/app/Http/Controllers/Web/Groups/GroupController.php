@@ -258,7 +258,12 @@ class GroupController extends Controller
     public function createGroup(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255'],
+            'name' => ['required', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail): void {
+                // DeviceGroup is tenant scoped, so this only compares with the groups of the current tenant.
+                if (DeviceGroup::nameTaken((string) $value)) {
+                    $fail('A group with this name already exists. Choose a different name.');
+                }
+            }],
             'description' => ['nullable', 'string', 'max:1000'],
             'device_ids' => ['nullable', 'array'],
             'device_ids.*' => ['uuid'],
@@ -266,7 +271,7 @@ class GroupController extends Controller
 
         $group = DeviceGroup::query()->create([
             'id' => (string) Str::uuid(),
-            'name' => $data['name'],
+            'name' => trim($data['name']),
             'description' => $data['description'] ?? null,
         ]);
 

@@ -240,7 +240,7 @@ return [
     'admin.account.keys' => [
         'purpose' => 'Manage your own second sign-in steps for the console: security keys, passkeys and recovery codes.',
         'actions' => [
-            'Add a key: type a name, enter your password and press "Add key". Your browser then asks you to use the key.',
+            'Add a key: type a name, enter your password and press the "Add key" button. Your browser then asks you to use the key.',
             'Remove a key: enter your password and press Remove (asks to confirm).',
             'Make new recovery codes: enter your password and press the button.',
         ],

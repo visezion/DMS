@@ -303,7 +303,7 @@
                         <div class="min-w-0">
                             <p class="text-sm font-medium text-slate-900 truncate" translate="no">{{ $policy->policy_name }}</p>
                             <p class="text-[11px] text-slate-500 font-mono truncate">{{ $policy->policy_slug }}</p>
-                            <p class="text-[11px] text-slate-500">version: {{ $policy->version_number }} | status: {{ $policy->policy_version_status }}</p>
+                            <p class="text-[11px] text-slate-500"><span>version:</span> {{ $policy->version_number }} | <span>status:</span> <span translate="no">{{ $trWord((string) $policy->policy_version_status) }}</span></p>
                         </div>
                         <form method="POST" action="{{ route('admin.groups.policies.remove', [$group->id, $policy->assignment_id]) }}">
                             @csrf

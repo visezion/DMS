@@ -162,7 +162,7 @@
                         <p class="font-semibold">The configuration is not valid.</p>
                         <ul class="mt-2 list-disc space-y-1 pl-5 text-xs">
                             @foreach ($validation['errors'] as $error)
-                                <li title="{{ $error['code'] }}">@if (($error['path'] ?? '') !== 'config')<span class="pr-mono">{{ $error['path'] }}</span>: @endif{{ $error['message'] }}</li>
+                                <li title="{{ $error['code'] }}">@if (($error['path'] ?? '') !== 'config')<span class="pr-mono" translate="no">{{ $error['path'] }}</span>: @endif{{ $error['message'] }}</li>
                             @endforeach
                         </ul>
                     @endif

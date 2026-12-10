@@ -14,7 +14,7 @@
             @foreach (['off' => 'No website limits', 'deny' => 'Block the listed sites', 'allow' => 'Only the listed sites open'] as $v => $l)<option value="{{ $v }}" @selected($pick('web_mode', $profile->web_mode ?? 'off') === $v)>{{ $l }}</option>@endforeach
         </select>
     </label>
-    <label class="text-xs text-slate-600">Sites (one per line, such as exam.example.com)<textarea class="pr-field w-full" name="web_domains" rows="3">{{ $pick('web_domains', implode("\n", $profile->web_domains ?? [])) }}</textarea></label>
+    <label class="text-xs text-slate-600">Sites (one per line, such as exam.example.com)<textarea class="pr-field w-full" name="web_domains" rows="3">{{ $pick('web_domains', implode("\n", $profile->web_domains ?? [])) }}</textarea>@if ($useOld && in_array(session('classroom_error.code'), ['invalid_domain', 'domains_required', 'too_many_entries'], true))<span class="mt-1 block text-rose-800" role="alert" data-web-domains-error>{{ session('classroom_error.message') }}</span>@endif</label>
     <label class="text-xs text-slate-600">Programs
         <select name="app_mode" class="pr-field w-full">
             @foreach (['off' => 'No program limits', 'block' => 'Close the listed programs', 'allow' => 'Close visible programs that are not listed'] as $v => $l)<option value="{{ $v }}" @selected($pick('app_mode', $profile->app_mode ?? 'off') === $v)>{{ $l }}</option>@endforeach

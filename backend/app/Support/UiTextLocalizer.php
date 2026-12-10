@@ -292,6 +292,25 @@ class UiTextLocalizer
             }
         }
 
+        // Several sentences in one text (a form error that lists every invalid field): each sentence is translated whole, and the
+        // result is used only when every sentence is covered, so one known sentence never half-translates another.
+        $sentences = preg_split('/(?<=[.!?])\s+/u', trim($text), -1, PREG_SPLIT_NO_EMPTY);
+        if ($sentences !== false && count($sentences) > 1 && ! str_contains($text, "
+")) {
+            $joined = [];
+            foreach ($sentences as $sentence) {
+                $one = $this->translateCore($sentence, $dict);
+                if ($one['untranslated'] !== '' || $one['text'] === $sentence) {
+                    $joined = [];
+                    break;
+                }
+                $joined[] = $one['text'];
+            }
+            if ($joined !== []) {
+                return ['text' => implode(' ', $joined), 'untranslated' => ''];
+            }
+        }
+
         $result = $this->translateFragments($text, $dict);
         // "<interface phrase> - <Name>" (a policy named after what it does and the group it targets): the part after the last " - "
         // is data when it is made of capitalised words that no phrase covers as a whole ("QA Group"), so only the front is translated.

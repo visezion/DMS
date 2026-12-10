@@ -118,7 +118,7 @@ class PrintingRound5Test extends TestCase
         $errors = $response->assertSessionHasErrors(['ssh_user', 'subnet'])->baseResponse->getSession()->get('errors')->getBag('default');
         $this->assertStringNotContainsString('ssh_user', $errors->first('ssh_user'));
         $this->assertStringContainsString('SSH user', $errors->first('ssh_user'));
-        $this->assertStringContainsString('may print from this subnet', $errors->first('subnet'));
+        $this->assertStringContainsString('subnet field', $errors->first('subnet'));
     }
 
     public function test_the_edit_page_states_how_many_pcs_a_printer_reaches_once(): void

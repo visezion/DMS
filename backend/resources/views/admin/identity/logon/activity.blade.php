@@ -10,14 +10,20 @@
     <div class="space-y-5" data-logon-activity>
         @include('admin.identity.logon.partials.subnav', ['title' => 'Authentication activity', 'description' => 'Windows sign-ins, successes and failures', 'icon' => 'activity'])
 
+        @if (! empty($filterErrors))
+            <div class="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert" data-logon-filter-errors>
+                @foreach ($filterErrors as $filterError)<p>{{ $filterError }}</p>@endforeach
+            </div>
+        @endif
+
         <x-ui.card title="Filters">
             <form method="GET" action="{{ route('admin.identity.logon.activity') }}" class="grid gap-3 md:grid-cols-3 lg:grid-cols-6 items-end">
                 <x-ui.field label="Time window"><select class="ds-select" name="window">@foreach (['1h' => 'Last hour', '24h' => 'Last 24 hours', '7d' => 'Last 7 days', '30d' => 'Last 30 days'] as $k => $label)<option value="{{ $k }}" @selected($filters['window'] === $k)>{{ $label }}</option>@endforeach</select></x-ui.field>
                 <x-ui.field label="Result"><select class="ds-select" name="result"><option value="">All</option><option value="success" @selected(($filters['result'] ?? '') === 'success')>Successful</option><option value="failed" @selected(($filters['result'] ?? '') === 'failed')>Failed</option></select></x-ui.field>
                 <x-ui.field label="User"><input class="ds-input" name="user" value="{{ $filters['user'] ?? '' }}" maxlength="190"></x-ui.field>
                 <x-ui.field label="Computer"><input class="ds-input" name="computer" value="{{ $filters['computer'] ?? '' }}" maxlength="190"></x-ui.field>
-                <x-ui.field label="From (optional)"><input class="ds-input" type="datetime-local" name="from" value="{{ $filters['from'] ?? '' }}"></x-ui.field>
-                <x-ui.field label="To (optional)"><input class="ds-input" type="datetime-local" name="to" value="{{ $filters['to'] ?? '' }}"></x-ui.field>
+                <x-ui.field label="From (optional)"><input class="ds-input" type="datetime-local" name="from" value="{{ is_string(request()->query('from')) ? request()->query('from') : '' }}"></x-ui.field>
+                <x-ui.field label="To (optional)"><input class="ds-input" type="datetime-local" name="to" value="{{ is_string(request()->query('to')) ? request()->query('to') : '' }}"></x-ui.field>
                 <div class="md:col-span-3 lg:col-span-6"><x-ui.button type="submit" variant="primary">Apply</x-ui.button></div>
             </form>
         </x-ui.card>

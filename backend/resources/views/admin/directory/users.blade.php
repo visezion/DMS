@@ -75,8 +75,8 @@
                 </ul>
                 <form method="POST" action="{{ route('admin.directory.ous.store') }}" class="grid gap-2 md:grid-cols-3">
                     @csrf
-                    <input name="name" required maxlength="190" placeholder="New unit name" class="{{ $inputClass }}">
-                    <select name="parent_id" class="{{ $inputClass }}"><option value="">(top level)</option>@foreach($ous as $ou)<option value="{{ $ou->id }}">inside {{ $ou->path }}</option>@endforeach</select>
+                    <input name="name" required maxlength="190" placeholder="New unit name" value="{{ old('name') }}" class="{{ $inputClass }}">
+                    <select name="parent_id" class="{{ $inputClass }}"><option value="">(top level)</option>@foreach($ous as $ou)<option value="{{ $ou->id }}" @selected((string) old('parent_id') === (string) $ou->id)>@if(app()->getLocale() === 'tr'){{ $ou->path }} içinde @else inside {{ $ou->path }}@endif</option>@endforeach</select>
                     <button class="rounded bg-slate-100 text-slate-800 px-3 py-2 text-sm">Create unit</button>
                 </form>
             </div>

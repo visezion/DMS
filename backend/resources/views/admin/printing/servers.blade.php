@@ -29,7 +29,7 @@
                                 <x-ui.badge tone="success" label="Answers" />
                             @else
                                 <x-ui.badge tone="danger" label="Does not answer" />
-                                @if ($s['error'] !== '')@php $srvErr = \App\Support\IntegrationErrorText::explain((string) $s['error']); @endphp<div class="mt-1 text-xs text-slate-600"><span>{{ $srvErr['plain'] }}</span>@if ($srvErr['detail']) <code translate="no" class="break-all">{{ $srvErr['detail'] }}</code>@endif</div>@endif
+                                @if ($s['error'] !== '')@php $srvErr = \App\Support\IntegrationErrorText::explain((string) $s['error']); @endphp<div class="mt-1 text-xs text-slate-600"><span>{{ $srvErr['plain'] }}</span>@if ($srvErr['detail'] && $srvErr['detail'] !== $srvErr['plain'])<details class="mt-1"><summary class="cursor-pointer">Technical detail</summary><code translate="no" class="break-all">{{ $srvErr['detail'] }}</code></details>@endif</div>@endif
                                 @if ($can['integrations'])<a class="text-xs underline" href="{{ route('admin.integrations.edit', ['id' => $s['instance']->id]) }}">Test the connection</a>@endif
                             @endif
                         </td>

@@ -77,7 +77,7 @@
         <ol class="mt-3 space-y-2 text-sm">
             @foreach ($events as $e)
                 <li class="flex flex-wrap items-start gap-2 border-b border-slate-100 pb-2" data-asset-event data-event-type="{{ $e->type }}">
-                    <x-protection.badge :tone="$types[$e->type] ?? 'slate'">{{ $e->type }}</x-protection.badge>
+                    <x-protection.badge :tone="$types[$e->type] ?? 'slate'">{{ ['created' => 'Created', 'linked' => 'Linked', 'inventory' => 'Inventory', 'assigned' => 'Assigned', 'unassigned' => 'Unassigned', 'moved' => 'Moved', 'status' => 'Status', 'condition' => 'Condition', 'purchase' => 'Purchase', 'note' => 'Note', 'repair' => 'Repair', 'maintenance' => 'Maintenance', 'retired' => 'Retired', 'disposed' => 'Disposed'][$e->type] ?? ucfirst(str_replace('_', ' ', (string) $e->type)) }}</x-protection.badge>
                     <span class="flex-1">@include('admin.assets.partials.event-summary', ['event' => $e])</span>
                     <span class="text-xs text-slate-500"><span translate="no">{{ $e->occurred_at->toDateTimeString() }}</span> <span>by</span> <span translate="no">{{ $e->actor_label }}</span></span>
                 </li>

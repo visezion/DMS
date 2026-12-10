@@ -82,7 +82,7 @@
         </section>
     @endif
     @if (($summary['agent_old_waiting'] ?? 0) > 0)
-        <p class="text-sm text-slate-600" data-agent-old-waiting><strong>{{ $summary['agent_old_waiting'] }}</strong> <span>PC(s) need agent</span> <span translate="no">{{ $summary['min_agent'] }}</span> <span>before they can get printers.</span> @if (($summary['authority'] ?? 'dms') === 'papercut_print_deploy')<span>DMS has nothing to send them yet (the PaperCut connector is off or no client package is chosen), so they are not refused.</span>@else<span>No printer is assigned to these PCs, nor to a group they are in, so they are not refused.</span>@endif <a class="underline" href="{{ route('admin.agent') }}">Update the agent</a></p>
+        <p class="text-sm text-slate-600" data-agent-old-waiting><strong>{{ $summary['agent_old_waiting'] }}</strong> @if ($summary['refused_total'] > 0)<span>other PC(s) need agent</span>@else<span>PC(s) need agent</span>@endif <span translate="no">{{ $summary['min_agent'] }}</span> <span>before they can get printers.</span> @if (($summary['authority'] ?? 'dms') === 'papercut_print_deploy')<span>DMS has nothing to send them yet (the PaperCut connector is off or no client package is chosen), so they are not refused.</span>@else<span>No printer is assigned to these PCs, nor to a group they are in, so they are not refused.</span>@endif <a class="underline" href="{{ route('admin.agent') }}">Update the agent</a></p>
     @endif
     @if (class_exists(\App\Services\Printing\PaperCutStatus::class))
         @includeIf('admin.printing.partials.papercut')

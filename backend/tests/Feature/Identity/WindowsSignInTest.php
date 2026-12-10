@@ -561,7 +561,8 @@ class WindowsSignInTest extends TestCase
         $this->get(route('admin.identity.logon.activity', ['user' => 'bob']))->assertOk()->assertSee('bob')->assertDontSee('carol');
         $this->get(route('admin.identity.logon.activity', ['computer' => 'LAB02']))->assertOk()->assertSee('carol')->assertDontSee('alice');
         $this->get(route('admin.identity.logon.activity', ['window' => '7d', 'result' => 'failed']))->assertOk()->assertSee('old');
-        $this->get(route('admin.identity.logon.activity', ['window' => 'bogus']))->assertStatus(302);
+        // A bad window is said on the page and not used (the default 24h window is shown), instead of a redirect.
+        $this->get(route('admin.identity.logon.activity', ['window' => 'bogus']))->assertOk()->assertSee('The time window is not one of the choices and is not used.');
         // never a password field
         $html = $this->get(route('admin.identity.logon.activity'))->getContent();
         $start = (int) strpos($html, 'data-logon-activity');

@@ -54,6 +54,21 @@ final class PrintStatusText
         return self::canonicalServerName($name) ?? (string) $name;
     }
 
+    /**
+     * The text of a print server choice (a dropdown option): the name in the page language plus the address, so two servers with the
+     * same default name can be told apart. Meant for an element marked translate="no" (it is translated here).
+     */
+    public static function serverChoice(?string $name, ?string $host): string
+    {
+        $text = self::serverName($name);
+        if (self::isDefaultServerName($name)) {
+            $text = (string) app(\App\Support\UiTextLocalizer::class)->translatePlain($text, app()->getLocale())['text'];
+        }
+        $host = trim((string) $host);
+
+        return $host !== '' ? $text.' ('.$host.')' : $text;
+    }
+
     /** The kind of a printer in plain words. */
     public static function kind(?string $kind): string
     {

@@ -380,6 +380,12 @@ body.admin-auth-login .auth-brand-text {
     background: var(--brand-primary);
 }
 
+/* Contrast (WCAG AA): the sign-in button uses the derived strong shade and its readable text colour in both themes. */
+body.admin-auth-login .auth-brand-btn {
+    background: var(--brand-primary-strong, var(--brand-primary));
+    color: var(--brand-primary-on-strong, #ffffff);
+}
+
 .auth-brand-spinner {
     border-top-color: var(--brand-primary);
 }
@@ -986,8 +992,8 @@ body.ui-modal-open #admin-dashboard-root {
 }
 
 .groups-simple .primary-btn {
-    background: var(--brand-primary);
-    color: #ffffff;
+    background: var(--brand-primary-strong, var(--brand-primary));
+    color: var(--brand-primary-on-strong, #ffffff);
 }
 
 .groups-simple .primary-btn:hover {
@@ -1727,9 +1733,9 @@ html[data-theme="dark"] body.admin-layout-shell .package-library .modal-panel {
 }
 
 html[data-theme="dark"] body.admin-layout-shell .package-library .filter-chip.is-active {
-    border-color: var(--brand-primary) !important;
-    background: var(--brand-primary) !important;
-    color: #ffffff !important;
+    border-color: var(--brand-primary-strong, var(--brand-primary)) !important;
+    background: var(--brand-primary-strong, var(--brand-primary)) !important;
+    color: var(--brand-primary-on-strong, #ffffff) !important;
 }
 
 html[data-theme="dark"] body.admin-layout-shell .policy-shell,
@@ -1972,7 +1978,7 @@ body.admin-layout-shell :is(.bg-emerald-600, .bg-green-600).text-white {
     background-color: #047857;
 }
 
-body.admin-layout-shell :is(.bg-sky-600, .bg-blue-600, .hover\:bg-sky-600:hover):is(.text-white) {
+body.admin-layout-shell :is(.bg-sky-500, .bg-sky-600, .bg-blue-500, .bg-blue-600, .hover\:bg-sky-600:hover):is(.text-white) {
     background-color: #0369a1;
     color: #ffffff;
 }

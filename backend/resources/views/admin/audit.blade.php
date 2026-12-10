@@ -10,8 +10,10 @@
             <button class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">Filter</button>
             @if ($filtered)<a href="{{ route('admin.audit') }}" class="px-2 py-1.5 text-sm text-sky-700 hover:underline">Clear</a>@endif
         </form>
-        @if ($dateError)
-            <div class="mx-4 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert" data-audit-date-error>{{ $dateError }}</div>
+        @if (! empty($dateErrors))
+            <div class="mx-4 mt-3 space-y-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="alert" data-audit-date-error>
+                @foreach ($dateErrors as $dateError)<p>{{ $dateError }}</p>@endforeach
+            </div>
         @endif
         <div class="ds-table-wrap">
             <table class="ds-table">

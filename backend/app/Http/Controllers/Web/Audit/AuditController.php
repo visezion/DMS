@@ -31,17 +31,14 @@ class AuditController extends Controller
             return checkdate($m, $d, $y) ? $value : null;
         };
         // A date filter that cannot be used is said so instead of silently showing everything.
-        $dateError = null;
-        foreach (['from', 'to'] as $key) {
+        $dateErrors = [];
+        foreach (['from' => 'The "From" date is not a valid date (use the form year-month-day). The list is not filtered by it.', 'to' => 'The "To" date is not a valid date (use the form year-month-day). The list is not filtered by it.'] as $key => $message) {
             if ($filters[$key] !== '' && $date($filters[$key]) === null) {
-                $dateError = $key === 'from'
-                    ? 'The "From" date is not a valid date (use the form year-month-day). The list is not filtered by it.'
-                    : 'The "To" date is not a valid date (use the form year-month-day). The list is not filtered by it.';
-                break;
+                $dateErrors[] = $message;
             }
         }
-        if ($dateError === null && $date($filters['from']) !== null && $date($filters['to']) !== null && $filters['from'] > $filters['to']) {
-            $dateError = 'The "From" date is after the "To" date, so no event can match. Swap the two dates.';
+        if ($dateErrors === [] && $date($filters['from']) !== null && $date($filters['to']) !== null && $filters['from'] > $filters['to']) {
+            $dateErrors[] = 'The "From" date is after the "To" date, so no event can match. Swap the two dates.';
         }
         $logs = AuditLog::query()
             ->when($filters['action'] !== '', fn ($q) => $q->where('action', 'like', '%'.addcslashes($filters['action'], '%_\\').'%'))
@@ -59,7 +56,7 @@ class AuditController extends Controller
             'userNames' => $users->pluck('name', 'id'),
             'deviceNames' => Device::query()->whereIn('id', $logs->getCollection()->pluck('actor_device_id')->filter()->unique())->pluck('hostname', 'id'),
             'filters' => $filters,
-            'dateError' => $dateError,
+            'dateErrors' => $dateErrors,
             'filtered' => $filters['action'] !== '' || ctype_digit($filters['user']) || $date($filters['from']) !== null || $date($filters['to']) !== null,
             'permissions' => Permission::query()->orderBy('slug')->get(['id', 'slug']),
         ]);

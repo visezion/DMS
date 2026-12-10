@@ -485,4 +485,14 @@ class ClassroomTest extends TestCase
             }
         }
     }
+
+    public function test_a_malformed_site_list_is_refused_with_a_message_and_keeps_the_typed_text(): void
+    {
+        $this->actingAs($this->makeUser(['classroom.manage']));
+        $page = $this->from('/admin/classrooms/manage/profiles')
+            ->followingRedirects()
+            ->post('/admin/classrooms/manage/profiles', ['_form' => 'new', 'name' => 'Typed lab', 'app_mode' => 'off', 'web_mode' => 'allow', 'end_cleanup' => 'none', 'web_domains' => 'not a domain!!, <b>']);
+        $page->assertOk()->assertSee('is not a valid domain name', false)->assertSee('data-web-domains-error', false)->assertSee('value="Typed lab"', false)->assertSee('not a domain!!', false);
+        $this->assertNull(ClassroomProfile::query()->where('name', 'Typed lab')->first());
+    }
 }

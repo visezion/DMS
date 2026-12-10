@@ -5,7 +5,7 @@ namespace App\Integrations\Support;
 /**
  * Small validator for the JSON-Schema subset connector manifests use (no external dependency):
  * type (string|integer|number|boolean|array), required, properties, additionalProperties=false, enum,
- * minLength/maxLength, minimum/maximum, pattern, format (uri|https-uri|email|hostname), items, default, const.
+ * minLength/maxLength, minimum/maximum, pattern, format (uri|https-uri|email|email-list|hostname), items, default, const.
  *
  * Returns a map of field => message; empty means valid. Unknown properties are rejected so nothing unvetted is stored.
  */
@@ -151,6 +151,16 @@ final class SchemaValidator
                 return filter_var($value, FILTER_VALIDATE_URL) !== false ? null : 'Must be a valid URL.';
             case 'email':
                 return filter_var($value, FILTER_VALIDATE_EMAIL) !== false ? null : 'Must be an email address.';
+            case 'email-list':
+                // One or more addresses separated by commas (semicolons and spaces are tolerated, like the sender does when it parses the list).
+                $items = array_values(array_filter(array_map('trim', preg_split('/[,;\s]+/', $value) ?: []), fn (string $a): bool => $a !== ''));
+                foreach ($items as $item) {
+                    if (filter_var($item, FILTER_VALIDATE_EMAIL) === false) {
+                        return 'Every recipient must be a valid e-mail address, separated by commas.';
+                    }
+                }
+
+                return $items === [] ? 'Enter at least one e-mail address.' : null;
             case 'hostname':
                 $ok = preg_match('/^(?=.{1,253}$)[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/', $value) === 1
                     || filter_var($value, FILTER_VALIDATE_IP) !== false;

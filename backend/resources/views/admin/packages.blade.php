@@ -159,7 +159,7 @@
 
                             <div class="meta-box rounded-xl px-3 py-2.5">
                                 <p class="text-[10px] uppercase tracking-wide text-slate-500">Last Updated</p>
-                                <p class="mt-1 text-xs font-medium text-slate-700">{{ $package->updated_at }}</p>
+                                <p class="mt-1 text-xs font-medium text-slate-700">{{ $package->updated_at?->isoFormat('L LT') }}</p>
                             </div>
 
                             <div class="mt-auto flex items-center gap-2">

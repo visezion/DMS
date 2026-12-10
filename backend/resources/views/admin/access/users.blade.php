@@ -10,6 +10,8 @@
         $userCollection = collect($users ?? []);
         $platformUsers = $userCollection->whereNull('tenant_id')->count();
         $tenantUsers = $userCollection->whereNotNull('tenant_id')->count();
+        // Without scopes (the standalone default) every card says "Global", so the counters split by role instead of by a scope that is not shown.
+        $usersWithoutRole = $userCollection->filter(fn ($user) => $user->roles->isEmpty())->count();
         $activeUsers = $userCollection->where('is_active', true)->count();
         $inactiveUsers = $userCollection->where('is_active', false)->count();
         $superAdminUsers = $userCollection->filter(
@@ -66,8 +68,13 @@
                 <p class="text-xl font-semibold text-slate-700">{{ $inactiveUsers }}</p>
             </div>
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <p class="text-xs text-amber-700">Platform Users</p>
-                <p class="text-xl font-semibold text-amber-700">{{ $platformUsers }}</p>
+                @if($tenantScopedMode)
+                    <p class="text-xs text-amber-700">Platform Users</p>
+                    <p class="text-xl font-semibold text-amber-700">{{ $platformUsers }}</p>
+                @else
+                    <p class="text-xs text-amber-700">Users without a role</p>
+                    <p class="text-xl font-semibold text-amber-700">{{ $usersWithoutRole }}</p>
+                @endif
             </div>
             <div class="rounded-xl border border-rose-200 bg-rose-50 p-3">
                 <p class="text-xs text-rose-700">Super Admins</p>
@@ -122,7 +129,7 @@
             </div>
         </div>
 
-        <p class="mb-3 text-xs text-slate-500">Showing {{ $userCollection->count() }} users | Tenant users {{ $tenantUsers }}</p>
+        <p class="mb-3 text-xs text-slate-500"><span>Showing</span> {{ $userCollection->count() }} <span>users</span> @if($tenantScopedMode)| <span>Tenant users</span> {{ $tenantUsers }}@else| <span>Users without a role</span> {{ $usersWithoutRole }}@endif</p>
 
         <div id="access-users-gallery-view" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             @forelse(($users ?? []) as $user)

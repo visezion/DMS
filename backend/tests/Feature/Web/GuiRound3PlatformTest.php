@@ -223,7 +223,7 @@ class GuiRound3PlatformTest extends TestCase
         $this->assertMatchesRegularExpression('/<article lang="en" translate="no" class="dk-runbook[^"]*"><h1>/', $en->getContent());
 
         $tr = $this->withSession(['locale' => 'tr'])->get(route('admin.docs'))->assertOk();
-        $tr->assertSee('data-runbooks-english-only', false)->assertSee('Yalnızca İngilizce');
+        $tr->assertSee('data-runbooks-english-only', false)->assertSee('İngilizce başvuru');
         $this->assertStringContainsString('<h1>', $tr->getContent());
     }
 

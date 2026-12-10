@@ -12,13 +12,14 @@
         </x-ui.alert>
 
         @if ($revealed)
-            <x-ui.card title="Image token of {{ $revealed['profile']->name }}" icon="key-round" data-imaging-seal-token>
+            <x-ui.card icon="key-round" data-imaging-seal-token>
+                <h2 class="ds-card__title mb-3"><x-icon name="key-round" :size="16" /><span>Image token of</span> <span translate="no">{{ $revealed['profile']->name }}</span></h2>
                 <x-ui.alert tone="warning"><div><span>Anyone with this token can enrol PCs into</span> <strong>@if ($revealed['profile']->group)<span translate="no">{{ $revealed['profile']->group->name }}</span>@else<span>the group</span>@endif</strong><span>.</span> <span>This stays so until the profile expires or is revoked. It is baked into every image sealed with it: revoke the profile if an image leaks.</span></div></x-ui.alert>
-                <p class="mt-3 text-sm font-medium">Token</p>
+                <p class="mt-3 text-sm font-medium"><span>Token</span></p>
                 <pre class="mt-1 select-all whitespace-pre-wrap break-all rounded bg-slate-100 p-2 text-xs" data-seal-token>{{ $revealed['token'] }}</pre>
-                <p class="mt-3 text-sm font-medium">Install a sealed agent on a fresh reference PC (never enrolled)</p>
+                <p class="mt-3 text-sm font-medium"><span>Install a sealed agent on a fresh reference PC (never enrolled)</span></p>
                 <pre class="mt-1 overflow-x-auto whitespace-pre-wrap break-all rounded bg-slate-100 p-2 text-xs" data-seal-commands>{{ $revealed['commands'] }}</pre>
-                <p class="mt-2 text-xs text-slate-600">A reference PC that already has an enrolled agent is sealed from "Seal a reference PC" below instead. Or capture it through DMS with "Keep a sealed DMS agent in the image".</p>
+                <p class="mt-2 text-xs text-slate-600"><span>A reference PC that already has an enrolled agent is sealed from the "Seal a reference PC" section below instead.</span> <span>Or capture it through DMS and choose "Keep a sealed agent" under "DMS agent in the image".</span></p>
             </x-ui.card>
         @endif
 
@@ -34,7 +35,7 @@
                             <td><strong>{{ $p->name }}</strong><div class="text-xs text-slate-600">{{ $p->domain_join ? 'joins the domain' : 'no domain join' }}, {{ $p->reuse_records ? 'keeps the record of a known PC' : 'always a new record' }}</div></td>
                             <td>{{ $p->group?->name ?? 'deleted group' }}</td>
                             <td>{{ (int) ($p->token?->use_count ?? 0) }} / {{ $p->max_uses }}</td>
-                            <td class="text-xs">{{ $p->expires_at->format('Y-m-d') }}</td>
+                            <td class="text-xs">{{ $p->expires_at->isoFormat('L LT') }}</td>
                             <td>@include('admin.imaging.partials.status-badge', ['status' => $p->state()])</td>
                             @if ($canDeploy)
                                 <td class="whitespace-nowrap">

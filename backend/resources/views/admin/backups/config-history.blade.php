@@ -10,6 +10,8 @@
         @if (session('status'))<x-ui.alert tone="success"><span data-rollback-status>{{ session('status') }}</span></x-ui.alert>@endif
         @if ($errors->any())<x-ui.alert tone="danger">@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
 
+        <p class="text-xs text-slate-600">Version numbers here count every saved change of a setting, so they can be higher than the number of policy versions shown on the Policies page.</p>
+
         <form method="get" class="flex gap-2 items-end">
             <x-ui.field label="Type"><select class="ds-select" name="type" onchange="this.form.submit()"><option value="">All</option>@foreach ($types as $k => $label)<option value="{{ $k }}" @selected($type === $k)>{{ $label }}</option>@endforeach</select></x-ui.field>
         </form>

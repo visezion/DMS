@@ -17,6 +17,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use App\Support\IntegrationErrorText;
+use App\Support\UiTextLocalizer;
 
 /**
  * Settings > Integrations. Protected by the settings.manage permission (routes/integrations.php).
@@ -70,7 +71,20 @@ class IntegrationsController extends Controller
         $this->assertSafeFolder($connector, (array) $request->input('config', []));
         $instance = $this->manager->create($connector, (string) $request->input('name', ''), (array) $request->input('config', []), $request->user()?->id);
 
-        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => 'Integration', 'name' => $instance->name, 'post' => 'saved. It is disabled until you test it and switch it on.']);
+        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => 'Integration', 'name' => $this->shownName($instance), 'post' => 'saved. It is disabled until you test it and switch it on.']);
+    }
+
+    /** The default name (the connector's own name) is shown in the reader's language, like the pre-filled form field; a name an admin typed stays as typed. */
+    private function shownName(ConnectorInstance $instance): string
+    {
+        if (! $this->registry->has($instance->connector)) {
+            return $instance->name;
+        }
+        $default = $this->registry->manifest($instance->connector)->name;
+
+        return trim($instance->name) === trim($default)
+            ? app(UiTextLocalizer::class)->translatePlain($default, app()->getLocale())['text']
+            : $instance->name;
     }
 
     public function edit(string $id): View
@@ -93,7 +107,7 @@ class IntegrationsController extends Controller
         $this->assertSafeFolder($instance->connector, (array) $request->input('config', []));
         $this->manager->update($instance, (string) $request->input('name', $instance->name), (array) $request->input('config', []), $request->user()?->id, $clear);
 
-        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => 'Integration', 'name' => $instance->name, 'post' => 'updated.']);
+        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => 'Integration', 'name' => $this->shownName($instance), 'post' => 'updated.']);
     }
 
     public function test(Request $request, string $id): RedirectResponse
@@ -104,7 +118,7 @@ class IntegrationsController extends Controller
         $back = redirect()->route('admin.integrations.index');
         $explained = IntegrationErrorText::explain((string) $outcome->message);
         // Name, reason and technical detail are separate texts so each one is translated (or left alone) on its own.
-        $back = $back->with('integration_test', ['name' => $instance->name, 'ok' => (bool) $outcome->ok, 'plain' => $explained['plain'], 'detail' => $explained['detail']]);
+        $back = $back->with('integration_test', ['name' => $this->shownName($instance), 'ok' => (bool) $outcome->ok, 'plain' => $explained['plain'], 'detail' => $explained['detail']]);
 
         return $outcome->ok ? $back : $back->withErrors(['test' => $explained['plain']]);
     }
@@ -142,7 +156,7 @@ class IntegrationsController extends Controller
         }
         $this->manager->setEnabled($instance, true, $request->user()?->id);
 
-        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => '', 'name' => $instance->name, 'post' => 'is enabled.']);
+        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => '', 'name' => $this->shownName($instance), 'post' => 'is enabled.']);
     }
 
     public function disable(Request $request, string $id): RedirectResponse
@@ -150,7 +164,7 @@ class IntegrationsController extends Controller
         $instance = ConnectorInstance::query()->findOrFail($id);
         $this->manager->setEnabled($instance, false, $request->user()?->id);
 
-        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => '', 'name' => $instance->name, 'post' => 'is disabled. Its settings and queued items are kept.']);
+        return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => '', 'name' => $this->shownName($instance), 'post' => 'is disabled. Its settings and queued items are kept.']);
     }
 
     public function destroy(Request $request, string $id): RedirectResponse

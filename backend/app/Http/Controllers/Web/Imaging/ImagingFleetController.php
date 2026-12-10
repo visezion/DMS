@@ -42,6 +42,9 @@ class ImagingFleetController extends Controller
             'replace_weekday' => ['nullable', 'integer', 'min:0', 'max:6'],
             'replace_time' => ['nullable', 'string', 'max:5'],
             'wave_size' => ['required', 'integer', 'min:1', 'max:100'],
+        ], [
+            'group_id.required' => 'Choose a group first.',
+            'golden_image_id.required' => 'Choose an image first. If there is none, create one in the image library.',
         ]);
         try {
             $service->assign($data['group_id'], GoldenImage::query()->findOrFail($data['golden_image_id']),

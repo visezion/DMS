@@ -115,30 +115,30 @@ class PatchRingService
         if (! in_array($kind, self::KINDS, true)) {
             $errors['kind'] = 'Ring type must be pilot, broad or late.';
         }
-        $int = function (string $key, int $min, int $max, ?int $default = null, bool $nullable = false) use ($in, &$errors): ?int {
+        $int = function (string $key, string $label, int $min, int $max, ?int $default = null, bool $nullable = false) use ($in, &$errors): ?int {
             $v = $in[$key] ?? null;
             if ($v === null || $v === '') {
                 return $nullable ? null : $default;
             }
             if (! is_numeric($v) || (int) $v < $min || (int) $v > $max) {
-                $errors[$key] = "Must be a number from $min to $max.";
+                $errors[$key] = "$label must be a number from $min to $max.";
 
                 return $default;
             }
 
             return (int) $v;
         };
-        $quality = $int('quality_deferral_days', 0, 30, 0);
-        $feature = $int('feature_deferral_days', 0, 365, 0);
-        $start = $int('active_hours_start', 0, 23, null, true);
-        $end = $int('active_hours_end', 0, 23, null, true);
+        $quality = $int('quality_deferral_days', 'Wait before quality updates (days)', 0, 30, 0);
+        $feature = $int('feature_deferral_days', 'Wait before feature updates (days)', 0, 365, 0);
+        $start = $int('active_hours_start', 'Active hours start', 0, 23, null, true);
+        $end = $int('active_hours_end', 'Active hours end', 0, 23, null, true);
         if (($start === null) !== ($end === null)) {
             $errors['active_hours_start'] = 'Active hours need both a start and an end.';
         } elseif ($start !== null && (($end - $start + 24) % 24) > 18) {
             $errors['active_hours_end'] = 'Active hours can span at most 18 hours.';
         }
-        $au = $int('auto_update_option', 2, 5, null, true);
-        $order = $int('sort_order', 0, 1000, 10);
+        $au = $int('auto_update_option', 'Automatic update mode', 2, 5, null, true);
+        $order = $int('sort_order', 'Order', 0, 1000, 10);
         $target = trim((string) ($in['target_release_version'] ?? ''));
         if ($target !== '' && ! preg_match('/^[0-9]{2}H[12]$/', $target)) {
             $errors['target_release_version'] = 'Looks like 23H2 or 24H2.';

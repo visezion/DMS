@@ -105,7 +105,7 @@
                             <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <p class="text-sm font-semibold text-slate-900"><span>{{ \Illuminate\Support\Str::headline((string) $policy->scope_type) }}</span>@if ($policy->scope_id) <span translate="no">{{ $policy->scope_id }}</span>@endif</p>
+                                        <p class="text-sm font-semibold text-slate-900">@php $scopeKey = 'validation.values.scope_type.'.$policy->scope_type; $scopeLabel = \Illuminate\Support\Facades\Lang::has($scopeKey) ? __($scopeKey) : \Illuminate\Support\Str::headline((string) $policy->scope_type); @endphp<span translate="no">{{ mb_strtoupper(mb_substr($scopeLabel, 0, 1)).mb_substr($scopeLabel, 1) }}</span>@if ($policy->scope_id && $policy->scope_type !== 'global') <span translate="no">{{ $policy->scope_id }}</span>@endif</p>
                                         <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-600">{{ \Illuminate\Support\Str::headline((string) $policy->autonomy_level) }}</span>
                                         <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ $policy->active ? 'border border-emerald-300 bg-emerald-50 text-emerald-700' : 'border border-slate-200 bg-white text-slate-500' }}">
                                             {{ $policy->active ? 'Active' : 'Inactive' }}

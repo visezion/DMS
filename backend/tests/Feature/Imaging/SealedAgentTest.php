@@ -284,4 +284,30 @@ class SealedAgentTest extends TestCase
         $this->post(route('admin.imaging.sealed.revoke', $profile))->assertRedirect();
         $this->assertSame('revoked', $profile->refresh()->state());
     }
+
+    public function test_the_token_panel_keeps_the_profile_name_apart_from_the_translatable_sentences(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->post(route('admin.imaging.sealed.store'), ['name' => 'Profil i', 'group_id' => $this->group()->id, 'max_uses' => 5, 'days' => 7])
+            ->assertOk()
+            ->assertSee('<span>Image token of</span> <span translate="no">Profil i</span>', false)
+            ->assertSee('<span>Token</span>', false);
+    }
+
+    public function test_saving_a_group_image_without_an_image_shows_an_error(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->post(route('admin.imaging.assignments.store'), ['group_id' => $this->group()->id, 'wave_size' => 5])
+            ->assertSessionHasErrors(['golden_image_id' => 'Choose an image first. If there is none, create one in the image library.']);
+    }
+
+    public function test_the_missing_image_message_reads_in_turkish(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->withSession(['locale' => 'tr'])->from(route('admin.imaging.assignments'))
+            ->post(route('admin.imaging.assignments.store'), ['group_id' => $this->group()->id, 'wave_size' => 5]);
+        $html = $this->withSession(['locale' => 'tr'])->get(route('admin.imaging.assignments'))->assertOk()->getContent();
+        $this->assertStringContainsString('Önce bir imaj seçin.', $html);
+        $this->assertStringNotContainsString('Choose an image first.', $html);
+    }
 }

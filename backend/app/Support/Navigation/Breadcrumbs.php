@@ -13,7 +13,7 @@ final class Breadcrumbs
 {
     /**
      * @param  list<array<string,mixed>>  $visible  AdminNavigation::visible() result
-     * @return list<array{label:string,url:?string,current:bool}>
+     * @return list<array{label:string,url:?string,current:bool,fallback?:bool}>
      */
     public static function trail(array $visible, ?string $route, ?string $fallbackLabel, string $homeUrl): array
     {
@@ -52,7 +52,7 @@ final class Breadcrumbs
         }
 
         if ($fallbackLabel !== null && $fallbackLabel !== '') {
-            $trail[] = ['label' => $fallbackLabel, 'url' => null, 'current' => true];
+            $trail[] = ['label' => $fallbackLabel, 'url' => null, 'current' => true, 'fallback' => true];
         } else {
             $trail[0]['current'] = true;
         }

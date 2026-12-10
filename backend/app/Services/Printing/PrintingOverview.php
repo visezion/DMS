@@ -101,6 +101,23 @@ final class PrintingOverview
     }
 
     /**
+     * The one status word the device page shows for the printer sync.
+     */
+    private function syncStatus(Device $device, mixed $sync, bool $noPrinters, ?string $refusalText): string
+    {
+        $status = (string) ($sync?->status ?? 'idle');
+
+        if ($refusalText !== null && $this->sync->onlyMeant([(string) $device->id => true]) !== []) {
+            return 'refused';
+        }
+        if (($noPrinters || $refusalText !== null) && in_array($status, ['idle', 'refused'], true)) {
+            return 'nothing';
+        }
+
+        return $status === 'refused' ? 'idle' : $status;
+    }
+
+    /**
      * Everything the device page shows about printing.
      *
      * @return array<string,mixed>
@@ -130,7 +147,7 @@ final class PrintingOverview
                 return ['printer' => $p, 'via' => $via, 'status' => $s?->status, 'message' => $s?->message, 'observed_at' => $s?->observed_at];
             })->all(),
             'sync' => $sync,
-            'sync_status' => $refusalText !== null ? 'refused' : ($printers->isEmpty() && in_array((string) ($sync?->status ?? 'idle'), ['idle', 'refused'], true) ? 'nothing' : (($sync?->status ?? 'idle') === 'refused' ? 'idle' : (string) ($sync?->status ?? 'idle'))),
+            'sync_status' => $this->syncStatus($device, $sync, $printers->isEmpty(), $refusalText),
             'refusal' => $this->reason($refusalText),
             'agent_old' => $deviceRefusal !== null && str_contains($deviceRefusal, 'Printing needs agent'),
             'can_sync' => $deviceRefusal === null,

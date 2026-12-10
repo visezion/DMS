@@ -96,7 +96,10 @@ class UsersController extends DirectoryController
             [$attributes, $refused] = $this->customAttributes((string) $request->input('custom_attributes', ''));
             // Refused lines were dropped silently before, so a typing mistake erased the saved details.
             if ($refused !== []) {
-                return back()->withInput()->withErrors(['custom_attributes' => 'These lines are not "name = value" (name: letters, digits, _ . -, at most 40; at most 20 lines): '.implode(' | ', array_map(fn ($l) => mb_substr($l, 0, 60), $refused))]);
+                // The lines are what the admin typed: kept apart from the sentence so the page shows them as typed (translate="no").
+                return back()->withInput()
+                    ->withErrors(['custom_attributes' => 'These lines are not "name = value" (name: letters, digits, _ . -, at most 40; at most 20 lines):'])
+                    ->with('custom_attribute_lines', implode(' | ', array_map(fn ($l) => mb_substr($l, 0, 60), $refused)));
             }
             $data['custom_attributes'] = $attributes;
         }

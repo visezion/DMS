@@ -447,7 +447,7 @@
                                 @if($crumb['url'] && ! $crumb['current'])
                                     <a href="{{ $crumb['url'] }}">{{ $crumb['label'] }}</a>
                                 @elseif($crumb['current'])
-                                    <strong aria-current="page"{!! ! empty($titleIsData) ? ' translate="no"' : '' !!}>{{ $crumb['label'] }}</strong>
+                                    <strong aria-current="page"{!! ! empty($titleIsData) && ! empty($crumb['fallback']) ? ' translate="no"' : '' !!}>{{ $crumb['label'] }}</strong>
                                 @else
                                     <span>{{ $crumb['label'] }}</span>
                                 @endif
@@ -613,8 +613,9 @@
             @if(session('status') && ! str_contains($slotHtml, e((string) session('status'))))
                 <x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>
             @endif
-            @if($errors->any() && ! str_contains($slotHtml, e((string) $errors->first())))
-                <x-ui.alert tone="warning">{{ $errors->first() }}</x-ui.alert>
+            @php $missingErrors = array_values(array_filter(array_unique($errors->all()), fn ($m) => ! str_contains($slotHtml, e((string) $m)))); @endphp
+            @if($missingErrors !== [])
+                <x-ui.alert tone="warning">@foreach($missingErrors as $errorMessage)<span class="block">{{ $errorMessage }}</span>@endforeach</x-ui.alert>
             @endif
 
             {{ $slot }}

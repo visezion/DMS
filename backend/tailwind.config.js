@@ -1,5 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+    // dark: utilities follow the dashboard theme toggle (data-theme on <html>), not the operating system colour scheme.
+    darkMode: ['selector', '[data-theme="dark"]'],
     content: [
         './resources/**/*.blade.php',
         './resources/**/*.js',

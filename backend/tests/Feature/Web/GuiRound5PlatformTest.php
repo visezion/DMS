@@ -156,7 +156,7 @@ class GuiRound5PlatformTest extends TestCase
     public function test_the_runbooks_note_is_a_visible_alert_on_a_turkish_page_only(): void
     {
         $tr = $this->withSession(['locale' => 'tr'])->get(route('admin.docs'))->assertOk();
-        $tr->assertSee('data-runbooks-english-only', false)->assertSee('Yalnızca İngilizce')->assertSee('ds-alert', false);
+        $tr->assertSee('data-runbooks-english-only', false)->assertSee('İngilizce başvuru')->assertSee('ds-alert', false);
         $this->withSession(['locale' => 'en'])->get(route('admin.docs'))->assertOk()->assertDontSee('data-runbooks-english-only', false);
     }
 }
