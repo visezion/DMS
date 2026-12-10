@@ -58,6 +58,15 @@ def run(label: str, command: str, timeout: float = 25.0) -> bool:
             status = st
             break
 
+    # The terminal closes (EIO) when the program ends; give it a moment to be reaped.
+    end = time.time() + 5
+    while status is None and time.time() < end:
+        done, st = os.waitpid(pid, os.WNOHANG)
+        if done:
+            status = st
+            break
+        time.sleep(0.1)
+
     if status is None:
         try:
             os.kill(pid, 9)

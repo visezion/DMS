@@ -42,6 +42,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - name: sudo like a server (use_pty)
         run: |
           echo 'Defaults use_pty' | sudo tee /etc/sudoers.d/99-use-pty >/dev/null
@@ -49,3 +51,9 @@ jobs:
           sudo -V | head -n 1
       - name: Keys reach the menu
         run: python3 deploy/scripts/tests/sudo-pipe-keys.py deploy/scripts/install.sh
+      - name: The test catches the bug (the 0.10.0 installer must fail it)
+        run: |
+          git show v0.10.0:deploy/scripts/install.sh > "$RUNNER_TEMP/install-0.10.0.sh"
+          if python3 deploy/scripts/tests/sudo-pipe-keys.py "$RUNNER_TEMP/install-0.10.0.sh"; then
+            echo "::error::the keys test passed against 0.10.0, which ignores keys under curl | sudo bash: the test does not reproduce the bug"; exit 1
+          fi
