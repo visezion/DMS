@@ -6,6 +6,22 @@
 return [
     'attributes' => [
         'payload_json' => 'payload',
+        // Field names as the forms label them (GUI test round 3: "The min ram gb field", "Queue field", "package field").
+        'start_date' => 'start date',
+        'end_date' => 'end date',
+        'local_start_time' => 'start time',
+        'timezone' => 'time zone',
+        'tasks' => 'maintenance tasks',
+        'bridge_timeout_ms' => 'service timeout (ms)',
+        'package' => 'package file',
+        'asset_tag' => 'asset tag',
+        'match_pattern' => 'installed title text',
+        'restic_sha256' => 'SHA-256 of restic.exe',
+        'min_ram_gb' => 'minimum RAM (GB)',
+        'min_disk_gb' => 'minimum disk space (GB)',
+        'enforce_interval_seconds' => 'enforcement interval (seconds)',
+        'queue' => 'queue name',
+        'device_uri' => 'printer address',
         'device_id' => 'device',
         'device_ids' => 'devices',
         'device_group_id' => 'device group',

@@ -32,7 +32,7 @@
                         <td class="font-mono text-xs">{{ $log->id }}</td>
                         <td>{{ $log->action }}</td>
                         <td>
-                            <p>{{ $log->entity_type }}</p>
+                            <p title="{{ $log->entity_type }}">{{ \App\Support\AuditEntityLabels::label($log->entity_type) }}</p>
                             <p class="font-mono text-xs text-slate-500">{{ $log->entity_id }}</p>
                         </td>
                         <td>@if ($log->actor_user_id)<span translate="no">{{ $userNames[$log->actor_user_id] ?? ('#'.$log->actor_user_id) }}</span>@endif</td>

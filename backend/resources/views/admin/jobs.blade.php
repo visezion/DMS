@@ -24,10 +24,10 @@
         </x-ui.page-header>
 
         <section class="ds-stats">
-            <x-ui.stat label="Jobs in View" :value="$totalJobs" hint="Current paginated list total." icon="list-checks" />
+            <x-ui.stat label="Jobs in View" :value="$totalJobs" hint="Jobs that match the status filter." icon="list-checks" />
             <x-ui.stat label="Active" :value="$activeJobs" hint="Pending + running + acked." icon="clock" />
             <x-ui.stat label="Completed" :value="$completedJobs" hint="Successfully finished jobs." icon="circle-check" />
-            <x-ui.stat label="Failed" :value="$failedJobs" hint="Failed and non-compliant jobs." icon="circle-x" :tone="$failedJobs > 0 ? 'danger' : null" />
+            <x-ui.stat label="Failed" :value="$failedJobs" hint="Jobs whose runs failed and none is still waiting or running." icon="circle-x" :tone="$failedJobs > 0 ? 'danger' : null" />
             <x-ui.stat label="Script Hashes" :value="count($ops['allowed_script_hashes'])" hint="Allowlisted command hashes." icon="shield-check" />
         </section>
 
@@ -42,27 +42,27 @@
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-600">Job Type</label>
                             <select id="job-type-select" name="job_type" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                                <option value="install_package">install_package</option>
-                                <option value="uninstall_package">uninstall_package</option>
-                                <option value="install_msi">install_msi</option>
-                                <option value="uninstall_msi">uninstall_msi</option>
-                                <option value="install_exe">install_exe</option>
-                                <option value="install_custom">install_custom</option>
-                                <option value="uninstall_exe">uninstall_exe</option>
-                                <option value="apply_policy">apply_policy</option>
-                                <option value="run_command">run_command</option>
-                                <option value="create_snapshot">create_snapshot</option>
-                                <option value="restore_snapshot">restore_snapshot</option>
-                                <option value="update_agent">update_agent</option>
-                                <option value="uninstall_agent">uninstall_agent</option>
-                                <option value="reconcile_software_inventory">reconcile_software_inventory</option>
+                                <option value="install_package" @selected(old('job_type', 'install_package') === 'install_package')>{{ \App\Support\Admin\JobTypeLabel::label('install_package') }}</option>
+                                <option value="uninstall_package" @selected(old('job_type', 'install_package') === 'uninstall_package')>{{ \App\Support\Admin\JobTypeLabel::label('uninstall_package') }}</option>
+                                <option value="install_msi" @selected(old('job_type', 'install_package') === 'install_msi')>{{ \App\Support\Admin\JobTypeLabel::label('install_msi') }}</option>
+                                <option value="uninstall_msi" @selected(old('job_type', 'install_package') === 'uninstall_msi')>{{ \App\Support\Admin\JobTypeLabel::label('uninstall_msi') }}</option>
+                                <option value="install_exe" @selected(old('job_type', 'install_package') === 'install_exe')>{{ \App\Support\Admin\JobTypeLabel::label('install_exe') }}</option>
+                                <option value="install_custom" @selected(old('job_type', 'install_package') === 'install_custom')>{{ \App\Support\Admin\JobTypeLabel::label('install_custom') }}</option>
+                                <option value="uninstall_exe" @selected(old('job_type', 'install_package') === 'uninstall_exe')>{{ \App\Support\Admin\JobTypeLabel::label('uninstall_exe') }}</option>
+                                <option value="apply_policy" @selected(old('job_type', 'install_package') === 'apply_policy')>{{ \App\Support\Admin\JobTypeLabel::label('apply_policy') }}</option>
+                                <option value="run_command" @selected(old('job_type', 'install_package') === 'run_command')>{{ \App\Support\Admin\JobTypeLabel::label('run_command') }}</option>
+                                <option value="create_snapshot" @selected(old('job_type', 'install_package') === 'create_snapshot')>{{ \App\Support\Admin\JobTypeLabel::label('create_snapshot') }}</option>
+                                <option value="restore_snapshot" @selected(old('job_type', 'install_package') === 'restore_snapshot')>{{ \App\Support\Admin\JobTypeLabel::label('restore_snapshot') }}</option>
+                                <option value="update_agent" @selected(old('job_type', 'install_package') === 'update_agent')>{{ \App\Support\Admin\JobTypeLabel::label('update_agent') }}</option>
+                                <option value="uninstall_agent" @selected(old('job_type', 'install_package') === 'uninstall_agent')>{{ \App\Support\Admin\JobTypeLabel::label('uninstall_agent') }}</option>
+                                <option value="reconcile_software_inventory" @selected(old('job_type', 'install_package') === 'reconcile_software_inventory')>{{ \App\Support\Admin\JobTypeLabel::label('reconcile_software_inventory') }}</option>
                             </select>
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-600">Target Type</label>
                             <select name="target_type" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                                <option value="device">device</option>
-                                <option value="group">group</option>
+                                <option value="device" @selected(old('target_type') === 'device')>Device</option>
+                                <option value="group" @selected(old('target_type') === 'group')>Group</option>
                             </select>
                         </div>
                     </div>
@@ -72,10 +72,10 @@
                         <select name="target_id" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                             <option value="" data-kind="all">Select target</option>
                             @foreach($devices as $device)
-                                <option value="{{ $device->id }}" data-kind="device">Device: {{ $device->hostname }}</option>
+                                <option value="{{ $device->id }}" data-kind="device" @selected(old('target_id') === $device->id)>Device: {{ $device->hostname }}</option>
                             @endforeach
                             @foreach($groups as $group)
-                                <option value="{{ $group->id }}" data-kind="group">Group: {{ $group->name }}</option>
+                                <option value="{{ $group->id }}" data-kind="group" @selected(old('target_id') === $group->id)>Group: {{ $group->name }}</option>
                             @endforeach
                         </select>
                     </div>
@@ -83,11 +83,11 @@
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-600">Priority</label>
-                            <input name="priority" type="number" min="1" max="1000" value="100" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+                            <input name="priority" type="number" min="1" max="1000" value="{{ old('priority', 100) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-600">Stagger Seconds</label>
-                            <input name="stagger_seconds" type="number" min="0" max="3600" value="0" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="0 = immediate" />
+                            <input name="stagger_seconds" type="number" min="0" max="3600" value="{{ old('stagger_seconds', 0) }}" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="0 = immediate" />
                         </div>
                     </div>
 
@@ -115,7 +115,7 @@
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-600">Reason (run_command)</label>
                             <input name="approval_reason" maxlength="1000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Why this command must run on these devices" data-testid="run-command-reason" />
-                            <p class="mt-1 text-xs text-slate-500">A command job runs as SYSTEM. Writing one needs the policies.privileged_execute permission, and you confirm with your own password; it is then queued at once.</p>
+                            <p class="mt-1 text-xs text-slate-500">A command job runs as SYSTEM. Writing one needs the Run privileged policy actions permission, and you confirm with your own password; it is then queued at once.</p>
                         </div>
                         <x-ui.confirm-password />
                     </div>
@@ -126,20 +126,20 @@
 
                     <div>
                         <label class="mb-1 block text-xs font-medium text-slate-600">Payload JSON</label>
-                        <textarea id="payload-json-input" name="payload_json" class="w-full min-h-40 rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" required>{"command":"whoami"}</textarea>
+                        <textarea id="payload-json-input" name="payload_json" data-keep="{{ old('payload_json') !== null ? '1' : '0' }}" class="w-full min-h-40 rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" required>{{ old('payload_json', '{"command":"whoami"}') }}</textarea>
                     </div>
 
                     <div class="rounded-lg border border-slate-200 bg-slate-50 p-2">
                         <p class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600">Quick Templates</p>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" data-template-job="run_command" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">run_command</button>
-                            <button type="button" data-template-job="create_snapshot" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">create_snapshot</button>
-                            <button type="button" data-template-job="restore_snapshot" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">restore_snapshot</button>
-                            <button type="button" data-template-job="update_agent" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">update_agent</button>
-                            <button type="button" data-template-job="uninstall_agent" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">uninstall_agent</button>
-                            <button type="button" data-template-job="install_custom" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">install_custom</button>
-                            <button type="button" data-template-job="uninstall_exe" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">uninstall_exe</button>
-                            <button type="button" data-template-job="reconcile_software_inventory" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">reconcile_software_inventory</button>
+                            <button type="button" data-template-job="run_command" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">{{ \App\Support\Admin\JobTypeLabel::label('run_command') }}</button>
+                            <button type="button" data-template-job="create_snapshot" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">{{ \App\Support\Admin\JobTypeLabel::label('create_snapshot') }}</button>
+                            <button type="button" data-template-job="restore_snapshot" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">{{ \App\Support\Admin\JobTypeLabel::label('restore_snapshot') }}</button>
+                            <button type="button" data-template-job="update_agent" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">{{ \App\Support\Admin\JobTypeLabel::label('update_agent') }}</button>
+                            <button type="button" data-template-job="uninstall_agent" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">{{ \App\Support\Admin\JobTypeLabel::label('uninstall_agent') }}</button>
+                            <button type="button" data-template-job="install_custom" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">{{ \App\Support\Admin\JobTypeLabel::label('install_custom') }}</button>
+                            <button type="button" data-template-job="uninstall_exe" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">{{ \App\Support\Admin\JobTypeLabel::label('uninstall_exe') }}</button>
+                            <button type="button" data-template-job="reconcile_software_inventory" class="job-template rounded border border-slate-300 bg-white px-2 py-1 text-[11px]">{{ \App\Support\Admin\JobTypeLabel::label('reconcile_software_inventory') }}</button>
                         </div>
                     </div>
 
@@ -159,13 +159,13 @@
                             @csrf
                             <input type="hidden" name="scope" value="completed">
                             <input type="hidden" name="store_snapshot" value="1">
-                            <button class="rounded-lg bg-amber-500 px-3 py-2 text-xs text-white">Store + Clear Completed</button>
+                            <button class="rounded-lg bg-amber-700 px-3 py-2 text-xs text-white">Archive and clear completed</button>
                         </form>
                         <form method="POST" action="{{ route('admin.jobs.store-clear') }}" onsubmit="return confirm('Store snapshot and clear ALL jobs? This cannot be undone in UI.');">
                             @csrf
                             <input type="hidden" name="scope" value="all">
                             <input type="hidden" name="store_snapshot" value="1">
-                            <button class="rounded-lg bg-rose-600 px-3 py-2 text-xs text-white">Store + Clear All</button>
+                            <button class="rounded-lg bg-rose-600 px-3 py-2 text-xs text-white">Archive and clear all</button>
                         </form>
                     </div>
                 </div>
@@ -175,7 +175,7 @@
                     <select id="jobs-status-filter" name="status" class="rounded-lg border border-slate-300 px-3 py-2 text-sm">
                         <option value="">All statuses</option>
                         @foreach (['pending', 'acked', 'running', 'completed', 'failed', 'non_compliant', 'cancelled', 'awaiting_approval'] as $option)
-                            <option value="{{ $option }}" @selected(($status_filter ?? '') === $option)>{{ $option }}</option>
+                            <option value="{{ $option }}" @selected(($status_filter ?? '') === $option)>{{ \App\Support\Admin\JobTypeLabel::statusLabel($option) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -216,14 +216,14 @@
                                 @endphp
                                 <tr
                                     class="border-t border-slate-200 jobs-row"
-                                    data-filter="{{ strtolower($job->job_type.' '.$job->target_type.' '.$job->target_id.' '.$job->status.' '.$job->id) }}"
+                                    data-filter="{{ strtolower($job->job_type.' '.\App\Support\Admin\JobTypeLabel::label($job->job_type).' '.$job->target_type.' '.$job->target_id.' '.$job->status.' '.$job->id) }}"
                                     data-status="{{ $status }}"
                                 >
                                     <td class="px-3 py-2 align-top">
                                         <p class="jobs-mono text-xs text-slate-700">{{ $job->id }}</p>
                                     </td>
                                     <td class="px-3 py-2 align-top">
-                                        <p class="font-medium text-slate-800">{{ $job->job_type }}</p>
+                                        <p class="font-medium text-slate-800">{{ \App\Support\Admin\JobTypeLabel::label($job->job_type) }}</p>
                                     </td>
                                     <td class="px-3 py-2 align-top">
                                         <p class="text-slate-700">{{ $job->target_type }}</p>
@@ -233,13 +233,13 @@
                                         <p class="jobs-mono text-xs text-slate-500">{{ $job->target_id }}</p>
                                     </td>
                                     <td class="px-3 py-2 align-top">
-                                        <span class="rounded-full px-2 py-1 text-xs {{ $statusTone }}">{{ $job->status }}</span>
+                                        <span class="rounded-full px-2 py-1 text-xs {{ $statusTone }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($job->status) }}</span>
                                         @if(($job->skipped_runs ?? 0) > 0)
                                             <p class="mt-1"><span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] text-emerald-700">Skipped installed: {{ $job->skipped_runs }}</span></p>
                                         @endif
                                     </td>
                                     <td class="px-3 py-2 align-top jobs-mono text-slate-700">{{ $job->priority }}</td>
-                                    <td class="px-3 py-2 align-top text-slate-600">{{ $job->created_at }}</td>
+                                    <td class="px-3 py-2 align-top text-slate-600">{{ $job->created_at?->isoFormat('L LT') }}</td>
                                     <td class="px-3 py-2 align-top">
                                         <div class="flex flex-wrap items-center gap-1">
                                             <a href="{{ route('admin.jobs.show', $job->id) }}" class="rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-700">Details</a>
@@ -256,6 +256,15 @@
                         </tbody>
                     </table>
                 </div>
+                @if($jobs->total() === 0)
+                    <div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
+                        @if(($status_filter ?? '') !== '')
+                            No jobs match this filter.
+                        @else
+                            No jobs have been queued yet.
+                        @endif
+                    </div>
+                @endif
                 <div id="jobs-empty-filter" class="mt-3 hidden rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-500">
                     No jobs match your quick filter.
                 </div>
@@ -341,9 +350,9 @@
                 }
             }
 
-            function setTemplate(job) {
+            function setTemplate(job, keepTyped) {
                 if (!payload) return;
-                if (templates[job]) {
+                if (templates[job] && !keepTyped) {
                     payload.value = JSON.stringify(templates[job], null, 2);
                 }
                 if (help && helps[job]) {
@@ -415,7 +424,8 @@
 
             syncTargets();
             if (jobType) {
-                setTemplate(jobType.value);
+                // After a validation error the form keeps what was typed: the payload is not replaced by the sample.
+                setTemplate(jobType.value, payload && payload.getAttribute('data-keep') === '1');
                 syncRunCommandOptions();
             }
             applyJobsFilter();

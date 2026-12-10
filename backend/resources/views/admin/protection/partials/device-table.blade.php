@@ -65,7 +65,7 @@
                         @if (! empty($row['provider_summary']))
                             @php $ps = $row['provider_summary']; @endphp
                             <span class="text-xs font-medium text-slate-800" data-provider-name="{{ $ps['id'] }}">{{ $ps['label'] }}</span>
-                            @if ($ps['stability'] && $ps['stability'] !== 'production')<x-protection.badge :tone="$ps['stability_tone']">{{ $ps['stability'] }}</x-protection.badge>@endif
+                            @if ($ps['stability'] && $ps['stability'] !== 'production')<x-protection.badge :tone="$ps['stability_tone']">{{ \App\Support\Protection\ProtectionProviders::stabilityLabel($ps['id'] ?? null) ?? $ps['stability'] }}</x-protection.badge>@endif
                             @if (! empty($ps['summary']))
                                 <p class="text-[11px] text-slate-500" data-provider-summary>{{ $ps['summary']['text'] }}</p>
                                 @foreach (array_slice($ps['summary']['warnings'], 0, 2) as $warning)

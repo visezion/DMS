@@ -301,7 +301,10 @@
                     <summary class="cursor-pointer list-none px-4 py-3 text-sm font-medium text-slate-700">Open live request output</summary>
                     <div class="border-t border-slate-200 px-4 py-4">
                         <p class="text-xs text-slate-500">Server responses for validate, approve, execute, and rollback appear here.</p>
-                        <pre id="remediation-output" class="mt-3 rounded-xl border border-slate-200 bg-slate-950 p-4 text-xs text-slate-100">No action output yet.</pre>
+                        {{-- The empty text is a normal paragraph (a pre element is never translated); the script swaps it for the output. --}}
+                        <p id="remediation-output-empty" class="mt-3 rounded-xl border border-slate-200 bg-slate-950 p-4 text-xs text-slate-100">No action output yet.</p>
+                        <pre id="remediation-output" class="mt-3 rounded-xl border border-slate-200 bg-slate-950 p-4 text-xs text-slate-100" hidden></pre>
+                        <span id="remediation-running" hidden>Running # ...</span>
                     </div>
                 </details>
             </article>
@@ -311,7 +314,11 @@
     <script>
         async function postJson(url, payload = {}) {
             const output = document.getElementById('remediation-output');
-            output.textContent = 'Running ' + url + ' ...';
+            const emptyNote = document.getElementById('remediation-output-empty');
+            const runningText = (document.getElementById('remediation-running')?.textContent || 'Running # ...').trim();
+            if (emptyNote) emptyNote.hidden = true;
+            output.hidden = false;
+            output.textContent = runningText.replace('#', url);
 
             try {
                 const response = await fetch(url, {

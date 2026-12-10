@@ -16,13 +16,13 @@
                     <x-ui.field label="OpenLDAP (where people sign in today)" help="Choose a directory server (LDAP) connection.">
                         <select class="ds-select" name="ldap_connector_id" @disabled(! $canManage)>
                             <option value="">Not chosen</option>
-                            @foreach ($ldapInstances as $i)<option value="{{ $i->id }}" @selected(old('ldap_connector_id', $s['ldap_connector_id']) === $i->id)>{{ $i->name }} ({{ $i->state }})</option>@endforeach
+                            @foreach ($ldapInstances as $i)<option value="{{ $i->id }}" @selected(old('ldap_connector_id', $s['ldap_connector_id']) === $i->id)>{{ $i->name }} ({{ \App\Models\ConnectorInstance::stateLabel($i->state) }})</option>@endforeach
                         </select>
                     </x-ui.field>
                     <x-ui.field label="Samba AD (what Windows signs in to)" help="Choose a Samba AD connection.">
                         <select class="ds-select" name="samba_connector_id" @disabled(! $canManage)>
                             <option value="">Not chosen</option>
-                            @foreach ($sambaInstances as $i)<option value="{{ $i->id }}" @selected(old('samba_connector_id', $s['samba_connector_id']) === $i->id)>{{ $i->name }} ({{ $i->state }})</option>@endforeach
+                            @foreach ($sambaInstances as $i)<option value="{{ $i->id }}" @selected(old('samba_connector_id', $s['samba_connector_id']) === $i->id)>{{ $i->name }} ({{ \App\Models\ConnectorInstance::stateLabel($i->state) }})</option>@endforeach
                         </select>
                     </x-ui.field>
                 </div>

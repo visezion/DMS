@@ -202,7 +202,7 @@
                             {{ $isCurrentUser ? 'Current session account.' : 'Edit details or remove this account.' }}
                         </p>
                         @if(!$isCurrentUser)
-                            <form method="POST" action="{{ route('admin.access.users.delete', $user->id) }}" onsubmit="return confirm('Delete user {{ $user->email }}? This removes their access immediately.');">
+                            <form method="POST" action="{{ route('admin.access.users.delete', $user->id) }}" onsubmit="return confirm('Delete user &quot;{{ $user->email }}&quot;? This removes their access immediately.');">
                                 @csrf
                                 @method('DELETE')
                                 <button class="rounded-md border border-rose-300 px-2.5 py-1 text-[11px] font-medium text-rose-700">Delete User</button>
@@ -360,7 +360,7 @@
                                             Edit
                                         </button>
                                         @if((int) auth()->id() !== (int) $user->id)
-                                            <form method="POST" action="{{ route('admin.access.users.delete', $user->id) }}" onsubmit="return confirm('Delete user {{ $user->email }}? This removes their access immediately.');">
+                                            <form method="POST" action="{{ route('admin.access.users.delete', $user->id) }}" onsubmit="return confirm('Delete user &quot;{{ $user->email }}&quot;? This removes their access immediately.');">
                                                 @csrf
                                                 @method('DELETE')
                                                 <button class="rounded-md border border-rose-300 px-3 py-1.5 text-[11px] font-medium text-rose-700">Delete</button>

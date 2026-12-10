@@ -397,7 +397,7 @@
             $pageTitle = $titleParts[1];
         }
     @endphp
-    <title>{{ \App\Support\Branding::title($pageTitle) }}</title>
+    <title{!! ! empty($titleIsData) ? ' translate="no"' : '' !!}>{{ \App\Support\Branding::title($pageTitle) }}</title>
     @include('partials.theme-init')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     {{-- No external fonts or icons: system font stack, inline Lucide icons. Tokens and components are inlined below. --}}
@@ -442,7 +442,7 @@
                                 @if($crumb['url'] && ! $crumb['current'])
                                     <a href="{{ $crumb['url'] }}">{{ $crumb['label'] }}</a>
                                 @elseif($crumb['current'])
-                                    <strong aria-current="page">{{ $crumb['label'] }}</strong>
+                                    <strong aria-current="page"{!! ! empty($titleIsData) ? ' translate="no"' : '' !!}>{{ $crumb['label'] }}</strong>
                                 @else
                                     <span>{{ $crumb['label'] }}</span>
                                 @endif
@@ -514,7 +514,7 @@
                     </button>
                     <div id="topbar-profile-menu" class="hidden ds-menu">
                         <div class="px-3 py-2" style="border-bottom:1px solid var(--ds-border)">
-                            <p class="text-sm font-semibold truncate" style="color:var(--ds-text)">{{ $topbarUserName }}</p>
+                            <p class="text-sm font-semibold truncate" translate="no" style="color:var(--ds-text)">{{ $topbarUserName }}</p>
                             <p class="text-xs truncate" style="color:var(--ds-muted)">{{ $topbarUser?->email }}</p>
                         </div>
                         <div class="p-1">
@@ -571,7 +571,7 @@
                     />
                     <a href="{{ route('admin.profile') }}" class="ds-btn ds-btn--secondary" style="width:100%;justify-content:space-between">
                         <span>{{ __('ui.menu.open_profile') }}</span>
-                        <span class="text-xs" style="color:var(--ds-muted)">{{ $topbarUserName }}</span>
+                        <span class="text-xs" translate="no" style="color:var(--ds-muted)">{{ $topbarUserName }}</span>
                     </a>
                 </div>
             </aside>

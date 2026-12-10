@@ -19,6 +19,8 @@ class EnsureGroupPolicyAvailable
             return $request->expectsJson()
                 ? response()->json(['message' => 'Group Policy needs an enabled Samba AD connection.'], 404)
                 : response()->view('errors.404', [
+                    'heading' => 'Group Policy is not turned on',
+                    'message' => 'Turn it on by adding and enabling a Samba AD connection.',
                     'detail' => 'Group Policy appears once DMS is connected to your Samba AD domain: add and enable a "Samba AD (Windows sign-in)" connection in Settings > Integrations.',
                 ], 404);
         }

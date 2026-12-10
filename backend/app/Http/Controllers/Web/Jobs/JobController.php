@@ -148,13 +148,13 @@ class JobController extends Controller
     {
         // Filtered on the server: filtering only the rows of the current page showed nothing while later pages had matches.
         $statusFilter = (string) $request->query('status', '');
-        $jobs = DmsJob::query()
-            ->when(isset(self::STATUS_FILTERS[$statusFilter]), fn ($q) => $q->whereIn('status', self::STATUS_FILTERS[$statusFilter]))
+        $jobs = $this->filteredJobsQuery($statusFilter)
             ->latest('created_at')
             ->paginate(20)
             ->withQueryString();
         $jobs = $this->reconcileJobsWithRuns($jobs);
-        $jobSummary = $this->jobSummaryCounts();
+        // The tiles count the same jobs the filter lists.
+        $jobSummary = $this->jobSummaryCounts($this->filteredJobsQuery($statusFilter)->select('id'));
         $jobIds = $jobs->getCollection()->pluck('id')->values()->all();
 
         $skippedByJob = collect();
@@ -677,11 +677,37 @@ class JobController extends Controller
     }
 
     /**
+     * The jobs list query for one status filter. "failed" also finds jobs whose stored status is stale but whose runs failed
+     * (the same rule the status on each row and the Failed tile use).
+     */
+    private function filteredJobsQuery(string $statusFilter): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = DmsJob::query();
+        if (! isset(self::STATUS_FILTERS[$statusFilter])) {
+            return $query;
+        }
+        if ($statusFilter !== 'failed') {
+            return $query->whereIn('status', self::STATUS_FILTERS[$statusFilter]);
+        }
+
+        // Only Failed is derived from the runs (the other filters match the stored status); a run still in flight keeps a job out of it.
+        $active = fn ($s) => $s->selectRaw('1')->from('job_runs')->whereColumn('job_runs.job_id', 'jobs.id')->whereIn('job_runs.status', ['pending', 'acked', 'running']);
+
+        return $query->where(function ($q) use ($active): void {
+            $q->where(fn ($q) => $q->whereIn('status', self::STATUS_FILTERS['failed'])->whereNotExists($active))
+                ->orWhere(function ($q): void {
+                    $q->whereExists(fn ($s) => $s->selectRaw('1')->from('job_runs')->whereColumn('job_runs.job_id', 'jobs.id')->whereIn('job_runs.status', ['failed', 'non_compliant']))
+                        ->whereNotExists(fn ($s) => $s->selectRaw('1')->from('job_runs')->whereColumn('job_runs.job_id', 'jobs.id')->whereIn('job_runs.status', ['pending', 'acked', 'running']));
+                });
+        });
+    }
+
+    /**
      * @return array{total:int,active:int,completed:int,failed:int}
      */
-    private function jobSummaryCounts(): array
+    private function jobSummaryCounts(?\Illuminate\Database\Eloquent\Builder $scopedJobs = null): array
     {
-        $scopedJobs = DmsJob::query()->select('id');
+        $scopedJobs ??= DmsJob::query()->select('id');
         $totalJobs = (int) (clone $scopedJobs)->count();
 
         $jobRunAgg = \DB::table('job_runs as jr')
@@ -700,7 +726,8 @@ class JobController extends Controller
             ->fromSub($jobRunAgg, 'jra')
             ->selectRaw('count(*) as jobs_with_runs')
             ->selectRaw('sum(case when (pending_runs + acked_runs + running_runs) > 0 then 1 else 0 end) as active_jobs')
-            ->selectRaw('sum(case when failed_runs > 0 then 1 else 0 end) as failed_jobs')
+            // Same order as the status shown on each row: a job with a run still waiting or running is active, not failed.
+            ->selectRaw('sum(case when failed_runs > 0 and (pending_runs + acked_runs + running_runs) = 0 then 1 else 0 end) as failed_jobs')
             ->selectRaw('sum(case when total_runs > 0 and success_runs = total_runs then 1 else 0 end) as completed_jobs')
             ->first();
 

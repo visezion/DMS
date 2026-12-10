@@ -75,7 +75,7 @@ class CertificatesAndMtlsTest extends TestCase
 
         $this->get(route('admin.settings.certificates.index'))
             ->assertOk()
-            ->assertSee('Certificates &amp; trust', false)
+            ->assertSee('Certificates and trust', false)
             ->assertSee('dms.acme.test')
             ->assertSee('certutil -addstore')
             ->assertSee('unmanaged PCs')

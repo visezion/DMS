@@ -13,7 +13,7 @@
                 <div class="md:col-span-3"><button class="pr-btn" type="submit">Save thresholds</button></div>
             </form>
         @else
-            <p class="mt-2 text-sm text-slate-600">Only people with assets.manage can change thresholds.</p>
+            <p class="mt-2 text-sm text-slate-600">Only people with the Manage assets permission can change thresholds.</p>
         @endif
     </section>
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-replacement-plan>

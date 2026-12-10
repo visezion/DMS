@@ -100,7 +100,7 @@ return [
     'No PaperCut XML-RPC token is saved.' => 'Kayıtlı PaperCut XML-RPC belirteci yok.',
     'No PaperCut health key is saved.' => 'Kayıtlı PaperCut sağlık anahtarı yok.',
     'The PaperCut server address is not valid.' => 'PaperCut sunucu adresi geçerli değil.',
-    'The PaperCut API port is not valid.' => 'PaperCut API portu geçerli değil.',
+    'The PaperCut API port is not valid.' => 'PaperCut API bağlantı noktası geçerli değil.',
     'The PaperCut answer is too large.' => 'PaperCut yanıtı çok büyük.',
     'The PaperCut answer is not valid XML.' => 'PaperCut yanıtı geçerli bir XML değil.',
     'PaperCut answered with a redirect, which DMS does not follow.' => 'PaperCut bir yönlendirmeyle yanıt verdi; DMS yönlendirmeleri izlemez.',
@@ -186,7 +186,7 @@ return [
     // Printer form
     'Recommended. The PC adds the printer by its network address and needs no driver file: Windows uses its built-in IPP driver. Choose your CUPS print server and the queue name, or type the IPP address.' => 'Önerilir. PC yazıcıyı ağ adresiyle ekler ve sürücü dosyası gerektirmez: Windows kendi IPP sürücüsünü kullanır. CUPS yazdırma sunucunuzu ve kuyruk adını seçin ya da IPP adresini yazın.',
     'The PC connects to the printer shared on the print server. The printer appears at the next sign-in of the user, not at once. Use the share name that the print server publishes.' => 'PC, yazdırma sunucusunda paylaşılan yazıcıya bağlanır. Yazıcı hemen değil, kullanıcının bir sonraki oturum açışında görünür. Yazdırma sunucusunun yayımladığı paylaşım adını kullanın.',
-    'The PC talks to the printer itself (port 9100 for raw). It needs a driver that is already installed on the PC, or a driver package chosen below. DMS never installs a driver from a file on its own.' => 'PC doğrudan yazıcıyla konuşur (ham için 9100 portu). PC\'de kurulu bir sürücü ya da aşağıda seçilen bir sürücü paketi gerekir. DMS hiçbir zaman kendi başına bir dosyadan sürücü kurmaz.',
+    'The PC talks to the printer itself (port 9100 for raw). It needs a driver that is already installed on the PC, or a driver package chosen below. DMS never installs a driver from a file on its own.' => 'PC doğrudan yazıcıyla konuşur (ham için 9100 numaralı bağlantı noktası). PC\'de kurulu bir sürücü ya da aşağıda seçilen bir sürücü paketi gerekir. DMS hiçbir zaman kendi başına bir dosyadan sürücü kurmaz.',
     'What the PC will receive' => 'PC\'nin alacağı',
     'This printer reaches # PC(s) now.' => 'Bu yazıcı şu anda # PC\'ye ulaşıyor.',
     'It reaches no PC until you choose a group or a PC after saving.' => 'Kaydettikten sonra bir grup ya da PC seçene kadar hiçbir PC\'ye ulaşmaz.',

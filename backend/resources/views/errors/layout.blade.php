@@ -1,5 +1,13 @@
 <!doctype html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+@php
+    // An address no route matches never reaches the locale middleware: take the language from its cookie.
+    $errorLocale = app()->getLocale();
+    $cookieLocale = (string) request()->cookies->get(\App\Http\Middleware\SetPreferredLocale::COOKIE, '');
+    if (request()->route() === null && $cookieLocale !== '' && \App\Support\LocaleManager::isSupported($cookieLocale)) {
+        $errorLocale = \App\Support\LocaleManager::normalize($cookieLocale);
+    }
+@endphp
+<html lang="{{ str_replace('_', '-', $errorLocale) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">

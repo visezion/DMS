@@ -54,7 +54,7 @@
                     <select name="category" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-category bg-white">
                         <option value="" @selected(old('category') === null) disabled>Select category</option>
                         @foreach(($policyCategories ?? []) as $cat)
-                            <option value="{{ $cat }}" @selected(old('category') === $cat) translate="no">{{ ucfirst(str_replace(['_', '/'], [' ', ' / '], (string) $cat)) }}</option>
+                            <option value="{{ $cat }}" @selected(old('category') === $cat) {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($cat) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($cat) }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -105,7 +105,7 @@
 
                         <div class="flex flex-wrap items-center gap-2 text-xs">
                             <x-ui.badge :tone="$statusTone" :label="$policy->status" />
-                            <span class="policy-pill rounded-full px-2 py-1 text-slate-700">{{ $policy->category }}</span>
+                            <span class="policy-pill rounded-full px-2 py-1 text-slate-700" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($policy->category) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($policy->category) }}</span>
                             <span class="policy-pill rounded-full px-2 py-1 text-slate-700">{{ $versions->count() }} versions</span>
                             @if(isset($privilegedPolicyIds[$policy->id]))
                                 <span class="rounded-full border border-amber-400 bg-amber-100 px-2 py-1 font-semibold text-amber-950">Privileged (runs as SYSTEM)</span>

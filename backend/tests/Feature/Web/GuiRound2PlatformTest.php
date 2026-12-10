@@ -240,7 +240,7 @@ class GuiRound2PlatformTest extends TestCase
 
         $this->assertNull(EventText::localize('Ticket created (Incident, medium priority, via admin).', 'en'));
         $created = EventText::localize('Ticket created (Incident, medium priority, via admin).', 'tr');
-        $this->assertSame('Talep oluşturuldu (Olay, orta öncelik, kaynak: admin).', $created);
+        $this->assertSame('Talep oluşturuldu (Olay, orta öncelik, kaynak: Personel tarafından açıldı).', $created);
         $status = EventText::localize('Status changed from New to Waiting for requester: Asked for the room', 'tr');
         $this->assertSame('Durum "Yeni" değerinden "Talep edeni bekliyor" değerine değiştirildi: Asked for the room', $status);
         $this->assertSame('Atanan: Ayşe Yılmaz.', EventText::localize('Assigned to Ayşe Yılmaz.', 'tr'));

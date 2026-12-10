@@ -23,26 +23,26 @@ class UsersController extends DirectoryController
 
     public function index(Request $request): View
     {
-        $q = trim((string) $request->query('q', ''));
+        $q = trim(\App\Support\QueryText::get($request, 'q', ''));
         $query = DirectoryUser::query()->orderBy('username');
         if ($q !== '') {
             $like = '%'.str_replace(['%', '_'], ['', ''], mb_strtolower($q)).'%';
             $query->where(fn ($w) => $w->whereRaw('lower(username) like ?', [$like])->orWhereRaw('lower(display_name) like ?', [$like])
                 ->orWhereRaw('lower(email) like ?', [$like])->orWhereRaw('lower(employee_id) like ?', [$like])->orWhereRaw('lower(department) like ?', [$like]));
         }
-        $state = (string) $request->query('state', 'live');
+        $state = \App\Support\QueryText::get($request, 'state', 'live');
         if ($state === 'live') {
             $query->where('state', '!=', 'deleted');
         } elseif (in_array($state, DirectoryUser::STATES, true)) {
             $query->where('state', $state);
         }
-        $source = (string) $request->query('source', '');
+        $source = \App\Support\QueryText::get($request, 'source', '');
         if ($source === 'local') {
             $query->where('source', 'local');
         } elseif ($source === 'directory') {
             $query->where('source', '!=', 'local');
         }
-        if ($ou = (string) $request->query('ou', '')) {
+        if ($ou = \App\Support\QueryText::get($request, 'ou', '')) {
             $query->where('ou_id', $ou);
         }
 

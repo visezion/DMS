@@ -453,6 +453,7 @@
                         <input type="search" placeholder="Search the docs" aria-label="Search the documentation" data-docs-search autocomplete="off">
                     </label>
                     <p class="dk-muted" data-docs-count aria-live="polite"></p>
+                    <p hidden><span data-docs-word-one>section matches</span> <span data-docs-word-many>sections match</span></p>
                     @foreach ($toc as $group => $items)
                         <p class="dk-nav-group" data-docs-group="{{ $group }}">{{ $group }}</p>
                         @foreach ($items as $item)
@@ -525,7 +526,7 @@ dotnet publish .\src\Dms.Agent.Service\Dms.Agent.Service.csproj -c Release -r wi
                 <ol class="dk-steps">
                     <li><strong>Finish the setup wizard.</strong> Open <code>/setup</code>, create the first administrator with MFA, enter every address PCs will use to reach the server (a DNS name, the LAN IP, or both) and choose the internal CA.</li>
                     <li><strong>Turn on HTTPS.</strong> On Ubuntu run <code>sudo dmsctl enable-tls</code> (Windows Server: install with <code>-EnableTls</code>). From then on open the dashboard with <code>https://</code>.</li>
-                    <li><strong>Check that the server certificate covers the address PCs use.</strong> Open <strong>Settings, Certificates &amp; trust</strong> and compare its addresses with the address in the install command. If one is missing, issue the server certificate again with every address, then reload the proxy. The agent refuses a certificate made for another address, for example a certificate for a name when the command uses the IP.</li>
+                    <li><strong>Check that the server certificate covers the address PCs use.</strong> Open <strong>Settings, Certificates and trust</strong> and compare its addresses with the address in the install command. If one is missing, issue the server certificate again with every address, then reload the proxy. The agent refuses a certificate made for another address, for example a certificate for a name when the command uses the IP.</li>
                     <li><strong>Build the agent.</strong> Open <strong>Agent delivery</strong> (<code>https://&lt;your server&gt;/admin/agent</code>), keep <strong>Activate after build</strong> ticked and click <strong>Build and Register</strong>. Keep the tab open until it finishes. You can also use <strong>Upload Release</strong> and then <strong>Make Active</strong>.</li>
                     <li><strong>Check that one release is Active</strong> in the Agent Releases table. Enroll Devices makes install commands only from the active release.</li>
                     <li><strong>Run Connectivity Test</strong> on Agent delivery. It checks from the server that the agent endpoints answer.</li>
@@ -1361,6 +1362,9 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
         // Search: filters the table of contents and hides sections without a match.
         var input = root.querySelector('[data-docs-search]');
         var count = root.querySelector('[data-docs-count]');
+        // The words of the counter come from the page, so they are in the page language.
+        var wordOne = (root.querySelector('[data-docs-word-one]') || {}).textContent || 'section matches';
+        var wordMany = (root.querySelector('[data-docs-word-many]') || {}).textContent || 'sections match';
         var empty = root.querySelector('[data-docs-empty]');
         var changelog = root.querySelector('[data-docs-changelog]');
         var texts = sections.map(function (s) { return (s.textContent || '').toLowerCase(); });
@@ -1381,7 +1385,7 @@ backend/resources/views/admin/docs.blade.php</code></pre><button type="button" d
             });
             if (changelog) changelog.open = words.length > 0 && !sections.filter(function (s) { return s.id === 'ui-updates'; })[0].hidden;
             if (empty) empty.hidden = shown !== 0;
-            if (count) count.textContent = words.length ? (shown + (shown === 1 ? ' section matches' : ' sections match')) : '';
+            if (count) count.textContent = words.length ? (shown + ' ' + (shown === 1 ? wordOne : wordMany)) : '';
         }
         if (input) { input.addEventListener('input', filter); input.addEventListener('keydown', function (e) { if (e.key === 'Escape') { input.value = ''; filter(); } }); }
 

@@ -1,5 +1,6 @@
 <x-admin-layout title="Automation" heading="Automation">
     @php
+        $L = \App\Support\AutomationLabels::class;
         $tone = ['published' => 'bg-green-100 text-green-800', 'draft' => 'bg-amber-100 text-amber-800', 'archived' => 'bg-slate-200 text-slate-700',
                  'succeeded' => 'bg-green-100 text-green-800', 'running' => 'bg-sky-100 text-sky-800', 'pending' => 'bg-sky-100 text-sky-800', 'waiting' => 'bg-sky-100 text-sky-800',
                  'awaiting_approval' => 'bg-amber-100 text-amber-800', 'failed' => 'bg-red-100 text-red-800', 'timed_out' => 'bg-red-100 text-red-800', 'cancelled' => 'bg-slate-200 text-slate-700', 'rejected' => 'bg-slate-200 text-slate-700'];
@@ -21,7 +22,7 @@
             <h3 class="font-semibold">Waiting for an approval</h3>
             <ul class="mt-2 space-y-1 text-sm">
                 @foreach ($waiting as $run)
-                    <li><a class="underline" href="{{ route('admin.automation.runs.show', $run->id) }}">{{ $run->definition['name'] ?? 'Workflow' }}</a> <span class="text-slate-500">started {{ $run->created_at->diffForHumans() }}</span></li>
+                    <li><a class="underline" href="{{ route('admin.automation.runs.show', $run->id) }}">@if (! empty($run->definition['name']))<span translate="no">{{ $run->definition['name'] }}</span>@else<span>Workflow</span>@endif</a> <span class="text-slate-600"><span>started</span> <span translate="no">{{ $run->created_at->diffForHumans() }}</span></span></li>
                 @endforeach
             </ul>
         </div>
@@ -32,10 +33,10 @@
         @forelse ($workflows as $workflow)
             <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 py-2 first:border-t-0" data-workflow-row>
                 <div>
-                    <a class="font-medium underline" href="{{ route('admin.automation.workflows.show', $workflow->id) }}">{{ $workflow->name }}</a>
-                    <p class="text-xs text-slate-500">{{ $workflow->trigger_type }}{{ $workflow->trigger_event ? ': '.$workflow->trigger_event : '' }}, version {{ $workflow->version }}@if ($workflow->origin === 'ai'), drafted by AI @endif @if ($workflow->pre_approved), pre-approved @endif</p>
+                    <a class="font-medium underline" href="{{ route('admin.automation.workflows.show', $workflow->id) }}" translate="no">{{ $workflow->name }}</a>
+                    <p class="text-xs text-slate-600"><span>{{ $L::trigger($workflow->trigger_type) }}</span>@if ($workflow->trigger_event): <span>{{ $L::event($workflow->trigger_event) }}</span>@endif, <span>version</span> <span translate="no">{{ $workflow->version }}</span>@if ($workflow->origin === 'ai'), <span>drafted by AI</span>@endif @if ($workflow->pre_approved), <span>pre-approved</span>@endif</p>
                 </div>
-                <span class="rounded-full px-2 py-0.5 text-xs {{ $tone[$workflow->status] ?? '' }}">{{ $workflow->status }}</span>
+                <span class="rounded-full px-2 py-0.5 text-xs {{ $tone[$workflow->status] ?? '' }}">{{ $L::status($workflow->status) }}</span>
             </div>
         @empty
             <p class="text-sm text-slate-600">No workflows yet. Start from a template below.</p>
@@ -61,8 +62,8 @@
         <h3 class="mb-3 font-semibold">Recent runs</h3>
         @forelse ($runs as $run)
             <div class="flex items-center justify-between gap-2 border-t border-slate-100 py-2 first:border-t-0">
-                <a class="underline" href="{{ route('admin.automation.runs.show', $run->id) }}">{{ $run->definition['name'] ?? 'Workflow' }}@if ($run->dry_run) (dry run)@endif</a>
-                <span class="rounded-full px-2 py-0.5 text-xs {{ $tone[$run->status] ?? '' }}">{{ str_replace('_', ' ', $run->status) }}</span>
+                <a class="underline" href="{{ route('admin.automation.runs.show', $run->id) }}">@if (! empty($run->definition['name']))<span translate="no">{{ $run->definition['name'] }}</span>@else<span>Workflow</span>@endif @if ($run->dry_run)(<span>dry run</span>)@endif</a>
+                <span class="rounded-full px-2 py-0.5 text-xs {{ $tone[$run->status] ?? '' }}">{{ $L::status($run->status) }}</span>
             </div>
         @empty
             <p class="text-sm text-slate-600">Nothing has run yet.</p>

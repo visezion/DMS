@@ -181,7 +181,7 @@ return [
     'A printer with this name already exists.' => 'Bu adda bir yazıcı zaten var.',
     'The port must be 1-65535.' => 'Bağlantı noktası 1-65535 olmalıdır.',
     'Keep it under 190 characters.' => '190 karakterin altında tutun.',
-    'Use 1-64 letters, digits, spaces and . _ ( ) -, starting with a letter or digit.' => '1-64 harf, rakam, boşluk ve . _ ( ) - kullanın; bir harf veya rakamla başlayın.',
+    'Use 1-64 English letters (a-z, no accents or Turkish letters such as ı, ö, ü), digits, spaces and . _ ( ) -, starting with a letter or digit.' => '1-64 İngilizce harf (a-z; aksanlı veya ı, ö, ü gibi Türkçe harfler olmaz), rakam, boşluk ve . _ ( ) - kullanın; bir harf veya rakamla başlayın.',
     'The kind must be ipp, smb or tcpip.' => 'Tür ipp, smb veya tcpip olmalıdır.',
     'The driver name has characters that are not allowed.' => 'Sürücü adında izin verilmeyen karakterler var.',
     'The IPP address must look like ipps://host:631/printers/queue.' => 'IPP adresi ipps://host:631/printers/queue biçiminde olmalıdır.',

@@ -44,7 +44,7 @@ class ImageLibraryController extends Controller
             return back()->withInput()->withErrors(['imaging' => $e->getMessage()]);
         }
 
-        return redirect()->route('admin.imaging.show', $image)->with('status', 'Image "'.$image->name.'" created. Now add its first version.');
+        return redirect()->route('admin.imaging.show', $image)->with('status', '"'.$image->name.'" image created. Now add its first version.');
     }
 
     public function show(Request $request, GoldenImage $image, WimInspector $inspector): View

@@ -18,6 +18,7 @@
         <p id="cmdk-empty" class="cmdk__empty" hidden>Nothing matches. Try another word, or open <a href="{{ route('admin.settings.all') }}">All settings</a>.</p>
         <p class="cmdk__foot"><span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to navigate</span> <span><kbd>Enter</kbd> to open</span> <span><kbd>Esc</kbd> to close</span></p>
         <p id="cmdk-status" class="sr-only" role="status" aria-live="polite"></p>
+        <p hidden><span id="cmdk-word-results">results</span> <span id="cmdk-word-none">No results</span></p>
     </div>
 </div>
 <script>
@@ -31,6 +32,8 @@
     var list = document.getElementById('cmdk-list');
     var empty = document.getElementById('cmdk-empty');
     var status = document.getElementById('cmdk-status');
+    // The words of the result counter come from the page, so they are in the page language.
+    function word(id, fallback) { var el = document.getElementById(id); return el && el.textContent.trim() ? el.textContent.trim() : fallback; }
     var opener = null;
     var shown = [];
     var active = -1;
@@ -98,7 +101,7 @@
         });
         empty.hidden = shown.length > 0;
         setActive(shown.length ? 0 : -1, false);
-        status.textContent = shown.length ? shown.length + ' results' : 'No results';
+        status.textContent = shown.length ? shown.length + ' ' + word('cmdk-word-results', 'results') : word('cmdk-word-none', 'No results');
     }
 
     function setActive(n, scroll) {

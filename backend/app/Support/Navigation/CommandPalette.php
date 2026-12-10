@@ -2,6 +2,7 @@
 
 namespace App\Support\Navigation;
 
+use App\Support\UiTextLocalizer;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -60,7 +61,40 @@ final class CommandPalette
             }
         }
 
-        return $out;
+        return self::localized($out, app()->getLocale());
+    }
+
+    /**
+     * The entries in the page language: labels, groups ("Settings / Printing" part by part) and hints. The browser script works on this
+     * JSON, so the page translator never sees it. The English label stays in the search text, so a person can type either language.
+     *
+     * @param  list<array<string,string>>  $entries
+     * @return list<array<string,string>>
+     */
+    private static function localized(array $entries, string $locale): array
+    {
+        if ($locale === 'en') {
+            return $entries;
+        }
+        $localizer = new UiTextLocalizer;
+        $cache = [];
+        $word = function (string $text) use ($localizer, $locale, &$cache): string {
+            $text = trim($text);
+            if ($text === '') {
+                return '';
+            }
+
+            return $cache[$text] ??= $localizer->translatePlain($text, $locale)['text'];
+        };
+
+        foreach ($entries as $i => $e) {
+            $entries[$i]['label'] = $word($e['label']);
+            $entries[$i]['group'] = implode(' / ', array_map($word, explode(' / ', $e['group'])));
+            $entries[$i]['hint'] = $word($e['hint']);
+            $entries[$i]['keywords'] = trim($e['keywords'].' '.$e['label']);
+        }
+
+        return $entries;
     }
 
     /** @return list<array<string,mixed>> */

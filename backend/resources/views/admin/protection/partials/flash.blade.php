@@ -59,7 +59,7 @@
         <div class="flex flex-wrap items-start justify-between gap-2">
             <div>
                 <p class="text-[11px] font-semibold uppercase tracking-[0.18em] opacity-70">Result</p>
-                <h3 class="mt-1 text-base font-semibold">{{ $protectionBatch['label'] ?? 'Action' }}: {{ $headline }}</h3>
+                <h3 class="mt-1 text-base font-semibold"><span>{{ $protectionBatch['label'] ?? 'Action' }}</span>: <span>{{ $headline }}</span></h3>
             </div>
             @if ($firstBatch)
                 <a href="{{ route('admin.protection.batches.show', ['batchId' => $firstBatch]) }}" class="pr-btn pr-btn-secondary pr-btn-sm">Follow this batch</a>

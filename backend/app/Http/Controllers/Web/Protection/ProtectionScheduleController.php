@@ -31,7 +31,7 @@ class ProtectionScheduleController extends ProtectionWebController
 
     public function index(Request $request, ProtectionScheduleQuery $query): View
     {
-        $tab = in_array($request->query('tab'), self::TABS, true) ? (string) $request->query('tab') : 'schedules';
+        $tab = in_array($request->query('tab'), self::TABS, true) ? \App\Support\QueryText::get($request, 'tab') : 'schedules';
         $data = ['can' => $this->access($request)->flags(), 'tab' => $tab, 'groups' => $this->groupOptions(), 'timezones' => \DateTimeZone::listIdentifiers()];
         $page = $this->pageNumber($request);
 
@@ -43,30 +43,30 @@ class ProtectionScheduleController extends ProtectionWebController
             if (in_array($request->query('target_type'), ['device', 'group', 'all'], true)) {
                 $filters['target_type'] = $request->query('target_type');
             }
-            if (trim((string) $request->query('search', '')) !== '') {
-                $filters['search'] = mb_substr(trim((string) $request->query('search')), 0, 100);
+            if (trim(\App\Support\QueryText::get($request, 'search', '')) !== '') {
+                $filters['search'] = mb_substr(trim(\App\Support\QueryText::get($request, 'search')), 0, 100);
             }
             $data += ['filters' => $filters, 'schedules' => $this->linkable($query->schedules($filters, 25, $page), $request)];
         } elseif ($tab === 'history') {
             $filters = [];
-            $status = array_values(array_intersect(array_filter(array_map('trim', explode(',', (string) $request->query('status', '')))), self::EXECUTION_STATUSES));
+            $status = array_values(array_intersect(array_filter(array_map('trim', explode(',', \App\Support\QueryText::get($request, 'status', '')))), self::EXECUTION_STATUSES));
             if ($status !== []) {
                 $filters['status'] = $status;
             }
             foreach (['from', 'to'] as $key) {
-                if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $request->query($key, '')) === 1) {
-                    $filters[$key] = (string) $request->query($key).($key === 'from' ? ' 00:00:00' : ' 23:59:59');
+                if (preg_match('/^\d{4}-\d{2}-\d{2}$/', \App\Support\QueryText::get($request, $key)) === 1) {
+                    $filters[$key] = \App\Support\QueryText::get($request, $key).($key === 'from' ? ' 00:00:00' : ' 23:59:59');
                 }
             }
-            $deviceId = strtolower(trim((string) $request->query('device_id', '')));
+            $deviceId = strtolower(trim(\App\Support\QueryText::get($request, 'device_id', '')));
             if (Str::isUuid($deviceId)) {
                 $filters['device_id'] = $deviceId;
             }
             $data += [
                 'filters' => $filters,
                 'statusFilter' => $status,
-                'fromInput' => (string) $request->query('from', ''),
-                'toInput' => (string) $request->query('to', ''),
+                'fromInput' => \App\Support\QueryText::get($request, 'from', ''),
+                'toInput' => \App\Support\QueryText::get($request, 'to', ''),
                 'executions' => $this->linkable($query->executions($filters, 25, $page), $request),
                 'statuses' => self::EXECUTION_STATUSES,
             ];
@@ -107,7 +107,7 @@ class ProtectionScheduleController extends ProtectionWebController
     public function show(Request $request, string $scheduleId, ProtectionScheduleQuery $query): View
     {
         $schedule = $this->presented($scheduleId, $query);
-        $statusFilter = array_values(array_intersect(array_filter(array_map('trim', explode(',', (string) $request->query('status', '')))), self::EXECUTION_STATUSES));
+        $statusFilter = array_values(array_intersect(array_filter(array_map('trim', explode(',', \App\Support\QueryText::get($request, 'status', '')))), self::EXECUTION_STATUSES));
 
         return view('admin.protection.schedule-detail', [
             'can' => $this->access($request)->flags(),

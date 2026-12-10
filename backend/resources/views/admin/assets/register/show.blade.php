@@ -49,7 +49,7 @@
                 @if (! in_array($asset->status, ['retired', 'disposed'], true))
                     <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                         <h3 class="font-semibold text-slate-900">Retire</h3>
-                        <form method="post" action="{{ route('admin.assets.register.retire', ['assetId' => $asset->id]) }}" class="mt-2 space-y-2" data-retire-form>
+                        <form method="post" action="{{ route('admin.assets.register.retire', ['assetId' => $asset->id]) }}" class="mt-2 space-y-2" data-retire-form onsubmit="return confirm('Retire or dispose of this asset? It leaves active use and the change is recorded in its history.');">
                             @csrf
                             <select name="final" class="pr-field w-full"><option value="retired">Retired (kept)</option><option value="disposed">Disposed</option></select>
                             <input class="pr-field w-full" name="method" maxlength="120" placeholder="Disposal method (recycled, sold, returned)">
@@ -63,7 +63,7 @@
                 <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                     <h3 class="font-semibold text-slate-900">Tickets</h3>
                     <ul class="mt-2 space-y-1 text-sm">
-                        @forelse ($tickets as $t)<li><a class="text-skyline underline" href="{{ route('admin.helpdesk.show', ['ticketId' => $t->id]) }}">{{ $t->reference() }}</a> <span translate="no">{{ $t->subject }}</span> <span class="text-xs text-slate-500">({{ \App\Models\Helpdesk\Ticket::STATUSES[$t->status] }})</span></li>@empty<li class="text-slate-500">No tickets for this asset.</li>@endforelse
+                        @forelse ($tickets as $t)<li><a class="text-skyline underline" href="{{ route('admin.helpdesk.show', ['ticketId' => $t->id]) }}">{{ $t->reference() }}</a> <span translate="no">{{ $t->subject }}</span> <span class="text-xs text-slate-500">({{ \App\Models\Helpdesk\Ticket::statusLabel($t->status) }})</span></li>@empty<li class="text-slate-500">No tickets for this asset.</li>@endforelse
                     </ul>
                     @if (auth()->user()->hasPermission('helpdesk.work'))<a class="pr-btn pr-btn-secondary pr-btn-sm mt-2 inline-block" href="{{ route('admin.helpdesk.create', ['asset' => $asset->id]) }}">New ticket for this asset</a>@endif
                 </div>

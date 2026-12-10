@@ -22,6 +22,12 @@ class UiTextLocalizer
      */
     private const NO_TRANSLATE = '/<([a-z][a-z0-9-]*)\b[^>]*\stranslate=(["\'])no\2[^>]*>.*?<\/\1>/is';
 
+    /**
+     * Data that is never translated, wherever it stands in a text: e-mail addresses, URLs, Windows and Unix paths and host or file
+     * names (user@example.test, https://dms.local/x, C:\Temp\a.msi, /admin/docs, dc01.lab.local). Matched at a given offset (\G).
+     */
+    private const DATA_TOKEN = '#\G(?:[\w.+-]+@[\w-]+(?:\.[\w-]+)+|(?:https?|ftp|ldaps?|smb)://\S+|[A-Za-z]:\\\\\S+|\\\\\\\\[\w.$-]+(?:\\\\\S*)?|/(?:[\w.~-]+/)+[\w.~-]*|[A-Za-z0-9][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-]))#';
+
     /** @var array<string, array{exact:array<string,string>,numbered:array<string,string>,index:array<string,list<string>>,stamp:string}> */
     private static array $compiled = [];
 
@@ -71,7 +77,7 @@ class UiTextLocalizer
 
         $segments = preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
         if (! is_array($segments)) {
-            return strtr($html, $protected);
+            return self::restore($html, $protected);
         }
         foreach ($segments as $i => $segment) {
             if ($segment === '') {
@@ -80,7 +86,22 @@ class UiTextLocalizer
             $segments[$i] = str_starts_with($segment, '<') ? $this->translateTag($segment, $dict) : $this->translateHtmlText($segment, $dict);
         }
 
-        return strtr(implode('', $segments), $protected);
+        return self::restore(implode('', $segments), $protected);
+    }
+
+    /**
+     * Puts the protected elements back. A protected element can itself hold a token (code inside a translate="no" block, such as
+     * rendered Markdown), so the tokens are restored until none is left; a single strtr() left "<dms-keep-139>" in the page.
+     *
+     * @param  array<string,string>  $protected
+     */
+    private static function restore(string $html, array $protected): string
+    {
+        for ($pass = 0; $pass < 10 && $protected !== [] && str_contains($html, '<dms-keep-'); $pass++) {
+            $html = strtr($html, $protected);
+        }
+
+        return $html;
     }
 
     /**
@@ -281,7 +302,11 @@ class UiTextLocalizer
         // partly covered (a known word next to an acronym or a name that is no word of ours), it is data, not an interface phrase:
         // replacing the known word changed the admin's own name ("QA Group" -> "QA Grup"). Sentences always hold a lowercase word.
         // Texts the dictionary covers completely are left to the rules below; names that match a whole phrase need translate="no".
-        if (self::holdsDataWord($result['untranslated']) && ! preg_match('/\b\p{Ll}\p{L}+\b/u', $text)) {
+        // The same when what no phrase covers is only names and acronyms ("QA support ticket A" is a ticket subject, not an interface
+        // sentence: replacing "support ticket" changed the user's own words).
+        // A sentence that ends with a full stop ("REF-PC will seal its agent ...") is interface text around a name and is still translated.
+        if (self::holdsDataWord($result['untranslated']) && preg_match('/\b\p{Lu}/u', $result['untranslated'])
+            && (! preg_match('/\b\p{Ll}\p{L}+\b/u', $text) || (! preg_match('/\b\p{Ll}\p{L}+\b/u', $result['untranslated']) && ! preg_match('/[.!?:]\s*$/u', $text)))) {
             return $this->translateSegments($text, $dict) ?? ['text' => $text, 'untranslated' => $text];
         }
         // Translated whole or not at all: replacing only the known phrases of a sentence gave half-Turkish texts ("Taşı to Open",
@@ -419,9 +444,17 @@ class UiTextLocalizer
         static $knownWords = null;
         $knownWords ??= array_flip(array_merge(self::UI_ACRONYMS, array_map('strtoupper', self::UNTRANSLATED_WORDS)));
         $length = strlen($text);
+        $hasData = preg_match('~[@./\\\\]~', $text) === 1;
         $i = 0;
         while ($i < $length) {
             $atWordStart = $i === 0 || ! self::isWordByte($text, $i - 1);
+            if ($atWordStart && $hasData && preg_match(self::DATA_TOKEN, $text, $dm, 0, $i) === 1 && ! isset($dict['exact'][$dm[0]])) {
+                // An address, URL, path or host name is data: copied as it is, never translated inside.
+                $out .= $dm[0];
+                $i += strlen($dm[0]);
+
+                continue;
+            }
             if ($atWordStart) {
                 $key = self::firstToken($text, $i);
                 foreach ($dict['index'][$key] ?? [] as $phrase) {

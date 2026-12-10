@@ -24,13 +24,13 @@ class ProtectionReleaseController extends ProtectionWebController
     {
         $filters = [];
         if (in_array($request->query('status'), ['draft', 'active', 'retired'], true)) {
-            $filters['status'] = (string) $request->query('status');
+            $filters['status'] = \App\Support\QueryText::get($request, 'status');
         }
         if (in_array($request->query('channel'), ProtectionReleaseQuery::channels(), true)) {
-            $filters['channel'] = (string) $request->query('channel');
+            $filters['channel'] = \App\Support\QueryText::get($request, 'channel');
         }
         if (in_array($request->query('platform'), ProtectionReleaseQuery::platforms(), true)) {
-            $filters['platform'] = (string) $request->query('platform');
+            $filters['platform'] = \App\Support\QueryText::get($request, 'platform');
         }
 
         return view('admin.protection.releases', [
@@ -78,7 +78,15 @@ class ProtectionReleaseController extends ProtectionWebController
             } elseif ($request->filled('artifact_path')) {
                 $release = $releases->registerExisting((string) $request->input('artifact_path'), $meta, $userId);
             } else {
-                throw ProtectionException::validation(['artifact' => ['Choose an artifact file to upload, or give the path of a file in storage/app/'.EngineReleaseService::STORAGE_DIR.'.']]);
+                // Every problem of the form is listed together: the version is checked as well as the missing file.
+                $problems = [];
+                $version = $meta['version'] ?? null;
+                if (! is_string($version) || preg_match('/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/', trim($version)) !== 1 || strlen(trim($version)) > 64) {
+                    $problems['version'] = ['version must look like 1.2.3 (optionally with a -prerelease or +build suffix).'];
+                }
+                $problems['artifact'] = ['Choose an artifact file to upload, or give the path of a file in storage/app/'.EngineReleaseService::STORAGE_DIR.'.'];
+
+                throw ProtectionException::validation($problems);
             }
         } catch (ProtectionException $e) {
             return $this->failure($request, $e, 'admin.protection.releases');

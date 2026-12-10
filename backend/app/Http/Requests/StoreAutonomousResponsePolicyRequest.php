@@ -3,7 +3,11 @@
 namespace App\Http\Requests;
 
 use App\Domain\Autonomy\Enums\AutonomousDecisionMode;
+use App\Models\Device;
+use App\Models\DeviceGroup;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Validator;
 use Illuminate\Validation\Rule;
 
 class StoreAutonomousResponsePolicyRequest extends FormRequest
@@ -32,5 +36,21 @@ class StoreAutonomousResponsePolicyRequest extends FormRequest
             'cooldown_minutes' => ['nullable', 'integer', 'min:0', 'max:1440'],
             'enabled' => ['nullable', 'boolean'],
         ];
+    }
+
+    /** A group or device scope must name an existing group or device of this organisation (the models only see their own organisation). */
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator): void {
+            $type = (string) $this->input('scope_type');
+            if (! in_array($type, ['group', 'device'], true) || $validator->errors()->has('scope_id')) {
+                return;
+            }
+            $id = trim((string) $this->input('scope_id', ''));
+            $exists = $id !== '' && Str::isUuid($id) && ($type === 'group' ? DeviceGroup::query() : Device::query())->whereKey($id)->exists();
+            if (! $exists) {
+                $validator->errors()->add('scope_id', $type === 'group' ? 'Choose the ID of an existing group.' : 'Choose the ID of an existing device.');
+            }
+        });
     }
 }

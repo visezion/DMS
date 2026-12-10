@@ -165,12 +165,12 @@
                     <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Windows Device Overview</p>
                     <h2 class="text-2xl font-semibold text-slate-900" translate="no">{{ $device->hostname }}</h2>
                     <p id="agent-version-line" class="text-sm text-slate-600">{{ $device->os_name }} {{ $device->os_version }} | Agent {{ $device->agent_version }}</p>
-                    <p id="agent-build" class="text-xs text-slate-500 font-mono mt-1">Build: {{ $agentBuild }}</p>
+                    <p id="agent-build" class="text-xs text-slate-500 font-mono mt-1"><span>Build:</span> <span @if($agentBuild !== 'unknown') translate="no" @endif>{{ $agentBuild }}</span></p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <span id="device-status" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Status:</span> <span>{{ $device->presence() }}</span></span>
-                <span id="last-checkin" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700">Last check-in: {{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span>
+                <span id="last-checkin" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Last check-in:</span> <span>{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span></span>
             </div>
         </div>
         <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -303,8 +303,8 @@
                 Device Inventory
             </h4>
             <div class="text-right">
-                <p id="inventory-updated" class="text-xs text-slate-500">Synced: {{ $inventoryUpdatedAt !== '' ? $inventoryUpdatedAt : 'n/a' }}</p>
-                <p id="inventory-collected" class="text-xs text-slate-500">Snapshot: {{ $inventoryCollectedAt !== '' ? $inventoryCollectedAt : 'n/a' }}</p>
+                <p id="inventory-updated" class="text-xs text-slate-500"><span>Synced:</span> <span>{{ $inventoryUpdatedAt !== '' ? $inventoryUpdatedAt : 'n/a' }}</span></p>
+                <p id="inventory-collected" class="text-xs text-slate-500"><span>Snapshot:</span> <span>{{ $inventoryCollectedAt !== '' ? $inventoryCollectedAt : 'n/a' }}</span></p>
             </div>
         </div>
         <div id="inventory-panel" class="space-y-3"></div>
@@ -466,11 +466,11 @@
                                 : false;
                         @endphp
                         <p class="font-mono">{{ $run->id }}</p>
-                        <p>Status: {{ $run->status }} | Attempt: {{ $run->attempt_count ?? 0 }} | Next Retry: {{ $run->next_retry_at ?: '-' }}</p>
+                        <p><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($run->status) }}</span> | <span>Attempt:</span> {{ $run->attempt_count ?? 0 }} | <span>Next Retry:</span> {{ $run->next_retry_at ? \Illuminate\Support\Carbon::parse($run->next_retry_at)->isoFormat('L LT') : '-' }}</p>
                         @if($alreadyInstalled)
                             <p><span class="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5">Already Installed (Skipped)</span></p>
                         @endif
-                        <p>Last Error: {{ $run->last_error ?: '-' }}</p>
+                        <p><span>Last Error:</span> <span translate="no">{{ $run->last_error ?: '-' }}</span></p>
                         @php
                             $sigDebug = is_array($run->result_payload ?? null) ? ($run->result_payload['signature_debug'] ?? null) : null;
                         @endphp
@@ -609,7 +609,7 @@
         // The live panels below are built in JavaScript, which the page translator does not reach: their labels come from here
         // (GUI test: the device page stayed English in Turkish).
         $jsLocalizer = app(\App\Support\UiTextLocalizer::class);
-        $jsPhrases = ['Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined'];
+        $jsPhrases = ['Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined', 'Last check-in:', 'Build:', 'never', 'n/a', 'Attempt:', 'Next Retry:', 'Last Error:', 'success', 'failed', 'acked', 'running', 'completed', 'non_compliant', 'cancelled', 'expired', 'Active', 'Disconnected', 'Idle', 'console'];
         $jsDict = collect($jsPhrases)->mapWithKeys(fn (string $p) => [$p => $jsLocalizer->translatePlain($p, app()->getLocale())['text']])->all();
     @endphp
     <script>
@@ -689,16 +689,16 @@
 
                 jobRunsList.innerHTML = runs.map((run) => {
                     const lastError = run.last_error && run.last_error !== '' ? run.last_error : '-';
-                    const nextRetry = run.next_retry_at && run.next_retry_at !== '' ? run.next_retry_at : '-';
+                    const nextRetry = run.next_retry_label || (run.next_retry_at && run.next_retry_at !== '' ? run.next_retry_at : '-');
                     const skipBadge = run.already_installed
                         ? '<p><span class="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5">Already Installed (Skipped)</span></p>'
                         : '';
                     return `
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-2 text-xs">
                             <p class="font-mono">${escapeHtml(run.id)}</p>
-                            <p>Status: ${escapeHtml(run.status)} | Attempt: ${escapeHtml(run.attempt_count ?? 0)} | Next Retry: ${escapeHtml(nextRetry)}</p>
+                            <p>${tr('Status:')} ${escapeHtml(tr(String(run.status || '')))} | ${tr('Attempt:')} ${escapeHtml(run.attempt_count ?? 0)} | ${tr('Next Retry:')} ${escapeHtml(nextRetry)}</p>
                             ${skipBadge}
-                            <p>Last Error: ${escapeHtml(lastError)}</p>
+                            <p>${tr('Last Error:')} ${escapeHtml(lastError)}</p>
                         </div>
                     `;
                 }).join('');
@@ -847,7 +847,7 @@
                         <div class="device-detail-runtime-card rounded border border-slate-200 p-3">
                             <p class="text-sm font-semibold mb-2 flex items-center gap-1"><span class="inline-flex text-sky-600"><svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-4.33 0-8 2.17-8 5v1h16v-1c0-2.83-3.67-5-8-5z"/></svg></span>${tr('Logged-in Sessions')}</p>
                             <div class="space-y-1 max-h-40 overflow-auto text-xs">
-                                ${sessions.length ? sessions.map((s) => `<p>${escapeHtml(s.username || '-')} | ${escapeHtml(s.state || '-')} | ${escapeHtml(s.session_name || '-')}</p>`).join('') : '<p class="device-detail-empty text-slate-500">' + tr('No session data.') + '</p>'}
+                                ${sessions.length ? sessions.map((s) => `<p>${escapeHtml(s.username || '-')} | ${escapeHtml(s.state ? tr(String(s.state)) : '-')} | ${escapeHtml(s.session_name ? (String(s.session_name).toLowerCase() === 'console' ? tr('console') : String(s.session_name)) : '-')}</p>`).join('') : '<p class="device-detail-empty text-slate-500">' + tr('No session data.') + '</p>'}
                             </div>
                         </div>
                     </div>
@@ -897,15 +897,15 @@
                     const data = await res.json();
                     if (data?.device) {
                         applyDeviceStatus(data.device.status ?? 'unknown');
-                        checkinNode.textContent = `Last check-in: ${data.device.last_seen_human ?? 'never'}`;
-                        buildNode.textContent = `Build: ${data.device.agent_build ?? 'unknown'}`;
+                        checkinNode.textContent = `${tr('Last check-in:')} ${data.device.last_seen_human ?? tr('never')}`;
+                        buildNode.textContent = `${tr('Build:')} ${data.device.agent_build ?? tr('unknown')}`;
                         const osLabel = @json(($device->os_name ?? '').' '.($device->os_version ?? ''));
                         versionLineNode.textContent = `${osLabel.trim()} | Agent ${data.device.agent_version ?? 'unknown'}`;
                         if (inventoryUpdatedNode) {
-                            inventoryUpdatedNode.textContent = `${tr('Synced:')} ${data.device.inventory_updated_at || 'n/a'}`;
+                            inventoryUpdatedNode.textContent = `${tr('Synced:')} ${data.device.inventory_updated_at || tr('n/a')}`;
                         }
                         if (inventoryCollectedNode) {
-                            inventoryCollectedNode.textContent = `${tr('Snapshot:')} ${(data.device.inventory && data.device.inventory.collected_at) ? data.device.inventory.collected_at : 'n/a'}`;
+                            inventoryCollectedNode.textContent = `${tr('Snapshot:')} ${(data.device.inventory && data.device.inventory.collected_at) ? data.device.inventory.collected_at : tr('n/a')}`;
                         }
                         if (inventoryJsonNode) {
                             inventoryJsonNode.textContent = JSON.stringify(data.device.inventory || null, null, 2);

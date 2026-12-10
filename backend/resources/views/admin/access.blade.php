@@ -152,7 +152,7 @@
                             <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
                                 <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1">{{ (int) ($role->users_count ?? 0) }} users</span>
                                 <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1">{{ $role->permissions->count() }} permissions</span>
-                                <form method="POST" action="{{ route('admin.access.roles.delete', $role->id) }}" onsubmit="return confirm('Delete role {{ $role->name }}? This removes it from all assigned users.');">
+                                <form method="POST" action="{{ route('admin.access.roles.delete', $role->id) }}" onsubmit="return confirm('Delete role &quot;{{ $role->name }}&quot;? This removes it from all assigned users.');">
                                     @csrf
                                     @method('DELETE')
                                     <button class="rounded-lg border border-rose-300 px-3 py-1.5 text-xs text-rose-700 disabled:cursor-not-allowed disabled:opacity-60" @disabled($isSuperAdminRole)>Delete</button>

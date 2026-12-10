@@ -301,7 +301,7 @@ class MaintenanceScheduleService
             $startDate = $startDate->format('Y-m-d');
         }
         if (! is_string($startDate) || ! $this->isDate($startDate)) {
-            $errors['start_date'][] = 'start_date must be a date (YYYY-MM-DD).';
+            $errors['start_date'][] = 'The start date must be a date (YYYY-MM-DD).';
             $startDate = '1970-01-01';
         }
 
@@ -325,13 +325,13 @@ class MaintenanceScheduleService
 
         $time = $data['local_start_time'] ?? null;
         if (! is_string($time) || preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $time) !== 1) {
-            $errors['local_start_time'][] = 'local_start_time must be HH:MM (00:00 - 23:59).';
+            $errors['local_start_time'][] = 'The start time must be HH:MM (00:00 - 23:59).';
             $time = '00:00';
         }
 
         $timezone = $data['timezone'] ?? null;
         if (! is_string($timezone) || ! in_array($timezone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
-            $errors['timezone'][] = 'timezone must be a valid IANA time zone such as Europe/Nicosia.';
+            $errors['timezone'][] = 'The time zone must be a valid IANA time zone such as Europe/Nicosia.';
             $timezone = 'UTC';
         }
 

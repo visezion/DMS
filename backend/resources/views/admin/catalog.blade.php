@@ -180,7 +180,7 @@
                                     <p class="mt-1 text-sm text-slate-600">{{ $item['description'] ?? 'No description provided.' }}</p>
                                     <div class="mt-3 flex flex-wrap gap-2 text-[11px]">
                                         <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600">{{ $item['rule_type'] ?? '-' }}</span>
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600">{{ $item['category'] ?? '-' }}</span>
+                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($item['category'] ?? '') !!}>{{ ($item['category'] ?? '') !== '' ? \App\Support\Admin\PolicyCategoryLabel::label($item['category']) : '-' }}</span>
                                         <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600">applies: {{ $item['applies_to'] ?? 'both' }}</span>
                                         <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600">remove: {{ $entry['remove_mode'] }}{{ $entry['remove_type'] !== '' ? ' / '.$entry['remove_type'] : '' }}</span>
                                     </div>

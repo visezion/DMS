@@ -83,7 +83,11 @@ class AutonomousContextBuilder
             'trigger_type' => $triggerType !== '' ? $triggerType : 'manual_evaluation',
             'tenant_id' => $tenantId,
             'device_id' => $device?->id,
-            'device' => $device?->toArray(),
+            // Only what a decision needs to be understood later: no inventory, serial number or tags in the stored context.
+            'device' => $device === null ? null : [
+                'id' => $device->id, 'hostname' => $device->hostname, 'os_name' => $device->os_name, 'os_version' => $device->os_version,
+                'agent_version' => $device->agent_version, 'status' => $device->presence(), 'last_seen_at' => $device->last_seen_at?->toIso8601String(),
+            ],
             'device_group_ids' => $deviceGroupIds,
             'finding_id' => $finding?->id,
             'finding_type' => $finding?->finding_type,
@@ -93,8 +97,9 @@ class AutonomousContextBuilder
             'risk_score' => $riskScore,
             'health_band' => (string) ($latestHealth?->band ?? 'unknown'),
             'health_score' => (float) ($latestHealth?->score ?? 0),
-            'device_online' => in_array((string) ($device?->status ?? ''), ['online', 'healthy'], true),
-            'device_status' => (string) ($device?->status ?? 'unknown'),
+            // The shared presence rule (a recent check-in), not the stored status column, which stays "online" after a PC goes away.
+            'device_online' => $device !== null && $device->presence() === 'online',
+            'device_status' => $device === null ? 'unknown' : $device->presence(),
             'device_criticality' => strtolower((string) (
                 data_get($deviceTags, 'criticality')
                 ?? data_get($deviceTags, 'asset_criticality')

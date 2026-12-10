@@ -66,7 +66,7 @@
                 function refresh() {
                     var n = 0;
                     boxes().forEach(function (b) { if (b.checked) { n++; } });
-                    if (counter) { counter.textContent = n + ' selected'; }
+                    if (counter) { counter.textContent = counter.textContent.replace(/^\d+/, String(n)); }
                     if (submit) { submit.disabled = !(n > 0 || (all && all.checked)); }
                     var m = master();
                     if (m) { m.checked = n > 0 && n === boxes().length; }

@@ -147,7 +147,7 @@
                         <option value="uwf">Microsoft UWF (optional): freeze C:</option>
                     </select>
                 </div>
-                <p class="max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950" data-vhdx-policy-notice role="note">DMS Native Protection (<span class="pr-mono">vhdx</span>) is experimental and not production-ready. BitLocker is not available with this provider.</p>
+                <p class="hidden max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950" data-vhdx-policy-notice role="note">DMS Native Protection (<span class="pr-mono">vhdx</span>) is experimental and not production-ready. BitLocker is not available with this provider.</p>
                 <textarea id="p-config" name="config" rows="9" class="pr-field pr-mono text-xs" placeholder='{"provider": "vhdx", "volumes": [{"volume": "C:", "protect": true}]}' required>{{ old('config') }}</textarea>
                 @error('config')<p class="pr-error">{{ $message }}</p>@enderror
                 <button type="submit" class="pr-btn pr-btn-secondary">Validate</button>
@@ -162,7 +162,7 @@
                         <p class="font-semibold">The configuration is not valid.</p>
                         <ul class="mt-2 list-disc space-y-1 pl-5 text-xs">
                             @foreach ($validation['errors'] as $error)
-                                <li><span class="pr-mono">{{ $error['path'] }}</span> <x-protection.badge tone="rose" class="pr-mono">{{ $error['code'] }}</x-protection.badge> {{ $error['message'] }}</li>
+                                <li title="{{ $error['code'] }}">@if (($error['path'] ?? '') !== 'config')<span class="pr-mono">{{ $error['path'] }}</span>: @endif{{ $error['message'] }}</li>
                             @endforeach
                         </ul>
                     @endif
@@ -178,9 +178,17 @@
                     uwf: { provider: 'uwf', volumes: [{ volume: 'C:', protect: true }], overlay: { type: 'disk', max_size_mb: 4096 }, exclusion_presets: ['dms_agent_state', 'domain_trust'], initial_mode: 'frozen' },
                     vhdx: { provider: 'vhdx', volumes: [{ volume: 'C:', protect: true }], baseline: { keep_versions: 2 }, host_space: { warning_free_mb: 20480, critical_free_mb: 10240 }, persistent_folders: [{ path: 'C:\\Users\\Public\\Persistent', label: 'Persistent' }], initial_mode: 'frozen' }
                 };
+                // The experimental-provider notice is only shown once the text (or the template) names that provider.
+                var notice = document.querySelector('[data-vhdx-policy-notice]');
+                function showNotice() {
+                    if (notice) { notice.classList.toggle('hidden', !/"provider"\s*:\s*"vhdx"/.test(box.value)); }
+                }
                 select.addEventListener('change', function () {
                     if (templates[select.value]) { box.value = JSON.stringify(templates[select.value], null, 2); }
+                    showNotice();
                 });
+                box.addEventListener('input', showNotice);
+                showNotice();
             })();
         </script>
     @endif

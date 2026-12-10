@@ -51,7 +51,7 @@
             @else
                 No PaperCut client package is chosen yet.
             @endif
-            <a class="underline" href="{{ route('admin.printing.settings') }}">Pick the client package in Printing settings</a>.
+            <a class="underline" href="{{ route('admin.printing.settings') }}">{{ $papercutPackage ? 'Change the client package in Printing settings' : 'Pick the client package in Printing settings' }}</a>.
         </p>
     @endif
     <p class="mt-2 text-xs text-slate-500">Who manages the printers: {{ $summary['authority'] === 'papercut_print_deploy' ? 'PaperCut Print Deploy. DMS only sends the PaperCut client settings and never adds or removes a printer.' : 'DMS. DMS adds and removes printers on PCs; PaperCut only counts the pages.' }} You change this in Printing settings.</p>

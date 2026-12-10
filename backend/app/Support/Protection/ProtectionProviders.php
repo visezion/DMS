@@ -138,7 +138,7 @@ final class ProtectionProviders
     public static function stabilityLabel(?string $id): ?string
     {
         return match (self::stability($id)) {
-            'production' => 'production',
+            'production' => 'stable',
             'experimental' => 'experimental',
             'research' => 'research',
             default => null,

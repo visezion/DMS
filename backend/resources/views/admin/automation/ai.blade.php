@@ -1,5 +1,9 @@
 <x-admin-layout title="AI helpers" heading="AI helpers">
-    @php $lic = ['green' => 'bg-green-100 text-green-800', 'amber' => 'bg-amber-100 text-amber-800', 'red' => 'bg-red-100 text-red-800', 'unknown' => 'bg-slate-100 text-slate-700']; @endphp
+    @php
+        // An option holds plain text only, so its words are translated here; the option itself is then left alone by the page translator.
+        $statusWord = fn (?string $word): string => app(\App\Support\UiTextLocalizer::class)->translatePlain(\App\Support\AutomationLabels::status($word), app()->getLocale())['text'];
+        $lic = ['green' => 'bg-green-100 text-green-800', 'amber' => 'bg-amber-100 text-amber-800', 'red' => 'bg-red-100 text-red-800', 'unknown' => 'bg-slate-100 text-slate-700'];
+    @endphp
     <x-ui.page-header title="AI helpers" description="Optional AI that only suggests" help="Optional. They summarise, explain and draft. They only propose: they cannot run, approve or publish anything, and they never see passwords or keys." icon="sparkles">
         <x-ui.button :href="route('admin.integrations.index')" icon="plug">AI model settings</x-ui.button>
     </x-ui.page-header>
@@ -43,7 +47,7 @@
             @if ($patchRuns->isEmpty())
                 <p class="mt-2 text-sm text-slate-500" data-ai-empty>No patch runs yet. Start one under Updates, then come back here.</p>
             @else
-                <select name="patch_run_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($patchRuns as $r)<option value="{{ $r->id }}">{{ $r->name }} ({{ $r->status }})</option>@endforeach</select>
+                <select name="patch_run_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($patchRuns as $r)<option value="{{ $r->id }}" translate="no">{{ $r->name }} ({{ $statusWord($r->status) }})</option>@endforeach</select>
             @endif
             <x-ui.button type="submit" class="mt-2" :disabled="$patchRuns->isEmpty()">Explain</x-ui.button>
         </form>
@@ -52,7 +56,7 @@
             @if ($autoRuns->isEmpty())
                 <p class="mt-2 text-sm text-slate-500" data-ai-empty>No workflow runs yet.</p>
             @else
-                <select name="run_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($autoRuns as $r)<option value="{{ $r->id }}">{{ $r->definition['name'] ?? 'Workflow' }} ({{ $r->status }})</option>@endforeach</select>
+                <select name="run_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($autoRuns as $r)<option value="{{ $r->id }}" translate="no">{{ $r->definition['name'] ?? $statusWord('Workflow') }} ({{ $statusWord($r->status) }})</option>@endforeach</select>
             @endif
             <x-ui.button type="submit" class="mt-2" :disabled="$autoRuns->isEmpty()">Explain</x-ui.button>
         </form>

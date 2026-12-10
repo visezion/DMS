@@ -18,7 +18,7 @@
             <dt class="text-slate-500">Reported</dt><dd class="font-mono">{{ $agentSecurity['reported_at'] ?? '-' }}</dd>
         </dl>
     @else
-        <p class="text-sm text-slate-500 mb-3">This agent has not reported <code>agent_security</code> (older agent build).</p>
+        <p class="text-sm text-slate-500 mb-3">This agent has not reported its security status (older agent build).</p>
     @endif
     <div class="space-y-1 max-h-72 overflow-auto">
         @forelse($securityEvents as $event)

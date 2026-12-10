@@ -48,7 +48,7 @@ $sameAsType = in_array(trim($instance->name), [trim($typeName), trim($typeNameLo
 @endphp
                         <div class="font-medium">@if($sameAsType)<span>{{ $instance->name }}</span>@else<span translate="no">{{ $instance->name }}</span>@endif @if(!$sameAsType) <span class="text-xs text-slate-500">&middot; <span>{{ $typeName }}</span></span>@endif</div>
                         <div class="mt-1 flex items-center gap-2 text-xs">
-                            <span class="rounded-full px-2 py-0.5 {{ $badge[$instance->state] ?? 'bg-slate-100 text-slate-600' }}" data-state-badge>{{ $instance->state }}</span>
+                            <span class="rounded-full px-2 py-0.5 {{ $badge[$instance->state] ?? 'bg-slate-100 text-slate-600' }}" data-state-badge>{{ \App\Models\ConnectorInstance::stateLabel($instance->state) }}</span>
                             @if($instance->last_checked_at)<span class="text-slate-500"><span>checked</span> <span translate="no">{{ $instance->last_checked_at->diffForHumans() }}</span></span>@endif
                             @if($instance->circuitOpen())<span class="text-amber-700"><span>paused until</span> <span translate="no">{{ $instance->circuit_open_until->format('H:i') }}</span> <span>(repeated failures)</span></span>@endif
                         </div>
@@ -132,9 +132,9 @@ $sameAsType = in_array(trim($instance->name), [trim($typeName), trim($typeNameLo
                 @forelse($log as $row)
                     <tr class="border-t border-slate-100 align-top">
                         <td class="py-1 pr-3 whitespace-nowrap">{{ $row->created_at?->format('Y-m-d H:i') }}</td>
-                        <td class="pr-3">{{ $row->event_type }}</td>
+                        <td class="pr-3">{{ $events[$row->event_type]['label'] ?? \App\Support\EnumLabel::words(str_replace('.', '_', (string) $row->event_type)) }}</td>
                         <td class="pr-3">{{ $instanceNames[$row->connector_instance_id] ?? 'removed' }}</td>
-                        <td class="pr-3"><span class="rounded-full px-2 py-0.5 text-xs {{ $outboxBadge[$row->status] ?? '' }}">{{ $row->status }}</span></td>
+                        <td class="pr-3"><span class="rounded-full px-2 py-0.5 text-xs {{ $outboxBadge[$row->status] ?? '' }}">{{ ['delivered' => 'Delivered', 'pending' => 'Waiting', 'dead' => 'Gave up'][$row->status] ?? $row->status }}</span></td>
                         <td class="pr-3">{{ $row->attempts }}</td>
                         <td class="text-xs text-slate-600">
                             @php $rowError = \App\Support\IntegrationErrorText::explain((string) $row->last_error); @endphp

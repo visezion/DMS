@@ -190,7 +190,7 @@ class AssetController extends Controller
         $v = $request->validate([
             'asset_tag' => $asset ? ['prohibited'] : ['nullable', 'string', 'max:64', 'regex:/^[A-Za-z0-9][A-Za-z0-9._\/-]*$/', $unique],
             // An empty form created a nameless asset (GUI test): something must tell people what it is.
-            'name' => [$asset ? 'nullable' : 'required_without_all:model,serial_number', 'nullable', 'string', 'max:190'],
+            'name' => ['required_without_all:model,serial_number', 'nullable', 'string', 'max:190'],
             'kind' => ['nullable', 'in:'.implode(',', array_keys(Asset::KINDS))],
             'manufacturer' => ['nullable', 'string', 'max:190'], 'model' => ['nullable', 'string', 'max:190'], 'serial_number' => ['nullable', 'string', 'max:190'],
             'status' => ['nullable', 'in:'.implode(',', array_keys(Asset::STATUSES))],

@@ -86,13 +86,15 @@ class ProtectionWebActionsTest extends TestCase
     // Operations without a review step
     // ------------------------------------------------------------------------------------------------
 
-    public function test_freeze_on_next_restart_runs_at_once_without_a_review_and_requests_no_restart(): void
+    public function test_several_devices_get_a_review_page_before_a_harmless_operation_is_sent(): void
     {
         [$a, $b] = $this->twoDevices();
 
-        $response = $this->start('freeze_next', [$a->id, $b->id]);
+        $token = $this->tokenOf($this->start('freeze_next', [$a->id, $b->id]));
+        $this->assertSame(0, ProtectionCommand::query()->count(), 'nothing is sent before the review is confirmed');
+        $this->get(route('admin.protection.actions.review', $token))->assertOk();
 
-        $response->assertRedirect(route('admin.protection.devices'));
+        $this->confirm($token, ['reason' => 'x'])->assertRedirect();
         $commands = ProtectionCommand::query()->where('action', 'set_mode')->get();
         $this->assertCount(2, $commands);
         foreach ($commands as $command) {
@@ -106,6 +108,15 @@ class ProtectionWebActionsTest extends TestCase
         $this->assertSame('queued', $flash['status']);
         $this->assertSame(['requested' => 2, 'created' => 2, 'duplicates' => 0, 'skipped' => 0], $flash['summary']);
         $this->assertSame(2, DmsJob::query()->where('job_type', 'protection_set_mode')->count());
+    }
+
+    public function test_one_device_and_a_harmless_operation_run_at_once(): void
+    {
+        [$a] = $this->twoDevices();
+
+        $this->start('freeze_next', [$a->id])->assertRedirect(route('admin.protection.devices'));
+
+        $this->assertSame(1, ProtectionCommand::query()->where('action', 'set_mode')->count());
     }
 
     public function test_status_diagnostics_and_lock_need_no_review(): void
@@ -766,11 +777,12 @@ class ProtectionWebActionsTest extends TestCase
         $a = $this->deviceWithState('LAB-PC-001');
         $without = $this->deviceWithState('LAB-PC-002', ['engine_installed' => false]);
 
-        $response = $this->followingRedirects()->from(route('admin.protection.devices'))->post(route('admin.protection.actions.start'), ['op' => 'freeze_next', 'device_ids' => [$a->id, $without->id]]);
+        $token = $this->tokenOf($this->start('freeze_next', [$a->id, $without->id]));
+        $response = $this->followingRedirects()->from(route('admin.protection.actions.review', $token))->post(route('admin.protection.actions.confirm', $token), ['reason' => 'x']);
 
         $response->assertOk()
             ->assertSee('data-protection-batch', false)
-            ->assertSee('Freeze on next restart: Queued for delivery')
+            ->assertSeeInOrder(['Freeze on next restart', 'Queued for delivery'])
             ->assertSee('data-batch-created>1<', false)
             ->assertSee('data-batch-skipped>1<', false)
             ->assertSee('engine_not_installed')

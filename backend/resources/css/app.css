@@ -1930,3 +1930,41 @@ html[data-theme="dark"] body.admin-layout-shell :is(.text-sky-800, .text-sky-900
 html[data-theme="dark"] body.admin-layout-shell :is(.bg-rose-600, .bg-red-600, .bg-amber-600, .bg-emerald-600, .bg-green-600, .bg-sky-600, .bg-blue-600) {
     color: #ffffff;
 }
+
+/* Contrast (WCAG AA, 4.5:1): solid brand buttons and brand-coloured text use the derived "strong" shade, which Branding
+   guarantees against the light and dark surfaces. The sidebar active item keeps its own soft style (rules above/below). */
+body.admin-layout-shell .bg-skyline:not(aside nav *) {
+    background-color: var(--brand-primary-strong);
+    color: var(--brand-primary-on-strong);
+}
+
+body.admin-layout-shell .text-skyline:not(aside nav *),
+body.admin-layout-shell .text-sky-500:not(aside nav *),
+body.admin-layout-shell .text-sky-600:not(aside nav *),
+body.admin-layout-shell .text-sky-700:not(aside nav *),
+body.admin-layout-shell .text-blue-500:not(aside nav *),
+body.admin-layout-shell .text-blue-600:not(aside nav *),
+body.admin-layout-shell .text-blue-700:not(aside nav *),
+body.admin-layout-shell .hover\:text-skyline:hover:not(aside nav *) {
+    color: var(--brand-primary-strong) !important;
+}
+
+/* White text on mid-tone solid buttons: use the 700 shade (>= 4.5:1 with white) in both themes. */
+body.admin-layout-shell :is(.bg-amber-500, .bg-amber-600, .bg-orange-500, .bg-ember).text-white {
+    background-color: #b45309;
+}
+
+body.admin-layout-shell :is(.bg-emerald-600, .bg-green-600).text-white {
+    background-color: #047857;
+}
+
+body.admin-layout-shell :is(.bg-sky-600, .bg-blue-600, .hover\:bg-sky-600:hover):is(.text-white) {
+    background-color: #0369a1;
+    color: #ffffff;
+}
+
+/* Raw JSON / code blocks: dark text on the light surface in the light theme (the dark theme keeps the pale-on-dark colours). */
+html:not([data-theme="dark"]) .device-detail-shell .device-detail-code,
+html:not([data-theme="dark"]) body.admin-layout-shell pre {
+    color: #0f172a !important;
+}

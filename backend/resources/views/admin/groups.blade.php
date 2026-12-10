@@ -94,12 +94,12 @@
                             <circle cx="12" cy="12" r="8"></circle>
                             <path d="M12 8v4l2.5 2.5"></path>
                         </svg>
-                        Updated {{ $group->updated_at }}
+                        Updated {{ $group->updated_at?->isoFormat('L LT') }}
                     </p>
 
                     <div class="group-actions">
                         <a href="{{ route('admin.groups.show', $group->id) }}" class="primary-btn rounded-xl px-3 py-2 text-xs font-medium">Open Group</a>
-                        <form method="POST" action="{{ route('admin.groups.delete', $group->id) }}" onsubmit="return confirm('Delete group {{ $group->name }}? Members will be detached and cleanup jobs will be queued.');">
+                        <form method="POST" action="{{ route('admin.groups.delete', $group->id) }}" data-confirm-message="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Delete group "'.$group->name.'"? Members will be detached and cleanup jobs will be queued.', app()->getLocale())['text'] }}">
                             @csrf
                             @method('DELETE')
                             <button class="destructive-btn rounded-xl px-3 py-2 text-xs font-medium">Delete</button>
@@ -129,7 +129,7 @@
             @endforelse
         </section>
 
-        <div id="groups-empty-state" class="empty-state-shell hidden rounded-3xl p-8">
+        <div id="groups-empty-state" class="empty-state-shell hidden rounded-3xl p-8" style="display: none">
             <div class="text-center">
                 <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-700 shadow-sm">
                     <svg viewBox="0 0 24 24" class="h-7 w-7" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
@@ -142,9 +142,11 @@
             </div>
         </div>
 
-        <div class="panel rounded-3xl p-4">
-            {{ $groups->links() }}
-        </div>
+        @if($groups->hasPages())
+            <div class="panel rounded-3xl p-4">
+                {{ $groups->links() }}
+            </div>
+        @endif
     </div>
 
     <script>
@@ -167,6 +169,7 @@
 
                 if (emptyState) {
                     emptyState.classList.toggle('hidden', visible !== 0);
+                    emptyState.style.display = visible !== 0 ? 'none' : '';
                 }
             }
 

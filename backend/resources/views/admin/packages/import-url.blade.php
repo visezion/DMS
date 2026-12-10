@@ -73,7 +73,7 @@
                         </p>
                     </div>
                     <div><label class="text-xs uppercase text-slate-500" for="ic-dtype">Check that it is installed (optional)</label>
-                        <select id="ic-dtype" name="detection_type" class="{{ $input }}"><option value="file">file</option><option value="product_code">product_code</option><option value="registry">registry</option><option value="version">version</option></select></div>
+                        <select id="ic-dtype" name="detection_type" class="{{ $input }}"><option value="file">File</option><option value="product_code">MSI product code</option><option value="registry">Registry value</option><option value="version">File version</option></select></div>
                     <div class="md:col-span-2"><label class="text-xs uppercase text-slate-500" for="ic-dvalue">Detection value</label><input id="ic-dvalue" name="detection_value" maxlength="1000" value="{{ old('detection_value') }}" placeholder="C:\Program Files\App\app.exe" class="{{ $input }}"></div>
                 </div>
                 <p class="mt-2 text-xs text-slate-500">Without a detection value DMS judges the install by the installer's exit code.</p>

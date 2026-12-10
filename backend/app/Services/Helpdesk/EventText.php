@@ -2,6 +2,7 @@
 
 namespace App\Services\Helpdesk;
 
+use App\Models\Helpdesk\Ticket;
 use App\Support\UiTextLocalizer;
 
 /**
@@ -59,6 +60,19 @@ final class EventText
             foreach (str_split($kinds) as $i => $kind) {
                 $value = (string) ($m[$i + 1] ?? '');
                 if ($kind === 't') {
+                    // A status or a source is a key of the ticket, not free text: it gets the word the pages use.
+                    if (str_starts_with($key, 'Status changed')) {
+                        $status = array_search($value, Ticket::STATUSES, true);
+                        if ($status !== false) {
+                            $label = $loc->translatePlain(Ticket::statusLabel((string) $status), $locale);
+                            $map['{'.$i.'}'] = $label['untranslated'] === '' ? $label['text'] : Ticket::statusLabel((string) $status);
+
+                            continue;
+                        }
+                    }
+                    if (str_starts_with($key, 'Ticket created') && $i === 2 && isset(Ticket::SOURCES[$value])) {
+                        $value = Ticket::SOURCES[$value];
+                    }
                     $word = $loc->translatePlain($value, $locale);
                     $value = $word['untranslated'] === '' ? $word['text'] : $value;
                 }

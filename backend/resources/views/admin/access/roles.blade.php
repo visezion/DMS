@@ -139,7 +139,7 @@
 
                     @if(!$isSuperAdminRole)
                         <div class="mt-2 flex items-center justify-end">
-                            <form method="POST" action="{{ route('admin.access.roles.delete', $role->id) }}" onsubmit="return confirm('Delete role {{ $role->name }}? This removes it from all assigned users.');">
+                            <form method="POST" action="{{ route('admin.access.roles.delete', $role->id) }}" onsubmit="return confirm('Delete role &quot;{{ $role->name }}&quot;? This removes it from all assigned users.');">
                                 @csrf
                                 @method('DELETE')
                                 <button class="rounded-md border border-rose-300 px-2.5 py-1 text-[11px] font-medium text-rose-700">Delete Role</button>

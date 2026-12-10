@@ -1,11 +1,11 @@
-<x-admin-layout title="Certificates & trust" heading="Certificates & trust">
+<x-admin-layout title="Certificates and trust" heading="Certificates and trust">
     @php
         $fmt = fn ($d) => $d ? $d->format('Y-m-d') : '-';
         $fp = fn ($v) => $v ? implode(':', str_split(strtoupper($v), 2)) : '-';
         $mode = $status['mode'];
     @endphp
 
-    <x-ui.page-header title="Certificates & trust" description="Trust for devices and browsers" help="The certificates that let devices and browsers trust this server. Check expiry dates here and download the root certificate for new devices." icon="file-badge" />
+    <x-ui.page-header title="Certificates and trust" description="Trust for devices and browsers" help="The certificates that let devices and browsers trust this server. Check expiry dates here and download the root certificate for new devices." icon="file-badge" />
 
     @error('pki')
         <div class="mb-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert" data-pki-error>{{ $message }}</div>

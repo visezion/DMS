@@ -346,7 +346,7 @@
                     <select name="package_version_id" class="searchable-select-control w-full rounded border border-slate-300 px-2 py-1.5 text-sm" required>
                         <option value="">Assign package version...</option>
                         @foreach(($packageVersionOptions ?? collect()) as $option)
-                            <option value="{{ $option->id }}" translate="no">{{ $option->package_name }} ({{ $option->package_slug }}) v{{ $option->version }} [{{ $trWord((string) $option->package_type) }}]</option>
+                            <option value="{{ $option->id }}" translate="no">{{ $option->package_name }} ({{ $option->package_slug }}) {{ $trWord(\App\Support\Admin\PackageVersionLabel::format($option->version)) }} [{{ $trWord((string) $option->package_type) }}]</option>
                         @endforeach
                     </select>
                     <p class="text-[11px] text-slate-500 searchable-select-empty hidden">No packages match this search.</p>
@@ -372,8 +372,8 @@
                     <div class="group-detail-list-card rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
-                                <p class="text-sm font-medium text-slate-900 truncate">@if(filled($pkg->package_name ?? null))<span translate="no">{{ $pkg->package_name }}</span>@else Unknown package @endif <span class="text-[11px] text-slate-500">v{{ $pkg->package_version ?? '-' }}</span></p>
-                                <p class="text-[11px] text-slate-500 font-mono truncate">{{ $pkg->package_slug ?? '-' }} | {{ $pkg->job_type }}</p>
+                                <p class="text-sm font-medium text-slate-900 truncate">@if(filled($pkg->package_name ?? null))<span translate="no">{{ $pkg->package_name }}</span>@else Unknown package @endif <span class="text-[11px] text-slate-500">{{ \App\Support\Admin\PackageVersionLabel::format($pkg->package_version ?? null) }}</span></p>
+                                <p class="text-[11px] text-slate-500 truncate"><span class="font-mono" translate="no">{{ $pkg->package_slug ?? '-' }}</span> | <span>{{ \App\Support\Admin\JobTypeLabel::label($pkg->job_type) }}</span></p>
                                 <p class="text-[11px] text-slate-500">
                                     job: {{ $pkg->job_status }} |
                                     pending: {{ $summary['pending'] ?? 0 }},

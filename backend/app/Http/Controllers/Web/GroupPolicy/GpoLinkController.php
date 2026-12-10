@@ -50,7 +50,7 @@ class GpoLinkController extends Controller
         }
 
         $tree = new OuTree($containers, $computers);
-        $wanted = (string) $request->query('ou', '');
+        $wanted = \App\Support\QueryText::get($request, 'ou', '');
         $selected = $wanted === 'unplaced' ? 'unplaced' : ($wanted !== '' && $tree->has(OuTree::key($wanted)) ? OuTree::key($wanted) : $tree->root());
 
         // DMS devices by host name: whether each computer account is a PC DMS manages, and if it is online.

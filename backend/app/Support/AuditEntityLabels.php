@@ -1,0 +1,97 @@
+<?php
+
+namespace App\Support;
+
+/** Readable names of the object types the audit log stores (the stored key stays in the title of the cell). */
+final class AuditEntityLabels
+{
+    /** @var array<string,string> */
+    private const LABELS = [
+        'device' => 'device',
+        'user' => 'user',
+        'connector_instance' => 'connector',
+        'policy_version' => 'policy version',
+        'pki' => 'certificate authority',
+        'job' => 'job',
+        'image_deployment' => 'image deployment',
+        'remote_session' => 'remote session',
+        'relay' => 'relay',
+        'device_group' => 'device group',
+        'agent_release' => 'agent release',
+        'temp_admin_grant' => 'temporary admin grant',
+        'identity_logon_service' => 'identity logon service',
+        'laps_account' => 'local admin account',
+        'control_plane_settings' => 'control plane settings',
+        'automation_run' => 'automation run',
+        'key_material' => 'key material',
+        'identity_role_rule' => 'role rule',
+        'golden_image_version' => 'golden image version',
+        'backup_run' => 'backup run',
+        'automation_workflow' => 'automation workflow',
+        'tenant' => 'organisation',
+        'protection_engine_release' => 'protection engine release',
+        'printer' => 'printer',
+        'policy_assignment' => 'policy assignment',
+        'policy' => 'policy',
+        'patch_run' => 'patch run',
+        'package' => 'package',
+        'directory_user' => 'directory user',
+        'directory_group' => 'directory group',
+        'protection_settings' => 'protection settings',
+        'protection_command' => 'protection command',
+        'platform_setting' => 'platform setting',
+        'platform_settings' => 'platform settings',
+        'package_version' => 'package version',
+        'boot_environment' => 'boot environment',
+        'agent_policy' => 'agent policy',
+        'role' => 'role',
+        'remote_device_link' => 'remote device link',
+        'protection_recovery_operation' => 'protection recovery operation',
+        'protection_blackout' => 'protection blackout',
+        'maintenance_schedule' => 'maintenance schedule',
+        'lockdown_approval' => 'lockdown approval',
+        'job_run' => 'job run',
+        'imaging_kit' => 'imaging kit',
+        'imaging_file' => 'imaging file',
+        'image_assignment' => 'image assignment',
+        'gpo_catalog_entry' => 'policy catalogue entry',
+        'golden_image' => 'golden image',
+        'enrollment_token' => 'enrolment token',
+        'driver_pack' => 'driver pack',
+        'directory_computer' => 'directory computer',
+        'directory_ad_group' => 'directory domain group',
+        'classroom_run' => 'classroom run',
+        'classroom_room' => 'classroom room',
+        'agent_seal_profile' => 'agent seal profile',
+        'admin_note' => 'admin note',
+        'status' => 'status',
+        'remote_policy' => 'remote policy',
+        'remediation_action' => 'remediation action',
+        'printing_settings' => 'printing settings',
+        'patch_run_device' => 'patch run device',
+        'patch_ring' => 'patch ring',
+        'network_address' => 'network address',
+        'linked' => 'link',
+        'integration_outbox' => 'integration outbox',
+        'identity_lifecycle' => 'identity lifecycle',
+        'endpoint_backup_policy' => 'endpoint backup policy',
+        'directory_ou' => 'directory organisational unit',
+        'directory_ad_account' => 'directory domain account',
+        'classroom_session' => 'classroom session',
+        'classroom_profile' => 'classroom profile',
+        'backup' => 'backup',
+        'autonomous_decision' => 'autonomous decision',
+        'patch_update' => 'patch update',
+        'package_import' => 'package import',
+        'package_file' => 'package file',
+        'note' => 'note',
+        'network_oui' => 'network vendor prefix',
+    ];
+
+    public static function label(?string $type): string
+    {
+        $type = (string) $type;
+
+        return self::LABELS[$type] ?? str_replace('_', ' ', $type);
+    }
+}

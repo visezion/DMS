@@ -115,7 +115,7 @@ class GuiRound3PlatformTest extends TestCase
 
         $ticket = app(TicketService::class)->create(['subject' => 'No picture', 'type' => 'incident', 'priority' => 'medium', 'device_id' => $device->id], auth()->user());
         $this->get(route('admin.helpdesk.show', ['ticketId' => $ticket->id]))->assertOk()
-            ->assertSee('LAB1-PC01: offline, last seen')->assertDontSee('LAB1-PC01: online');
+            ->assertSeeText('LAB1-PC01: offline, last seen')->assertDontSeeText('LAB1-PC01: online');
 
         $summary = app(AiAssistant::class)->summariseDevice($device, auth()->user());
         $this->assertStringContainsString('status offline', $summary['text']);

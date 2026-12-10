@@ -171,6 +171,19 @@ class PrintingSetupTest extends TestCase
         $this->assertStringNotContainsString('TOPSECRETKEY-77', $step['detail']);
     }
 
+    public function test_an_unreachable_print_server_is_explained_in_turkish_on_the_overview(): void
+    {
+        $t = $this->tenant('org-a');
+        $admin = $this->user($t, self::ALL);
+        $cups = $this->cups($t);
+        $cups->forceFill(['state' => ConnectorInstance::STATE_DEGRADED, 'last_error' => 'Could not connect to 203.0.113.10 on port 8631.'])->save();
+        Tenancy::runForTenant($t, fn () => app(PrintingSettings::class)->setEnabled(true));
+        $html = (string) $this->actingAs($admin)->withSession(['locale' => 'tr'])->get(route('admin.printing.index'))->assertOk()->getContent();
+        $this->assertStringContainsString('Sunucuya ulaşılamadı', $html);
+        $this->assertStringNotContainsString('Could not connect', $html);
+        $this->assertStringNotContainsString('does not answer', $html);
+    }
+
     public function test_no_print_server_choice_completes_the_server_steps_and_needs_manage(): void
     {
         $t = $this->tenant('org-a');

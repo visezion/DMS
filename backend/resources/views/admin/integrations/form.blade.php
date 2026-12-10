@@ -4,6 +4,9 @@
         $required = $manifest->requiredFields();
         $action = $instance ? route('admin.integrations.update', $instance->id) : route('admin.integrations.store', $manifest->id);
         $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm';
+        // A choice of a connector setting as words (the stored value stays the plain key).
+        $optionWords = ['starttls' => 'StartTLS', 'ssl' => 'SSL/TLS', 'tls' => 'TLS', 'ldaps' => 'LDAPS', 'none' => 'None', 'tcp' => 'TCP', 'udp' => 'UDP', 'http' => 'HTTP', 'https' => 'HTTPS'];
+        $optionLabel = fn (mixed $option): string => $optionWords[(string) $option] ?? ucfirst(str_replace('_', ' ', (string) $option));
     @endphp
 
     <x-ui.page-header :title="$manifest->name" description="Integration settings" :help="$manifest->description" icon="plug">
@@ -39,7 +42,7 @@
                     @if(isset($def['enum']))
                         <select id="{{ $inputId }}" name="config[{{ $field }}]" class="{{ $inputClass }}">
                             @foreach($def['enum'] as $option)
-                                <option value="{{ $option }}" @selected((string) $current === (string) $option)>{{ $option }}</option>
+                                <option value="{{ $option }}" @selected((string) $current === (string) $option)>{{ $optionLabel($option) }}</option>
                             @endforeach
                         </select>
                     @elseif($isSecret)

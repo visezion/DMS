@@ -52,10 +52,14 @@ class AgentReleaseController extends Controller
 
     public function autoBuildAgentRelease(Request $request, AgentBuildService $buildService, AuditLogger $auditLogger): RedirectResponse
     {
+        // The version is checked before any build starts: a wrong text used to launch a real (slow) dotnet publish that failed.
         $data = $request->validate([
-            'version' => ['required', 'string', 'max:100'],
-            'runtime' => ['nullable', 'string', 'max:50'],
+            'version' => ['required', 'string', 'max:100', 'regex:/^\d{1,5}\.\d{1,5}\.\d{1,5}(\.\d{1,5})?$/'],
+            'runtime' => ['nullable', 'string', 'max:50', 'regex:/^[A-Za-z0-9._-]+$/'],
             'activate_after_build' => ['nullable', 'boolean'],
+        ], [
+            'version.regex' => 'The version must look like 1.2.3 (numbers separated by dots). No build was started.',
+            'runtime.regex' => 'The runtime may only contain letters, numbers, dots, dashes and underscores (for example win-x64). No build was started.',
         ]);
 
         try {
@@ -100,12 +104,14 @@ class AgentReleaseController extends Controller
             return back()->with('status', 'Agent auto-build succeeded and release created: '.$release->file_name)
                 ->with('agent_build_log', $build['log']);
         } catch (\Throwable $e) {
-            $message = 'Auto-build failed: '.$e->getMessage().' | Verify .NET SDK is available in the app runtime, and ensure AGENT_BUILD_REPO_PATH (or default /var/www/agent) plus storage/app/agent-releases/builds are accessible.';
+            $message = 'The agent build failed. Open the technical details below the form for the cause.';
             if (str_contains(strtolower($e->getMessage()), 'not enough space on the disk')) {
-                $message .= ' | Disk is full: free space on the server disk that holds storage/ and the agent source.';
+                $message .= ' The server disk is full: free space on the disk that holds storage/ and the agent source.';
             }
 
-            return back()->withErrors(['agent_build' => $message]);
+            // The raw tool output (paths, stack text) goes into a collapsible block, never into the main message.
+            return back()->withErrors(['agent_build' => $message])
+                ->with('agent_build_error_details', mb_substr((string) $e->getMessage(), 0, 6000));
         }
     }
 

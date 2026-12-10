@@ -92,7 +92,7 @@ class ProtectionDeviceController extends ProtectionWebController
 
     public function groups(Request $request, ProtectionGroupQuery $groups): View
     {
-        $search = trim((string) $request->query('search', ''));
+        $search = trim(\App\Support\QueryText::get($request, 'search', ''));
         $summaries = $groups->summaries($search !== '' ? mb_substr($search, 0, 100) : null);
         $access = $this->access($request);
 
@@ -149,7 +149,7 @@ class ProtectionDeviceController extends ProtectionWebController
     {
         // "status" means the status of the persistent space here (attached, detached, ...), not a device display status.
         $filters = Arr::only($this->volumeFilters($request), ['search', 'group_id']);
-        $spaceStatus = (string) $request->query('space_status', '');
+        $spaceStatus = \App\Support\QueryText::get($request, 'space_status', '');
         if (in_array($spaceStatus, ['attached', 'detached', 'missing', 'error'], true)) {
             $filters['status'] = $spaceStatus;
         }
@@ -170,8 +170,8 @@ class ProtectionDeviceController extends ProtectionWebController
      */
     private function sorting(Request $request): array
     {
-        $sort = (string) $request->query('sort', 'hostname');
-        $direction = strtolower((string) $request->query('direction', 'asc')) === 'desc' ? 'desc' : 'asc';
+        $sort = \App\Support\QueryText::get($request, 'sort', 'hostname');
+        $direction = strtolower(\App\Support\QueryText::get($request, 'direction', 'asc')) === 'desc' ? 'desc' : 'asc';
 
         return [in_array($sort, ProtectionDeviceQuery::SORTABLE, true) ? $sort : 'hostname', $direction];
     }
@@ -201,7 +201,7 @@ class ProtectionDeviceController extends ProtectionWebController
             $filters['status'] = implode(',', $filters['status']);
         }
 
-        $volume = strtoupper(trim((string) $request->query('volume', '')));
+        $volume = strtoupper(trim(\App\Support\QueryText::get($request, 'volume', '')));
         if (preg_match('/^[A-Z]:$/', $volume) === 1) {
             $filters['volume'] = $volume;
         }
@@ -211,11 +211,11 @@ class ProtectionDeviceController extends ProtectionWebController
                 $filters[$flag] = $value;
             }
         }
-        $driverState = (string) $request->query('driver_state', '');
+        $driverState = \App\Support\QueryText::get($request, 'driver_state', '');
         if (in_array($driverState, ProtectionStatus::DRIVER_STATES, true)) {
             $filters['driver_state'] = $driverState;
         }
-        $overlay = (string) $request->query('overlay_status', '');
+        $overlay = \App\Support\QueryText::get($request, 'overlay_status', '');
         if (in_array($overlay, ProtectionStatus::OVERLAY_STATUSES, true)) {
             $filters['overlay_status'] = $overlay;
         }

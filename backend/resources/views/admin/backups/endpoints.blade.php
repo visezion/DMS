@@ -74,7 +74,7 @@
         <x-ui.card title="Recent activity" flush>
             <div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>When</th><th>Device</th><th>Action</th><th>Status</th><th>Result</th></tr></thead><tbody>
                 @forelse ($epRuns as $r)
-                    <tr><td>{{ $r->created_at->toDayDateTimeString() }}</td><td>{{ $devices->firstWhere('id', $r->device_id)?->hostname ?? $r->device_id }}</td><td>{{ $r->action }}</td><td>{{ $r->status }}@if ($r->error) <span class="text-xs">{{ $r->error }}</span>@endif</td>
+                    <tr><td><span translate="no">{{ $r->created_at->isoFormat('lll') }}</span></td><td>{{ $devices->firstWhere('id', $r->device_id)?->hostname ?? $r->device_id }}</td><td>{{ $r->action }}</td><td>{{ $r->status }}@if ($r->error) <span class="text-xs">{{ $r->error }}</span>@endif</td>
                     <td class="text-xs">@if ($r->action === 'snapshots' && isset($r->result['snapshots']))@foreach ($r->result['snapshots'] as $s)<div><code>{{ $s['id'] ?? '' }}</code> {{ $s['time'] ?? '' }}</div>@endforeach @elseif ($r->result){{ json_encode($r->result) }}@endif</td></tr>
                 @empty
                     <tr><td colspan="5">Nothing yet.</td></tr>

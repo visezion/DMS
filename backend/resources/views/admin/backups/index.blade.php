@@ -31,7 +31,7 @@
                     <tbody>
                     @forelse ($runs as $run)
                         <tr data-backup-run-id="{{ $run->id }}">
-                            <td>{{ ($run->finished_at ?? $run->created_at)->toDayDateTimeString() }}<br><span class="text-xs">{{ $run->trigger }}</span></td>
+                            <td><span translate="no">{{ ($run->finished_at ?? $run->created_at)->isoFormat('lll') }}</span><br><span class="text-xs">{{ $run->trigger }}</span></td>
                             <td>@if ($run->status === 'success')<x-ui.badge tone="success">Success</x-ui.badge>@elseif ($run->status === 'failed')<x-ui.badge tone="danger">Failed</x-ui.badge><p class="text-xs mt-1">{{ $run->error }}</p>@else<x-ui.badge tone="info">Running</x-ui.badge>@endif</td>
                             <td class="text-xs">@if ($run->file_name)<span translate="no">{{ $run->file_name }}</span><br><span>{{ $fmtBytes($run->size_bytes) }}</span> &middot; <span translate="no">{{ $run->encryption }}</span> &middot; <span>key</span> <code>{{ $run->key_id }}</code><br><span class="font-mono break-all" translate="no">{{ $run->sha256 }}</span>@if ($run->pruned)<br><em>pruned</em>@endif @endif</td>
                             <td class="text-xs">@if ($run->verify_status)<x-ui.badge :tone="$run->verify_status === 'ok' ? 'success' : 'danger'"><span>{{ $run->verify_status === 'ok' ? 'OK' : 'Failed' }}</span> (<span>{{ $run->verify_level }}</span>)</x-ui.badge><br>@include('admin.backups.partials.verify-detail', ['text' => $run->verify_detail])@else - @endif</td>

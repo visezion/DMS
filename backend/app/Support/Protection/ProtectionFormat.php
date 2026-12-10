@@ -125,6 +125,37 @@ final class ProtectionFormat
         return $label;
     }
 
+    /** A readable name of an event type (the stored key is kept for filters); unknown types read as words. */
+    public static function eventTypeLabel(?string $type): string
+    {
+        return [
+            'first_report' => 'First report received',
+            'protection_report_invalid' => 'Invalid protection report',
+            'effective_state_changed' => 'Protection state changed',
+            'display_status_changed' => 'Status changed',
+            'restart_required_changed' => 'Restart requirement changed',
+            'overlay_status_changed' => 'Overlay status changed',
+            'driver_volume_failed' => 'Driver could not protect a volume',
+            'maintenance_phase_changed' => 'Maintenance phase changed',
+            'engine_installed' => 'Engine installed',
+            'engine_removed' => 'Engine removed',
+            'engine_version_changed' => 'Engine version changed',
+            'recovery_key_received' => 'Recovery key received',
+            'recovery_key_rotated' => 'Recovery key rotated',
+            'recovery_key_refused' => 'Recovery key refused',
+            'recovery_key_forgotten' => 'Recovery key forgotten',
+            'command_finished' => 'Command finished',
+            'maintenance_window_missed' => 'Maintenance window missed',
+            'maintenance_blocked' => 'Maintenance blocked',
+            'maintenance_skipped' => 'Maintenance skipped',
+            'maintenance_dispatched' => 'Maintenance started',
+            'maintenance_finished' => 'Maintenance finished',
+            'protection_notice' => 'Protection notice',
+            'job_state_conflict' => 'Job state conflict',
+            'late_result_ignored' => 'Late result ignored',
+        ][(string) $type] ?? self::humanize($type);
+    }
+
     public static function actionLabel(?string $action): string
     {
         return [

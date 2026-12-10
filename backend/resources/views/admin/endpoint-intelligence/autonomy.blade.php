@@ -72,7 +72,7 @@
                             @error('scope_id')<p class="mt-1 text-xs text-rose-700">{{ $message }}</p>@enderror
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-600">Max Parallel Actions</label>
+                            <label class="mb-1 block text-xs font-medium text-slate-600">Maximum parallel actions</label>
                             <input name="max_parallel_actions" type="number" min="1" max="100" value="{{ old('max_parallel_actions', 5) }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                             @error('max_parallel_actions')<p class="mt-1 text-xs text-rose-700">{{ $message }}</p>@enderror
                         </div>
@@ -105,15 +105,15 @@
                             <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <p class="text-sm font-semibold text-slate-900">{{ ucfirst((string) $policy->scope_type) }} {{ $policy->scope_id ?? 'default' }}</p>
-                                        <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-600">{{ $policy->autonomy_level }}</span>
+                                        <p class="text-sm font-semibold text-slate-900"><span>{{ \Illuminate\Support\Str::headline((string) $policy->scope_type) }}</span>@if ($policy->scope_id) <span translate="no">{{ $policy->scope_id }}</span>@endif</p>
+                                        <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-xs text-slate-600">{{ \Illuminate\Support\Str::headline((string) $policy->autonomy_level) }}</span>
                                         <span class="rounded-full px-2 py-0.5 text-xs font-medium {{ $policy->active ? 'border border-emerald-300 bg-emerald-50 text-emerald-700' : 'border border-slate-200 bg-white text-slate-500' }}">
-                                            {{ $policy->active ? 'active' : 'inactive' }}
+                                            {{ $policy->active ? 'Active' : 'Inactive' }}
                                         </span>
                                     </div>
-                                    <p class="mt-2 text-xs text-slate-500">Max parallel actions: {{ $policy->max_parallel_actions }}</p>
+                                    <p class="mt-2 text-xs text-slate-500"><span>Maximum parallel actions</span>: <span translate="no">{{ $policy->max_parallel_actions }}</span></p>
                                     @if (!empty($policy->updated_at))
-                                        <p class="mt-1 text-xs text-slate-500">Updated {{ optional($policy->updated_at)->diffForHumans() }}</p>
+                                        <p class="mt-1 text-xs text-slate-500"><span>Updated</span> <span translate="no">{{ optional($policy->updated_at)->diffForHumans() }}</span></p>
                                     @endif
                                 </div>
                             </div>

@@ -29,7 +29,7 @@ class RoleRulesController extends Controller
     {
         $rules = IdentityRoleRule::query()->orderBy('priority')->orderBy('name')->get();
         $test = null;
-        $testName = trim((string) $request->query('test', ''));
+        $testName = trim(\App\Support\QueryText::get($request, 'test', ''));
         if ($testName !== '') {
             $person = DirectoryUser::query()->whereRaw('LOWER(username) = ?', [mb_strtolower($testName)])->where('state', '!=', 'deleted')->first();
             if ($person !== null) {

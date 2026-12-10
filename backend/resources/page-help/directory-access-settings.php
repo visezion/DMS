@@ -425,7 +425,7 @@ return [
             'Organization settings opens the organisation page.',
         ],
         'sees' => [
-            'State badge: enabled (green), degraded (amber), disabled (grey), unconfigured.',
+            'State badge: Enabled (green), Partly working (amber, the last check or delivery failed), Disabled (grey), Not configured.',
             'Notes such as "paused until" after repeated failures, and the last error.',
             'For AI model integrations, a licence hint. It is guidance, not legal advice, and DMS ships no model weights.',
             'Delivery log of the last 50 messages with status delivered, pending or dead, number of tries and the error.',

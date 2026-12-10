@@ -6,6 +6,11 @@
             <p>- Fixed: a PC enrolled with a USB kit or a sealed image into a group now receives that group's policies and packages.</p>
             <p>- Fixed: after DMS was moved to another drive or folder, agents stopped running jobs because the signing keys were looked for at their old path. DMS now also finds them in its key folder.</p>
             <p>- Every page was tested in the browser in English and Turkish and the problems found were fixed: changing your password asks for the current one, Turkish mode no longer changes names you typed, forms keep your input after an error, delete buttons ask first, and the dark theme is readable everywhere.</p>
+            <p>- Platform pages: the public request form refuses a form sent in under about 2 seconds with a clear message and keeps what was typed; an autonomous policy for a group or device must name a group or device that exists; the AI assistant says its answers are written in English, while the headings around them follow your language.</p>
+            <p>- Package versions and the agent build form are now checked, and the form keeps what you typed after an error.</p>
+            <p>- The Jobs page Failed filter and Failed tile use one rule: a job counts as failed only when no run is still pending, acked or running.</p>
+            <p>- Lockdown policy names follow the page language, and a policy category an admin made up is shown as typed in both languages.</p>
+            <p>- Protection actions aimed at several PCs now always open the review page first. Single-PC harmless actions still run at once.</p>
             <p>- Pilot: tested with automated tests only. A real Samba print server and a live PaperCut server have not been tested end to end yet.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-before-enroll">

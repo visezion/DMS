@@ -430,9 +430,11 @@ class NativeInstallPagesTest extends TestCase
         }
         $this->storePreflight($devices[3], [['id' => 'bitlocker', 'status' => 'fail', 'detail' => 'BitLocker is on.']], false);
 
-        // Bulk preflight: every device gets its own job.
-        $this->from(route('admin.protection.groups.show', $group->id))->post(route('admin.protection.actions.start'), ['op' => 'native_preflight', 'device_ids' => array_map(fn ($d) => $d->id, $devices)])->assertRedirect();
-        $this->assertSame(4, ProtectionCommand::query()->where('action', 'native_preflight')->where('status', 'queued')->count());
+        // Bulk preflight: the review comes first, then every device gets its own job.
+        $preflightToken = $this->token($this->from(route('admin.protection.groups.show', $group->id))->post(route('admin.protection.actions.start'), ['op' => 'native_preflight', 'device_ids' => array_map(fn ($d) => $d->id, $devices)]));
+        $before = ProtectionCommand::query()->where('action', 'native_preflight')->where('status', 'queued')->count();
+        $this->post(route('admin.protection.actions.confirm', ['token' => $preflightToken]), ['reason' => 'fleet check'])->assertRedirect();
+        $this->assertSame(4, ProtectionCommand::query()->where('action', 'native_preflight')->where('status', 'queued')->count() - $before);
 
         // Staged install: the review shows the waves block and which PCs are skipped.
         $token = $this->token($this->start('native_install', array_map(fn ($d) => $d->id, $devices), ['mode' => 'convert']));

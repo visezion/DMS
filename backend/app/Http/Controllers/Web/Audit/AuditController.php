@@ -14,11 +14,13 @@ class AuditController extends Controller
     public function audit(Request $request): View
     {
         // Filters (the page said "filter the list" but had none: GUI test, 2026-12-08).
+        // A query value that is not a plain string (action[]=x) is ignored instead of crashing.
+        $text = static fn (string $key): string => is_string($request->query($key)) ? $request->query($key) : '';
         $filters = [
-            'action' => mb_substr(trim((string) $request->query('action', '')), 0, 120),
-            'user' => (string) $request->query('user', ''),
-            'from' => (string) $request->query('from', ''),
-            'to' => (string) $request->query('to', ''),
+            'action' => mb_substr(trim($text('action')), 0, 120),
+            'user' => $text('user'),
+            'from' => $text('from'),
+            'to' => $text('to'),
         ];
         $date = function (string $value): ?string {
             if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {

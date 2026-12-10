@@ -1,5 +1,7 @@
-@props(['title', 'description' => null, 'help' => null])
+@props(['title', 'description' => null, 'help' => null, 'titleIsData' => false])
 @php
+    // A title that is typed data (a ticket subject, an article title) is never translated.
+    $headerTitle = $titleIsData ? new \Illuminate\Support\HtmlString('<span translate="no">'.e($title).'</span>') : $title;
     $u = auth()->user();
     $tabs = [
         ['Tickets', 'admin.helpdesk.index', ['admin.helpdesk.index', 'admin.helpdesk.show', 'admin.helpdesk.create'], 'helpdesk.view'],
@@ -8,10 +10,10 @@
         ['Settings', 'admin.helpdesk.settings', ['admin.helpdesk.settings'], 'helpdesk.manage'],
     ];
 @endphp
-<x-admin-layout :title="$title.' - Helpdesk'" :heading="$title">
+<x-admin-layout :title="$title.' - Helpdesk'" :heading="$title" :title-is-data="$titleIsData">
     @include('admin.protection.partials.theme')
     <div class="protection-shell space-y-5" data-helpdesk-page>
-        <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="life-buoy" eyebrow="Helpdesk" />
+        <x-ui.page-header :title="$headerTitle" :description="$description" :help="$help" icon="life-buoy" eyebrow="Helpdesk" />
         <x-ui.tabs label="Helpdesk sections" :items="collect($tabs)->filter(fn ($t) => $u && $u->hasPermission($t[3]))->map(fn ($t) => ['label' => $t[0], 'url' => route($t[1]), 'active' => request()->routeIs(...$t[2])])->values()->all()" />
         @include('admin.helpdesk.partials.flash')
         {{ $slot }}

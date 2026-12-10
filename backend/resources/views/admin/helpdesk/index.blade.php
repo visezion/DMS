@@ -3,7 +3,7 @@
         <form method="get" class="flex flex-wrap items-end gap-2" data-ticket-filter>
             <label class="text-xs text-slate-600">Search<input class="pr-field" name="q" value="{{ $f['q'] }}" placeholder="TKT-00012, subject, requester" maxlength="100"></label>
             <label class="text-xs text-slate-600">Status
-                <select name="status" class="pr-field"><option value="active" @selected($f['status'] === 'active')>Open (new, open, waiting)</option><option value="breached" @selected($f['status'] === 'breached')>SLA breached</option><option value="all" @selected($f['status'] === 'all')>All</option>@foreach (\App\Models\Helpdesk\Ticket::STATUSES as $k => $l)<option value="{{ $k }}" @selected($f['status'] === $k)>{{ $l }}</option>@endforeach</select>
+                <select name="status" class="pr-field"><option value="active" @selected($f['status'] === 'active')>Open (new, open, waiting)</option><option value="breached" @selected($f['status'] === 'breached')>SLA breached</option><option value="all" @selected($f['status'] === 'all')>All</option>@foreach (\App\Models\Helpdesk\Ticket::STATUSES as $k => $l)<option value="{{ $k }}" @selected($f['status'] === $k)>{{ \App\Models\Helpdesk\Ticket::statusLabel($k) }}</option>@endforeach</select>
             </label>
             <label class="text-xs text-slate-600">Priority<select name="priority" class="pr-field"><option value="">Any</option>@foreach (\App\Models\Helpdesk\Ticket::PRIORITIES as $k => $l)<option value="{{ $k }}" @selected($f['priority'] === $k)>{{ $l }}</option>@endforeach</select></label>
             <label class="text-xs text-slate-600">Type<select name="type" class="pr-field"><option value="">Any</option>@foreach (\App\Models\Helpdesk\Ticket::TYPES as $k => $l)<option value="{{ $k }}" @selected($f['type'] === $k)>{{ $l }}</option>@endforeach</select></label>
@@ -22,12 +22,12 @@
                 @foreach ($tickets as $t)
                     <tr data-ticket-row>
                         <td><a class="font-medium text-skyline underline" href="{{ route('admin.helpdesk.show', ['ticketId' => $t->id]) }}">{{ $t->reference() }}</a></td>
-                        <td>{{ $t->subject }} @if ($t->occurrences > 1)<span class="text-xs text-slate-500">x{{ $t->occurrences }}</span>@endif</td>
+                        <td><span translate="no">{{ $t->subject }}</span> @if ($t->occurrences > 1)<span class="text-xs text-slate-500">x{{ $t->occurrences }}</span>@endif</td>
                         <td>{{ \App\Models\Helpdesk\Ticket::TYPES[$t->type] ?? $t->type }}</td>
-                        <td><x-protection.badge :tone="match ($t->priority) { 'critical' => 'rose', 'high' => 'orange', 'medium' => 'sky', default => 'slate' }">{{ $t->priority }}</x-protection.badge></td>
-                        <td>{{ \App\Models\Helpdesk\Ticket::STATUSES[$t->status] ?? $t->status }}</td>
-                        <td>{{ $names[$t->assignee_user_id] ?? ($t->team ?: 'Unassigned') }}</td>
-                        <td>@if ($t->resolve_due_at){{ $t->resolve_due_at->toDateTimeString() }}@if ($t->resolve_breached) <x-protection.badge tone="rose">breached</x-protection.badge>@endif @else <span class="text-slate-400">no target</span>@endif</td>
+                        <td><x-protection.badge :tone="match ($t->priority) { 'critical' => 'rose', 'high' => 'orange', 'medium' => 'sky', default => 'slate' }">{{ \App\Models\Helpdesk\Ticket::PRIORITIES[$t->priority] ?? $t->priority }}</x-protection.badge></td>
+                        <td>{{ \App\Models\Helpdesk\Ticket::statusLabel($t->status) }}</td>
+                        <td>@if (isset($names[$t->assignee_user_id]))<span translate="no">{{ $names[$t->assignee_user_id] }}</span>@elseif ($t->team)<span translate="no">{{ $t->team }}</span>@else<span>Unassigned</span>@endif</td>
+                        <td>@if ($t->resolve_due_at)<span translate="no">{{ $t->resolve_due_at->isoFormat('lll') }}</span>@if ($t->resolve_breached) <x-protection.badge tone="rose">Breached</x-protection.badge>@endif @else <span class="text-slate-600">No target</span>@endif</td>
                     </tr>
                 @endforeach
                 </tbody>

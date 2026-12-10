@@ -186,8 +186,8 @@
                 default => 'warning',
             };
         @endphp
-        <x-ui.page-header :title="$job->job_type" :description="match ((string) ($job->target_type ?? '')) { 'group' => 'Group job', 'device' => 'Device job', default => 'Job' }" :help="'Job '.$job->id.'. Shows the status of this job on each device and lets you retry or cancel it where allowed.'" icon="list-checks">
-            <x-ui.badge :tone="$statusBadgeTone" :label="$job->status" />
+        <x-ui.page-header :title="\App\Support\Admin\JobTypeLabel::label($job->job_type)" :description="match ((string) ($job->target_type ?? '')) { 'group' => 'Group job', 'device' => 'Device job', default => 'Job' }" :help="'Job '.$job->id.'. Shows the status of this job on each device and lets you retry or cancel it where allowed.'" icon="list-checks">
+            <x-ui.badge :tone="$statusBadgeTone" :label="\App\Support\Admin\JobTypeLabel::statusLabel($job->status)" />
             @unless($isProtectionJob)
             <form method="POST" action="{{ route('admin.jobs.rerun', $job->id) }}" onsubmit="return confirm('Re-run this job with the same payload and target?');">
                 @csrf
@@ -264,7 +264,7 @@
                     </div>
                     <div>
                         <p class="jd-label">Current Status</p>
-                        <p class="mt-1"><x-ui.badge :tone="$statusBadgeTone" :label="$job->status" /></p>
+                        <p class="mt-1"><x-ui.badge :tone="$statusBadgeTone" :label="\App\Support\Admin\JobTypeLabel::statusLabel($job->status)" /></p>
                     </div>
                 </div>
             </div>
@@ -317,7 +317,7 @@
                                     <p class="mt-1 text-xs text-slate-500">Attempt {{ $run->attempt_count ?? 0 }} | Updated {{ $run->updated_at }}</p>
                                 </div>
                                 <div class="text-right">
-                                    <p><span class="rounded-full px-2 py-1 text-xs {{ $runTone }}">{{ $run->status }}</span></p>
+                                    <p><span class="rounded-full px-2 py-1 text-xs {{ $runTone }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($run->status) }}</span></p>
                                     @if($protectionNotice)
                                         <p class="mt-1"><span class="rounded-full bg-amber-100 px-2 py-1 text-[11px] text-amber-800">discarded at restart</span></p>
                                     @endif

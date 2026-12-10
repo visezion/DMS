@@ -2588,7 +2588,7 @@ return [
     'st, count(*) as total' => 'st, count(*) as total',
     'stagger_seconds must be between # and #.' => 'stagger_seconds # ile # arasında olmalıdır.',
     'start the protected Windows with the wrong drive letter, so sign-in loops (lab finding E-lab-#). Update the engine first.' => 'korumalı Windows\'u yanlış sürücü harfiyle başlatır, bu yüzden oturum açma döngüye girer (laboratuvar bulgusu E-lab-#). Önce motoru güncelleyin.',
-    'start_date must be a date (YYYY-MM-DD).' => 'start_date bir tarih olmalıdır (YYYY-MM-DD).',
+    'start_date must be a date (YYYY-MM-DD).' => 'Başlangıç tarihi geçerli bir tarih olmalıdır (YYYY-MM-DD).',
     'The start time must be a valid ISO-# timestamp.' => 'Başlangıç zamanı geçerli bir ISO-# zaman damgası olmalıdır.',
     'status, count(*) as c' => 'status, count(*) as c',
     'status, count(*) as total' => 'status, count(*) as total',

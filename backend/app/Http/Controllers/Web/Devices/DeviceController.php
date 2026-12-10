@@ -100,6 +100,8 @@ class DeviceController extends Controller
                 ->paginate(20)
                 ->withQueryString(),
             'searchQuery' => $search,
+            // The tile shows the whole fleet, not the size of the current search or filter.
+            'fleetTotal' => Device::query()->count(),
         ]);
     }
 
@@ -408,6 +410,7 @@ class DeviceController extends Controller
                     'status' => $run->status,
                     'attempt_count' => (int) ($run->attempt_count ?? 0),
                     'next_retry_at' => $run->next_retry_at?->toDateTimeString(),
+                    'next_retry_label' => $run->next_retry_at?->isoFormat('L LT'),
                     'last_error' => (string) ($run->last_error ?? ''),
                     'already_installed' => (bool) ($resultPayload['already_installed'] ?? false),
                     'updated_at' => $run->updated_at?->toDateTimeString(),

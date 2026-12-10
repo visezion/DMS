@@ -69,7 +69,8 @@ class ProtectionActionController extends ProtectionWebController
 
             $resolved = $targets->fromRequest($request);
 
-            if (! $op->review) {
+            // One PC and a harmless operation run at once; several PCs always get the review page first (nothing is sent before it).
+            if (! $op->review && count($resolved->ids) <= 1) {
                 $flash = $runner->run($op, $resolved->ids, UiOperations::params($op, []), null, $user);
 
                 return redirect()->to($this->returnUrl($request))->with('protection_batch', $flash);

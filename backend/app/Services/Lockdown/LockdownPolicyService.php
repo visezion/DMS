@@ -148,7 +148,9 @@ class LockdownPolicyService
         $policy = DB::transaction(function () use ($preset, $type, $config, $targetType, $targetId, $actor, $actorType, $targetName): Policy {
             $policy = Policy::query()->create([
                 'id' => (string) Str::uuid(),
-                'name' => mb_substr($preset['name'].' - '.$targetName, 0, 190),
+                // The preset part of the name is written in the language of the admin who creates it (the page, the flash and the
+                // config history then read the same); the target is the admin's own name and stays as it is.
+                'name' => mb_substr(app(\App\Support\UiTextLocalizer::class)->translatePlain((string) $preset['name'], app()->getLocale())['text'].' - '.$targetName, 0, 190),
                 'slug' => $preset['slug'].'-'.Str::lower(Str::random(6)),
                 'category' => $preset['category'],
                 'status' => 'active',

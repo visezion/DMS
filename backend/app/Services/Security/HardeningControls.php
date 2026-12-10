@@ -159,7 +159,7 @@ final class HardeningControls
                 'title' => 'Environment posture',
                 'status' => $appEnv === 'production' ? 'good' : 'warning',
                 'priority' => 'high',
-                'description' => $appEnv === 'production' ? 'APP_ENV is production.' : "APP_ENV is {$appEnv}. Use production profile for hardened deployment.",
+                'description' => $appEnv === 'production' ? 'APP_ENV is production.' : 'APP_ENV is "'.$appEnv.'". Use the production profile for a hardened setup.',
                 'action_label' => 'How to change it',
                 'action_route' => route('admin.docs').'#server-settings',
             ],

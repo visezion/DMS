@@ -362,14 +362,11 @@ class AdminEndpointIntelligenceController extends Controller
                 'group' => $selectedGroupName,
                 'package' => $selectedPackageName,
             ],
-            'quickPrompts' => [
-                'Show the top 5 risky devices and why.',
-                'Summarize today\'s critical findings with confidence.',
-                'What safe remediation can run without approval right now?',
-                'Which group needs immediate triage and why?',
-                'Give me a step-by-step guided fix for a degraded endpoint.',
-                'What context is missing before we can auto-remediate?',
-            ],
+            // The suggested questions in the page language (the assistant reads these texts as the English ones they stand for).
+            'quickPrompts' => array_map(
+                fn (string $prompt): string => app(\App\Support\UiTextLocalizer::class)->translatePlain($prompt, app()->getLocale())['text'],
+                \App\Domain\Assistant\AssistantService::QUICK_PROMPTS
+            ),
             'assistantFlow' => [
                 [
                     'title' => 'Scope',

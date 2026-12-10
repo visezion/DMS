@@ -140,6 +140,17 @@ class PrintingRefusalViewsTest extends TestCase
         $this->assertStringStartsWith('Use 1-64', PrintingRules::printerErrors(['name' => '$bad', 'kind' => 'ipp', 'ipp_url' => 'ipps://print.example.org:631/printers/lab1'])['name']);
     }
 
+    public function test_ipv4_hosts_need_octets_up_to_255_and_names_stay_ascii(): void
+    {
+        $this->assertFalse(PrintingRules::host('999.1.1.1'));
+        $this->assertFalse(PrintingRules::host('10.0.0.256'));
+        $this->assertTrue(PrintingRules::host('10.0.0.255'));
+        $this->assertTrue(PrintingRules::host('printer-1.lab.local'));
+        $this->assertFalse(PrintingRules::name('Lab Yazıcı 1'));
+        $this->assertStringContainsString('English letters', PrintingRules::printerErrors(['name' => 'Müdür', 'kind' => 'ipp', 'ipp_url' => 'ipps://print.example.org:631/printers/lab1'])['name']);
+        $this->assertArrayHasKey('host', PrintingRules::printerErrors(['name' => 'Lab', 'kind' => 'tcpip', 'host' => '999.1.1.1', 'port' => 9100, 'protocol' => 'raw', 'driver_name' => 'X']));
+    }
+
     public function test_the_empty_printer_list_points_to_the_next_step(): void
     {
         $this->printingOn();
@@ -167,6 +178,27 @@ class PrintingRefusalViewsTest extends TestCase
         $steps = collect(app(PrintingSetupChecklist::class)->build()['steps'])->keyBy('key');
         $this->assertTrue($steps['assigned']['optional']);
         $this->assertStringContainsString('PaperCut Print Deploy manages the printers', $steps['assigned']['detail']);
+    }
+
+    public function test_the_overview_tiles_are_hidden_under_papercut_print_deploy_and_shown_otherwise(): void
+    {
+        $admin = $this->admin();
+        $this->printingOn('papercut_print_deploy');
+        $this->actingAs($admin)->get(route('admin.printing.index'))->assertOk()->assertDontSee('PCs refused')->assertDontSee('Assignments');
+        $this->printingOn('dms');
+        $this->actingAs($admin)->get(route('admin.printing.index'))->assertOk()->assertSee('PCs refused')->assertSee('Assignments');
+    }
+
+    public function test_the_papercut_package_link_says_pick_or_change(): void
+    {
+        $this->printingOn();
+        $this->connector('papercut', ['host' => 'print.example.org', 'api_port' => 9192]);
+        $admin = $this->admin();
+        $this->actingAs($admin)->get(route('admin.printing.settings'))->assertOk();
+        $page = $this->actingAs($admin)->get(route('admin.printing.index'))->assertOk();
+        $page->assertSee('Pick the client package in Printing settings')->assertDontSee('Change the client package in Printing settings');
+        $tr = $this->actingAs($admin)->withSession(['locale' => 'tr'])->get(route('admin.printing.index'))->assertOk();
+        $tr->assertSee('İstemci paketini Yazdırma ayarlarında seçin');
     }
 
     public function test_a_key_without_a_pinned_host_key_is_not_shown_as_ssh_on(): void

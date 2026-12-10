@@ -1,6 +1,6 @@
 <x-admin-layout title="Package Detail" heading="Package Detail">
     <div class="space-y-6">
-        <x-ui.page-header :title="$package->name" description="Software package" :help="'Software package '.$package->slug.' from '.($package->publisher ?: 'no publisher').', type '.strtoupper((string) $package->package_type).'. Add versions and review rollouts below.'" icon="package">
+        <x-ui.page-header :title="$package->name" description="Software package" help="Add versions of this software package and review its rollouts below." icon="package">
             <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.packages')">Back to Packages</x-ui.button>
             <form method="POST" action="{{ route('admin.packages.delete', $package->id) }}" onsubmit="return confirm('Delete package {{ $package->name }} and all versions/files/jobs?');">
                 @csrf
@@ -81,10 +81,10 @@
                     <div>
                         <label class="mb-1 block text-xs font-medium text-slate-600">Detection Type</label>
                         <select name="detection_type" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full">
-                            <option value="file" @selected(old('detection_type') === 'file')>file</option>
-                            <option value="product_code" @selected(old('detection_type') === 'product_code')>product_code</option>
-                            <option value="registry" @selected(old('detection_type') === 'registry')>registry</option>
-                            <option value="version" @selected(old('detection_type') === 'version')>version</option>
+                            <option value="file" @selected(old('detection_type') === 'file')>File</option>
+                            <option value="product_code" @selected(old('detection_type') === 'product_code')>MSI product code</option>
+                            <option value="registry" @selected(old('detection_type') === 'registry')>Registry value</option>
+                            <option value="version" @selected(old('detection_type') === 'version')>File version</option>
                         </select>
                     </div>
                     <div>
@@ -93,7 +93,7 @@
                         @error('detection_value')<p class="mt-1 text-xs text-red-700">{{ $message }}</p>@enderror
                     </div>
                 </div>
-                <p class="text-xs text-slate-500" data-detection-help>How the PC checks that the app is installed. file: a file path. product_code: the MSI product code, for example {23170F69-40C1-2702-2409-000001000000}. registry: key path|value name|expected value. version: file path|minimum version.</p>
+                <p class="text-xs text-slate-500" data-detection-help>How the PC checks that the app is installed. File: a file path. MSI product code: for example {23170F69-40C1-2702-2409-000001000000}. Registry value: key path|value name|expected value. File version: file path|minimum version.</p>
                 <button id="package-version-upload-submit" class="rounded-lg bg-ink px-4 py-2.5 text-sm font-medium text-white hover:bg-slate-800">Save Version</button>
             </form>
             </section>
@@ -139,7 +139,7 @@
                     <article class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                         <div class="flex items-center justify-between gap-2">
                             <div>
-                                <p class="font-medium">v{{ $version->version }} <span class="text-slate-500">({{ $version->channel }})</span></p>
+                                <p class="font-medium"><span>{{ \App\Support\Admin\PackageVersionLabel::format($version->version) }}</span> <span class="text-slate-500">({{ $version->channel }})</span></p>
                                 <p class="text-xs text-slate-500">Artifact: {{ $file?->file_name ?? 'none (winget/source URI)' }}</p>
                             </div>
                             <form method="POST" action="{{ route('admin.packages.versions.delete', [$package->id, $version->id]) }}" onsubmit="return confirm('Delete version {{ $version->version }} and related files/jobs?');">

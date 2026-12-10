@@ -42,12 +42,14 @@
     @if ($summary['authority'] === 'papercut_print_deploy')
         <section class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">PaperCut Print Deploy manages the printers. DMS only sends the PaperCut client settings and never adds or removes a printer.</section>
     @endif
+    @if ($summary['authority'] !== 'papercut_print_deploy')
     <section class="grid gap-3 sm:grid-cols-4">
         <x-ui.stat label="Printers" :value="$summary['printers']" :href="route('admin.printing.printers.index')" icon="printer" />
         <x-ui.stat label="Turned on" :value="$summary['printers_enabled']" icon="circle-check" />
         <x-ui.stat label="Assignments" :value="$summary['assignments']" icon="users" />
         <x-ui.stat label="PCs refused" :value="($summary['by_status']['refused'] ?? 0)" :tone="($summary['by_status']['refused'] ?? 0) > 0 ? 'warning' : null" icon="triangle-alert" />
     </section>
+    @endif
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-sync-status>
         <h3 class="font-semibold text-slate-900">PCs by printer sync status</h3>
         @php $labels = ['idle' => 'Waiting', 'queued' => 'Sent to the PC', 'applied' => 'Done', 'partial' => 'Partly done', 'failed' => 'Failed', 'refused' => 'Refused']; @endphp

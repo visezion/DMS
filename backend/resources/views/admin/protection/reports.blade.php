@@ -150,7 +150,7 @@
         </article>
 
         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">{{ count($trend) }} {{ \Illuminate\Support\Str::plural('day', count($trend)) }} ending {{ $to }}</p>
+            <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Last {{ count($trend) }} {{ \Illuminate\Support\Str::plural('day', count($trend)) }}, up to {{ $to }}</p>
             <h3 class="mt-1 text-lg font-semibold text-slate-900">Events per day</h3>
             <div class="mt-4 overflow-x-auto pb-2">
                 <div class="pr-trend" role="img" aria-label="Protection events per day, split by severity">

@@ -10,7 +10,7 @@
     $canApprove = $viewer && $viewer->hasPermission('remediation.approve');
 @endphp
 <section class="rounded-2xl bg-white border border-slate-200 p-4 mb-4" id="agent-policy-panel">
-    <h4 class="font-semibold mb-1">Agent policy ({{ $scopeType }}: {{ $scopeLabel }})</h4>
+    <h4 class="font-semibold mb-1">Agent policy (<span>{{ $scopeType }}</span>: <span translate="no">{{ $scopeLabel }}</span>)</h4>
     <p class="text-xs text-slate-500 mb-3">
         Sent to agents as a signed <code>set_agent_policy</code> job. Agents start with <code>run_command</code> off and only download from this server;
         nothing here is active on a device until the job has been delivered and applied (see the job list). Package signatures

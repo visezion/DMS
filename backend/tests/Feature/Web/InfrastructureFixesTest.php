@@ -191,4 +191,48 @@ class InfrastructureFixesTest extends TestCase
         $this->assertStringNotContainsString('did not finish', $tr);
         $this->assertStringContainsString('{name} ({size}) dosyasının yüklenmesi tamamlanmadı', $tr);
     }
+
+    public function test_round_4_asset_edit_needs_a_name_like_create_and_retire_asks_first(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->post(route('admin.assets.register.store'), ['name' => 'Spare monitor']);
+        $asset = \App\Models\Assets\Asset::query()->where('name', 'Spare monitor')->firstOrFail();
+
+        $this->post(route('admin.assets.register.update', ['assetId' => $asset->id]), ['name' => '', 'model' => '', 'serial_number' => '', 'purchase_cost' => ''])->assertSessionHasErrors('name');
+        $this->assertSame('Spare monitor', $asset->fresh()->name);
+
+        $this->get(route('admin.assets.register.show', ['assetId' => $asset->id]))->assertSee("confirm('Retire or dispose of this asset?", false);
+    }
+
+    public function test_round_4_help_names_permissions_by_label_and_the_turkish_imaging_texts_exist(): void
+    {
+        $help = (string) file_get_contents(resource_path('page-help/assets-helpdesk-classroom.php'));
+        $this->assertDoesNotMatchRegularExpression('/(assets\.(view|manage)|classroom\.(view|manage|teach)|devices\.read)/', $help);
+
+        $dict = require base_path('lang/tr/runtime/gui-r4-infrastructure.php');
+        $this->assertArrayHasKey('Seal this PC', $dict);
+        $this->assertArrayHasKey('"#" image created. Now add its first version.', $dict);
+    }
+
+    public function test_round_4_the_new_image_flash_is_turkish_and_keeps_the_typed_name(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $html = (string) $this->withSession(['locale' => 'tr'])->followingRedirects()
+            ->post(route('admin.imaging.store'), ['name' => 'Lab Win11', 'architecture' => 'amd64'])->getContent();
+
+        $this->assertStringContainsString('imajı oluşturuldu', $html);
+        $this->assertStringContainsString('Lab Win11', $html);
+        $this->assertStringNotContainsString('image created', $html);
+    }
+
+    public function test_round_4_the_retire_confirm_is_turkish_in_turkish(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $this->post(route('admin.assets.register.store'), ['name' => 'Old projector']);
+        $asset = \App\Models\Assets\Asset::query()->where('name', 'Old projector')->firstOrFail();
+
+        $html = (string) $this->withSession(['locale' => 'tr'])->get(route('admin.assets.register.show', ['assetId' => $asset->id]))->getContent();
+        $this->assertStringContainsString('Bu varlık kullanımdan kaldırılsın veya elden çıkarılsın mı?', $html);
+        $this->assertStringNotContainsString('Retire or dispose of this asset?', $html);
+    }
 }

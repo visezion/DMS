@@ -297,7 +297,9 @@ Check-in never hands out a run whose job is `cancelled` or `expired`. Job status
 - `GET /admin/intelligence/health` -> fleet health overview
 - `GET /admin/intelligence/risk` -> risk dashboard
 - `GET /admin/intelligence/incidents` -> incident explorer
-- `GET /admin/intelligence/assistant` -> assistant workspace
+- `GET /admin/intelligence/assistant` -> assistant workspace (answers are written in English whatever the page language; the headings and labels around them are translated; a suggested question is sent in the page language)
+- `POST /admin/intelligence/autonomous/policies` and `PATCH .../policies/{id}` -> autonomous response policies; a `group` or `device` scope must name an existing group or device UUID of this organisation (otherwise a `scope_id` validation error), `global` takes no ID
+- Public request form (`/helpdesk/request/{token}`): rate limited per IP, with a hidden honeypot field and a minimum fill time of about 2 seconds; a form sent faster is refused with "Your request was not sent. Please send it again." and keeps what was typed
 - `GET /admin/intelligence/remediation` -> remediation queue
 - `GET /admin/intelligence/approvals` -> approval center
 - `GET /admin/intelligence/actions` -> remediation action history

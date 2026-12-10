@@ -23,7 +23,7 @@
                 $scriptHere = ($made['server'] ?? null) === (string) $id ? $made : null;
             @endphp
             <div class="mt-4 rounded-xl border border-slate-200 p-4" data-setup-server="{{ $id }}">
-                <h4 class="font-medium text-slate-900" translate="no">{{ $s['instance']->name }}</h4>
+                <h4 class="font-medium text-slate-900" @if (! \App\Services\Printing\PrintStatusText::isDefaultServerName($s['instance']->name)) translate="no" @endif>{{ $s['instance']->name }}</h4>
                 <ol class="mt-2 space-y-4 text-sm">
                     <li>
                         <p class="font-medium">1. Make the DMS key</p>

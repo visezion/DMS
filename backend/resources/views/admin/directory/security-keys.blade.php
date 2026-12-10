@@ -25,7 +25,7 @@
         <input id="key-name" maxlength="120" placeholder="Name, for example Office YubiKey" class="{{ $inputClass }}">
         <input id="key-password" type="password" placeholder="Your password" autocomplete="current-password" class="{{ $inputClass }}">
         <button id="key-add" type="button" class="rounded bg-skyline text-white px-4 py-2 text-sm">Add key</button>
-        <p id="key-msg" class="text-xs md:col-span-3 hidden"></p>
+        <p id="key-msg" class="text-xs md:col-span-3 hidden" role="status" aria-live="polite"></p>
     </div>
 
     <form method="POST" action="{{ route('admin.account.recovery') }}" class="rounded-2xl bg-white border border-slate-200 p-4 flex flex-wrap items-end gap-3">@csrf
@@ -55,6 +55,7 @@
                     say('Type a name for the key and your password first.', false); return;
                 }
                 try {
+                    say('Waiting for your security key: touch it or confirm on your device when it asks.', true);
                     const opts = await post("{{ route('admin.account.keys.options') }}");
                     opts.challenge = b64uToBuf(opts.challenge); opts.user.id = b64uToBuf(opts.user.id);
                     opts.excludeCredentials = (opts.excludeCredentials || []).map((c) => ({ ...c, id: b64uToBuf(c.id) }));

@@ -52,12 +52,12 @@ class ProtectionRecoveryController extends ProtectionWebController
         if ($access->recovery()) {
             $filters = [];
             if (in_array($request->query('purpose'), ProtectionStatus::RECOVERY_PURPOSES, true)) {
-                $filters['purpose'] = (string) $request->query('purpose');
+                $filters['purpose'] = \App\Support\QueryText::get($request, 'purpose');
             }
             if (in_array($request->query('status'), ['issued', 'pending_approval', 'approved', 'rejected', 'expired'], true)) {
-                $filters['status'] = (string) $request->query('status');
+                $filters['status'] = \App\Support\QueryText::get($request, 'status');
             }
-            $deviceId = strtolower(trim((string) $request->query('device_id', '')));
+            $deviceId = strtolower(trim(\App\Support\QueryText::get($request, 'device_id', '')));
             if (Str::isUuid($deviceId)) {
                 $filters['device_id'] = $deviceId;
             }

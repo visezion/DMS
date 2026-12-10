@@ -13,7 +13,7 @@
     </x-ui.page-header>
 
     <section class="ds-stats" aria-label="Fleet summary">
-        <x-ui.stat label="Total Fleet" :value="$devices->total()" icon="monitor" />
+        <x-ui.stat label="Total Fleet" :value="$fleetTotal ?? $devices->total()" icon="monitor" />
         <x-ui.stat label="Online (page)" :value="$onlineCount" icon="circle-check" />
         <x-ui.stat label="Offline (page)" :value="$offlineCount" icon="circle-dashed" />
         <x-ui.stat label="Pending (page)" :value="$pendingCount" icon="clock" :tone="$pendingCount > 0 ? 'warning' : null" />
@@ -133,7 +133,11 @@
                     </details>
                 </article>
             @empty
-                <x-ui.empty class="col-span-full" icon="monitor" title="No devices found" text="Use Enroll Devices to onboard your first endpoint." />
+                @if(($searchQuery ?? '') !== '' || ($statusFilter ?? '') !== '')
+                    <x-ui.empty class="col-span-full" icon="monitor" title="No device matches your search" text="Change the search text or the status filter, or press Clear to see every device." />
+                @else
+                    <x-ui.empty class="col-span-full" icon="monitor" title="No devices found" text="Use Enroll Devices to onboard your first endpoint." />
+                @endif
             @endforelse
         </div>
 

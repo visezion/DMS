@@ -24,6 +24,12 @@ final class PrintStatusText
         'printui timed out' => 'Windows did not finish adding the shared printer in time. DMS tries again at the next sync.',
     ];
 
+    /** True for the built-in default connector names, which are translated; a name an administrator typed is shown as it is. */
+    public static function isDefaultServerName(?string $name): bool
+    {
+        return in_array($name, ['CUPS print server', 'SMB print server (Samba or Windows)'], true);
+    }
+
     /** The kind of a printer in plain words. */
     public static function kind(?string $kind): string
     {

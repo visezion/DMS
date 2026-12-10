@@ -96,7 +96,7 @@ final class PrintingSetupChecklist
         $bad = $enabled->filter(fn (ConnectorInstance $i) => $i->state !== ConnectorInstance::STATE_ENABLED);
         if ($bad->isNotEmpty()) {
             $first = $bad->first();
-            $why = $first->last_error !== null && $first->last_error !== '' ? ': '.mb_substr($this->connectors->scrub($first, (string) $first->last_error), 0, 160) : '.';
+            $why = $first->last_error !== null && $first->last_error !== '' ? ': '.mb_substr(\App\Support\IntegrationErrorText::explain($this->connectors->scrub($first, (string) $first->last_error))['plain'], 0, 160) : '.';
 
             return ['done' => false, 'detail' => 'A print server does not answer'.($why === '.' ? '.' : $why), 'url' => $list.'#server-'.$first->id];
         }

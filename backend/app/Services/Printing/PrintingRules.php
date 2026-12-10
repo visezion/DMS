@@ -53,7 +53,15 @@ final class PrintingRules
     /** Hostname or IPv4 address (no IPv6, no userinfo, no port). */
     public static function host(mixed $value): bool
     {
-        return self::match(self::HOST, $value);
+        if (! self::match(self::HOST, $value)) {
+            return false;
+        }
+        // Four number groups look like an IPv4 address: every group must be 0-255 (999.1.1.1 is not a host name either).
+        if (preg_match('/^\d+\.\d+\.\d+\.\d+$/D', (string) $value) === 1) {
+            return filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false;
+        }
+
+        return true;
     }
 
     /** SMB share name, CUPS queue name or LPR queue name. */
@@ -183,7 +191,7 @@ final class PrintingRules
         if (trim((string) ($d['name'] ?? '')) === '') {
             $e['name'] = 'Give the printer a name.';
         } elseif (! self::name($d['name'] ?? null)) {
-            $e['name'] = 'Use 1-64 letters, digits, spaces and . _ ( ) -, starting with a letter or digit.';
+            $e['name'] = 'Use 1-64 English letters (a-z, no accents or Turkish letters such as ı, ö, ü), digits, spaces and . _ ( ) -, starting with a letter or digit.';
         }
         if (! in_array($kind, self::KINDS, true)) {
             $e['kind'] = 'The kind must be ipp, smb or tcpip.';

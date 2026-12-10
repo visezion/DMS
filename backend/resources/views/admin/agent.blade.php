@@ -86,7 +86,7 @@
                         <form id="autobuild-form" method="POST" action="{{ route('admin.agent.releases.autobuild') }}" class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
                             @csrf
                             <label class="block text-xs uppercase text-slate-500">Version</label>
-                            <input name="version" required placeholder="Version (e.g. 1.0.0)" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <input name="version" required pattern="[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?" title="Version (e.g. 1.0.0)" value="{{ old('version') }}" placeholder="Version (e.g. 1.0.0)" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
                             <label class="block text-xs uppercase text-slate-500">Runtime</label>
                             <input name="runtime" value="win-x64" placeholder="Runtime" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
                             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="activate_after_build" value="1" checked> Activate after build</label>
@@ -276,6 +276,13 @@
                     </div>
                     <p class="text-xs text-slate-600">Share the PowerShell one-liner or the CMD script with the client PC. Both download the active installer and set `DMS_API_BASE_URL` + `DMS_ENROLLMENT_TOKEN` machine variables.</p>
                 </div>
+            @endif
+
+            @if(session('agent_build_error_details'))
+                <details class="rounded-xl border border-rose-200 bg-rose-50 p-4">
+                    <summary class="cursor-pointer text-sm font-semibold text-rose-900">Technical details</summary>
+                    <pre class="mt-2 text-xs whitespace-pre-wrap font-mono text-slate-800" translate="no">{{ session('agent_build_error_details') }}</pre>
+                </details>
             @endif
 
             @if(session('agent_build_log'))

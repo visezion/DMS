@@ -286,7 +286,7 @@
             @forelse ($overview['recent_events'] as $event)
                 <div class="mt-2 flex flex-wrap items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm">
                     <div class="min-w-0">
-                        <p class="flex flex-wrap items-center gap-2"><x-protection.severity :severity="$event['severity']" /> <span class="pr-mono text-xs">{{ $event['type'] }}</span> <a href="{{ route('admin.protection.devices.show', ['deviceId' => $event['device_id']]) }}" class="font-medium hover:underline">{{ $event['hostname'] ?? $event['device_id'] }}</a></p>
+                        <p class="flex flex-wrap items-center gap-2"><x-protection.severity :severity="$event['severity']" /> <span class="text-xs font-medium" title="{{ $event['type'] }}">{{ \App\Support\Protection\ProtectionFormat::eventTypeLabel($event['type']) }}</span> <a href="{{ route('admin.protection.devices.show', ['deviceId' => $event['device_id']]) }}" class="font-medium hover:underline">{{ $event['hostname'] ?? $event['device_id'] }}</a></p>
                         @if ($event['message'])<p class="mt-1 text-xs text-slate-600">{{ $event['message'] }}</p>@endif
                     </div>
                     <x-protection.time :value="$event['occurred_at']" class="text-right text-xs text-slate-600" />
