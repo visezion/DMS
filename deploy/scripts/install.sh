@@ -36,6 +36,9 @@
 #   --plain          plain step-by-step output instead of the full-screen screens
 #   --demo           show the full-screen screens with a simulated installation; changes nothing, needs no root
 set -Eeuo pipefail
+# git must never wait for an answer nobody sees (a password or host-key prompt hidden behind the menu, a stalled connection):
+# it fails instead, and release lookups are limited in time.
+export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}"
 
 URL="${DMS_URL:-}"
 REF="${DMS_REF:-latest}"
@@ -250,7 +253,7 @@ https_served() {
 dmsctl_has_modes() { grep -q '^cmd_mode()' "$DIR/repo/deploy/scripts/dmsctl" 2>/dev/null; }
 installed_version() { tr -d '[:space:]' <"$DIR/repo/VERSION" 2>/dev/null || true; }
 latest_release() {
-  git ls-remote --tags --refs "$REPO" 'v*' 2>>"$LOG_FILE" | awk '{sub("refs/tags/", "", $2); print $2}' \
+  timeout 30 git ls-remote --tags --refs "$REPO" 'v*' 2>>"$LOG_FILE" | awk '{sub("refs/tags/", "", $2); print $2}' \
     | grep -E "$STABLE_TAG_RE" | sort -V | tail -n 1 || true
 }
 
@@ -962,8 +965,9 @@ flow_upgrade() {  FLOW_STEPS=("Checking for a new release" "Upgrading DMS (datab
   REPO="$(git -C "$DIR/repo" remote get-url origin 2>/dev/null || echo "$REPO")"
   local current latest
   current="v$(installed_version)"
+  info "Asking $REPO for the newest release (up to 30 seconds)"
   latest="$(latest_release)"
-  [[ -n "$latest" ]] || fail "No stable release found in $REPO (no network, or no release yet)."
+  [[ -n "$latest" ]] || fail "No stable release found in $REPO within 30 seconds: GitHub not reachable from this server (check: curl -I https://github.com), a private repository, or no release yet."
   if [[ "$latest" == "$current" ]] || [[ "$(printf '%s\n%s\n' "$latest" "$current" | sort -V | tail -n 1)" == "$current" ]]; then
     prog_end; tui_message "Up to date" "DMS $current is installed. It is the newest stable release."; return 0
   fi

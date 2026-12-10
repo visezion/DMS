@@ -233,5 +233,12 @@ expect_has "the menu closes and remembers why" "$noinput" "menu=closed flag=1"
 expect_eq "and nothing was changed" "$(envv DMS_SERVER_MODE)" testing
 expect_has "the installer explains it instead of closing silently" "$(sed -n '/^      menu_main$/,/exit 0/p' "$INSTALL")" "got no keyboard input"
 
+# Release lookups never wait for a hidden prompt: git prompts are off, ssh is in batch mode, the lookup has a time limit.
+gitenv="$(DMS_INSTALL_SOURCED=1 bash -c 'source "$1"; echo "prompt=$GIT_TERMINAL_PROMPT ssh=$GIT_SSH_COMMAND"; declare -f latest_release' _ "$INSTALL" 2>&1)"
+expect_has "install.sh turns git prompts off" "$gitenv" "prompt=0"
+expect_has "install.sh runs ssh in batch mode" "$gitenv" "BatchMode=yes"
+expect_has "the release lookup has a time limit" "$gitenv" "timeout 30 git ls-remote"
+expect_has "dmsctl turns git prompts off too" "$(sed -n '1,30p' "$DMSCTL")" "GIT_TERMINAL_PROMPT=0"
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAILED"
 ((FAILED == 0))

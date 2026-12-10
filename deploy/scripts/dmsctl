@@ -16,6 +16,9 @@
 #   dmsctl uninstall [--purge --confirm <host name>]   remove the containers; --purge also deletes all DMS data
 # Documentation: docs/strategy/SETUP_AND_PKI.md, docs/RELEASING.md and deploy/README.md. Needs: docker (with compose plugin), openssl, tar, curl.
 set -Eeuo pipefail
+# git must never wait for an answer nobody sees (a password or host-key prompt hidden behind the menu, a stalled connection):
+# it fails instead, and release lookups are limited in time.
+export GIT_TERMINAL_PROMPT=0 GIT_SSH_COMMAND="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=15}"
 
 REPO_DIR="${REPO_DIR:-}"
 SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
@@ -59,7 +62,7 @@ fail() { printf '%s[dmsctl] error:%s %s\n' "$C_ERR" "$C_OFF" "$*" >&2; exit 1; }
 STABLE_TAG_RE='^v[0-9]+\.[0-9]+\.[0-9]+$'
 installed_version() { tr -d '[:space:]' <"$REPO_DIR/VERSION" 2>/dev/null || true; }
 latest_stable_tag() { # newest stable tag on the remote (empty when there is none)
-  git -C "$REPO_DIR" ls-remote --tags --refs origin 'v*' 2>/dev/null | awk '{sub("refs/tags/", "", $2); print $2}' \
+  timeout 30 git -C "$REPO_DIR" ls-remote --tags --refs origin 'v*' 2>/dev/null | awk '{sub("refs/tags/", "", $2); print $2}' \
     | grep -E "$STABLE_TAG_RE" | sort -V | tail -n 1 || true
 }
 version_lt() { [[ "$1" != "$2" && "$(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1)" == "$1" ]]; }
