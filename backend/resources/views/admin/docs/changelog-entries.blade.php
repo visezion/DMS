@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-upgrade-env">
+            <p class="font-medium text-slate-900">0.10.2: Upgrades work again on Ubuntu servers.</p>
+            <p>- Fixed: upgrading to 0.10.0 or 0.10.1 failed with "database.sqlite does not exist" and left every page with an error, because server commands could no longer read the settings file. They run as before again, and files they create stay readable by the dashboard.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-installer-keys">
             <p class="font-medium text-slate-900">0.10.1: The Ubuntu installer menu reacts to keys with curl | sudo bash.</p>
             <p>- Fixed: started as curl ... | sudo bash on Ubuntu 24.04, the menu showed but ignored every key. It now reads the keys from your terminal directly. An automatic test presses keys in a real terminal under the same sudo version.</p>
