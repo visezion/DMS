@@ -1,7 +1,10 @@
 <?php
 
-// Turkish for the 0.10.1 changelog card (installer keys under curl | sudo bash).
+// Turkish for the 0.10.1 to 0.10.3 changelog cards (installer keys and result screens under curl | sudo bash, upgrades, nginx health).
 return [
+    '0.10.3: Result screens in the Ubuntu installer menu react to q again.' => '0.10.3: Ubuntu kurulum menüsündeki sonuç ekranları yeniden q tuşuna yanıt veriyor.',
+    '- Fixed: started as curl ... | sudo bash, the Status, Diagnostics and other result screens ignored q. They now use a built-in viewer that reads keys from your terminal like the rest of the menu: the arrow keys and Page Up/Down scroll, q goes back.' => '- Düzeltildi: curl ... | sudo bash ile başlatıldığında Durum, Tanılama ve diğer sonuç ekranları q tuşunu yok sayıyordu. Artık menünün geri kalanı gibi tuşları doğrudan terminalinizden okuyan yerleşik bir görüntüleyici kullanıyorlar: ok tuşları ve Page Up/Down kaydırır, q geri döner.',
+    '- Fixed: the server status showed the web server (nginx) as unhealthy in production mode although the dashboard worked. The health check no longer follows the redirect to HTTPS.' => '- Düzeltildi: sunucu durumu, panel çalıştığı halde üretim modunda web sunucusunu (nginx) sağlıksız gösteriyordu. Sağlık denetimi artık HTTPS\'e yönlendirmeyi izlemiyor.',
     '0.10.1: The Ubuntu installer menu reacts to keys with curl | sudo bash.' => '0.10.1: Ubuntu kurulum menüsü curl | sudo bash ile tuşlara yanıt veriyor.',
     '- Fixed: started as curl ... | sudo bash on Ubuntu 24.04, the menu showed but ignored every key. It now reads the keys from your terminal directly. An automatic test presses keys in a real terminal under the same sudo version.' => '- Düzeltildi: Ubuntu 24.04\'te curl ... | sudo bash ile başlatıldığında menü görünüyor ama hiçbir tuşa yanıt vermiyordu. Artık tuşları doğrudan terminalinizden okuyor. Otomatik bir test, aynı sudo sürümüyle gerçek bir terminalde tuşlara basıyor.',
     '0.10.2: Upgrades work again on Ubuntu servers.' => '0.10.2: Ubuntu sunucularında yükseltmeler yeniden çalışıyor.',

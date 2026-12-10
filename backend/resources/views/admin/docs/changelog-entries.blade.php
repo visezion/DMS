@@ -1,3 +1,8 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-installer-pager">
+            <p class="font-medium text-slate-900">0.10.3: Result screens in the Ubuntu installer menu react to q again.</p>
+            <p>- Fixed: started as curl ... | sudo bash, the Status, Diagnostics and other result screens ignored q. They now use a built-in viewer that reads keys from your terminal like the rest of the menu: the arrow keys and Page Up/Down scroll, q goes back.</p>
+            <p>- Fixed: the server status showed the web server (nginx) as unhealthy in production mode although the dashboard worked. The health check no longer follows the redirect to HTTPS.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-upgrade-env">
             <p class="font-medium text-slate-900">0.10.2: Upgrades work again on Ubuntu servers.</p>
             <p>- Fixed: upgrading to 0.10.0 or 0.10.1 failed with "database.sqlite does not exist" and left every page with an error, because server commands could no longer read the settings file. They run as before again, and files they create stay readable by the dashboard.</p>

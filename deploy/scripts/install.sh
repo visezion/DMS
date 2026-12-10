@@ -413,13 +413,19 @@ box_center() {
 # Long text in a box, wrapped at the box width.
 box_wrap() { local line; while IFS= read -r line; do box_row "$line" "${2:-}$line${2:+$OFF}"; done < <(printf '%s\n' "$1" | fold -s -w $((TUI_W - 4))); }
 
-tui_key() { # -> KEY: UP DOWN LEFT RIGHT ENTER ESC TAB or the character
-  local k="" rest=""
+tui_key() { # -> KEY: UP DOWN LEFT RIGHT PGUP PGDN HOME END ENTER ESC TAB or the character
+  local k="" rest="" tilde=""
   # End of input on the terminal (it gives no keys, e.g. with `curl | sudo bash` on some systems): leave every screen.
   if ! IFS= read -rsn1 k <&3; then TUI_NO_INPUT=1; k=q; fi
   if [[ "$k" == $'\e' ]]; then
     IFS= read -rsn2 -t 0.05 rest <&3 || rest=""
-    case "$rest" in '[A' | 'OA') k=UP ;; '[B' | 'OB') k=DOWN ;; '[C' | 'OC') k=RIGHT ;; '[D' | 'OD') k=LEFT ;; '') k=ESC ;; *) k=OTHER ;; esac
+    case "$rest" in
+      '[A' | 'OA') k=UP ;; '[B' | 'OB') k=DOWN ;; '[C' | 'OC') k=RIGHT ;; '[D' | 'OD') k=LEFT ;; '[H' | 'OH') k=HOME ;; '[F' | 'OF') k=END ;;
+      '[1' | '[4' | '[5' | '[6')
+        IFS= read -rsn1 -t 0.05 tilde <&3 || tilde=""
+        case "$rest$tilde" in '[5~') k=PGUP ;; '[6~') k=PGDN ;; '[1~') k=HOME ;; '[4~') k=END ;; *) k=OTHER ;; esac ;;
+      '') k=ESC ;; *) k=OTHER ;;
+    esac
   elif [[ -z "$k" ]]; then
     k=ENTER
   elif [[ "$k" == $'\t' ]]; then
@@ -639,16 +645,54 @@ tui_output() { # tui_output "title" cmd...
     if ((rc == 0)); then printf '\n[Finished]  Press q to go back.\n'; else printf '\n[Failed with exit code %s]  Press q to go back. Details: %s\n' "$rc" "$LOG_FILE"; fi
   } >"$tmp.view"
   cat "$tmp" >>"$LOG_FILE" 2>/dev/null || true
-  if command -v less >/dev/null 2>&1; then
+  # less reads its keys from /dev/tty, not from fd 3. When the menu reads the user's terminal directly (piped into sudo,
+  # see user_tty_keys) /dev/tty is sudo's own pseudo-terminal, which gets no keys: q did nothing (field report, 0.10.2).
+  # There the built-in pager is used, which reads fd 3 like every other screen. DMS_PAGER=less|builtin forces one (tests).
+  local pager="${DMS_PAGER:-auto}"
+  if [[ "$pager" == auto ]]; then
+    if [[ -z "$USER_TTY" ]] && command -v less >/dev/null 2>&1; then pager=less; else pager=builtin; fi
+  fi
+  if [[ "$pager" == less ]] && command -v less >/dev/null 2>&1; then
     printf '\e[?25h' >&4
     LESSSECURE=1 less -R -S -P "$title  (arrows to scroll, q to go back)" "$tmp.view" <&3 >&4 2>/dev/null || true
     printf '\e[?25l' >&4
   else
-    tui_clear; cat "$tmp.view" >&4
-    while :; do tui_key; [[ "$KEY" == q || "$KEY" == ENTER || "$KEY" == ESC ]] && break; done
+    tui_pager "$tmp.view" "$title"
   fi
   rm -f "$tmp" "$tmp.view"
   return "$rc"
+}
+
+# A small pager that reads keys like every other screen (fd 3): arrows/j/k one line, PgUp/PgDn/b/space one page, Home/End
+# or g/G to the top/bottom; q, Esc or Enter go back.
+tui_pager() { # tui_pager FILE "title"
+  local file="$1" title="$2" top=0 n h i last line
+  local -a lines=()
+  mapfile -t lines < <(expand -t 8 "$file" 2>/dev/null | tr -d '\r' || cat "$file")
+  n=${#lines[@]}
+  while :; do
+    tui_size
+    h=$((TUI_ROWS - 1)); ((h < 3)) && h=3
+    ((top > n - h)) && top=$((n - h))
+    ((top < 0)) && top=0
+    printf '\e[H' >&4
+    for ((i = 0; i < h; i++)); do
+      if ((top + i < n)); then line="${lines[top + i]}"; printf '%s\e[K\n' "${line:0:TUI_COLS-1}" >&4; else printf '%s~%s\e[K\n' "$DIM" "$OFF" >&4; fi
+    done
+    last=$((top + h)); ((last > n)) && last=$n
+    line="$title  ($((n == 0 ? 0 : top + 1))-$last of $n)  arrows/PgUp/PgDn to scroll, q to go back"
+    printf '%s%s%s\e[K' "$REV" "${line:0:TUI_COLS-1}" "$OFF" >&4
+    tui_key
+    case "$KEY" in
+      UP | k) top=$((top - 1)) ;;
+      DOWN | j) top=$((top + 1)) ;;
+      PGUP | b) top=$((top - h)) ;;
+      PGDN | ' ' | f) top=$((top + h)) ;;
+      HOME | g) top=0 ;;
+      END | G) top=$n ;;
+      q | Q | ESC | ENTER) return 0 ;;
+    esac
+  done
 }
 
 # ------------------------------------------------------------------------------------------------------------- 1. checks
@@ -1327,15 +1371,29 @@ menu_main() {  local status latest="" sel first_desc=""
   done
 }
 
+# Output for the demo's result screen: longer than one screen, so scrolling and q can be tried (and tested).
+demo_status() {
+  local i
+  printf '[dmsctl] DMS 0.9.0 in /opt/dms (demo)\n[dmsctl] Server mode: production (HTTPS only)\n\n'
+  for i in $(seq 1 60); do printf 'demo line %02d  ·  container dms-demo-%02d  Up 4 hours (healthy)\n' "$i" "$i"; done
+  printf '\n[dmsctl] HTTP health: OK\n'
+}
+
 # A tour of the screens with a simulated installation: no root, no network, nothing changed.
 flow_demo() {
   LOG_FILE="$(mktemp)"
   sim() { sleep "$1"; }
   FLOW_STEPS=("${INSTALL_STEPS[@]}"); FLOW_W=("${INSTALL_WEIGHTS[@]}")
-  MENU_DESC=("Simulated installation." "Leave the demo.")
   MENU_OFF=""
-  menu_select "Ubuntu Server Installer (demo, changes nothing)" "Not installed on this server  ·  newest release v0.9.0" "Install DMS Server" "Exit"
-  ((MENU_CHOICE == 0)) || return 0
+  while :; do
+    MENU_DESC=("Simulated installation." "A result screen like Status or Diagnostics, to try scrolling and leaving it." "Leave the demo.")
+    menu_select "Ubuntu Server Installer (demo, changes nothing)" "Not installed on this server  ·  newest release v0.9.0" "Install DMS Server" "Show a result screen" "Exit"
+    case "$MENU_CHOICE" in
+      0) break ;;
+      1) tui_output "Status (demo)" demo_status || true ;;
+      *) return 0 ;;
+    esac
+  done
   prog_start "DMS INSTALLATION (DEMO)"
   step; for t in "System: Ubuntu 24.04 LTS, amd64" "4 CPU, 8 GB memory" "120 GB free disk" "Port 80 is free" "Clock is synchronised"; do ok "$t"; sim 0.4; done
   step; tui_input "Settings" "Server address people and PCs will use (http(s)://name-or-ip)." "https://dms.example.org" || return 0; URL="$TUI_VALUE"; prog_draw

@@ -49,11 +49,21 @@ jobs:
           echo 'Defaults use_pty' | sudo tee /etc/sudoers.d/99-use-pty >/dev/null
           sudo chmod 0440 /etc/sudoers.d/99-use-pty
           sudo -V | head -n 1
-      - name: Keys reach the menu
+      - name: Keys reach the menu and the result screens (q goes back)
         run: python3 deploy/scripts/tests/sudo-pipe-keys.py deploy/scripts/install.sh
-      - name: The test catches the bug (the 0.10.0 installer must fail it)
+      - name: Keys reach the menu (menu only, the flow used against 0.10.0 below)
+        run: DMS_TEST_FLOW=menu python3 deploy/scripts/tests/sudo-pipe-keys.py deploy/scripts/install.sh
+      - name: The test catches the menu bug (the 0.10.0 installer must fail the piped case)
+        # No pipes into tee here: the default step shell has no pipefail, so `if cmd | tee` would test tee.
         run: |
           git show v0.10.0:deploy/scripts/install.sh > "$RUNNER_TEMP/install-0.10.0.sh"
-          if python3 deploy/scripts/tests/sudo-pipe-keys.py "$RUNNER_TEMP/install-0.10.0.sh"; then
-            echo "::error::the keys test passed against 0.10.0, which ignores keys under curl | sudo bash: the test does not reproduce the bug"; exit 1
-          fi
+          rc=0; DMS_TEST_FLOW=menu python3 deploy/scripts/tests/sudo-pipe-keys.py "$RUNNER_TEMP/install-0.10.0.sh" > "$RUNNER_TEMP/old.txt" || rc=$?
+          cat "$RUNNER_TEMP/old.txt"
+          [ "$rc" -ne 0 ] || { echo "::error::the keys test passed against 0.10.0, which ignores keys under curl | sudo bash: the test does not reproduce the bug"; exit 1; }
+          grep -q '^FAIL  piped into sudo' "$RUNNER_TEMP/old.txt" || { echo "::error::against 0.10.0, the piped case was expected to be the one that fails"; exit 1; }
+      - name: The test catches the q bug (less as the pager, as in 0.10.2, must fail the piped case)
+        run: |
+          rc=0; DMS_TEST_PAGER=less python3 deploy/scripts/tests/sudo-pipe-keys.py deploy/scripts/install.sh > "$RUNNER_TEMP/less.txt" || rc=$?
+          cat "$RUNNER_TEMP/less.txt"
+          [ "$rc" -ne 0 ] || { echo "::error::the keys test passed with less as the pager: it does not reproduce the q bug of 0.10.2"; exit 1; }
+          grep -q '^FAIL  piped into sudo' "$RUNNER_TEMP/less.txt" || { echo "::error::with less, the piped case was expected to be the one that fails"; exit 1; }
