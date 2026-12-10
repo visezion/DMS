@@ -30,7 +30,7 @@ class IntelligenceHistoryPruner
         return max(1, min(3650, (int) config('services.endpoint_intelligence.history_retention_days', 30)));
     }
 
-    /** @return array<string,int> table => rows deleted */
+    /** @return array<string,int> table => rows deleted, plus raw_payloads_trimmed */
     public function prune(?int $days = null): array
     {
         $days = $days !== null ? max(1, min(3650, $days)) : $this->retentionDays();
@@ -61,6 +61,36 @@ class IntelligenceHistoryPruner
             $deleted[(new $model)->getTable()] = $count;
         }
 
+        $deleted['raw_payloads_trimmed'] = $this->trimRawPayloads();
+
         return $deleted;
+    }
+
+    /**
+     * Keeps the raw telemetry only on the newest snapshot of each PC (the build job does the same for every new snapshot);
+     * this also covers PCs that stopped checking in and history stored before that rule. @return int snapshots trimmed
+     */
+    public function trimRawPayloads(): int
+    {
+        $trimmed = 0;
+        $deviceIds = DeviceHealthSnapshot::query()->withoutGlobalScopes()
+            ->whereNotNull('raw_payload')
+            ->groupBy('device_id')
+            ->havingRaw('COUNT(*) > 1')
+            ->pluck('device_id');
+
+        foreach ($deviceIds as $deviceId) {
+            $newestAt = DeviceHealthSnapshot::query()->withoutGlobalScopes()->where('device_id', $deviceId)->max('snapshot_at');
+            if ($newestAt === null) {
+                continue;
+            }
+            $trimmed += DeviceHealthSnapshot::query()->withoutGlobalScopes()
+                ->where('device_id', $deviceId)
+                ->where('snapshot_at', '<', $newestAt)
+                ->whereNotNull('raw_payload')
+                ->update(['raw_payload' => null]);
+        }
+
+        return $trimmed;
     }
 }

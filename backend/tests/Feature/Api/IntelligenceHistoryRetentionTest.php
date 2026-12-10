@@ -58,6 +58,20 @@ class IntelligenceHistoryRetentionTest extends TestCase
         }
     }
 
+    public function test_prune_trims_raw_payloads_of_pcs_that_stopped_checking_in(): void
+    {
+        $silent = $this->createDevice('SILENT-PC');
+        $older = $this->history($silent, now()->subDays(5));
+        $newest = $this->history($silent, now()->subDays(4));
+        DeviceHealthSnapshot::query()->whereKey([$older[0], $newest[0]])->update(['raw_payload' => json_encode(['identity' => ['hostname' => 'SILENT-PC']])]);
+
+        $this->artisan('dms:intelligence:prune')->assertSuccessful();
+
+        $this->assertNull(DeviceHealthSnapshot::query()->find($older[0])->raw_payload);
+        $this->assertSame('SILENT-PC', data_get(DeviceHealthSnapshot::query()->find($newest[0])->raw_payload, 'identity.hostname'));
+        $this->assertSame(['cpu_usage_percent' => 10], DeviceHealthSnapshot::query()->find($older[0])->metrics);
+    }
+
     public function test_days_option_and_setting_control_the_retention(): void
     {
         $device = $this->createDevice('DAYS-PC');
