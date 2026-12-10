@@ -4,7 +4,9 @@
         <x-ui.button :href="route('admin.automation.index')">All workflows</x-ui.button>
     </x-ui.page-header>
     @if (session('status'))<x-ui.alert tone="success" data-status>{{ session('status') }}</x-ui.alert>@endif
-    @if ($errors->any())<x-ui.alert tone="danger" data-errors>@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
+    {{-- The wrong-password message stands next to its field (confirm-password); the top box lists the other errors only. --}}
+    @php $topErrors = collect($errors->toArray())->except('confirm_password')->flatten(); @endphp
+    @if ($topErrors->isNotEmpty())<x-ui.alert tone="danger" data-errors>@foreach ($topErrors as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
 
     <div class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm" data-workflow-state>
         <p><span>Status</span>: <span class="rounded-full px-2 py-0.5 text-xs {{ $tone[$workflow->status] ?? '' }}">{{ $L::status($workflow->status) }}</span>, <span>version</span> <span translate="no">{{ $workflow->version }}</span>

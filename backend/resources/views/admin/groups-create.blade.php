@@ -18,7 +18,7 @@
 
                 <div>
                     <label class="mb-1 block text-sm font-medium text-slate-700">Description</label>
-                    <textarea name="description" placeholder="Short note about what this group is for." class="field min-h-28">{{ old('description') }}</textarea>
+                    <textarea name="description" placeholder="{{ \App\Support\Admin\UiText::t('Short note about what this group is for.') }}" class="field min-h-28">{{ old('description') }}</textarea>
                 </div>
 
                 <div>

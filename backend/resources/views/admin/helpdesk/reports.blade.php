@@ -19,7 +19,7 @@
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-technician-report>
         <h3 class="font-semibold text-slate-900">By technician</h3>
         <div class="mt-2 overflow-x-auto"><table class="pr-table w-full text-sm"><thead><tr><th>Technician</th><th>Open tickets</th><th>Resolved in period</th><th>Mean time to resolve</th><th>Resolution SLA breached (all time)</th></tr></thead><tbody>
-            @forelse ($r['by_technician'] as $t)<tr><td translate="no">{{ $t['name'] }}</td><td>{{ $t['open'] }}</td><td>{{ $t['resolved'] }}</td><td>{{ $dur($t['mttr_minutes']) }}</td><td>{{ $t['breached'] }}</td></tr>@empty<tr><td colspan="5" class="text-slate-500">No tickets yet.</td></tr>@endforelse
+            @forelse ($r['by_technician'] as $t)<tr>@if (! empty($t['unassigned']))<td>Unassigned</td>@else<td translate="no">{{ $t['name'] }}</td>@endif<td>{{ $t['open'] }}</td><td>{{ $t['resolved'] }}</td><td>{{ $dur($t['mttr_minutes']) }}</td><td>{{ $t['breached'] }}</td></tr>@empty<tr><td colspan="5" class="text-slate-500">No tickets yet.</td></tr>@endforelse
         </tbody></table></div>
     </section>
 </x-helpdesk.page>

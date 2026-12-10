@@ -23,7 +23,7 @@
                 <label class="text-xs">CUPS print server (optional)
                     <select name="connector_instance_id" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'ipp') disabled @endif>
                         <option value="">None: type the IPP address</option>
-                        @foreach ($cupsServers as $s)<option value="{{ $s->id }}" @selected($v('connector_instance_id') === $s->id)>{{ $s->name }}</option>@endforeach
+                        @foreach ($cupsServers as $s)<option value="{{ $s->id }}" @selected($v('connector_instance_id') === $s->id)>{{ \App\Services\Printing\PrintStatusText::serverName($s->name) }}</option>@endforeach
                     </select></label>
                 <label class="text-xs">Queue name on the CUPS server<input name="queue_name" value="{{ $kind === 'ipp' ? $v('queue_name') : '' }}" maxlength="80" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'ipp') disabled @endif></label>
                 <label class="text-xs sm:col-span-2">IPP address (when no CUPS server is chosen)<input name="ipp_url" value="{{ $v('ipp_url') }}" placeholder="ipps://print.example.org:631/printers/lab1" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'ipp') disabled @endif></label>
@@ -37,7 +37,7 @@
                 <label class="text-xs">Print server
                     <select name="connector_instance_id" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'smb') disabled @endif>
                         <option value="">Choose...</option>
-                        @foreach ($smbServers as $s)<option value="{{ $s->id }}" @selected($v('connector_instance_id') === $s->id)>{{ $s->name }}</option>@endforeach
+                        @foreach ($smbServers as $s)<option value="{{ $s->id }}" @selected($v('connector_instance_id') === $s->id)>{{ \App\Services\Printing\PrintStatusText::serverName($s->name) }}</option>@endforeach
                     </select></label>
                 <label class="text-xs">Share name<input name="queue_name" value="{{ $kind === 'smb' ? $v('queue_name') : '' }}" maxlength="80" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'smb') disabled @endif></label>
             </fieldset>
@@ -68,7 +68,7 @@
             <div class="sm:col-span-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-printer-preview aria-live="polite">
                 <p class="font-semibold">What the PC will receive</p>
                 <p class="mt-1" data-preview-text></p>
-                <p class="mt-1 text-xs" data-preview-reach>@if ($editing) <span>This printer reaches {{ $affected }} PC(s) now.</span> @if ($blocked > 0)<span>Of these, {{ $blocked }} cannot get it yet because their agent is too old or they do not run Windows.</span>@endif @else It reaches no PC until you choose a group or a PC after saving. @endif</p>
+                @unless ($editing)<p class="mt-1 text-xs" data-preview-reach>It reaches no PC until you choose a group or a PC after saving.</p>@endunless
             </div>
             <div class="sm:col-span-2 flex gap-2">
                 <x-ui.button variant="primary" type="submit" data-save>Save</x-ui.button>

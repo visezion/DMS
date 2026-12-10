@@ -32,7 +32,7 @@ final class SmbPrintServerConnector implements Connector
                 'required' => ['host'],
                 'additionalProperties' => false,
                 'properties' => array_merge([
-                    'host' => ['type' => 'string', 'title' => 'Print server address', 'maxLength' => 253, 'pattern' => PrintingRules::HOST, 'x-order' => 1, 'x-placeholder' => 'print.example.org', 'x-help' => 'Host name or IPv4 address of the print server, as the PCs reach it.'],
+                    'host' => ['type' => 'string', 'title' => 'Print server address', 'maxLength' => 253, 'pattern' => PrintingRules::HOST_STRICT, 'x-pattern-message' => 'Must be a host name or IPv4 address (no https://, no port).', 'x-order' => 1, 'x-placeholder' => 'print.example.org', 'x-help' => 'Host name or IPv4 address of the print server, as the PCs reach it.'],
                     'cups_backend' => ['type' => 'boolean', 'title' => 'Samba with CUPS (queues can be managed)', 'default' => true, 'x-order' => 2, 'x-help' => 'On: Samba with CUPS, manageable over SSH. Off: a Windows print server, which DMS does not manage.'],
                     'allow_private_network' => ['type' => 'boolean', 'title' => 'The print server is on a private network address', 'default' => true, 'x-order' => 3],
                 ], PrintServerSsh::schemaFields(20)),

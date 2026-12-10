@@ -37,13 +37,46 @@ final class JobTypeLabel
         return self::LABELS[$type] ?? ucfirst(str_replace(['_', '.'], ' ', $type));
     }
 
-    /** A job status as a word: "non_compliant" reads "Not compliant". Plain statuses (pending, running ...) stay as they are. */
+    private const STATUS_WORDS = [
+        'pending' => 'Pending',
+        'queued' => 'Queued',
+        'acked' => 'Received',
+        'running' => 'Running',
+        'completed' => 'Completed',
+        'success' => 'Succeeded',
+        'succeeded' => 'Succeeded',
+        'failed' => 'Failed',
+        'error' => 'Error',
+        'cancelled' => 'Cancelled',
+        'canceled' => 'Cancelled',
+        'expired' => 'Expired',
+        'non_compliant' => 'Not compliant',
+        'awaiting_approval' => 'Awaiting approval',
+        'online' => 'Online',
+        'offline' => 'Offline',
+        'quarantined' => 'Quarantined',
+        'unknown' => 'Unknown',
+    ];
+
+    /** A job (or run, or device) status as a capitalised word: "non_compliant" reads "Not compliant", "acked" reads "Received". */
     public static function statusLabel(?string $status): string
     {
-        return match ((string) $status) {
-            'non_compliant' => 'Not compliant',
-            'awaiting_approval' => 'Awaiting approval',
-            default => (string) $status,
+        $status = (string) $status;
+        if ($status === '') {
+            return '';
+        }
+
+        return self::STATUS_WORDS[strtolower($status)] ?? ucfirst(str_replace('_', ' ', $status));
+    }
+
+    /** The kind of target of a job as a word ("device" reads "Device"). */
+    public static function targetTypeLabel(?string $type): string
+    {
+        return match (strtolower((string) $type)) {
+            'device' => 'Device',
+            'group' => 'Group',
+            '' => '',
+            default => ucfirst(str_replace('_', ' ', (string) $type)),
         };
     }
 }

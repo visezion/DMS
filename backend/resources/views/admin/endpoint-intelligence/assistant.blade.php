@@ -16,7 +16,7 @@
         }
         $assistantRuleBased = ! app(\App\Domain\Assistant\OpenAiChatClient::class)->isConfigured();
         $heroBadges = [
-            ['class' => 'ei-chip ei-chip-primary', 'label' => 'Messages: '.((int) ($metrics['assistant_messages'] ?? 0))],
+            ['class' => 'ei-chip ei-chip-primary', 'metric' => 'assistant_messages', 'label' => 'Messages: '.((int) ($metrics['assistant_messages'] ?? 0))],
             ['class' => 'ei-chip', 'label' => 'Open incidents: '.((int) ($metrics['open_incidents'] ?? 0))],
             ['class' => 'ei-chip', 'label' => 'Pending approvals: '.((int) ($metrics['pending_approvals'] ?? 0))],
         ];
@@ -30,8 +30,8 @@
             ['href' => route('admin.intelligence.assistant', ['new' => 1]), 'class' => 'ei-button-primary rounded-xl px-4 py-3 text-sm font-medium text-white', 'label' => 'New Chat'],
         ];
         $summaryCards = [
-            ['label' => 'Sessions 24h', 'value' => (int) ($metrics['sessions_24h'] ?? 0), 'description' => 'Recent assistant sessions started in the last day.'],
-            ['label' => 'Assistant Messages', 'value' => (int) ($metrics['assistant_messages'] ?? 0), 'description' => 'Stored operator and assistant conversation messages.'],
+            ['metric' => 'sessions_24h', 'label' => 'Sessions 24h', 'value' => (int) ($metrics['sessions_24h'] ?? 0), 'description' => 'Recent assistant sessions started in the last day.'],
+            ['metric' => 'assistant_messages', 'label' => 'Assistant Messages', 'value' => (int) ($metrics['assistant_messages'] ?? 0), 'description' => 'Stored operator and assistant conversation messages.'],
             ['label' => 'Devices With Scores', 'value' => (int) ($metrics['devices_with_scores'] ?? 0), 'description' => 'Endpoints with current intelligence scoring data.'],
             ['class' => 'rounded-2xl border border-amber-200 bg-amber-50 p-4 shadow-sm', 'label_class' => 'text-xs uppercase tracking-[0.18em] text-amber-700', 'value_class' => 'mt-2 text-3xl font-semibold text-amber-900', 'description_class' => 'mt-1 text-sm text-amber-800', 'label' => 'Open Findings', 'value' => (int) ($metrics['open_findings'] ?? 0), 'description' => 'Signals you may want the assistant to explain.'],
         ];
@@ -913,6 +913,24 @@
                 box.className = 'ei-status-bar';
             }
 
+            // The counters in the header and the tiles follow the stored totals the server returns with each answer (no reload needed).
+            function updateMetrics(metrics) {
+                if (!metrics || typeof metrics !== 'object') return;
+                Object.keys(metrics).forEach((key) => {
+                    const value = String(parseInt(metrics[key], 10));
+                    if (value === 'NaN') return;
+                    document.querySelectorAll('[data-metric="' + key + '"]').forEach((element) => {
+                        const tile = element.querySelector('.ds-stat__value');
+                        if (tile) {
+                            tile.textContent = value;
+                            return;
+                        }
+                        const label = element.querySelector('span:last-child');
+                        if (label) label.textContent = label.textContent.replace(/\d+(?!.*\d)/, value);
+                    });
+                });
+            }
+
             function markActiveConversation(conversationId) {
                 document.querySelectorAll('[data-conversation-id]').forEach((element) => {
                     if (!(element instanceof HTMLElement)) return;
@@ -1055,6 +1073,7 @@
 
                     const answer = json?.answer ?? {};
                     appendAssistantMessage(answer, t('now'));
+                    updateMetrics(json?.metrics);
                     setStatus(t('Response ready. Risk: #.').replace('#', t('risk:' + String(answer?.risk_level ?? 'unknown'))), 'ok');
 
                     const hiddenConversation = document.getElementById('assistant-conversation-id');

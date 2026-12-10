@@ -89,7 +89,7 @@
                             </div>
                             <p class="mt-0.5 truncate text-[11px] text-slate-500">{{ $device->os_name }} {{ $device->os_version }}</p>
                         </div>
-                        <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $statusClass }}">{{ $currentStatus }}</span>
+                        <span class="rounded-full px-2 py-0.5 text-[11px] font-medium {{ $statusClass }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($currentStatus) }}</span>
                     </div>
 
                     <div class="mt-2 grid grid-cols-1 gap-1.5 text-[11px]">
@@ -125,7 +125,7 @@
                             @method('PATCH')
                             <select name="status" class="w-full rounded-md border border-slate-300 px-2 py-1 text-[11px]">
                                 @foreach(['pending','online','offline','quarantined'] as $status)
-                                    <option value="{{ $status }}" @selected($device->status === $status)>{{ $status }}</option>
+                                    <option value="{{ $status }}" @selected($device->status === $status)>{{ \App\Support\Admin\JobTypeLabel::statusLabel($status) }}</option>
                                 @endforeach
                             </select>
                             <button class="rounded-md bg-ink px-2.5 py-1 text-[11px] font-medium text-white">Save</button>

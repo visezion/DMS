@@ -272,7 +272,7 @@ return [
         ],
         'know' => [
             'When the kill switch is on, new commands are not sent to devices.',
-            'run_command is off by default on agents. A device runs it only after a signed agent policy enables it, and only for allowlisted script hashes.',
+            'Run command is off by default on agents. A device runs it only after a signed agent policy enables it, and only for allowlisted script hashes.',
             'Archive and clear all cannot be undone in the interface.',
             'Workstation Protection jobs cannot be re-run from here.',
             'Jobs that can never finish are closed every 15 minutes: cancelled when the device was deleted, expired when it did not pick the job up before it expired or sent no answer within 24 hours. The reason is in the last error of the run.',

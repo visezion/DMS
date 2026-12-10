@@ -101,7 +101,7 @@
                             <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Rule Type</label>
                             <select id="catalog-create-rule-type" name="rule_type" class="field">
                                 @foreach(['registry','firewall','dns','network_adapter','time','bitlocker','local_group','windows_update','scheduled_task','command','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
-                                    <option value="{{ $ruleType }}" @selected(old('rule_type') === $ruleType)>{{ $ruleType }}</option>
+                                    <option value="{{ $ruleType }}" @selected(old('rule_type') === $ruleType)>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
                                 @endforeach
                             </select>
                         </div>
@@ -124,22 +124,22 @@
                             <div>
                                 <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Remove Mode</label>
                                 <select name="remove_mode" class="field">
-                                    <option value="auto" @selected(old('remove_mode', 'auto') === 'auto')>auto</option>
-                                    <option value="json" @selected(old('remove_mode', 'auto') === 'json')>json</option>
-                                    <option value="command" @selected(old('remove_mode', 'auto') === 'command')>command</option>
+                                    <option value="auto" @selected(old('remove_mode', 'auto') === 'auto')>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel('auto') }}</option>
+                                    <option value="json" @selected(old('remove_mode', 'auto') === 'json')>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel('json') }}</option>
+                                    <option value="command" @selected(old('remove_mode', 'auto') === 'command')>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel('command') }}</option>
                                 </select>
                             </div>
                             <div>
                                 <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Remove Rule Type</label>
                                 <select name="remove_rule_type" class="field">
                                     @foreach(['registry','scheduled_task','command','firewall','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
-                                        <option value="{{ $ruleType }}" @selected(old('remove_rule_type') === $ruleType)>{{ $ruleType }}</option>
+                                        <option value="{{ $ruleType }}" @selected(old('remove_rule_type') === $ruleType)>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
                                     @endforeach
                                 </select>
                             </div>
                         </div>
-                        <textarea name="remove_rule_json" class="field mono min-h-28 text-xs" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}'>{{ old('remove_rule_json') }}</textarea>
-                        <textarea name="remove_command" class="field mono min-h-24 text-xs" placeholder="reg delete HKLM\\... /v NoDrives /f">{{ old('remove_command') }}</textarea>
+                        <textarea name="remove_rule_json" translate="no" class="field mono min-h-28 text-xs" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}'>{{ old('remove_rule_json') }}</textarea>
+                        <textarea name="remove_command" translate="no" class="field mono min-h-24 text-xs" placeholder="reg delete HKLM\\... /v NoDrives /f">{{ old('remove_command') }}</textarea>
                     </div>
 
                     <div class="flex justify-end">
@@ -179,10 +179,10 @@
                                     </div>
                                     <p class="mt-1 text-sm text-slate-600">{{ $item['description'] ?? 'No description provided.' }}</p>
                                     <div class="mt-3 flex flex-wrap gap-2 text-[11px]">
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600">{{ $item['rule_type'] ?? '-' }}</span>
+                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600">{{ ($item['rule_type'] ?? '') !== '' ? \App\Support\Admin\RuleTypeLabel::label($item['rule_type']) : '-' }}</span>
                                         <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($item['category'] ?? '') !!}>{{ ($item['category'] ?? '') !== '' ? \App\Support\Admin\PolicyCategoryLabel::label($item['category']) : '-' }}</span>
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600">applies: {{ $item['applies_to'] ?? 'both' }}</span>
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600">remove: {{ $entry['remove_mode'] }}{{ $entry['remove_type'] !== '' ? ' / '.$entry['remove_type'] : '' }}</span>
+                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600"><span>Applies:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::appliesToLabel($item['applies_to'] ?? 'both') }}</span></span>
+                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600"><span>Remove:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel($entry['remove_mode']) }}</span>@if($entry['remove_type'] !== '') / <span>{{ \App\Support\Admin\RuleTypeLabel::label($entry['remove_type']) }}</span>@endif</span>
                                     </div>
                                     <p class="mono mt-3 text-[11px] text-slate-500">{{ $item['slug'] ?? '-' }}</p>
                                 </div>
@@ -230,7 +230,7 @@
                                         </select>
                                         <select name="rule_type" class="field">
                                             @foreach(['registry','firewall','dns','network_adapter','time','bitlocker','local_group','windows_update','scheduled_task','command','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
-                                                <option value="{{ $ruleType }}" {{ ($item['rule_type'] ?? '') === $ruleType ? 'selected' : '' }}>{{ $ruleType }}</option>
+                                                <option value="{{ $ruleType }}" {{ ($item['rule_type'] ?? '') === $ruleType ? 'selected' : '' }}>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
                                             @endforeach
                                         </select>
                                     </div>
@@ -239,19 +239,19 @@
 
                                     <div class="grid gap-3 sm:grid-cols-2">
                                         <select name="remove_mode" class="field">
-                                            <option value="auto" {{ $entry['remove_mode'] === 'auto' ? 'selected' : '' }}>Remove mode: auto</option>
-                                            <option value="json" {{ $entry['remove_mode'] === 'json' ? 'selected' : '' }}>Remove mode: json</option>
-                                            <option value="command" {{ $entry['remove_mode'] === 'command' ? 'selected' : '' }}>Remove mode: command</option>
+                                            <option value="auto" {{ $entry['remove_mode'] === 'auto' ? 'selected' : '' }}>Remove mode: Automatic</option>
+                                            <option value="json" {{ $entry['remove_mode'] === 'json' ? 'selected' : '' }}>Remove mode: JSON rule</option>
+                                            <option value="command" {{ $entry['remove_mode'] === 'command' ? 'selected' : '' }}>Remove mode: Command</option>
                                         </select>
                                         <select name="remove_rule_type" class="field">
                                             @foreach(['registry','scheduled_task','command','firewall','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
-                                                <option value="{{ $ruleType }}" {{ $entry['remove_type'] === $ruleType ? 'selected' : '' }}>{{ $ruleType }}</option>
+                                                <option value="{{ $ruleType }}" {{ $entry['remove_type'] === $ruleType ? 'selected' : '' }}>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
                                             @endforeach
                                         </select>
                                     </div>
 
-                                    <textarea name="remove_rule_json" class="field mono min-h-28 text-xs">{{ $entry['remove_json_pretty'] }}</textarea>
-                                    <textarea name="remove_command" class="field mono min-h-24 text-xs">{{ $entry['remove_command'] }}</textarea>
+                                    <textarea name="remove_rule_json" translate="no" class="field mono min-h-28 text-xs">{{ $entry['remove_json_pretty'] }}</textarea>
+                                    <textarea name="remove_command" translate="no" class="field mono min-h-24 text-xs">{{ $entry['remove_command'] }}</textarea>
 
                                     <div class="flex justify-end">
                                         <button class="primary-btn rounded-xl px-4 py-2.5 text-sm font-medium">Save Changes</button>

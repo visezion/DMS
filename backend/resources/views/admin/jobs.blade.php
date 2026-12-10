@@ -96,11 +96,11 @@
                     @endif
                     <div id="run-command-options" class="space-y-3">
                         <p class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" data-testid="run-command-policy-note">
-                            <strong>run_command is off by default on agents.</strong> A device runs it only after a signed agent policy enables it (Agent security &gt; Agent policy), and only for allowlisted script hashes. Restart and shut down use dedicated power actions and do not need it.
+                            <strong>Run command is off by default on agents.</strong> A device runs it only after a signed agent policy enables it (Agent security &gt; Agent policy), and only for allowlisted script hashes. Restart and shut down use dedicated power actions and do not need it.
                         </p>
                         <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div>
-                                <label class="mb-1 block text-xs font-medium text-slate-600">Run As (run_command)</label>
+                                <label class="mb-1 block text-xs font-medium text-slate-600">Run As (Run command)</label>
                                 <select id="run-command-runas" name="run_as" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
                                     <option value="default" selected>default (agent context)</option>
                                     <option value="elevated">elevated (admin)</option>
@@ -108,12 +108,12 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="mb-1 block text-xs font-medium text-slate-600">Timeout Seconds (run_command)</label>
+                                <label class="mb-1 block text-xs font-medium text-slate-600">Timeout Seconds (Run command)</label>
                                 <input id="run-command-timeout" name="timeout_seconds" type="number" min="30" max="3600" value="300" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                             </div>
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-600">Reason (run_command)</label>
+                            <label class="mb-1 block text-xs font-medium text-slate-600">Reason (Run command)</label>
                             <input name="approval_reason" maxlength="1000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Why this command must run on these devices" data-testid="run-command-reason" />
                             <p class="mt-1 text-xs text-slate-500">A command job runs as SYSTEM. Writing one needs the Run privileged policy actions permission, and you confirm with your own password; it is then queued at once.</p>
                         </div>
@@ -226,11 +226,11 @@
                                         <p class="font-medium text-slate-800">{{ \App\Support\Admin\JobTypeLabel::label($job->job_type) }}</p>
                                     </td>
                                     <td class="px-3 py-2 align-top">
-                                        <p class="text-slate-700">{{ $job->target_type }}</p>
+                                        <p class="text-slate-700">{{ \App\Support\Admin\JobTypeLabel::targetTypeLabel($job->target_type) }}</p>
                                         @if($resolvedTargetName !== '')
                                             <p class="text-xs font-semibold text-slate-800">{{ $resolvedTargetName }}</p>
                                         @endif
-                                        <p class="jobs-mono text-xs text-slate-500">{{ $job->target_id }}</p>
+                                        <p class="jobs-mono text-xs text-slate-500" translate="no">{{ $job->target_id }}</p>
                                     </td>
                                     <td class="px-3 py-2 align-top">
                                         <span class="rounded-full px-2 py-1 text-xs {{ $statusTone }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($job->status) }}</span>

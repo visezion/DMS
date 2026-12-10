@@ -121,7 +121,7 @@
                     <article id="{{ \Illuminate\Support\Str::slug($sectionTitle) }}" class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
                         <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Agent Section</p>
                         <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">{{ $sectionTitle }}</h3>
-                        <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($sectionData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                        <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($sectionData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
                     </article>
                 @endforeach
             </div>
@@ -137,7 +137,7 @@
                     <article id="{{ \Illuminate\Support\Str::slug($sectionTitle) }}" class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
                         <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Windows Section</p>
                         <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">{{ $sectionTitle }}</h3>
-                        <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($sectionData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                        <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($sectionData, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
                     </article>
                 @endforeach
             </div>
@@ -147,14 +147,14 @@
             <section id="collector-metadata" class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
                 <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Collector Metadata</p>
                 <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">Windows telemetry collector state</h3>
-                <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($windowsTelemetryMeta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($windowsTelemetryMeta, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
             </section>
         @endif
 
         <section id="raw-snapshot" class="rounded-xl border border-[#d7deea] bg-white p-4 sm:p-5">
             <p class="text-[11px] uppercase tracking-[0.18em] text-slate-500 sm:text-xs">Raw Snapshot</p>
             <h3 class="mt-1 text-base font-semibold text-slate-900 sm:text-lg">Complete stored payload</h3>
-            <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($rawPayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+            <pre class="mt-4 max-w-full overflow-x-auto whitespace-pre-wrap break-all rounded-lg border border-[#d7deea] bg-slate-50 p-3 text-[11px] leading-5 text-slate-800 sm:p-4 sm:text-xs sm:leading-6">{{ json_encode($rawPayload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
         </section>
     </div>
 </x-admin-layout>

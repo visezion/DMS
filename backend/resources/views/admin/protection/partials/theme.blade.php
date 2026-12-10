@@ -201,15 +201,10 @@
     }
 
     .protection-shell details.pr-tech > summary::after {
-        content: "Show";
         float: right;
         font-size: 0.75rem;
         font-weight: 500;
         color: rgb(100 116 139);
-    }
-
-    .protection-shell details.pr-tech[open] > summary::after {
-        content: "Hide";
     }
 
     html[data-theme="dark"] .protection-shell details.pr-tech > summary::after {

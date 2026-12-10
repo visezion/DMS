@@ -164,12 +164,12 @@
                 <div>
                     <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Windows Device Overview</p>
                     <h2 class="text-2xl font-semibold text-slate-900" translate="no">{{ $device->hostname }}</h2>
-                    <p id="agent-version-line" class="text-sm text-slate-600">{{ $device->os_name }} {{ $device->os_version }} | Agent {{ $device->agent_version }}</p>
+                    <p id="agent-version-line" class="text-sm text-slate-600"><span translate="no">{{ $device->os_name }} {{ $device->os_version }}</span> | <span>Agent</span> <span translate="no">{{ $device->agent_version }}</span></p>
                     <p id="agent-build" class="text-xs text-slate-500 font-mono mt-1"><span>Build:</span> <span @if($agentBuild !== 'unknown') translate="no" @endif>{{ $agentBuild }}</span></p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-                <span id="device-status" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Status:</span> <span>{{ $device->presence() }}</span></span>
+                <span id="device-status" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($device->presence()) }}</span></span>
                 <span id="last-checkin" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Last check-in:</span> <span>{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span></span>
             </div>
         </div>
@@ -609,8 +609,12 @@
         // The live panels below are built in JavaScript, which the page translator does not reach: their labels come from here
         // (GUI test: the device page stayed English in Turkish).
         $jsLocalizer = app(\App\Support\UiTextLocalizer::class);
-        $jsPhrases = ['Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined', 'Last check-in:', 'Build:', 'never', 'n/a', 'Attempt:', 'Next Retry:', 'Last Error:', 'success', 'failed', 'acked', 'running', 'completed', 'non_compliant', 'cancelled', 'expired', 'Active', 'Disconnected', 'Idle', 'console'];
+        $jsPhrases = ['Agent', 'Job succeeded', 'Job failed', 'Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined', 'Last check-in:', 'Build:', 'never', 'n/a', 'Attempt:', 'Next Retry:', 'Last Error:', 'success', 'failed', 'acked', 'running', 'completed', 'non_compliant', 'cancelled', 'expired', 'Active', 'Disconnected', 'Idle', 'console'];
         $jsDict = collect($jsPhrases)->mapWithKeys(fn (string $p) => [$p => $jsLocalizer->translatePlain($p, app()->getLocale())['text']])->all();
+        // Statuses the live script prints (a device status, a job run status) read as capitalised words, like the rest of the page.
+        foreach (['pending', 'queued', 'acked', 'running', 'completed', 'success', 'failed', 'cancelled', 'expired', 'non_compliant', 'awaiting_approval', 'online', 'offline', 'quarantined', 'unknown'] as $rawStatus) {
+            $jsDict[$rawStatus] = $jsLocalizer->translatePlain(\App\Support\Admin\JobTypeLabel::statusLabel($rawStatus), app()->getLocale())['text'];
+        }
     @endphp
     <script>
         window.dmsDeviceI18n = @json($jsDict);
@@ -898,9 +902,9 @@
                     if (data?.device) {
                         applyDeviceStatus(data.device.status ?? 'unknown');
                         checkinNode.textContent = `${tr('Last check-in:')} ${data.device.last_seen_human ?? tr('never')}`;
-                        buildNode.textContent = `${tr('Build:')} ${data.device.agent_build ?? tr('unknown')}`;
+                        buildNode.textContent = `${tr('Build:')} ${(data.device.agent_build && data.device.agent_build !== 'unknown') ? data.device.agent_build : tr('unknown')}`;
                         const osLabel = @json(($device->os_name ?? '').' '.($device->os_version ?? ''));
-                        versionLineNode.textContent = `${osLabel.trim()} | Agent ${data.device.agent_version ?? 'unknown'}`;
+                        versionLineNode.textContent = `${osLabel.trim()} | ${tr('Agent')} ${data.device.agent_version ?? tr('unknown')}`;
                         if (inventoryUpdatedNode) {
                             inventoryUpdatedNode.textContent = `${tr('Synced:')} ${data.device.inventory_updated_at || tr('n/a')}`;
                         }
@@ -920,10 +924,10 @@
                             continue;
                         }
                         if (run.status === 'success' && rememberNotification(run.id, run.status)) {
-                            toast(`Job ${run.id} succeeded`, true);
+                            toast(`${tr('Job succeeded')}: ${run.id}`, true);
                         } else if (run.status === 'failed' && rememberNotification(run.id, run.status)) {
                             const err = run.last_error ? ` (${run.last_error})` : '';
-                            toast(`Job ${run.id} failed${err}`, false);
+                            toast(`${tr('Job failed')}: ${run.id}${err}`, false);
                         }
                     }
                 } catch (e) {

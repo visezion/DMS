@@ -35,7 +35,7 @@
                                 <p class="mt-1 text-xs text-slate-500">@if(data_get($decision->input_context, 'device.hostname'))<span translate="no">{{ data_get($decision->input_context, 'device.hostname') }}</span>@elseif($decision->device_id)<span translate="no">{{ $decision->device_id }}</span>@else<span>fleet</span>@endif</p>
                             </td>
                             <td class="px-4 py-3 text-slate-700">{{ \App\Support\EnumLabel::action($decision->recommended_action, 'manual_review') }}</td>
-                            <td class="px-4 py-3 font-medium text-slate-900">{{ number_format((float) $decision->confidence_score, 1) }}</td>
+                            <td class="px-4 py-3 font-medium text-slate-900">{{ \App\Support\LocaleNumber::format((float) $decision->confidence_score,2) }}</td>
                             <td class="px-4 py-3 text-slate-600">{{ \Illuminate\Support\Str::headline(str_replace('_', ' ', $decision->decision_mode)) }}</td>
                             <td class="px-4 py-3">
                                 <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">{{ \App\Support\AutonomyLabels::status($decision->status) }}</span>

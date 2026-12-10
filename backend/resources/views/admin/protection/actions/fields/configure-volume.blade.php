@@ -44,5 +44,5 @@
     <p class="pr-hint" data-native-hint>Native driver: C: only when the driver can protect the system volume and the system is ready (the engine prepares it and asks for a restart), RAM or disk overlay (a disk overlay needs a driver that supports it; 4096 MiB is the default for C:), one overlay budget split evenly across the protected volumes (16 MiB to 16 GiB each), no exclusions, changes take effect at the next restart. Persistent spaces are configured on their own page and need the host volume thawed.</p>
     <div class="mt-3">@include('admin.protection.partials.provider-notice')</div>
     @if (! empty($nativeAdvice))<div class="mt-3">@include('admin.protection.partials.native-advice', ['advice' => $nativeAdvice, 'scope' => 'volume'])</div>@endif
-    <p class="pr-hint">Only the setting above is sent. The warning threshold must be lower than the critical one, and neither may exceed the size. A device refuses an overlay change while its filter is active in the current session (state_conflict).</p>
+    <p class="pr-hint">Only the setting above is sent. The warning threshold must be lower than the critical one, and neither may exceed the size. A device refuses an overlay change while its filter is active in the current session.</p>
 </section>

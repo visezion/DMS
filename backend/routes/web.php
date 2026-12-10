@@ -53,6 +53,7 @@ Route::middleware('guest')->group(function () use ($standaloneMode) {
     }
     Route::get('/admin/login', [AdminAuthController::class, 'loginForm'])->name('admin.login');
     Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:admin-login')->name('admin.login.submit');
+    Route::post('/admin/login/language', [AdminAuthController::class, 'guestLocale'])->name('admin.login.language');
     Route::get('/admin/login/captcha-refresh', [AdminAuthController::class, 'refreshCaptcha'])->name('admin.login.captcha.refresh');
     Route::get('/admin/login/mfa', [AdminAuthController::class, 'mfaForm'])->name('admin.login.mfa.form');
     Route::post('/admin/login/mfa', [AdminAuthController::class, 'verifyMfa'])->middleware('throttle:admin-login')->name('admin.login.mfa.verify');

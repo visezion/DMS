@@ -70,7 +70,7 @@ class EngineReleaseService
         if (array_key_exists('channel', $changes)) {
             $channel = (string) $changes['channel'];
             if (! in_array($channel, self::CHANNELS, true)) {
-                throw ProtectionException::validation(['channel' => ['channel must be one of: '.implode(', ', self::CHANNELS).'.']]);
+                throw ProtectionException::validation(['channel' => ['Must be one of: '.implode(', ', self::CHANNELS).'.']]);
             }
             if ($release->status === ProtectionEngineRelease::STATUS_ACTIVE && $channel !== $release->channel) {
                 throw ProtectionException::conflict('release_active', 'Retire the release before moving it to another channel.');
@@ -361,22 +361,22 @@ class EngineReleaseService
         $errors = [];
         $version = isset($meta['version']) && is_string($meta['version']) ? trim($meta['version']) : '';
         if (preg_match('/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/', $version) !== 1 || strlen($version) > 64) {
-            $errors['version'][] = 'version must look like 1.2.3 (optionally with a -prerelease or +build suffix).';
+            $errors['version'][] = 'Must look like 1.2.3 (optionally with a -prerelease or +build suffix).';
         }
 
         $channel = (string) ($meta['channel'] ?? 'stable');
         if (! in_array($channel, self::CHANNELS, true)) {
-            $errors['channel'][] = 'channel must be one of: '.implode(', ', self::CHANNELS).'.';
+            $errors['channel'][] = 'Must be one of: '.implode(', ', self::CHANNELS).'.';
         }
 
         $platform = (string) ($meta['platform'] ?? 'windows-x64');
         if (! in_array($platform, self::PLATFORMS, true)) {
-            $errors['platform'][] = 'platform must be one of: '.implode(', ', self::PLATFORMS).'.';
+            $errors['platform'][] = 'Must be one of: '.implode(', ', self::PLATFORMS).'.';
         }
 
         $notes = $meta['notes'] ?? null;
         if ($notes !== null && (! is_string($notes) || strlen($notes) > 2000)) {
-            $errors['notes'][] = 'notes must be text of at most 2000 characters.';
+            $errors['notes'][] = 'Must be text of at most 2000 characters.';
         }
 
         if ($errors !== []) {
@@ -398,7 +398,7 @@ class EngineReleaseService
             || str_contains($relative, "\0")
             || preg_match('#/\.#', $relative) === 1
         ) {
-            throw ProtectionException::validation(['artifact_path' => ['artifact_path must point to a file inside storage/app/'.self::STORAGE_DIR.'/.']]);
+            throw ProtectionException::validation(['artifact_path' => ['Must point to a file inside storage/app/'.self::STORAGE_DIR.'/.']]);
         }
         if (! Storage::disk('local')->exists($relative)) {
             throw ProtectionException::validation(['artifact_path' => ['The artifact file does not exist.']]);

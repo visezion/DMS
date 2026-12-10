@@ -141,7 +141,7 @@
 
             <label class="flex items-center gap-2 text-xs text-slate-700">
                 <input type="checkbox" name="queue_now" value="1" checked class="rounded border-slate-300">
-                Queue apply_policy jobs to current group members now
+                Queue policy jobs to current group members now
             </label>
 
             <button class="rounded-lg bg-skyline text-white px-4 py-2 text-sm">Apply Kiosk Lockdown Bundle</button>

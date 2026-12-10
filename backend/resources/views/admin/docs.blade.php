@@ -1249,11 +1249,11 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     $runbooks = ['Operations Runbook' => $operationsRunbook, 'Architecture' => $architectureDoc, 'Functions Guide' => $functionsGuide, 'Docs Maintenance Policy' => $docsPolicy];
                 @endphp
                 @if (app()->getLocale() !== 'en')
-                    <p class="text-sm text-slate-600" data-runbooks-english-only><span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium">English only</span> <span>The runbooks below are written in English and are not translated.</span></p>
+                    <x-ui.alert tone="info" data-runbooks-english-only><span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">English only</span> <span>The runbooks below are written in English and are not translated.</span> <span>Commands and file names stay exactly as written, so they can be copied as they are.</span></x-ui.alert>
                 @endif
                 @foreach ($runbooks as $runbookTitle => $runbookText)
                     <details class="dk-details" @if ($loop->first) open @endif>
-                        <summary>{{ $runbookTitle }}</summary>
+                        <summary>{{ $runbookTitle }}@if (app()->getLocale() !== 'en') <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800"><span>English only</span></span>@endif</summary>
                         <article lang="en" translate="no" class="{{ $runbookClass }}">{!! $renderRunbook($runbookText) !!}</article>
                     </details>
                 @endforeach

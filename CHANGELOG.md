@@ -57,6 +57,9 @@ The release workflow copies the section of a version into its GitHub release, so
   newest row of each PC is always kept. On an existing server, run the command once and reclaim the space (SQLite
   `VACUUM`, MySQL `OPTIMIZE TABLE device_health_snapshots`). Incident timelines also got an unchanged new version on
   every check-in; a new version is now written only when the incident summary or narrative changes.
+- Round 5 dashboard fixes: the print server list explains a connection error as a translated sentence with the address in code;
+  a new integration keeps its English default name when you do not change it; text areas show their placeholder in Turkish;
+  the DMS agent is called "ajan" everywhere in Turkish; a second PaperCut connection message uses "organization".
 
 ## [0.9.10] - 2026-12-09
 

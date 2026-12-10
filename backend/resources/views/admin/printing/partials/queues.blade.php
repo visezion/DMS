@@ -17,7 +17,7 @@
         @endphp
         <div class="mt-4 rounded-xl border border-slate-200 p-4" data-queues-server="{{ $id }}">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="font-medium text-slate-900" @if (! \App\Services\Printing\PrintStatusText::isDefaultServerName($s['instance']->name)) translate="no" @endif>{{ $s['instance']->name }}</h4>
+                <h4 class="font-medium text-slate-900" @if (! \App\Services\Printing\PrintStatusText::isDefaultServerName($s['instance']->name)) translate="no" @endif>{{ \App\Services\Printing\PrintStatusText::serverName($s['instance']->name) }}</h4>
                 @if ($can['manage'])
                     <form method="post" action="{{ route('admin.printing.servers.queues.import', ['serverId' => $id]) }}">@csrf<x-ui.button size="sm" type="submit" icon="download">Import queues</x-ui.button></form>
                 @endif

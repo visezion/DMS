@@ -20,7 +20,7 @@
             </li>
         @else
             <li data-advice-kind="persistent">
-                Creating or deleting a persistent space changes the volume layout, so the host volume must be thawed (<span class="pr-mono">persistent_space_requires_thawed</span>).
+                Creating or deleting a persistent space changes the volume layout, so the host volume must be thawed (<span class="pr-mono" translate="no">persistent_space_requires_thawed</span>).
                 <strong data-advice-frozen>{{ number_format($advice['frozen_hosts']) }}</strong> of {{ number_format($total) }} {{ $advice['frozen_hosts'] === 1 ? 'device has' : 'devices have' }} a frozen volume right now; thaw {{ $advice['frozen_hosts'] === 1 ? 'it' : 'them' }} first.
             </li>
         @endif

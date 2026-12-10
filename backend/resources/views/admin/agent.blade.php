@@ -106,7 +106,7 @@
                             <label class="block text-xs uppercase text-slate-500">Installer File</label>
                             <input name="installer" type="file" required class="w-full rounded-lg border border-slate-300 px-3 py-2" />
                             <label class="block text-xs uppercase text-slate-500">Notes</label>
-                            <textarea name="notes" placeholder="Notes" class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
+                            <textarea name="notes" placeholder="{{ \App\Support\Admin\UiText::t('Notes') }}" class="w-full rounded-lg border border-slate-300 px-3 py-2"></textarea>
                             <button class="rounded-lg bg-skyline px-4 py-2 text-sm text-white">Upload Release</button>
                         </form>
                     </div>

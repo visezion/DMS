@@ -16,9 +16,9 @@
             <span translate="no">{{ str_replace('_', ' ', (string) $field) }}</span>@unless ($loop->last), @endunless
         @else
             <span>{{ str_replace('_', ' ', (string) $field) }}:</span>
-            @if ($from === null || $from === '')<span>empty</span>@else<span translate="no">{{ $from }}</span>@endif
+            @if ($from === null || $from === '')<span>empty</span>@elseif ($field === 'status')<span>{{ $from }}</span>@else<span translate="no">{{ $from }}</span>@endif
             &rarr;
-            @if ($to === null || $to === '')<span>empty</span>@else<span translate="no">{{ $to }}</span>@endif
+            @if ($to === null || $to === '')<span>empty</span>@elseif ($field === 'status')<span>{{ $to }}</span>@else<span translate="no">{{ $to }}</span>@endif
             @unless ($loop->last);@endunless
         @endif
     @endforeach
@@ -33,7 +33,7 @@
 @elseif (in_array($event->type, ['retired', 'disposed'], true) && preg_match('/^(Retired|Disposed)(?: \((.*?)\))?(?:: (.*))?\.?$/s', $summary, $m))
     <span>{{ $m[1] }}</span>@if (! empty($m[2])) <span>Method:</span> <span translate="no">{{ $m[2] }}</span>@endif @if (! empty($m[3])) <span>Note:</span> <span translate="no">{{ $m[3] }}</span>@endif
 @elseif (preg_match('/^Status changed from (.+) to (.+)\.$/s', $summary, $m))
-    <span>Status changed:</span> <span translate="no">{{ $m[1] }}</span> &rarr; <span translate="no">{{ $m[2] }}</span>
+    <span>Status changed:</span> <span>{{ $m[1] }}</span> &rarr; <span>{{ $m[2] }}</span>
 @else
     <span translate="no">{{ $summary }}</span>
 @endif

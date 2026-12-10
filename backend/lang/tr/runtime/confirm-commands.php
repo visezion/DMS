@@ -47,8 +47,8 @@ return [
     'Waiting for confirmation (enables run_command without an allowlist).' => 'Onay bekleniyor (run_command değerini izin listesi olmadan etkinleştirir).',
     'Waiting for confirmation (enables run_command with # allowlisted hash(es)).' => 'Onay bekleniyor (run_command değerini # izin listeli özetle etkinleştirir).',
     'Policy saved but NOT sent: it is waiting for confirmation with a password.' => 'İlke kaydedildi ancak GÖNDERİLMEDİ: parola ile onay bekliyor.',
-    'Agent policy confirmed and sent to # device(s).' => 'Aracı ilkesi onaylandı ve # cihaza gönderildi.',
-    'That agent policy is waiting for confirmation with a password.' => 'Bu aracı ilkesi parola ile onay bekliyor.',
+    'Agent policy confirmed and sent to # device(s).' => 'Ajan ilkesi onaylandı ve # cihaza gönderildi.',
+    'That agent policy is waiting for confirmation with a password.' => 'Bu ajan ilkesi parola ile onay bekliyor.',
     'Your password (needed to widen run_command)' => 'Parolanız (run_command değerini genişletmek için gerekir)',
 
 ];

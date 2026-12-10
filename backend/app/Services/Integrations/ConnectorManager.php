@@ -12,6 +12,7 @@ use App\Models\ConnectorInstance;
 use App\Models\Printing\Printer;
 use App\Services\AuditLogger;
 use App\Support\Tenancy;
+use App\Support\UiTextLocalizer;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
@@ -82,8 +83,13 @@ class ConnectorManager
     {
         $manifest = $this->registry->manifest($connectorId);
         $name = $this->cleanName($name);
+        // The create form pre-fills the translated default name; when it is unchanged the English manifest name is stored, so the
+        // name is translated for each reader instead of being saved in one language.
+        if ($name === app(UiTextLocalizer::class)->translatePlain($manifest->name, 'tr')['text']) {
+            $name = $manifest->name;
+        }
         if ($connectorId === 'papercut' && ConnectorInstance::query()->where('connector', 'papercut')->exists()) {
-            throw ValidationException::withMessages(['connector' => 'This organisation already has a PaperCut connection. Edit that one instead.']);
+            throw ValidationException::withMessages(['connector' => 'This organization already has a PaperCut connection. Edit that one instead.']);
         }
         [$config, $secrets] = $this->split($manifest, $input, []);
         $errors = $this->validator->validate($manifest->schema, $config + $secrets);

@@ -12,6 +12,7 @@
             <p>- Lockdown policy names follow the page language, and a policy category an admin made up is shown as typed in both languages.</p>
             <p>- Protection actions aimed at several PCs now always open the review page first. Single-PC harmless actions still run at once.</p>
             <p>- Fixed: the database grew by about 300 KB per PC for every check-in. Only the newest health snapshot of a PC keeps the full telemetry, and history older than 30 days is deleted every night (the newest record of each PC is kept).</p>
+            <p>- Round 5 fixes: the print server list explains a connection error in plain words, a new integration keeps its English default name when you do not change it, text areas show their placeholder in Turkish, and the DMS agent is called ajan everywhere in Turkish.</p>
             <p>- Pilot: tested with automated tests only. A real Samba print server and a live PaperCut server have not been tested end to end yet.</p>
         </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-before-enroll">

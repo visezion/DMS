@@ -25,8 +25,10 @@
 
     @if ($result)
         <div class="mb-4 rounded-2xl border border-violet-200 bg-violet-50 p-4" data-ai-result>
-            <p class="text-xs font-semibold uppercase text-violet-800">{{ $result['mode'] === 'ai' ? 'AI proposal (not applied)' : 'Rule-based answer' }}@if ($result['model']), {{ $result['model'] }}@endif</p>
-            <p class="mt-2 whitespace-pre-line text-sm">{{ $result['text'] }}</p>
+            @php $answerEnglishOnly = app()->getLocale() !== 'en'; @endphp
+            <p class="text-xs font-semibold uppercase text-violet-800"><span>{{ $result['mode'] === 'ai' ? 'AI proposal (not applied)' : 'Rule-based answer' }}</span>@if ($result['model'])<span>, </span><span translate="no">{{ $result['model'] }}</span>@endif</p>
+            <p class="mt-2 whitespace-pre-line text-sm" @if ($answerEnglishOnly) lang="en" translate="no" @endif data-ai-answer>{{ $result['text'] }}</p>
+            @if ($answerEnglishOnly)<p class="mt-1 text-[11px] text-slate-600">Answers are written in English. The labels around them follow your language.</p>@endif
             @if (! empty($result['workflow_id']))<p class="mt-2 text-sm"><a class="underline" href="{{ route('admin.automation.workflows.show', $result['workflow_id']) }}">Open the draft to review it</a></p>@endif
             @if (! empty($result['comment_id']))<p class="mt-2 text-xs text-slate-600">Saved as an internal draft comment on the ticket. Only a person can publish it.</p>@endif
         </div>
@@ -65,7 +67,7 @@
             @if ($tickets->isEmpty())
                 <p class="mt-2 text-sm text-slate-500" data-ai-empty>No tickets yet.</p>
             @else
-                <select name="ticket_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($tickets as $t)<option value="{{ $t->id }}">#{{ $t->number }} {{ \Illuminate\Support\Str::limit($t->subject, 60) }}</option>@endforeach</select>
+                <select name="ticket_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($tickets as $t)<option value="{{ $t->id }}" translate="no">{{ $t->reference() }} {{ \Illuminate\Support\Str::limit($t->subject, 60) }}</option>@endforeach</select>
             @endif
             <x-ui.button type="submit" class="mt-2" :disabled="$tickets->isEmpty()">Draft reply</x-ui.button>
         </form>

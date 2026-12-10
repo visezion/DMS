@@ -12,7 +12,7 @@
         $staleThresholdMinutes = (int) data_get($freshness, 'stale_after_minutes', 120);
         $staleHealthDevices = (int) data_get($freshness, 'stale_health_devices', 0);
         $missingHealthDevices = (int) data_get($freshness, 'health_missing_devices', 0);
-        $fleetAverage = isset($metrics['fleet_average']) ? number_format((float) $metrics['fleet_average'], 1) : 'N/A';
+        $fleetAverage = isset($metrics['fleet_average']) ? \App\Support\LocaleNumber::format((float) $metrics['fleet_average'], 1) : 'N/A';
         $heroBadges = [
             ['class' => 'ei-chip ei-chip-primary', 'label' => 'Average score: '.$fleetAverage],
             ['class' => 'ei-chip', 'label' => 'Devices needing attention: '.$needsAttentionCount],
@@ -211,7 +211,7 @@
                             </span>
                         </div>
                         <div class="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
-                            <span class="ei-chip px-2 py-1">Confidence {{ number_format((float) $finding->confidence, 0) }}</span>
+                            <span class="ei-chip px-2 py-1">Confidence {{ \App\Support\LocaleNumber::format((float) $finding->confidence, 0) }}</span>
                             <span class="ei-chip px-2 py-1">Seen {{ optional($finding->last_seen_at)->diffForHumans() }}</span>
                         </div>
                         @if ($finding->device_id)

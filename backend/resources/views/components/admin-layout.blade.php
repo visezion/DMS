@@ -404,6 +404,11 @@
     @include('partials.design-system')
     @include('partials.navigation-extras')
     @include('partials.branding-head')
+    @php
+        // CSS cannot be translated by the page translator: the Show / Hide cue of disclosure sections gets its words here.
+        $uiPhrase = fn (string $word): string => addcslashes(app(\App\Support\UiTextLocalizer::class)->translatePlain($word, app()->getLocale())['text'], '"\\<>&');
+    @endphp
+    <style>:root { --ui-details-show: "{!! $uiPhrase('Show') !!}"; --ui-details-hide: "{!! $uiPhrase('Hide') !!}"; }</style>
 </head>
 <body
     class="min-h-screen text-ink admin-layout-shell"

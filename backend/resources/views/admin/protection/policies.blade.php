@@ -148,7 +148,7 @@
                     </select>
                 </div>
                 <p class="hidden max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950" data-vhdx-policy-notice role="note">DMS Native Protection (<span class="pr-mono">vhdx</span>) is experimental and not production-ready. BitLocker is not available with this provider.</p>
-                <textarea id="p-config" name="config" rows="9" class="pr-field pr-mono text-xs" placeholder='{"provider": "vhdx", "volumes": [{"volume": "C:", "protect": true}]}' required>{{ old('config') }}</textarea>
+                <textarea id="p-config" translate="no" name="config" rows="9" class="pr-field pr-mono text-xs" placeholder='{"provider": "vhdx", "volumes": [{"volume": "C:", "protect": true}]}' required>{{ old('config') }}</textarea>
                 @error('config')<p class="pr-error">{{ $message }}</p>@enderror
                 <button type="submit" class="pr-btn pr-btn-secondary">Validate</button>
             </form>

@@ -7,7 +7,7 @@
     <p class="mt-1 text-sm text-slate-600">Start from an Ubuntu 22.04 or 24.04 server that you joined to your domain. DMS makes a key so it can manage queues, and a script that you run once on the server. First add the server above ("Add a CUPS server"), then follow the three steps here.</p>
     <details class="mt-2 text-sm text-slate-600" data-server-setup-tls>
         <summary class="cursor-pointer font-medium">About encryption (ipps)</summary>
-        <p class="mt-2">DMS cannot issue a certificate for another server: its internal CA only issues the DMS server certificate. CUPS creates its own self-signed certificate, so ipps:// works only on PCs that trust that certificate. Plain ipp:// on your LAN is not encrypted. You choose per print server with the "Use TLS" setting of the connector (it is on by default); leave it on only when your PCs trust the CUPS certificate. The script prints the CUPS certificate at its end: paste it into "CA certificate" of the print server, or install it on the PCs. Otherwise printing over ipps fails; turn "Use encrypted IPP" off for a first test on a trusted LAN.</p>
+        <p class="mt-2">DMS cannot issue a certificate for another server: its internal CA only issues the DMS server certificate. CUPS creates its own self-signed certificate, so ipps:// works only on PCs that trust that certificate. Plain ipp:// on your LAN is not encrypted. You choose per print server with the "Use encrypted IPP (ipps)" setting of the connector (it is on by default); leave it on only when your PCs trust the CUPS certificate. The script prints the CUPS certificate at its end: paste it into "CA certificate" of the print server, or install it on the PCs. Otherwise printing over ipps fails; turn "Use encrypted IPP (ipps)" off for a first test on a trusted LAN.</p>
     </details>
     @if (! $can['integrations'])
         <p class="mt-3 text-sm text-slate-600">You need the integrations permission to prepare a print server.</p>
@@ -23,7 +23,7 @@
                 $scriptHere = ($made['server'] ?? null) === (string) $id ? $made : null;
             @endphp
             <div class="mt-4 rounded-xl border border-slate-200 p-4" data-setup-server="{{ $id }}">
-                <h4 class="font-medium text-slate-900" @if (! \App\Services\Printing\PrintStatusText::isDefaultServerName($s['instance']->name)) translate="no" @endif>{{ $s['instance']->name }}</h4>
+                <h4 class="font-medium text-slate-900" @if (! \App\Services\Printing\PrintStatusText::isDefaultServerName($s['instance']->name)) translate="no" @endif>{{ \App\Services\Printing\PrintStatusText::serverName($s['instance']->name) }}</h4>
                 <ol class="mt-2 space-y-4 text-sm">
                     <li>
                         <p class="font-medium">1. Make the DMS key</p>

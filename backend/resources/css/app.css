@@ -1495,6 +1495,20 @@ html[data-theme="dark"] body.admin-auth-mfa .text-slate-400 {
     color: var(--theme-text-muted) !important;
 }
 
+/* Light theme: the muted slate-400 text (relative times, hints) is below 4.5:1 on white; use slate-500 (4.8:1) except on dark surfaces. */
+html:not([data-theme="dark"]) body.admin-layout-shell .text-slate-400:not(aside *, pre *, [class*="bg-slate-9"] *, [class*="bg-slate-8"] *, [class*="bg-slate-9"], [class*="bg-slate-8"]) {
+    color: rgb(100 116 139);
+}
+
+/* Disclosure cue of "Technical details" sections: the translated words come from the admin layout (--ui-details-show / --ui-details-hide). */
+html .protection-shell details.pr-tech > summary::after {
+    content: var(--ui-details-show, "Show");
+}
+
+html .protection-shell details.pr-tech[open] > summary::after {
+    content: var(--ui-details-hide, "Hide");
+}
+
 html[data-theme="dark"] body.admin-layout-shell input:not([type="checkbox"]):not([type="radio"]),
 html[data-theme="dark"] body.admin-layout-shell select,
 html[data-theme="dark"] body.admin-layout-shell textarea,

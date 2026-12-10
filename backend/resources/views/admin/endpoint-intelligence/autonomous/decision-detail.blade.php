@@ -12,7 +12,7 @@
                     <h3 class="text-lg font-semibold text-slate-900">{{ \App\Support\EnumLabel::action($decision->recommended_action, 'manual_review') }}</h3>
                     <p class="mt-1 text-sm text-slate-500"><span>{{ \App\Support\EnumLabel::words($decision->trigger_source) }}</span> · <span>{{ \App\Support\AutonomyLabels::status($decision->status) }}</span></p>
                 </div>
-                <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-sm text-slate-700">{{ number_format((float) $decision->confidence_score, 1) }} confidence</span>
+                <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-sm text-slate-700">{{ \App\Support\LocaleNumber::format((float) $decision->confidence_score,2) }} confidence</span>
             </div>
             <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Rationale</p>
@@ -20,7 +20,7 @@
             </div>
             <div class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
                 <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Execution Context</p>
-                <pre class="mt-2 overflow-x-auto text-xs text-slate-700">{{ json_encode($decision->input_context, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                <pre class="mt-2 overflow-x-auto text-xs text-slate-700">{{ json_encode($decision->input_context, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
             </div>
         </article>
         <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -30,10 +30,10 @@
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                         <div class="flex items-center justify-between gap-3">
                             <p class="text-sm font-medium text-slate-900">{{ $evidence->factor_name }}</p>
-                            <span class="text-xs text-slate-500">weight {{ number_format((float) $evidence->factor_weight, 2) }} · value {{ number_format((float) $evidence->factor_value, 1) }}</span>
+                            <span class="text-xs text-slate-500">weight {{ \App\Support\LocaleNumber::format((float) $evidence->factor_weight, 2) }} · value {{ \App\Support\LocaleNumber::format((float) $evidence->factor_value, 1) }}</span>
                         </div>
                         @if(!empty($evidence->notes))
-                            <pre class="mt-2 overflow-x-auto text-xs text-slate-600">{{ json_encode($evidence->notes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                            <pre class="mt-2 overflow-x-auto text-xs text-slate-600">{{ json_encode($evidence->notes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
                         @endif
                     </div>
                 @empty
@@ -50,7 +50,7 @@
                             <span class="text-xs text-slate-500">{{ \App\Support\EnumLabel::words($result->execution_status) }}</span>
                         </div>
                         @if(!empty($result->command_payload))
-                            <pre class="mt-2 overflow-x-auto text-xs text-slate-600">{{ json_encode($result->command_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                            <pre class="mt-2 overflow-x-auto text-xs text-slate-600">{{ json_encode($result->command_payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
                         @endif
                     </div>
                 @empty

@@ -26,6 +26,8 @@ final class PrintingRules
 
     public const NAME = '^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$';
     public const HOST = '^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*$';
+    /** HOST for connector config schemas: a dotted quad must be a real IPv4 address (octets 0-255), so 999.1.1.1 is refused. */
+    public const HOST_STRICT = '^(?!(?=\d+\.\d+\.\d+\.\d+$)(?!(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$))[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*$';
     public const QUEUE = '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$';
     public const DRIVER = '^[A-Za-z0-9][A-Za-z0-9 ()._+,/-]{0,199}$';
     public const IPP_PATH = '^/[A-Za-z0-9._/-]{0,200}$';

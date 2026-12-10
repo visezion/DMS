@@ -110,11 +110,10 @@
                             <p class="mb-1 font-mono text-[11px] text-slate-600">{{ $job->id }}</p>
                             <p class="text-slate-700">
                                 <span class="font-medium">Target:</span>
-                                {{ $job->target_type === 'group'
-                                    ? 'Group: '.($groupNames[$job->target_id] ?? $job->target_id)
-                                    : 'Device: '.($deviceNames[$job->target_id] ?? $job->target_id) }}
+                                <span>{{ $job->target_type === 'group' ? 'Group:' : 'Device:' }}</span>
+                                <span translate="no">{{ $job->target_type === 'group' ? ($groupNames[$job->target_id] ?? $job->target_id) : ($deviceNames[$job->target_id] ?? $job->target_id) }}</span>
                             </p>
-                            <p class="text-slate-700"><span class="font-medium">Job:</span> {{ $job->job_type }} | <span class="font-medium">Status:</span> {{ $job->status }} | <span class="font-medium">Created:</span> {{ $job->created_at }}</p>
+                            <p class="text-slate-700"><span class="font-medium">Job:</span> <span>{{ \App\Support\Admin\JobTypeLabel::label($job->job_type) }}</span> | <span class="font-medium">Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($job->status) }}</span> | <span class="font-medium">Created:</span> {{ $job->created_at?->isoFormat('L LT') }}</p>
                             @if($summary)
                                 <p class="text-slate-700"><span class="font-medium">Runs:</span> {{ $summary->total_runs }} | <span class="font-medium">Success:</span> {{ $summary->success_runs }} | <span class="font-medium">Failed:</span> {{ $summary->failed_runs }} | <span class="font-medium">Pending:</span> {{ $summary->pending_runs }}</p>
                             @endif

@@ -31,5 +31,5 @@
         @endif
         @error('public_base_url')<p class="pr-error">{{ $message }}</p>@enderror
     </div>
-    <p class="pr-hint">The engine cannot be installed or upgraded while the device's current session is protected (it answers state_conflict). Thaw such a device first, install, then freeze it again.</p>
+    <p class="pr-hint">The engine cannot be installed or upgraded while the device's current session is protected. Thaw such a device first, install, then freeze it again.</p>
 </section>

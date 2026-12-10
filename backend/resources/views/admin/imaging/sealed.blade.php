@@ -13,7 +13,7 @@
 
         @if ($revealed)
             <x-ui.card title="Image token of {{ $revealed['profile']->name }}" icon="key-round" data-imaging-seal-token>
-                <x-ui.alert tone="warning"><div>Anyone with this token can enrol PCs into <strong>{{ $revealed['profile']->group?->name ?? 'the group' }}</strong> until the profile expires or is revoked. It is baked into every image sealed with it: revoke the profile if an image leaks.</div></x-ui.alert>
+                <x-ui.alert tone="warning"><div><span>Anyone with this token can enrol PCs into</span> <strong>@if ($revealed['profile']->group)<span translate="no">{{ $revealed['profile']->group->name }}</span>@else<span>the group</span>@endif</strong><span>.</span> <span>This stays so until the profile expires or is revoked. It is baked into every image sealed with it: revoke the profile if an image leaks.</span></div></x-ui.alert>
                 <p class="mt-3 text-sm font-medium">Token</p>
                 <pre class="mt-1 select-all whitespace-pre-wrap break-all rounded bg-slate-100 p-2 text-xs" data-seal-token>{{ $revealed['token'] }}</pre>
                 <p class="mt-3 text-sm font-medium">Install a sealed agent on a fresh reference PC (never enrolled)</p>
@@ -55,11 +55,11 @@
             <x-ui.card title="Create a profile" icon="plus">
                 <form method="POST" action="{{ route('admin.imaging.sealed.store') }}" class="grid gap-3 md:grid-cols-3" data-imaging-seal-create>@csrf
                     <x-ui.field label="Name" for="s-name"><input id="s-name" class="ds-input" name="name" required maxlength="120" value="{{ old('name', 'Lab image 2027') }}"></x-ui.field>
-                    <x-ui.field label="Group the PCs join" for="s-group"><select id="s-group" class="ds-select" name="group_id">@foreach ($groups as $g)<option value="{{ $g->id }}">{{ $g->name }}</option>@endforeach</select></x-ui.field>
+                    <x-ui.field label="Group the PCs join" for="s-group"><select id="s-group" class="ds-select" name="group_id">@foreach ($groups as $g)<option value="{{ $g->id }}" @selected((string) old('group_id') === (string) $g->id)>{{ $g->name }}</option>@endforeach</select></x-ui.field>
                     <x-ui.field label="PCs it may enrol" for="s-uses"><input id="s-uses" type="number" min="1" max="5000" class="ds-input" name="max_uses" value="{{ old('max_uses', 200) }}"></x-ui.field>
                     <x-ui.field label="Valid for days" for="s-days" help="As long as the image will be used (up to 2 years)."><input id="s-days" type="number" min="1" max="730" class="ds-input" name="days" value="{{ old('days', 365) }}"></x-ui.field>
-                    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="domain_join" value="1"> Join the PCs to the domain after they enrol (offline domain join; for images deployed without their own domain join)</label>
-                    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="reuse_records" value="1" checked> Keep the record of a PC that was in the group before (same SMBIOS UUID and serial number, silent for {{ \App\Services\Imaging\AgentSealService::REUSE_SILENT_MINUTES }} minutes)</label>
+                    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="domain_join" value="1" @checked(old('domain_join'))> Join the PCs to the domain after they enrol (offline domain join; for images deployed without their own domain join)</label>
+                    <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="reuse_records" value="1" @checked($errors->any() ? old('reuse_records') : true)> Keep the record of a PC that was in the group before (same SMBIOS UUID and serial number, silent for {{ \App\Services\Imaging\AgentSealService::REUSE_SILENT_MINUTES }} minutes)</label>
                     <div class="md:col-span-3"><x-ui.button type="submit" variant="primary" icon="plus">Create profile</x-ui.button></div>
                 </form>
             </x-ui.card>
@@ -72,10 +72,10 @@
                 @else
                     <form method="POST" action="{{ route('admin.imaging.sealed.seal', $active->first()) }}" class="grid gap-3 md:grid-cols-3" data-imaging-seal-pc
                           onsubmit="this.action = this.dataset.base.replace('__P__', this.querySelector('[name=profile]').value)" data-base="{{ route('admin.imaging.sealed.seal', ['profile' => '__P__']) }}">@csrf
-                        <x-ui.field label="Reference PC" for="s-device"><select id="s-device" class="ds-select" name="device_id">@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }} (agent {{ $d->agent_version ?: '?' }})</option>@endforeach</select></x-ui.field>
-                        <x-ui.field label="Profile" for="s-profile"><select id="s-profile" class="ds-select" name="profile">@foreach ($active as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select></x-ui.field>
+                        <x-ui.field label="Reference PC" for="s-device"><select id="s-device" class="ds-select" name="device_id">@foreach ($devices as $d)<option value="{{ $d->id }}" @selected((string) old('device_id') === (string) $d->id)>{{ $d->hostname }} ({{ __('imaging.agent_label') }} {{ $d->agent_version ?: '?' }})</option>@endforeach</select></x-ui.field>
+                        <x-ui.field label="Profile" for="s-profile"><select id="s-profile" class="ds-select" name="profile">@foreach ($active as $p)<option value="{{ $p->id }}" @selected((string) old('profile') === (string) $p->id)>{{ $p->name }}</option>@endforeach</select></x-ui.field>
                         <x-ui.field label="Reason" for="s-reason"><input id="s-reason" class="ds-input" name="reason" required minlength="5" maxlength="500" value="{{ old('reason') }}"></x-ui.field>
-                        <x-ui.field label="Type SEAL to confirm" for="s-confirm"><input id="s-confirm" class="ds-input" name="confirm" required autocomplete="off"></x-ui.field>
+                        <x-ui.field label="Type SEAL to confirm" for="s-confirm" help="Type the word SEAL in capital letters, in English, whatever the language of the page."><input id="s-confirm" class="ds-input" name="confirm" required autocomplete="off"></x-ui.field>
                         <div class="md:col-span-3"><x-ui.button type="submit" variant="danger" icon="lock">Seal this PC</x-ui.button></div>
                     </form>
                 @endif

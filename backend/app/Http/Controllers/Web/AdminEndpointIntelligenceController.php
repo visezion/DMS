@@ -492,6 +492,11 @@ class AdminEndpointIntelligenceController extends Controller
         $recommendedActions = is_array($answer['recommended_actions'] ?? null) ? $answer['recommended_actions'] : [];
         $needsApproval = collect($recommendedActions)->contains(fn (mixed $action): bool => (bool) data_get($action, 'approval_required', false));
 
+        // The page counters (header chip and tiles) after this answer was stored, so they are right without a reload.
+        $result['metrics'] = [
+            'assistant_messages' => AssistantMessage::query()->count(),
+            'sessions_24h' => AssistantSession::query()->where('created_at', '>=', now()->subDay())->count(),
+        ];
         $result['flow'] = [
             'mode' => (string) ($payload['mode'] ?? 'investigate'),
             'risk_level' => (string) ($answer['risk_level'] ?? 'unknown'),

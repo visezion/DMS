@@ -28,7 +28,7 @@ return [
     'admin.printing.printers.index' => [
         'purpose' => 'Every printer DMS can put on your PCs, with its kind, address and how many PCs or groups get it.',
         'actions' => [
-            'Click Add a printer to create one (needs the printing manage permission).',
+            'Click Add a printer to create one (needs the "Manage printing" permission).',
             'Click Edit on a row to change it, choose who gets it or delete it.',
         ],
         'sees' => [
@@ -61,7 +61,7 @@ return [
         'purpose' => 'Change one printer, choose which groups and PCs get it, or delete it.',
         'actions' => [
             'Change the fields and click Save. The PCs that have this printer are updated at their next sync.',
-            'Add or remove a group or a PC under Who gets this printer (needs the printing deploy permission).',
+            'Add or remove a group or a PC under Who gets this printer (needs the "Assign printers to computers" permission).',
             'Delete the printer at the bottom of the page.',
         ],
         'sees' => [
@@ -78,7 +78,7 @@ return [
     'admin.printing.servers' => [
         'purpose' => 'The CUPS and Samba print servers your printers come from. DMS connects to servers you run; it installs none.',
         'actions' => [
-            'Click Add a CUPS server or Add a Samba or Windows print server to connect one (needs the settings manage permission).',
+            'Click Add a CUPS server or Add a Samba or Windows print server to connect one (needs the "Manage settings" permission).',
             'Click Edit on a row to change its address or turn SSH queue management on or off.',
             'Use Import queues to list the queues of a CUPS server and add them as printers in one click; Create queue and Remove queue ask for your password again.',
             'Use Prepare a new print server to make the DMS SSH key, get the setup script for the server and pin its host key.',

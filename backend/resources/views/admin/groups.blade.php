@@ -38,7 +38,7 @@
                 <article class="group-card rounded-2xl p-4" data-group-card data-search="{{ $searchText }}">
                     <div class="min-w-0">
                         <h2 class="text-base font-semibold text-slate-900" translate="no">{{ $group->name }}</h2>
-                        <p class="mt-1 max-w-2xl text-[1px] leading-5 text-slate-400">{{ $description }}</p>
+                        <p class="mt-1 max-w-2xl text-sm leading-5 text-slate-600 dark:text-slate-300">{{ $description }}</p>
                     </div>
 
                     <div class="metric-grid">

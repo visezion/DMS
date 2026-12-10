@@ -17,7 +17,7 @@
                 <tbody>
                 @foreach ($servers as $s)
                     <tr class="border-t border-slate-100" data-server="{{ $s['instance']->id }}">
-                        <td class="py-2 pr-3 font-medium" @if (! \App\Services\Printing\PrintStatusText::isDefaultServerName($s['instance']->name)) translate="no" @endif>{{ $s['instance']->name }}</td>
+                        <td class="py-2 pr-3 font-medium" @if (! \App\Services\Printing\PrintStatusText::isDefaultServerName($s['instance']->name)) translate="no" @endif>{{ \App\Services\Printing\PrintStatusText::serverName($s['instance']->name) }}</td>
                         <td class="py-2 pr-3">{{ $s['instance']->connector === 'cups' ? 'CUPS' : 'Samba or Windows' }}</td>
                         <td class="py-2 pr-3" translate="no">{{ $s['host'] }}</td>
                         <td class="py-2 pr-3">{{ $s['ssh'] ? 'SSH on' : ($s['ssh_waiting'] ? 'Waiting for the host key' : 'Off') }}</td>
@@ -29,7 +29,7 @@
                                 <x-ui.badge tone="success" label="Answers" />
                             @else
                                 <x-ui.badge tone="danger" label="Does not answer" />
-                                @if ($s['error'] !== '')<div class="mt-1 text-xs text-slate-600">{{ $s['error'] }}</div>@endif
+                                @if ($s['error'] !== '')@php $srvErr = \App\Support\IntegrationErrorText::explain((string) $s['error']); @endphp<div class="mt-1 text-xs text-slate-600"><span>{{ $srvErr['plain'] }}</span>@if ($srvErr['detail']) <code translate="no" class="break-all">{{ $srvErr['detail'] }}</code>@endif</div>@endif
                                 @if ($can['integrations'])<a class="text-xs underline" href="{{ route('admin.integrations.edit', ['id' => $s['instance']->id]) }}">Test the connection</a>@endif
                             @endif
                         </td>

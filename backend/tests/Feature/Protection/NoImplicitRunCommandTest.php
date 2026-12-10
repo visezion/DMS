@@ -97,7 +97,7 @@ class NoImplicitRunCommandTest extends TestCase
 
         $this->actingAs($admin)->get(route('admin.jobs'))
             ->assertOk()
-            ->assertSee('run_command is off by default on agents', false)
+            ->assertSee('Run command is off by default on agents', false)
             ->assertSee('signed agent policy', false);
     }
 

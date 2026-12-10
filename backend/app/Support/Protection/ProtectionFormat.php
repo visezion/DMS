@@ -255,6 +255,23 @@ final class ProtectionFormat
     }
 
     /**
+     * The readable name of a form field for an error list: the validation attribute name of the language, else the field key with
+     * spaces, with the first letter in capitals the way the language writes them (Turkish i becomes a dotted capital).
+     */
+    public static function fieldLabel(string $field): string
+    {
+        $bare = (string) preg_replace('/^(params|config|payload)\./', '', $field);
+        $key = 'validation.attributes.'.$bare;
+        $named = trans($key);
+        $label = $named !== $key ? (string) $named : str_replace(['.', '_'], ' ', $bare);
+
+        $first = mb_substr($label, 0, 1);
+        $upper = (str_starts_with((string) app()->getLocale(), 'tr') && $first === 'i') ? 'İ' : mb_strtoupper($first);
+
+        return $upper.mb_substr($label, 1);
+    }
+
+    /**
      * Plain-language hint for an error code (contract section 6 plus the codes the server itself produces).
      */
     public static function errorHint(?string $code): ?string

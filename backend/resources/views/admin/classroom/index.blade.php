@@ -35,7 +35,7 @@
                 <div class="flex items-start justify-between gap-2">
                     <div>
                         <h3 class="text-base font-semibold text-slate-900" translate="no">{{ $room->name }}</h3>
-                        <p class="text-xs text-slate-500">@if (collect([$room->building, $room->site])->filter()->isNotEmpty())<span translate="no">{{ collect([$room->building, $room->site])->filter()->implode(', ') }}</span>@else<span>No building set</span>@endif @if ($room->capacity)&middot; <span>seats {{ $room->capacity }}</span>@endif</p>
+                        <p class="text-xs text-slate-500">@if (collect([$room->building, $room->site])->filter()->isNotEmpty())<span translate="no">{{ collect([$room->building, $room->site])->filter()->implode(', ') }}</span>@else<span>No building set</span>@endif @if ($room->capacity)&middot; <span>{{ $room->capacity }} seats</span>@endif</p>
                     </div>
                     <x-protection.badge :tone="$run ? 'emerald' : 'slate'">{{ $run ? ($run->exam_mode ? 'exam running' : 'class running') : 'free' }}</x-protection.badge>
                 </div>

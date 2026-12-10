@@ -261,7 +261,7 @@ class ProtectionScheduleController extends ProtectionWebController
             'recurrence_type' => 'weekly', 'recurrence_interval' => 1, 'weekdays' => [5], 'day_of_month' => 1,
             'start_date' => now()->format('Y-m-d'), 'end_date' => '', 'local_start_time' => '19:00', 'timezone' => (string) config('app.timezone', 'UTC'),
             'duration_minutes' => 120, 'require_no_users' => false, 'restart_delay_seconds' => 120,
-            'notify_title' => 'Scheduled maintenance', 'notify_message' => 'This computer will restart for maintenance.',
+            'notify_title' => __('protection-review.notify_title'), 'notify_message' => __('protection-review.notify_message'),
             'max_concurrency' => 10, 'enabled' => true,
         ] + MaintenanceInput::values([]);
     }

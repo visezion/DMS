@@ -1,6 +1,6 @@
 <section class="rounded-2xl border border-amber-300 bg-amber-50 p-5 shadow-sm">
     <h3 class="font-semibold text-amber-950">Persistent spaces</h3>
-    <p class="mt-1 text-sm text-amber-950">The native driver supports persistent spaces (up to 8 per volume, 64 MiB to 1 TiB each). Creating or deleting one changes the volume layout, so the host volume must be <strong>thawed</strong>; a frozen device refuses it with <span class="pr-mono">persistent_space_requires_thawed</span>. The UWF provider refuses non-empty lists with <span class="pr-mono">provider_unavailable</span>. Removing all spaces is always a valid request.</p>
+    <p class="mt-1 text-sm text-amber-950">The native driver supports persistent spaces (up to 8 per volume, 64 MiB to 1 TiB each). Creating or deleting one changes the volume layout, so the host volume must be <strong>thawed</strong>; a frozen device refuses it with <span class="pr-mono" translate="no">persistent_space_requires_thawed</span>. The UWF provider refuses non-empty lists with <span class="pr-mono" translate="no">provider_unavailable</span>. Removing all spaces is always a valid request.</p>
     @if (! empty($nativeAdvice))<div class="mt-3">@include('admin.protection.partials.native-advice', ['advice' => $nativeAdvice, 'scope' => 'persistent'])</div>@endif
     <div class="mt-3 grid gap-3 sm:grid-cols-2">
         <div>

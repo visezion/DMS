@@ -82,7 +82,7 @@ class ProtectionReleaseController extends ProtectionWebController
                 $problems = [];
                 $version = $meta['version'] ?? null;
                 if (! is_string($version) || preg_match('/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/', trim($version)) !== 1 || strlen(trim($version)) > 64) {
-                    $problems['version'] = ['version must look like 1.2.3 (optionally with a -prerelease or +build suffix).'];
+                    $problems['version'] = ['Must look like 1.2.3 (optionally with a -prerelease or +build suffix).'];
                 }
                 $problems['artifact'] = ['Choose an artifact file to upload, or give the path of a file in storage/app/'.EngineReleaseService::STORAGE_DIR.'.'];
 

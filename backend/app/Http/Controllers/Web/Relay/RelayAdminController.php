@@ -17,6 +17,12 @@ use Illuminate\Validation\Rule;
 /** Admin console for branch relays: status from heartbeats, registration, one-time enrolment tokens, disable and revoke. */
 class RelayAdminController extends Controller
 {
+    /** Hexadecimal, optionally with colons between the bytes. */
+    private const SERIAL_PATTERN = '/^[0-9A-Fa-f]+(?::[0-9A-Fa-f]+)*$/';
+
+    /** SHA-256: 64 hex characters, or 32 pairs separated by colons. */
+    private const FINGERPRINT_PATTERN = '/^(?:[0-9A-Fa-f]{64}|(?:[0-9A-Fa-f]{2}:){31}[0-9A-Fa-f]{2})$/';
+
     public function __construct(private readonly RelayService $relays, private readonly AuditLogger $audit)
     {
     }
@@ -45,11 +51,13 @@ class RelayAdminController extends Controller
             'site' => ['nullable', 'string', 'max:190'],
             'url' => ['nullable', 'url:http,https', 'max:500'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'client_cert_serial' => ['nullable', 'string', 'max:128'],
-            'client_cert_fingerprint' => ['nullable', 'string', 'max:128'],
+            'client_cert_serial' => ['nullable', 'string', 'max:128', 'regex:'.self::SERIAL_PATTERN],
+            'client_cert_fingerprint' => ['nullable', 'string', 'max:128', 'regex:'.self::FINGERPRINT_PATTERN],
         ], [
             // Said in full: "format is invalid" did not tell what a relay id may look like (GUI test).
             'relay_id.regex' => 'A relay id may only hold letters, digits, dots, dashes and underscores, and must start with a letter or digit (for example branch-north).',
+            'client_cert_serial.regex' => 'The certificate serial number must be hexadecimal (digits 0-9 and letters A-F, optionally separated by colons).',
+            'client_cert_fingerprint.regex' => 'The SHA-256 fingerprint must be 64 hexadecimal characters (digits 0-9 and letters A-F), optionally written as 32 pairs separated by colons.',
         ]);
         $relay = $this->relays->create($data, $user->id);
         $issued = $this->relays->createToken($relay, $user->id);
@@ -68,8 +76,11 @@ class RelayAdminController extends Controller
             'site' => ['nullable', 'string', 'max:190'],
             'url' => ['nullable', 'url:http,https', 'max:500'],
             'notes' => ['nullable', 'string', 'max:2000'],
-            'client_cert_serial' => ['nullable', 'string', 'max:128'],
-            'client_cert_fingerprint' => ['nullable', 'string', 'max:128'],
+            'client_cert_serial' => ['nullable', 'string', 'max:128', 'regex:'.self::SERIAL_PATTERN],
+            'client_cert_fingerprint' => ['nullable', 'string', 'max:128', 'regex:'.self::FINGERPRINT_PATTERN],
+        ], [
+            'client_cert_serial.regex' => 'The certificate serial number must be hexadecimal (digits 0-9 and letters A-F, optionally separated by colons).',
+            'client_cert_fingerprint.regex' => 'The SHA-256 fingerprint must be 64 hexadecimal characters (digits 0-9 and letters A-F), optionally written as 32 pairs separated by colons.',
         ]);
         $before = $relay->only(['name', 'site', 'url', 'client_cert_serial', 'client_cert_fingerprint']);
         $relay->forceFill([

@@ -4,6 +4,11 @@
 // here, so "device_id" reads "The device field is required." instead of "The device id field ...". Names not listed are turned into
 // words by App\Support\FriendlyValidator.
 return [
+    'values' => [
+        'scope_type' => ['global' => 'global', 'tenant' => 'tenant', 'group' => 'group', 'device' => 'device'],
+        'target_type' => ['directory_user' => 'directory user', 'device' => 'device', 'group' => 'group'],
+    ],
+
     'attributes' => [
         'payload_json' => 'payload',
         // Field names as the forms label them (GUI test round 3: "The min ram gb field", "Queue field", "package field").
@@ -21,6 +26,19 @@ return [
         'min_disk_gb' => 'minimum disk space (GB)',
         'enforce_interval_seconds' => 'enforcement interval (seconds)',
         'queue' => 'queue name',
+        'orphan_action' => 'orphan action',
+        'on_bridge_unavailable' => 'behaviour when the bridge is unavailable',
+        'confirm_insecure_native' => 'insecure native sign-in confirmation',
+        'university_only' => 'university accounts only',
+        'restarts' => 'restarts',
+        'restart' => 'restart',
+        'include_events' => 'include events',
+        'lock_users' => 'lock users',
+        'require_no_users' => 'require no signed-in users',
+        'notify' => 'notification',
+        'force' => 'force',
+        'only_if_no_users' => 'only if no users',
+        'broadcast' => 'broadcast',
         'device_uri' => 'printer address',
         'device_id' => 'device',
         'device_ids' => 'devices',

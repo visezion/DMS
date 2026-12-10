@@ -304,11 +304,27 @@ class AdminAuthController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
+        $locale = $request->session()->get('locale');
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        if (is_string($locale) && \App\Support\LocaleManager::isSupported($locale)) {
+            $request->session()->put('locale', \App\Support\LocaleManager::normalize($locale));
+            app()->setLocale(\App\Support\LocaleManager::normalize($locale));
+        }
 
-        return redirect()->route('admin.login')->with('status', 'You have been signed out.');
+        return redirect()->route('admin.login')->with('status', __('You have been signed out.'));
+    }
+
+    /** Language switch of the sign-in pages: works before sign-in, kept in the session and the language cookie. */
+    public function guestLocale(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'locale' => ['required', 'string', 'max:16', \Illuminate\Validation\Rule::in(array_keys(\App\Support\LocaleManager::supported()))],
+        ]);
+        $request->session()->put('locale', \App\Support\LocaleManager::normalize((string) $data['locale']));
+
+        return redirect()->route('admin.login');
     }
 
     private function authPolicy(): array

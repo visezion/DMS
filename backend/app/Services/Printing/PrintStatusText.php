@@ -24,10 +24,34 @@ final class PrintStatusText
         'printui timed out' => 'Windows did not finish adding the shared printer in time. DMS tries again at the next sync.',
     ];
 
+    /** Built-in default connector names. A default saved while the interface was Turkish carries the Turkish text (the form is pre-filled in the page language). */
+    private const DEFAULT_SERVER_NAMES = [
+        'CUPS print server' => ['CUPS yazdırma sunucusu'],
+        'SMB print server (Samba or Windows)' => ['SMB yazdırma sunucusu (Samba veya Windows)'],
+    ];
+
+    /** The English built-in name for a default name saved in any language, or null for a name an administrator typed. */
+    private static function canonicalServerName(?string $name): ?string
+    {
+        foreach (self::DEFAULT_SERVER_NAMES as $english => $others) {
+            if ($name === $english || in_array($name, $others, true)) {
+                return $english;
+            }
+        }
+
+        return null;
+    }
+
     /** True for the built-in default connector names, which are translated; a name an administrator typed is shown as it is. */
     public static function isDefaultServerName(?string $name): bool
     {
-        return in_array($name, ['CUPS print server', 'SMB print server (Samba or Windows)'], true);
+        return self::canonicalServerName($name) !== null;
+    }
+
+    /** The name to show: a built-in default is always the English text (translated on display), so it follows the interface language. */
+    public static function serverName(?string $name): string
+    {
+        return self::canonicalServerName($name) ?? (string) $name;
     }
 
     /** The kind of a printer in plain words. */

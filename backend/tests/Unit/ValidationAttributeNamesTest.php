@@ -42,4 +42,80 @@ class ValidationAttributeNamesTest extends TestCase
         $this->assertStringStartsWith('"bad domain!!" geçerli bir alan adı değil.', $domain['text']);
         $this->assertSame('Başlangıç saati SS:DD biçiminde olmalıdır (00:00 - 23:59).', $localizer->translatePlain('The start time must be HH:MM (00:00 - 23:59).', 'tr')['text']);
     }
+
+    public function test_every_validated_field_of_the_admin_forms_has_a_turkish_name(): void
+    {
+        $names = require base_path('lang/tr/validation.php');
+        $names = $names['attributes'];
+        $missing = [];
+        $files = [];
+        foreach (['Http', 'Services', 'Livewire'] as $dir) {
+            if (is_dir(app_path($dir))) {
+                foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator(app_path($dir))) as $file) {
+                    $files[] = $file;
+                }
+            }
+        }
+        foreach ($files as $file) {
+            $path = (string) $file;
+            if (! str_ends_with($path, '.php') || str_contains($path, DIRECTORY_SEPARATOR.'Api'.DIRECTORY_SEPARATOR)) {
+                continue;
+            }
+            $source = (string) file_get_contents($path);
+            if (preg_match_all('/(?:->validate(?:WithBag)?\(|Validator::make\(|function rules\(\)[^{]*\{)/', $source, $starts, PREG_OFFSET_CAPTURE) === 0) {
+                continue;
+            }
+            foreach ($starts[0] as [$token, $offset]) {
+                $region = $this->region($source, $offset + strlen($token));
+                preg_match_all('/[\'"]([a-zA-Z0-9_.*]+)[\'"]\s*=>\s*(\[|[\'"][a-z_]+[|:\'"]|\$)/', $region, $found);
+                foreach ($found[1] as $key) {
+                    $last = ltrim((string) strrchr('.'.$key, '.'), '.');
+                    if ($last !== '*' && ! ctype_digit($last) && ! isset($names[$key]) && ! isset($names[$last])) {
+                        $missing[$last] = basename($path);
+                    }
+                }
+            }
+        }
+
+        $this->assertSame([], $missing, 'Fields without a Turkish name in lang/tr/validation.php: '.implode(', ', array_keys($missing)));
+    }
+
+    public function test_turkish_messages_use_turkish_field_names_and_words(): void
+    {
+        app()->setLocale('tr');
+        $v = Validator::make(['max_parallel_actions' => 0, 'scope_type' => 'device'], ['max_parallel_actions' => 'integer|min:1', 'scope_id' => 'required_unless:scope_type,global', 'oui_file' => 'required', 'from' => 'date']);
+        $this->assertSame('En fazla paralel eylem alanı en az 1 olmalıdır.', $v->errors()->first('max_parallel_actions'));
+        $this->assertSame('OUI dosyası alanı zorunludur.', $v->errors()->first('oui_file'));
+        $this->assertSame('Kapsam türü genel olmadıkça kapsam alanı zorunludur.', $v->errors()->first('scope_id'));
+        $this->assertSame('Başlangıç tarihi alanı geçerli bir tarih olmalıdır.', Validator::make(['from' => 'x'], ['from' => 'date'])->errors()->first('from'));
+    }
+
+    private function region(string $source, int $from): string
+    {
+        $depth = 0;
+        $length = strlen($source);
+        for ($i = $from; $i < $length; $i++) {
+            $c = $source[$i];
+            if ($c === "'" || $c === '"') {
+                $quote = $c;
+                for ($i++; $i < $length && $source[$i] !== $quote; $i++) {
+                    if ($source[$i] === '\\') {
+                        $i++;
+                    }
+                }
+
+                continue;
+            }
+            if ($c === '(' || $c === '[' || $c === '{') {
+                $depth++;
+            } elseif ($c === ')' || $c === ']' || $c === '}') {
+                if ($depth === 0) {
+                    break;
+                }
+                $depth--;
+            }
+        }
+
+        return substr($source, $from, $i - $from);
+    }
 }

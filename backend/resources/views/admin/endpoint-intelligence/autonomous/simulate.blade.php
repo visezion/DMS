@@ -134,7 +134,7 @@
                     </div>
                     <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
                         <p class="text-xs tracking-[0.18em] text-slate-500 normal-case">Technical data (JSON)</p>
-                        <pre class="mt-2 max-h-96 max-w-full overflow-auto whitespace-pre-wrap break-all text-xs text-slate-600">{{ json_encode($preview, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
+                        <pre class="mt-2 max-h-96 max-w-full overflow-auto whitespace-pre-wrap break-all text-xs text-slate-600">{{ json_encode($preview, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
                     </div>
                 </div>
             @else

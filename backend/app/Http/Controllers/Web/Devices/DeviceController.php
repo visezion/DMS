@@ -32,7 +32,7 @@ class DeviceController extends Controller
 {
     use ReadsControlPlaneSettings;
 
-    public function devices(Request $request): View
+    public function devices(Request $request): View|RedirectResponse
     {
         $search = trim((string) $request->query('q', ''));
 
@@ -79,6 +79,14 @@ class DeviceController extends Controller
             $devicesQuery->orderBy('last_seen_at', $dir);
         } else {
             $devicesQuery->latest('updated_at');
+        }
+
+        // A page past the end (an old bookmark, a hand-typed number) goes to the last page instead of showing an empty list that
+        // reads like a fleet without devices.
+        $matching = (clone $devicesQuery)->reorder()->count();
+        $lastPage = max(1, (int) ceil($matching / 20));
+        if ($matching > 0 && (int) $request->query('page', 1) > $lastPage) {
+            return redirect()->route('admin.devices', array_merge($request->query(), ['page' => $lastPage]));
         }
 
         return view('admin.devices', [

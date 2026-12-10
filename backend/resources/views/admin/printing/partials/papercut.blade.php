@@ -30,7 +30,9 @@
                 <p class="mt-2 text-sm text-rose-900" data-papercut-error>{{ $papercutStatus['error'] }}</p>
             @endif
         @endif
-        @if ($can['manage'])
+        @if ($can['manage'] && ! $papercutInstance->enabled)
+            <p class="mt-2 text-xs text-slate-600" data-papercut-actions-off>Refresh status and Check a username are available when the connector is turned on.</p>
+        @elseif ($can['manage'])
             <div class="mt-3 flex flex-wrap items-end gap-3">
                 <form method="post" action="{{ route('admin.printing.papercut.refresh') }}">@csrf<x-ui.button size="sm" type="submit" icon="refresh-cw">Refresh status</x-ui.button></form>
                 <form method="post" action="{{ route('admin.printing.papercut.check-user') }}" class="flex items-end gap-2" data-papercut-check>@csrf

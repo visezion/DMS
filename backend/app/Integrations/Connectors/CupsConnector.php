@@ -31,7 +31,7 @@ final class CupsConnector implements Connector
                 'required' => ['host'],
                 'additionalProperties' => false,
                 'properties' => array_merge([
-                    'host' => ['type' => 'string', 'title' => 'Print server address', 'maxLength' => 253, 'pattern' => PrintingRules::HOST, 'x-order' => 1, 'x-placeholder' => 'print.example.org', 'x-help' => 'Host name or IPv4 address of the CUPS server, as the PCs reach it.'],
+                    'host' => ['type' => 'string', 'title' => 'Print server address', 'maxLength' => 253, 'pattern' => PrintingRules::HOST_STRICT, 'x-pattern-message' => 'Must be a host name or IPv4 address (no https://, no port).', 'x-order' => 1, 'x-placeholder' => 'print.example.org', 'x-help' => 'Host name or IPv4 address of the CUPS server, as the PCs reach it.'],
                     'ipp_port' => ['type' => 'integer', 'title' => 'IPP port', 'minimum' => 1, 'maximum' => 65535, 'default' => 631, 'x-order' => 2],
                     'use_tls' => ['type' => 'boolean', 'title' => 'Use encrypted IPP (ipps)', 'default' => true, 'x-order' => 3, 'x-help' => 'On only if the PCs trust the CUPS certificate (a CA certificate below, or a certificate from your own CA). Otherwise printing over ipps fails. Off prints over ipp://, which is not encrypted.'],
                     'ca_pem' => ['type' => 'string', 'title' => 'CA certificate (optional)', 'maxLength' => 16000, 'x-order' => 4, 'x-rows' => 6, 'x-help' => 'PEM of the CA that signed the CUPS certificate, if PCs do not already trust it. A certificate is public: this is not a secret.'],

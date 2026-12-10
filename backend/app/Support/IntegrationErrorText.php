@@ -18,6 +18,10 @@ final class IntegrationErrorText
         $clean = trim((string) preg_replace('/\s*\(see https?:\/\/curl\.se\/[^)]*\)\.?/i', '', $message));
 
         $plain = null;
+        // "Reached HOST on port N." carries the address, so it cannot be a dictionary phrase: the sentence is fixed, the address stays as detail.
+        if (preg_match('/^Reached \S+ on port \d+\.?$/', $clean)) {
+            return ['plain' => 'The server answered on that port.', 'detail' => $clean];
+        }
         if (preg_match('/getaddrinfo|php_network_getaddresses|Name or service not known|No such host|Could not resolve host|cURL error 6\b/i', $clean)) {
             $plain = 'The server name could not be found. Check the host name and the DNS settings.';
         } elseif (preg_match('/Connection refused|actively refused|cURL error 7\b/i', $clean)) {

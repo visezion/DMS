@@ -26,7 +26,7 @@
             <p class="font-semibold">{{ number_format($ni['blocked_total']) }} of these PCs will be skipped, nothing is sent to them:</p>
             <ul class="mt-1 list-disc pl-5 text-xs">
                 @foreach ($ni['blocked'] as $row)
-                    <li><span class="font-medium">{{ $row['hostname'] ?? 'device' }}</span>: {{ $row['reason'] }} <span class="pr-mono">{{ $row['code'] }}</span></li>
+                    <li><span class="font-medium" translate="no">{{ $row['hostname'] ?? 'device' }}:</span> {{ $row['reason'] }} <span class="pr-mono" translate="no">{{ $row['code'] }}</span></li>
                 @endforeach
             </ul>
             @if ($ni['blocked_total'] > count($ni['blocked']))<p class="mt-1 text-xs">and {{ number_format($ni['blocked_total'] - count($ni['blocked'])) }} more.</p>@endif

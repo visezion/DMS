@@ -8,6 +8,7 @@ use App\Services\AuditLogger;
 use App\Services\Integrations\ConnectorManager;
 use App\Services\Printing\PrintingSettings;
 use App\Services\Printing\Server\PrintServerSetupScript;
+use App\Support\UiTextLocalizer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -27,7 +28,7 @@ class PrintServerSetupController extends Controller
             'ssh_user' => ['required', 'string', 'max:32'],
             'replace' => ['nullable', 'boolean'],
             'admin_password' => ['required', 'string', 'max:255'],
-        ]);
+        ], [], $this->labels());
         if (! $this->passwordOk($request, (string) $data['admin_password'])) {
             return back()->withErrors(['setup_key' => 'Admin password is incorrect.'])->withInput($request->except('admin_password'));
         }
@@ -61,7 +62,7 @@ class PrintServerSetupController extends Controller
             'subnet' => ['required', 'string', 'max:20'],
             'dms_host' => ['nullable', 'string', 'max:15'],
             'samba' => ['nullable', 'boolean'],
-        ]);
+        ], [], $this->labels());
         $public = PrintServerSetupScript::publicKeyOf((string) ($server->secrets['ssh_private_key'] ?? ''));
         if ($public === null) {
             return back()->withErrors(['setup_script' => 'Make the DMS key for this print server first (step 1).'])->withInput();
@@ -78,7 +79,7 @@ class PrintServerSetupController extends Controller
     public function fingerprint(string $serverId, Request $request, ConnectorManager $connectors): RedirectResponse
     {
         $server = $this->server($serverId);
-        $data = $request->validate(['fingerprint' => ['required', 'string', 'max:100']]);
+        $data = $request->validate(['fingerprint' => ['required', 'string', 'max:100']], [], $this->labels());
         $fp = trim((string) $data['fingerprint']);
         if (preg_match('/^(SHA256:[A-Za-z0-9+\/]{43}|[A-Fa-f0-9]{64})$/D', $fp) !== 1) {
             return back()->withErrors(['setup_fingerprint' => 'Paste the line the script printed: SHA256: followed by 43 characters, or 64 hex characters.']);
@@ -100,6 +101,30 @@ class PrintServerSetupController extends Controller
         $audit->log('printing.settings.no_print_server', 'printing_settings', 'tenant', null, ['no_print_server' => $on], $request->user()?->id);
 
         return back()->with('status', $on ? 'Noted: you only use direct network printers.' : 'Noted: you use a print server.');
+    }
+
+    /** Field labels for validation messages, so they name the label on the form in the user's language, not the raw field key. */
+    private function labels(): array
+    {
+        $localizer = app(UiTextLocalizer::class);
+        $locale = app()->getLocale();
+        $label = function (string $text) use ($localizer, $locale): string {
+            $t = $localizer->translatePlain($text, $locale)['text'];
+
+            // Lower-case the first letter inside a sentence, but keep acronyms such as "SSH" and "DMS" and Turkish dotted/dotless I as they are.
+            $first = mb_substr($t, 0, 1);
+            $second = mb_substr($t, 1, 1);
+
+            return ($second !== '' && mb_strtolower($second) === $second && ! in_array($first, ['I', 'İ'], true)) ? mb_strtolower($first).mb_substr($t, 1) : $t;
+        };
+
+        return [
+            'ssh_user' => $label('SSH user'),
+            'admin_password' => $label('Your admin password'),
+            'subnet' => $label('PCs may print from this subnet'),
+            'dms_host' => $label('DMS server address'),
+            'fingerprint' => $label('Host key fingerprint'),
+        ];
     }
 
     private function server(string $id): ConnectorInstance

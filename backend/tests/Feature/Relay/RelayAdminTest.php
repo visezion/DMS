@@ -54,20 +54,34 @@ class RelayAdminTest extends TestCase
         $this->actingAs($this->makeUser(['relays.view']))->get(route('admin.relays.index'))->assertOk()->assertSee('No heartbeat');
     }
 
+    public function test_a_malformed_client_certificate_serial_or_fingerprint_is_rejected(): void
+    {
+        $manager = $this->makeUser(['relays.view', 'relays.manage']);
+
+        $this->actingAs($manager)->post(route('admin.relays.store'), [
+            'relay_id' => 'qa-relay', 'name' => 'QA', 'client_cert_serial' => 'zz', 'client_cert_fingerprint' => 'zz',
+        ])->assertSessionHasErrors(['client_cert_serial', 'client_cert_fingerprint']);
+        $this->assertFalse(Relay::query()->where('relay_id', 'qa-relay')->exists());
+
+        $this->actingAs($manager)->post(route('admin.relays.store'), [
+            'relay_id' => 'qa-relay', 'name' => 'QA', 'client_cert_serial' => '0a:bc', 'client_cert_fingerprint' => str_repeat('ab', 31),
+        ])->assertSessionHasErrors(['client_cert_fingerprint'])->assertSessionDoesntHaveErrors(['client_cert_serial']);
+    }
+
     public function test_a_manager_registers_a_relay_and_gets_the_token_once(): void
     {
         $manager = $this->makeUser(['relays.view', 'relays.manage']);
 
         $response = $this->actingAs($manager)->followingRedirects()->post(route('admin.relays.store'), [
             'relay_id' => 'branch-east', 'name' => 'East branch', 'site' => 'East', 'url' => 'https://relay-east.school.example', 'notes' => 'rack 2',
-            'client_cert_serial' => '0A:BC', 'client_cert_fingerprint' => 'AA:BB',
+            'client_cert_serial' => '0A:BC', 'client_cert_fingerprint' => implode(':', array_fill(0, 32, 'AA')),
         ]);
         $response->assertOk()->assertSee('East branch')->assertSee('data-relay-token', false)->assertSee('dmsr_');
 
         $relay = Relay::query()->where('relay_id', 'branch-east')->firstOrFail();
         $this->assertSame(Relay::STATUS_PENDING, $relay->status);
         $this->assertSame('abc', $relay->client_cert_serial);
-        $this->assertSame('aabb', $relay->client_cert_fingerprint);
+        $this->assertSame(str_repeat('aa', 32), $relay->client_cert_fingerprint);
         $this->assertSame($manager->id, (int) $relay->created_by);
         $this->assertSame(1, RelayEnrolmentToken::query()->where('relay_uuid', $relay->id)->count());
 
@@ -78,6 +92,40 @@ class RelayAdminTest extends TestCase
         foreach (['relay.create', 'relay.token.create'] as $action) {
             $this->assertTrue(AuditLog::query()->where('action', $action)->where('entity_id', $relay->id)->where('actor_user_id', $manager->id)->exists(), $action);
         }
+    }
+
+    public function test_updating_a_relay_validates_the_serial_and_fingerprint_and_normalises_them(): void
+    {
+        [$relay] = $this->relay('branch-north');
+        $manager = $this->makeUser(['relays.manage']);
+        $url = route('admin.relays.update', ['relayId' => $relay->id]);
+
+        $this->actingAs($manager)->post($url, ['name' => 'North', 'client_cert_serial' => 'zz', 'client_cert_fingerprint' => 'zz'])
+            ->assertSessionHasErrors(['client_cert_serial', 'client_cert_fingerprint']);
+
+        $this->actingAs($manager)->post($url, ['name' => 'North', 'client_cert_serial' => '0A:BC', 'client_cert_fingerprint' => implode(':', array_fill(0, 32, 'AA'))])
+            ->assertSessionHasNoErrors();
+        $relay->refresh();
+        $this->assertSame('abc', $relay->client_cert_serial);
+        $this->assertSame(str_repeat('aa', 32), $relay->client_cert_fingerprint);
+    }
+
+    public function test_the_turkish_validation_message_names_the_field_in_turkish(): void
+    {
+        $manager = $this->makeUser(['relays.manage']);
+
+        $this->actingAs($manager)->withSession(['locale' => 'tr'])->post(route('admin.relays.store'), ['relay_id' => 'x'])
+            ->assertSessionHasErrors('name');
+        $message = session('errors')->first('name');
+        $this->assertStringContainsString('zorunludur', $message);
+        $this->assertStringNotContainsString('name', $message);
+    }
+
+    public function test_the_sealed_agent_page_is_turkish_without_the_english_label(): void
+    {
+        $viewer = $this->makeSuperAdmin();
+        $html = (string) $this->actingAs($viewer)->withSession(['locale' => 'tr'])->get(route('admin.imaging.sealed'))->assertOk()->getContent();
+        $this->assertStringNotContainsString('(agent ', $html);
     }
 
     public function test_registering_validates_the_relay_id_and_rejects_duplicates(): void

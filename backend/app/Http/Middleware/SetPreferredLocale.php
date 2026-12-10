@@ -18,6 +18,7 @@ class SetPreferredLocale
     {
         $locale = LocaleManager::normalize((string) config('app.locale', 'en'));
 
+        // A language picked explicitly (login page switch) lives in the session and wins over the saved profile language until changed again.
         $sessionLocale = $request->session()->get('locale');
         if (is_string($sessionLocale) && LocaleManager::isSupported($sessionLocale)) {
             $locale = LocaleManager::normalize($sessionLocale);
@@ -31,12 +32,23 @@ class SetPreferredLocale
             }
 
             $request->session()->put('locale', $locale);
+        } else {
+            // Signed out (login page, after sign-out): keep the language this browser last used.
+            $cookieLocale = (string) $request->cookies->get(self::COOKIE, '');
+            if ($cookieLocale !== '' && LocaleManager::isSupported($cookieLocale)) {
+                $locale = LocaleManager::normalize($cookieLocale);
+            }
         }
 
         app()->setLocale($locale);
         Carbon::setLocale($locale);
 
         $response = $next($request);
+        // The action may have changed the language (language switch): the cookie follows the session, not the value read before.
+        $current = $request->session()->get('locale');
+        if (is_string($current) && LocaleManager::isSupported($current)) {
+            $locale = LocaleManager::normalize($current);
+        }
         if ($request->cookies->get(self::COOKIE) !== $locale) {
             $response->headers->setCookie(\Symfony\Component\HttpFoundation\Cookie::create(self::COOKIE, $locale, now()->addYear(), '/', null, $request->isSecure(), true, false, 'lax'));
         }

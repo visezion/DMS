@@ -47,7 +47,7 @@
                     @endif
                     <td>
                         <a href="{{ route('admin.protection.devices.show', ['deviceId' => $row['device_id']]) }}" class="font-semibold text-slate-900 hover:underline">{{ $row['hostname'] }}</a>
-                        <p class="text-[11px] text-slate-500">{{ trim(($row['os_name'] ?? '').' '.($row['os_version'] ?? '')) ?: 'OS not reported' }}@if ($row['agent_version']) · agent {{ $row['agent_version'] }}@endif</p>
+                        <p class="text-[11px] text-slate-500">{{ trim(($row['os_name'] ?? '').' '.($row['os_version'] ?? '')) ?: 'OS not reported' }}@if ($row['agent_version']) · Agent {{ $row['agent_version'] }}@endif</p>
                     </td>
                     <td>
                         <x-protection.status :status="$row['display_status']" />

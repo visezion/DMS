@@ -22,7 +22,7 @@
         <x-ui.alert tone="success">@if(($flash['pre'] ?? '') !== '')<span>{{ $flash['pre'] }}</span> @endif<span translate="no">"{{ $flash['name'] }}"</span> <span>{{ $flash['post'] }}</span></x-ui.alert>
     @endif
     @if(is_array($testFlash) && ($testFlash['ok'] ?? false))
-        <x-ui.alert tone="success"><span>Test succeeded for</span> <span translate="no">"{{ $testFlash['name'] }}"</span>: <span>{{ $testFlash['plain'] }}</span></x-ui.alert>
+        <x-ui.alert tone="success"><span>Test succeeded for</span> <span translate="no">"{{ $testFlash['name'] }}"</span>: <span>{{ $testFlash['plain'] }}</span>@if(! empty($testFlash['detail'])) <code translate="no" class="break-all text-xs">{{ $testFlash['detail'] }}</code>@endif</x-ui.alert>
     @elseif(is_array($testFlash) && $errors->has('test'))
         <x-ui.alert tone="danger">
             <span>Test failed for</span> <span translate="no">"{{ $testFlash['name'] }}"</span>: <span data-integration-error>{{ $errors->first('test') }}</span>

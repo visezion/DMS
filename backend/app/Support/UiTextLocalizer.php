@@ -72,7 +72,14 @@ class UiTextLocalizer
 
             return $token;
         };
-        $html = preg_replace_callback('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', $keep, $html) ?? $html;
+        $html = preg_replace_callback('/<('.self::PROTECTED_ELEMENTS.')\b([^>]*>)(.*?<\/\1>)/is', function (array $m) use ($keep, $dict): string {
+            // A textarea keeps its content, but its placeholder, title and aria-label are translated like any other tag's.
+            if (strtolower($m[1]) === 'textarea' && ! preg_match('/translate=["\']?no/i', $m[2])) {
+                $m[0] = $this->translateTag('<'.$m[1].$m[2], $dict).$m[3];
+            }
+
+            return $keep($m);
+        }, $html) ?? $html;
         $html = preg_replace_callback(self::NO_TRANSLATE, $keep, $html) ?? $html;
 
         $segments = preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE);
@@ -130,7 +137,8 @@ class UiTextLocalizer
     {
         $dict = $this->dictionary($locale) ?? ['exact' => [], 'numbered' => [], 'index' => [], 'stamp' => ''];
         // Code splits the text exactly as in translateHtml(): each side is its own text.
-        $html = (string) preg_replace('/<('.self::PROTECTED_ELEMENTS.')\b[^>]*>.*?<\/\1>/is', '<dms-keep>', $html);
+        // A textarea keeps its opening tag (placeholder, title, aria-label are translated); its content stays untouched.
+        $html = (string) preg_replace_callback('/<('.self::PROTECTED_ELEMENTS.')\b([^>]*>).*?<\/\1>/is', fn (array $m): string => strtolower($m[1]) === 'textarea' && ! preg_match('/translate=["\']?no/i', $m[2]) ? '<'.$m[1].$m[2].'<dms-keep>' : '<dms-keep>', $html);
         $html = (string) preg_replace(self::NO_TRANSLATE, '<dms-keep>', $html);
         $texts = [];
         foreach (preg_split('/(<[^>]+>)/', $html, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [] as $segment) {

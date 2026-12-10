@@ -96,7 +96,7 @@ class AssetController extends Controller
             'type' => ['required', 'in:repair,maintenance,note'],
             'summary' => ['required', 'string', 'max:500'],
             'outcome' => ['nullable', 'in:started,completed,none'],
-        ]);
+        ], [], app()->getLocale() === 'tr' ? ['summary' => 'özet', 'type' => 'tür', 'outcome' => 'sonuç'] : []);
         if ($v['type'] === 'note') {
             $this->registry->log($asset, 'note', $v['summary'], [], $request->user());
         } else {

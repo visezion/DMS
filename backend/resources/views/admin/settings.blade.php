@@ -105,7 +105,7 @@
                         Also set SESSION_SECURE_COOKIE=true
                     </label>
                     @error('https_app_url')
-                        <p class="mt-2 text-xs text-rose-600">{{ $message }}</p>
+                        <p class="mt-2 text-xs font-medium text-red-700" role="alert" data-https-error>{{ $message }}</p>
                     @enderror
                     <div class="mt-3 flex justify-end">
                         <button class="rounded bg-ink px-3 py-2 text-xs text-white">Save HTTPS Policy</button>
