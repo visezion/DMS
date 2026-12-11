@@ -10,6 +10,20 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-11
+
+### Changed
+
+- **"Delete DMS and ALL its data" (installer menu) and `dmsctl uninstall --purge` now remove everything DMS put on the server.**
+  Before, the DMS Docker images (also the `rollback` images `dmsctl upgrade` keeps), the PostgreSQL and Valkey images, the Docker
+  build cache and the install log stayed behind and used several GB. The purge now also deletes the images the compose files name
+  and DMS's own builds with their rollback tags, untagged image layers nothing uses, the Docker build cache, `/var/log/dms-install.log`
+  and copies of the installer that older versions told people to download (`dms-install.sh` in `/root`, the sudo user's home or
+  the current folder; only when the file is the DMS installer). An image another container on the server still uses is kept
+  and named, never forced. Docker itself stays installed. The menu closes after the purge. "Remove DMS, keep all data" is unchanged.
+  Verified on Ubuntu 24.04 (Docker 29): after the purge no DMS container, image, volume or build cache was left, and Docker's
+  folders went from 12.7 GB to 36 MB.
+
 ## [0.10.3] - 2026-12-10
 
 ### Fixed

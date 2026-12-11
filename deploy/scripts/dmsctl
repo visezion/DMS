@@ -13,7 +13,8 @@
 #   dmsctl upgrade --branch main | --no-pull     (testing only) follow a branch / build the checkout as it is
 #   dmsctl version                   installed version and the newest stable release
 #   dmsctl start|stop|restart [svc]  dmsctl logs [svc] [--lines N]   dmsctl doctor   dmsctl menu (full-screen menu)
-#   dmsctl uninstall [--purge --confirm <host name>]   remove the containers; --purge also deletes all DMS data
+#   dmsctl uninstall [--purge --confirm <host name>]   remove the containers; --purge also deletes all DMS data, its Docker
+#                                    images (rollback, postgres, valkey too), the Docker build cache and the install log
 # Documentation: docs/strategy/SETUP_AND_PKI.md, docs/RELEASING.md and deploy/README.md. Needs: docker (with compose plugin), openssl, tar, curl.
 set -Eeuo pipefail
 # git must never wait for an answer nobody sees (a password or host-key prompt hidden behind the menu, a stalled connection):
@@ -782,6 +783,46 @@ cmd_doctor() { # read-only checks of the host and the deployment; exit 1 when so
   return $(( problems > 0 ))
 }
 
+# The images a purge removes: every image the compose files name (postgres, valkey, ...) and DMS's own builds with their
+# rollback tags (dmsctl upgrade keeps <project>-app/web:rollback). Names come from the compose files, never a fixed list.
+purge_image_list() {
+  local project img
+  project="$(env_get "$DOCKER_ENV" COMPOSE_PROJECT_NAME 2>/dev/null || true)"; project="${project:-dms}"
+  {
+    compose config --images 2>/dev/null || true
+    COMPOSE_PROFILES=identity compose config --images 2>/dev/null || true
+    for img in app web auth-service; do printf '%s\n' "${project}-${img}:latest" "${project}-${img}:rollback"; done
+  } | awk 'NF && !seen[$0]++'
+}
+
+# Deletes the images in $1 (one per line). An image another container still uses is kept and named: Docker refuses to
+# delete it, and DMS never forces that. Then the untagged image layers nothing refers to any more (old DMS builds) and
+# the Docker build cache; both only cost disk space and are rebuilt when something needs them.
+purge_docker_leftovers() {
+  local img removed=0 kept=()
+  while IFS= read -r img; do
+    [[ -n "$img" ]] || continue
+    "$DOCKER_BIN" image inspect "$img" >/dev/null 2>&1 || continue
+    if "$DOCKER_BIN" image rm "$img" >/dev/null 2>&1; then removed=$((removed + 1)); else kept+=("$img"); fi
+  done <<<"$1"
+  log "Docker images removed: $removed"
+  [[ ${#kept[@]} -eq 0 ]] || warn "Kept because another container on this server still uses them: ${kept[*]}"
+  "$DOCKER_BIN" image prune --force >/dev/null 2>&1 && log "Removed untagged image layers nothing uses any more" || true
+  "$DOCKER_BIN" builder prune --all --force >/dev/null 2>&1 && log "Removed the Docker build cache" || true
+}
+
+# The install log and copies of this installer that older versions told people to download (dms-install.sh). A file is
+# only deleted when its second line shows it is the DMS installer.
+purge_installer_files() {
+  local log_file="${DMS_INSTALL_LOG:-/var/log/dms-install.log}" f home="" dirs=(/root "$PWD")
+  if [[ -e "$log_file" ]]; then rm -f -- "$log_file" "$log_file".[0-9]* && log "Removed the install log $log_file"; fi
+  if [[ -n "${SUDO_USER:-}" ]]; then home="$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)"; [[ -n "$home" ]] && dirs+=("$home"); fi
+  for f in "${dirs[@]/%//dms-install.sh}"; do
+    [[ -f "$f" ]] || continue
+    if sed -n 2p "$f" 2>/dev/null | grep -q '^# DMS installer'; then rm -f -- "$f" && log "Removed $f"; fi
+  done
+}
+
 cmd_uninstall() { # keeps all data unless --purge; --purge also needs --confirm <this host's name>
   local purge=0 confirm=""
   while [[ $# -gt 0 ]]; do
@@ -795,10 +836,14 @@ cmd_uninstall() { # keeps all data unless --purge; --purge also needs --confirm 
   if [[ "$purge" -eq 1 ]]; then
     [[ "$confirm" == "$(hostname)" ]] || fail "Deleting all DMS data needs --confirm $(hostname). Make a backup first (dmsctl backup) and copy it off this server."
     [[ "$APP_BASE" == /?*/?* && -d "$APP_BASE/shared" ]] || fail "Refusing to delete '$APP_BASE' (not a DMS install base)."
+    local images
+    images="$(purge_image_list)" # before the compose files go away with $APP_BASE
     log "Removing the containers, the database volume and $APP_BASE (all DMS data on this server)"
     compose down --volumes --remove-orphans || true
     rm -f /usr/local/bin/dmsctl /usr/local/bin/dms-setup
     rm -rf --one-file-system -- "$APP_BASE"
+    purge_docker_leftovers "$images"
+    purge_installer_files
     log "DMS was removed. Docker itself stays installed."
   else
     log "Stopping and removing the DMS containers. The database volume and $APP_BASE stay, so installing again brings everything back."
@@ -807,7 +852,7 @@ cmd_uninstall() { # keeps all data unless --purge; --purge also needs --confirm 
   fi
 }
 
-usage() { sed -n '2,15p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,/^# Documentation/p' "$(readlink -f "${BASH_SOURCE[0]}")" | sed 's/^# \{0,1\}//'; }
 
 main() {
   local cmd="${1:-help}"
