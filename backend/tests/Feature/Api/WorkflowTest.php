@@ -52,6 +52,17 @@ class WorkflowTest extends TestCase
 
     public function test_end_to_end_enroll_checkin_and_job_result_flow(): void
     {
+        $this->runEnrollCheckinAndResultFlow(null);
+    }
+
+    /** A job made on the Jobs page with an empty payload ({}) is stored as []: it must still reach the agent as a JSON object. */
+    public function test_a_job_with_an_empty_payload_is_delivered_as_an_object(): void
+    {
+        $this->runEnrollCheckinAndResultFlow([]);
+    }
+
+    private function runEnrollCheckinAndResultFlow(?array $storedPayload): void
+    {
         $admin = User::query()->create([
             'name' => 'Admin',
             'email' => 'admin@example.com',
@@ -134,6 +145,10 @@ class WorkflowTest extends TestCase
             ]);
 
         $job->assertStatus(201);
+        if ($storedPayload !== null) {
+            \App\Models\DmsJob::query()->whereKey($job->json('id') ?? $job->json('job.id'))->update(['payload' => json_encode($storedPayload)]);
+            $this->assertSame(1, \App\Models\DmsJob::query()->where('payload', '[]')->count());
+        }
 
         $checkin = $this->signedJson('POST', '/api/v1/device/checkin', ['device_id' => $deviceId], $deviceId, $requestSigningSecretKey);
         $checkin->assertStatus(200);
@@ -141,6 +156,10 @@ class WorkflowTest extends TestCase
         $this->assertNotEmpty($commandId);
         $signature = $checkin->json('commands.0.signature');
         $envelope = $checkin->json('commands.0.envelope');
+        if ($storedPayload !== null) {
+            $this->assertStringContainsString('"payload":{"reason":"dashboard"}', (string) $checkin->getContent());
+            $this->assertSame(hash('sha256', '{"reason":"dashboard"}'), $envelope['payload_sha256']);
+        }
 
         $keyset = $this->getJson('/api/v1/device/keyset');
         $keyset->assertStatus(200);
