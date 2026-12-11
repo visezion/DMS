@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-winget-failure">
+            <p class="font-medium text-slate-900">0.10.6: Failed winget installs say why.</p>
+            <p>- Fixed: a failed winget install showed "No explicit error message was captured". The job page now names the reason. When the publisher changed the installer before the winget catalog caught up (installer hash mismatch), it says so, does not retry for nothing, and explains how to install at once with the publisher's MSI or EXE.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-https-redirect">
             <p class="font-medium text-slate-900">0.10.5: Testing mode no longer jumps to HTTPS after production mode.</p>
             <p>- Fixed: after switching a server from production back to testing mode, pages visited before kept opening with https, because browsers remembered the old permanent redirect. The redirect is now temporary, so browsers do not keep it. If your browser still jumps to https, clear its cached images and files once.</p>

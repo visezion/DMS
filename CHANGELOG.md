@@ -10,6 +10,17 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.10.6] - 2026-12-11
+
+### Fixed
+
+- **A failed winget install said "No explicit error message was captured" and was retried for nothing.** winget prints its reason
+  only in the PC's language and leaves the result's error empty. The server now names winget's exit code on the job page. For
+  an installer hash mismatch (`0x8A150011`: the publisher replaced the file behind the same link before the winget catalog was
+  updated, as with Google Chrome on 2026-12-11) it explains that retrying soon does not help and how to install at once (add the
+  publisher's installer as an MSI or EXE package). Hash mismatches and unknown winget ids (`0x8A150014`) are no longer retried
+  automatically; other winget failures are retried as before. DMS never overrides winget's hash check.
+
 ## [0.10.5] - 2026-12-11
 
 ### Fixed

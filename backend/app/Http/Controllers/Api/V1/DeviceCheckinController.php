@@ -553,6 +553,11 @@ class DeviceCheckinController extends Controller
         if ($lastError === '' && is_array($resultPayload) && ($protectionRefusal || ($job && ProtectionActionCatalog::isProtectionJobType($job->job_type)))) {
             $lastError = (string) ($resultPayload['error_code'] ?? '');
         }
+        // winget leaves `error` empty and prints its reason only in the PC's language: name the exit code instead.
+        $winget = $status === 'failed' && $job ? \App\Services\Packages\WingetFailure::describe($job->job_type, $exitCode, is_array($resultPayload) ? $resultPayload : null) : null;
+        if ($winget !== null && trim($lastError) === '') {
+            $lastError = $winget['message'];
+        }
         $attempt = ((int) ($run->attempt_count ?? 0)) + 1;
         $isTransient = strtoupper($lastError) === 'E_TRANSIENT';
 
@@ -562,6 +567,10 @@ class DeviceCheckinController extends Controller
         if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type) || \App\Services\Classroom\ClassroomRules::disablesAutoRetry($job->job_type) || \App\Services\Network\NetworkRules::disablesAutoRetry($job->job_type) || \App\Services\GroupPolicy\GpoJobs::disablesAutoRetry($job->job_type) || \App\Services\Printing\PrintingRules::disablesAutoRetry($job->job_type) || \App\Services\Imaging\ImageDeploymentService::disablesAutoRetry($job->job_type))))) {
             // Re-running a freeze/thaw, restart or maintenance window automatically would repeat disruptive actions, and a
             // state conflict does not resolve by waiting: an operator has to thaw the device first.
+            $retryable = false;
+        }
+        if ($retryable && ! $isTransient && ($winget['permanent'] ?? false)) {
+            // A hash mismatch or an unknown winget id fails the same way a minute later.
             $retryable = false;
         }
 
