@@ -24,6 +24,7 @@ printf '%s\n' "$*" >>"$STUB_LOG"
 # STUB_FAIL=<text>: any docker call whose arguments contain it fails (exit 1). pg_dump answers with a byte so the upgrade's dump is not empty.
 [[ -n "${STUB_FAIL:-}" && "$*" == *"$STUB_FAIL"* ]] && exit 1
 [[ "$*" == *pg_dump* ]] && printf 'PGDUMP'
+[[ "$*" == *'config --images'* ]] && printf '%s\n' postgres:16-alpine valkey/valkey:8-alpine dms-app:latest dms-web:latest
 exit 0
 EOF
 cat >"$STUBS/curl" <<'EOF'
@@ -171,14 +172,14 @@ expect_has "an older dmsctl without modes is recognised" "$helpers" "old=no"
 
 echo "install.sh menu, driven with keys"
 # The full-screen menu reads keys on fd 3 and draws on fd 4: feed it a key file and keep what it drew.
-drive_menu() { # drive_menu KEYS -> SCREEN (what was drawn)
+drive_menu() { # drive_menu KEYS [MENU FUNCTION, default menu_integrations] -> SCREEN (what was drawn)
   printf "$1" >"$WORK/keys"
-  DMS_INSTALL_SOURCED=1 LOG_FILE="$WORK/install.log" bash -c '
+  DMS_INSTALL_SOURCED=1 DMS_INSTALL_LOG="$WORK/install.log" bash -c '
     source "$1"; DIR="$2"; DMSCTL="$DIR/repo/deploy/scripts/dmsctl"; export APP_BASE="$DIR"
     tui_glyphs; FR=""; TUI=1; TTY_OK=1
     exec 3<"$3" 4>"$4"
-    menu_integrations
-  ' _ "$INSTALL" "$BASE" "$WORK/keys" "$WORK/screen" >/dev/null 2>&1
+    "$5"
+  ' _ "$INSTALL" "$BASE" "$WORK/keys" "$WORK/screen" "${2:-menu_integrations}" >/dev/null 2>&1
   SCREEN="$(sed 's/\x1b\[[0-9;?]*[a-zA-Z]//g' "$WORK/screen")"
 }
 install_copy() { mkdir -p "$BASE/repo/deploy/scripts" "$BASE/repo/deploy/docker"; cp "$DMSCTL" "$BASE/repo/deploy/scripts/dmsctl"; cp "$HERE"/../../docker/*.yml "$BASE/repo/deploy/docker/"; }
@@ -210,6 +211,19 @@ expect_eq "the menu switched the server to testing" "$(envv DMS_SERVER_MODE)" te
 # Answering No changes nothing.
 drive_menu '\n\e[B\n\nnqq'
 expect_eq "No at the confirmation changes nothing" "$(envv DMS_SERVER_MODE)" testing
+
+# Uninstall > Delete everything: Down, Enter; the warning (Enter); a wrong host name changes nothing.
+new_base; install_copy; echo log >"$WORK/install.log"
+drive_menu '\e[B\n\nnot-this-host\n' menu_uninstall
+expect_has "the warning names the images and the build cache" "$SCREEN" "Docker build cache"
+expect_has "a wrong host name changes nothing" "$SCREEN" "The name did not match"
+expect_eq "the install base stays" "$([[ -d "$BASE/shared" ]] && echo yes)" yes
+# The right host name, confirm (y; the default is No), q leaves the result screen.
+drive_menu "\e[B\n\n$(hostname)\nyq" menu_uninstall
+expect_eq "the menu deletes the install base" "$([[ -e "$BASE" ]] && echo still-there)" ""
+expect_has "and removes the images" "$(cat "$STUB_LOG")" "image rm dms-app:rollback"
+expect_eq "the install log is gone, also after the result was copied into it" "$([[ -e "$WORK/install.log" ]] && echo still-there)" ""
+expect_has "the main menu closes after the purge" "$(sed -n '/^menu_main()/,/^}/p' "$INSTALL")" 'DMS_REMOVED=1; return 0'
 
 # An older release without server modes: the menu says to upgrade first.
 new_base; install_copy
@@ -304,6 +318,46 @@ expect_has "restore ensures the trust root as well" "$(sed -n '/^cmd_restore()/,
 expect_has "docker-deploy.sh ensures it after the migration" "$(cat "$HERE/../docker-deploy.sh")" "dms:trust-root ensure --no-interaction"
 expect_has "deploy.sh ensures it after the migration" "$(cat "$HERE/../deploy.sh")" "dms:trust-root ensure --no-interaction"
 expect_has "the Windows installer ensures it after the migration" "$(cat "$HERE/../../windows/install.ps1")" "'dms:trust-root', 'ensure'"
+
+# Uninstall: "keep the data" removes only the containers; --purge removes everything DMS put on the server.
+echo "dmsctl uninstall"
+new_base
+out="$(ctl uninstall)"; rc=$?
+expect_eq "uninstall keeping the data succeeds" "$rc" 0
+expect_not "keeps the images" "$(cat "$STUB_LOG")" "image rm"
+expect_eq "keeps the install base" "$([[ -d "$BASE/shared" ]] && echo yes)" yes
+
+new_base
+out="$(ctl uninstall --purge --confirm wrong-host)"; rc=$?
+expect_eq "purge with the wrong host name is refused" "$rc" 1
+expect_eq "and changes nothing" "$(cat "$STUB_LOG")" ""
+
+new_base
+cwd="$WORK/cwd1"; mkdir -p "$cwd"; sed -n 1,3p "$INSTALL" >"$cwd/dms-install.sh"
+ilog="$WORK/dms-install.log"; echo old >"$ilog"; echo older >"$ilog.1"
+out="$(cd "$cwd" && DMS_INSTALL_LOG="$ilog" APP_BASE="$BASE" bash "$DMSCTL" uninstall --purge --confirm "$(hostname)" 2>&1)"; rc=$?
+log="$(cat "$STUB_LOG")"
+expect_eq "purge succeeds" "$rc" 0
+expect_eq "the install base is gone" "$([[ -e "$BASE" ]] && echo still-there)" ""
+expect_has "the database volume is removed" "$log" "down --volumes --remove-orphans"
+for img in dms-app:latest dms-app:rollback dms-web:latest dms-web:rollback dms-auth-service:latest postgres:16-alpine valkey/valkey:8-alpine; do
+  expect_has "image $img is removed" "$log" "image rm $img"
+done
+expect_eq "the image list is read before the compose files are deleted" \
+  "$(grep -nE 'config --images|down --volumes' "$STUB_LOG" | head -n1 | grep -c 'config --images')" 1
+expect_not "an image is never force-removed" "$log" "image rm -f"
+expect_has "untagged layers are pruned" "$log" "image prune --force"
+expect_has "the build cache is pruned" "$log" "builder prune --all --force"
+expect_eq "the install log is gone" "$(ls "$ilog" "$ilog.1" 2>/dev/null)" ""
+expect_eq "a downloaded copy of the installer is gone" "$([[ -e "$cwd/dms-install.sh" ]] && echo still-there)" ""
+
+new_base
+cwd="$WORK/cwd2"; mkdir -p "$cwd"; printf '#!/bin/sh\n# something else\n' >"$cwd/dms-install.sh"
+out="$(cd "$cwd" && STUB_FAIL='image rm postgres:16-alpine' DMS_INSTALL_LOG="$WORK/none.log" APP_BASE="$BASE" bash "$DMSCTL" uninstall --purge --confirm "$(hostname)" 2>&1)"; rc=$?
+expect_eq "an image another container uses does not fail the purge" "$rc" 0
+expect_has "it is kept and named" "$out" "still uses them: postgres:16-alpine"
+expect_eq "a dms-install.sh that is not the DMS installer stays" "$([[ -e "$cwd/dms-install.sh" ]] && echo yes)" yes
+expect_has "the menu passes its install log to the purge" "$(cat "$INSTALL")" 'DMS_INSTALL_LOG="$LOG_FILE" "$DMSCTL" uninstall --purge'
 
 printf '\n%d passed, %d failed\n' "$PASS" "$FAILED"
 ((FAILED == 0))

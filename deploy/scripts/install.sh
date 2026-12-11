@@ -1292,18 +1292,20 @@ menu_integrations() {
 }
 
 menu_uninstall() {
-  MENU_DESC=("Stop and remove the containers. The database, settings, keys and backups stay; installing again brings everything back." "Remove DMS and delete ALL its data on this server. This cannot be undone." "Back to the main menu.")
+  MENU_DESC=("Stop and remove the containers. The database, settings, keys and backups stay; installing again brings everything back." "Remove DMS and everything it put on this server: data, settings, backups, its Docker images and build cache, the install log. Cannot be undone." "Back to the main menu.")
   MENU_OFF=""
   menu_select "Uninstall DMS" "" "Remove DMS, keep all data" "Delete DMS and ALL its data" "Back"
   case "$MENU_CHOICE" in
     0) tui_confirm "Remove DMS" "Stop and remove the DMS containers? PCs and people cannot reach DMS afterwards. All data stays in $DIR and the database volume." no warn \
          && { tui_output "Remove DMS" env APP_BASE="$DIR" "$DMSCTL" uninstall || true; } ;;
     1)
-      tui_message "Delete everything" "This deletes the database, settings, keys, certificates, uploaded files and the backups in $DIR on this server. Make a backup first and copy it OFF this server." warn
+      tui_message "Delete everything" "This deletes the database, settings, keys, certificates, uploaded files and the backups in $DIR, the DMS Docker images (also the rollback images, postgres and valkey unless another container uses them), the Docker build cache and the install log. Docker itself stays. Make a backup first and copy it OFF this server." warn
       tui_input "Delete everything" "Type the name of this server ($(hostname)) to delete DMS and all its data." "" || return 0
       [[ "$TUI_VALUE" == "$(hostname)" ]] || { tui_message "Not deleted" "The name did not match. Nothing was changed." warn; return 0; }
       tui_confirm "Last chance" "Delete DMS and ALL its data on $(hostname) now?" no warn || return 0
-      tui_output "Delete DMS" env APP_BASE="$DIR" "$DMSCTL" uninstall --purge --confirm "$(hostname)" || true
+      # tui_output copies the command's output into the install log after it ends, so the log dmsctl removed is removed again.
+      tui_output "Delete DMS" env APP_BASE="$DIR" DMS_INSTALL_LOG="$LOG_FILE" "$DMSCTL" uninstall --purge --confirm "$(hostname)" \
+        && rm -f -- "$LOG_FILE" || true
       ;;
   esac
   return 0
@@ -1365,7 +1367,9 @@ menu_main() {  local status latest="" sel first_desc=""
       4) menu_run menu_backup ;;
       5) tui_output "System diagnostics" diagnostics || true ;;
       6) menu_run flow_repair ;;
-      7) menu_run menu_uninstall ;;
+      7) menu_run menu_uninstall
+         # After "Delete everything" nothing is left to manage, and staying would write a new install log: close.
+         if [[ ! -d "$DIR" && ! -e "$LOG_FILE" ]]; then DMS_REMOVED=1; return 0; fi ;;
       8 | -1) return 0 ;;
     esac
   done
@@ -1436,6 +1440,10 @@ main() {
         printf '  sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh)"\n\n' >&4
         printf 'or as root without sudo:  curl -fsSL https://raw.githubusercontent.com/visezion/DMS/main/deploy/scripts/install.sh | bash\n\n' >&4
         exit 1
+      fi
+      if [[ "${DMS_REMOVED:-0}" == 1 ]]; then
+        tui_end
+        printf '\nDMS and all its data were removed from this server. Docker itself stays installed.\n\n' >&4
       fi
       exit 0
     fi

@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-uninstall-purge">
+            <p class="font-medium text-slate-900">0.10.4: Deleting DMS from an Ubuntu server removes everything.</p>
+            <p>- Changed: "Delete DMS and ALL its data" in the installer menu (dmsctl uninstall --purge) now also removes the DMS Docker images, the rollback images, the PostgreSQL and Valkey images, the Docker build cache and the install log. An image another program on the server still uses is kept. Docker itself stays installed.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-installer-pager">
             <p class="font-medium text-slate-900">0.10.3: Result screens in the Ubuntu installer menu react to q again.</p>
             <p>- Fixed: started as curl ... | sudo bash, the Status, Diagnostics and other result screens ignored q. They now use a built-in viewer that reads keys from your terminal like the rest of the menu: the arrow keys and Page Up/Down scroll, q goes back.</p>
