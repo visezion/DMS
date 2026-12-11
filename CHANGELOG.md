@@ -10,6 +10,17 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.10.5] - 2026-12-11
+
+### Fixed
+
+- **After switching a server from production back to testing mode, pages kept jumping to HTTPS.** Production mode redirected
+  plain HTTP with a `301 Moved Permanently`, which browsers store for good, so every page visited in production mode went to
+  HTTPS without asking the server again (where nothing answers in testing mode). The redirect is now a `307 Temporary Redirect`:
+  browsers do not store it, and it keeps the request method (a POST stays a POST). Takes effect with `dmsctl upgrade`. Browsers
+  that already stored the old 301 keep it until their cache is cleared (Chrome/Edge: Ctrl+Shift+Delete, "Cached images and
+  files"). Verified on Ubuntu 24.04: production answers 307 for GET and POST, HTTPS works, testing mode serves plain HTTP.
+
 ## [0.10.4] - 2026-12-11
 
 ### Changed
