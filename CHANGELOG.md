@@ -10,6 +10,29 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-11
+
+### Fixed
+
+- **Removing a USB / device control policy left USB storage blocked.** A device control policy made on the Policies page had no
+  removal. Removing it now undoes exactly what it set: each storage class it named is allowed again, deny-all is cleared and
+  each device installation list it set is emptied. What another policy of the PC still sets is kept; the rest is undone (before,
+  the whole removal was skipped).
+- **Removing a Windows Update policy forced "updates from Microsoft" and left its own settings.** It deleted a WSUS server set
+  elsewhere and kept the policy's automatic update option and deferrals. It now deletes exactly the Windows Update policy values
+  the policy wrote and sets active hours back to the Windows default (8 to 17). Active hours a person chose on the PC before the
+  policy are not remembered. Policies published before this release use the new removal too.
+- **Firewall policies added the same rule again on every re-apply, and removing the policy left its rules.** The agent now
+  deletes a named rule before adding it, and removing a firewall policy deletes the rules it added. Removal never turns the
+  firewall off. Rule names, ports, protocol, profile and program are checked before they reach netsh (no quotes).
+- **Publish New Version started with a firewall rule for every policy.** A policy named "Block USB Storage" could be published
+  as a firewall rule without noticing. The form now starts with the policy's latest rule, or the catalog preset of the same
+  name, or asks to choose a rule type. Device control, App Control and workstation protection rules are in the list, and
+  editing such a rule no longer shows it as a firewall rule.
+- **The agent build form suggested version 1.0.0.** An agent numbered 1.0.0 contains current features, but printing, imaging
+  and Group Policy refused the PC as too old. The form now suggests one above the newest release (at least 1.10.0) and refuses
+  lower numbers.
+
 ## [0.11.0] - 2026-12-11
 
 ### Added

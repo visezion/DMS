@@ -88,7 +88,8 @@
                         <form id="autobuild-form" method="POST" action="{{ route('admin.agent.releases.autobuild') }}" class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
                             @csrf
                             <label class="block text-xs uppercase text-slate-500">Version</label>
-                            <input name="version" required pattern="[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?" title="Version (e.g. 1.0.0)" value="{{ old('version') }}" placeholder="Version (e.g. 1.0.0)" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <input name="version" required pattern="[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?" title="Version (e.g. {{ $suggestedAgentVersion }})" value="{{ old('version', $suggestedAgentVersion) }}" placeholder="Version (e.g. {{ $suggestedAgentVersion }})" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <p class="text-xs text-slate-500">The suggested number or higher: printing, imaging and Group Policy refuse PCs whose agent reports a lower number.</p>
                             <label class="block text-xs uppercase text-slate-500">Runtime</label>
                             <input name="runtime" value="win-x64" placeholder="Runtime" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
                             <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="activate_after_build" value="1" checked> Activate after build</label>

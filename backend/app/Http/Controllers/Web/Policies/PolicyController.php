@@ -13,6 +13,7 @@ use App\Services\Policies\PolicyCatalogService;
 use App\Services\Policies\PolicyDispatchService;
 use App\Services\Policies\PolicyRemovalRuleBuilder;
 use App\Services\Policies\PolicyCommandRedactor;
+use App\Services\Policies\PolicyRuleTypes;
 use App\Services\Policies\PolicyRuleValidator;
 use App\Services\Policies\PrivilegedExecutionService;
 use App\Support\Admin\AuthorizesAdminAccess;
@@ -90,6 +91,7 @@ class PolicyController extends Controller
             ->filter(fn ($row) => is_array($row) && isset($row['policy_version_id']))
             ->keyBy(fn ($row) => (string) $row['policy_version_id']);
         $nextVersion = ((int) $versions->max('version_number')) + 1;
+        $publishDefault = $this->publishDefault($policy, $versions, $rules, $policyCatalog);
         $privileged = app(PrivilegedExecutionService::class);
         $privileged->expireStale();
         $versions->whereNull('execution_class')->each(fn (PolicyVersion $version) => $privileged->syncClassification($version, auth()->id()));
@@ -112,12 +114,40 @@ class PolicyController extends Controller
             'directoryGroups' => \DB::table('directory_groups')->orderBy('name')->limit(2000)->get(['id', 'name']),
             'removalProfilesByVersion' => $removalProfilesByVersion,
             'nextVersion' => $nextVersion > 0 ? $nextVersion : 1,
+            'publishDefault' => $publishDefault,
             'groups' => DeviceGroup::query()->orderBy('name')->get(['id', 'name']),
             'devices' => Device::query()->orderBy('hostname')->get(['id', 'hostname']),
             'policyCatalog' => $policyCatalog,
             'rulePresetJson' => collect($policyCatalog)->mapWithKeys(fn ($item) => [$item['rule_type'] => $item['rule_json']])->all(),
             'policyCategories' => app(PolicyCatalogService::class)->policyCategories(),
         ]);
+    }
+
+    /**
+     * What the Publish New Version form starts with. It started with a firewall rule for every policy, so a policy named "Block USB
+     * Storage" was published as a firewall rule (TESTPC, 2026-12-11). Now: the policy's latest rule, else the catalog preset of the
+     * same slug, else nothing chosen (the admin picks the rule type). A config the page shows redacted is not prefilled.
+     *
+     * @return array{type:?string,json:?array}
+     */
+    private function publishDefault(Policy $policy, $versions, $rules, array $policyCatalog): array
+    {
+        $latest = $versions->sortByDesc('version_number')->first();
+        $rule = $latest === null ? null : $rules->where('policy_version_id', $latest->id)->sortBy('order_index')->first();
+        if ($rule !== null && in_array((string) $rule->rule_type, PolicyRuleTypes::FORM_TYPES, true)) {
+            $config = is_array($rule->rule_config) ? $rule->rule_config : [];
+
+            return [
+                'type' => (string) $rule->rule_type,
+                'json' => \App\Services\Policies\PolicyCommandRedactor::redactDeep($config) === $config ? $config : null,
+            ];
+        }
+        $preset = collect($policyCatalog)->first(fn ($item) => ($item['slug'] ?? null) === $policy->slug);
+        if (is_array($preset) && in_array((string) ($preset['rule_type'] ?? ''), PolicyRuleTypes::FORM_TYPES, true)) {
+            return ['type' => (string) $preset['rule_type'], 'json' => is_array($preset['rule_json'] ?? null) ? $preset['rule_json'] : null];
+        }
+
+        return ['type' => null, 'json' => null];
     }
 
     public function createPolicy(Request $request, AuditLogger $auditLogger): RedirectResponse
@@ -211,7 +241,7 @@ class PolicyController extends Controller
         $data = $request->validate([
             'version_number' => ['required', 'integer', 'min:1'],
             'apply_mode' => ['nullable', 'in:json,command'],
-            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
+            'rule_type' => ['nullable', PolicyRuleTypes::validationRule()],
             'rule_json' => ['nullable', 'json'],
             'apply_command' => ['nullable', 'string', 'max:15000'],
             'apply_run_as' => ['nullable', 'in:default,elevated,system'],
@@ -324,7 +354,7 @@ class PolicyController extends Controller
             'version_number' => ['required', 'integer', 'min:1'],
             'status' => ['required', 'in:draft,active,retired'],
             'apply_mode' => ['nullable', 'in:json,command'],
-            'rule_type' => ['nullable', 'in:firewall,dns,network_adapter,time,registry,bitlocker,local_group,windows_update,scheduled_task,command,baseline_profile,reboot_restore_mode,uwf,workstation_protection,app_control,device_control'],
+            'rule_type' => ['nullable', PolicyRuleTypes::validationRule()],
             'rule_json' => ['nullable', 'json'],
             'apply_command' => ['nullable', 'string', 'max:15000'],
             'apply_run_as' => ['nullable', 'in:default,elevated,system'],

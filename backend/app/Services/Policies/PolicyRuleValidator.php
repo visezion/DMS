@@ -487,8 +487,30 @@ class PolicyRuleValidator
                 if ($name === '') {
                     return 'Firewall rule entry requires non-empty "name".';
                 }
+                // The agent passes these values to netsh inside one command line: a quote would end the value and add arguments.
+                if (strlen($name) > 200 || preg_match('/["\x00-\x1f]/', $name) === 1) {
+                    return 'Firewall rule entry "name" must be at most 200 characters without quotes or control characters.';
+                }
                 if ($ensure === 'absent') {
                     continue;
+                }
+                $protocol = strtolower(trim((string) ($rule['protocol'] ?? 'any')));
+                if (preg_match('/^(any|tcp|udp|icmpv4|icmpv6|\d{1,3})$/', $protocol) !== 1 || (ctype_digit($protocol) && (int) $protocol > 255)) {
+                    return 'Firewall rule entry "protocol" must be any, tcp, udp, icmpv4, icmpv6 or a protocol number (0-255).';
+                }
+                foreach (['local_port', 'remote_port'] as $portKey) {
+                    $port = trim((string) ($rule[$portKey] ?? 'any'));
+                    if (preg_match('/^(any|RPC|RPC-EPMap|IPHTTPS|Teredo|\d{1,5}(-\d{1,5})?(,\d{1,5}(-\d{1,5})?)*)$/i', $port) !== 1) {
+                        return sprintf('Firewall rule entry "%s" must be any, a port, a range (1000-2000) or a comma list.', $portKey);
+                    }
+                }
+                $profile = strtolower(trim((string) ($rule['profile'] ?? 'any')));
+                if (preg_match('/^(any|(domain|private|public)(,(domain|private|public))*)$/', $profile) !== 1) {
+                    return 'Firewall rule entry "profile" must be any, or domain, private and/or public separated by commas.';
+                }
+                $program = trim((string) ($rule['program'] ?? ''));
+                if (strlen($program) > 260 || preg_match('/["\x00-\x1f]/', $program) === 1) {
+                    return 'Firewall rule entry "program" must be a path of at most 260 characters without quotes.';
                 }
                 $direction = strtolower(trim((string) ($rule['direction'] ?? 'in')));
                 if (! in_array($direction, ['in', 'out'], true)) {

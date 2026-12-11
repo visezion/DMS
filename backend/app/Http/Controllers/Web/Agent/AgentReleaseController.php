@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\AgentRelease;
 use App\Models\EnrollmentToken;
 use App\Services\Agent\AgentReleaseLinkService;
+use App\Services\Agent\AgentVersionGuard;
 use App\Services\AgentBuildService;
 use App\Services\AuditLogger;
 use App\Services\Packages\PackageDeliveryService;
@@ -61,6 +62,9 @@ class AgentReleaseController extends Controller
             'version.regex' => 'The version must look like 1.2.3 (numbers separated by dots). No build was started.',
             'runtime.regex' => 'The runtime may only contain letters, numbers, dots, dashes and underscores (for example win-x64). No build was started.',
         ]);
+        if (version_compare($data['version'], AgentVersionGuard::SOURCE_FEATURE_LEVEL, '<')) {
+            return back()->withInput()->withErrors(['version' => 'The version must be '.AgentVersionGuard::SOURCE_FEATURE_LEVEL.' or higher: this build contains the current agent, and printing, imaging and Group Policy refuse PCs whose agent reports a lower number. No build was started.']);
+        }
 
         try {
             $build = $buildService->build($data['version'], $data['runtime'] ?? 'win-x64');

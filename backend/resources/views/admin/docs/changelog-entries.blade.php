@@ -1,3 +1,11 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-policy-removal">
+            <p class="font-medium text-slate-900">0.11.1: Removing a policy undoes what it set.</p>
+            <p>- Fixed: removing a USB / device control policy left USB storage blocked. It now allows again exactly what the policy blocked, except what another policy of the PC still blocks.</p>
+            <p>- Fixed: removing a Windows Update policy now deletes the update settings it wrote and sets active hours back to the Windows default (8 to 17). It no longer removes a WSUS server set by something else.</p>
+            <p>- Fixed: firewall policies no longer add the same rule again on every re-apply, and removing one deletes the rules it added. The firewall stays on.</p>
+            <p>- Fixed: Publish New Version no longer starts with a firewall rule for every policy. It starts with the policy's own rule type or asks you to choose one.</p>
+            <p>- Fixed: the agent build form suggests a version at least 1.10.0 and refuses lower numbers, so printing and imaging no longer see new agents as too old.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-winget-search">
             <p class="font-medium text-slate-900">0.11.0: Search every winget app in the App catalog.</p>
             <p>- New: Software packages, App catalog has a search over the whole public winget catalog (about 17,000 apps). Search by name, publisher or id, click Add, then deploy the package to PCs or groups. Paid apps that people sign in to after install, such as Microsoft 365 or Adobe Creative Cloud, are found and installed the same way. The server updates the catalog once a day; "Update now" does it at once.</p>

@@ -84,19 +84,10 @@
             </select>
             <label class="text-xs text-slate-500">Rule Type</label>
             <select name="rule_type" class="rounded border border-slate-300 px-2 py-1 rule-type-select apply-json-field">
-                <option value="firewall" @selected(old('rule_type') === 'firewall')>{{ \App\Support\Admin\RuleTypeLabel::label('firewall') }}</option>
-                <option value="dns" @selected(old('rule_type') === 'dns')>{{ \App\Support\Admin\RuleTypeLabel::label('dns') }}</option>
-                <option value="network_adapter" @selected(old('rule_type') === 'network_adapter')>{{ \App\Support\Admin\RuleTypeLabel::label('network_adapter') }}</option>
-                <option value="time" @selected(old('rule_type') === 'time')>{{ \App\Support\Admin\RuleTypeLabel::label('time') }}</option>
-                <option value="registry" @selected(old('rule_type') === 'registry')>{{ \App\Support\Admin\RuleTypeLabel::label('registry') }}</option>
-                <option value="bitlocker" @selected(old('rule_type') === 'bitlocker')>{{ \App\Support\Admin\RuleTypeLabel::label('bitlocker') }}</option>
-                <option value="local_group" @selected(old('rule_type') === 'local_group')>{{ \App\Support\Admin\RuleTypeLabel::label('local_group') }}</option>
-                <option value="windows_update" @selected(old('rule_type') === 'windows_update')>{{ \App\Support\Admin\RuleTypeLabel::label('windows_update') }}</option>
-                <option value="scheduled_task" @selected(old('rule_type') === 'scheduled_task')>{{ \App\Support\Admin\RuleTypeLabel::label('scheduled_task') }}</option>
-                <option value="command" @selected(old('rule_type') === 'command')>{{ \App\Support\Admin\RuleTypeLabel::label('command') }}</option>
-                <option value="baseline_profile" @selected(old('rule_type') === 'baseline_profile')>{{ \App\Support\Admin\RuleTypeLabel::label('baseline_profile') }}</option>
-                <option value="reboot_restore_mode" @selected(old('rule_type') === 'reboot_restore_mode')>{{ \App\Support\Admin\RuleTypeLabel::label('reboot_restore_mode') }}</option>
-                <option value="uwf" @selected(old('rule_type') === 'uwf')>{{ \App\Support\Admin\RuleTypeLabel::label('uwf') }}</option>
+                <option value="" @selected(empty(old('rule_type', $publishDefault['type'] ?? null)))>Choose a rule type</option>
+                @foreach(\App\Services\Policies\PolicyRuleTypes::FORM_TYPES as $type)
+                    <option value="{{ $type }}" @selected(old('rule_type', $publishDefault['type'] ?? null) === $type)>{{ \App\Support\Admin\RuleTypeLabel::label($type) }}</option>
+                @endforeach
             </select>
             <label class="text-xs text-slate-500">Assignment Target Type</label>
             <select name="target_type" class="rounded border border-slate-300 px-2 py-1">
@@ -135,7 +126,7 @@
             <p class="md:col-span-2 text-[11px] text-slate-500">Auto mode fills apply + remove details (including remove path/task when possible). Enable custom to edit manually.</p>
             <p class="md:col-span-2 text-xs text-slate-600 catalog-info-hint hidden"></p>
             <label class="md:col-span-2 text-xs text-slate-500">Apply JSON</label>
-            <textarea name="rule_json" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-28 rule-json-input apply-json-field" required>{{ old('rule_json', json_encode($rulePresetJson['firewall'] ?? ['enabled' => true, 'profiles' => ['domain', 'private', 'public']], JSON_UNESCAPED_SLASHES)) }}</textarea>
+            <textarea name="rule_json" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-28 rule-json-input apply-json-field" required>{{ old('rule_json', isset($publishDefault['json']) ? json_encode($publishDefault['json'], JSON_UNESCAPED_SLASHES) : '') }}</textarea>
             <div class="md:col-span-2 space-y-3 rounded-xl border p-4 apply-dns-field hidden dns-shell">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
@@ -683,7 +674,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                     </select>
                     <label class="text-xs text-slate-500">Rule Type</label>
                     <select name="rule_type" class="rounded border border-slate-300 px-2 py-1 rule-type-select apply-json-field">
-                        @foreach(['firewall','dns','network_adapter','time','registry','bitlocker','local_group','windows_update','scheduled_task','command','baseline_profile','reboot_restore_mode','uwf'] as $type)
+                        @foreach(\App\Services\Policies\PolicyRuleTypes::FORM_TYPES as $type)
                             <option value="{{ $type }}" @selected(($rule->rule_type ?? 'registry') === $type)>{{ \App\Support\Admin\RuleTypeLabel::label($type) }}</option>
                         @endforeach
                     </select>
@@ -2653,7 +2644,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                         applyCommandLabel.classList.toggle('hidden', !isCustom || applyMode !== 'command');
                     }
                     if (jsonInput) {
-                        jsonInput.required = true;
+                        jsonInput.required = applyMode === 'json';
                         jsonInput.readOnly = !isCustom;
                     }
                     applyDnsFields.forEach(function (el) {

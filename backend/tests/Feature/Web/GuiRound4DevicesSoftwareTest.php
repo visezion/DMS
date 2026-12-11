@@ -78,7 +78,9 @@ class GuiRound4DevicesSoftwareTest extends TestCase
             $this->post(route('admin.agent.releases.autobuild'), ['version' => $bad, 'runtime' => 'win-x64'])
                 ->assertSessionHasErrors(['version' => 'The version must look like 1.2.3 (numbers separated by dots). No build was started.']);
         }
-        $this->post(route('admin.agent.releases.autobuild'), ['version' => '1.2.3', 'runtime' => 'win x64; calc'])->assertSessionHasErrors('runtime');
+        $this->post(route('admin.agent.releases.autobuild'), ['version' => '1.12.3', 'runtime' => 'win x64; calc'])->assertSessionHasErrors('runtime');
+        // A number below the agent source's feature level made PCs look too old for printing and imaging (TESTPC, 1.0.0).
+        $this->post(route('admin.agent.releases.autobuild'), ['version' => '1.0.0', 'runtime' => 'win-x64'])->assertSessionHasErrors('version');
         $this->assertSame(0, $calls);
     }
 
@@ -93,7 +95,7 @@ class GuiRound4DevicesSoftwareTest extends TestCase
         });
 
         $this->actingAs($this->agentAdmin());
-        $this->post(route('admin.agent.releases.autobuild'), ['version' => '1.2.3'])
+        $this->post(route('admin.agent.releases.autobuild'), ['version' => '1.12.3'])
             ->assertSessionHasErrors(['agent_build' => 'The agent build failed. Open the technical details below the form for the cause.'])
             ->assertSessionHas('agent_build_error_details', fn ($d) => str_contains($d, 'NETSDK1018'));
 
