@@ -27,8 +27,11 @@ class AgentController extends Controller
         $defaultApiBase = $defaultPublicBase.'/api/v1';
         $backendServer = $this->agentBackendStatusData();
 
+        $releases = AgentRelease::query()->latest('created_at')->get();
+
         return view('admin.agent', [
-            'releases' => AgentRelease::query()->latest('created_at')->get(),
+            'releases' => $releases,
+            'suggestedAgentVersion' => \App\Services\Agent\AgentVersionGuard::suggestedBuildVersion($releases->pluck('version')),
             'activeRelease' => AgentRelease::query()->where('is_active', true)->first(),
             'devices' => Device::query()->orderBy('hostname')->get(['id', 'hostname']),
             'groups' => DeviceGroup::query()->orderBy('name')->get(['id', 'name']),

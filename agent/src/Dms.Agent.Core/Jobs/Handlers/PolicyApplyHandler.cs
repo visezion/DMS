@@ -486,7 +486,7 @@ public sealed class PolicyApplyHandler : IJobHandler
                 foreach (var rule in rulesNode.EnumerateArray())
                 {
                     string name = rule.TryGetProperty("name", out var nameNode) ? (nameNode.GetString() ?? string.Empty).Trim() : string.Empty;
-                    if (string.IsNullOrWhiteSpace(name))
+                    if (string.IsNullOrWhiteSpace(name) || !IsSafeNetshValue(name))
                     {
                         continue;
                     }
@@ -515,7 +515,15 @@ public sealed class PolicyApplyHandler : IJobHandler
                     string remotePort = rule.TryGetProperty("remote_port", out var remotePortNode) ? (remotePortNode.GetString() ?? "any").Trim() : "any";
                     string profile = rule.TryGetProperty("profile", out var profileNode) ? (profileNode.GetString() ?? "any").Trim().ToLowerInvariant() : "any";
                     string program = rule.TryGetProperty("program", out var programNode) ? (programNode.GetString() ?? string.Empty).Trim() : string.Empty;
+                    if (!IsSafeNetshValue(protocol) || !IsSafeNetshValue(localPort) || !IsSafeNetshValue(remotePort) || !IsSafeNetshValue(profile)
+                        || (program.Length > 0 && !IsSafeNetshValue(program))
+                        || protocol.Contains(' ') || localPort.Contains(' ') || remotePort.Contains(' ') || profile.Contains(' '))
+                    {
+                        continue;
+                    }
 
+                    // "add rule" never replaces a rule of the same name: every re-apply added one more copy. The old copies go first.
+                    await ProcessRunner.RunAsync("netsh", $"advfirewall firewall delete rule name=\"{name}\"", cancellationToken);
                     var builder = new StringBuilder();
                     builder.Append($"advfirewall firewall add rule name=\"{name}\" dir={direction} action={action}");
                     builder.Append($" protocol={protocol}");
@@ -534,6 +542,10 @@ public sealed class PolicyApplyHandler : IJobHandler
         var check = await ProcessRunner.RunAsync("netsh", "advfirewall show allprofiles", cancellationToken);
         return CheckFirewallState(check.StdOut, state);
     }
+
+    /// <summary>A value placed inside the netsh command line: no quote (it would end the value) and no control character.</summary>
+    internal static bool IsSafeNetshValue(string value) =>
+        value.Length is > 0 and <= 260 && !value.Any(c => c == '"' || char.IsControl(c));
 
     /// <summary>
     /// Reads every profile's "State" line from <c>netsh advfirewall show allprofiles</c>. netsh pads the value with spaces

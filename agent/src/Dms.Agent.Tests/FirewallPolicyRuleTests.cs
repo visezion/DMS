@@ -54,4 +54,15 @@ public class FirewallPolicyRuleTests
         Assert.False(compliant);
         Assert.Equal("firewall state could not be read from netsh output", message);
     }
+
+    [Theory]
+    [InlineData("DMS Allow RDP", true)]
+    [InlineData("C:\\Program Files\\App\\app.exe", true)]
+    [InlineData("x\" dir=in action=allow name=\"y", false)]
+    [InlineData("line\nbreak", false)]
+    [InlineData("", false)]
+    public void Netsh_values_with_quotes_or_control_characters_are_refused(string value, bool safe)
+    {
+        Assert.Equal(safe, PolicyApplyHandler.IsSafeNetshValue(value));
+    }
 }

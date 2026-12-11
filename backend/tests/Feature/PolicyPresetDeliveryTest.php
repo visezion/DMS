@@ -202,6 +202,101 @@ class PolicyPresetDeliveryTest extends TestCase
         $this->assertNull($removal('usb_storage_block'));
     }
 
+    /** Assigns a version made the way the Publish form does it (no preset removal), removes it and returns the cleanup rules. */
+    private function removeFormPolicy(User $admin, Device $device, string $type, array $config, array $storedRemoval = []): ?array
+    {
+        $version = $this->version($admin, $type, $config, $storedRemoval);
+        if ($storedRemoval === []) {
+            app(PolicyRemovalRuleBuilder::class)->upsertPolicyRemovalProfile($version->id, $type, $config, $admin->id);
+        }
+        $this->assign($version, 'device', $device->id, $admin);
+        DB::table('policy_assignments')->where('policy_version_id', $version->id)->delete();
+        $before = DmsJob::query()->pluck('id')->all();
+        app(PolicyRemovalRuleBuilder::class)->queuePolicyRemovalProfileForDevice($device->id, $version->id, $admin->id);
+
+        return DmsJob::query()->whereNotIn('id', $before)->get()->first(fn (DmsJob $j) => ($j->payload['cleanup'] ?? false) === true)?->payload['rules'];
+    }
+
+    /** TESTPC, 2026-12-11: a device_control policy made on the Policies page had no removal, so USB storage stayed blocked. */
+    public function test_removing_a_device_control_policy_undoes_exactly_what_it_set(): void
+    {
+        $admin = $this->admin();
+        $device = $this->device();
+        $config = [
+            'removable_storage' => ['removable_disks' => 'deny', 'cd_dvd' => 'read_only', 'deny_all' => true],
+            'device_install' => ['deny_device_ids' => ['USB\\VID_0781&PID_5567'], 'retroactive' => true, 'layered' => true],
+        ];
+
+        $this->assertSame([[
+            'type' => 'device_control',
+            'config' => [
+                'removable_storage' => ['removable_disks' => 'allow', 'cd_dvd' => 'allow', 'deny_all' => false],
+                'device_install' => ['deny_device_ids' => [], 'layered' => false],
+            ],
+            'enforce' => true,
+        ]], $this->removeFormPolicy($admin, $device, 'device_control', $config));
+
+        // Another policy still makes CD/DVD read-only: only that class is left as it is.
+        $keep = $this->version($admin, 'device_control', ['removable_storage' => ['cd_dvd' => 'read_only']]);
+        $this->assign($keep, 'device', $device->id, $admin);
+        $rules = $this->removeFormPolicy($admin, $device, 'device_control', ['removable_storage' => ['removable_disks' => 'deny', 'cd_dvd' => 'deny']]);
+        $this->assertSame(['removable_storage' => ['removable_disks' => 'allow']], $rules[0]['config']);
+    }
+
+    public function test_removing_a_firewall_policy_deletes_its_named_rules_and_never_turns_the_firewall_off(): void
+    {
+        $admin = $this->admin();
+        $device = $this->device();
+        $config = ['state' => 'off', 'rules' => [
+            ['name' => 'DMS Allow RDP', 'direction' => 'in', 'action' => 'allow', 'protocol' => 'tcp', 'local_port' => '3389'],
+            ['name' => 'Old rule', 'ensure' => 'absent'],
+        ]];
+        $this->assertSame([[
+            'type' => 'firewall',
+            'config' => ['state' => 'on', 'rules' => [['name' => 'DMS Allow RDP', 'ensure' => 'absent']]],
+            'enforce' => true,
+        ]], $this->removeFormPolicy($admin, $device, 'firewall', $config));
+
+        // A policy that only turns the firewall on has nothing to undo.
+        $this->assertNull($this->removeFormPolicy($admin, $device, 'firewall', ['state' => 'on']));
+
+        // Another firewall policy keeps its state and its own rule of the same name.
+        $other = $this->version($admin, 'firewall', ['state' => 'off', 'rules' => [['name' => 'DMS Allow RDP', 'direction' => 'in', 'action' => 'allow']]]);
+        $this->assign($other, 'device', $device->id, $admin);
+        $rules = $this->removeFormPolicy($admin, $device, 'firewall', ['state' => 'on', 'rules' => [
+            ['name' => 'DMS Allow RDP', 'direction' => 'in', 'action' => 'allow'],
+            ['name' => 'DMS Block SMB', 'direction' => 'in', 'action' => 'block', 'protocol' => 'tcp', 'local_port' => '445'],
+        ]]);
+        $this->assertSame(['state' => 'off', 'rules' => [['name' => 'DMS Block SMB', 'ensure' => 'absent']]], $rules[0]['config']);
+    }
+
+    /**
+     * TESTPC, 2026-12-11: removing a windows_update policy forced "updates from Microsoft" and left its own values (AUOptions, deferrals).
+     * The removal now deletes exactly the policy values it wrote; stored profiles with the old removal use the new one.
+     */
+    public function test_removing_a_windows_update_policy_deletes_its_policy_values(): void
+    {
+        $admin = $this->admin();
+        $device = $this->device();
+        $config = ['active_hours_start' => 7, 'active_hours_end' => 19, 'au_options' => 4, 'pause_updates_days' => 7];
+        $legacy = [['type' => 'windows_update', 'config' => ['active_hours_start' => 8, 'active_hours_end' => 17, 'update_source' => 'microsoft', 'enable_target_group' => false, 'block_internet_updates' => false], 'enforce' => true]];
+        $rules = $this->removeFormPolicy($admin, $device, 'windows_update', $config, $legacy);
+
+        $root = 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate';
+        $this->assertSame([
+            ['type' => 'windows_update', 'config' => ['active_hours_start' => 8, 'active_hours_end' => 17], 'enforce' => true],
+            ['type' => 'registry', 'config' => ['path' => $root.'\\AU', 'name' => 'AUOptions', 'type' => 'DWORD', 'ensure' => 'absent'], 'enforce' => true],
+            ['type' => 'registry', 'config' => ['path' => $root, 'name' => 'DeferQualityUpdatesPeriodInDays', 'type' => 'DWORD', 'ensure' => 'absent'], 'enforce' => true],
+            ['type' => 'registry', 'config' => ['path' => $root, 'name' => 'DeferFeatureUpdatesPeriodInDays', 'type' => 'DWORD', 'ensure' => 'absent'], 'enforce' => true],
+        ], $rules);
+
+        // Another windows_update policy still sets AUOptions: its active hours and that value stay.
+        $keep = $this->version($admin, 'windows_update', ['active_hours_start' => 9, 'active_hours_end' => 18, 'au_options' => 3]);
+        $this->assign($keep, 'device', $device->id, $admin);
+        $rules = $this->removeFormPolicy($admin, $device, 'windows_update', $config);
+        $this->assertSame(['DeferQualityUpdatesPeriodInDays', 'DeferFeatureUpdatesPeriodInDays'], array_map(fn ($r) => $r['config']['name'], $rules));
+    }
+
     public function test_removing_an_app_control_policy_takes_app_control_off_the_device(): void
     {
         $admin = $this->admin();

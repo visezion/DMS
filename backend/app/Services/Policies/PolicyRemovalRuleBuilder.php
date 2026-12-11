@@ -14,10 +14,10 @@ class PolicyRemovalRuleBuilder
     use ReadsControlPlaneSettings;
 
     /**
-     * Rule types whose removal rule describes the whole setting of the device. They were dropped here before, so removing
-     * "Fast Reboot Restore Mode" or "Block USB storage (device control)" left the PC restoring or blocking (lab PC, 2026-12-08).
+     * Rule types whose removal rule describes the whole setting of the device. It was dropped here before, so removing
+     * "Fast Reboot Restore Mode" left the PC restoring (lab PC, 2026-12-08). device_control is merged key by key instead.
      */
-    private const WHOLE_SETTING_TYPES = ['reboot_restore_mode', 'device_control'];
+    private const WHOLE_SETTING_TYPES = ['reboot_restore_mode'];
 
     public function queuePolicyRemovalProfileForDevice(string $deviceId, string $removedPolicyVersionId, ?int $createdBy): int
     {
@@ -173,10 +173,13 @@ class PolicyRemovalRuleBuilder
         $activeTimeSignatures = [];
         $activeWindowsUpdateSignatures = [];
         $activeWholeSettingTypes = [];
+        $activeFirewallState = null;
+        $activeFirewallRuleNames = [];
+        $activeDeviceControlKeys = [];
         if ($activeVersionIds->isNotEmpty()) {
             $activeRules = PolicyRule::query()
                 ->whereIn('policy_version_id', $activeVersionIds)
-                ->whereIn('rule_type', ['registry', 'scheduled_task', 'command', 'local_group', 'dns', 'network_adapter', 'time', 'uwf', 'windows_update', ...self::WHOLE_SETTING_TYPES])
+                ->whereIn('rule_type', ['registry', 'scheduled_task', 'command', 'local_group', 'dns', 'network_adapter', 'time', 'uwf', 'windows_update', 'firewall', 'device_control', ...self::WHOLE_SETTING_TYPES])
                 ->get(['rule_type', 'rule_config']);
 
             foreach ($activeRules as $rule) {
@@ -251,6 +254,26 @@ class PolicyRemovalRuleBuilder
                     if ($signature !== null) {
                         $activeWindowsUpdateSignatures[$signature] = true;
                     }
+                    // Its policy values are kept: the removal of another windows_update policy does not delete them.
+                    foreach ($this->windowsUpdatePolicyValues($config) as $value) {
+                        $activeRegistrySignatures[(string) $this->registryRuleSignature($value)] = true;
+                    }
+                    continue;
+                }
+
+                if ($ruleType === 'firewall') {
+                    $activeFirewallState ??= $this->firewallState($config);
+                    foreach ($this->firewallRuleNames($config) as $name) {
+                        $activeFirewallRuleNames[strtolower($name)] = true;
+                    }
+                    continue;
+                }
+
+                if ($ruleType === 'device_control') {
+                    // Another policy keeps the settings it sets; the removal still undoes the rest (it was skipped as a whole).
+                    foreach ($this->deviceControlKeys($config) as [$section, $key]) {
+                        $activeDeviceControlKeys[$section][$key] = true;
+                    }
                     continue;
                 }
 
@@ -271,12 +294,62 @@ class PolicyRemovalRuleBuilder
         $queuedTimeSignatures = [];
         $queuedWindowsUpdateSignatures = [];
         $queuedWholeSettingTypes = [];
+        $deviceControlIndex = null;
+        $firewallIndex = null;
         foreach ($configuredRemoveRules as $rule) {
             if (! is_array($rule)) {
                 continue;
             }
             $type = strtolower((string) ($rule['type'] ?? ''));
             $config = is_array($rule['config'] ?? null) ? $rule['config'] : [];
+
+            if ($type === 'device_control') {
+                // Every removal rule of the version is merged into one (a stored profile and the derived reverse can name different
+                // classes); what another policy of the device still sets is left out.
+                foreach ($this->deviceControlKeys($config) as [$section, $key]) {
+                    if (isset($activeDeviceControlKeys[$section][$key])) {
+                        unset($config[$section][$key]);
+                        if ($config[$section] === []) {
+                            unset($config[$section]);
+                        }
+                    }
+                }
+                if ($config === []) {
+                    continue;
+                }
+                if ($deviceControlIndex === null) {
+                    $deviceControlIndex = count($cleanupRules);
+                    $cleanupRules[] = ['type' => 'device_control', 'config' => $config, 'enforce' => true];
+                } else {
+                    $cleanupRules[$deviceControlIndex]['config'] = array_replace_recursive($cleanupRules[$deviceControlIndex]['config'], $config);
+                }
+                continue;
+            }
+
+            if ($type === 'firewall') {
+                // Deletes the named rules the policy added, unless another policy of the device adds the same name. The state is
+                // the one another firewall policy enforces, otherwise on (the Windows default): removal never turns the firewall off.
+                $names = [];
+                foreach (is_array($config['rules'] ?? null) ? $config['rules'] : [] as $entry) {
+                    $name = is_array($entry) ? trim((string) ($entry['name'] ?? '')) : '';
+                    if ($name !== '' && ! isset($activeFirewallRuleNames[strtolower($name)])) {
+                        $names[strtolower($name)] = ['name' => $name, 'ensure' => 'absent'];
+                    }
+                }
+                if ($names === []) {
+                    continue;
+                }
+                if ($firewallIndex === null) {
+                    $firewallIndex = count($cleanupRules);
+                    $cleanupRules[] = ['type' => 'firewall', 'config' => ['state' => $activeFirewallState ?? 'on', 'rules' => []], 'enforce' => true];
+                }
+                $existing = [];
+                foreach ($cleanupRules[$firewallIndex]['config']['rules'] as $entry) {
+                    $existing[strtolower($entry['name'])] = $entry;
+                }
+                $cleanupRules[$firewallIndex]['config']['rules'] = array_values($existing + $names);
+                continue;
+            }
 
             if (in_array($type, self::WHOLE_SETTING_TYPES, true)) {
                 // The removal rule states the whole setting (restore mode off, USB storage allowed): sent as it is, unless another
@@ -377,6 +450,9 @@ class PolicyRemovalRuleBuilder
             }
 
             if ($type === 'windows_update') {
+                if ($this->isLegacyWindowsUpdateRemoval($config)) {
+                    continue;
+                }
                 $signature = $this->windowsUpdateRuleSignature($config);
                 if ($signature !== null) {
                     if (isset($activeWindowsUpdateSignatures[$signature]) || isset($queuedWindowsUpdateSignatures[$signature])) {
@@ -451,7 +527,7 @@ class PolicyRemovalRuleBuilder
     {
         $rules = PolicyRule::query()
             ->where('policy_version_id', $policyVersionId)
-            ->whereIn('rule_type', ['registry', 'scheduled_task', 'command', 'local_group', 'dns', 'network_adapter', 'time', 'uwf', 'windows_update'])
+            ->whereIn('rule_type', ['registry', 'scheduled_task', 'command', 'local_group', 'dns', 'network_adapter', 'time', 'uwf', 'windows_update', 'device_control', 'firewall'])
             ->get(['rule_type', 'rule_config']);
 
         $removeRules = [];
@@ -869,17 +945,15 @@ class PolicyRemovalRuleBuilder
         }
 
         if ($type === 'windows_update') {
-            return [[
-                'type' => 'windows_update',
-                'config' => [
-                    'active_hours_start' => 8,
-                    'active_hours_end' => 17,
-                    'update_source' => 'microsoft',
-                    'enable_target_group' => false,
-                    'block_internet_updates' => false,
-                ],
-                'enforce' => true,
-            ]];
+            // Active hours go back to the Windows default (8 to 17); every Windows Update policy value the rule wrote is deleted,
+            // so Windows behaves as without the policy. It no longer forces "updates from Microsoft" (that deleted WSUS settings).
+            // The agent writes active hours for every windows_update rule (8 to 17 when the rule names none).
+            $rules = [['type' => 'windows_update', 'config' => ['active_hours_start' => 8, 'active_hours_end' => 17], 'enforce' => true]];
+            foreach ($this->windowsUpdatePolicyValues($ruleConfig) as $value) {
+                $rules[] = ['type' => 'registry', 'config' => $value + ['ensure' => 'absent'], 'enforce' => true];
+            }
+
+            return $rules;
         }
 
         if ($type === 'scheduled_task') {
@@ -921,6 +995,163 @@ class PolicyRemovalRuleBuilder
             return [$this->buildUwfRemovalCommandRule()];
         }
 
+        if ($type === 'device_control') {
+            $reverse = $this->deviceControlReverseConfig($ruleConfig);
+
+            return $reverse === [] ? [] : [['type' => 'device_control', 'config' => $reverse, 'enforce' => true]];
+        }
+
+        if ($type === 'firewall') {
+            $names = $this->firewallRuleNames($ruleConfig);
+
+            // The firewall stays on (the Windows default); only the named rules the policy added are deleted.
+            return $names === [] ? [] : [[
+                'type' => 'firewall',
+                'config' => ['state' => 'on', 'rules' => array_map(fn (string $name) => ['name' => $name, 'ensure' => 'absent'], $names)],
+                'enforce' => true,
+            ]];
+        }
+
         return [];
+    }
+
+    /**
+     * The device_control config that undoes $config: every storage class it set is allowed again, deny_all is cleared, every
+     * device installation list it set is emptied and layered evaluation is turned off. Only what the rule set is touched.
+     * Removing "Block USB storage" left USB storage blocked before (TESTPC, 2026-12-11): this rule type had no removal.
+     */
+    public function deviceControlReverseConfig(array $config): array
+    {
+        $reverse = [];
+        $storage = is_array($config['removable_storage'] ?? null) ? $config['removable_storage'] : [];
+        foreach (\App\Services\Lockdown\DeviceControlRuleValidator::STORAGE_CLASSES as $class) {
+            if (array_key_exists($class, $storage)) {
+                $reverse['removable_storage'][$class] = 'allow';
+            }
+        }
+        if (array_key_exists('deny_all', $storage)) {
+            $reverse['removable_storage']['deny_all'] = false;
+        }
+        $install = is_array($config['device_install'] ?? null) ? $config['device_install'] : [];
+        foreach (\App\Services\Lockdown\DeviceControlRuleValidator::LISTS as $list) {
+            if (array_key_exists($list, $install)) {
+                $reverse['device_install'][$list] = [];
+            }
+        }
+        if (array_key_exists('layered', $install)) {
+            $reverse['device_install']['layered'] = false;
+        }
+
+        return $reverse;
+    }
+
+    /** @return list<array{0:string,1:string}> [section, key] pairs a device_control config sets, e.g. ['removable_storage','wpd'] */
+    private function deviceControlKeys(array $config): array
+    {
+        $keys = [];
+        foreach (['removable_storage', 'device_install'] as $section) {
+            if (is_array($config[$section] ?? null)) {
+                foreach (array_keys($config[$section]) as $key) {
+                    $keys[] = [$section, (string) $key];
+                }
+            }
+        }
+
+        return $keys;
+    }
+
+    /** @return list<string> the names of the firewall rules a firewall config adds (not the ones it deletes) */
+    private function firewallRuleNames(array $config): array
+    {
+        $names = [];
+        foreach (is_array($config['rules'] ?? null) ? $config['rules'] : [] as $rule) {
+            if (! is_array($rule) || strtolower(trim((string) ($rule['ensure'] ?? 'present'))) === 'absent') {
+                continue;
+            }
+            $name = trim((string) ($rule['name'] ?? ''));
+            if ($name !== '') {
+                $names[strtolower($name)] = $name;
+            }
+        }
+
+        return array_values($names);
+    }
+
+    /** The firewall state ('on'/'off') a firewall config enforces, or null when it enforces none (enabled false, no state). */
+    private function firewallState(array $config): ?string
+    {
+        $enabled = ! array_key_exists('enabled', $config) || $config['enabled'] !== false;
+        if (array_key_exists('state', $config)) {
+            $state = strtolower(trim((string) $config['state']));
+
+            return in_array($state, ['on', 'off'], true) ? $state : ($enabled ? 'on' : 'off');
+        }
+
+        return $enabled ? 'on' : null;
+    }
+
+    private const WU_POLICY_ROOT = 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate';
+
+    private const WU_POLICY_AU = 'HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU';
+
+    /**
+     * The Windows Update policy values a windows_update config writes (path, name, type), mirroring the agent's
+     * WindowsUpdateValues. Active hours are not policy values (Windows keeps them in UX\Settings) and are not listed.
+     *
+     * @return list<array{path:string,name:string,type:string}>
+     */
+    private function windowsUpdatePolicyValues(array $config): array
+    {
+        $values = [];
+        $add = function (string $path, string $name, string $type = 'DWORD') use (&$values): void {
+            $values[] = ['path' => $path, 'name' => $name, 'type' => $type];
+        };
+        if (is_int($config['au_options'] ?? null)) {
+            $add(self::WU_POLICY_AU, 'AUOptions');
+        }
+        if (is_bool($config['no_auto_reboot_with_logged_on_users'] ?? null)) {
+            $add(self::WU_POLICY_AU, 'NoAutoRebootWithLoggedOnUsers');
+        }
+        if (is_int($config['pause_updates_days'] ?? null) && $config['pause_updates_days'] > 0) {
+            $add(self::WU_POLICY_ROOT, 'DeferQualityUpdatesPeriodInDays');
+            $add(self::WU_POLICY_ROOT, 'DeferFeatureUpdatesPeriodInDays');
+        }
+        $source = strtolower(trim((string) ($config['update_source'] ?? '')));
+        if ($source === 'wsus') {
+            if (trim((string) ($config['wsus_server'] ?? '')) !== '') {
+                $add(self::WU_POLICY_ROOT, 'WUServer', 'STRING');
+                $add(self::WU_POLICY_ROOT, 'WUStatusServer', 'STRING');
+            }
+            $add(self::WU_POLICY_AU, 'UseWUServer');
+            $add(self::WU_POLICY_ROOT, 'TargetGroupEnabled');
+            if (trim((string) ($config['target_group'] ?? '')) !== '') {
+                $add(self::WU_POLICY_ROOT, 'TargetGroup', 'STRING');
+            }
+            if (($config['block_internet_updates'] ?? false) === true) {
+                $add(self::WU_POLICY_ROOT, 'DoNotConnectToWindowsUpdateInternetLocations');
+            }
+        } elseif ($source === 'microsoft') {
+            $add(self::WU_POLICY_AU, 'UseWUServer');
+            $add(self::WU_POLICY_ROOT, 'TargetGroupEnabled');
+            $add(self::WU_POLICY_ROOT, 'DoNotConnectToWindowsUpdateInternetLocations');
+        }
+
+        return $values;
+    }
+
+    /**
+     * The removal rule every windows_update policy got before 0.11.1: it forced "updates from Microsoft" (deleting a WSUS server
+     * set elsewhere) and left the policy's own values (AUOptions, deferrals) on the PC. Stored removal profiles still hold it;
+     * it is replaced by the rules derived from the policy.
+     */
+    private function isLegacyWindowsUpdateRemoval(array $config): bool
+    {
+        return $config == [
+            'active_hours_start' => 8,
+            'active_hours_end' => 17,
+            'update_source' => 'microsoft',
+            'enable_target_group' => false,
+            'block_internet_updates' => false,
+        ];
     }
 }

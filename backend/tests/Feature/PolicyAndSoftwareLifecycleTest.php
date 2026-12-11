@@ -1006,11 +1006,15 @@ class PolicyAndSoftwareLifecycleTest extends TestCase
             $config = is_array($cleanupRule['config'] ?? null) ? $cleanupRule['config'] : [];
             $this->assertSame(8, $config['active_hours_start'] ?? null);
             $this->assertSame(17, $config['active_hours_end'] ?? null);
-            $this->assertSame('microsoft', $config['update_source'] ?? null);
-            $this->assertSame(false, $config['block_internet_updates'] ?? null);
+            // 0.11.1: no forced "updates from Microsoft"; the WSUS policy values the rule wrote are deleted instead.
+            $this->assertArrayNotHasKey('update_source', $config);
             $this->assertArrayNotHasKey('wsus_server', $config);
-            $this->assertArrayNotHasKey('wsus_status_server', $config);
-            $this->assertArrayNotHasKey('target_group', $config);
+            $deleted = collect($rules)
+                ->filter(fn ($rule) => ($rule['type'] ?? '') === 'registry' && ($rule['config']['ensure'] ?? '') === 'absent')
+                ->map(fn ($rule) => $rule['config']['name'])
+                ->values()
+                ->all();
+            $this->assertSame(['WUServer', 'WUStatusServer', 'UseWUServer', 'TargetGroupEnabled', 'TargetGroup', 'DoNotConnectToWindowsUpdateInternetLocations'], $deleted);
         });
     }
 
