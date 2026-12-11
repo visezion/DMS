@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-https-redirect">
+            <p class="font-medium text-slate-900">0.10.5: Testing mode no longer jumps to HTTPS after production mode.</p>
+            <p>- Fixed: after switching a server from production back to testing mode, pages visited before kept opening with https, because browsers remembered the old permanent redirect. The redirect is now temporary, so browsers do not keep it. If your browser still jumps to https, clear its cached images and files once.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-uninstall-purge">
             <p class="font-medium text-slate-900">0.10.4: Deleting DMS from an Ubuntu server removes everything.</p>
             <p>- Changed: "Delete DMS and ALL its data" in the installer menu (dmsctl uninstall --purge) now also removes the DMS Docker images, the rollback images, the PostgreSQL and Valkey images, the Docker build cache and the install log. An image another program on the server still uses is kept. Docker itself stays installed.</p>

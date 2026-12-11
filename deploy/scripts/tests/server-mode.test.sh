@@ -359,5 +359,13 @@ expect_has "it is kept and named" "$out" "still uses them: postgres:16-alpine"
 expect_eq "a dms-install.sh that is not the DMS installer stays" "$([[ -e "$cwd/dms-install.sh" ]] && echo yes)" yes
 expect_has "the menu passes its install log to the purge" "$(cat "$INSTALL")" 'DMS_INSTALL_LOG="$LOG_FILE" "$DMSCTL" uninstall --purge'
 
+# Production mode's HTTP-to-HTTPS redirect must be temporary: browsers keep a 301/308 for good, so pages visited in production
+# mode kept jumping to HTTPS after the server was switched back to testing mode (field report, 0.10.4).
+echo "nginx redirect"
+tlsconf="$(cat "$HERE/../../docker/nginx/tls.conf")"
+expect_has "plain HTTP is redirected with a 307" "$tlsconf" 'return 307 https://$host$request_uri;'
+expect_not "never with a permanent 301" "$tlsconf" "return 301"
+expect_not "or 308" "$tlsconf" "return 308"
+
 printf '\n%d passed, %d failed\n' "$PASS" "$FAILED"
 ((FAILED == 0))

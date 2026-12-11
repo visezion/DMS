@@ -95,7 +95,7 @@ services:
         condition: service_started
     healthcheck:
       # Any HTTP response (even 4xx/5xx from the app) proves nginx is serving; wget exit 8 = HTTP error status. /pki/root-ca.pem is
-      # answered on plain HTTP in every mode (in production mode everything else is a 301 to HTTPS, which wget follows and fails on).
+      # answered on plain HTTP in every mode (in production mode everything else is a 307 to HTTPS, which wget follows and fails on).
       # The exit code is kept in rc: a second $$? would be the result of the first test.
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/pki/root-ca.pem >/dev/null 2>&1; rc=$$?; [ $$rc -eq 0 ] || [ $$rc -eq 8 ]"]
       interval: 30s
