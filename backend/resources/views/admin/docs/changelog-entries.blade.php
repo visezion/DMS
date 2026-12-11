@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-winget-search">
+            <p class="font-medium text-slate-900">0.11.0: Search every winget app in the App catalog.</p>
+            <p>- New: Software packages, App catalog has a search over the whole public winget catalog (about 17,000 apps). Search by name, publisher or id, click Add, then deploy the package to PCs or groups. Paid apps that people sign in to after install, such as Microsoft 365 or Adobe Creative Cloud, are found and installed the same way. The server updates the catalog once a day; "Update now" does it at once.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-winget-failure">
             <p class="font-medium text-slate-900">0.10.6: Failed winget installs say why.</p>
             <p>- Fixed: a failed winget install showed "No explicit error message was captured". The job page now names the reason. When the publisher changed the installer before the winget catalog caught up (installer hash mismatch), it says so, does not retry for nothing, and explains how to install at once with the publisher's MSI or EXE.</p>

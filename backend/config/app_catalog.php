@@ -52,4 +52,15 @@ return [
         ['key' => 'dotnet-desktop-8', 'name' => '.NET Desktop Runtime 8', 'publisher' => 'Microsoft', 'category' => 'Runtimes', 'winget_id' => 'Microsoft.DotNet.DesktopRuntime.8', 'scope' => 'machine', 'detection' => null, 'description' => 'Needed by many Windows desktop apps.'],
         ['key' => 'vcredist', 'name' => 'Visual C++ Redistributable (x64)', 'publisher' => 'Microsoft', 'category' => 'Runtimes', 'winget_id' => 'Microsoft.VCRedist.2015+.x64', 'scope' => 'machine', 'detection' => null, 'description' => 'Needed by many Windows programs.'],
     ],
+
+    /*
+     * Search over the whole public winget catalog (App catalog page). Microsoft's index (an MSIX with Public/index.db, SQLite) is
+     * downloaded once a day by dms:packages:winget-index. Turn it off on servers without internet access.
+     */
+    'winget_index' => [
+        'enabled' => (bool) env('DMS_WINGET_INDEX_ENABLED', true),
+        'url' => env('DMS_WINGET_INDEX_URL', 'https://cdn.winget.microsoft.com/cache/source2.msix'),
+        'max_bytes' => (int) env('DMS_WINGET_INDEX_MAX_BYTES', 64 * 1024 * 1024),
+        'max_db_bytes' => 256 * 1024 * 1024,
+    ],
 ];

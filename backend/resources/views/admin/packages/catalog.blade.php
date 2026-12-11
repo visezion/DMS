@@ -7,6 +7,69 @@
 
         @if (session('status'))<p class="rounded border border-green-300 bg-green-50 px-3 py-2 text-sm text-green-800">{{ session('status') }}</p>@endif
         @error('catalog')<p class="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{{ $message }}</p>@enderror
+        @error('winget_index')<p class="rounded border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800">{{ $message }}</p>@enderror
+
+        @if ($wingetIndex['enabled'])
+            <section class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700" data-winget-search>
+                <h3 class="font-semibold text-slate-900">Search all winget apps</h3>
+                <p class="mt-1">Every app in the public winget catalog. Click Add and the PCs install it with winget, from the vendor.</p>
+                <p class="mt-1 text-xs text-slate-500">Free apps are ready to use. Paid apps (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a licence your organisation owns.</p>
+                <form method="GET" action="{{ route('admin.packages.catalog') }}" class="mt-3 flex flex-wrap items-center gap-2">
+                    <input type="search" name="q" value="{{ $wingetQuery }}" maxlength="100" placeholder="App name, publisher or winget id" class="w-80 rounded-lg border border-slate-300 px-3 py-2 text-sm" aria-label="Search all winget apps" @disabled(! $wingetIndex['available'])>
+                    <button class="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white" @disabled(! $wingetIndex['available'])>Search</button>
+                </form>
+                <div class="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    @if ($wingetIndex['available'])
+                        <span>{{ number_format($wingetIndex['apps']) }} apps</span>
+                        @if ($wingetIndex['synced_at'])<span>· <span>Updated</span> {{ \Carbon\Carbon::parse($wingetIndex['synced_at'])->diffForHumans() }}</span>@endif
+                    @else
+                        <span>The winget catalog has not been downloaded yet. It is downloaded automatically within the hour, or now:</span>
+                    @endif
+                    @if ($wingetIndex['error'])<span class="text-amber-700">· <span>Last update failed:</span> {{ $wingetIndex['error'] }}</span>@endif
+                    @if (auth()->user()?->hasPermission('packages.write'))
+                        <form method="POST" action="{{ route('admin.packages.catalog.winget-index') }}">
+                            @csrf
+                            <button class="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs" data-winget-index-refresh>Update now</button>
+                        </form>
+                    @endif
+                </div>
+
+                @if ($wingetQuery !== '')
+                    @if ($wingetResults === [])
+                        <p class="mt-3 text-sm text-slate-500" data-winget-empty>No winget app matches your search.</p>
+                    @else
+                        <div class="mt-3 overflow-x-auto">
+                            <table class="min-w-full text-sm" data-winget-results>
+                                <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-4">App</th><th class="py-2 pr-4">winget id</th><th class="py-2 pr-4">Latest version</th><th class="py-2"></th></tr></thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @foreach ($wingetResults as $result)
+                                        <tr>
+                                            <td class="py-2 pr-4 font-medium text-slate-900" translate="no">{{ $result['name'] }}</td>
+                                            <td class="py-2 pr-4 font-mono text-xs text-slate-600" translate="no">{{ $result['id'] }}</td>
+                                            <td class="py-2 pr-4 text-xs text-slate-600" translate="no">{{ $result['version'] }}</td>
+                                            <td class="py-2 text-right">
+                                                @if ($result['package_id'])
+                                                    <a href="{{ route('admin.packages.show', $result['package_id']) }}" class="inline-flex rounded-lg border border-green-300 bg-green-50 px-3 py-1.5 text-xs font-medium text-green-800">In your packages: open</a>
+                                                @elseif (auth()->user()?->hasPermission('packages.write'))
+                                                    <form method="POST" action="{{ route('admin.packages.catalog.winget') }}">
+                                                        @csrf
+                                                        <input type="hidden" name="winget_id" value="{{ $result['id'] }}">
+                                                        <input type="hidden" name="name" value="{{ $result['name'] }}">
+                                                        <input type="hidden" name="scope" value="machine">
+                                                        <button class="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800" data-winget-add="{{ $result['id'] }}">Add</button>
+                                                    </form>
+                                                @endif
+                                            </td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                        @if (count($wingetResults) >= 50)<p class="mt-2 text-xs text-slate-500">The first 50 matches are shown. Type more of the name to narrow it down.</p>@endif
+                    @endif
+                @endif
+            </section>
+        @endif
 
         <section class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
             <p>Click Add and DMS creates the package for you: each PC then installs the app with winget, from the vendor, for the whole PC. Open the package afterwards to deploy it to devices or groups.</p>
@@ -46,7 +109,7 @@
                 </article>
             @endforeach
         </section>
-        <p class="hidden text-sm text-slate-500" data-catalog-empty>No app matches your search. Add it by its winget id below.</p>
+        <p class="hidden text-sm text-slate-500" data-catalog-empty>@if ($wingetIndex['enabled'])No app matches your search. Use "Search all winget apps" above, or add it by its winget id below.@else No app matches your search. Add it by its winget id below.@endif</p>
 
         @if (auth()->user()?->hasPermission('packages.write'))
             <form method="POST" action="{{ route('admin.packages.catalog.winget') }}" class="rounded-2xl border border-slate-200 bg-white p-4 text-sm" data-catalog-winget-form>

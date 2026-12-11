@@ -117,6 +117,10 @@ Schedule::command('dms:imaging:process')->everyMinute()->withoutOverlapping(60);
 // Imaging: scheduled re-images and group replacements, stalled re-images.
 Schedule::command('dms:imaging:tick')->everyFiveMinutes()->withoutOverlapping(10);
 
+// Packages: the winget catalog search index (App catalog). Hourly with --if-stale, so a server that was off at night still gets
+// it within the hour; it downloads at most about once a day.
+Schedule::command('dms:packages:winget-index --if-stale')->hourly()->withoutOverlapping(30);
+
 // Agent hardening: tamper-detection counterpart of the service ACL (missed check-ins) and event retention.
 Schedule::command('dms:agent-security:maintain --skip-prune')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('dms:agent-security:maintain --skip-missed')->dailyAt('03:40');

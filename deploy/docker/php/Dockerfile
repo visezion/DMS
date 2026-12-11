@@ -40,7 +40,7 @@ RUN apk add --no-cache \
     mysql-client \
     openldap-dev \
     $PHPIZE_DEPS \
-    && docker-php-ext-install pdo pdo_mysql pdo_pgsql intl bcmath opcache ldap \
+    && docker-php-ext-install pdo pdo_mysql pdo_pgsql intl bcmath opcache ldap zip \
     && pecl install redis \
     && docker-php-ext-enable redis \
     && ln -sf /usr/bin/python3 /usr/bin/python \

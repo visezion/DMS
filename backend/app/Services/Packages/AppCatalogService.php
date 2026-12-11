@@ -104,6 +104,25 @@ class AppCatalogService
         return $package;
     }
 
+    /**
+     * The DMS packages that already install these winget ids (search results on the App catalog show "open" instead of "Add").
+     *
+     * @param  list<string>  $wingetIds
+     * @return array<string,string> lower-case winget id => package id
+     */
+    public function packageIdsByWingetId(array $wingetIds): array
+    {
+        if ($wingetIds === []) {
+            return [];
+        }
+        $wanted = array_flip(array_map('strtolower', $wingetIds));
+
+        return $this->packagesByWingetId()
+            ->filter(fn ($package, string $id) => isset($wanted[$id]) && $package !== null)
+            ->map(fn (PackageModel $package) => (string) $package->id)
+            ->all();
+    }
+
     /** @return Collection<string,PackageModel> keyed by lower-case winget id */
     private function packagesByWingetId(): Collection
     {

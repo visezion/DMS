@@ -342,8 +342,10 @@ return [
     ],
 
     'admin.packages.catalog' => [
-        'purpose' => 'Common free apps (browsers, office and PDF, media, utilities, development, runtimes) that become a ready package with one click.',
+        'purpose' => 'Common free apps (browsers, office and PDF, media, utilities, development, runtimes) that become a ready package with one click, and a search over every app in the public winget catalog.',
         'actions' => [
+            '"Search all winget apps" searches the whole public winget catalog by name, publisher, id or tag; Add turns a result into a winget package.',
+            '"Update now" downloads the winget catalog at once; otherwise the server updates it once a day.',
             'Search or pick a category to find an app.',
             'Add creates a winget package: install for the whole PC, a check that it is installed where one is known, uninstall through winget. Then open the package to deploy it to devices or groups.',
             '"Another app from winget" adds any winget package id, for the whole PC or only the signed-in user.',
@@ -351,10 +353,13 @@ return [
         'sees' => [
             'One card per app with its publisher, category, a short description and its winget id.',
             '"In your packages: open" when the app is already a package; nothing is added twice.',
+            'Search results: name, winget id and latest version, up to 50 at a time. Under the search box: how many apps the catalog lists and when it was updated.',
         ],
         'know' => [
             'Each PC downloads the app from the vendor through winget, so the PCs need internet access and App Installer (included in Windows 10 and 11). Without internet use Import from URL instead.',
             'The package installs the newest version each time it runs. Adding an app accepts the vendor\'s licence for your organisation.',
+            'Paid apps found by the search (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a licence your organisation owns.',
+            'Servers without internet access: turn the search off with DMS_WINGET_INDEX_ENABLED=false.',
             'Organisations can add their own entries in config/app_catalog_local.php.',
         ],
         'related' => [
