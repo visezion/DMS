@@ -137,7 +137,11 @@ class BackupCryptoTest extends TestCase
         $this->assertSame('alpha', file_get_contents($out.'/x/a.txt'));
 
         $b = (string) file_get_contents($this->dir.'/arch');
-        file_put_contents($this->dir.'/arch2', substr_replace($b, 'Z', strlen($b) - 10, 1));
+        // Flip one bit: writing a fixed letter left the archive unchanged whenever the random byte already was that letter
+        // (1 run in 256; failed the v0.10.4 release run).
+        $i = strlen($b) - 10;
+        $b[$i] = chr(ord($b[$i]) ^ 0x01);
+        file_put_contents($this->dir.'/arch2', $b);
         try {
             BackupArchive::read($this->dir.'/arch2');
             $this->fail('tampered archive accepted');
