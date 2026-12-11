@@ -83,6 +83,7 @@ class WingetIndex
             if (! @rename($db, self::databasePath())) {
                 throw new RuntimeException('The new winget catalog could not be put in place.');
             }
+            // writeMeta also gives the new files to the web server's user when this runs as root.
             $this->writeMeta(['apps' => $apps, 'synced_at' => now()->toIso8601String(), 'error' => null]);
 
             return $apps;
@@ -196,5 +197,30 @@ class WingetIndex
         $tmp = self::metaPath().'.tmp';
         file_put_contents($tmp, json_encode($meta, JSON_UNESCAPED_SLASHES));
         @rename($tmp, self::metaPath());
+        self::handToStorageOwner();
+    }
+
+    /**
+     * The Docker scheduler runs as root, the web server as www-data: files the daily update created belonged to root (folder mode 0750),
+     * so the App catalog search said "not downloaded yet" and "Update now" failed with "Permission denied" (found on an Ubuntu server).
+     * When running as root, the folder and its files are given to the owner of storage/app.
+     */
+    private static function handToStorageOwner(): void
+    {
+        if (! function_exists('posix_geteuid') || posix_geteuid() !== 0) {
+            return;
+        }
+        $owner = @fileowner(storage_path('app'));
+        $group = @filegroup(storage_path('app'));
+        if (! is_int($owner) || $owner === 0) {
+            return;
+        }
+        $dir = self::directory();
+        foreach (array_merge([$dir], glob($dir.'/*') ?: []) as $path) {
+            @chown($path, $owner);
+            if (is_int($group)) {
+                @chgrp($path, $group);
+            }
+        }
     }
 }

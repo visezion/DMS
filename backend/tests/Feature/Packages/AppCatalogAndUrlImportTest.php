@@ -30,6 +30,27 @@ class AppCatalogAndUrlImportTest extends TestCase
         $this->actingAs($this->makeUser(['packages.read', 'packages.write']));
     }
 
+    public function test_every_catalog_entry_is_complete_unique_and_translated(): void
+    {
+        $apps = (array) config('app_catalog.apps');
+        $turkish = [];
+        foreach (glob(base_path('lang/tr/runtime/*.php')) as $file) {
+            $turkish += (array) require $file;
+        }
+        $this->assertGreaterThanOrEqual(40, count($apps));
+        $this->assertSame(count($apps), count(array_unique(array_column($apps, 'key'))), 'catalog keys must be unique');
+        $this->assertSame(count($apps), count(array_unique(array_map('strtolower', array_column($apps, 'winget_id')))), 'winget ids must be unique');
+        foreach ($apps as $app) {
+            $this->assertTrue(\App\Services\Packages\AppCatalogService::validWingetId($app['winget_id']), $app['winget_id']);
+            $this->assertSame('machine', $app['scope'], $app['key'].': lab PCs need machine-wide installs');
+            $this->assertArrayHasKey($app['category'], $turkish, $app['key'].': category needs Turkish');
+            $this->assertArrayHasKey($app['description'], $turkish, $app['key'].': description needs Turkish');
+            if ($app['detection'] !== null) {
+                $this->assertStringStartsWith('C:\\Program Files\\', $app['detection'], $app['key']);
+            }
+        }
+    }
+
     /** A downloader that "downloads" the given bytes instead of going to the internet. */
     private function fakeDownload(string $bytes, string $fileName): void
     {

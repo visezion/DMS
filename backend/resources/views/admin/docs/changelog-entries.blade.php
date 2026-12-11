@@ -1,3 +1,9 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-more-apps">
+            <p class="font-medium text-slate-900">0.12.0: 22 more free apps in the App catalog.</p>
+            <p>- New: Software packages, App catalog now also offers PDFsam Basic, Zotero, GIMP, Krita, Blender 4.5 LTS, Paint.NET, HandBrake, Shotcut, draw.io, WinMerge, Greenshot, ShareX, Everything, PowerToys, Java 21 JDK, R, RStudio Desktop, GNU Octave, QGIS, FreeCAD, KiCad and LibreCAD, with two new categories: Science and education, and Engineering and CAD. All are free to use. Each was installed and uninstalled through DMS on a Windows 11 PC before it was added.</p>
+            <p>- Fixed: a job made on the Jobs page with an empty payload, such as Reconcile software inventory, stopped every other job of that PC while it was waiting (more than 10 minutes on a test PC), because the agent could not read it. Every agent version now receives it correctly.</p>
+            <p>- Fixed: on Ubuntu servers the App catalog search stayed empty and Update now failed with "Permission denied". The daily catalog update now writes files the dashboard can read.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-policy-removal">
             <p class="font-medium text-slate-900">0.11.1: Removing a policy undoes what it set.</p>
             <p>- Fixed: removing a USB / device control policy left USB storage blocked. It now allows again exactly what the policy blocked, except what another policy of the PC still blocks.</p>

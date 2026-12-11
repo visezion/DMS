@@ -10,6 +10,27 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-11
+
+### Added
+
+- **22 more free apps in the App catalog** (Software packages, App catalog), with two new categories, Science and education and
+  Engineering and CAD: PDFsam Basic, Zotero, GIMP, Krita, Blender 4.5 LTS, Paint.NET, HandBrake, Shotcut, draw.io,
+  WinMerge, Greenshot, ShareX, Everything, PowerToys, Java 21 JDK (Eclipse Temurin), R, RStudio Desktop,
+  GNU Octave, QGIS (long-term release), FreeCAD, KiCad and LibreCAD. All are free to use without a paid licence. Each one was
+  installed and uninstalled through DMS on a Windows 11 PC before it was added. Zotero, HandBrake and LibreCAD stayed on the PC
+  after winget reported them uninstalled, so DMS removes them with their own silent uninstaller. Tested and left out: Arduino IDE
+  (its installer fails when it installs for the whole PC), DBeaver and Scribus (they could not be uninstalled reliably).
+
+### Fixed
+
+- **A job with an empty payload stopped every job of the PC.** A job made on the Jobs page with the payload {} (for example
+  Reconcile software inventory) reached the agent in a form it could not read, so the PC took no other job while it was waiting
+  (on a test PC still after more than 10 minutes). Such a job is now sent in a form every agent version reads.
+- **App catalog search stayed empty on Ubuntu (Docker) servers.** The daily update of the winget search index runs as root in
+  the scheduler container, and the files it wrote could not be read by the web server, so the search said the catalog was not
+  downloaded yet and Update now failed with "Permission denied". The update now gives its files to the web server's user.
+
 ## [0.11.1] - 2026-12-11
 
 ### Fixed
