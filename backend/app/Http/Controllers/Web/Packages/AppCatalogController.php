@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Web\Packages;
 use App\Http\Controllers\Controller;
 use App\Services\Packages\AppCatalogService;
 use App\Services\Packages\PackageUrlImportService;
+use App\Services\Packages\WingetIndex;
+use App\Services\AuditLogger;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,11 +19,33 @@ use RuntimeException;
  */
 class AppCatalogController extends Controller
 {
-    public function catalog(AppCatalogService $catalog): View
+    public function catalog(Request $request, AppCatalogService $catalog, WingetIndex $index): View
     {
         $apps = $catalog->apps();
+        $query = mb_substr(trim((string) $request->query('q', '')), 0, 100);
+        $results = $query !== '' ? $index->search($query) : [];
+        $existing = $catalog->packageIdsByWingetId(array_column($results, 'id'));
 
-        return view('admin.packages.catalog', ['apps' => $apps, 'categories' => $apps->pluck('category')->unique()->values()]);
+        return view('admin.packages.catalog', [
+            'apps' => $apps,
+            'categories' => $apps->pluck('category')->unique()->values(),
+            'wingetQuery' => $query,
+            'wingetResults' => array_map(fn (array $r) => $r + ['package_id' => $existing[strtolower($r['id'])] ?? null], $results),
+            'wingetIndex' => $index->status(),
+        ]);
+    }
+
+    /** "Update now" on the App catalog: downloads the winget catalog index at once instead of waiting for the daily run. */
+    public function refreshWingetIndex(Request $request, WingetIndex $index, AuditLogger $audit): RedirectResponse
+    {
+        try {
+            $apps = $index->sync();
+        } catch (RuntimeException $e) {
+            return back()->withErrors(['winget_index' => $e->getMessage()]);
+        }
+        $audit->log('packages.winget_index.refreshed', 'winget_index', 'winget-index', null, ['apps' => $apps], $request->user()?->id);
+
+        return back()->with('status', 'The winget catalog was updated.');
     }
 
     public function add(Request $request, AppCatalogService $catalog): RedirectResponse

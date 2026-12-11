@@ -110,6 +110,7 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->whereUuid('deviceId'
     Route::get('/packages/catalog', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'catalog'])->middleware('permission:packages.read')->name('packages.catalog');
     Route::post('/packages/catalog/add', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'add'])->middleware('permission:packages.write')->name('packages.catalog.add');
     Route::post('/packages/catalog/winget', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'addWinget'])->middleware('permission:packages.write')->name('packages.catalog.winget');
+    Route::post('/packages/catalog/winget-index', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'refreshWingetIndex'])->middleware(['permission:packages.write', 'throttle:6,10'])->name('packages.catalog.winget-index');
     Route::get('/packages/import-url', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'importForm'])->middleware('permission:packages.write')->name('packages.import.form');
     Route::post('/packages/import-url', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'importStart'])->middleware(['permission:packages.write', 'throttle:10,1'])->name('packages.import.start');
     Route::get('/packages/import-url/{importId}/status', [\App\Http\Controllers\Web\Packages\AppCatalogController::class, 'importStatus'])->middleware('permission:packages.write')->name('packages.import.status');

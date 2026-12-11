@@ -11,6 +11,12 @@ Icons are inlined into the page by `<x-icon>`; nothing is fetched from a CDN at 
 
 None are bundled. The dashboard uses the operating system's UI font stack (system-ui, Segoe UI, Roboto, Arial).
 
+## winget catalog index (downloaded at run time, not bundled)
+
+The App catalog search downloads Microsoft's public winget source index (`source2.msix`, the search index of the
+winget-pkgs community repository, which is MIT licensed) onto the server once a day. DMS ships no copy of it; it only reads
+app names, ids and versions from it. Installing an app accepts that app's own licence for the organisation.
+
 ## Backup and recovery (nothing below is bundled)
 
 DMS Backup and disaster recovery (`docs/strategy/BACKUP_AND_DR.md`) uses these optional external programs and libraries. None is shipped inside DMS,

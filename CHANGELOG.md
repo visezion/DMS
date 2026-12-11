@@ -10,6 +10,18 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-11
+
+### Added
+
+- **Search every winget app in Software packages, App catalog.** A search box over the whole public winget catalog (about
+  17,000 apps, from Microsoft's public index): search by name, publisher, id or tag, click Add, and deploy the package to PCs or
+  groups as usual. Paid apps that people sign in to after install, such as Microsoft 365 (`Microsoft.Office`) or Adobe Creative
+  Cloud, are found and installed the same way; no licence key passes through DMS. The server downloads the index once a day
+  (`dms:packages:winget-index`, scheduled), checks it and keeps the previous one when an update fails; "Update now" downloads it
+  at once. Turn it off on servers without internet access with `DMS_WINGET_INDEX_ENABLED=false`. The server image now includes
+  PHP's zip extension (rebuilt by `dmsctl upgrade`).
+
 ## [0.10.6] - 2026-12-11
 
 ### Fixed
