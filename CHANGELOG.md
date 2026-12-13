@@ -26,6 +26,12 @@ The release workflow copies the section of a version into its GitHub release, so
   subnet, and after removal it was closed again. Needs the agent of this release; an older agent reports the rule as not
   supported and changes nothing.
 
+### Security
+
+- The dependency check now lists the Laravel Pint advisory GHSA-x3fj-vxgr-g763 as reviewed. Pint is a code formatter used
+  only by developers: it is not installed on DMS servers (they install without development packages) and DMS has no
+  `pint.json`. The fixed Pint needs PHP 8.3, and DMS still supports PHP 8.2.
+
 ## [0.12.0] - 2026-12-11
 
 ### Added
