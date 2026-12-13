@@ -27,6 +27,12 @@ public sealed class LedgerPrinter
 
     [JsonPropertyName("live_driver")] public string? LiveDriver { get; set; }
 
+    /// <summary>Hash of the printer defaults DMS last applied (<see cref="PrintSettingsRules.SettingsHash"/>); null: none applied.</summary>
+    [JsonPropertyName("settings_hash")] public string? SettingsHash { get; set; }
+
+    /// <summary>Feature keys Windows did not keep at the last write (not rewritten while the settings stay the same).</summary>
+    [JsonPropertyName("settings_unkept")] public List<string>? SettingsUnkept { get; set; }
+
     /// <summary>The name Windows lists it under (<c>\\host\queue</c> for a machine connection).</summary>
     [JsonIgnore]
     public string LocalName => Kind == PrinterSpec.Smb ? $"\\\\{Host}\\{Queue}" : Name;
@@ -49,6 +55,16 @@ public sealed class LedgerPaperCutKey
     [JsonPropertyName("previous")] public string? Previous { get; set; }
 }
 
+/// <summary>The default printer DMS manages for the people of this PC (task and file written by DMS).</summary>
+public sealed class LedgerDefaultPrinter
+{
+    [JsonPropertyName("name")] public string Name { get; set; } = string.Empty;
+
+    [JsonPropertyName("mode")] public string Mode { get; set; } = string.Empty;
+
+    [JsonPropertyName("stamp")] public string Stamp { get; set; } = string.Empty;
+}
+
 public sealed class LedgerData
 {
     [JsonPropertyName("schema")] public int Schema { get; set; } = 1;
@@ -56,6 +72,8 @@ public sealed class LedgerData
     [JsonPropertyName("printers")] public List<LedgerPrinter> Printers { get; set; } = [];
 
     [JsonPropertyName("papercut")] public LedgerPaperCut PaperCut { get; set; } = new();
+
+    [JsonPropertyName("default_printer")] public LedgerDefaultPrinter? DefaultPrinter { get; set; }
 }
 
 /// <summary>
@@ -146,6 +164,48 @@ public sealed class PrintLedger
         {
             if (Data.Printers.RemoveAll(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase)) > 0)
             {
+                Save();
+            }
+        }
+    }
+
+    /// <summary>The default printer DMS manages now (null: none).</summary>
+    public LedgerDefaultPrinter? DefaultPrinter
+    {
+        get
+        {
+            lock (_sync)
+            {
+                return Data.DefaultPrinter;
+            }
+        }
+    }
+
+    public void SetDefaultPrinter(LedgerDefaultPrinter? value)
+    {
+        lock (_sync)
+        {
+            Data.DefaultPrinter = value;
+            Save();
+        }
+    }
+
+    /// <summary>Records the hash of the defaults applied to a printer of the ledger (no-op for a printer DMS does not own).</summary>
+    public void SetSettingsHash(string name, string? hash, IReadOnlyList<string>? unkept = null)
+    {
+        lock (_sync)
+        {
+            LedgerPrinter? printer = Data.Printers.FirstOrDefault(p => string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase));
+            if (printer is null)
+            {
+                return;
+            }
+
+            List<string>? list = unkept is { Count: > 0 } ? unkept.ToList() : null;
+            if (printer.SettingsHash != hash || !(printer.SettingsUnkept ?? []).SequenceEqual(list ?? []))
+            {
+                printer.SettingsHash = hash;
+                printer.SettingsUnkept = list;
                 Save();
             }
         }

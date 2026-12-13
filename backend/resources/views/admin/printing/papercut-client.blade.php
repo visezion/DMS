@@ -38,7 +38,7 @@
             <label class="text-sm">Port<input name="server_port" type="number" min="1" max="65535" value="{{ old('server_port', $server['server-port'] ?? '9191') }}" class="mt-1 block w-full rounded border-slate-300 text-sm" @disabled(! $can['manage'])></label>
             @if ($can['manage'])<div class="flex items-end"><x-ui.button type="submit">Save</x-ui.button></div>@endif
         </form>
-        <p class="mt-2 text-xs text-slate-500">The ZIP already contains these values, so a fresh install uses them. When printing is turned on, DMS also keeps them in the client's config.properties on each PC (agent 1.10.0 or newer).@unless ($printingOn) Printing is turned off now.@endunless</p>
+        <p class="mt-2 text-xs text-slate-500"><span>The ZIP already contains these values, so a fresh install uses them. When printing is turned on, DMS also keeps them in the client's config.properties on each PC (agent 1.10.0 or newer).</span>@unless ($printingOn) <span>Printing is turned off now.</span>@endunless</p>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-client-deploy>

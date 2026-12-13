@@ -8,6 +8,8 @@ use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Printing\PrintDeviceState;
 use App\Models\Printing\PrintDeviceSync;
+use App\Models\Printing\PrintProfile;
+use App\Models\Printing\PrintProfileAssignment;
 use App\Models\Printing\Printer;
 use App\Models\Printing\PrinterAssignment;
 use Illuminate\Support\Facades\DB;
@@ -129,7 +131,13 @@ final class PrintingOverview
             ->where(fn ($q) => $q->where(fn ($d) => $d->where('target_type', 'device')->where('target_id', $device->id))
                 ->when($groupIds !== [], fn ($q2) => $q2->orWhere(fn ($g) => $g->where('target_type', 'group')->whereIn('target_id', $groupIds))))
             ->get();
-        $printers = Printer::query()->whereIn('id', $assignments->pluck('printer_id')->unique()->all())->orderBy('name')->get();
+        // The effective configuration: printers of direct assignments and of every print profile this PC gets.
+        $effective = app(PrintProfileResolver::class)->forDevice($device);
+        // Directly assigned printers that are turned off stay listed (as before profiles existed); the resolver only has enabled ones.
+        $printers = collect($effective['printers'])->pluck('printer')->filter()
+            ->concat(Printer::query()->whereIn('id', $assignments->pluck('printer_id')->unique()->all())->get())
+            ->unique(fn (Printer $p) => (string) $p->id)
+            ->sortBy(fn (Printer $p) => mb_strtolower((string) $p->name))->values();
         $groupNames = $groupIds === [] ? collect() : DeviceGroup::query()->whereIn('id', $groupIds)->pluck('name', 'id');
         $states = PrintDeviceState::query()->where('device_id', $device->id)->get()->keyBy('printer_id');
         $sync = PrintDeviceSync::query()->where('device_id', $device->id)->first();
@@ -140,12 +148,25 @@ final class PrintingOverview
 
         return [
             'enabled' => $this->settings->enabled(),
-            'printers' => $printers->map(function (Printer $p) use ($assignments, $states, $groupNames) {
+            'printers' => $printers->map(function (Printer $p) use ($assignments, $states, $groupNames, $effective) {
                 $via = $assignments->where('printer_id', $p->id)->map(fn ($a) => $a->target_type === 'device' ? 'this PC' : (string) ($groupNames[$a->target_id] ?? 'a group'))->unique()->values()->all();
+                $row = $effective['printers'][(string) $p->id] ?? null;
                 $s = $states->get($p->id);
 
-                return ['printer' => $p, 'via' => $via, 'status' => $s?->status, 'message' => $s?->message, 'observed_at' => $s?->observed_at];
+                return [
+                    'printer' => $p, 'via' => $via, 'status' => $s?->status, 'message' => $s?->message, 'observed_at' => $s?->observed_at,
+                    // The profile that decides this printer's settings (the first one in the conflict order that has it).
+                    'profile' => $row['profile'] ?? null,
+                    'settings' => (array) ($row['settings'] ?? []),
+                    'ticket' => ($row['ticket_id'] ?? null) !== null,
+                    'settings_status' => $s?->settings_status,
+                    'settings_message' => $s?->settings_message,
+                ];
             })->all(),
+            'profiles' => array_map(fn (array $p) => ['profile' => $p['profile'], 'via' => $p['via'], 'groups' => $p['groups']], $effective['profiles']),
+            'default' => $effective['default'],
+            'papercut' => $effective['papercut'],
+            'conflicts' => $effective['conflicts'],
             'sync' => $sync,
             'sync_status' => $this->syncStatus($device, $sync, $printers->isEmpty(), $refusalText),
             'refusal' => $this->reason($refusalText),
@@ -200,6 +221,14 @@ final class PrintingOverview
         $blocked = $printers->isEmpty() ? 0 : Device::query()->whereIn('id', $members)->get(['id', 'hostname', 'os_name', 'agent_version'])
             ->filter(fn (Device $d) => $this->sync->deviceRefusal($d) !== null)->count();
 
-        return ['enabled' => $this->settings->enabled(), 'printers' => $printers, 'members' => count($members), 'blocked' => $blocked, 'authority' => $this->settings->printerAuthority()];
+        $profileAssignments = PrintProfileAssignment::query()->where('target_type', 'group')->where('target_id', $group->id)->get();
+        $profiles = PrintProfile::query()->whereIn('id', $profileAssignments->pluck('profile_id')->all())->orderByDesc('priority')->orderBy('name')->get();
+        $others = PrintProfile::query()->whereNotIn('id', $profiles->pluck('id')->all())->orderBy('name')->limit(200)->get(['id', 'name']);
+
+        return [
+            'enabled' => $this->settings->enabled(), 'printers' => $printers, 'members' => count($members), 'blocked' => $blocked, 'authority' => $this->settings->printerAuthority(),
+            'profiles' => $profiles->map(fn (PrintProfile $p) => ['profile' => $p, 'assignment_id' => (string) $profileAssignments->firstWhere('profile_id', $p->id)?->id])->all(),
+            'other_profiles' => $others,
+        ];
     }
 }

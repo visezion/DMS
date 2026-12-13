@@ -110,4 +110,78 @@ return [
         ],
         'related' => [['Overview', 'admin.printing.index'], ['Print servers', 'admin.printing.servers']],
     ],
+
+    'admin.printing.papercut-client' => [
+        'purpose' => 'Put the PaperCut client of your own PaperCut server on your PCs.',
+        'actions' => [
+            'Zip the client folder of your PaperCut server and upload it in step 1.',
+            'In step 2, change the PaperCut server address only if the PCs must reach PaperCut at another address.',
+            'In step 3, tick the groups whose PCs get the client.',
+        ],
+        'sees' => [
+            'Whether a client is uploaded, the server it connects to, and per group how many PCs have it installed, failed or are waiting.',
+        ],
+        'know' => [
+            'DMS ships no PaperCut files: it uses the client files of your own PaperCut server.',
+            'The MSI alone does not install. Upload the whole client folder.',
+            'To take the client off the PCs of a group, remove the package from the group.',
+        ],
+        'related' => [['Printing settings', 'admin.printing.settings'], ['Print profiles', 'admin.printing.profiles.index']],
+    ],
+
+    'admin.printing.profiles.index' => [
+        'purpose' => 'Ready-made printer setups: which printers PCs get, how they print, the default printer and the PaperCut client, given to groups and PCs.',
+        'actions' => [
+            'Click New print profile and follow the numbered steps.',
+            'Open a profile to change it, see what the PCs report, or choose who gets it.',
+            'Click Export to save a profile as a file, and Import a print profile to use one from another DMS server.',
+        ],
+        'sees' => [
+            'One row per profile: its printers, the groups and PCs it is given to, how many PCs it reaches, its priority and whether it is turned on.',
+        ],
+        'know' => [
+            'A PC gets the printers of all its profiles. For one printer\'s settings, the default printer and PaperCut, a profile given to the PC itself wins, then the higher priority, then the name.',
+            'An imported profile starts turned off and given to nobody.',
+        ],
+        'related' => [['Printers', 'admin.printing.printers.index'], ['Overview', 'admin.printing.index']],
+    ],
+
+    'admin.printing.profiles.create' => [
+        'purpose' => 'Make a print profile: choose printers, how they print and the default printer.',
+        'actions' => [
+            'Give the profile a name and tick the printers.',
+            'For each printer, click a ready-made setting such as Save paper, or choose colour, two-sided, paper size and more yourself.',
+            'Add a missing printer by pasting its address at the top.',
+            'Under Advanced, choose a paper tray, a paper type or a vendor option after reading the options from a PC.',
+            'Save, then choose the groups and PCs that get the profile.',
+        ],
+        'sees' => [
+            'The numbered steps, one card per printer with its settings, and the tools to read options from a PC and upload a PrintTicket.',
+        ],
+        'know' => [
+            '"Leave as it is" keeps what the printer already has. People can still change settings for one print job.',
+            'Settings of a shared printer on a print server come from the print server.',
+            'Printer settings and the default printer need agent 1.13.0 or newer. Older agents still get the printers.',
+        ],
+        'related' => [['Print profiles', 'admin.printing.profiles.index'], ['Printers', 'admin.printing.printers.index']],
+    ],
+
+    'admin.printing.profiles.show' => [
+        'purpose' => 'One print profile: its printers and settings, who gets it and what the PCs report.',
+        'actions' => [
+            'Change the printers, settings, default printer or PaperCut choice and click Save changes. The PCs get the change at once.',
+            'Under Who gets this profile, give it to a group or a PC, or remove it.',
+            'Use Read options to read a printer\'s trays and vendor options from a PC, or upload a PrintTicket.',
+            'Export the profile to a file, make a copy or delete it.',
+        ],
+        'sees' => [
+            'How many PCs the profile reaches, and where another profile wins over it.',
+            'Per PC and printer: whether the printer is installed and whether its settings were applied.',
+        ],
+        'know' => [
+            'Giving or deleting a profile that reaches more than 25 PCs asks for your password.',
+            'Removing a profile takes away only what no other profile or assignment gives the PCs.',
+        ],
+        'related' => [['Print profiles', 'admin.printing.profiles.index'], ['Printers', 'admin.printing.printers.index']],
+    ],
 ];

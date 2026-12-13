@@ -81,6 +81,36 @@ class PrintingDataLayerTest extends TestCase
         }
     }
 
+    public function test_the_print_profile_migrations_roll_back_and_come_back(): void
+    {
+        $tables = ['print_profiles', 'print_profile_printers', 'print_profile_assignments', 'print_tickets', 'print_captures'];
+        $files = [];
+        foreach (glob(base_path('database/migrations').'/2026_12_20_1000*.php') as $f) {
+            $files[] = 'database/migrations/'.basename($f);
+        }
+        sort($files);
+        $this->assertCount(3, $files);
+        foreach ($tables as $table) {
+            $this->assertTrue(Schema::hasColumn($table, 'tenant_id'), $table);
+        }
+        foreach (array_reverse($files) as $file) {
+            Artisan::call('migrate:rollback', ['--path' => $file, '--force' => true]);
+        }
+        foreach ($tables as $table) {
+            $this->assertFalse(Schema::hasTable($table), $table.' should be gone');
+        }
+        $this->assertFalse(Schema::hasColumn('print_device_states', 'settings_status'));
+        $this->assertFalse(Schema::hasColumn('print_device_syncs', 'default_printer_status'));
+        $this->assertTrue(Schema::hasTable('printers'), 'the printers stay');
+        foreach ($files as $file) {
+            Artisan::call('migrate', ['--path' => $file, '--force' => true]);
+        }
+        foreach ($tables as $table) {
+            $this->assertTrue(Schema::hasTable($table), $table.' should be back');
+        }
+        $this->assertTrue(Schema::hasColumn('print_device_states', 'settings_status'));
+    }
+
     public function test_a_printer_cannot_point_at_another_tenants_connector(): void
     {
         $a = $this->tenant('org-a');

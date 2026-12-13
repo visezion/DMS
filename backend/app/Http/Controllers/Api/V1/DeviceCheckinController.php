@@ -703,9 +703,17 @@ class DeviceCheckinController extends Controller
             }
         }
         // Printing: the per-printer statuses of a print_sync job (only for the PC it was addressed to, only for the job the sync waits for).
-        if ($device && $job && is_array($resultPayload) && \App\Services\Printing\PrintingRules::isPrintJobType($job->job_type)) {
+        if ($device && $job && is_array($resultPayload) && $job->job_type === \App\Services\Printing\PrintingRules::JOB_SYNC) {
             try {
                 app(\App\Services\Printing\PrintResultIngestor::class)->ingestJobResult($device, $job, $resultPayload, (string) $status);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Printing: the options a PC read from one printer (print_capture; a failed run marks the capture failed).
+        if ($device && $job && $job->job_type === \App\Services\Printing\PrintingRules::JOB_CAPTURE) {
+            try {
+                app(\App\Services\Printing\PrintCaptureService::class)->ingestJobResult($device, $job, is_array($resultPayload) ? $resultPayload : null, (string) $status);
             } catch (\Throwable $e) {
                 report($e);
             }

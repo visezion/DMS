@@ -16,8 +16,14 @@ final class PrintingRules
     /** Agent job type: the whole desired printer state of one device. */
     public const JOB_SYNC = 'print_sync';
 
+    /** Agent job type: read the options of one printer on one PC (read only, from a print profile page). */
+    public const JOB_CAPTURE = 'print_capture';
+
     /** First agent version that understands print_sync and reports the printers inventory section. */
     public const MIN_AGENT_VERSION = '1.10.0';
+
+    /** First agent version that applies printer settings and the default printer, and runs print_capture. */
+    public const SETTINGS_MIN_AGENT_VERSION = '1.13.0';
 
     public const KINDS = ['ipp', 'smb', 'tcpip'];
     public const PROTOCOLS = ['raw', 'lpr'];
@@ -35,10 +41,18 @@ final class PrintingRules
     /** Allowed keys of the PaperCut client config.properties values DMS writes. */
     public const PAPERCUT_KEYS = ['server-name', 'server-ip', 'server-port'];
 
-    /** True for the job types that belong to the printing module. */
+    /** True for the job types that belong to the printing module (made only by the Printing pages, never by hand or remediation). */
     public static function isPrintJobType(?string $type): bool
     {
-        return $type === self::JOB_SYNC;
+        return $type === self::JOB_SYNC || $type === self::JOB_CAPTURE;
+    }
+
+    /** True when an agent version (as reported, suffixes ignored) is at least $minimum. */
+    public static function agentAtLeast(?string $version, string $minimum): bool
+    {
+        $v = trim((string) $version);
+
+        return $v !== '' && version_compare(preg_replace('/[^0-9.].*$/', '', $v) ?: '0', $minimum, '>=');
     }
 
     /** True when a job of this type must never be retried automatically (the reconciler re-queues instead). */

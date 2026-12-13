@@ -66,12 +66,77 @@ final class PrinterService
         $devices = $this->sync->devicesForPrinter($printer);
         $before = $this->safe($printer);
         PrinterAssignment::query()->where('printer_id', $printer->id)->delete();
+        \App\Models\Printing\PrintProfilePrinter::query()->where('printer_id', $printer->id)->delete();
+        \App\Models\Printing\PrintProfile::query()->where('default_printer_id', $printer->id)->update(['default_printer_id' => null, 'default_printer_mode' => 'none']);
         PrintDeviceState::query()->where('printer_id', $printer->id)->update(['printer_id' => null]);
         $printer->delete();
         $this->audit->log('printing.printer.deleted', 'printer', (string) $printer->id, $before, ['devices_affected' => count($devices)], $userId);
         $this->sync->syncNow($devices);
 
         return count($devices);
+    }
+
+    /**
+     * "Add printer by address": the address a person copies from a PC or a print server, turned into a printer.
+     * - http(s)://host:631/printers/queue or ipp(s)://... : an IPP printer (http becomes ipp, https becomes ipps)
+     * - \\host\queue : a shared queue on a Samba or Windows print server that is connected in DMS with that host name
+     * A direct TCP/IP printer needs a driver name, so it is added with the full printer form instead. The name is the queue name
+     * unless one is given; an existing printer with the same address is returned instead of a copy.
+     *
+     * @throws ValidationException
+     */
+    public function createFromAddress(string $address, ?string $name, ?int $userId = null): Printer
+    {
+        $address = trim($address);
+        $name = trim((string) $name);
+        if (preg_match('#^(https?|ipps?)://([^/\s]+)(/[^\s]*)$#Di', $address, $m) === 1) {
+            $scheme = strtolower($m[1]);
+            $url = ($scheme === 'https' || $scheme === 'ipps' ? 'ipps' : 'ipp').'://'.$m[2].$m[3];
+            $parts = PrintingRules::parseIppUrl($url);
+            if ($parts === null) {
+                throw ValidationException::withMessages(['address' => 'This printer address is not valid. Example: http://print.example.org:631/printers/lab1']);
+            }
+            $existing = Printer::query()->where('kind', 'ipp')->whereNull('connector_instance_id')->where('ipp_url', $url)->first();
+            if ($existing !== null) {
+                return $existing;
+            }
+            $queue = basename($parts['path']);
+
+            return $this->create(['name' => $this->nameFor($name, $queue), 'kind' => 'ipp', 'ipp_url' => $url, 'enabled' => true], $userId);
+        }
+        if (preg_match('/^\\\\\\\\([^\\\\\s]+)\\\\([^\\\\\s]+)$/D', $address, $m) === 1) {
+            [$host, $queue] = [$m[1], $m[2]];
+            if (! PrintingRules::host($host) || ! PrintingRules::queue($queue)) {
+                throw ValidationException::withMessages(['address' => 'This shared printer address is not valid. Example: \\\\print.example.org\\lab1']);
+            }
+            $connector = ConnectorInstance::query()->where('connector', 'smb_print_server')->get()
+                ->first(fn (ConnectorInstance $c) => strcasecmp(trim((string) (((array) $c->config)['host'] ?? '')), $host) === 0);
+            if ($connector === null) {
+                throw ValidationException::withMessages(['address' => 'Connect the print server "'.$host.'" first (Printing, Print servers), then add its shared printers.']);
+            }
+            $existing = Printer::query()->where('kind', 'smb')->where('connector_instance_id', $connector->id)->where('queue_name', $queue)->first();
+            if ($existing !== null) {
+                return $existing;
+            }
+
+            return $this->create(['name' => $this->nameFor($name, $queue), 'kind' => 'smb', 'connector_instance_id' => (string) $connector->id, 'queue_name' => $queue, 'enabled' => true], $userId);
+        }
+
+        throw ValidationException::withMessages(['address' => 'Paste a printer address such as http://print.example.org:631/printers/lab1 or \\\\print.example.org\\lab1. Direct TCP/IP printers are added on the Printers page.']);
+    }
+
+    /** A free printer name from the given name or the queue name (characters the rules do not allow become a dash). */
+    private function nameFor(string $wanted, string $queue): string
+    {
+        $base = $wanted !== '' ? $wanted : $queue;
+        $base = trim((string) preg_replace('/[^A-Za-z0-9 ._()-]+/', '-', $base), ' -.') ?: 'Printer';
+        $base = mb_substr(preg_match('/^[A-Za-z0-9]/', $base) === 1 ? $base : 'P '.$base, 0, 60);
+        $name = $base;
+        for ($n = 2; Printer::query()->where('name', $name)->exists() && $n < 100; $n++) {
+            $name = $base.' '.$n;
+        }
+
+        return $name;
     }
 
     /** How many PCs the printer reaches now (the blast radius shown before a change). */

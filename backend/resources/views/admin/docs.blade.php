@@ -917,7 +917,24 @@ Students
                     <li><strong>What DMS sends.</strong> <span>One list per PC: everything it should have. The agent adds what is missing and removes only printers DMS added. A printer with the same name that DMS did not add is never touched.</span></li>
                     <li><strong>States.</strong> <span>A printer is installed, waiting for the next sign-in, refused by protected print mode, blocked because the name is already used, or failed with a reason.</span></li>
                     <li><strong>Agent version.</strong> <span>Agent 1.10.0 or newer is needed. Older PCs are shown as refused and get their printers after they upgrade.</span></li>
-                    <li><strong>PaperCut (optional).</strong> <span>Connect your own PaperCut server (read only: health, printers in error, username check), add the DMS address to the allowed addresses of PaperCut, and upload the client installer from your own PaperCut share as a package. DMS ships nothing of PaperCut.</span></li>
+                    <li><strong>PaperCut (optional).</strong> <span>Connect your own PaperCut server (read only: health, printers in error, username check) and add the DMS address to the allowed addresses of PaperCut. On the PaperCut client page, upload the client folder of your own PaperCut server as a ZIP and tick the groups that get it. DMS ships nothing of PaperCut.</span></li>
+                </ul>
+                <h3 id="guide-print-profiles">Print profiles: printers with their settings, for groups and PCs</h3>
+                <p><span>A print profile is a ready-made printer setup that you give to groups or single PCs. It holds the printers, how each one prints, the default printer and the PaperCut server. Make one profile per kind of room or department, for example "Labs, black and white" and "Staff, colour".</span></p>
+                <ol class="dk-steps">
+                    <li><strong>Make the profile.</strong> <span>In Printing, Print profiles, click New print profile and give it a name.</span></li>
+                    <li><strong>Choose the printers.</strong> <span>Tick existing printers, or paste a printer address at the top of the page to add one.</span></li>
+                    <li><strong>Choose how they print.</strong> <span>Click a ready-made setting (Save paper, Standard, Draft, Photo) or choose colour, two-sided, paper size, orientation, quality, pages per sheet and collate yourself. "Leave as it is" keeps what the printer already has.</span></li>
+                    <li><strong>Choose a default printer (optional).</strong> <span>Set it once, so people may choose another one, or set it again at every sign-in.</span></li>
+                    <li><strong>Give it to groups or PCs.</strong> <span>Save, then give the profile to a group or a PC. The PCs get it at once.</span></li>
+                </ol>
+                <ul class="dk-list">
+                    <li><strong>When profiles disagree.</strong> <span>A PC gets the printers of all its profiles. For the settings of one printer, the default printer and PaperCut, a profile given to the PC itself wins over one given through a group; then the higher priority wins (0 to 1000); then the name. The profile page and the PC page show which profile wins.</span></li>
+                    <li><strong>Trays, paper types and vendor options.</strong> <span>Use "Read options" to let a PC read what one printer offers (nothing on the PC changes). The trays, paper types and the vendor's own options then appear under Advanced.</span></li>
+                    <li><strong>PrintTicket.</strong> <span>For every other setting, upload a Windows PrintTicket file, or use the settings a PC read. The choices of the profile are applied on top of it.</span></li>
+                    <li><strong>Share profiles.</strong> <span>Export a profile to a file and import it on another DMS server or organization. You see what will happen first, and the imported profile starts turned off.</span></li>
+                    <li><strong>What people can still do.</strong> <span>The settings become the printer's defaults for everyone on the PC. People can still change them for one print job. A shared printer on a print server takes its settings from the print server.</span></li>
+                    <li><strong>Agent version.</strong> <span>Printer settings, the default printer and reading options need agent 1.13.0 or newer. Older agents still get the printers, and the profile page says that their settings need a newer agent.</span></li>
                 </ul>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Windows security is never lowered</strong>DMS refuses any policy or Group Policy setting that would let standard users install printer drivers or turn off print encryption. If Windows 11 cannot print to a Samba share, use IPP instead; do not use the named-pipe workaround.</div></x-ui.alert>
                 <p><strong>Firewall on the print server.</strong> <span>Open port 631 from the PCs (IPP), ports 445 and 135 plus the Samba RPC port range for SMB printing, and port 22 from the DMS server only.</span></p>

@@ -66,7 +66,7 @@ final class PaperCutClientBundle
             }
             foreach (['pc-client.exe', 'version.txt', 'config.properties'] as $required) {
                 if (! isset($names[strtolower($prefix.$required)])) {
-                    throw new \InvalidArgumentException('The ZIP has no '.$required.' next to the MSI. Zip the whole client folder "win" of your PaperCut server.');
+                    throw new \InvalidArgumentException('The ZIP has no "'.$required.'" next to the MSI. Zip the whole client folder "win" of your PaperCut server.');
                 }
             }
             $hasLib = false;
@@ -135,7 +135,7 @@ final class PaperCutClientBundle
                 throw new \InvalidArgumentException('Another package already uses the name "'.$slug.'". Rename that package first.');
             }
             if (PackageVersion::query()->where('package_id', $package->id)->where('version', $info['version'])->exists()) {
-                throw new \InvalidArgumentException('PaperCut '.$product.' Client '.$info['version'].' is already uploaded.');
+                throw new \InvalidArgumentException('PaperCut "'.$product.' Client '.$info['version'].'" is already uploaded.');
             }
 
             $version = PackageVersion::query()->create([

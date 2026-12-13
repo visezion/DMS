@@ -58,7 +58,7 @@ class PrintReconciler
      */
     public function discover(): int
     {
-        $targets = PrinterAssignment::query()->get(['target_type', 'target_id']);
+        $targets = PrinterAssignment::query()->get(['target_type', 'target_id'])->concat(PrintSyncService::profileTargets());
         $papercutGroups = [];
         if (app(PrintDesiredState::class)->managesPaperCutClient()) {
             $deployment = app(PaperCutClientDeployment::class);

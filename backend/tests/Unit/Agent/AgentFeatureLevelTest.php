@@ -30,6 +30,7 @@ class AgentFeatureLevelTest extends TestCase
     {
         $this->assertSame(AgentVersionGuard::SOURCE_FEATURE_LEVEL, AgentVersionGuard::suggestedBuildVersion([]));
         $this->assertSame(AgentVersionGuard::SOURCE_FEATURE_LEVEL, AgentVersionGuard::suggestedBuildVersion(['1.0.0', 'dev']));
-        $this->assertSame('1.10.4', AgentVersionGuard::suggestedBuildVersion(['1.9.9', '1.10.3+abc']));
+        $this->assertSame(AgentVersionGuard::SOURCE_FEATURE_LEVEL, AgentVersionGuard::suggestedBuildVersion(['1.9.9', '1.10.3+abc']));
+        $this->assertSame('1.13.5', AgentVersionGuard::suggestedBuildVersion(['1.9.9', '1.13.4+abc']));
     }
 }

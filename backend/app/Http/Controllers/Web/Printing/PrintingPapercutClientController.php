@@ -83,7 +83,7 @@ class PrintingPapercutClientController extends Controller
         $sync->markDirty(\App\Models\Printing\PrintDeviceSync::query()->pluck('device_id')->all());
 
         return redirect()->route('admin.printing.papercut-client')
-            ->with('status', 'PaperCut '.$info['product'].' Client '.$info['version'].' is ready to install.'.$serverNote);
+            ->with('status', 'PaperCut "'.$info['product'].' Client '.$info['version'].'" is ready to install.'.$serverNote);
     }
 
     public function saveServer(Request $request, PrintingSettings $settings, PrintSyncService $sync, AuditLogger $audit): RedirectResponse
