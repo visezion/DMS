@@ -40,7 +40,7 @@
                 <input type="hidden" name="target_type" value="group"><input type="hidden" name="target_id" value="{{ $group->id }}">
                 <label class="text-xs font-medium text-slate-600">Give a print profile<select name="profile_id" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm" translate="no">@foreach ($info['other_profiles'] as $p)<option value="{{ $p->id }}">{{ $p->name }}</option>@endforeach</select></label>
                 @if ($info['members'] > 25)<label class="text-xs font-medium text-slate-600">Your password<input type="password" name="admin_password" autocomplete="current-password" class="mt-1 block rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>@endif
-                <x-ui.button variant="primary" size="sm" type="submit">Give to this group</x-ui.button>
+                <x-ui.button variant="primary" type="submit">Give to this group</x-ui.button>
             </form>
         @endif
         @if (auth()->user()?->hasPermission('printing.manage'))
