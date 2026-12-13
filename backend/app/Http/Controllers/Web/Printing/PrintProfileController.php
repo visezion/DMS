@@ -311,7 +311,7 @@ class PrintProfileController extends Controller
      * Where this profile loses against another profile on some of its PCs (bounded sample of PCs).
      *
      * @param  list<string>  $deviceIds
-     * @return list<array{kind:string,subject:string,winner:string,count:int}>
+     * @return list<array{kind:string,subject:string,winner:string,reason:string,count:int}>
      */
     private function conflictsFor(PrintProfile $profile, array $deviceIds): array
     {
@@ -322,8 +322,8 @@ class PrintProfileController extends Controller
                 if ($c['loser'] !== $profile->name) {
                     continue;
                 }
-                $key = $c['kind'].'|'.$c['subject'].'|'.$c['winner'];
-                $out[$key] ??= ['kind' => $c['kind'], 'subject' => $c['subject'], 'winner' => $c['winner'], 'count' => 0];
+                $key = $c['kind'].'|'.$c['subject'].'|'.$c['winner'].'|'.$c['reason'];
+                $out[$key] ??= ['kind' => $c['kind'], 'subject' => $c['subject'], 'winner' => $c['winner'], 'reason' => $c['reason'], 'count' => 0];
                 $out[$key]['count']++;
             }
         }

@@ -28,7 +28,7 @@ final class PrintProfileResolver
      *   printers:array<string,array{printer:Printer,settings:array<string,mixed>,ticket_id:?string,profile:?PrintProfile,direct:bool}>,
      *   default:?array{printer:Printer,mode:string,profile:PrintProfile},
      *   papercut:?array{mode:string,server:?array<string,string>,profile:PrintProfile},
-     *   conflicts:list<array{kind:string,subject:string,winner:string,loser:string}>
+     *   conflicts:list<array{kind:string,subject:string,winner:string,loser:string,reason:string}>
      * }
      */
     public function forDevice(Device $device): array
@@ -50,6 +50,15 @@ final class PrintProfileResolver
         $printerRows = $wanted === [] ? collect() : Printer::query()->whereIn('id', $wanted)->where('enabled', true)
             ->when($device->tenant_id !== null, fn ($q) => $q->where('tenant_id', $device->tenant_id))->get()->keyBy(fn (Printer $p) => (string) $p->id);
 
+        // Why the winner is ahead of the loser, so a page can give the fix that works (raising the priority never beats a profile
+        // given to the PC itself; seen on the TESTPC lab, where the page said to raise a priority of 900 against 50).
+        $via = [];
+        foreach ($profiles as $entry) {
+            $via[(string) $entry['profile']->id] = $entry['via'];
+        }
+        $why = fn (PrintProfile $winner, PrintProfile $loser): string => ($via[(string) $winner->id] ?? '') === 'device' && ($via[(string) $loser->id] ?? '') !== 'device'
+            ? 'direct' : ((int) $winner->priority > (int) $loser->priority ? 'priority' : 'name');
+
         $printers = [];
         $conflicts = [];
         foreach ($profiles as $entry) {
@@ -64,7 +73,7 @@ final class PrintProfileResolver
                 if (! isset($printers[$key])) {
                     $printers[$key] = ['printer' => $printer, 'settings' => $settings, 'ticket_id' => $row->print_ticket_id ? (string) $row->print_ticket_id : null, 'profile' => $profile, 'direct' => false];
                 } elseif (($settings !== [] || $row->print_ticket_id) && ($printers[$key]['settings'] != $settings || $printers[$key]['ticket_id'] !== ($row->print_ticket_id ? (string) $row->print_ticket_id : null))) {
-                    $conflicts[] = ['kind' => 'settings', 'subject' => (string) $printer->name, 'winner' => (string) $printers[$key]['profile']->name, 'loser' => (string) $profile->name];
+                    $conflicts[] = ['kind' => 'settings', 'subject' => (string) $printer->name, 'winner' => (string) $printers[$key]['profile']->name, 'loser' => (string) $profile->name, 'reason' => $why($printers[$key]['profile'], $profile)];
                 }
             }
         }
@@ -86,7 +95,7 @@ final class PrintProfileResolver
                     if ($default === null) {
                         $default = ['printer' => $target, 'mode' => (string) $profile->default_printer_mode, 'profile' => $profile];
                     } elseif ((string) $default['printer']->id !== (string) $target->id || $default['mode'] !== $profile->default_printer_mode) {
-                        $conflicts[] = ['kind' => 'default_printer', 'subject' => (string) $target->name, 'winner' => (string) $default['profile']->name, 'loser' => (string) $profile->name];
+                        $conflicts[] = ['kind' => 'default_printer', 'subject' => (string) $target->name, 'winner' => (string) $default['profile']->name, 'loser' => (string) $profile->name, 'reason' => $why($default['profile'], $profile)];
                     }
                 }
             }
@@ -95,7 +104,7 @@ final class PrintProfileResolver
                 if ($papercut === null) {
                     $papercut = ['mode' => (string) $profile->papercut_mode, 'server' => $server, 'profile' => $profile];
                 } elseif ($papercut['mode'] !== $profile->papercut_mode || $papercut['server'] != $server) {
-                    $conflicts[] = ['kind' => 'papercut', 'subject' => 'PaperCut client', 'winner' => (string) $papercut['profile']->name, 'loser' => (string) $profile->name];
+                    $conflicts[] = ['kind' => 'papercut', 'subject' => 'PaperCut client', 'winner' => (string) $papercut['profile']->name, 'loser' => (string) $profile->name, 'reason' => $why($papercut['profile'], $profile)];
                 }
             }
         }

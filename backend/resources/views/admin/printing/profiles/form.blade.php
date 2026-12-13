@@ -201,7 +201,13 @@
                 <p class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-2 text-sm text-amber-950" data-profile-conflict>
                     <span>On {{ $c['count'] }} PC(s), the profile</span> <span translate="no">"{{ $c['winner'] }}"</span> <span>wins for</span> <span translate="no">{{ $c['subject'] }}</span><span>.</span>
                     <span>{{ $c['kind'] === 'settings' ? 'Its settings for this printer are used instead.' : ($c['kind'] === 'default_printer' ? 'Its default printer is used instead.' : 'Its PaperCut choice is used instead.') }}</span>
-                    <span>Raise the priority of this profile to change that.</span>
+                    @if (($c['reason'] ?? '') === 'direct')
+                        <span>That profile is given to the PC itself, and a profile given to a PC always wins over one given through a group, whatever the priority. Give this profile to those PCs themselves, or take the other one off them, to change that.</span>
+                    @elseif (($c['reason'] ?? '') === 'name')
+                        <span>Both have the same priority, so the name order decides. Raise the priority of this profile to change that.</span>
+                    @else
+                        <span>Raise the priority of this profile to change that.</span>
+                    @endif
                 </p>
             @endforeach
             <ul class="mt-3 space-y-1 text-sm">

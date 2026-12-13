@@ -104,11 +104,15 @@ final class PaperCutClientDeployment
      */
     public function status(PackageVersion $version): array
     {
-        $jobs = DmsJob::query()->where('target_type', 'group')->whereIn('job_type', self::INSTALL_TYPES)->get(['id', 'target_id', 'payload'])
-            ->filter(fn (DmsJob $j) => (string) ((is_array($j->payload) ? $j->payload : [])['package_version_id'] ?? '') === $version->id);
+        $forVersion = fn (DmsJob $j) => (string) ((is_array($j->payload) ? $j->payload : [])['package_version_id'] ?? '') === $version->id;
+        $jobs = DmsJob::query()->where('target_type', 'group')->whereIn('job_type', self::INSTALL_TYPES)->get(['id', 'target_id', 'payload'])->filter($forVersion);
         if ($jobs->isEmpty()) {
             return [];
         }
+        // "Re-run" on a PC makes a new job aimed at that PC: its run counts for the PC too (the newest run wins), otherwise a
+        // failed first try stays "failed" after the re-run installed the client (seen on the TESTPC lab).
+        $rerunJobIds = DmsJob::query()->where('target_type', 'device')->whereIn('job_type', self::INSTALL_TYPES)->get(['id', 'payload'])
+            ->filter($forVersion)->pluck('id')->all();
         $groups = DeviceGroup::query()->whereIn('id', $jobs->pluck('target_id')->all())->get()->keyBy('id');
         $out = [];
         foreach ($jobs as $job) {
@@ -117,7 +121,12 @@ final class PaperCutClientDeployment
                 continue;
             }
             $row = ['group' => $group, 'installed' => 0, 'failed' => 0, 'waiting' => 0, 'failures' => []];
-            $runs = JobRun::query()->where('job_id', $job->id)->orderByDesc('updated_at')->get(['device_id', 'status', 'result_payload'])->unique('device_id');
+            $runs = JobRun::query()->where('job_id', $job->id)->get(['device_id', 'status', 'result_payload', 'updated_at']);
+            if ($rerunJobIds !== [] && $runs->isNotEmpty()) {
+                $runs = $runs->concat(JobRun::query()->whereIn('job_id', $rerunJobIds)->whereIn('device_id', $runs->pluck('device_id')->unique()->all())
+                    ->get(['device_id', 'status', 'result_payload', 'updated_at']));
+            }
+            $runs = $runs->sortByDesc(fn (JobRun $r) => (string) $r->updated_at)->unique('device_id');
             foreach ($runs as $run) {
                 $status = strtolower((string) $run->status);
                 if ($status === 'success') {

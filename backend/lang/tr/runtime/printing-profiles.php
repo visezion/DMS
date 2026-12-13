@@ -97,6 +97,8 @@ return [
     'Its settings for this printer are used instead.' => 'Bunun yerine onun bu yazıcı için ayarları kullanılır.',
     'Its default printer is used instead.' => 'Bunun yerine onun varsayılan yazıcısı kullanılır.',
     'Its PaperCut choice is used instead.' => 'Bunun yerine onun PaperCut seçimi kullanılır.',
+    'That profile is given to the PC itself, and a profile given to a PC always wins over one given through a group, whatever the priority. Give this profile to those PCs themselves, or take the other one off them, to change that.' => 'O profil doğrudan bilgisayara verilmiştir ve bir bilgisayara doğrudan verilen profil, öncelik ne olursa olsun bir grup üzerinden verilen profile her zaman üstün gelir. Bunu değiştirmek için bu profili doğrudan o bilgisayarlara verin veya diğer profili onlardan kaldırın.',
+    'Both have the same priority, so the name order decides. Raise the priority of this profile to change that.' => 'İkisinin önceliği aynı olduğu için ad sırası belirler. Bunu değiştirmek için bu profilin önceliğini yükseltin.',
     'Raise the priority of this profile to change that.' => 'Bunu değiştirmek için bu profilin önceliğini yükseltin.',
     'Stop giving this profile to these PCs?' => 'Bu profil bu PC\'lere verilmesin mi?',
     'Not given to any group or PC yet.' => 'Henüz hiçbir gruba veya PC\'ye verilmedi.',

@@ -95,7 +95,12 @@ class PrintProfilesTest extends TestCase
         $this->assertSame('Direct low', $r['printers'][$lab->id]['profile']->name);
         // All settings come from the winner; nothing is mixed in from the loser.
         $this->assertSame(['color' => 'mono', 'duplex' => 'long_edge'], $r['printers'][$lab->id]['settings']);
-        $this->assertSame([['kind' => 'settings', 'subject' => 'Lab', 'winner' => 'Direct low', 'loser' => 'Group high']], $r['conflicts']);
+        $this->assertSame([['kind' => 'settings', 'subject' => 'Lab', 'winner' => 'Direct low', 'loser' => 'Group high', 'reason' => 'direct']], $r['conflicts']);
+
+        // The losing profile's page gives the fix that works: raising 900 further cannot beat a profile given to the PC itself.
+        $this->actingAs($this->admin())->get(route('admin.printing.profiles.show', ['profileId' => $high->id]))->assertOk()
+            ->assertSee('a profile given to a PC always wins over one given through a group, whatever the priority')
+            ->assertDontSee('Raise the priority of this profile to change that.');
     }
 
     public function test_between_groups_the_higher_priority_wins_then_the_name(): void
@@ -116,6 +121,7 @@ class PrintProfilesTest extends TestCase
 
         $this->assertSame(['A profile', 'B profile', 'C profile'], array_values(array_map(fn ($p) => $p['profile']->name, $r['profiles'])));
         $this->assertSame(['quality' => 'draft'], $r['printers'][$lab->id]['settings']);
+        $this->assertSame(['B profile' => 'name', 'C profile' => 'priority'], collect($r['conflicts'])->pluck('reason', 'loser')->all());
     }
 
     public function test_printers_are_the_union_and_a_turned_off_profile_gives_nothing(): void
