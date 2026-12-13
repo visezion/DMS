@@ -10,6 +10,99 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-14
+
+### Added
+
+- **Print profiles: printer settings, a default printer and PaperCut for groups and PCs** (Printing, Print profiles). A
+  profile holds printers with their settings, a default printer and the PaperCut client behaviour, and is given to groups
+  and PCs. Settings: colour, two-sided, paper size, orientation, collate, quality, pages per sheet, paper tray, paper type,
+  up to 20 vendor options, and optionally a whole PrintTicket as the base (uploaded, or read from a PC). Presets Save
+  paper, Standard, Draft and Photo fill the settings in one click. "Leave as it is" means DMS does not touch that setting.
+  The default printer is set once (people may change it) or again at every sign-in. When profiles disagree, one rule
+  decides: a profile given to the PC itself wins over a group profile, then the higher priority, then the name. The
+  profile page and the PC page say which profile set each value and why, and how to change the winner. Profiles can be
+  duplicated, and exported and imported as JSON between servers (no secrets; the import shows a preview first).
+  Settings apply to printers DMS installed itself (IPP and TCP/IP). A shared printer of a print server keeps the settings
+  of the print server, and the page says so. People can still change settings for one print job: DMS sets the defaults,
+  it does not lock them. Needs **agent 1.13.0 or newer** (the agent build form suggests and requires at least 1.13.0). A
+  PC with an older agent still gets its printers, without settings or default printer, and the page says its agent is too
+  old.
+- **Read options from a PC.** In a profile, Advanced, "Read options from a PC" runs a read-only `print_capture` job and
+  fills the menus with exactly the trays, paper types and vendor options that printer offers. "Use this PC's current
+  settings" saves them as a PrintTicket. An uploaded PrintTicket (`.xml`, at most 256 KB) is read with a safe XML parser:
+  no DOCTYPE or entities, Print Schema elements only. Uploaded and captured PrintTickets have a list with delete (audited).
+- **Easier printers.** Paste a printer address (`http://server:631/printers/queue`, `ipp://`, `ipps://` or
+  `\\server\queue`) and DMS fills in the rest. Give many printers to a group at once (password confirmation above 25 PCs).
+  Import queues straight into a group. The printer form offers the queue names of the print server.
+- **Shared printers of Windows and Samba print servers.** A print server lists its shared printers from the DMS server
+  (`smbclient`; an optional account is stored encrypted and its password is written only to a temporary file that only
+  DMS can read) and adds the ones you tick as printers. Nothing is ticked by default.
+- **PaperCut end to end.** Printing, PaperCut client: upload your own PaperCut client files (DMS never ships them), give
+  them to groups, and DMS installs the client and writes its settings (server address and port). A print profile can use
+  another PaperCut server or turn the client off. One health list on the overview, the client page and a checklist shows
+  the connector, the client upload, the groups, the installs, the client settings per PC and printers in error. Each PC
+  page has a PaperCut block.
+- **Printing overview:** every sync status number opens the PCs behind it with the reason per printer.
+- **Group page redesign:** summary tiles and real tabs (PCs, Software, Policies, Printing, Advanced), lists before the add
+  forms, every package field labelled, the Kiosk Lockdown Bundle and the agent policy under Advanced. A dynamic group is
+  made in one step on the Groups page.
+- **Quick search (Ctrl K)** also finds PCs by host name or serial number and helpdesk tickets by number or subject, only
+  those you may open. New workflow has a Start from an example list. A workflow page says which devices a run would use
+  and warns when more devices match than the workflow limit allows.
+
+### Fixed
+
+- **A rule-based directory group could not be saved in Turkish.** Some menus sent the Turkish word instead of the value.
+  Every menu now sends its value; an automated test checks every page for menu options without one.
+- **Event-triggered automation workflows opened with a server error.** The page loaded a class that does not exist.
+- **Re-running a group install added the package twice.** The group page then showed two rows, and removing the package
+  uninstalled it twice on every PC. A re-run of one PC (also of the PaperCut client install) now counts for that PC, and
+  the newest run wins, so a failed first try no longer stays "failed" after the re-run worked.
+- **Forms:** the temporary administrator, LAPS and endpoint backup forms keep what you typed after an error. Every error
+  shows under its field with a red border, also in the dark theme, named as the form names the field. A relay address
+  error shows only at the relay that was edited.
+- **Dates** show as year-month-day and 24-hour time everywhere (they followed the browser language and day and month
+  could be confused).
+- **Printing:** printer names are compared without regard to upper and lower case. The profile import preview checks every
+  value before anything is created. An `http://` address is converted the same way as in the quick add. Saving a print
+  server returns to Print servers. A printer that a profile set before keeps that value until a profile chooses another
+  one (documented).
+- **Helpdesk:** a new ticket refuses a requester that is neither a directory person nor an e-mail address.
+- **Autonomy:** the simulation says Blocked by policy when the policy blocks every proposed action.
+- **Directory:** a failed LDAP test says whether the server could not be reached or refused the bind account. Rule fields
+  have plain names.
+- **Backups:** Back up now is refused while no encryption key exists, and a repository DMS cannot use is explained.
+- **Relays:** a relay address must start with `https://`, and revoked relays can be removed (audited).
+- **Classrooms:** a timetable without an organization time zone uses the browser's time zone and warns that repeating
+  classes move by one hour when daylight saving time changes.
+- **Phones:** language, theme and security score are in the account menu; no page scrolls sideways at 400 pixels.
+- Error pages follow your theme. Wide tab bars fade at the edge and scroll the open tab into view.
+
+### Security
+
+- **Secrets are no longer kept in the session after a failed save.** To refill a form, Laravel keeps the typed values in
+  the session for the next page. Integration passwords, keys and tokens and backup credential values were kept there too
+  (never shown on a page). They are now left out; an automated test checks every secret field of every connector.
+
+### Tested
+
+- Every dashboard page was tested in a browser, in English and Turkish, light and dark theme, and at phone width, and
+  every fix was tested again. 2934 automated backend tests pass.
+- On a Windows PC through a DMS server on Ubuntu (agent 1.13.0): an IPP printer installed from a profile; settings
+  applied and read back from the PC (black and white, two-sided, tray 2 as a vendor option, an uploaded landscape
+  PrintTicket); Read options from a PC; two profiles that disagree (the PC's own profile won, priority decided between
+  group profiles, the pages explained it); deleting a profile fell back to the next one; the PaperCut client installed
+  through a group and its settings written; the 100 shared printers of a Windows print server listed and one added.
+
+### Not tested yet
+
+- The default printer for a standard (non-administrator) user at sign-in, set once and at every sign-in, and a shared
+  printer of a print server appearing for that user.
+- Settings put back after a restart (a frozen PC).
+- Removing every profile from a PC: printers and the default-printer task removed.
+- The PaperCut connector against a live PaperCut server (health and username check need the customer's keys).
+
 ## [0.12.1] - 2026-12-13
 
 ### Fixed

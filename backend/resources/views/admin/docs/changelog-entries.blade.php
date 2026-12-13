@@ -1,3 +1,12 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-print-profiles">
+            <p class="font-medium text-slate-900">0.13.0: Print profiles: printer settings, a default printer and PaperCut for groups and PCs.</p>
+            <p>- New: Printing, Print profiles. A profile holds printers with their settings (colour, two-sided, paper size, orientation, quality, pages per sheet, tray, paper type, vendor options or a whole PrintTicket), a default printer and the PaperCut client behaviour, and is given to groups and PCs. When profiles disagree, a profile given to the PC itself wins, then the higher priority, then the name; the profile page and the PC page say why. Needs agent 1.13.0 or newer; an older agent gets the printers without settings.</p>
+            <p>- New: Read options from a PC fills the menus with exactly what that printer offers, and PrintTickets can be uploaded or saved from a PC. Profiles can be exported and imported between servers.</p>
+            <p>- New: paste a printer address to add it, give many printers to a group at once, list and add the shared printers of Windows and Samba print servers, and follow PaperCut end to end on one health list.</p>
+            <p>- New: the group page has summary tiles and tabs (PCs, Software, Policies, Printing, Advanced).</p>
+            <p>- Fixed: a rule-based directory group could not be saved in Turkish, event-triggered workflows opened with an error, and re-running a group install added the package twice. Secrets typed into a form that failed are no longer kept in the session.</p>
+            <p>- Tested on a Windows PC through DMS: printer install, settings, Read options, uploaded PrintTicket, profile conflicts and the PaperCut client install. Not tested yet: the default printer for a standard user at sign-in, settings after a restart, removing every profile, and a live PaperCut server.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-browser-test-fixes">
             <p class="font-medium text-slate-900">0.13.0: Quick search finds PCs and tickets, workflow examples, clearer helpdesk and autonomy pages.</p>
             <p>- New: the quick search (Ctrl K) now also finds PCs by host name or serial number and helpdesk tickets by number or subject, up to five of each, and only the ones you may open.</p>
