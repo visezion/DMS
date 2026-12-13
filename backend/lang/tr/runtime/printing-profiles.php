@@ -344,6 +344,7 @@ return [
     'Under Advanced, choose a paper tray, a paper type or a vendor option after reading the options from a PC.' => 'Seçenekleri bir PC\'den okuduktan sonra Gelişmiş altında bir kağıt tepsisi, kağıt türü veya üretici seçeneği seçin.',
     'Save, then choose the groups and PCs that get the profile.' => 'Kaydedin, sonra profili alacak grupları ve PC\'leri seçin.',
     'The numbered steps, one card per printer with its settings, and the tools to read options from a PC and upload a PrintTicket.' => 'Numaralı adımlar, ayarlarıyla birlikte yazıcı başına bir kart ve bir PC\'den seçenekleri okuma ve PrintTicket yükleme araçları.',
+    'DMS writes only the values you choose: a value that an earlier profile wrote stays on the printer until a profile chooses another one.' => 'DMS yalnızca seçtiğiniz değerleri yazar: daha önceki bir profilin yazdığı bir değer, bir profil başka bir değer seçene kadar yazıcıda kalır.',
     '"Leave as it is" keeps what the printer already has. People can still change settings for one print job.' => '"Olduğu gibi bırak", yazıcıda zaten olanı korur. Kişiler tek bir yazdırma işi için ayarları yine de değiştirebilir.',
     '"#" keeps what the printer already has. People can still change settings for one print job.' => '"Olduğu gibi bırak", yazıcıda zaten olanı korur. Kişiler tek bir yazdırma işi için ayarları yine de değiştirebilir.',
     'Settings of a shared printer on a print server come from the print server.' => 'Bir yazdırma sunucusundaki paylaşımlı yazıcının ayarları yazdırma sunucusundan gelir.',

@@ -924,7 +924,7 @@ Students
                 <ol class="dk-steps">
                     <li><strong>Make the profile.</strong> <span>In Printing, Print profiles, click New print profile and give it a name.</span></li>
                     <li><strong>Choose the printers.</strong> <span>Tick existing printers, or paste a printer address at the top of the page to add one.</span></li>
-                    <li><strong>Choose how they print.</strong> <span>Click a ready-made setting (Save paper, Standard, Draft, Photo) or choose colour, two-sided, paper size, orientation, quality, pages per sheet and collate yourself. "Leave as it is" keeps what the printer already has.</span></li>
+                    <li><strong>Choose how they print.</strong> <span>Click a ready-made setting (Save paper, Standard, Draft, Photo) or choose colour, two-sided, paper size, orientation, quality, pages per sheet and collate yourself. "Leave as it is" keeps what the printer already has.</span> <span>DMS writes only the values you choose: a value that an earlier profile wrote stays on the printer until a profile chooses another one.</span></li>
                     <li><strong>Choose a default printer (optional).</strong> <span>Set it once, so people may choose another one, or set it again at every sign-in.</span></li>
                     <li><strong>Give it to groups or PCs.</strong> <span>Save, then give the profile to a group or a PC. The PCs get it at once.</span></li>
                 </ol>

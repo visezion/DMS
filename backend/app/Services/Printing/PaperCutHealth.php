@@ -95,12 +95,16 @@ final class PaperCutHealth
         }
 
         // g. The PCs wrote the client settings: the PaperCut result each PC reported with its last print sync (papercut_status).
-        if ($groupIds === []) {
+        // The PCs counted: those in the client's groups, plus those a print profile sent PaperCut settings to (they reported a
+        // result although no client group reaches them; seen on the TESTPC lab, where the checklist said "no group" instead).
+        $members = $groupIds === [] ? [] : DB::table('device_group_memberships')->whereIn('device_group_id', $groupIds)->pluck('device_id')->all();
+        $reported = PrintDeviceSync::query()->whereIn('papercut_status', ['configured', 'failed', 'not_installed'])->pluck('device_id')->all();
+        if ($groupIds === [] && $reported === []) {
             $checks[] = $this->check('settings', null, 'The PCs wrote the PaperCut client settings', 'No group gets the client yet.', '', null, null);
         } elseif (! $this->settings->enabled()) {
             $checks[] = $this->check('settings', false, 'The PCs wrote the PaperCut client settings', 'Printing is turned off, so no settings are sent.', '', 'Turn printing on', route('admin.printing.settings', ['enable' => 1]));
         } else {
-            $deviceIds = DB::table('device_group_memberships')->whereIn('device_group_id', $groupIds)->pluck('device_id')->unique()->all();
+            $deviceIds = array_values(array_unique(array_map('strval', array_merge($members, $reported))));
             $by = $deviceIds === [] ? collect() : PrintDeviceSync::query()->whereIn('device_id', $deviceIds)->pluck('papercut_status');
             $done = $by->filter(fn ($s) => $s === 'configured')->count();
             $bad = $by->filter(fn ($s) => in_array($s, ['failed', 'not_installed'], true))->count();

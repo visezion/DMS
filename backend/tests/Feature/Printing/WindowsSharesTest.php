@@ -199,7 +199,10 @@ class WindowsSharesTest extends TestCase
         Tenancy::runForTenant($t, fn () => Printer::query()->create(['id' => (string) Str::uuid(), 'name' => 'Lab1', 'kind' => 'smb', 'connector_instance_id' => $server->id, 'queue_name' => 'Lab1', 'enabled' => true]));
 
         $this->actingAs($admin)->get(route('admin.printing.windows-shares', ['serverId' => $server->id]))->assertOk()
-            ->assertSee('HP-LaserJet')->assertDontSee('print$')->assertDontSee('IPC$')->assertDontSee('Docs')->assertSee('data-share="Lab1"', false);
+            ->assertSee('HP-LaserJet')->assertDontSee('print$')->assertDontSee('IPC$')->assertDontSee('Docs')->assertSee('data-share="Lab1"', false)
+            // Nothing is ticked for the person: with a hundred shares, ticked-by-default added every one of them on the test bed.
+            ->assertSee('value="HP-LaserJet" aria-label="HP-LaserJet" data-pick>', false)->assertDontSee(' checked>', false)
+            ->assertSee('data-select-all', false)->assertSee('data-shares-count', false);
         $this->actingAs($admin)->get(route('admin.printing.servers'))->assertOk()->assertSee('List shared printers');
 
         $this->actingAs($admin)->post(route('admin.printing.windows-shares.add', ['serverId' => $server->id]), ['shares' => ['HP-LaserJet', 'Lab1', 'Docs', 'Nope']])

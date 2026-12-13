@@ -35,5 +35,6 @@ return [
     'These printer shares cannot be added yet, because a printer share name in DMS may only use letters, digits, dot, dash and underscore (no spaces):' => 'Bu yazıcı paylaşımları henüz eklenemez, çünkü DMS\'de bir yazıcı paylaşım adı yalnızca harf, rakam, nokta, tire ve alt çizgi içerebilir (boşluk olmadan):',
     'Give the share a name without spaces on the print server (for example Lab-Printer-1), or add the printer by its own network address on the Printers page.' => 'Paylaşıma yazdırma sunucusunda boşluksuz bir ad verin (örneğin Lab-Printer-1) veya yazıcıyı Yazıcılar sayfasında kendi ağ adresiyle ekleyin.',
     'Give the share a name without spaces on the print server (for example Lab-Printer-#), or add the printer by its own network address on the Printers page.' => 'Paylaşıma yazdırma sunucusunda boşluksuz bir ad verin (örneğin Lab-Printer-#) veya yazıcıyı Yazıcılar sayfasında kendi ağ adresiyle ekleyin.',
-    'DMS could not reach the print server. Check the address and that port 445 is open from the DMS server.' => 'DMS yazdırma sunucusuna ulaşamadı. Adresi ve 445 numaralı bağlantı noktasının DMS sunucusundan erişilebilir olduğunu denetleyin.',
+    'Chosen:' => 'Seçilen:',
+    'DMS could not reach the print server. Check the address and that port 445 is open from the DMS server.' =>'DMS yazdırma sunucusuna ulaşamadı. Adresi ve 445 numaralı bağlantı noktasının DMS sunucusundan erişilebilir olduğunu denetleyin.',
 ];

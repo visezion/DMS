@@ -167,6 +167,10 @@ Conflict rule (`PrintProfileResolver`). The enabled profiles of a PC are ordered
 Every case where a later profile loses is reported as a conflict (`kind` settings, default_printer or papercut). The
 profile page, the PC page and the group page show the order and the winners. A disabled profile reaches nothing.
 
+The agent writes only the settings the winning profile names, on top of what the printer has. "Leave as it is" means
+not touched, so a value that an earlier profile wrote stays on the printer until a profile names another value (seen in
+the TESTPC lab: after a higher-priority profile set colour, two-sided and the tray of the earlier profile remained).
+
 Changes sync at once: saving, giving, removing or deleting a profile calls `PrintSyncService::syncNow` for the PCs before
 and after the change (at most 50 PCs inside the request; the others are marked dirty and `dms:printing:tick` queues them
 within 5 minutes). A turned off profile reaches no PC. Captures the PC does not answer within an hour are marked failed by

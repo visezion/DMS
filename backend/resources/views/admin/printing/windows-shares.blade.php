@@ -11,14 +11,14 @@
         @elseif ($shares === [])
             <p class="mt-3 text-sm text-slate-600" data-shares-empty>The print server has no shared printers.</p>
         @else
-            <form method="post" action="{{ route('admin.printing.windows-shares.add', ['serverId' => $server->id]) }}">@csrf
+            <form method="post" action="{{ route('admin.printing.windows-shares.add', ['serverId' => $server->id]) }}" data-shares-form>@csrf
                 <div class="mt-3 overflow-x-auto"><table class="min-w-full text-sm">
-                    <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3"></th><th class="py-2 pr-3">Shared printer</th><th class="py-2 pr-3">Comment</th><th class="py-2 pr-3">In DMS</th></tr></thead>
+                    <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3"><input type="checkbox" data-select-all aria-label="Select all"></th><th class="py-2 pr-3">Shared printer</th><th class="py-2 pr-3">Comment</th><th class="py-2 pr-3">In DMS</th></tr></thead>
                     <tbody>
                     @foreach ($shares as $share)
                         @php $isPrinter = in_array(strtolower($share['name']), $have, true); @endphp
                         <tr class="border-t border-slate-100" data-share="{{ $share['name'] }}">
-                            <td class="py-2 pr-3">@if (! $isPrinter)<input type="checkbox" name="shares[]" value="{{ $share['name'] }}" aria-label="{{ $share['name'] }}" checked>@endif</td>
+                            <td class="py-2 pr-3">@if (! $isPrinter)<input type="checkbox" name="shares[]" value="{{ $share['name'] }}" aria-label="{{ $share['name'] }}" data-pick>@endif</td>
                             <td class="py-2 pr-3 font-medium" translate="no">{{ $share['name'] }}</td>
                             <td class="py-2 pr-3" translate="no">{{ $share['comment'] }}</td>
                             <td class="py-2 pr-3">@if ($isPrinter)<x-ui.badge tone="success" label="Is a printer" />@endif</td>
@@ -35,8 +35,27 @@
                 @elseif ($dropped > 0)
                     <p class="mt-2 text-xs text-slate-500">Some shares were left out because DMS cannot use their names (hidden shares, or names with unusual characters).</p>
                 @endif
-                <div class="mt-3"><x-ui.button size="sm" type="submit" icon="plus">Add the chosen shares as printers</x-ui.button></div>
+                <div class="mt-3 flex flex-wrap items-center gap-3"><x-ui.button size="sm" type="submit" icon="plus" data-shares-submit>Add the chosen shares as printers</x-ui.button><span class="text-xs text-slate-600">Chosen: <span data-shares-count>0</span></span></div>
             </form>
+            <script>
+                (function () {
+                    var form = document.querySelector('[data-shares-form]');
+                    if (!form) { return; }
+                    var all = form.querySelector('[data-select-all]');
+                    var picks = form.querySelectorAll('[data-pick]');
+                    var count = form.querySelector('[data-shares-count]');
+                    var submit = form.querySelector('[data-shares-submit]');
+                    function update() {
+                        var n = form.querySelectorAll('[data-pick]:checked').length;
+                        if (count) { count.textContent = String(n); }
+                        if (submit) { submit.disabled = n === 0; }
+                        if (all) { all.checked = n > 0 && n === picks.length; }
+                    }
+                    if (all) { all.addEventListener('change', function () { picks.forEach(function (c) { c.checked = all.checked; }); update(); }); }
+                    picks.forEach(function (c) { c.addEventListener('change', update); });
+                    update();
+                })();
+            </script>
         @endif
         <p class="mt-3 text-sm"><a class="underline" href="{{ route('admin.printing.servers') }}">Back to the print servers</a></p>
     </section>

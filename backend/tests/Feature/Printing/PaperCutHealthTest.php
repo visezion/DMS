@@ -134,6 +134,27 @@ class PaperCutHealthTest extends TestCase
         $this->assertStringContainsString('not installed', $check[2]['settings_message']);
     }
 
+    public function test_pcs_a_print_profile_sent_papercut_to_count_without_a_client_group(): void
+    {
+        $t = $this->tenant('org-a');
+        $check = Tenancy::runForTenant($t, function () {
+            app(PrintingSettings::class)->setEnabled(true);
+            app(PrintingSettings::class)->setPapercutClientServer(['server-name' => 'papercut', 'server-ip' => '', 'server-port' => '9191']);
+            $read = fn () => collect(app(PaperCutHealth::class)->build()['checks'])->firstWhere('key', 'settings');
+            $before = $read();
+            // No client package and no client group: a profile with PaperCut on reached this PC, which wrote the settings.
+            $device = Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'TESTPC', 'os_name' => 'Windows 11', 'agent_version' => '1.13.0', 'status' => 'online', 'last_seen_at' => now()]);
+            PrintDeviceSync::query()->create(['id' => (string) Str::uuid(), 'device_id' => $device->id, 'dirty' => false, 'status' => 'applied', 'last_result_at' => now(), 'papercut_status' => 'configured', 'papercut_at' => now()]);
+
+            return [$before, $read()];
+        });
+
+        $this->assertNull($check[0]['ok']);
+        $this->assertStringContainsString('No group gets the client yet.', $check[0]['detail']);
+        $this->assertTrue($check[1]['ok']);
+        $this->assertStringContainsString('1 done, 0 failed, 0 waiting', $check[1]['detail']);
+    }
+
     public function test_a_client_address_that_differs_from_the_connector_gets_a_neutral_note(): void
     {
         $t = $this->tenant('org-a');
