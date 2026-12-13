@@ -58,6 +58,10 @@ class AutomationController extends Controller
         return view('admin.automation.workflow-form', [
             'workflow' => null, 'json' => json_encode($definition, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'template' => isset(WorkflowTemplates::catalog()[$key]) ? $key : null,
             'actions' => app(ActionRegistry::class)->all(), 'groups' => DeviceGroup::query()->orderBy('name')->get(['id', 'name']),
+            'examples' => collect(WorkflowTemplates::examples())->map(fn (array $e): array => [
+                'key' => $e['key'], 'label' => $e['label'], 'summary' => $e['summary'], 'template' => $e['template'],
+                'json' => json_encode($e['definition'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+            ])->values()->all(),
         ]);
     }
 
@@ -84,9 +88,19 @@ class AutomationController extends Controller
             'safety' => $validator->safetyProblems((array) $workflow->definition, (bool) $workflow->pre_approved),
             'json' => json_encode($workflow->definition, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
             'actions' => app(ActionRegistry::class)->all(),
+            'targetPreview' => $this->targetPreview($workflow),
             'devices' => Device::query()->orderBy('hostname')->limit(300)->get(['id', 'hostname']),
             'can' => $this->can($request),
         ]);
+    }
+
+    /** @return array{names:list<string>,matched:int,max:int,too_many:bool} */
+    private function targetPreview(AutomationWorkflow $workflow): array
+    {
+        $p = $this->workflows->previewTargets($workflow);
+        $names = $p['ids'] === [] ? [] : Device::query()->whereIn('id', array_slice($p['ids'], 0, 10))->orderBy('hostname')->pluck('hostname')->map(fn ($h) => (string) $h)->all();
+
+        return ['names' => $names, 'matched' => $p['matched'], 'max' => $p['max'], 'too_many' => $p['too_many']];
     }
 
     public function update(string $id, Request $request): RedirectResponse

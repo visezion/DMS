@@ -4,8 +4,8 @@
             <h3 class="font-semibold text-slate-900">Paste a printer address</h3>
             <p class="mt-1 text-sm text-slate-600">The fastest way to add a printer: paste the address you copied from the print server or a PC. DMS works out the rest.</p>
             <form method="post" action="{{ route('admin.printing.printers.by-address') }}" class="mt-3 grid gap-2 sm:grid-cols-6" data-by-address-form>@csrf
-                <label class="text-xs sm:col-span-3">Printer address<input name="address" value="{{ old('address') }}" required maxlength="450" class="mt-1 w-full rounded border-slate-300 text-sm" placeholder="https://print.example.org:631/printers/lab1" autocomplete="off"></label>
-                <label class="text-xs sm:col-span-2">Name (optional)<input name="printer_name" value="{{ old('printer_name') }}" maxlength="64" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                <label class="text-xs sm:col-span-3">Printer address<input name="address" value="{{ old('address') }}" required maxlength="450" class="mt-1 w-full rounded {{ $errors->has('address') ? 'border-rose-500' : 'border-slate-300' }} text-sm" placeholder="https://print.example.org:631/printers/lab1" autocomplete="off"><x-printing.field-error name="address" /></label>
+                <label class="text-xs sm:col-span-2">Name (optional)<input name="printer_name" value="{{ old('printer_name') }}" maxlength="64" class="mt-1 w-full rounded {{ $errors->has('printer_name') ? 'border-rose-500' : 'border-slate-300' }} text-sm"><x-printing.field-error name="printer_name" /></label>
                 <div class="flex items-end"><x-ui.button variant="primary" size="sm" type="submit" icon="plus">Add printer</x-ui.button></div>
             </form>
             <p class="mt-2 text-xs text-slate-500">Examples: http://print.example.org:631/printers/lab1, ipps://print.example.org/printers/lab1 or \\print.example.org\lab1 (the print server must be connected in DMS first).</p>
@@ -59,10 +59,15 @@
                         <td class="py-2 pr-3" translate="no">{{ $p->kind === 'tcpip' ? $p->host.':'.$p->port : ($p->kind === 'smb' ? ($servers[$p->connector_instance_id] ?? '').' / '.$p->queue_name : $p->ipp_url) }}</td>
                         <td class="py-2 pr-3" translate="no">{{ $p->location }}</td>
                         <td class="py-2 pr-3" data-assigned>
-                            @if ($total === 0)
+                            @php $viaProfiles = $profilesBy[(string) $p->id] ?? []; @endphp
+                            @if ($total === 0 && $viaProfiles === [])
                                 <span class="text-slate-500">Nobody yet</span>
-                            @else
+                            @endif
+                            @if ($total > 0)
                                 <span translate="no">{{ implode(', ', array_slice($names, 0, 3)) }}</span>@if ($total > 3) <span>and {{ $total - 3 }} more</span>@endif
+                            @endif
+                            @if ($viaProfiles !== [])
+                                <div class="text-xs text-slate-600" data-through-profiles><span>Through print profiles:</span> @foreach (array_slice($viaProfiles, 0, 3) as $vp)<a class="underline" href="{{ route('admin.printing.profiles.show', ['profileId' => $vp['id']]) }}" translate="no">{{ $vp['name'] }}</a>@if (! $loop->last)<span>,</span> @endif @endforeach @if (count($viaProfiles) > 3) <span>and {{ count($viaProfiles) - 3 }} more</span>@endif</div>
                             @endif
                         </td>
                         <td class="py-2 pr-3"><x-ui.badge :tone="$p->enabled ? 'success' : 'neutral'" :label="$p->enabled ? 'Turned on' : 'Turned off'" /></td>

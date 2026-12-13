@@ -26,7 +26,7 @@ class RoleController extends Controller
             'description' => ['nullable', 'string', 'max:2000'],
             'permission_ids' => ['nullable', 'array'],
             'permission_ids.*' => ['uuid', 'exists:permissions,id'],
-        ]);
+        ], [], ['name' => trans('validation.labels.field_role_name'), 'slug' => trans('validation.labels.field_role_slug'), 'description' => trans('validation.labels.field_description')]);
         $slug = Str::lower(trim((string) $data['slug']));
 
         $existsQuery = Role::query()->where('slug', $slug);
@@ -37,7 +37,7 @@ class RoleController extends Controller
         }
         $exists = $existsQuery->exists();
         if ($exists) {
-            return back()->withErrors(['access' => 'Role slug already exists.'])->withInput();
+            return back()->withErrors(['slug' => 'Role slug already exists.'])->withInput();
         }
 
         $role = Role::query()->create([

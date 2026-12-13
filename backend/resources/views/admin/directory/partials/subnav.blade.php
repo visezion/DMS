@@ -10,7 +10,7 @@
     ];
     $dirTabItems = [];
     foreach ($tabs as [$key, $label, $route]) {
-        $dirTabItems[] = ['label' => $label, 'url' => route($route), 'active' => request()->routeIs($route.'*')];
+        $dirTabItems[] = ['label' => $label, 'url' => route($route), 'active' => request()->routeIs($route === 'admin.directory.index' ? $route : preg_replace('/\.index$/', '.*', $route))];
     }
 @endphp
 <x-ui.page-header :title="$title" :description="$description ?? null" :help="$help ?? null" :icon="$icon ?? 'contact'" />

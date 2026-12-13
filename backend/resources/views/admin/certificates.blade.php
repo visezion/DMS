@@ -94,7 +94,7 @@
                 <a class="text-skyline underline" href="{{ route('admin.settings.certificates.root') }}">Download the root CA (PEM)</a>
                 &middot; SHA-256 <span class="font-mono break-all">{{ $fp(($status['root'] ?? $status['issuing'])['fingerprint_sha256']) }}</span>
             @else
-                <span data-no-ca>No certificate authority exists yet, so there is no root certificate to download. Create it in the setup wizard, or on the server with <code>php artisan dms:pki init --org="Your organisation" --host=&lt;server name or IP&gt;</code>.</span>
+                <span data-no-ca>No certificate authority exists yet, so there is no root certificate to download. Create it in the setup wizard, or on the server with <code>php artisan dms:pki init --org="Your organization" --host=&lt;server name or IP&gt;</code>.</span>
             @endif
         </p>
         <ul class="mt-3 list-disc pl-5 text-xs text-slate-700 space-y-1">

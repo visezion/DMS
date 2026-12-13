@@ -66,6 +66,12 @@
         color: var(--theme-text-muted, #94a3b8);
     }
 
+    /* The app's dark theme gives every <header> element the card surface (meant for the top bar), which put the page title on a
+       lighter rectangle than the page behind it. The page header is not a card: it takes the page background. */
+    html[data-theme="dark"] body.admin-layout-shell .protection-shell > header.ds-page-header {
+        background: transparent;
+    }
+
     .protection-shell .pr-header__icon {
         border: 1px solid var(--brand-primary-border, #94a3b8);
         background: var(--brand-primary-soft, #e0f2fe);
@@ -284,6 +290,13 @@
         margin-top: 0.25rem;
         font-size: 0.72rem;
         color: rgb(100 116 139);
+    }
+
+    /* A field whose wrapper carries an inline error gets a red border. */
+    .protection-shell div:has(> .pr-error) > .pr-field,
+    .protection-shell div:has(> .pr-error) > input:not([type="checkbox"]),
+    .protection-shell div:has(> .pr-error) > select {
+        border-color: rgb(225 29 72);
     }
 
     .protection-shell .pr-error {

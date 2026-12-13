@@ -52,7 +52,9 @@ class LapsController extends DirectoryController
 
     public function enroll(Request $request): RedirectResponse
     {
-        $data = $request->validate(['device_id' => ['required', 'uuid'], 'account_name' => ['required', 'string', 'max:64'], 'interval_hours' => ['nullable', 'integer', 'min:1', 'max:8760']]);
+        $data = $request->validate(['device_id' => ['required', 'uuid'], 'account_name' => ['required', 'string', 'max:64'], 'interval_hours' => ['nullable', 'integer', 'min:1', 'max:8760']], [], [
+            'device_id' => trans('validation.labels.field_computer'), 'account_name' => trans('validation.labels.field_account_name'), 'interval_hours' => trans('validation.labels.field_interval_hours'),
+        ]);
         $device = Device::query()->findOrFail($data['device_id']);
 
         return $this->attempt(fn () => $this->laps->enroll($device, $data['account_name'], $request->user()->id, isset($data['interval_hours']) ? (int) $data['interval_hours'] : null), 'The computer will set a new password for this account the next time it checks in.');

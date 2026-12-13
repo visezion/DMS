@@ -129,6 +129,9 @@ class BackupAdminController extends Controller
     public function run(Request $request): RedirectResponse
     {
         $user = $this->manager($request);
+        if (trim((string) $this->settings->get('recipient')) === '') {
+            return back()->withErrors(['backup' => 'Set a backup passphrase first (Encryption key below): backups are never written unencrypted.']);
+        }
         try {
             $run = $this->backups->run('manual', $user->id);
         } catch (Throwable $e) {
@@ -138,7 +141,7 @@ class BackupAdminController extends Controller
         // The file name and the reason are data: they are shown apart from the sentence so the sentence can be translated.
         return $run->status === 'success'
             ? back()->with('status', 'Backup created.')->with('status_detail', (string) $run->file_name)
-            : back()->withErrors(['backup' => 'Backup failed. The reason is in the list below.']);
+            : back()->withErrors(['backup' => 'Backup failed.'])->with('backup_reason', (string) $run->error);
     }
 
     public function verify(Request $request, string $id): RedirectResponse
@@ -188,9 +191,13 @@ class BackupAdminController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:190'], 'target_type' => ['required', 'in:group,device'], 'target_id' => ['required', 'uuid'],
             'paths' => ['required', 'string', 'max:4000'], 'excludes' => ['nullable', 'string', 'max:2000'], 'interval_hours' => ['required', 'integer', 'between:1,720'], 'keep_last' => ['required', 'integer', 'between:1,365'],
-            'repository' => ['required', 'string', 'max:500'], 'restic_path' => ['required', 'string', 'max:500'], 'restic_sha256' => ['required', 'string', 'size:64'], 'restore_root' => ['nullable', 'string', 'max:300'],
+            'repository' => ['required', 'string', 'max:500', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (! EndpointBackupService::looksLikeRepository(trim((string) $value))) {
+                    $fail('DMS cannot use this restic repository. Start it with s3:, b2:, azure:, gs:, swift:, rest:, rclone: or sftp:, or give a network share or a folder path.');
+                }
+            }], 'restic_path' => ['required', 'string', 'max:500'], 'restic_sha256' => ['required', 'string', 'size:64'], 'restore_root' => ['nullable', 'string', 'max:300'],
             'env_names' => ['nullable', 'array'], 'env_names.*' => ['nullable', 'string', 'max:60'], 'env_values' => ['nullable', 'array'], 'env_values.*' => ['nullable', 'string', 'max:500'],
-        ]);
+        ], [], ['env_names.*' => 'storage credential name', 'env_values.*' => 'storage credential value', 'restic_sha256' => 'SHA-256 of that restic.exe', 'restic_path' => 'path of restic.exe', 'interval_hours' => 'every (hours)', 'keep_last' => 'keep snapshots', 'paths' => 'folders to back up', 'target_id' => 'applies to']);
         $env = [];
         foreach (($data['env_names'] ?? []) as $i => $name) {
             $name = trim((string) $name);

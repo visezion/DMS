@@ -113,4 +113,17 @@ class BackupAdminTest extends TestCase
         $this->assertContains('Backups and recovery', $labels);
         $this->assertContains('Configuration history', $labels);
     }
+
+    public function test_back_up_now_is_disabled_with_a_hint_and_refused_in_page_wording_without_a_key(): void
+    {
+        $manager = $this->makeUser(['backup.manage']);
+        $html = $this->actingAs($manager)->get(route('admin.backups.index'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('/<button[^>]*data-backup-run[^>]*disabled|<button[^>]*disabled[^>]*data-backup-run/', $html);
+        $this->assertStringContainsString('Set a backup passphrase first', $html);
+        $this->assertStringNotContainsString('or Download above', $html);
+
+        $this->actingAs($manager)->post(route('admin.backups.run'))->assertSessionHasErrors('backup');
+        $this->assertSame(0, BackupRun::query()->count());
+        $this->assertStringContainsString('Set a backup passphrase first', (string) session('errors')->first('backup'));
+    }
 }

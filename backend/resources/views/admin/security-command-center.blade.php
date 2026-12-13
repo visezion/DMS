@@ -109,7 +109,7 @@
             color: var(--sh-text-muted) !important;
         }
     </style>
-    <div class="security-hardening-shell space-y-4">
+    <div class="security-hardening-shell min-w-0 max-w-full space-y-4 overflow-x-clip">
     <x-ui.page-header title="Security hardening" description="Read-only security checks" help="A read-only view of runtime controls, environment flags and job health. These checks report status; they do not change settings." icon="shield-check">
         <x-ui.button variant="secondary" icon="settings" :href="route('admin.settings')">Open Security Settings</x-ui.button>
     </x-ui.page-header>
@@ -147,7 +147,7 @@
     <section class="sh-panel mt-4 rounded-2xl border border-slate-200 bg-white p-5">
         <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-2xl font-semibold tracking-tight">Checklist</h3>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <span class="sh-check-badge rounded-full border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs text-rose-700">Critical Open: {{ $criticalWarnings }}</span>
                 <span class="sh-check-badge rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs text-orange-700">High Open: {{ $highWarnings }}</span>
                 <span class="sh-check-badge rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-600">{{ count($controls) }} controls</span>
@@ -162,10 +162,10 @@
                     $tone = $toneMap[$statusKey] ?? $toneMap['info'];
                     $priorityTone = $priorityMap[$priorityKey] ?? $priorityMap['medium'];
                 @endphp
-                <article class="sh-check-item rounded-xl border p-4 {{ $tone['panel'] }}">
+                <article class="sh-check-item min-w-0 break-words rounded-xl border p-4 {{ $tone['panel'] }}">
                     <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <h4 class="text-lg font-semibold text-slate-900">{{ $control['title'] }}</h4>
+                        <div class="min-w-0">
+                            <h4 class="break-words text-lg font-semibold text-slate-900">{{ $control['title'] }}</h4>
                             <p class="mt-2 text-sm text-slate-700">{{ $control['description'] }}</p>
                         </div>
                         <div class="flex flex-col items-end gap-1">

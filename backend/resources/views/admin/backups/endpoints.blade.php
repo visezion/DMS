@@ -31,7 +31,7 @@
 
         <x-ui.card title="New policy">
             <form method="post" action="{{ route('admin.backups.endpoints.policies.store') }}" class="grid gap-3 md:grid-cols-2">@csrf
-                <x-ui.field label="Name"><input class="ds-input" name="name" required maxlength="190" value="{{ old('name') }}"></x-ui.field>
+                <x-ui.field label="Name" :error="$errors->first('name')"><input class="ds-input" name="name" required maxlength="190" value="{{ old('name') }}"></x-ui.field>
                 <x-ui.field label="Applies to">
                     <select class="ds-select" name="target_type" data-backup-target-type><option value="group" @selected(old('target_type') !== 'device')>Group</option><option value="device" @selected(old('target_type') === 'device')>Single device</option></select>
                     <select class="ds-select mt-1" name="target_id" data-backup-target-id>@foreach ($groups as $g)<option value="{{ $g->id }}" data-kind="group" @selected(old('target_id') === $g->id)>Group: {{ $g->name }}</option>@endforeach @foreach ($devices as $d)<option value="{{ $d->id }}" data-kind="device" @selected(old('target_id') === $d->id)>Device: {{ $d->hostname }}</option>@endforeach</select>
@@ -58,14 +58,14 @@
                 </x-ui.field>
                 <x-ui.field label="Folders to back up (one per line)" help="User data only, for example D:\Data or C:\Users\Public\Persistent. Windows and Program Files are refused."><textarea class="ds-textarea" name="paths" rows="3" required>{{ old('paths') }}</textarea></x-ui.field>
                 <x-ui.field label="Exclude patterns (one per line)"><textarea class="ds-textarea" name="excludes" rows="3">{{ old('excludes') }}</textarea></x-ui.field>
-                <x-ui.field label="Repository" help="restic repository, for example s3:https://s3.example.org/bucket/pcs, sftp:user@host:/path or \\\\nas\\backups\\pcs."><input class="ds-input" name="repository" required maxlength="500" value="{{ old('repository') }}"></x-ui.field>
-                <x-ui.field label="Path of restic.exe on the PCs"><input class="ds-input" name="restic_path" required value="{{ old('restic_path', 'C:\Program Files\restic\restic.exe') }}"></x-ui.field>
-                <x-ui.field label="SHA-256 of that restic.exe" help="The agent refuses to run any other file."><input class="ds-input font-mono" name="restic_sha256" required minlength="64" maxlength="64" value="{{ old('restic_sha256') }}"></x-ui.field>
+                <x-ui.field label="Repository" :error="$errors->first('repository')" help="restic repository, for example s3:https://s3.example.org/bucket/pcs, sftp:user@host:/path or \\\\nas\\backups\\pcs."><input class="ds-input @error('repository') is-invalid @enderror" name="repository" required maxlength="500" value="{{ old('repository') }}"></x-ui.field>
+                <x-ui.field label="Path of restic.exe on the PCs" :error="$errors->first('restic_path')"><input class="ds-input" name="restic_path" required value="{{ old('restic_path', 'C:\Program Files\restic\restic.exe') }}"></x-ui.field>
+                <x-ui.field label="SHA-256 of that restic.exe" :error="$errors->first('restic_sha256')" help="The agent refuses to run any other file."><input class="ds-input font-mono" name="restic_sha256" required minlength="64" maxlength="64" value="{{ old('restic_sha256') }}"></x-ui.field>
                 <x-ui.field label="Restore folder" help="Files are restored into a new sub-folder here, never over the originals."><input class="ds-input" name="restore_root" value="{{ old('restore_root', 'C:\DMS-Restore') }}"></x-ui.field>
                 <x-ui.field label="Every (hours)"><input class="ds-input" type="number" name="interval_hours" value="{{ old('interval_hours', 24) }}" min="1" max="720"></x-ui.field>
                 <x-ui.field label="Keep snapshots"><input class="ds-input" type="number" name="keep_last" value="{{ old('keep_last', 14) }}" min="1" max="365"></x-ui.field>
-                <x-ui.field label="Storage credentials (environment variables, e.g. AWS_ACCESS_KEY_ID)" help="Stored encrypted; delivered sealed to each PC.">
-                    @for ($i = 0; $i < 3; $i++)<div class="flex gap-2 mb-1"><input class="ds-input" name="env_names[]" placeholder="NAME"><input class="ds-input" type="password" name="env_values[]" placeholder="value" autocomplete="off"></div>@endfor
+                <x-ui.field label="Storage credentials (environment variables, e.g. AWS_ACCESS_KEY_ID)" help="Stored encrypted; delivered sealed to each PC. After an error the names are kept but the values must be typed again.">
+                    @for ($i = 0; $i < 3; $i++)<div class="flex gap-2 mb-1"><input class="ds-input" name="env_names[]" placeholder="NAME" value="{{ old('env_names.'.$i) }}"><input class="ds-input" type="password" name="env_values[]" placeholder="value" autocomplete="off"></div>@endfor
                 </x-ui.field>
                 <div class="md:col-span-2"><x-ui.button variant="primary" type="submit">Create policy</x-ui.button></div>
             </form>
@@ -74,7 +74,7 @@
         <x-ui.card title="Recent activity" flush>
             <div class="ds-table-wrap"><table class="ds-table"><thead><tr><th>When</th><th>Device</th><th>Action</th><th>Status</th><th>Result</th></tr></thead><tbody>
                 @forelse ($epRuns as $r)
-                    <tr><td><span translate="no">{{ $r->created_at->isoFormat('lll') }}</span></td><td>{{ $devices->firstWhere('id', $r->device_id)?->hostname ?? $r->device_id }}</td><td>{{ $r->action }}</td><td>{{ $r->status }}@if ($r->error) <span class="text-xs">{{ $r->error }}</span>@endif</td>
+                    <tr><td><span translate="no">{{ \App\Support\Protection\ProtectionFormat::dateTime($r->created_at) }}</span></td><td>{{ $devices->firstWhere('id', $r->device_id)?->hostname ?? $r->device_id }}</td><td>{{ $r->action }}</td><td>{{ $r->status }}@if ($r->error) <span class="text-xs">{{ $r->error }}</span>@endif</td>
                     <td class="text-xs">@if ($r->action === 'snapshots' && isset($r->result['snapshots']))@foreach ($r->result['snapshots'] as $s)<div><code>{{ $s['id'] ?? '' }}</code> {{ $s['time'] ?? '' }}</div>@endforeach @elseif ($r->result){{ json_encode($r->result) }}@endif</td></tr>
                 @empty
                     <tr><td colspan="5">Nothing yet.</td></tr>

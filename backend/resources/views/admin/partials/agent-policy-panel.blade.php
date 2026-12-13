@@ -12,7 +12,7 @@
 <section class="rounded-2xl bg-white border border-slate-200 p-4 mb-4" id="agent-policy-panel">
     <h4 class="font-semibold mb-1">Agent policy (<span>{{ $scopeType }}</span>: <span translate="no">{{ $scopeLabel }}</span>)</h4>
     <p class="text-xs text-slate-500 mb-3">
-        Sent to agents as a signed <code>set_agent_policy</code> job. Agents start with <code>run_command</code> off and only download from this server;
+        Sent to agents as a signed agent policy job. Agents start with <code>run_command</code> off and only download from this server;
         nothing here is active on a device until the job has been delivered and applied (see the job list). Package signatures
         @if($rootReady) are made with the trust root. @else <strong>cannot be required yet: no trust root (php artisan dms:trust-root init).</strong> @endif
     </p>
@@ -38,7 +38,7 @@
         <p class="text-xs text-slate-600 mb-2">
             Active definition since {{ $activePolicy->decided_at }}; last sent {{ $activePolicy->published_at ?? 'never' }} (revision {{ $activePolicy->last_revision ?? '-' }}).
             @if($canWrite)
-                <form method="POST" action="{{ route('admin.agent-policies.publish', $activePolicy->id) }}" class="inline">@csrf<button class="underline">Send again to {{ $scopeType === 'group' ? 'all members' : 'this device' }}</button></form>
+                <form method="POST" action="{{ route('admin.agent-policies.publish', $activePolicy->id) }}" class="inline">@csrf<button class="underline">@if ($scopeType === 'group')<span>Send again to all members</span>@else<span>Send again to this device</span>@endif</button></form>
             @endif
         </p>
     @else

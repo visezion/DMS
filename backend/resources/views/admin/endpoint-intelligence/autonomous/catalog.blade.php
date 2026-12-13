@@ -22,7 +22,7 @@
                         <tr class="align-top">
                             <td class="px-4 py-3">
                                 <p class="font-medium text-slate-900">{{ $entry['display_name'] }}</p>
-                                <p class="mt-1 text-xs text-slate-500"><code translate="no">{{ $entry['key'] }}</code></p>
+                                <p class="mt-1 text-[11px] text-slate-400" title="Technical name"><span class="sr-only">Technical name</span><code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] text-slate-500" translate="no" data-technical-id>{{ $entry['key'] }}</code></p>
                                 <p class="mt-2 text-xs text-slate-600">{{ $entry['description'] }}</p>
                             </td>
                             <td class="px-4 py-3 text-slate-700">{{ \App\Support\EnumLabel::words($entry['safety_class']) }}</td>

@@ -10,6 +10,8 @@
         $printingInfo = auth()->user()?->hasPermission('printing.view') ? app(\App\Services\Printing\PrintingOverview::class)->forGroup($group) : null;
         $card = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm';
         $input = 'mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm';
+        // Red border and the message under a field that failed validation (the page-level summary lists the other errors).
+        $inputFor = fn (string $field): string => $input.($errors->has($field) ? ' border-red-500' : '');
         $tabs = [
             ['label' => 'PCs', 'url' => '#pcs', 'icon' => 'monitor', 'active' => true],
             ['label' => 'Software', 'url' => '#software', 'icon' => 'package'],
@@ -34,6 +36,7 @@
         @media (min-width: 1024px) {
             .group-detail-shell .gd-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
         }
+        .group-detail-shell section[id][hidden] { display: none; }
         .group-detail-shell summary { cursor: pointer; }
         .group-detail-shell details > summary { list-style: none; }
         .group-detail-shell details > summary::-webkit-details-marker { display: none; }
@@ -69,10 +72,10 @@
             @endif
         </section>
 
-        <x-ui.tabs :items="$tabs" label="Group sections" />
+        <x-ui.tabs :items="$tabs" label="Group sections" :tablist="true" />
 
         {{-- PCs: who is in the group and how PCs join it. --}}
-        <section id="pcs" class="{{ $card }}" data-group-membership="{{ $isDynamic ? 'dynamic' : 'static' }}">
+        <section id="pcs" role="tabpanel" aria-labelledby="tab-pcs" data-gd-panel class="{{ $card }}" data-group-membership="{{ $isDynamic ? 'dynamic' : 'static' }}">
             <h2 class="text-base font-semibold text-slate-900">PCs in this group</h2>
             @if ($isDynamic)
                 <p class="mt-1 text-sm text-slate-600" data-dynamic-members-note>The members follow the rule above; they are updated every 15 minutes and after each directory sync.</p>
@@ -86,16 +89,18 @@
                         </label>
                         <div class="block text-sm font-medium text-slate-700">
                             <label class="block"><span>PC to add</span>
-                                <select name="device_id" class="searchable-select-control {{ $input }}" required>
+                                <select name="device_id" class="searchable-select-control {{ $inputFor('device_id') }}" required>
                                     <option value="">Add device...</option>
                                     @foreach($availableDevices as $device)
                                         <option value="{{ $device->id }}" translate="no">{{ $device->hostname }}</option>
                                     @endforeach
                                 </select>
                             </label>
+                            @error('device_id')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                         </div>
                     </div>
                     <p class="mt-2 text-xs text-slate-500 searchable-select-empty hidden">No devices match this search.</p>
+                    <p class="mt-2 text-xs text-slate-500 searchable-select-none hidden">Every PC is already in this group.</p>
                     <div class="mt-3"><x-ui.button variant="primary" size="sm" icon="plus" type="submit">Add</x-ui.button></div>
                 </form>
             @endif
@@ -108,7 +113,7 @@
                             <p class="text-xs text-slate-500"><span>status:</span> <span>{{ $member->status }}</span> | <span>agent:</span> <span translate="no">{{ $member->agent_version }}</span></p>
                         </div>
                         @unless ($isDynamic)
-                            <form method="POST" action="{{ route('admin.groups.members.remove', [$group->id, $member->device_id]) }}">
+                            <form method="POST" action="{{ route('admin.groups.members.remove', [$group->id, $member->device_id]) }}" onsubmit="return confirm('Remove this PC from the group? DMS queues remove jobs for the policies and uninstalls for the software of the group on it.');">
                                 @csrf
                                 @method('DELETE')
                                 <x-ui.button size="sm" type="submit">Remove</x-ui.button>
@@ -138,7 +143,7 @@
                             </label>
                             <label class="flex items-start gap-2 rounded-xl border border-slate-200 p-3 text-sm">
                                 <input type="radio" name="mode" value="dynamic" class="mt-1" @checked($isDynamic)>
-                                <span><span class="block font-medium text-slate-900">Dynamic: when</span><span class="block text-xs text-slate-600">PCs join and leave by a rule, for example every PC in an OU.</span></span>
+                                <span><span class="block font-medium text-slate-900">Dynamic: PCs join by a rule</span><span class="block text-xs text-slate-600">PCs join and leave by a rule, for example every PC in an OU.</span></span>
                             </label>
                         </div>
                         <div class="space-y-2" data-rule-fields>
@@ -186,7 +191,7 @@
         </section>
 
         {{-- Software: the packages deployed to the group. --}}
-        <section id="software" class="{{ $card }}">
+        <section id="software" role="tabpanel" aria-labelledby="tab-software" data-gd-panel class="{{ $card }}">
             <h2 class="text-base font-semibold text-slate-900">Software for this group</h2>
             <p class="mt-1 text-sm text-slate-600">Packages deployed to every PC of this group.</p>
             @error('group_package')
@@ -227,31 +232,33 @@
                 <h3 class="text-sm font-semibold text-slate-900">Assign Package</h3>
                 <div class="mt-2 grid gap-3 gd-cols-2">
                     <label class="block text-sm font-medium text-slate-700">
-                        <span class="flex flex-wrap items-center justify-between gap-2"><span>Find a package</span> <span class="text-xs font-normal text-slate-500 searchable-select-count">{{ collect($packageVersionOptions ?? [])->count() }} versions</span></span>
+                        <span class="flex flex-wrap items-center justify-between gap-2"><span>Find a package</span> <span class="text-xs font-normal text-slate-500 searchable-select-count">{{ collect($packageVersionOptions ?? [])->count() }} {{ collect($packageVersionOptions ?? [])->count() === 1 ? 'version' : 'versions' }}</span></span>
                         <input type="search" class="searchable-select-input {{ $input }}" placeholder="Search package versions..." autocomplete="off" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700"><span>Package version</span>
-                        <select name="package_version_id" class="searchable-select-control {{ $input }}" required>
+                        <select name="package_version_id" class="searchable-select-control {{ $inputFor('package_version_id') }}" required>
                             <option value="">Assign package version...</option>
                             @foreach(($packageVersionOptions ?? collect()) as $option)
                                 <option value="{{ $option->id }}" translate="no">{{ $option->package_name }} ({{ $option->package_slug }}) {{ $trWord(\App\Support\Admin\PackageVersionLabel::format($option->version)) }} [{{ $trWord((string) $option->package_type) }}]</option>
                             @endforeach
                         </select>
+                        @error('package_version_id')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                     </label>
                 </div>
                 <p class="mt-2 text-xs text-slate-500 searchable-select-empty hidden">No packages match this search.</p>
+                <p class="mt-2 text-xs text-slate-500 searchable-select-none hidden">Every package version is already assigned to this group.</p>
                 <div class="mt-3 grid gap-3 gd-cols-4">
                     <label class="block text-xs font-medium text-slate-600"><span>Priority</span>
-                        <input name="priority" type="number" min="1" max="1000" value="100" class="{{ $input }}" />
+                        <input name="priority" type="number" min="1" max="1000" value="100" class="{{ $inputFor('priority') }}" />@error('priority')<span class="mt-1 block text-xs text-red-700" role="alert">{{ $message }}</span>@enderror
                     </label>
                     <label class="block text-xs font-medium text-slate-600"><span>Stagger between PCs (seconds)</span>
-                        <input name="stagger_seconds" type="number" min="0" max="3600" value="0" class="{{ $input }}" />
+                        <input name="stagger_seconds" type="number" min="0" max="3600" value="0" class="{{ $inputFor('stagger_seconds') }}" />@error('stagger_seconds')<span class="mt-1 block text-xs text-red-700" role="alert">{{ $message }}</span>@enderror
                     </label>
                     <label class="block text-xs font-medium text-slate-600"><span>Download link valid for (hours)</span>
-                        <input name="expires_hours" type="number" min="1" max="168" value="24" class="{{ $input }}" />
+                        <input name="expires_hours" type="number" min="1" max="168" value="24" class="{{ $inputFor('expires_hours') }}" />@error('expires_hours')<span class="mt-1 block text-xs text-red-700" role="alert">{{ $message }}</span>@enderror
                     </label>
                     <label class="block text-xs font-medium text-slate-600"><span>Server address PCs download from</span>
-                        <input name="public_base_url" value="{{ $defaultPublicBase ?? '' }}" class="{{ $input }}" />
+                        <input name="public_base_url" value="{{ old('public_base_url', $defaultPublicBase ?? '') }}" class="{{ $inputFor('public_base_url') }}" />@error('public_base_url')<span class="mt-1 block text-xs text-red-700" role="alert">{{ $message }}</span>@enderror
                     </label>
                 </div>
                 <div class="mt-3"><x-ui.button variant="primary" size="sm" icon="plus" type="submit">Add Package</x-ui.button></div>
@@ -259,9 +266,12 @@
         </section>
 
         {{-- Policies --}}
-        <section id="policies" class="{{ $card }}">
+        <section id="policies" role="tabpanel" aria-labelledby="tab-policies" data-gd-panel class="{{ $card }}">
             <h2 class="text-base font-semibold text-slate-900">Policies of this group</h2>
             <p class="mt-1 text-sm text-slate-600">Settings applied to every PC of this group.</p>
+            @error('group_policy')
+                <div class="mt-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">{{ $message }}</div>
+            @enderror
             <div class="mt-3 max-h-80 overflow-auto divide-y divide-slate-200 rounded-xl border border-slate-200">
                 @forelse($policies as $policy)
                     <div class="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
@@ -270,7 +280,7 @@
                             <p class="truncate font-mono text-xs text-slate-500">{{ $policy->policy_slug }}</p>
                             <p class="text-xs text-slate-500"><span>version:</span> {{ $policy->version_number }} | <span>status:</span> <span translate="no">{{ $trWord((string) $policy->policy_version_status) }}</span></p>
                         </div>
-                        <form method="POST" action="{{ route('admin.groups.policies.remove', [$group->id, $policy->assignment_id]) }}">
+                        <form method="POST" action="{{ route('admin.groups.policies.remove', [$group->id, $policy->assignment_id]) }}" onsubmit="return confirm('Remove this policy from the group? DMS queues remove jobs on every PC of the group.');">
                             @csrf
                             @method('DELETE')
                             <x-ui.button size="sm" type="submit">Remove</x-ui.button>
@@ -286,19 +296,21 @@
                 <h3 class="text-sm font-semibold text-slate-900">Assign Policy</h3>
                 <div class="mt-2 grid gap-3 gd-cols-2">
                     <label class="block text-sm font-medium text-slate-700">
-                        <span class="flex flex-wrap items-center justify-between gap-2"><span>Find a policy</span> <span class="text-xs font-normal text-slate-500 searchable-select-count">{{ collect($policyVersionOptions ?? [])->count() }} versions</span></span>
+                        <span class="flex flex-wrap items-center justify-between gap-2"><span>Find a policy</span> <span class="text-xs font-normal text-slate-500 searchable-select-count">{{ collect($policyVersionOptions ?? [])->count() }} {{ collect($policyVersionOptions ?? [])->count() === 1 ? 'version' : 'versions' }}</span></span>
                         <input type="search" class="searchable-select-input {{ $input }}" placeholder="Search policy versions..." autocomplete="off" />
                     </label>
                     <label class="block text-sm font-medium text-slate-700"><span>Policy version</span>
-                        <select name="policy_version_id" class="searchable-select-control {{ $input }}" required>
+                        <select name="policy_version_id" class="searchable-select-control {{ $inputFor('policy_version_id') }}" required>
                             <option value="">Assign policy version...</option>
                             @foreach(($policyVersionOptions ?? collect()) as $option)
                                 <option value="{{ $option->id }}" translate="no">{{ $option->policy_name }} ({{ $option->policy_slug }}) v{{ $option->version_number }} [{{ $trWord((string) $option->status) }}]</option>
                             @endforeach
                         </select>
+                        @error('policy_version_id')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                     </label>
                 </div>
                 <p class="mt-2 text-xs text-slate-500 searchable-select-empty hidden">No policies match this search.</p>
+                <p class="mt-2 text-xs text-slate-500 searchable-select-none hidden">Every policy version is already assigned to this group.</p>
                 <div class="mt-3 space-y-1">
                     <label class="flex items-center gap-2 text-sm text-slate-700">
                         <input type="checkbox" name="queue_now" value="1" checked>
@@ -317,7 +329,7 @@
         @include('admin.printing.partials.group-panel', ['group' => $group, 'info' => $printingInfo])
 
         {{-- Advanced: rare and risky settings, folded away. --}}
-        <section id="advanced" class="{{ $card }}">
+        <section id="advanced" role="tabpanel" aria-labelledby="tab-advanced" data-gd-panel class="{{ $card }}">
             <h2 class="text-base font-semibold text-slate-900">Advanced</h2>
             <p class="mt-1 text-sm text-slate-600">Rarely needed settings. Open one only when you know you need it.</p>
 
@@ -397,6 +409,7 @@
                 const select = form.querySelector('.searchable-select-control');
                 const countLabel = form.querySelector('.searchable-select-count');
                 const emptyState = form.querySelector('.searchable-select-empty');
+                const noneState = form.querySelector('.searchable-select-none');
                 if (!searchInput || !select) {
                     return;
                 }
@@ -427,7 +440,9 @@
                     select.innerHTML = '';
                     const placeholder = document.createElement('option');
                     placeholder.value = '';
-                    placeholder.textContent = matches.length > 0 ? placeholderLabel : noMatchLabel;
+                    // No match for a typed search is different from nothing left to choose from at all.
+                    const searching = query !== '';
+                    placeholder.textContent = matches.length > 0 || !searching ? placeholderLabel : noMatchLabel;
                     select.appendChild(placeholder);
 
                     matches.forEach(function (item) {
@@ -445,11 +460,16 @@
                     }
 
                     if (countLabel) {
-                        countLabel.textContent = countTemplate.replace('{n}', String(matches.length));
+                        // "1 version", not "1 versions" (the Turkish text has no plural form to change).
+                        const template = matches.length === 1 ? countTemplate.replace(/(version|PC|device)s\b/, '$1') : countTemplate;
+                        countLabel.textContent = template.replace('{n}', String(matches.length));
                     }
                     if (emptyState) {
-                        emptyState.classList.toggle('hidden', matches.length > 0);
+                        emptyState.classList.toggle('hidden', matches.length > 0 || !searching);
                         emptyState.textContent = emptyLabel;
+                    }
+                    if (noneState) {
+                        noneState.classList.toggle('hidden', options.length > 0);
                     }
                 };
 
@@ -474,21 +494,42 @@
                 syncRuleFields();
             }
 
-            // Section strip: highlight the section the admin jumped to.
+            // Section tabs: one section at a time, the open one is kept in the URL hash (#software, #printing ...). Without this
+            // script every section stays visible and the strip only jumps down the page.
             const tabs = Array.from(document.querySelectorAll('.group-detail-shell .ds-tabs .ds-tab'));
-            const markTab = function () {
-                const hash = window.location.hash;
-                if (!hash) {
-                    return;
-                }
-                tabs.forEach(function (tab) {
-                    const active = tab.getAttribute('href') === hash;
-                    tab.classList.toggle('is-active', active);
-                    if (active) { tab.setAttribute('aria-current', 'page'); } else { tab.removeAttribute('aria-current'); }
+            const panels = tabs.map(function (tab) {
+                return { tab: tab, id: (tab.getAttribute('href') || '').replace(/^#/, '') };
+            }).map(function (item) {
+                item.panel = document.getElementById(item.id);
+                return item;
+            }).filter(function (item) { return item.panel; });
+            if (panels.length > 0) {
+                const showTab = function () {
+                    let current = window.location.hash.replace(/^#/, '');
+                    // A link to something inside a section (an anchor in the printing panel) opens the section holding it.
+                    let target = current ? document.getElementById(current) : null;
+                    let active = panels.find(function (item) { return item.id === current; })
+                        || (target && panels.find(function (item) { return item.panel.contains(target); }))
+                        || panels[0];
+                    panels.forEach(function (item) {
+                        const on = item === active;
+                        item.panel.hidden = !on;
+                        item.tab.classList.toggle('is-active', on);
+                        item.tab.setAttribute('aria-selected', on ? 'true' : 'false');
+                        if (on) { item.tab.setAttribute('aria-current', 'page'); } else { item.tab.removeAttribute('aria-current'); }
+                    });
+                };
+                window.addEventListener('hashchange', showTab);
+                showTab();
+
+                // A form posted from a section returns to the same section (the browser keeps the fragment of the address it posted to).
+                document.querySelectorAll('.group-detail-shell form[action]').forEach(function (form) {
+                    const holder = panels.find(function (item) { return item.panel.contains(form); });
+                    if (holder && (form.getAttribute('action') || '').indexOf('#') === -1) {
+                        form.setAttribute('action', form.getAttribute('action') + '#' + holder.id);
+                    }
                 });
-            };
-            window.addEventListener('hashchange', markTab);
-            markTab();
+            }
         })();
     </script>
 </x-admin-layout>

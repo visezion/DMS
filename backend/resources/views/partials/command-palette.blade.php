@@ -6,19 +6,19 @@
     returns focus, Tab stays inside. On phones the panel is a full-screen sheet.
 --}}
 <script type="application/json" id="cmdk-data">{!! json_encode($paletteEntries, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
-<div id="cmdk" class="cmdk" hidden>
+<div id="cmdk" class="cmdk" hidden data-search-url="{{ route('admin.search') }}">
     <div class="cmdk__backdrop" data-cmdk-close></div>
     <div class="cmdk__panel" role="dialog" aria-modal="true" aria-label="Quick search">
         <div class="cmdk__bar">
             <x-icon name="search" :size="18" />
-            <input id="cmdk-input" class="cmdk__input" type="text" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list" aria-haspopup="listbox" aria-label="Search pages, settings and actions" placeholder="Search pages, settings and actions" autocomplete="off" autocapitalize="off" spellcheck="false" />
+            <input id="cmdk-input" class="cmdk__input" type="text" role="combobox" aria-expanded="true" aria-controls="cmdk-list" aria-autocomplete="list" aria-haspopup="listbox" aria-label="Search pages, settings, PCs and tickets" placeholder="Search pages, settings, PCs and tickets" autocomplete="off" autocapitalize="off" spellcheck="false" />
             <button type="button" class="cmdk__close" data-cmdk-close aria-label="Close search"><x-icon name="x" :size="18" /></button>
         </div>
         <ul id="cmdk-list" class="cmdk__list" role="listbox" aria-label="Results"></ul>
         <p id="cmdk-empty" class="cmdk__empty" hidden>Nothing matches. Try another word, or open <a href="{{ route('admin.settings.all') }}">All settings</a>.</p>
         <p class="cmdk__foot"><span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> to navigate</span> <span><kbd>Enter</kbd> to open</span> <span><kbd>Esc</kbd> to close</span></p>
         <p id="cmdk-status" class="sr-only" role="status" aria-live="polite"></p>
-        <p hidden><span id="cmdk-word-results">results</span> <span id="cmdk-word-none">No results</span></p>
+        <p hidden><span id="cmdk-word-results">results</span> <span id="cmdk-word-none">No results</span> <span id="cmdk-word-device">PC</span> <span id="cmdk-word-ticket">Ticket</span></p>
     </div>
 </div>
 <script>
@@ -37,6 +37,12 @@
     var opener = null;
     var shown = [];
     var active = -1;
+    // PCs and tickets come from the server while typing (it checks who may see them); they follow the page entries.
+    var searchUrl = root.getAttribute('data-search-url');
+    var remote = [];
+    var remoteFor = '';
+    var timer = null;
+    var pending = null;
     var MAX = 40;
 
     entries.forEach(function (e) {
@@ -75,8 +81,38 @@
         return scored.slice(0, MAX).map(function (x) { return x[2]; });
     }
 
-    function render() {
-        shown = search(input.value);
+    function fetchRemote() {
+        var q = input.value.trim();
+        if (!searchUrl || q.length < 2) { remote = []; remoteFor = ''; return; }
+        if (q === remoteFor) { return; }
+        if (pending && pending.abort) { pending.abort(); }
+        pending = window.AbortController ? new AbortController() : null;
+        fetch(searchUrl + '?q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, signal: pending ? pending.signal : undefined })
+            .then(function (r) { return r.ok ? r.json() : { results: [] }; })
+            .then(function (data) {
+                if (input.value.trim() !== q) { return; }
+                remoteFor = q;
+                remote = (data.results || []).map(function (r) {
+                    var kind = word(r.type === 'device' ? 'cmdk-word-device' : 'cmdk-word-ticket', r.type === 'device' ? 'PC' : 'Ticket');
+                    return { label: r.label, group: kind, hint: r.hint || '', url: r.url, remote: true };
+                });
+                render(true);
+            })
+            .catch(function () {});
+    }
+
+    function render(fromRemote) {
+        var local = search(input.value);
+        if (!fromRemote) {
+            // Keep the earlier server results that still match while the new ones load, so they don't flicker away on every key.
+            if (input.value.trim() !== remoteFor) {
+                var typed = input.value.trim().toLowerCase();
+                remote = typed.length < 2 ? [] : remote.filter(function (r) { return (r.label + ' ' + r.hint).toLowerCase().indexOf(typed) !== -1; });
+            }
+            clearTimeout(timer);
+            timer = setTimeout(fetchRemote, 180);
+        }
+        shown = local.concat(remote);
         list.textContent = '';
         shown.forEach(function (e, n) {
             var li = document.createElement('li');
@@ -100,7 +136,7 @@
             list.appendChild(li);
         });
         empty.hidden = shown.length > 0;
-        setActive(shown.length ? 0 : -1, false);
+        setActive(shown.length ? (fromRemote === true && active >= 0 && active < shown.length ? active : 0) : -1, false);
         status.textContent = shown.length ? shown.length + ' ' + word('cmdk-word-results', 'results') : word('cmdk-word-none', 'No results');
     }
 
@@ -122,6 +158,8 @@
         root.hidden = false;
         document.documentElement.classList.add('cmdk-open');
         input.value = '';
+        remote = [];
+        remoteFor = '';
         render();
         input.focus();
     }
@@ -138,7 +176,7 @@
         if (e) { window.location.href = e.url; }
     }
 
-    input.addEventListener('input', render);
+    input.addEventListener('input', function () { render(); });
     input.addEventListener('keydown', function (ev) {
         if (ev.key === 'ArrowDown') { ev.preventDefault(); if (shown.length) { setActive((active + 1) % shown.length); } }
         else if (ev.key === 'ArrowUp') { ev.preventDefault(); if (shown.length) { setActive((active - 1 + shown.length) % shown.length); } }

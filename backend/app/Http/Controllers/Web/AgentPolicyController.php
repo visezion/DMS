@@ -57,7 +57,7 @@ class AgentPolicyController extends Controller
 
         $result = $service->publish($policy, $request->user());
 
-        return back()->with('status', "Agent policy saved and sent as signed set_agent_policy to {$result['jobs']} device(s).");
+        return back()->with('status', "Agent policy saved and sent as a signed agent policy to {$result['jobs']} device(s).");
     }
 
     public function approve(Request $request, string $policyId, AgentPolicyService $service): RedirectResponse

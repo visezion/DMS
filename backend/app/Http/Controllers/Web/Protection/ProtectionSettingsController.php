@@ -85,7 +85,11 @@ class ProtectionSettingsController extends ProtectionWebController
         $validator = Validator::make($request->all(), [
             'password' => ['required', 'string', 'min:'.LocalPasswordService::MIN_LENGTH, 'max:'.LocalPasswordService::MAX_LENGTH],
             'password_confirmation' => ['required', 'same:password'],
-        ]);
+        ], [
+            'password.required' => 'Enter the password.',
+            'password_confirmation.required' => 'Repeat the password.',
+            'password_confirmation.same' => 'The two passwords do not match.',
+        ], ['password' => 'password']);
         if ($validator->fails()) {
             return redirect()->route('admin.protection.settings')->withErrors($validator, 'password');
         }

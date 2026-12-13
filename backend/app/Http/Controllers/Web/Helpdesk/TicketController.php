@@ -23,6 +23,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 /** Ticket list, creation and the ticket page with its actions. */
@@ -82,6 +83,9 @@ class TicketController extends Controller
             'device_id' => ['nullable', 'uuid'], 'asset_id' => ['nullable', 'uuid'], 'team' => ['nullable', 'string', 'max:120'],
         ]);
         $requester = $this->resolveRequester((string) ($v['requester'] ?? ''));
+        if (trim((string) ($v['requester'] ?? '')) !== '' && $requester['requester_directory_user_id'] === null && $requester['requester_email'] === null) {
+            throw ValidationException::withMessages(['requester' => 'Choose a person from the directory or type an e-mail address.']);
+        }
         $assignee = null;
         if ($request->filled('assignee_user_id')) {
             $assignee = (int) $request->input('assignee_user_id');

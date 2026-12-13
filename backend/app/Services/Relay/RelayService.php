@@ -158,6 +158,18 @@ class RelayService
         $this->forgetActiveFlag((string) $relay->tenant_id);
     }
 
+    /** Deletes a REVOKED relay and its enrolment tokens; the audit entry keeps who, when and which relay id. */
+    public function remove(Relay $relay, ?int $actorId): void
+    {
+        if ($relay->status !== Relay::STATUS_REVOKED) {
+            throw new \DomainException('Only a revoked relay can be removed.');
+        }
+        RelayEnrolmentToken::query()->where('relay_uuid', $relay->id)->delete();
+        $this->audit->log('relay.remove', 'relay', $relay->id, ['status' => 'revoked', 'relay_id' => $relay->relay_id, 'name' => $relay->name], null, $actorId);
+        $relay->delete();
+        $this->forgetActiveFlag((string) $relay->tenant_id);
+    }
+
     /** @param array<string,mixed> $status the body of a (verified) relay heartbeat */
     public function recordHeartbeat(Relay $relay, array $status, ?string $ip): void
     {

@@ -39,7 +39,7 @@ return [
     // Settings, protection, network, group policy
     'Client PCs cannot reach localhost. Use this server\'s LAN address or DNS name.' => 'İstemci PC\'ler localhost adresine ulaşamaz. Bu sunucunun yerel ağ adresini veya DNS adını kullanın.',
     'timezone must be a valid IANA time zone such as Europe/Nicosia.' => 'Saat dilimi, Europe/Istanbul gibi geçerli bir IANA saat dilimi olmalıdır.',
-    'Group Policy appears once DMS is connected to your Samba AD domain: add and enable a "Samba AD (Windows sign-in)" connection in Settings > Integrations.' => 'Grup İlkesi, DMS Samba AD etki alanınıza bağlandığında görünür: Ayarlar > Entegrasyonlar bölümünde bir "Samba AD (Windows sign-in)" bağlantısı ekleyip etkinleştirin.',
+    'Group Policy appears once DMS is connected to your Samba AD domain: add and enable a "Samba AD (Windows sign-in)" connection in Settings > Integrations.' => 'Grup İlkesi, DMS Samba AD etki alanınıza bağlandığında görünür: Ayarlar > Entegrasyonlar bölümünde bir "Samba AD (Windows oturum açma)" bağlantısı ekleyip etkinleştirin.',
     'Remove this SNMP credential?' => 'Bu SNMP kimlik bilgisi kaldırılsın mı?',
     'How to change it' => 'Nasıl değiştirilir',
     'Server settings (.env)' => 'Sunucu ayarları (.env)',

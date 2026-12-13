@@ -72,6 +72,9 @@ class SoftwareLicenseController extends Controller
             'max_age_years' => ['nullable', 'numeric', 'min:0', 'max:100'], 'warranty_within_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'min_ram_gb' => ['nullable', 'integer', 'min:0', 'max:4096'], 'min_disk_gb' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'license_warn_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
+        ], [], [
+            'max_age_years' => trans('validation.labels.field_older_than_years'), 'warranty_within_days' => trans('validation.labels.field_warranty_days'),
+            'min_ram_gb' => trans('validation.labels.field_less_ram'), 'min_disk_gb' => trans('validation.labels.field_less_disk'), 'license_warn_days' => trans('validation.labels.field_license_warn_days'),
         ]);
         $planner->save($request->only(ReplacementPlanner::KEYS) + ['flag_expired_warranty' => $request->boolean('flag_expired_warranty')]);
 
@@ -98,6 +101,10 @@ class SoftwareLicenseController extends Controller
             'license_key' => ['nullable', 'string', 'max:2000'], 'expires_at' => ['nullable', 'date'],
             'supplier' => ['nullable', 'string', 'max:190'], 'cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'invoice_ref' => ['nullable', 'string', 'max:120'], 'notes' => ['nullable', 'string', 'max:2000'],
+        ], [], [
+            'name' => trans('validation.labels.field_name'), 'publisher' => trans('validation.labels.field_publisher'), 'match_pattern' => trans('validation.labels.field_match_title'),
+            'seats' => trans('validation.labels.field_seats'), 'license_key' => trans('validation.labels.field_license_key'), 'expires_at' => trans('validation.labels.field_expires'),
+            'supplier' => trans('validation.labels.field_supplier'), 'cost' => trans('validation.labels.field_cost'), 'invoice_ref' => trans('validation.labels.field_invoice_ref'),
         ]);
         foreach ($v as $k => $x) {
             if (is_string($x) && trim($x) === '') {

@@ -223,6 +223,21 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->whereUuid('deviceId'
     Route::delete('/access/users/{userId}', [UserController::class, 'deleteUser'])->middleware('permission:access.write')->name('access.users.delete');
     Route::get('/audit', [AuditController::class, 'audit'])->middleware('permission:audit.read')->name('audit');
 
+    Route::get('/search', \App\Http\Controllers\Web\GlobalSearchController::class)->middleware('throttle:60,1')->name('search');
+    // /admin/intelligence has no page of its own: it opens the first intelligence page the sidebar offers this person.
+    Route::get('/intelligence', function (\Illuminate\Http\Request $request) {
+        foreach ([
+            'health.read' => 'admin.intelligence.health', 'risk.read' => 'admin.intelligence.risk', 'incidents.read' => 'admin.intelligence.incidents',
+            'assistant.use' => 'admin.intelligence.assistant', 'remediation.read' => 'admin.intelligence.remediation',
+            'autonomy.manage' => 'admin.intelligence.autonomy', 'autonomous.read' => 'admin.intelligence.autonomous.decisions',
+        ] as $permission => $route) {
+            if ($request->user()?->hasPermission($permission)) {
+                return redirect()->route($route);
+            }
+        }
+
+        return redirect()->route('admin.dashboard');
+    })->name('intelligence.index');
     Route::get('/intelligence/health', [AdminEndpointIntelligenceController::class, 'fleetHealthOverview'])->middleware('permission:health.read')->name('intelligence.health');
     Route::get('/intelligence/health/devices/{deviceId}', [AdminEndpointIntelligenceController::class, 'deviceHealthDetail'])->middleware('permission:health.read')->name('intelligence.health.device');
     Route::get('/intelligence/telemetry/devices/{deviceId}', [AdminEndpointIntelligenceController::class, 'telemetryDetail'])->middleware('permission:health.read')->name('intelligence.telemetry.device');

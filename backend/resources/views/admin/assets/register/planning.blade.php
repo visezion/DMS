@@ -4,11 +4,11 @@
         @if ($can['manage'])
             <form method="post" action="{{ route('admin.assets.planning.save') }}" class="mt-3 grid gap-3 md:grid-cols-3" data-planning-form>
                 @csrf
-                <label class="text-xs text-slate-600">Older than (years)<input class="pr-field w-full" type="number" step="0.5" min="0" name="max_age_years" value="{{ $thresholds['max_age_years'] }}"></label>
-                <label class="text-xs text-slate-600">Warranty ends within (days)<input class="pr-field w-full" type="number" min="0" name="warranty_within_days" value="{{ $thresholds['warranty_within_days'] }}"></label>
-                <label class="text-xs text-slate-600">Less RAM than (GB)<input class="pr-field w-full" type="number" min="0" name="min_ram_gb" value="{{ $thresholds['min_ram_gb'] }}"></label>
-                <label class="text-xs text-slate-600">Less disk than (GB)<input class="pr-field w-full" type="number" min="0" name="min_disk_gb" value="{{ $thresholds['min_disk_gb'] }}"></label>
-                <label class="text-xs text-slate-600">Licence expiry warning (days)<input class="pr-field w-full" type="number" min="0" name="license_warn_days" value="{{ $thresholds['license_warn_days'] }}"></label>
+                <label class="text-xs text-slate-600">Older than (years)<input class="@error('max_age_years') is-invalid @enderror pr-field w-full" type="number" step="0.5" min="0" name="max_age_years" value="{{ old('max_age_years', $thresholds['max_age_years']) }}"><x-ui.field-error name="max_age_years" /></label>
+                <label class="text-xs text-slate-600">Warranty ends within (days)<input class="@error('warranty_within_days') is-invalid @enderror pr-field w-full" type="number" min="0" name="warranty_within_days" value="{{ old('warranty_within_days', $thresholds['warranty_within_days']) }}"><x-ui.field-error name="warranty_within_days" /></label>
+                <label class="text-xs text-slate-600">Less RAM than (GB)<input class="@error('min_ram_gb') is-invalid @enderror pr-field w-full" type="number" min="0" name="min_ram_gb" value="{{ old('min_ram_gb', $thresholds['min_ram_gb']) }}"><x-ui.field-error name="min_ram_gb" /></label>
+                <label class="text-xs text-slate-600">Less disk than (GB)<input class="@error('min_disk_gb') is-invalid @enderror pr-field w-full" type="number" min="0" name="min_disk_gb" value="{{ old('min_disk_gb', $thresholds['min_disk_gb']) }}"><x-ui.field-error name="min_disk_gb" /></label>
+                <label class="text-xs text-slate-600">Licence expiry warning (days)<input class="@error('license_warn_days') is-invalid @enderror pr-field w-full" type="number" min="0" name="license_warn_days" value="{{ old('license_warn_days', $thresholds['license_warn_days']) }}"><x-ui.field-error name="license_warn_days" /></label>
                 <label class="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" name="flag_expired_warranty" value="1" @checked($thresholds['flag_expired_warranty'])> Flag warranties that already ended</label>
                 <div class="md:col-span-3"><button class="pr-btn" type="submit">Save thresholds</button></div>
             </form>

@@ -18,11 +18,13 @@
     <x-ui.badge tone="neutral" :label="$scopeLabel" icon="layers" />
 </x-ui.page-header>
 
+@if ($showStats ?? true)
 <section class="ds-stats">
     <x-ui.stat label="Users" :value="$summary['users_total']" icon="users" />
     <x-ui.stat label="Active" :value="$summary['users_active']" icon="user-check" />
     <x-ui.stat label="Roles" :value="$summary['roles_total']" icon="shield-check" />
 </section>
+@endif
 
 <x-ui.tabs label="Access Control sections" :items="collect($tabs)->map(fn ($tab) => [
     'label' => $tab['label'],

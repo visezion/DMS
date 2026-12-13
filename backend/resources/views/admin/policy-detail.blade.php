@@ -1,4 +1,19 @@
 <x-admin-layout title="Policy Detail" heading="Policy Detail">
+<style>
+    /* Version forms: label above the field, one column at every width (the old two-column label/field grid left half the width empty
+       on a desktop and pushed the page sideways on a phone). Beats the md:grid-cols-2 / md:col-span-2 classes inside the form. */
+    .policy-rule-form.policy-rule-form { grid-template-columns: minmax(0, 1fr); }
+    /* The assignment form and the preset row wrap on a phone instead of pushing the page sideways. */
+    .policy-assign-form { grid-template-columns: minmax(0, 1fr); }
+    @media (min-width: 768px) { .policy-assign-form { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .policy-assign-form > * { min-width: 0; max-width: 100%; }
+    .policy-rule-form select, .policy-rule-form input:not([type=checkbox]):not([type=radio]) { max-width: 100%; }
+    .policy-rule-form.policy-rule-form > * { grid-column: 1 / -1; min-width: 0; max-width: 100%; }
+    .policy-rule-form.policy-rule-form > input:not([type="checkbox"]):not([type="radio"]),
+    .policy-rule-form.policy-rule-form > select { max-width: 36rem; }
+    .policy-rule-form.policy-rule-form > label { margin-top: 0.35rem; }
+    .policy-rule-form textarea, .policy-rule-form select, .policy-rule-form input { max-width: 100%; }
+</style>
 <x-ui.page-header :title="$policy->name" description="Policy settings and versions" help="Edit this policy's settings and manage its versions below." icon="scroll-text">
         <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.policies')">Back to Policies</x-ui.button>
         <form method="POST" action="{{ route('admin.policies.delete', $policy->id) }}" onsubmit="return confirm('Delete this policy? Versions must be deleted first.')">
@@ -50,6 +65,7 @@
                     <option value="active" @selected($policy->status === 'active')>active</option>
                     <option value="retired" @selected($policy->status === 'retired')>retired</option>
                 </select>
+                <p class="text-xs text-slate-500">The policy stays a draft until you change its status here. Each version below has its own status; publishing a version makes that version active.</p>
                 <button class="rounded bg-ink text-white px-3 py-2 text-sm">Save Policy Changes</button>
             </form>
         </div>
@@ -75,8 +91,11 @@
         </div>
         <form method="POST" action="{{ route('admin.policies.versions.create', $policy->id) }}" class="grid gap-2 md:grid-cols-2 policy-rule-form">
             @csrf
+            <input type="hidden" name="_form" value="publish">
+            @php $pubErrors = old('_form') === 'publish' ? $errors : new \Illuminate\Support\ViewErrorBag(); @endphp
             <label class="text-xs text-slate-500">Version Number</label>
-            <input name="version_number" type="number" min="1" value="{{ old('version_number', $nextVersion) }}" required class="rounded border border-slate-300 px-2 py-1"/>
+            <input name="version_number" type="number" min="1" value="{{ old('version_number', $nextVersion) }}" required class="rounded border {{ $pubErrors->has('version_number') ? 'border-red-500' : 'border-slate-300' }} px-2 py-1"/>
+            @if ($pubErrors->has('version_number'))<p class="text-xs text-red-700" role="alert">{{ $pubErrors->first('version_number') }}</p>@endif
             <label class="text-xs text-slate-500">Apply Mode</label>
             <select name="apply_mode" class="rounded border border-slate-300 px-2 py-1 apply-mode-select">
                 <option value="json" @selected(old('apply_mode', 'json') === 'json')>Apply mode: JSON</option>
@@ -111,7 +130,7 @@
             </label>
             <div class="md:col-span-2 flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2">
                 <button type="button" class="rounded border border-slate-300 bg-white px-3 py-1 text-xs use-preset-btn">Use Preset</button>
-                <select class="rounded border border-slate-300 px-2 py-1 text-xs policy-catalog-select">
+                <select class="min-w-0 max-w-full rounded border border-slate-300 px-2 py-1 text-xs policy-catalog-select">
                     <option value="">Catalog preset...</option>
                     @foreach($policyCatalog as $catalogItem)
                         <option value='@json($catalogItem)'>{{ $catalogItem['label'] }}</option>
@@ -126,7 +145,8 @@
             <p class="md:col-span-2 text-[11px] text-slate-500">Auto mode fills apply + remove details (including remove path/task when possible). Enable custom to edit manually.</p>
             <p class="md:col-span-2 text-xs text-slate-600 catalog-info-hint hidden"></p>
             <label class="md:col-span-2 text-xs text-slate-500">Apply JSON</label>
-            <textarea name="rule_json" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-28 rule-json-input apply-json-field" required>{{ old('rule_json', isset($publishDefault['json']) ? json_encode($publishDefault['json'], JSON_UNESCAPED_SLASHES) : '') }}</textarea>
+            <textarea name="rule_json" class="rounded border {{ $pubErrors->has('rule_json') ? 'border-red-500' : 'border-slate-300' }} px-2 py-1 md:col-span-2 min-h-28 rule-json-input apply-json-field" required>{{ old('rule_json', isset($publishDefault['json']) ? json_encode($publishDefault['json'], JSON_UNESCAPED_SLASHES) : '') }}</textarea>
+            @if ($pubErrors->has('rule_json'))<p class="text-xs text-red-700 rule-json-error" role="alert">{{ $pubErrors->first('rule_json') }}</p>@endif
             <div class="md:col-span-2 space-y-3 rounded-xl border p-4 apply-dns-field hidden dns-shell">
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                     <div>
@@ -630,7 +650,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                         <div class="flex flex-wrap items-center gap-2">
                             <p class="font-semibold text-sm">v{{ $version->version_number }}</p>
                             <span class="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700">{{ $version->status }}</span>
-                            <span class="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700">{{ $assignments->count() }} assignments</span>
+                            <span class="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-[11px] text-slate-700">{{ $assignments->count() }} {{ $assignments->count() === 1 ? 'assignment' : 'assignments' }}</span>
                             @php
                                 $priv = $privilegedByVersion[$version->id] ?? ['class' => 'standard'];
                                 $privIsPrivileged = ! empty($priv['privileged']);
@@ -660,8 +680,11 @@ C:\ProgramData\DMS\Uwf</textarea>
                 <form method="POST" action="{{ route('admin.policies.versions.update', [$policy->id, $version->id]) }}" class="grid gap-2 md:grid-cols-2 policy-rule-form rounded-xl border border-slate-200 bg-slate-50 p-3">
                     @csrf
                     @method('PATCH')
+                    <input type="hidden" name="_form" value="edit-{{ $version->id }}">
+                    @php $editErrors = old('_form') === 'edit-'.$version->id ? $errors : new \Illuminate\Support\ViewErrorBag(); @endphp
                     <label class="text-xs text-slate-500">Version Number</label>
-                    <input name="version_number" type="number" min="1" value="{{ $version->version_number }}" required class="rounded border border-slate-300 px-2 py-1"/>
+                    <input name="version_number" type="number" min="1" value="{{ $editErrors->has('version_number') ? old('version_number') : $version->version_number }}" required class="rounded border {{ $editErrors->has('version_number') ? 'border-red-500' : 'border-slate-300' }} px-2 py-1"/>
+                    @if ($editErrors->has('version_number'))<p class="text-xs text-red-700" role="alert">{{ $editErrors->first('version_number') }}</p>@endif
                     <label class="text-xs text-slate-500">Version Status</label>
                     <select name="status" class="rounded border border-slate-300 px-2 py-1">
                         <option value="draft" @selected($version->status === 'draft')>draft</option>
@@ -683,9 +706,9 @@ C:\ProgramData\DMS\Uwf</textarea>
                         <input type="checkbox" name="enforce" value="1" @checked(($rule->enforce ?? true)) />
                         enforce
                     </label>
-                    <div class="md:col-span-2 flex items-center gap-2">
+                    <div class="md:col-span-2 flex min-w-0 flex-wrap items-center gap-2">
                         <button type="button" class="rounded border border-slate-300 bg-white px-3 py-1 text-xs use-preset-btn">Use Preset</button>
-                        <select class="rounded border border-slate-300 px-2 py-1 text-xs policy-catalog-select">
+                        <select class="min-w-0 max-w-full rounded border border-slate-300 px-2 py-1 text-xs policy-catalog-select">
                             <option value="">Catalog preset...</option>
                             @foreach($policyCatalog as $catalogItem)
                                 <option value='@json($catalogItem)'>{{ $catalogItem['label'] }}</option>
@@ -700,7 +723,8 @@ C:\ProgramData\DMS\Uwf</textarea>
                     <p class="md:col-span-2 text-[11px] text-slate-500">Auto mode fills apply + remove details. Enable custom to edit manually.</p>
                     <p class="md:col-span-2 text-xs text-slate-600 catalog-info-hint hidden"></p>
                     <label class="md:col-span-2 text-xs text-slate-500">Apply JSON</label>
-                    <textarea name="rule_json" class="rounded border border-slate-300 px-2 py-1 md:col-span-2 min-h-24 rule-json-input apply-json-field" required>{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($rule->rule_config ?? ['required' => true]), JSON_UNESCAPED_SLASHES) }}</textarea>
+                    @if ($editErrors->has('rule_json'))<p class="text-xs text-red-700" role="alert">{{ $editErrors->first('rule_json') }}</p>@endif
+                    <textarea name="rule_json" class="rounded border {{ $editErrors->has('rule_json') ? 'border-red-500' : 'border-slate-300' }} px-2 py-1 md:col-span-2 min-h-24 rule-json-input apply-json-field" required>{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep($rule->rule_config ?? ['required' => true]), JSON_UNESCAPED_SLASHES) }}</textarea>
                     <div class="md:col-span-2 space-y-3 rounded-xl border p-4 apply-dns-field hidden dns-shell">
                         <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                             <div>
@@ -1156,19 +1180,19 @@ C:\ProgramData\DMS\Uwf</textarea>
                         </div>
                     @endforeach
 
-                    <form method="POST" action="{{ route('admin.policies.versions.assignments.create', [$policy->id, $version->id]) }}" class="grid gap-2 md:grid-cols-3">
+                    <form method="POST" action="{{ route('admin.policies.versions.assignments.create', [$policy->id, $version->id]) }}" class="grid min-w-0 grid-cols-1 gap-2 md:grid-cols-3 policy-assign-form">
                         @csrf
                         <label class="text-xs text-slate-500 md:col-span-1">Target Type</label>
                         <label class="text-xs text-slate-500 md:col-span-1">Target</label>
                         <span class="text-xs text-slate-500 md:col-span-1">Queue</span>
-                        <select name="target_type" class="rounded border border-slate-300 px-2 py-1 text-xs" data-assignment-target-type>
+                        <select name="target_type" class="w-full rounded border border-slate-300 px-2 py-1 text-xs" data-assignment-target-type>
                             <option value="group">Group</option>
                             <option value="device">Device</option>
                             <option value="ou">OU (and below)</option>
                             <option value="directory_group">People in a directory group</option>
                             <option value="directory_user">One person</option>
                         </select>
-                        <select name="target_id" class="rounded border border-slate-300 px-2 py-1 text-xs">
+                        <select name="target_id" class="w-full rounded border border-slate-300 px-2 py-1 text-xs">
                             <option value="" data-kind="all">Select target</option>
                             @foreach($groups as $group)
                                 <option value="{{ $group->id }}" data-kind="group">Group: {{ $group->name }}</option>

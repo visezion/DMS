@@ -203,6 +203,8 @@
     .ds-chip-btn[data-tone="danger"] { border-color: var(--ds-danger-bd); background: var(--ds-danger-bg); color: var(--ds-danger-fg); }
     .ds-only-mobile { display: inline-flex; }
     @media (min-width: 1024px) { .ds-only-mobile { display: none !important; } }
+    .ds-only-sm { display: block; }
+    @media (min-width: 768px) { .ds-only-sm { display: none !important; } }
     .ds-hide-sm { display: none !important; }
     @media (min-width: 768px) { .ds-hide-sm { display: inline-flex !important; } }
     .ds-show-sm-only { display: inline-flex; }
@@ -221,6 +223,7 @@
         background: var(--ds-accent-soft); color: var(--ds-accent-text); font-size: 0.8125rem; font-weight: 700; border: 1px solid var(--ds-border);
     }
     .ds-select {
+        min-height: 2.5rem; max-width: 100%;
         border: 1px solid var(--ds-border-strong); background: var(--ds-surface); color: var(--ds-text);
         border-radius: var(--ds-radius-sm); padding: 0.35rem 0.6rem; font-size: 0.8125rem;
     }
@@ -264,6 +267,10 @@
        scrollbar next to the tabs. Sideways scrolling stays for narrow screens, without a visible scrollbar. */
     .ds-tabs { display: flex; flex-wrap: nowrap; gap: 0.25rem; overflow-x: auto; overflow-y: hidden; max-width: 100%; box-shadow: inset 0 -1px 0 var(--ds-border); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     .ds-tabs::-webkit-scrollbar { display: none; }
+    /* Narrow screens: a fade on the edge that still has hidden tabs tells the user the bar scrolls (set by the script in ui/tabs). */
+    .ds-tabs.has-more-end { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 2.5rem), transparent); }
+    .ds-tabs.has-more-start { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to left, #000 calc(100% - 2.5rem), transparent); }
+    .ds-tabs.has-more-start.has-more-end { -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent); }
     .ds-tab {
         display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; padding: 0.55rem 0.85rem; flex: 0 0 auto;
         font-size: 0.875rem; font-weight: 600; color: var(--ds-text-2); text-decoration: none; border-bottom: 2px solid transparent;
@@ -350,6 +357,13 @@
         width: 100%; min-height: 2.5rem; padding: 0.45rem 0.7rem; border: 1px solid var(--ds-border-strong); border-radius: var(--ds-radius-sm);
         background: var(--ds-surface); color: var(--ds-text); font-size: 0.9375rem; font-family: inherit;
     }
+    .is-invalid { border-color: #e11d48 !important; }
+    /* The dark theme gives every input a border with !important; an invalid field must still show red there. */
+    html[data-theme="dark"] body.admin-layout-shell input.is-invalid:not([type="checkbox"]):not([type="radio"]),
+    html[data-theme="dark"] body.admin-layout-shell select.is-invalid:not([multiple]),
+    html[data-theme="dark"] body.admin-layout-shell select.is-invalid[multiple],
+    html[data-theme="dark"] body.admin-layout-shell textarea.is-invalid:not([readonly]),
+    html[data-theme="dark"] body.admin-layout-shell textarea.is-invalid[readonly] { border-color: #fb7185 !important; }
     .ds-input:focus, .ds-textarea:focus { outline: 2px solid var(--ds-focus); outline-offset: 0; border-color: var(--ds-focus); }
 
     .ds-section-title { margin: 0; font-size: 0.8125rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ds-muted); }

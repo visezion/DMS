@@ -137,7 +137,17 @@ class NetworkController extends Controller
     public function storeSubnet(Request $request): RedirectResponse
     {
         return $this->attempt(function () use ($request): string {
-            $data = $request->validate(['cidr' => ['required', 'string', 'max:18'], 'name' => ['nullable', 'string', 'max:190'], 'vlan_id' => ['nullable', 'integer', 'min:1', 'max:4094'], 'gateway' => ['nullable', 'ip'], 'site' => ['nullable', 'string', 'max:120']]);
+            // The network is checked together with the other fields, so a bad network and a bad VLAN are both reported at once.
+            $data = $request->validate([
+                'cidr' => ['required', 'string', 'max:18', function (string $attribute, mixed $value, \Closure $fail): void {
+                    try {
+                        Ipv4Cidr::parse((string) $value);
+                    } catch (InvalidArgumentException $e) {
+                        $fail($e->getMessage());
+                    }
+                }],
+                'name' => ['nullable', 'string', 'max:190'], 'vlan_id' => ['nullable', 'integer', 'min:1', 'max:4094'], 'gateway' => ['nullable', 'ip'], 'site' => ['nullable', 'string', 'max:120'],
+            ], [], $this->subnetLabels());
             $cidr = Ipv4Cidr::parse($data['cidr']);
             if (NetworkSubnet::query()->where('cidr', (string) $cidr)->exists()) {
                 throw new RuntimeException('This subnet is already in the list.');
@@ -160,7 +170,7 @@ class NetworkController extends Controller
                 'name' => ['nullable', 'string', 'max:190'], 'vlan_id' => ['nullable', 'integer', 'min:1', 'max:4094'], 'gateway' => ['nullable', 'ip'], 'site' => ['nullable', 'string', 'max:120'],
                 'description' => ['nullable', 'string', 'max:2000'], 'sweep_enabled' => ['nullable', 'boolean'], 'sweep_agent_device_id' => ['nullable', 'uuid'],
                 'sweep_interval_hours' => ['nullable', 'integer', 'min:1', 'max:720'],
-            ]);
+            ], [], $this->subnetLabels());
             $before = ['sweep_enabled' => (bool) $subnet->sweep_enabled];
             $changes = array_intersect_key($data, array_flip(['name', 'vlan_id', 'gateway', 'site', 'description']));
 
@@ -308,20 +318,39 @@ class NetworkController extends Controller
         });
     }
 
+    /** @return array<string,string> */
+    private function subnetLabels(): array
+    {
+        return [
+            'cidr' => trans('validation.labels.field_network'), 'name' => trans('validation.labels.field_name'), 'vlan_id' => trans('validation.labels.field_vlan'),
+            'gateway' => trans('validation.labels.field_gateway'), 'site' => trans('validation.labels.field_site'), 'sweep_interval_hours' => trans('validation.labels.field_sweep_hours'),
+            'sweep_agent_device_id' => trans('validation.labels.field_sweep_computer'),
+        ];
+    }
+
     /** @return array<string,mixed> */
     private function validateSwitch(Request $request, ?NetworkSwitch $existing = null): array
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:190'], 'address' => ['required', 'ip'], 'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
-            'snmp_credential_id' => ['nullable', 'uuid'], 'probe_device_id' => ['nullable', 'uuid'], 'poll_interval_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
+            'name' => ['required', 'string', 'max:190'],
+            'address' => ['required', 'ip', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (filter_var($value, FILTER_VALIDATE_IP) !== false && ! NetworkRules::isUsableIpv4((string) $value)) {
+                    $fail('Use a normal IPv4 address (not loopback, link-local, multicast or broadcast).');
+                }
+            }],
+            'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'snmp_credential_id' => ['nullable', 'uuid', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (is_string($value) && $value !== '' && ! NetworkSnmpCredential::query()->whereKey($value)->exists()) {
+                    $fail('These SNMP credentials no longer exist.');
+                }
+            }],
+            'probe_device_id' => ['nullable', 'uuid'], 'poll_interval_minutes' => ['nullable', 'integer', 'min:1', 'max:1440'],
             'enabled' => ['nullable', 'boolean'],
+        ], [], [
+            'name' => trans('validation.labels.field_name'), 'address' => trans('validation.labels.field_switch_address'), 'port' => trans('validation.labels.field_snmp_port'),
+            'snmp_credential_id' => trans('validation.labels.field_snmp_credentials'), 'probe_device_id' => trans('validation.labels.field_probe_computer'),
+            'poll_interval_minutes' => trans('validation.labels.field_poll_minutes'),
         ]);
-        if (! NetworkRules::isUsableIpv4($data['address'])) {
-            throw new InvalidArgumentException('Use a normal IPv4 address (not loopback, link-local, multicast or broadcast).');
-        }
-        if (! empty($data['snmp_credential_id']) && ! NetworkSnmpCredential::query()->whereKey($data['snmp_credential_id'])->exists()) {
-            throw new InvalidArgumentException('These SNMP credentials no longer exist.');
-        }
 
         return [
             'name' => $data['name'], 'address' => $data['address'], 'port' => (int) ($data['port'] ?? 161),
@@ -336,15 +365,15 @@ class NetworkController extends Controller
     public function storeCredential(Request $request): RedirectResponse
     {
         return $this->attempt(function () use ($request): string {
-            $base = $request->validate(['name' => ['required', 'string', 'max:120'], 'version' => ['required', Rule::in(['v2c', 'v3'])]]);
+            $base = $request->validate(['name' => ['required', 'string', 'max:120'], 'version' => ['required', Rule::in(['v2c', 'v3'])]], [], ['name' => trans('validation.labels.field_name')]);
             if ($base['version'] === 'v2c') {
-                $d = $request->validate(['community' => ['required', 'string', 'min:3', 'max:128']]);
+                $d = $request->validate(['community' => ['required', 'string', 'min:3', 'max:128']], [], ['community' => trans('validation.labels.field_community')]);
                 $secrets = ['community' => $d['community']];
             } else {
                 $d = $request->validate([
                     'user' => ['required', 'string', 'max:64'], 'auth_protocol' => ['required', Rule::in(['sha1', 'sha256', 'sha384', 'sha512'])], 'auth_secret' => ['required', 'string', 'min:8', 'max:128'],
                     'priv_protocol' => ['required', Rule::in(['aes128', 'aes192', 'aes256'])], 'priv_secret' => ['required', 'string', 'min:8', 'max:128'], 'context' => ['nullable', 'string', 'max:64'],
-                ]);
+                ], [], ['user' => trans('validation.labels.field_snmp_user'), 'auth_protocol' => trans('validation.labels.field_auth_protocol'), 'auth_secret' => trans('validation.labels.field_auth_passphrase'), 'priv_protocol' => trans('validation.labels.field_priv_protocol'), 'priv_secret' => trans('validation.labels.field_priv_passphrase'), 'context' => trans('validation.labels.field_context')]);
                 $secrets = $d;
             }
             $credential = NetworkSnmpCredential::query()->create(['name' => $base['name'], 'version' => $base['version'], 'secrets' => $secrets, 'created_by' => $request->user()?->id]);

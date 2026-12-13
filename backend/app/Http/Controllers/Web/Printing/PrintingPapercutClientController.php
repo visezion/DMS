@@ -12,6 +12,7 @@ use App\Services\AuditLogger;
 use App\Services\Packages\PackagePayloadException;
 use App\Services\Printing\PaperCutClientBundle;
 use App\Services\Printing\PaperCutClientDeployment;
+use App\Services\Printing\PrintingFieldLabels;
 use App\Services\Printing\PrintingRules;
 use App\Services\Printing\PrintingSettings;
 use App\Services\Printing\PrintSyncService;
@@ -19,6 +20,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 /**
  * Printing, PaperCut client: three steps on one page. 1. Upload a ZIP of the organization's own PaperCut client folder ("win");
@@ -60,7 +62,7 @@ class PrintingPapercutClientController extends Controller
         ], [
             'client_zip.required' => 'Choose the ZIP of the PaperCut client folder.',
             'client_zip.uploaded' => 'The upload did not arrive. The ZIP may be larger than the upload limit of the web server.',
-        ]);
+        ], PrintingFieldLabels::translate(['client_zip' => 'PaperCut client ZIP']));
         $path = (string) $request->file('client_zip')->getRealPath();
         try {
             $info = $bundle->inspect($path);
@@ -88,15 +90,29 @@ class PrintingPapercutClientController extends Controller
 
     public function saveServer(Request $request, PrintingSettings $settings, PrintSyncService $sync, AuditLogger $audit): RedirectResponse
     {
-        $data = $request->validate([
+        $validator = Validator::make($request->all(), [
             'server_name' => ['nullable', 'string', 'max:253'],
             'server_ip' => ['nullable', 'string', 'max:253'],
             'server_port' => ['required', 'integer', 'min:1', 'max:65535'],
-        ]);
+        ], [], PrintingFieldLabels::translate(['server_name' => 'PaperCut server name', 'server_ip' => 'IP address', 'server_port' => 'PaperCut port']));
+        // Every field is checked together, so a wrong port and a wrong IP address are both shown at once.
+        $validator->after(function ($v) use ($request): void {
+            $name = trim((string) $request->input('server_name', ''));
+            $ip = trim((string) $request->input('server_ip', ''));
+            if ($name === '' && $ip === '') {
+                $v->errors()->add('server_name', 'Enter the name or the IP address of the PaperCut server.');
+
+                return;
+            }
+            if ($name !== '' && ! $v->errors()->has('server_name') && ! PrintingRules::host($name)) {
+                $v->errors()->add('server_name', 'The name or IP address is not valid. Use letters, digits, dots and dashes only.');
+            }
+            if ($ip !== '' && ! $v->errors()->has('server_ip') && (! PrintingRules::host($ip) || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false)) {
+                $v->errors()->add('server_ip', 'The IP address is not valid. Use four numbers from 0 to 255 separated by dots.');
+            }
+        });
+        $data = $validator->validate();
         $server = ['server-name' => trim((string) ($data['server_name'] ?? '')), 'server-ip' => trim((string) ($data['server_ip'] ?? '')), 'server-port' => (string) (int) $data['server_port']];
-        if ($server['server-name'] === '' && $server['server-ip'] === '') {
-            return back()->withErrors(['server_name' => 'Enter the name or the IP address of the PaperCut server.'])->withInput();
-        }
         if (! PrintingRules::paperCutConfig($server)) {
             return back()->withErrors(['server_name' => 'The name or IP address is not valid. Use letters, digits, dots and dashes only.'])->withInput();
         }

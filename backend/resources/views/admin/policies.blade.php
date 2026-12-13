@@ -43,20 +43,21 @@
                 @csrf
                 <div class="lg:col-span-4">
                     <label class="text-xs text-slate-500">Policy Name</label>
-                    <input id="policy-name" name="name" value="{{ old('name') }}" placeholder="Block USB Storage" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-name"/>
+                    <input id="policy-name" name="name" value="{{ old('name') }}" placeholder="Block USB Storage" required class="mt-1 w-full rounded-lg border {{ $errors->has('name') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2 create-policy-name"/>@error('name')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                 </div>
                 <div class="lg:col-span-4">
                     <label class="text-xs text-slate-500">Slug</label>
-                    <input id="policy-slug" name="slug" value="{{ old('slug') }}" placeholder="security-usb-storage-block" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-slug"/>
+                    <input id="policy-slug" name="slug" value="{{ old('slug') }}" placeholder="security-usb-storage-block" required class="mt-1 w-full rounded-lg border {{ $errors->has('slug') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2 create-policy-slug"/>@error('slug')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                 </div>
                 <div class="lg:col-span-3">
                     <label class="text-xs text-slate-500">Category</label>
-                    <select name="category" required class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 create-policy-category bg-white">
+                    <select name="category" required class="mt-1 w-full rounded-lg border {{ $errors->has('category') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2 create-policy-category bg-white">
                         <option value="" @selected(old('category') === null) disabled>Select category</option>
                         @foreach(($policyCategories ?? []) as $cat)
                             <option value="{{ $cat }}" @selected(old('category') === $cat) {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($cat) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($cat) }}</option>
                         @endforeach
                     </select>
+                    @error('category')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                 </div>
                 <div class="lg:col-span-1 flex items-end">
                     <button class="rounded-lg bg-skyline text-white px-4 py-2 text-sm w-full">Create</button>
@@ -68,7 +69,7 @@
             <label for="policy-search" class="text-xs text-slate-600">Search Created Policies</label>
             <div class="mt-1 flex items-center gap-2">
                 <input id="policy-search" type="text" placeholder="Search name, slug, category" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm">
-                <span class="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600">{{ $policies->total() }} total</span>
+                <span class="whitespace-nowrap rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-600" id="policy-count" aria-live="polite"><span id="policy-count-all">{{ $policies->total() }} total</span><span id="policy-count-some" class="hidden">{{ $policies->count() }} of {{ $policies->total() }} shown</span></span>
             </div>
         </div>
 
@@ -106,14 +107,14 @@
                         <div class="flex flex-wrap items-center gap-2 text-xs">
                             <x-ui.badge :tone="$statusTone" :label="$policy->status" />
                             <span class="policy-pill rounded-full px-2 py-1 text-slate-700" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($policy->category) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($policy->category) }}</span>
-                            <span class="policy-pill rounded-full px-2 py-1 text-slate-700">{{ $versions->count() }} versions</span>
+                            <span class="policy-pill rounded-full px-2 py-1 text-slate-700">{{ $versions->count() }} {{ $versions->count() === 1 ? 'version' : 'versions' }}</span>
                             @if(isset($privilegedPolicyIds[$policy->id]))
                                 <span class="rounded-full border border-amber-400 bg-amber-100 px-2 py-1 font-semibold text-amber-950">Privileged (runs as SYSTEM)</span>
                             @endif
                         </div>
 
                         <div class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600">
-                            <p><span>Updated:</span> {{ $policy->updated_at?->isoFormat('L LT') }}</p>
+                            <p><span>Updated:</span> {{ $policy->updated_at?->isoFormat('YYYY-MM-DD HH:mm') }}</p>
                         </div>
 
                         <div class="flex items-center gap-2 pt-1">
@@ -131,6 +132,7 @@
                     </div>
                 @endforelse
         </div>
+        <p id="policy-search-empty" class="hidden rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500" role="status">No policies match this search.</p>
 
         <div class="mt-4">{{ $policies->links() }}</div>
     </section>
@@ -204,10 +206,26 @@
             if (policySearchInput) {
                 policySearchInput.addEventListener('input', function () {
                     const needle = String(policySearchInput.value || '').trim().toLowerCase();
-                    document.querySelectorAll('[data-policy-search]').forEach(function (card) {
+                    let visible = 0;
+                    const cards = document.querySelectorAll('[data-policy-search]');
+                    cards.forEach(function (card) {
                         const hay = card.getAttribute('data-policy-search') || '';
-                        card.classList.toggle('hidden', needle !== '' && !hay.includes(needle));
+                        const hide = needle !== '' && !hay.includes(needle);
+                        card.classList.toggle('hidden', hide);
+                        if (!hide) visible++;
                     });
+                    const emptyMsg = document.getElementById('policy-search-empty');
+                    const countAll = document.getElementById('policy-count-all');
+                    const countSome = document.getElementById('policy-count-some');
+                    if (emptyMsg) emptyMsg.classList.toggle('hidden', !(needle !== '' && cards.length > 0 && visible === 0));
+                    if (countAll && countSome) {
+                        if (!countSome.hasAttribute('data-template')) countSome.setAttribute('data-template', countSome.textContent);
+                        const filtering = needle !== '';
+                        countAll.classList.toggle('hidden', filtering);
+                        countSome.classList.toggle('hidden', !filtering);
+                        // The first number of the text is the number of cards still shown.
+                        countSome.textContent = countSome.getAttribute('data-template').replace(/\d+/, String(visible));
+                    }
                 });
             }
         })();

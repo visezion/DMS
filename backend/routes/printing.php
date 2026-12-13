@@ -49,6 +49,7 @@ Route::middleware('auth')->prefix('admin/printing')->name('admin.printing.')->gr
         Route::post('/profiles/import', [PrintProfileController::class, 'import'])->middleware('throttle:20,1')->name('profiles.import');
         Route::post('/profiles/printers/quick-add', [PrintProfileController::class, 'quickAddPrinter'])->middleware('throttle:30,1')->name('profiles.quick-add');
         Route::post('/profiles/tickets/upload', [PrintProfileController::class, 'uploadTicket'])->middleware('throttle:20,1')->name('profiles.tickets.upload');
+        Route::post('/profiles/tickets/{ticketId}/delete', [PrintProfileController::class, 'deleteTicket'])->middleware('throttle:30,1')->whereUuid('ticketId')->name('profiles.tickets.delete');
         Route::post('/profiles/capture', [PrintProfileController::class, 'capture'])->middleware('throttle:20,1')->name('profiles.capture');
         Route::post('/profiles/{profileId}', [PrintProfileController::class, 'update'])->middleware('throttle:30,1')->whereUuid('profileId')->name('profiles.update');
         Route::post('/profiles/{profileId}/delete', [PrintProfileController::class, 'destroy'])->middleware('throttle:30,1')->whereUuid('profileId')->name('profiles.delete');

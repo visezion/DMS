@@ -54,6 +54,10 @@ class OrganizationSettingsController extends Controller
             'preset_dns_secondary' => $ip,
             'preset_address' => $ip,
             'preset_gateway' => $ip,
+        ], [], [
+            'org_name' => trans('validation.labels.field_org_name'), 'org_support_contact' => trans('validation.labels.field_support_contact'), 'org_timezone' => trans('validation.labels.field_time_zone'),
+            'org_locale' => trans('validation.labels.field_default_language'), 'preset_dns_primary' => trans('validation.labels.field_dns_primary'), 'preset_dns_secondary' => trans('validation.labels.field_dns_secondary'),
+            'preset_address' => trans('validation.labels.field_example_ip'), 'preset_gateway' => trans('validation.labels.field_default_gateway'),
         ]);
         if ($validator->fails()) {
             return redirect()->route('admin.settings.organization')->withErrors($validator)->withInput();

@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Printing\Printer;
 use App\Models\Printing\PrintProfile;
+use App\Models\Printing\PrintCapture;
 use App\Models\Printing\PrintProfileAssignment;
 use App\Models\Printing\PrintProfilePrinter;
 use App\Models\Printing\PrintTicket;
@@ -135,6 +136,49 @@ final class PrintProfileService
         $this->sync->syncNow($devices, self::SYNC_NOW_LIMIT);
 
         return count($devices);
+    }
+
+    /**
+     * The PrintTickets with their size and the profiles that use each (a ticket is used by a printer row of a profile), newest first.
+     *
+     * @return list<array{id:string,name:string,source:string,bytes:int,created_at:?\Illuminate\Support\Carbon,profiles:list<array{id:string,name:string}>}>
+     */
+    public function ticketList(): array
+    {
+        $tickets = PrintTicket::query()->selectRaw('id, name, source, created_at, length(xml) as bytes')->orderByDesc('created_at')->limit(200)->get();
+        if ($tickets->isEmpty()) {
+            return [];
+        }
+        $rows = PrintProfilePrinter::query()->whereIn('print_ticket_id', $tickets->pluck('id')->all())->get(['profile_id', 'print_ticket_id']);
+        $profiles = PrintProfile::query()->whereIn('id', $rows->pluck('profile_id')->unique()->all())->pluck('name', 'id');
+        $used = [];
+        foreach ($rows as $row) {
+            $used[(string) $row->print_ticket_id][(string) $row->profile_id] = ['id' => (string) $row->profile_id, 'name' => (string) ($profiles[$row->profile_id] ?? '')];
+        }
+
+        return $tickets->map(fn ($t) => [
+            'id' => (string) $t->id, 'name' => (string) $t->name, 'source' => (string) $t->source, 'bytes' => (int) $t->bytes, 'created_at' => $t->created_at,
+            'profiles' => array_values(collect($used[(string) $t->id] ?? [])->sortBy('name')->all()),
+        ])->all();
+    }
+
+    /**
+     * Deletes a PrintTicket nobody uses. A ticket that a printer of a profile uses is refused and the profiles are named: deleting
+     * it would silently change what the PCs of those profiles get.
+     *
+     * @throws ValidationException
+     */
+    public function deleteTicket(PrintTicket $ticket, ?int $userId = null): void
+    {
+        $profileIds = PrintProfilePrinter::query()->where('print_ticket_id', $ticket->id)->pluck('profile_id')->unique()->all();
+        if ($profileIds !== []) {
+            $names = PrintProfile::query()->whereIn('id', $profileIds)->orderBy('name')->pluck('name')->map(fn ($n) => str_replace('"', "'", (string) $n))->all();
+            throw ValidationException::withMessages(['ticket' => 'This PrintTicket cannot be deleted: a printer of the print profile "'.implode(', ', array_slice($names, 0, 5)).'" uses it. Choose another PrintTicket there first.']);
+        }
+        $before = ['name' => $ticket->name, 'source' => $ticket->source, 'sha256' => $ticket->sha256];
+        PrintCapture::query()->where('print_ticket_id', $ticket->id)->update(['print_ticket_id' => null]);
+        $ticket->delete();
+        $this->audit->log('printing.ticket.deleted', 'print_ticket', (string) $ticket->id, $before, null, $userId);
     }
 
     /** How many PCs the profile reaches now. */

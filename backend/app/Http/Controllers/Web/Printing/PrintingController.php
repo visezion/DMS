@@ -88,7 +88,7 @@ class PrintingController extends Controller
             'enablePending' => ! $settings->enabled() && $request->boolean('enable'),
             'authority' => $settings->printerAuthority(),
             'packageVersionId' => $settings->papercutPackageVersionId(),
-            'versions' => $versions->map(fn ($v) => ['id' => (string) $v->id, 'label' => ($names[$v->package_id] ?? 'Package').' '.$v->version])->all(),
+            'versions' => $versions->map(fn ($v) => ['id' => (string) $v->id, 'label' => ($names[$v->package_id] ?? 'Package').' '.$v->version, 'papercut' => stripos((string) ($names[$v->package_id] ?? ''), 'papercut') !== false])->all(),
             'papercut' => $papercut,
             'papercutAvailable' => app(ConnectorRegistry::class)->has('papercut'),
             'can' => $this->can($request),

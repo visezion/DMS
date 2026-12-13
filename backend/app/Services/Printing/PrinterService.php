@@ -11,6 +11,8 @@ use App\Models\PackageVersion;
 use App\Models\Printing\PrintDeviceState;
 use App\Models\Printing\Printer;
 use App\Models\Printing\PrinterAssignment;
+use App\Models\Printing\PrintProfile;
+use App\Models\Printing\PrintProfilePrinter;
 use App\Services\AuditLogger;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -77,6 +79,69 @@ final class PrinterService
     }
 
     /**
+     * The print profiles that contain each printer, by printer id: name, id, whether the printer is the profile's default printer and
+     * how many printers the profile has. Read only; used by the printer pages and the delete confirmation.
+     *
+     * @param  list<string>  $printerIds
+     * @return array<string,list<array{id:string,name:string,default:bool,printers:int}>>
+     */
+    public function profilesUsing(array $printerIds): array
+    {
+        if ($printerIds === []) {
+            return [];
+        }
+        $rows = PrintProfilePrinter::query()->whereIn('printer_id', $printerIds)->get(['profile_id', 'printer_id']);
+        if ($rows->isEmpty()) {
+            return [];
+        }
+        $profiles = PrintProfile::query()->whereIn('id', $rows->pluck('profile_id')->unique()->all())->get()->keyBy(fn (PrintProfile $p) => (string) $p->id);
+        $counts = PrintProfilePrinter::query()->whereIn('profile_id', $profiles->keys()->all())->selectRaw('profile_id, count(*) as c')->groupBy('profile_id')->pluck('c', 'profile_id');
+        $out = [];
+        foreach ($rows as $row) {
+            $profile = $profiles->get((string) $row->profile_id);
+            if ($profile === null) {
+                continue;
+            }
+            $out[(string) $row->printer_id][] = [
+                'id' => (string) $profile->id, 'name' => (string) $profile->name,
+                'default' => (string) $profile->default_printer_id === (string) $row->printer_id && $profile->default_printer_mode !== 'none',
+                'printers' => (int) ($counts[(string) $profile->id] ?? 0),
+            ];
+        }
+        foreach ($out as $id => $list) {
+            usort($list, fn (array $a, array $b) => strcasecmp($a['name'], $b['name']));
+            $out[$id] = $list;
+        }
+
+        return $out;
+    }
+
+    /** True when a printer with this name exists (Windows printer names are not case sensitive, so "Lab 1" and "lab 1" are the same name). */
+    public static function nameTaken(string $name, ?string $exceptId = null): bool
+    {
+        return Printer::query()->whereRaw('lower(name) = ?', [mb_strtolower($name)])
+            ->when($exceptId !== null, fn ($q) => $q->where('id', '!=', $exceptId))->exists();
+    }
+
+    /**
+     * What saving a printer would refuse, without saving: the plain messages (empty when it is valid). A printer of that name that
+     * already exists is not checked here: an import decides about it itself (it may reuse that printer).
+     *
+     * @param  array<string,mixed>  $input
+     * @return list<string>
+     */
+    public function problems(array $input): array
+    {
+        try {
+            $this->normalize($input, null, false);
+        } catch (ValidationException $e) {
+            return array_values(array_unique(array_merge(...array_values($e->errors()))));
+        }
+
+        return [];
+    }
+
+    /**
      * "Add printer by address": the address a person copies from a PC or a print server, turned into a printer.
      * - http(s)://host:631/printers/queue or ipp(s)://... : an IPP printer (http becomes ipp, https becomes ipps)
      * - \\host\queue : a shared queue on a Samba or Windows print server that is connected in DMS with that host name
@@ -90,8 +155,7 @@ final class PrinterService
         $address = trim($address);
         $name = trim((string) $name);
         if (preg_match('#^(https?|ipps?)://([^/\s]+)(/[^\s]*)$#Di', $address, $m) === 1) {
-            $scheme = strtolower($m[1]);
-            $url = ($scheme === 'https' || $scheme === 'ipps' ? 'ipps' : 'ipp').'://'.$m[2].$m[3];
+            $url = PrintingRules::toIppAddress($address);
             $parts = PrintingRules::parseIppUrl($url);
             if ($parts === null) {
                 throw ValidationException::withMessages(['address' => 'This printer address is not valid. Example: http://print.example.org:631/printers/lab1']);
@@ -132,7 +196,7 @@ final class PrinterService
         $base = trim((string) preg_replace('/[^A-Za-z0-9 ._()-]+/', '-', $base), ' -.') ?: 'Printer';
         $base = mb_substr(preg_match('/^[A-Za-z0-9]/', $base) === 1 ? $base : 'P '.$base, 0, 60);
         $name = $base;
-        for ($n = 2; Printer::query()->where('name', $name)->exists() && $n < 100; $n++) {
+        for ($n = 2; self::nameTaken($name) && $n < 100; $n++) {
             $name = $base.' '.$n;
         }
 
@@ -309,7 +373,7 @@ final class PrinterService
      *
      * @throws ValidationException
      */
-    private function normalize(array $input, ?Printer $existing): array
+    private function normalize(array $input, ?Printer $existing, bool $checkName = true): array
     {
         $d = [];
         foreach (self::FIELDS as $f) {
@@ -317,6 +381,10 @@ final class PrinterService
             $d[$f] = is_string($v) ? trim($v) : $v;
         }
         $kind = $d['kind'];
+        if ($kind === 'ipp' && is_string($d['ipp_url']) && $d['ipp_url'] !== '') {
+            // The same forms as the quick add: http:// and https:// addresses are stored as ipp:// and ipps://.
+            $d['ipp_url'] = PrintingRules::toIppAddress($d['ipp_url']);
+        }
         if ($kind === 'tcpip') {
             $d['port'] = ($d['port'] === null || $d['port'] === '') ? 9100 : $d['port'];
             $d['protocol'] = ($d['protocol'] === null || $d['protocol'] === '') ? 'raw' : $d['protocol'];
@@ -344,7 +412,7 @@ final class PrinterService
                 $errors['driver_package_version_id'] = 'That driver package was not found.';
             }
         }
-        if (! isset($errors['name']) && Printer::query()->where('name', $d['name'])->when($existing, fn ($q) => $q->where('id', '!=', $existing->id))->exists()) {
+        if ($checkName && ! isset($errors['name']) && self::nameTaken((string) $d['name'], $existing !== null ? (string) $existing->id : null)) {
             $errors['name'] = 'A printer with this name already exists.';
         }
         if ($errors === [] && $kind === 'ipp' && $connector instanceof ConnectorInstance) {

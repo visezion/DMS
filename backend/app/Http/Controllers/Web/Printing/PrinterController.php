@@ -12,6 +12,7 @@ use App\Models\Printing\Printer;
 use App\Models\Printing\PrinterAssignment;
 use App\Models\User;
 use App\Services\Printing\PrinterService;
+use App\Services\Printing\PrintingFieldLabels;
 use App\Services\Printing\PrintingRules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -40,6 +41,7 @@ class PrinterController extends Controller
 
         return view('admin.printing.printers.index', [
             'printers' => $rows, 'servers' => $servers, 'counts' => $counts, 'targets' => $targets, 'can' => $this->can($request),
+            'profilesBy' => $this->printers->profilesUsing($rows->pluck('id')->map(fn ($id) => (string) $id)->all()),
             'allGroups' => DeviceGroup::query()->orderBy('name')->limit(self::GROUP_PICKER_LIMIT)->get(['id', 'name']),
             'groupsTotal' => DeviceGroup::query()->count(),
             'bigReach' => PrinterService::BIG_REACH,
@@ -50,7 +52,7 @@ class PrinterController extends Controller
     /** "Paste a printer address" on the Printers page: the same parser as the profile page's quick add. */
     public function addByAddress(Request $request): RedirectResponse
     {
-        $data = $request->validate(['address' => ['required', 'string', 'max:450'], 'printer_name' => ['nullable', 'string', 'max:64']]);
+        $data = $request->validate(['address' => ['required', 'string', 'max:450'], 'printer_name' => ['nullable', 'string', 'max:64']], [], PrintingFieldLabels::translate(['address' => 'printer address', 'printer_name' => 'printer name on the PCs']));
         $printer = $this->printers->createFromAddress((string) $data['address'], $data['printer_name'] ?? null, $request->user()?->id);
 
         return redirect()->to(route('admin.printing.printers.edit', ['printerId' => $printer->id]).'#who-gets-it')
@@ -107,6 +109,7 @@ class PrinterController extends Controller
             'allDevices' => Device::query()->whereNotIn('id', $assignments->where('target_type', 'device')->pluck('target_id')->all())->orderBy('hostname')->limit(500)->get(['id', 'hostname']),
             'allGroups' => DeviceGroup::query()->whereNotIn('id', $assignments->where('target_type', 'group')->pluck('target_id')->all())->orderBy('name')->limit(self::GROUP_PICKER_LIMIT)->get(['id', 'name']),
             'affected' => $this->printers->affectedCount($printer),
+            'profilesUsing' => $this->printers->profilesUsing([(string) $printer->id])[(string) $printer->id] ?? [],
             'blocked' => $this->printers->blockedCount($printer),
             'can' => $this->can($request),
         ]));
@@ -123,9 +126,15 @@ class PrinterController extends Controller
     public function destroy(string $printerId, Request $request): RedirectResponse
     {
         $printer = Printer::query()->findOrFail($printerId);
+        // Read before the delete: afterwards the printer no longer belongs to any profile.
+        $emptied = collect($this->printers->profilesUsing([(string) $printer->id])[(string) $printer->id] ?? [])->filter(fn (array $p) => $p['printers'] <= 1)->pluck('name')->all();
         $count = $this->printers->delete($printer, $request->user()?->id);
+        $text = $count > 0 ? 'Printer deleted. It is removed from '.$count.' PC(s) at their next check-in.' : 'Printer deleted.';
+        if ($emptied !== []) {
+            $text .= ' These print profiles now have no printers: "'.str_replace('"', "'", implode(', ', array_slice($emptied, 0, 5))).'".';
+        }
 
-        return redirect()->route('admin.printing.printers.index')->with('status', $count > 0 ? 'Printer deleted. It is removed from '.$count.' PC(s) at their next check-in.' : 'Printer deleted.');
+        return redirect()->route('admin.printing.printers.index')->with('status', $text);
     }
 
     public function assign(string $printerId, Request $request): RedirectResponse

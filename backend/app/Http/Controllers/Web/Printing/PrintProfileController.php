@@ -15,6 +15,7 @@ use App\Models\Printing\PrintTicket;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\Printing\PrintCaptureService;
+use App\Services\Printing\PrintingFieldLabels;
 use App\Services\Printing\PrinterService;
 use App\Services\Printing\PrintProfileService;
 use App\Services\Printing\PrintProfileTransfer;
@@ -62,6 +63,7 @@ class PrintProfileController extends Controller
         return view('admin.printing.profiles.index', [
             'profiles' => $profiles, 'printerCounts' => $printerCounts, 'assignments' => $assignments, 'reach' => $reach,
             'can' => $this->can($request), 'importPlan' => $request->session()->get('print_profile_import_plan'),
+            'ticketList' => $this->profiles->ticketList(),
         ]);
     }
 
@@ -107,7 +109,7 @@ class PrintProfileController extends Controller
         $profile = PrintProfile::query()->findOrFail($profileId);
         $this->profiles->update($profile, $this->input($request), $request->user()?->id);
 
-        return back()->with('status', 'Print profile saved. The PCs that have it get the change at once.');
+        return back()->with('status', 'Print profile saved. The PCs that have it get the change at their next check-in.');
     }
 
     public function destroy(string $profileId, Request $request): RedirectResponse
@@ -137,7 +139,7 @@ class PrintProfileController extends Controller
         }
         $this->profiles->assign($profile, (string) $data['target_type'], (string) $data['target_id'], $request->user()?->id);
 
-        return back()->with('status', 'Print profile given. The PCs get it at once.');
+        return back()->with('status', 'Print profile given. The PCs get it at their next check-in.');
     }
 
     /** Give a profile chosen in a form (the group page's quick assign) to a group or PC. */
@@ -168,13 +170,25 @@ class PrintProfileController extends Controller
 
     public function importPreview(Request $request, PrintProfileTransfer $transfer): RedirectResponse
     {
-        $request->validate(['file' => ['required', 'file', 'max:2048']]);
+        $request->validate(['file' => ['required', 'file', 'max:2048']], [], PrintingFieldLabels::translate(['file' => 'profile file']));
+        // A new upload replaces whatever an earlier preview left in the session.
+        $request->session()->forget(['print_profile_import', 'print_profile_import_plan']);
         $json = (string) file_get_contents((string) $request->file('file')?->getRealPath());
-        $plan = $transfer->plan($json);
-        $request->session()->put('print_profile_import', $json);
-        $request->session()->put('print_profile_import_plan', $plan);
+        try {
+            $plan = $transfer->plan($json);
+        } catch (ValidationException $e) {
+            // The file is not a print profile file: shown as a failed preview with the real reason, once (it is not kept for later pages).
+            $plan = ['profile_name' => '', 'printers' => [], 'errors' => array_values(array_unique(array_merge(...array_values($e->errors()))))];
+        }
+        $status = $plan['errors'] === [] ? 'Check what the import will do, then confirm.' : 'This file cannot be imported yet. See why below.';
+        if ($plan['errors'] === []) {
+            $request->session()->put('print_profile_import', $json);
+            $request->session()->put('print_profile_import_plan', $plan);
 
-        return redirect()->route('admin.printing.profiles.index')->with('status', $plan['errors'] === [] ? 'Check what the import will do, then confirm.' : 'This file cannot be imported yet. See why below.');
+            return redirect()->route('admin.printing.profiles.index')->with('status', $status);
+        }
+
+        return redirect()->route('admin.printing.profiles.index')->with('status', $status)->with('print_profile_import_plan', $plan);
     }
 
     public function import(Request $request, PrintProfileTransfer $transfer): RedirectResponse
@@ -191,7 +205,7 @@ class PrintProfileController extends Controller
 
     public function quickAddPrinter(Request $request): RedirectResponse
     {
-        $data = $request->validate(['address' => ['required', 'string', 'max:450'], 'printer_name' => ['nullable', 'string', 'max:64']]);
+        $data = $request->validate(['address' => ['required', 'string', 'max:450'], 'printer_name' => ['nullable', 'string', 'max:64']], [], PrintingFieldLabels::translate(['address' => 'printer address', 'printer_name' => 'printer name on the PCs']));
         $printer = $this->printers->createFromAddress((string) $data['address'], $data['printer_name'] ?? null, $request->user()?->id);
 
         return back()->with('status', 'Printer "'.$printer->name.'" is ready. Tick it to add it to the profile.')->with('print_profile_new_printer', (string) $printer->id);
@@ -199,7 +213,7 @@ class PrintProfileController extends Controller
 
     public function uploadTicket(Request $request, AuditLogger $audit): RedirectResponse
     {
-        $request->validate(['ticket' => ['required', 'file', 'max:256'], 'ticket_name' => ['nullable', 'string', 'max:80']]);
+        $request->validate(['ticket' => ['required', 'file', 'max:256'], 'ticket_name' => ['nullable', 'string', 'max:80']], [], PrintingFieldLabels::translate(['ticket' => 'PrintTicket file', 'ticket_name' => 'PrintTicket name']));
         try {
             $xml = PrintTicketXml::clean((string) file_get_contents((string) $request->file('ticket')?->getRealPath()));
         } catch (InvalidArgumentException $e) {
@@ -212,9 +226,18 @@ class PrintProfileController extends Controller
         return back()->with('status', 'PrintTicket "'.$name.'" uploaded. Choose it under Advanced for a printer.');
     }
 
+    public function deleteTicket(string $ticketId, Request $request): RedirectResponse
+    {
+        $ticket = PrintTicket::query()->findOrFail($ticketId);
+        $name = (string) $ticket->name;
+        $this->profiles->deleteTicket($ticket, $request->user()?->id);
+
+        return back()->with('status', 'PrintTicket "'.$name.'" deleted.');
+    }
+
     public function capture(Request $request, PrintCaptureService $captures): RedirectResponse
     {
-        $data = $request->validate(['device_id' => ['required', 'uuid'], 'printer_name' => ['required', 'string', 'max:200']]);
+        $data = $request->validate(['device_id' => ['required', 'uuid'], 'printer_name' => ['required', 'string', 'max:200']], [], PrintingFieldLabels::translate(['device_id' => 'PC to read from', 'printer_name' => 'printer']));
         $device = Device::query()->find($data['device_id']);
         if ($device === null) {
             throw ValidationException::withMessages(['device_id' => 'That computer was not found.']);

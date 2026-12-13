@@ -22,8 +22,9 @@
                 <p class="mt-2 text-sm text-slate-600">No importable rows.</p>
             @else
                 <p class="mt-2 text-sm text-slate-600">{{ collect($preview['rows'])->where('__action', 'create')->count() }} to create, {{ collect($preview['rows'])->where('__action', 'update')->count() }} to update.</p>
-                <div class="mt-2 overflow-x-auto"><table class="pr-table w-full text-sm"><thead><tr><th>Line</th><th>Action</th><th>Tag</th><th>Name</th><th>Serial</th><th>Status</th></tr></thead><tbody>
-                    @foreach (array_slice($preview['rows'], 0, 100) as $r)<tr><td>{{ $r['__line'] }}</td><td><span>{{ $r['__action'] }}</span></td><td translate="no">{{ $r['asset_tag'] ?? '' }}</td><td translate="no">{{ $r['name'] ?? '' }}</td><td translate="no">{{ $r['serial_number'] ?? '' }}</td><td translate="no">{{ $r['status'] ?? '' }}</td></tr>@endforeach
+                <div class="mt-2 overflow-x-auto"><table class="pr-table w-full text-sm"><thead><tr><th>Line</th><th>Action</th><th>Tag</th><th>Name</th><th>Serial</th><th>Status</th><th>Changes</th></tr></thead><tbody>
+                    @foreach (array_slice($preview['rows'], 0, 100) as $r)<tr><td>{{ $r['__line'] }}</td><td><span>{{ $r['__action'] }}</span></td><td translate="no">{{ $r['asset_tag'] ?? '' }}</td><td translate="no">{{ $r['name'] ?? '' }}</td><td translate="no">{{ $r['serial_number'] ?? '' }}</td><td translate="no">{{ $r['status'] ?? '' }}</td>
+                        <td class="text-xs" data-import-changes>@if (($r['__action'] ?? '') !== 'update')<span>-</span>@elseif (($r['__changes'] ?? []) === [])<span>No changes</span>@else @foreach ($r['__changes'] as $field => [$was, $now])<div><code translate="no">{{ $field }}</code>: @if ($was === null)<span>(empty)</span>@else<span translate="no">{{ $was }}</span>@endif <span translate="no">&rarr;</span> <span translate="no">{{ $now }}</span></div>@endforeach @endif</td></tr>@endforeach
                 </tbody></table></div>
                 <form method="post" action="{{ route('admin.assets.register.import.apply') }}" class="mt-3">@csrf<input type="hidden" name="token" value="{{ $token }}"><button class="pr-btn" type="submit">Import {{ count($preview['rows']) }} row(s)</button></form>
             @endif

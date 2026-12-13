@@ -63,7 +63,7 @@
                         <p class="font-medium">3. Pin the server's host key</p>
                         <p class="text-xs text-slate-600">The script ends by printing a fingerprint (SHA256:...). Paste it here so DMS only talks to that server.@if (! empty($cfg['ssh_host_key_sha256'])) A fingerprint is already pinned.@endif</p>
                         <form method="post" action="{{ route('admin.printing.servers.setup.fingerprint', ['serverId' => $id]) }}" class="mt-2 flex flex-wrap items-end gap-2" data-setup-fingerprint-form>@csrf
-                            <label class="block text-xs"><span class="block">Host key fingerprint</span><input name="fingerprint" required maxlength="100" placeholder="SHA256:..." class="mt-1 w-96 max-w-full rounded border-slate-300 font-mono text-sm"></label>
+                            <label class="block w-full min-w-0 text-xs sm:w-auto"><span class="block">Host key fingerprint</span><input name="fingerprint" required maxlength="100" placeholder="SHA256:..." class="mt-1 w-full min-w-0 break-all rounded border-slate-300 font-mono text-sm sm:w-96"></label>
                             <x-ui.button size="sm" type="submit">Pin it</x-ui.button>
                         </form>
                     </li>

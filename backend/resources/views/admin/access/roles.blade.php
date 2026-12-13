@@ -17,6 +17,7 @@
 
     @include('admin.access.partials.subnav', [
         'active' => 'roles',
+        'showStats' => false,
         'title' => 'Roles',
         'description' => 'Roles and what they allow',
         'help' => 'See created roles in gallery view and open the create tab when you need a new one.',
@@ -212,16 +213,16 @@
                         <div class="grid gap-3">
                             <div>
                                 <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Role Name</label>
-                                <input name="name" value="{{ old('name') }}" placeholder="Operations Analyst" class="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3" required />
+                                <input name="name" value="{{ old('name') }}" placeholder="Operations Analyst" class="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3 @error('name') is-invalid @enderror" required /><x-ui.field-error name="name" />
                             </div>
                             <div>
                                 <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Role Slug</label>
-                                <input name="slug" value="{{ old('slug') }}" placeholder="operations-analyst" class="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3 font-mono text-sm" required />
+                                <input name="slug" value="{{ old('slug') }}" placeholder="operations-analyst" class="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3 font-mono text-sm @error('slug') is-invalid @enderror" required /><x-ui.field-error name="slug" />
                                 <p class="mt-1 text-[11px] text-slate-500">Use lowercase letters, numbers, dots, dashes, or underscores.</p>
                             </div>
                             <div>
                                 <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Description</label>
-                                <textarea name="description" placeholder="Short description of what this role should manage." class="mt-1.5 min-h-24 w-full rounded-2xl border border-slate-300 px-4 py-3">{{ old('description') }}</textarea>
+                                <textarea name="description" placeholder="Short description of what this role should manage." class="mt-1.5 min-h-24 w-full rounded-2xl border border-slate-300 px-4 py-3 @error('description') is-invalid @enderror">{{ old('description') }}</textarea><x-ui.field-error name="description" />
                             </div>
                         </div>
 

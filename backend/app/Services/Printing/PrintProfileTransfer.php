@@ -84,10 +84,23 @@ final class PrintProfileTransfer
         $doc = $this->parse($json);
         $errors = [];
         $out = [];
+        $seen = [];
         foreach ($doc['printers'] as $i => $p) {
+            $before = count($errors);
             [$action, $note] = $this->matchPrinter($p);
             if ($action === 'error') {
                 $errors[] = 'Printer "'.$p['name'].'": '.$note;
+            }
+            $lower = mb_strtolower((string) $p['name']);
+            if (isset($seen[$lower])) {
+                $errors[] = 'Printer "'.$p['name'].'": two printers in the file have this name. Printer names are not case sensitive.';
+            }
+            $seen[$lower] = true;
+            if ($action === 'create') {
+                // The same rules as the add-printer form: name, kind, IPP address, share name, host, port, driver, print server.
+                foreach ($this->printers->problems($this->printerInput($p)) as $problem) {
+                    $errors[] = 'Printer "'.$p['name'].'": '.$problem;
+                }
             }
             // Everything the import checks later is checked here too, so the preview never promises an import that then fails.
             if (is_array($p['settings'] ?? null) && $p['settings'] !== []) {
@@ -108,18 +121,63 @@ final class PrintProfileTransfer
                     $errors[] = 'Printer "'.$p['name'].'": '.$e->getMessage();
                 }
             }
+            if (count($errors) > $before && $action !== 'error') {
+                // A printer with a problem is shown with that problem only, never also as "added as a new printer".
+                $action = 'error';
+                $note = '';
+            }
             $out[] = ['name' => (string) $p['name'], 'action' => $action, 'note' => $note];
         }
-        $priority = $doc['profile']['priority'] ?? 50;
-        if (! is_int($priority) || $priority < 0 || $priority > 1000) {
-            $errors[] = 'The priority must be a whole number from 0 to 1000.';
+        $profile = $doc['profile'];
+        $name = trim((string) $profile['name']);
+        // A name longer than 80 characters is shortened by the import; control characters are refused as in the profile form.
+        if (preg_match('/[\x00-\x1F\x7F]/u', $name) === 1) {
+            $errors[] = 'The profile name must not contain control characters.';
         }
-        if (! in_array($doc['profile']['papercut_mode'] ?? 'inherit', PrintProfile::PAPERCUT_MODES, true)
-            || ! in_array($doc['profile']['default_printer_mode'] ?? 'none', PrintProfile::DEFAULT_MODES, true)) {
-            $errors[] = 'This is not a DMS print profile file (format '.self::FORMAT.').';
+        $description = $profile['description'] ?? null;
+        if ($description !== null && (! is_string($description) || mb_strlen($description) > 500)) {
+            $errors[] = 'The description must be text of at most 500 characters.';
+        }
+        $priority = $profile['priority'] ?? 50;
+        if (! is_int($priority) || $priority < 0 || $priority > 1000) {
+            $errors[] = 'The priority must be a whole number from 0 to 1000 (the file has "'.$this->shown($priority).'").';
+        }
+        $defaultMode = $profile['default_printer_mode'] ?? 'none';
+        if (! is_string($defaultMode) || ! in_array($defaultMode, PrintProfile::DEFAULT_MODES, true)) {
+            $errors[] = 'The default printer mode must be none, set_once or always (the file has "'.$this->shown($defaultMode).'").';
+            $defaultMode = 'none';
+        }
+        $default = $profile['default_printer'];
+        if ($default !== null && ! collect($doc['printers'])->contains(fn (array $p) => $p['name'] === $default)) {
+            $errors[] = 'The default printer of the profile is not one of the printers in the file ("'.$this->shown($default).'").';
+        } elseif ($defaultMode !== 'none' && $default === null) {
+            $errors[] = 'The default printer mode is set but the file names no default printer.';
+        }
+        $papercutMode = $profile['papercut_mode'] ?? 'inherit';
+        if (! is_string($papercutMode) || ! in_array($papercutMode, PrintProfile::PAPERCUT_MODES, true)) {
+            $errors[] = 'The PaperCut mode must be inherit, on or off (the file has "'.$this->shown($papercutMode).'").';
+        } elseif ($papercutMode === 'on' && is_array($profile['papercut_server'] ?? null)) {
+            $server = $profile['papercut_server'];
+            $host = trim((string) (($server['server-name'] ?? '') !== '' ? $server['server-name'] : ($server['server-ip'] ?? '')));
+            $port = trim((string) ($server['server-port'] ?? '9191')) ?: '9191';
+            if ($host !== '') {
+                $isIp = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false;
+                if (! PrintingRules::paperCutConfig(['server-name' => $isIp ? '' : $host, 'server-ip' => $isIp ? $host : '', 'server-port' => $port])) {
+                    $errors[] = 'Give the PaperCut server as a host name or IPv4 address and a port from 1 to 65535 (the file has "'.$this->shown($host.':'.$port).'").';
+                }
+            }
         }
 
-        return ['profile_name' => $this->profiles->freeName(mb_substr(trim((string) $doc['profile']['name']), 0, 70)), 'printers' => $out, 'errors' => $errors];
+        return ['profile_name' => $this->profiles->freeName(mb_substr($name, 0, 70)), 'printers' => $out, 'errors' => $errors];
+    }
+
+    /** A value from the file, shortened and without quotes or control characters, for an error message (escaped where it is shown). */
+    private function shown(mixed $value): string
+    {
+        $text = is_string($value) ? $value : (is_scalar($value) || $value === null ? (string) json_encode($value) : 'a list');
+        $text = preg_replace('/[\x00-\x1F\x7F"]/u', '', $text) ?? '';
+
+        return mb_substr($text, 0, 80);
     }
 
     /** @throws ValidationException when the file cannot be imported */
@@ -200,9 +258,18 @@ final class PrintProfileTransfer
         } catch (\JsonException) {
             throw ValidationException::withMessages(['file' => 'This is not a DMS print profile file (it is not valid JSON).']);
         }
-        if (! is_array($doc) || ($doc['format'] ?? null) !== self::FORMAT || ! is_array($doc['profile'] ?? null) || ! is_array($doc['printers'] ?? null)
-            || ! array_is_list($doc['printers']) || count($doc['printers']) > PrintProfileService::MAX_PRINTERS) {
+        if (! is_array($doc) || ($doc['format'] ?? null) !== self::FORMAT) {
             throw ValidationException::withMessages(['file' => 'This is not a DMS print profile file (format '.self::FORMAT.').']);
+        }
+        // The format is right: say what is wrong instead of calling it another kind of file.
+        if (! is_array($doc['profile'] ?? null) || array_is_list($doc['profile']) && $doc['profile'] !== []) {
+            throw ValidationException::withMessages(['file' => 'The file has no profile section.']);
+        }
+        if (! is_array($doc['printers'] ?? null) || ! array_is_list($doc['printers'])) {
+            throw ValidationException::withMessages(['file' => 'The file has no list of printers.']);
+        }
+        if (count($doc['printers']) > PrintProfileService::MAX_PRINTERS) {
+            throw ValidationException::withMessages(['file' => 'A profile can have at most '.PrintProfileService::MAX_PRINTERS.' printers.']);
         }
         if (! is_string($doc['profile']['name'] ?? null) || trim($doc['profile']['name']) === '') {
             throw ValidationException::withMessages(['file' => 'The file has no profile name.']);
@@ -225,7 +292,7 @@ final class PrintProfileTransfer
      */
     private function matchPrinter(array $p): array
     {
-        $existing = Printer::query()->where('name', (string) $p['name'])->first();
+        $existing = Printer::query()->whereRaw('lower(name) = ?', [mb_strtolower((string) $p['name'])])->first();
         $connectorName = is_string($p['connector'] ?? null) && $p['connector'] !== '' ? $p['connector'] : null;
         $connector = $connectorName === null ? null : ConnectorInstance::query()->where('name', $connectorName)->first();
         if ($connectorName !== null && $connector === null) {

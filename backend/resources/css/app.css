@@ -1545,7 +1545,7 @@ html[data-theme="dark"] body.admin-auth-mfa textarea::placeholder {
     color: var(--theme-text-muted) !important;
 }
 
-html[data-theme="dark"] body.admin-layout-shell header,
+html[data-theme="dark"] body.admin-layout-shell header:not(.ds-page-header),
 html[data-theme="dark"] body.admin-layout-shell #topbar-profile-btn,
 html[data-theme="dark"] body.admin-layout-shell #topbar-profile-menu,
 html[data-theme="dark"] body.admin-layout-shell #mobile-nav-drawer,

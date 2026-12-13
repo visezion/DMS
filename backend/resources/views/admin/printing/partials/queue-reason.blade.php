@@ -6,5 +6,5 @@
 @elseif ($s['reason'] === 'host_key')
     <span>Waiting for the host key.</span> <a class="underline" href="#setup-{{ $s['instance']->id }}">Confirm the host key</a>
 @else
-    <span>SSH is off.</span> @if ($can['integrations'])<a class="underline" href="{{ route('admin.integrations.edit', ['id' => $s['instance']->id]) }}">Turn on SSH in the server settings</a>@else<span>Turn on SSH in the server settings</span>@endif
+    <span>SSH is off.</span> @if ($can['integrations'])<a class="underline" href="{{ route('admin.integrations.edit', ['id' => $s['instance']->id, 'return' => 'printing-servers']) }}">Turn on SSH in the server settings</a>@else<span>Turn on SSH in the server settings</span>@endif
 @endif

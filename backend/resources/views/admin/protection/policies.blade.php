@@ -41,7 +41,7 @@
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h3 class="font-semibold text-slate-900">How a protection policy reaches a device</h3>
         <ol class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-3 xl:grid-cols-5">
-            <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">1. Create.</span> Use the catalog preset <span class="pr-mono text-xs">workstation_protection_vhdx</span> ("DMS Native Protection: freeze C:"), or <span class="pr-mono text-xs">workstation_protection_baseline</span> ("Microsoft UWF: Freeze C:") on editions that include UWF, or add a <span class="pr-mono text-xs">workstation_protection</span> rule to a policy version. Exclusions that would let system changes persist are rejected.</li>
+            <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">1. Create.</span> Use the catalog preset <span class="font-medium">DMS Native Protection: freeze C:</span> <span class="text-[11px] text-slate-400" translate="no">workstation_protection_vhdx</span>, or <span class="font-medium">Microsoft UWF: Freeze C:</span> <span class="text-[11px] text-slate-400" translate="no">workstation_protection_baseline</span> on editions that include UWF, or add a protection rule <span class="text-[11px] text-slate-400" translate="no">workstation_protection</span> to a policy version. Exclusions that would let system changes persist are rejected.</li>
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">2. Assign.</span> Assign the version to groups or devices on the Policies page; the existing policy system delivers it.</li>
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">3. Push now (optional).</span> Send the same configuration straight away as a protection command, with a review step and a command history.</li>
         </ol>
@@ -50,16 +50,16 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-provider-guide>
         <h3 class="font-semibold text-slate-900">Which provider should a policy use?</h3>
-        <p class="mt-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-provider-product><span class="font-semibold">Choose one of two providers.</span> On Windows Pro (most lab and office PCs) use DMS Native Protection (<span class="pr-mono">vhdx</span>): it needs no driver certificate and no Microsoft UWF, but it is <span class="font-semibold">experimental, not production-ready and pending validation</span>, and BitLocker is not available with it. Microsoft UWF (<span class="pr-mono">uwf</span>) is the choice for Enterprise, Education and IoT editions, which include it.</p>
+        <p class="mt-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-sm text-sky-950" data-provider-product><span class="font-semibold">Choose one of two providers.</span> On Windows Pro (most lab and office PCs) use DMS Native Protection <span class="text-[11px] text-slate-400" translate="no">vhdx</span>: it needs no driver certificate and no Microsoft UWF, but it is <span class="font-semibold">experimental, not production-ready and pending validation</span>, and BitLocker is not available with it. Microsoft UWF <span class="text-[11px] text-slate-400" translate="no">uwf</span> is the choice for Enterprise, Education and IoT editions, which include it.</p>
         <div class="mt-3 grid gap-3 text-sm text-slate-700 md:grid-cols-2">
-            <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950" data-provider-vhdx><p class="font-semibold">DMS Native Protection (experimental) <span class="pr-mono text-xs">"provider": "vhdx"</span></p>
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-950" data-provider-vhdx><p class="font-semibold">DMS Native Protection (experimental) <span class="text-[11px] text-slate-400" translate="no">"provider": "vhdx"</span></p>
                 <ul class="mt-1 list-disc space-y-0.5 pl-4 text-xs">
                     <li>Certificate-free: Windows boots from a protected VHDX baseline and a disposable differencing child; every restart returns C: to the baseline. Uses only Microsoft-signed boot components. Works on Pro.</li>
-                    <li>Rule fields: <span class="pr-mono">volumes</span> (C: only), <span class="pr-mono">baseline.keep_versions</span> (1-5), <span class="pr-mono">host_space</span> (warning and critical free MB), <span class="pr-mono">persistent_folders</span> (folders kept outside the protected disk). No overlay, exclusions or persistent spaces.</li>
+                    <li>Settings you can give it: the volume (C: only), how many baseline versions to keep (1-5) <span class="text-[11px] text-slate-400" translate="no">baseline.keep_versions</span>, the free-space warning and critical levels in MB <span class="text-[11px] text-slate-400" translate="no">host_space</span>, and folders kept outside the protected disk <span class="text-[11px] text-slate-400" translate="no">persistent_folders</span>. No overlay, exclusions or persistent spaces.</li>
                     <li class="font-semibold">BitLocker is not available with this provider. Experimental: not production-ready. Try it on a test PC first.</li>
                 </ul>
             </div>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3" data-provider-uwf><p class="font-semibold">Microsoft UWF (optional) <span class="pr-mono text-xs">"provider": "uwf"</span></p><p class="mt-1 text-xs">For editions that include the Unified Write Filter (Enterprise, Education, IoT); not available on Pro. Protects C: and other volumes, disk or RAM overlay, file and registry exclusions, persistent spaces.</p></div>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3" data-provider-uwf><p class="font-semibold">Microsoft UWF (optional) <span class="text-[11px] text-slate-400" translate="no">"provider": "uwf"</span></p><p class="mt-1 text-xs">For editions that include the Unified Write Filter (Enterprise, Education, IoT); not available on Pro. Protects C: and other volumes, disk or RAM overlay, file and registry exclusions, persistent spaces.</p></div>
         </div>
     </section>
 
@@ -127,7 +127,7 @@
             </article>
         @empty
             <x-protection.empty title="{{ $search !== '' ? 'No protection policy matches that search' : 'No protection policy exists yet' }}">
-                A policy shows up here when one of its versions has a workstation_protection rule. Create one from the catalog preset on the Policies pages.
+                A policy shows up here when one of its versions has a protection rule. Create one from the catalog preset on the Policies pages.
             </x-protection.empty>
         @endforelse
     </section>
@@ -136,7 +136,7 @@
     @if ($can['manage'])
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="font-semibold text-slate-900">Check a configuration</h3>
-            <p class="mt-1 text-sm text-slate-600">Paste a workstation_protection configuration (JSON) to validate it, including the exclusion deny-list, without saving anything.</p>
+            <p class="mt-1 text-sm text-slate-600">Paste a protection configuration (JSON) to validate it, including the exclusion deny-list, without saving anything.</p>
             <form method="POST" action="{{ route('admin.protection.policies.validate') }}" class="mt-3 space-y-3">
                 @csrf
                 <div class="max-w-xs">
@@ -147,7 +147,7 @@
                         <option value="uwf">Microsoft UWF (optional): freeze C:</option>
                     </select>
                 </div>
-                <p class="hidden max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950" data-vhdx-policy-notice role="note">DMS Native Protection (<span class="pr-mono">vhdx</span>) is experimental and not production-ready. BitLocker is not available with this provider.</p>
+                <p class="hidden max-w-xl rounded-lg border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950" data-vhdx-policy-notice role="note">DMS Native Protection <span class="text-[11px] text-slate-400" translate="no">vhdx</span> is experimental and not production-ready. BitLocker is not available with this provider.</p>
                 <textarea id="p-config" translate="no" name="config" rows="9" class="pr-field pr-mono text-xs" placeholder='{"provider": "vhdx", "volumes": [{"volume": "C:", "protect": true}]}' required>{{ old('config') }}</textarea>
                 @error('config')<p class="pr-error">{{ $message }}</p>@enderror
                 <button type="submit" class="pr-btn pr-btn-secondary">Validate</button>

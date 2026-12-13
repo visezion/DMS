@@ -19,6 +19,7 @@ return [
         ],
         'know' => [
             'Nothing reaches a PC while printing is turned off.',
+            'With PaperCut Print Deploy the print server and printer steps do not apply and are not counted.',
             'Printers are sent by the DMS agent. A PC needs agent 1.10.0 or newer.',
             'DMS never weakens the Windows Point and Print security settings.',
         ],
@@ -32,7 +33,7 @@ return [
             'Click Edit on a row to change it, choose who gets it or delete it.',
         ],
         'sees' => [
-            'One row per printer: name, kind (IPP, shared SMB or direct TCP/IP), address, location, number of assignments and whether it is turned on.',
+            'One row per printer: name, kind (IPP, shared SMB or direct TCP/IP), address, location, who gets it (groups, PCs and the print profiles that contain it) and whether it is turned on.',
         ],
         'know' => [
             'The name is also the printer name on the PC, so keep it short and clear.',
@@ -48,10 +49,11 @@ return [
             'Fill in the fields that appear for that kind and click Save.',
         ],
         'sees' => [
-            'Only the fields the chosen kind needs. Wrong characters are refused with a message at the top of the page.',
+            'Only the fields the chosen kind needs. A problem is shown under its field and in a list at the top of the page.',
         ],
         'know' => [
             'A direct TCP/IP printer needs the name of a driver that is already installed on the PC. DMS never installs a driver from a file.',
+            'A printer name is unique even when only capital letters differ. For an IPP printer you can paste an http:// or https:// address: DMS saves it as ipp:// or ipps://.',
             'Nothing is sent to a PC until you assign the printer to a PC or a group.',
         ],
         'related' => [['Printers', 'admin.printing.printers.index'], ['Print servers', 'admin.printing.servers']],
@@ -66,11 +68,12 @@ return [
         ],
         'sees' => [
             'How many PCs the printer reaches now.',
-            'The groups and PCs it is assigned to.',
+            'The groups and PCs it is assigned to, and the print profiles that contain it.',
         ],
         'know' => [
             'Removing an assignment or deleting the printer removes it from those PCs at their next sync.',
             'A printer that was already on a PC before DMS is never touched.',
+            'Deleting a printer also takes it out of the print profiles that contain it. The confirmation names them, and a profile left with no printers shows a warning.',
         ],
         'related' => [['Printers', 'admin.printing.printers.index']],
     ],
@@ -85,6 +88,7 @@ return [
         ],
         'sees' => [
             'One row per server: name, kind, address, whether SSH queue management is on, how many printers use it and whether it is turned on.',
+            'A server that is turned off says to test it and then turn it on.',
         ],
         'know' => [
             'Secrets such as SSH keys are never shown on this page. Only the public key of a new key pair is shown.',
@@ -143,6 +147,7 @@ return [
             'The numbers are the same as on the Printing page.',
             'DMS tries failed PCs again by itself, a little later each time.',
             'Only the first 200 PCs of a status are listed.',
+            'Without a status in the address the page opens on the first status that has PCs.',
         ],
         'related' => [['Printing', 'admin.printing.index'], ['Printers', 'admin.printing.printers.index']],
     ],
@@ -159,7 +164,9 @@ return [
         ],
         'know' => [
             'A PC gets the printers of all its profiles. For one printer\'s settings, the default printer and PaperCut, a profile given to the PC itself wins, then the higher priority, then the name.',
-            'An imported profile starts turned off and given to nobody.',
+            'An imported profile starts turned off and given to nobody. The file is checked with the same rules as the forms and every problem is listed.',
+            'A profile with no printers shows the warning "This profile has no printers."',
+            'PrintTickets lists the uploaded PrintTickets. One that a profile uses cannot be deleted.',
         ],
         'related' => [['Printers', 'admin.printing.printers.index'], ['Overview', 'admin.printing.index']],
     ],
@@ -187,7 +194,7 @@ return [
     'admin.printing.profiles.show' => [
         'purpose' => 'One print profile: its printers and settings, who gets it and what the PCs report.',
         'actions' => [
-            'Change the printers, settings, default printer or PaperCut choice and click Save changes. The PCs get the change at once.',
+            'Change the printers, settings, default printer or PaperCut choice and click Save changes. The PCs get the change at their next check-in.',
             'Under Who gets this profile, give it to a group or a PC, or remove it.',
             'Use Read options to read a printer\'s trays and vendor options from a PC, or upload a PrintTicket.',
             'Export the profile to a file, make a copy or delete it.',

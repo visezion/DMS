@@ -378,6 +378,9 @@ class DirectoryService
     // ---------------------------------------------------------------- dynamic groups
 
     public const RULE_ATTRIBUTES = ['department', 'title', 'location', 'employee_id', 'email', 'state', 'ou', 'source'];
+
+    /** Friendly names of the rule attributes for the group pages (the technical key stays the option value). */
+    public const RULE_ATTRIBUTE_LABELS = ['department' => 'Department', 'title' => 'Title', 'location' => 'Location', 'employee_id' => 'Employee ID', 'email' => 'E-mail', 'state' => 'State', 'ou' => 'OU', 'source' => 'Source'];
     public const RULE_OPS = ['equals', 'not_equals', 'contains', 'starts_with', 'in', 'has'];
 
     /**
@@ -396,7 +399,7 @@ class DirectoryService
                 continue;
             }
             if (! in_array($attr, self::RULE_ATTRIBUTES, true) && ! str_starts_with($attr, 'attr.')) {
-                throw new DirectoryException('Rules can use: '.implode(', ', self::RULE_ATTRIBUTES).' or attr.<name> for custom attributes.');
+                throw new DirectoryException('Rules can use: department, title, location, employee_id, email, state, ou, source or attr.<name> for custom attributes.');
             }
             if (! in_array($op, self::RULE_OPS, true)) {
                 throw new DirectoryException('Unknown rule comparison "'.$op.'".');

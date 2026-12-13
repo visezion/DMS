@@ -40,7 +40,7 @@ PaperCut client config and sends `printers: []` without removing anything: see `
 
 ## Tables
 
-- `printers`: `id` uuid, `tenant_id`, `name` (display name and the local Windows queue name; unique per tenant), `kind`
+- `printers`: `id` uuid, `tenant_id`, `name` (display name and the local Windows queue name; unique per tenant, ignoring case: Windows printer names are case insensitive), `kind`
   (`ipp` | `smb` | `tcpip`), `connector_instance_id` (nullable; required for `smb`, optional for `ipp`), `queue_name`
   (nullable; smb share or CUPS queue), `ipp_url` (nullable; direct IPP printers only), `host` (nullable; tcpip), `port`
   (nullable int; tcpip, default 9100), `protocol` (`raw` | `lpr`, tcpip), `lpr_queue` (nullable), `driver_name` (nullable;
@@ -68,7 +68,7 @@ sync now). Routes `admin.printing.*` in `routes/printing.php`.
 | `host` | `^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*$` (hostname or IPv4; no IPv6, no userinfo) |
 | `queue`, `lpr_queue` | `^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$` (no spaces, quotes, slashes, `@`, commas, leading `-`) |
 | `driver` | empty, or `^[A-Za-z0-9][A-Za-z0-9 ()._+,/-]{0,199}$` |
-| `ipp_url` | scheme `ipp` or `ipps`; host matches `host`; optional port 1-65535; path `^/[A-Za-z0-9._/-]{0,200}$`; no userinfo, query or fragment. For a printer on a `cups` connector the backend builds it: `ipps://<host>:<ipp_port>/printers/<queue>` (`ipp://` when `use_tls` is false) |
+| `ipp_url` | scheme `ipp` or `ipps`; host matches `host`; optional port 1-65535; path `^/[A-Za-z0-9._/-]{0,200}$`; no userinfo, query or fragment. The add and edit forms also accept `http://` and `https://` and store them as `ipp://` and `ipps://` (`PrintingRules::toIppAddress`, the same conversion as "add by address"); the agent only ever sees `ipp` or `ipps`. For a printer on a `cups` connector the backend builds it: `ipps://<host>:<ipp_port>/printers/<queue>` (`ipp://` when `use_tls` is false) |
 | `port` | integer 1-65535 |
 | `protocol` | `raw` or `lpr` |
 | PaperCut config | keys exactly `server-name`, `server-ip`, `server-port`; `server-name` and `server-ip` match `host` (or empty), `server-port` digits 1-65535 as a string |
@@ -176,7 +176,8 @@ and after the change (at most 50 PCs inside the request; the others are marked d
 within 5 minutes). A turned off profile reaches no PC. Captures the PC does not answer within an hour are marked failed by
 the tick. Giving a profile to a group of more than 25 PCs, or deleting one that reaches more than 25 PCs,
 asks for the admin's password again. Audit actions: `printing.profile.created`, `updated`, `deleted`, `duplicated`,
-`assigned`, `unassigned`, `exported`, `imported`, `printing.ticket.uploaded`, `printing.capture.requested`.
+`assigned`, `unassigned`, `exported`, `imported`, `printing.ticket.uploaded`, `printing.ticket.deleted`, `printing.capture.requested`.
+The success messages promise "at their next check-in" (a PC is reached when it next answers), not "at once".
 
 Uploads:
 
@@ -187,7 +188,14 @@ Uploads:
 - Profile files, format `dms.print-profile.v1` (JSON, at most 2 MB): the profile, its printers by name and address (print
   server by connector name, never a secret) with settings and tickets. Import shows a plan first (reuse a printer with the
   same name and address, create one, or refuse: same name with another address, or a print server that is not connected
-  here). The imported profile starts turned off and given to nobody.
+  here). The plan checks every part with the rules of the forms (profile name, priority, default and PaperCut mode, the
+  PaperCut server, and each new printer through `PrinterService::problems`, the same checks as saving a printer) and lists each
+  problem with its real reason; a file of the right format with bad values is never called "not a DMS print profile file".
+  Printer names are matched ignoring case. A failed preview is shown once and not kept; a valid one is kept in the session
+  until Import or Cancel, and a new upload replaces it. The imported profile starts turned off and given to nobody.
+- PrintTickets: listed on the Print profiles page (name, size, profiles that use it, date). `POST
+  admin/printing/profiles/tickets/{id}/delete` (`printing.manage`, audit `printing.ticket.deleted`) is refused while a printer of
+  a profile uses the ticket, naming the profile; captures that point at it are cleared.
 - Add a printer by address (`PrinterService::createFromAddress`): `http(s)://` and `ipp(s)://` become an `ipp` printer
   (`https`/`ipps` as `ipps`); a shared printer path (two backslashes, host, backslash, queue) becomes `smb` and needs a
   connected print server with that host. A printer with the same address is reused.

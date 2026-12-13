@@ -270,6 +270,9 @@ class PolicyController extends Controller
             'target_type' => ['nullable', 'in:device,group'],
             'target_id' => ['nullable', 'uuid'],
             'assign_now' => ['nullable', 'boolean'],
+        ], [], [
+            'rule_json' => trans('validation.labels.apply_json'),
+            'remove_rule_json' => trans('validation.labels.remove_json'),
         ]);
 
         $policy = Policy::query()->findOrFail($policyId);
@@ -381,6 +384,9 @@ class PolicyController extends Controller
             'remove_rule_json' => ['nullable', 'json'],
             'remove_command' => ['nullable', 'string', 'max:15000'],
             'enforce' => ['nullable', 'boolean'],
+        ], [], [
+            'rule_json' => trans('validation.labels.apply_json'),
+            'remove_rule_json' => trans('validation.labels.remove_json'),
         ]);
 
         $policyVersion = PolicyVersion::query()->where('id', $versionId)->where('policy_id', $policyId)->firstOrFail();

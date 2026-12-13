@@ -53,7 +53,7 @@ class SourcesController extends DirectoryController
         $data = $request->validate([
             'local_login' => ['nullable', 'boolean'],
             'max_minutes' => ['required', 'integer', 'min:5', 'max:1440'], 'rotate_after_reveal_minutes' => ['required', 'integer', 'min:1', 'max:1440'],
-        ]);
+        ], [], ['max_minutes' => trans('validation.labels.field_max_minutes'), 'rotate_after_reveal_minutes' => trans('validation.labels.field_rotate_after_reveal')]);
         $isPlatformAdmin = $request->user()->hasPermission('platform.admin');
         $before = ['local_login' => $settings->bool('auth.local_login_enabled')];
         $settings->set('identity.access.max_minutes', (int) $data['max_minutes']);

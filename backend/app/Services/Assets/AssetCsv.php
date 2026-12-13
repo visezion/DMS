@@ -82,12 +82,16 @@ class AssetCsv
             }
             $row = $this->normalise($row);
             if ($row['__error'] ?? null) {
-                $errors[] = "Line {$line}: ".$row['__error'];
+                // Every bad value of the row is listed (a bad kind and a bad cost both), not only the first one.
+                foreach ((array) ($row['__errors'] ?? [$row['__error']]) as $problem) {
+                    $errors[] = "Line {$line}: ".$problem;
+                }
                 continue;
             }
             $existing = $this->match($row);
             $row['__action'] = $existing ? 'update' : 'create';
             $row['__line'] = $line;
+            $row['__changes'] = $existing ? $this->changes($existing, $row) : [];
             $rows[] = $row;
         }
         fclose($stream);
@@ -104,7 +108,7 @@ class AssetCsv
         $created = $updated = 0;
         foreach ($rows as $row) {
             $assignedTo = $row['assigned_to'] ?? null;
-            $data = array_diff_key($row, ['assigned_to' => 1, '__action' => 1, '__line' => 1, '__error' => 1]);
+            $data = array_diff_key($row, ['assigned_to' => 1, '__action' => 1, '__line' => 1, '__error' => 1, '__errors' => 1, '__changes' => 1]);
             $existing = $this->match($row);
             if ($existing) {
                 $this->registry->update($existing, array_filter($data, fn ($v, $k) => $k !== 'asset_tag' && $v !== null, ARRAY_FILTER_USE_BOTH), $actor);
@@ -161,11 +165,15 @@ class AssetCsv
             $out['kind'] = $kind;
         }
         // A kind that does not exist was turned into "other" silently (GUI test): it is reported like a bad status now.
+        // All bad values of the row are collected so one fix-and-retry round is enough.
+        $problems = [];
         foreach (['kind' => Asset::KINDS, 'status' => Asset::STATUSES, 'condition' => Asset::CONDITIONS] as $field => $allowed) {
             if (isset($out[$field])) {
                 $val = strtolower(str_replace([' ', '-'], '_', $out[$field]));
                 if (! isset($allowed[$val])) {
-                    return ['__error' => "unknown {$field} '{$out[$field]}'."];
+                    $problems[] = "unknown {$field} '{$out[$field]}'.";
+
+                    continue;
                 }
                 $out[$field] = $val;
             }
@@ -175,22 +183,57 @@ class AssetCsv
                 try {
                     $out[$field] = \Illuminate\Support\Carbon::parse($out[$field])->toDateString();
                 } catch (\Throwable) {
-                    return ['__error' => "{$field} is not a date."];
+                    $problems[] = "{$field} is not a date.";
+                    unset($out[$field]);
                 }
             }
         }
         if (isset($out['purchase_date'], $out['warranty_end']) && $out['warranty_end'] < $out['purchase_date']) {
-            return ['__error' => 'the warranty cannot end before the purchase date.'];
+            $problems[] = 'the warranty cannot end before the purchase date.';
         }
         if (isset($out['purchase_cost'])) {
             $clean = str_replace([',', ' '], '', $out['purchase_cost']);
             if (! is_numeric($clean) || (float) $clean < 0) {
-                return ['__error' => 'purchase_cost is not a number.'];
+                $problems[] = 'purchase_cost is not a number.';
+            } else {
+                $out['purchase_cost'] = $clean;
             }
-            $out['purchase_cost'] = $clean;
+        }
+        if ($problems !== []) {
+            return ['__error' => $problems[0], '__errors' => $problems];
         }
 
         return $out;
+    }
+
+    /**
+     * What an update row would change on the matched asset: field => [old, new]. Empty cells keep the stored value, so they are not changes.
+     *
+     * @param  array<string,mixed>  $row
+     * @return array<string,array{0:?string,1:string}>
+     */
+    private function changes(Asset $asset, array $row): array
+    {
+        $changes = [];
+        foreach (self::COLUMNS as $col) {
+            if ($col === 'asset_tag' || ! isset($row[$col])) {
+                continue;
+            }
+            $old = match ($col) {
+                'assigned_to' => $asset->assigned_label,
+                'purchase_date', 'warranty_end' => $asset->{$col}?->toDateString(),
+                default => $asset->{$col},
+            };
+            $new = (string) $row[$col];
+            $same = $col === 'purchase_cost' && $old !== null && is_numeric((string) $old)
+                ? (float) $old === (float) $new
+                : (string) $old === $new;
+            if (! $same) {
+                $changes[$col] = [$old === null || $old === '' ? null : (string) $old, $new];
+            }
+        }
+
+        return $changes;
     }
 
     private function safeCell(mixed $value): mixed

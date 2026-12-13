@@ -40,7 +40,10 @@ class AccessController extends DirectoryController
         $data = $request->validate([
             'device_id' => ['required', 'uuid'], 'account' => ['nullable', 'string', 'max:130'], 'directory_user_id' => ['nullable', 'uuid'],
             'minutes' => ['required', 'integer', 'min:1', 'max:1440'], 'reason' => ['required', 'string', 'max:1000'], 'ticket' => ['nullable', 'string', 'max:120'],
-        ] + ActionConfirmation::rule());
+        ] + ActionConfirmation::rule(), [], [
+            'device_id' => trans('validation.labels.field_computer'), 'account' => trans('validation.labels.field_account'), 'directory_user_id' => trans('validation.labels.field_person'),
+            'minutes' => trans('validation.labels.field_minutes'), 'reason' => trans('validation.labels.field_reason'), 'ticket' => trans('validation.labels.field_ticket'),
+        ]);
         $device = Device::query()->findOrFail($data['device_id']);
         app(ActionConfirmation::class)->require($request->user(), $data['confirm_password'], 'access.grant', 'device', (string) $device->id);
 

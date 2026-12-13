@@ -46,6 +46,12 @@ final class PhpLdapAdapter implements LdapAdapter
             throw new LdapException('A bind account and password are required.');
         }
         if (! @ldap_bind($link, $dn, $password)) {
+            $errno = ldap_errno($link);
+            // -1 server down, -5 timeout, -11 connect error, -2 local error (DNS or TLS handshake): the server was never reached,
+            // which is a different problem from a server that answered and said no.
+            if (in_array($errno, [-1, -2, -5, -11], true)) {
+                throw new LdapException('Could not reach the directory server '.$host.':'.$port.' ('.ldap_error($link).'). Check the address, the port, the firewall and DNS.');
+            }
             throw new LdapException('The directory refused the bind account: '.ldap_error($link));
         }
         $this->link = $link;

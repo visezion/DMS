@@ -109,7 +109,7 @@
                                             <td><select class="ds-select" name="advanced[{{ $row }}][class]" @disabled(! $editable)><option value="MACHINE" @selected($entry->class === 'MACHINE')>Computer</option><option value="USER" @selected($entry->class === 'USER')>User</option></select></td>
                                             <td><input class="ds-input" name="advanced[{{ $row }}][keyname]" value="{{ $entry->keyname }}" @disabled(! $editable)></td>
                                             <td><input class="ds-input" name="advanced[{{ $row }}][valuename]" value="{{ $entry->valuename }}" @disabled(! $editable)></td>
-                                            <td><select class="ds-select" name="advanced[{{ $row }}][type]" @disabled(! $editable)>@foreach (\App\Services\GroupPolicy\GpoRegistryEntry::EDITABLE_TYPES as $t)<option @selected($entry->type === $t)>{{ $t }}</option>@endforeach</select></td>
+                                            <td><select class="ds-select" name="advanced[{{ $row }}][type]" @disabled(! $editable)>@foreach (\App\Services\GroupPolicy\GpoRegistryEntry::EDITABLE_TYPES as $t)<option value="{{ $t }}" @selected($entry->type === $t)>{{ $t }}</option>@endforeach</select></td>
                                             <td><input class="ds-input" name="advanced[{{ $row }}][data]" value="{{ $entry->data }}" @disabled(! $editable)>
                                                 @if (\App\Services\GroupPolicy\GpoEntryValidator::tattoos($entry))<p class="text-xs text-amber-700">Outside the Policies keys: stays on PCs after the GPO is removed.</p>@endif</td>
                                             @if ($editable)<td><input type="checkbox" name="advanced[{{ $row }}][remove]" value="1" aria-label="Remove this setting"></td>@endif
@@ -123,7 +123,7 @@
                                             <td><select class="ds-select" name="advanced[{{ $row }}][class]"><option value="MACHINE">Computer</option><option value="USER">User</option></select></td>
                                             <td><input class="ds-input" name="advanced[{{ $row }}][keyname]" placeholder="Software\Policies\…"></td>
                                             <td><input class="ds-input" name="advanced[{{ $row }}][valuename]"></td>
-                                            <td><select class="ds-select" name="advanced[{{ $row }}][type]">@foreach (\App\Services\GroupPolicy\GpoRegistryEntry::EDITABLE_TYPES as $t)<option>{{ $t }}</option>@endforeach</select></td>
+                                            <td><select class="ds-select" name="advanced[{{ $row }}][type]">@foreach (\App\Services\GroupPolicy\GpoRegistryEntry::EDITABLE_TYPES as $t)<option value="{{ $t }}">{{ $t }}</option>@endforeach</select></td>
                                             <td><input class="ds-input" name="advanced[{{ $row }}][data]"></td>
                                             <td></td>
                                         </tr>

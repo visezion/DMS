@@ -126,6 +126,47 @@ class ProtectionWebSchedulesTest extends TestCase
             ->get(route('admin.protection.schedules.create'))->assertOk()->assertSee('data-protection-error', false)->assertSee('Enter a duration between 15 and 1440 minutes.');
     }
 
+    public function test_a_refused_schedule_shows_each_error_under_its_field_in_the_words_of_the_labels(): void
+    {
+        $group = $this->makeGroup([$this->deviceWithState('LAB-PC-001')->id]);
+
+        $this->from(route('admin.protection.schedules.create'))
+            ->post(route('admin.protection.schedules.store'), $this->form($group->id, ['recurrence_interval' => '60', 'duration_minutes' => '5']))
+            ->assertRedirect(route('admin.protection.schedules.create'));
+
+        $html = $this->get(route('admin.protection.schedules.create'))->assertOk()->getContent();
+        $this->assertStringContainsString('Every N must be a whole number from 1 to 52 for a weekly schedule.', $html);
+        $this->assertStringNotContainsString('recurrence_interval must', $html);
+        $this->assertMatchesRegularExpression('#<input id="sf-interval"[^>]*>\s*<p class="pr-error">Every N must be#', $html);
+        $this->assertMatchesRegularExpression('#<input id="sf-duration"[^>]*>\s*<p class="pr-error">Window length must be between 15 and 1440 minutes\.#', $html);
+        // The summary at the top stays.
+        $this->assertStringContainsString('data-protection-error', $html);
+    }
+
+    public function test_a_refused_blackout_shows_its_errors_inline_on_the_form_that_was_submitted(): void
+    {
+        $this->from(route('admin.protection.schedules', ['tab' => 'blackouts']))
+            ->post(route('admin.protection.blackouts.store'), ['name' => 'Exams', 'starts_at' => '2026-12-10T10:00', 'ends_at' => '2026-12-10T09:00', 'timezone' => 'Europe/Nicosia', 'target_type' => 'all', 'enabled' => '1'])
+            ->assertRedirect();
+
+        $html = $this->get(route('admin.protection.schedules', ['tab' => 'blackouts']))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<input id="bn-ends"[^>]*>\s*<p class="pr-error">The end must be after the start\.#', $html);
+    }
+
+    public function test_the_schedule_pages_offer_cancel_and_delete(): void
+    {
+        $group = $this->makeGroup([$this->deviceWithState('LAB-PC-001')->id]);
+        $this->post(route('admin.protection.schedules.store'), $this->form($group->id))->assertSessionHasNoErrors();
+        $schedule = MaintenanceSchedule::query()->firstOrFail();
+
+        $edit = $this->get(route('admin.protection.schedules.edit', ['scheduleId' => $schedule->id]))->assertOk()->getContent();
+        $this->assertStringContainsString('data-form-cancel', $edit);
+
+        $show = $this->get(route('admin.protection.schedules.show', ['scheduleId' => $schedule->id]))->assertOk()->getContent();
+        $this->assertStringContainsString('data-schedule-delete', $show);
+        $this->assertStringContainsString("onsubmit=\"return confirm('Delete this schedule?", $show);
+    }
+
     public function test_a_script_task_is_accepted_once_its_hash_is_approved(): void
     {
         $group = $this->makeGroup([$this->deviceWithState('LAB-PC-001')->id]);

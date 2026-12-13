@@ -59,15 +59,16 @@ final class PrintingSetupChecklist
             + PrintProfileAssignment::query()->where('target_type', 'device')->count();
         $steps[] = $this->step('assigned', 'Printers are assigned to a group', $groupAssignments > 0,
             $groupAssignments > 0 ? $groupAssignments.' group assignment(s).' : ($deviceAssignments > 0 ? 'Only single PCs get printers now. A group keeps new PCs in step automatically.' : 'Make a print profile (printers with their settings) and give it to a group, or give one printer to a group.'),
-            $printerCount > 0 ? (PrintProfile::query()->exists() ? route('admin.printing.profiles.index') : route('admin.printing.profiles.create')) : route('admin.printing.printers.create'), 'Choose who gets a printer');
+            $this->assignUrl($printerCount), 'Choose who gets a printer');
 
         $pcs = $this->pcs();
         $steps[] = $this->step('pcs', 'PCs are ready', $pcs['ready'] > 0 && $pcs['refused'] === 0, $pcs['detail'], $pcs['url'], $pcs['action']);
 
         if ($this->settings->printerAuthority() === 'papercut_print_deploy') {
-            // PaperCut Print Deploy puts the printers on PCs, so DMS does not need printers or assignments of its own.
+            // PaperCut Print Deploy puts the printers on PCs, so DMS needs no print server, printers or assignments of its own:
+            // those steps do not apply and are not counted.
             foreach ($steps as $i => $s) {
-                if (in_array($s['key'], ['printers', 'assigned'], true)) {
+                if (in_array($s['key'], ['server', 'reachable', 'printers', 'assigned'], true)) {
                     $steps[$i]['optional'] = true;
                     $steps[$i]['done'] = true;
                     $steps[$i]['detail'] = 'PaperCut Print Deploy manages the printers, so DMS does not add or remove printers on PCs. This step does not apply.';
@@ -84,6 +85,18 @@ final class PrintingSetupChecklist
         return ['steps' => $steps, 'summary' => ['done' => $done, 'total' => count($required), 'next' => $next]];
     }
 
+    /** Where "Choose who gets a printer" goes: the profiles list (profiles are the recommended way), the printers list when printers are given one by one. */
+    private function assignUrl(int $printerCount): string
+    {
+        if ($printerCount === 0) {
+            return route('admin.printing.printers.create');
+        }
+        if (! PrintProfile::query()->exists() && PrinterAssignment::query()->exists()) {
+            return route('admin.printing.printers.index');
+        }
+
+        return route('admin.printing.profiles.index');
+    }
     /**
      * @param  \Illuminate\Support\Collection<int,ConnectorInstance>  $servers
      * @return array{done:bool,detail:string,url:string}

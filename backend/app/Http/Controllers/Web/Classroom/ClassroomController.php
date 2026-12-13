@@ -249,7 +249,7 @@ class ClassroomController extends Controller
             'name' => ['required', 'string', 'max:190'], 'building' => ['nullable', 'string', 'max:190'], 'site' => ['nullable', 'string', 'max:190'],
             'capacity' => ['nullable', 'integer', 'min:0', 'max:5000'], 'notes' => ['nullable', 'string', 'max:2000'],
             'device_group_id' => ['nullable', 'string', 'max:64'], 'device_ids' => ['nullable', 'array'], 'device_ids.*' => ['string', 'max:64'],
-        ]);
+        ], [], ['capacity' => trans('validation.labels.room_seats')]);
         $room = $roomId ? ClassroomRoom::query()->findOrFail($roomId) : new ClassroomRoom(['id' => (string) Str::orderedUuid(), 'active' => true]);
         $previousGroup = $room->device_group_id;
         $room->fill(collect($data)->only(['name', 'building', 'site', 'capacity', 'notes'])->all());
@@ -308,6 +308,9 @@ class ClassroomController extends Controller
             'app_mode' => ['required', 'in:'.implode(',', ClassroomRules::APP_MODES)], 'web_mode' => ['required', 'in:'.implode(',', ClassroomRules::WEB_MODES)],
             'end_cleanup' => ['required', 'in:'.implode(',', ClassroomRules::CLEANUPS)], 'enforce_interval_seconds' => ['nullable', 'integer', 'min:2', 'max:60'],
             'allowed_apps' => ['nullable', 'string', 'max:20000'], 'blocked_apps' => ['nullable', 'string', 'max:20000'], 'web_domains' => ['nullable', 'string', 'max:50000'],
+        ], [], [
+            'web_mode' => trans('validation.labels.profile_websites'), 'app_mode' => trans('validation.labels.profile_programs'),
+            'end_cleanup' => trans('validation.labels.profile_when_ends'), 'enforce_interval_seconds' => trans('validation.labels.profile_check_every'),
         ]);
         try {
             $apps = ClassroomValidation::processes((string) ($data['allowed_apps'] ?? ''));
@@ -355,7 +358,7 @@ class ClassroomController extends Controller
             'sessions' => ClassroomSession::query()->where('status', 'active')->orderBy('first_starts_at')->get(), 'runs' => $runs,
             'rooms' => ClassroomRoom::query()->orderBy('name')->get()->keyBy('id'), 'profiles' => ClassroomProfile::query()->orderBy('name')->get(),
             'lecturers' => DirectoryUser::query()->where('state', 'active')->orderBy('display_name')->limit(500)->get(),
-            'groups' => DirectoryGroup::query()->orderBy('name')->limit(500)->get(), 'can' => $this->can($user), 'tz' => (string) config('app.timezone', 'UTC'),
+            'groups' => DirectoryGroup::query()->orderBy('name')->limit(500)->get(), 'can' => $this->can($user), 'tz' => (string) config('app.timezone', 'UTC'), 'orgTz' => $this->orgTimezoneSet(),
         ]);
     }
 
@@ -367,14 +370,20 @@ class ClassroomController extends Controller
             'profile_id' => ['nullable', 'string', 'max:64'], 'lecturer_id' => ['nullable', 'string', 'max:64'], 'student_group_id' => ['nullable', 'string', 'max:64'],
             'starts_at' => ['required', 'date'], 'duration_minutes' => ['required', 'integer', 'min:5', 'max:720'],
             'recurrence' => ['required', 'in:'.implode(',', ClassroomRules::RECURRENCES)], 'recurrence_until' => ['nullable', 'date'],
+            'browser_timezone' => ['nullable', 'timezone:all'],
+        ], [], [
+            'starts_at' => trans('validation.labels.class_starts'), 'duration_minutes' => trans('validation.labels.class_length'),
+            'recurrence_until' => trans('validation.labels.class_repeat_until'), 'browser_timezone' => trans('validation.labels.browser_timezone'),
         ]);
         $room = ClassroomRoom::query()->findOrFail($data['room_id']);
-        $start = CarbonImmutable::parse($data['starts_at'], (string) config('app.timezone', 'UTC'))->utc();
+        // Typed times are read in the organisation time zone; without one, in the time zone of the admin's browser. Stored in UTC.
+        $zone = $this->orgTimezoneSet() ? (string) config('app.timezone', 'UTC') : (($data['browser_timezone'] ?? null) ?: (string) config('app.timezone', 'UTC'));
+        $start = CarbonImmutable::parse($data['starts_at'], $zone)->utc();
         if ($data['recurrence'] !== 'none' && empty($data['recurrence_until'])) {
             return back()->withInput()->with('classroom_error', ['code' => 'until_required', 'message' => 'A repeating class needs an end date.']);
         }
         // "Weekly until 1 Dec" for a class starting on 8 Dec was saved and meant nothing (GUI test).
-        if ($data['recurrence'] !== 'none' && CarbonImmutable::parse($data['recurrence_until'], (string) config('app.timezone', 'UTC'))->endOfDay()->utc()->lessThan($start)) {
+        if ($data['recurrence'] !== 'none' && CarbonImmutable::parse($data['recurrence_until'], $zone)->endOfDay()->utc()->lessThan($start)) {
             return back()->withInput()->with('classroom_error', ['code' => 'until_before_start', 'message' => 'The end date of a repeating class cannot be before its first class.']);
         }
         if ($start->addMinutes((int) $data['duration_minutes'])->lessThanOrEqualTo(now()) && $data['recurrence'] === 'none') {
@@ -453,7 +462,16 @@ class ClassroomController extends Controller
             'days' => $days, 'occupancy' => $reports->occupancy(CarbonImmutable::now()->subDays($days), CarbonImmutable::now()),
             'runs' => $runs, 'summary' => $reports->runSummary($runs), 'rooms' => ClassroomRoom::query()->get()->keyBy('id'), 'can' => $this->can($user),
             'retention' => (int) config('classroom.attendance_retention_days', 180),
+            'tz' => (string) config('app.timezone', 'UTC'), 'orgTz' => $this->orgTimezoneSet(),
         ]);
+    }
+
+    /** True when an organisation time zone is configured (setup wizard / Settings); otherwise the browser's zone is used for typed times. */
+    private function orgTimezoneSet(): bool
+    {
+        $zone = app(\App\Services\Settings\SettingsService::class)->get('org.timezone');
+
+        return is_string($zone) && in_array($zone, \DateTimeZone::listIdentifiers(), true);
     }
 
     /** @return array<string,bool> */

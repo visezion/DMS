@@ -97,6 +97,17 @@ class ProtectionWebSettingsTest extends TestCase
         $this->assertSame(0, AuditLog::query()->where('action', 'protection.settings.update')->count());
     }
 
+    public function test_a_password_mismatch_is_shown_under_its_field_in_plain_words(): void
+    {
+        $this->actingAs($this->makeUser(['protection.view', 'protection.manage']));
+        $this->from(route('admin.protection.settings'))->post(route('admin.protection.settings.password'), ['password' => 'correct horse battery', 'password_confirmation' => 'something else entirely'])
+            ->assertRedirect(route('admin.protection.settings'));
+
+        $html = $this->get(route('admin.protection.settings'))->assertOk()->getContent();
+        $this->assertMatchesRegularExpression('#<input id="cp-confirm"[^>]*>\s*<p class="pr-error">The two passwords do not match\.#', $html);
+        $this->assertStringNotContainsString('something else entirely', $html);
+    }
+
     public function test_changing_settings_needs_the_manage_permission(): void
     {
         $this->actingAs($this->makeUser(['protection.view', 'protection.operate', 'protection.releases', 'protection.recovery']));

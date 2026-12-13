@@ -13,7 +13,7 @@
         <div class="flex flex-wrap items-center gap-2">
             <p class="font-semibold">{{ $isValidation ? 'Check these fields:' : $protectionError['message'] }}</p>
             @if (! empty($protectionError['code']) && ! $isValidation)
-                <x-protection.badge tone="rose" class="pr-mono">{{ $protectionError['code'] }}</x-protection.badge>
+                <span class="pr-mono text-[11px] text-rose-700/70" translate="no">{{ $protectionError['code'] }}</span>
             @endif
         </div>
         @php

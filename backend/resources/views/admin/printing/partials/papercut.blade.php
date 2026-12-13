@@ -3,10 +3,10 @@
         <h3 class="font-semibold text-slate-900">PaperCut</h3>
         @if ($papercutInstance === null)
             @if ($can['integrations'])
-                <x-ui.button size="sm" icon="plus" :href="route('admin.integrations.create', ['connector' => 'papercut'])">Connect PaperCut</x-ui.button>
+                <x-ui.button size="sm" icon="plus" :href="route('admin.integrations.create', ['connector' => 'papercut', 'return' => 'printing'])">Connect PaperCut</x-ui.button>
             @endif
         @elseif ($can['integrations'])
-            <a class="text-sm underline" href="{{ route('admin.integrations.edit', ['id' => $papercutInstance->id]) }}">Configure the connector</a>
+            <a class="text-sm underline" href="{{ route('admin.integrations.edit', ['id' => $papercutInstance->id, 'return' => 'printing']) }}">Configure the connector</a>
         @endif
     </div>
     <x-printing.papercut-health class="mt-3" />

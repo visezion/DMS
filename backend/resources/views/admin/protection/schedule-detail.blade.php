@@ -12,6 +12,7 @@
         @if ($can['manage'])
             <form method="POST" action="{{ route('admin.protection.schedules.toggle', ['scheduleId' => $schedule['id']]) }}">@csrf<button class="pr-btn pr-btn-secondary">{{ $schedule['enabled'] ? 'Pause' : 'Enable' }}</button></form>
             <a href="{{ route('admin.protection.schedules.edit', ['scheduleId' => $schedule['id']]) }}" class="pr-btn pr-btn-primary">Edit</a>
+            <form method="POST" action="{{ route('admin.protection.schedules.destroy', ['scheduleId' => $schedule['id']]) }}" onsubmit="return confirm('Delete this schedule? Its run history is kept; runs that have not started are skipped.');">@csrf @method('DELETE')<button class="pr-btn pr-btn-danger" data-schedule-delete>Delete</button></form>
         @endif
     </x-slot:actions>
 

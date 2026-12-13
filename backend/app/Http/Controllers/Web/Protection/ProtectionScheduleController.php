@@ -191,7 +191,7 @@ class ProtectionScheduleController extends ProtectionWebController
         try {
             $service->update($blackout, $this->blackoutInput($request), $this->actor($request)->id);
         } catch (ProtectionException $e) {
-            return $this->failure($request, $e, 'admin.protection.schedules', ['tab' => 'blackouts']);
+            return $this->failure($request, $e, 'admin.protection.schedules', ['tab' => 'blackouts'], $blackoutId);
         }
 
         return redirect()->route('admin.protection.schedules', ['tab' => 'blackouts'])->with('status', 'Blackout period saved.');
@@ -356,7 +356,7 @@ class ProtectionScheduleController extends ProtectionWebController
         $zone = trim((string) ($in['timezone'] ?? '')) !== '' ? trim((string) $in['timezone']) : (string) config('app.timezone', 'UTC');
         // An unknown zone was stored as UTC without a word; the schedule form refuses it the same way.
         if (! in_array($zone, \DateTimeZone::listIdentifiers(\DateTimeZone::ALL_WITH_BC), true)) {
-            throw ProtectionException::validation(['timezone' => ['timezone must be a valid IANA time zone such as Europe/Nicosia.']]);
+            throw ProtectionException::validation(['timezone' => ['The time zone must be a valid IANA time zone such as Europe/Nicosia.']]);
         }
         $reason = trim((string) ($in['reason'] ?? ''));
 

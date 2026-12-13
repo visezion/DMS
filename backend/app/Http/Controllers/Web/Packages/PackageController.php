@@ -77,7 +77,7 @@ class PackageController extends Controller
         ]);
     }
 
-    public function packageDetail(string $packageId): View
+    public function packageDetail(Request $request, string $packageId): View
     {
         $package = PackageModel::query()->findOrFail($packageId);
         $versions = PackageVersion::query()
@@ -125,6 +125,7 @@ class PackageController extends Controller
 
         return view('admin.package-detail', [
             'package' => $package,
+            'defaultPublicBase' => rtrim($request->getSchemeAndHttpHost().$request->getBaseUrl(), '/'),
             'versions' => $versions,
             'filesByVersion' => $filesByVersion,
             'deploymentJobs' => $deploymentJobs,
@@ -346,10 +347,14 @@ class PackageController extends Controller
             'stagger_seconds' => ['nullable', 'integer', 'min:0', 'max:3600'],
             'expires_hours' => ['nullable', 'integer', 'min:1', 'max:168'],
             'public_base_url' => ['nullable', 'url'],
+        ], [], [
+            'stagger_seconds' => trans('validation.labels.stagger_seconds'),
+            'expires_hours' => trans('validation.labels.signed_url_hours'),
+            'public_base_url' => trans('validation.labels.server_address'),
         ]);
 
         if ($data['target_scope'] !== 'all' && empty($data['target_id'])) {
-            return back()->withErrors(['package_deploy' => 'Select a target device/group, or use "all".'])->withInput();
+            return back()->withErrors(['package_deploy' => 'Select a target device/group, or use "all".', 'target_id' => 'Select a target device/group, or use "all".'])->withInput();
         }
 
         $version = PackageVersion::query()->findOrFail($versionId);
@@ -387,6 +392,7 @@ class PackageController extends Controller
             if (app(PackageDeliveryService::class)->isLocalOnlyHost($publicBaseUrl)) {
                 return back()->withErrors([
                     'package_deploy' => 'Package download link cannot use localhost/127.0.0.1. Use a LAN IP or DNS host reachable from client PCs.',
+                    'public_base_url' => 'Package download link cannot use localhost/127.0.0.1. Use a LAN IP or DNS host reachable from client PCs.',
                 ])->withInput();
             }
 
@@ -425,6 +431,7 @@ class PackageController extends Controller
             if (app(PackageDeliveryService::class)->isLocalOnlyHost($publicBaseUrl)) {
                 return back()->withErrors([
                     'package_deploy' => 'Package download link cannot use localhost/127.0.0.1. Use a LAN IP or DNS host reachable from client PCs.',
+                    'public_base_url' => 'Package download link cannot use localhost/127.0.0.1. Use a LAN IP or DNS host reachable from client PCs.',
                 ])->withInput();
             }
 
@@ -472,6 +479,7 @@ class PackageController extends Controller
             if (app(PackageDeliveryService::class)->isLocalOnlyHost($publicBaseUrl)) {
                 return back()->withErrors([
                     'package_deploy' => 'Package download link cannot use localhost/127.0.0.1. Use a LAN IP or DNS host reachable from client PCs.',
+                    'public_base_url' => 'Package download link cannot use localhost/127.0.0.1. Use a LAN IP or DNS host reachable from client PCs.',
                 ])->withInput();
             }
 

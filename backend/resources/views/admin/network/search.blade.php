@@ -1,8 +1,8 @@
 <x-network.page title="Find an address" description="Find by IP, MAC, name or vendor" help="Search by IP address, MAC address, name or vendor. It looks through the addresses DMS has seen on the network and through the names of enrolled computers.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <form method="get" action="{{ route('admin.network.search') }}" class="flex gap-2">
-            <input name="q" value="{{ $term }}" placeholder="192.168.10.7, aa:bb:cc, printer, HP" class="w-full max-w-md rounded border-slate-300 text-sm">
-            <button class="pr-btn pr-btn-primary pr-btn-sm" type="submit">Search</button>
+            <input name="q" value="{{ $term }}" placeholder="192.168.10.7, aa:bb:cc, printer, HP" class="ds-input max-w-md">
+            <x-ui.button type="submit" variant="primary" size="sm">Search</x-ui.button>
         </form>
         <p class="mt-2 text-xs text-slate-500">Searches the addresses seen on the network (IP, MAC, name, vendor) and the names of enrolled computers. An address appears here after a computer or a sweep has reported it.</p>
         @if ($term !== '')

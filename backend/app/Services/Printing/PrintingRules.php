@@ -139,6 +139,22 @@ final class PrintingRules
     }
 
     /**
+     * The address a person pastes, as an IPP address: http:// becomes ipp:// and https:// becomes ipps:// (the same conversion for
+     * the add-printer form, the quick add and an import); ipp:// and ipps:// stay. Anything else is returned unchanged, so the
+     * IPP address check reports it. The scheme is lower-cased, the rest is not touched.
+     */
+    public static function toIppAddress(string $address): string
+    {
+        $address = trim($address);
+        if (preg_match('#^(https?|ipps?)://(.*)$#Dis', $address, $m) !== 1) {
+            return $address;
+        }
+        $scheme = strtolower($m[1]);
+
+        return (($scheme === 'https' || $scheme === 'ipps') ? 'ipps' : 'ipp').'://'.$m[2];
+    }
+
+    /**
      * PaperCut client config: exactly the keys server-name, server-ip, server-port. Name and ip are a valid host or empty,
      * the port is digits 1-65535 as a string.
      *
@@ -220,7 +236,7 @@ final class PrintingRules
         }
         if ($kind === 'ipp') {
             if (! $empty('ipp_url') && ! self::ippUrl($d['ipp_url'])) {
-                $e['ipp_url'] = 'The IPP address must look like ipps://host:631/printers/queue.';
+                $e['ipp_url'] = 'The IPP address must look like ipps://print.example.org/printers/lab1 or ipp://print.example.org/printers/lab1. An address that starts with https:// or http:// is accepted too and is turned into ipps:// or ipp://.';
             }
             if ($empty('ipp_url') && $empty('connector_instance_id')) {
                 $e['ipp_url'] = 'Give an IPP address or choose a CUPS print server.';

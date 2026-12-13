@@ -29,4 +29,5 @@ Route::middleware('auth')->prefix('admin/relays')->name('admin.relays.')->group(
     Route::post('/{relayId}/disable', [RelayAdminController::class, 'disable'])->name('disable');
     Route::post('/{relayId}/enable', [RelayAdminController::class, 'enable'])->name('enable');
     Route::post('/{relayId}/revoke', [RelayAdminController::class, 'revoke'])->name('revoke');
+    Route::post('/{relayId}/remove', [RelayAdminController::class, 'destroy'])->name('remove');
 });

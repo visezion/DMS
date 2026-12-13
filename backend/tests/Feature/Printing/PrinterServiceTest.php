@@ -73,7 +73,7 @@ class PrinterServiceTest extends TestCase
         $service = app(PrinterService::class);
         foreach ([
             ['kind' => 'ipp', 'ipp_url' => 'ipps://u:p@print.example.org/x', 'name' => 'A1'],
-            ['kind' => 'ipp', 'ipp_url' => 'http://print.example.org/x', 'name' => 'A2'],
+            ['kind' => 'ipp', 'ipp_url' => 'ftp://print.example.org/x', 'name' => 'A2'],
             ['kind' => 'ipp', 'connector_instance_id' => $cups->id, 'queue_name' => "q'; id", 'name' => 'A3'],
             ['kind' => 'smb', 'connector_instance_id' => $cups->id, 'queue_name' => 'share', 'name' => 'A4'],
             ['kind' => 'smb', 'name' => 'A5', 'queue_name' => 'share'],

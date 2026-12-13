@@ -9,8 +9,15 @@
         <div class="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status" data-mapping-status>{{ session('status') }}</div>
     @endif
 
-    <section class="mt-5 grid gap-5 xl:grid-cols-[0.9fr,1.1fr]">
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <style>
+        /* The two columns and every field in them may shrink: the grid must not push the page sideways at 1280px. */
+        .mapping-shell { grid-template-columns: minmax(0, 1fr); }
+        @media (min-width: 1280px) { .mapping-shell { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); } }
+        .mapping-shell > *, .mapping-shell form, .mapping-shell .grid > * { min-width: 0; }
+        .mapping-shell input:not([type=checkbox]), .mapping-shell select { min-width: 0; max-width: 100%; width: 100%; }
+    </style>
+    <section class="mapping-shell mt-5 grid gap-5">
+        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="text-lg font-semibold text-slate-900">Create Mapping</h3>
             <form method="POST" action="{{ route('admin.intelligence.autonomous.mappings.store') }}" class="mt-4 space-y-4">
                 @csrf
@@ -50,7 +57,7 @@
             </form>
         </article>
 
-        <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="text-lg font-semibold text-slate-900">Current Mappings</h3>
             <div class="mt-4 space-y-4">
                 @forelse($mappings as $mapping)

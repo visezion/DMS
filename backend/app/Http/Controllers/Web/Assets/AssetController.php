@@ -117,17 +117,34 @@ class AssetController extends Controller
 
     public function label(string $assetId): View
     {
-        return view('admin.assets.register.labels', ['assets' => Asset::query()->whereKey($assetId)->get()->all() ?: abort(404)]);
+        return view('admin.assets.register.labels', ['assets' => Asset::query()->whereKey($assetId)->get()->all() ?: abort(404), 'sizes' => [], 'size' => 'standard', 'sizeWidth' => self::LABEL_SIZES['standard']]);
     }
+
+    /** Label widths (mm) a user can pick; anything else falls back to the standard one. */
+    public const LABEL_SIZES = ['small' => 50, 'standard' => 62, 'large' => 90];
 
     public function labels(Request $request): View
     {
-        $ids = array_filter((array) $request->query('ids', []), fn ($i) => is_string($i) && Str::isUuid($i));
-        $assets = Asset::query()->when($ids !== [], fn ($b) => $b->whereIn('id', $ids))
-            ->when($ids === [] && isset(Asset::STATUSES[(string) $request->query('status', '')]), fn ($b) => $b->where('status', $request->query('status')))
-            ->orderBy('asset_tag')->limit(200)->get()->all();
+        $requested = array_values(array_filter((array) $request->query('ids', []), fn ($i) => is_string($i) && Str::isUuid($i)));
+        $selected = $request->query('ids') !== null && $request->query('ids') !== [];
+        $status = isset(Asset::STATUSES[(string) $request->query('status', '')]) ? (string) $request->query('status') : '';
+        $query = Asset::query();
+        if ($selected) {
+            // Explicitly chosen assets only: ids that match nothing show an empty page, never every asset.
+            $query->whereIn('id', $requested ?: ['00000000-0000-0000-0000-000000000000']);
+        } elseif ($status !== '') {
+            $query->where('status', $status);
+        } else {
+            // Retired and disposed equipment is not labelled unless the list is filtered to it or chosen by id.
+            $query->whereNotIn('status', ['retired', 'disposed']);
+        }
+        $assets = $query->orderBy('asset_tag')->limit(200)->get()->all();
+        $size = (string) $request->query('size', 'standard');
 
-        return view('admin.assets.register.labels', ['assets' => $assets]);
+        return view('admin.assets.register.labels', [
+            'assets' => $assets, 'sizes' => array_keys(self::LABEL_SIZES), 'size' => isset(self::LABEL_SIZES[$size]) ? $size : 'standard',
+            'sizeWidth' => self::LABEL_SIZES[$size] ?? self::LABEL_SIZES['standard'],
+        ]);
     }
 
     public function export(): StreamedResponse

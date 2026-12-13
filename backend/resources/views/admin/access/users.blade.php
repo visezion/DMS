@@ -1,6 +1,7 @@
 <x-admin-layout title="Access Control" heading="Access Control">
     @include('admin.access.partials.subnav', [
         'active' => 'users',
+        'showStats' => false,
         'title' => 'Users',
         'description' => 'Staff accounts and roles',
         'help' => 'Create staff accounts from a popup and manage role assignments in gallery view.',
@@ -129,7 +130,7 @@
             </div>
         </div>
 
-        <p class="mb-3 text-xs text-slate-500"><span>Showing</span> {{ $userCollection->count() }} <span>users</span> @if($tenantScopedMode)| <span>Tenant users</span> {{ $tenantUsers }}@else| <span>Users without a role</span> {{ $usersWithoutRole }}@endif</p>
+        <p class="mb-3 text-xs text-slate-500"><span>Showing</span> {{ $userCollection->count() }} <span>{{ $userCollection->count() === 1 ? 'user' : 'users' }}</span> @if($tenantScopedMode)| <span>Tenant users</span> {{ $tenantUsers }}@else| <span>Users without a role</span> {{ $usersWithoutRole }}@endif</p>
 
         <div id="access-users-gallery-view" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             @forelse(($users ?? []) as $user)
@@ -435,7 +436,8 @@
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Password</label>
-                        <input name="password" type="password" placeholder="At least 12 characters, with letters and numbers" class="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3" required />
+                        <input name="password" type="password" placeholder="12+ characters" class="mt-1.5 w-full rounded-2xl border border-slate-300 px-4 py-3" required aria-describedby="access-password-hint" />
+                        <p id="access-password-hint" class="mt-1 text-xs text-slate-500">At least 12 characters, with letters and numbers.</p>
                     </div>
                     <div>
                         <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Confirm Password</label>
@@ -469,7 +471,11 @@
                                 </span>
                             </label>
                         @empty
-                            <p class="text-sm text-slate-500">No roles are available in the current scope.</p>
+                            @if(collect($roles ?? [])->isNotEmpty() && collect($roles ?? [])->every(fn ($r) => (string) $r->slug === 'super-admin'))
+                                <p class="text-sm text-slate-500 md:col-span-2" data-only-super-admin>Only the protected Super admin role exists. Create a role first under Roles.</p>
+                            @else
+                                <p class="text-sm text-slate-500">No roles are available in the current scope.</p>
+                            @endif
                         @endforelse
                     </div>
                 </div>

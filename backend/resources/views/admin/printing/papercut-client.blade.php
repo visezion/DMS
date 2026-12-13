@@ -22,7 +22,7 @@
         @endif
         @if ($can['upload'])
             <form method="post" action="{{ route('admin.printing.papercut-client.upload') }}" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-end gap-3">@csrf
-                <label class="text-sm">ZIP of the client folder<input type="file" name="client_zip" accept=".zip" required class="mt-1 block text-sm"></label>
+                <label class="text-sm">ZIP of the client folder<input type="file" name="client_zip" accept=".zip" required class="mt-1 block rounded border {{ $errors->has('client_zip') ? 'border-rose-500' : 'border-transparent' }} text-sm"><x-printing.field-error name="client_zip" /></label>
                 <x-ui.button variant="primary" type="submit" icon="upload">Upload and check</x-ui.button>
             </form>
         @endif
@@ -35,9 +35,9 @@
             <p class="mt-1 text-sm text-slate-600"><span>Not set here: the address of the PaperCut connection is used:</span> <strong translate="no">{{ $serverFromConnector }}</strong></p>
         @endif
         <form method="post" action="{{ route('admin.printing.papercut-client.server') }}" class="mt-3 grid gap-3 sm:grid-cols-4">@csrf
-            <label class="text-sm">Server name<input name="server_name" value="{{ old('server_name', $server['server-name'] ?? '') }}" maxlength="253" class="mt-1 block w-full rounded border-slate-300 text-sm" placeholder="papercut.example.org" @disabled(! $can['manage'])></label>
-            <label class="text-sm">IP address<input name="server_ip" value="{{ old('server_ip', $server['server-ip'] ?? '') }}" maxlength="253" class="mt-1 block w-full rounded border-slate-300 text-sm" placeholder="10.0.0.10" @disabled(! $can['manage'])></label>
-            <label class="text-sm">Port<input name="server_port" type="number" min="1" max="65535" value="{{ old('server_port', $server['server-port'] ?? '9191') }}" class="mt-1 block w-full rounded border-slate-300 text-sm" @disabled(! $can['manage'])></label>
+            <label class="text-sm">Server name<input name="server_name" value="{{ old('server_name', $server['server-name'] ?? '') }}" maxlength="253" class="mt-1 block w-full rounded {{ $errors->has('server_name') ? 'border-rose-500' : 'border-slate-300' }} text-sm" placeholder="papercut.example.org" @disabled(! $can['manage'])><x-printing.field-error name="server_name" /></label>
+            <label class="text-sm">IP address<input name="server_ip" value="{{ old('server_ip', $server['server-ip'] ?? '') }}" maxlength="253" class="mt-1 block w-full rounded {{ $errors->has('server_ip') ? 'border-rose-500' : 'border-slate-300' }} text-sm" placeholder="10.0.0.10" @disabled(! $can['manage'])><x-printing.field-error name="server_ip" /></label>
+            <label class="text-sm">Port<input name="server_port" type="number" min="1" max="65535" value="{{ old('server_port', $server['server-port'] ?? '9191') }}" class="mt-1 block w-full rounded {{ $errors->has('server_port') ? 'border-rose-500' : 'border-slate-300' }} text-sm" @disabled(! $can['manage'])><x-printing.field-error name="server_port" /></label>
             @if ($can['manage'])<div class="flex items-end"><x-ui.button type="submit">Save</x-ui.button></div>@endif
         </form>
         <p class="mt-2 text-xs text-slate-500"><span>The ZIP already contains these values, so a fresh install uses them. When printing is turned on, DMS also keeps them in the client's config.properties on each PC (agent 1.10.0 or newer).</span>@unless ($printingOn) <span>Printing is turned off now.</span>@endunless</p>
@@ -62,6 +62,7 @@
                         </label>
                     @endforeach
                 </div>
+                <x-printing.field-error name="group_ids" />
                 @if ($can['install'])<x-ui.button variant="primary" type="submit" icon="download">Install on the ticked groups</x-ui.button>@endif
             </form>
         @endif

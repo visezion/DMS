@@ -38,8 +38,16 @@
         'quality' => ['draft' => 'Draft', 'normal' => 'Normal', 'high' => 'High'],
     ];
     $presetsJson = collect($presets)->map(fn ($p) => $p['settings'])->all();
+    $bc = fn (string $k): string => $errors->has($k) ? 'border-rose-500' : 'border-slate-300';
+    $printerErrors = collect($errors->getBag('default')->messages())->filter(fn ($m, $k) => str_starts_with((string) $k, 'printers'))->flatten()->unique()->values();
 @endphp
-<x-printing.page :title="$editing ? 'Print profile' : 'New print profile'" description="Which printers PCs get and how they print">
+<x-printing.page :title="$editing ? 'Print profile' : 'New print profile'" description="Which printers PCs get and how they print" :link-errors="true">
+    @if ($editing && $rows->isEmpty())
+        <section class="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" data-profile-no-printers role="status">
+            <p class="font-semibold">This profile has no printers.</p>
+            <p class="mt-1">PCs that get it receive no printer from it. Tick printers in step 2 and save.</p>
+        </section>
+    @endif
 
     @if ($canEdit)
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-quick-add>
@@ -47,8 +55,8 @@
             <p class="mt-1 text-sm text-slate-600">Paste the address you see on a PC or on the print server. Then tick it below.</p>
             <p class="mt-1 text-xs text-slate-600"><span>Examples:</span> <code>http://print.example.org:631/printers/lab1</code> <code>ipps://print.example.org/printers/lab1</code> <code>\\print.example.org\lab1</code></p>
             <form method="post" action="{{ route('admin.printing.profiles.quick-add') }}" class="mt-3 grid gap-2 sm:grid-cols-5">@csrf
-                <label class="text-xs sm:col-span-3">Printer address<input name="address" required maxlength="450" class="mt-1 w-full rounded border-slate-300 text-sm" placeholder="http://print.example.org:631/printers/lab1"></label>
-                <label class="text-xs">Name on the PCs (optional)<input name="printer_name" maxlength="64" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                <label class="text-xs sm:col-span-3">Printer address<input name="address" value="{{ old('address') }}" required maxlength="450" class="mt-1 w-full rounded {{ $bc('address') }} text-sm" placeholder="http://print.example.org:631/printers/lab1"><x-printing.field-error name="address" /></label>
+                <label class="text-xs">Name on the PCs (optional)<input name="printer_name" value="{{ old('printer_name') }}" maxlength="64" class="mt-1 w-full rounded {{ $bc('printer_name') }} text-sm"><x-printing.field-error name="printer_name" /></label>
                 <div class="flex items-end"><x-ui.button size="sm" type="submit" icon="plus">Add printer</x-ui.button></div>
             </form>
         </section>
@@ -59,16 +67,17 @@
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="font-semibold text-slate-900"><span>Step 1.</span> <span>Name the profile</span></h3>
             <div class="mt-3 grid gap-3 sm:grid-cols-3">
-                <label class="text-xs sm:col-span-2">Name<input name="name" value="{{ $v('name') }}" required maxlength="80" class="mt-1 w-full rounded border-slate-300 text-sm" placeholder="Computer labs, black and white"></label>
-                <label class="text-xs">Priority (0 to 1000, higher wins)<input name="priority" value="{{ $v('priority', 50) }}" inputmode="numeric" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
-                <label class="text-xs sm:col-span-3">Description (optional)<input name="description" value="{{ $v('description') }}" maxlength="500" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                <label class="text-xs sm:col-span-2">Name<input id="field-name" name="name" value="{{ $v('name') }}" required maxlength="80" class="mt-1 w-full rounded {{ $bc('name') }} text-sm" placeholder="Computer labs, black and white" @error('name') aria-invalid="true" @enderror><x-printing.field-error name="name" /></label>
+                <label class="text-xs">Priority (0 to 1000, higher wins)<input id="field-priority" name="priority" value="{{ $v('priority', 50) }}" inputmode="numeric" class="mt-1 w-full rounded {{ $bc('priority') }} text-sm" @error('priority') aria-invalid="true" @enderror><x-printing.field-error name="priority" /></label>
+                <label class="text-xs sm:col-span-3">Description (optional)<input id="field-description" name="description" value="{{ $v('description') }}" maxlength="500" class="mt-1 w-full rounded {{ $bc('description') }} text-sm" @error('description') aria-invalid="true" @enderror><x-printing.field-error name="description" /></label>
                 <label class="flex items-center gap-2 text-sm sm:col-span-3"><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1" @checked((bool) $v('enabled', true))> Turned on (a turned off profile gives nothing to any PC)</label>
             </div>
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-profile-printers>
+        <section id="field-printers" class="rounded-2xl border {{ $printerErrors->isNotEmpty() ? 'border-rose-500' : 'border-slate-200' }} bg-white p-5 shadow-sm" data-profile-printers>
             <h3 class="font-semibold text-slate-900"><span>Step 2.</span> <span>Choose the printers and how they print</span></h3>
             <p class="mt-1 text-sm text-slate-600">Tick the printers the PCs get. For each one, pick a ready-made setting or choose the values yourself. "Leave as it is" keeps what the printer already has. These become the printer's defaults for everyone on the PC; people can still change them for one print job.</p>
+            @foreach ($printerErrors as $printerError)<p class="mt-2 text-xs font-medium text-rose-700" data-field-error="printers" role="alert">{{ $printerError }}</p>@endforeach
             @if ($printers->isEmpty())
                 <p class="mt-3 text-sm text-amber-800" data-no-printers>There are no printers yet. Add one by its address above, or on the Printers page.</p>
             @endif
@@ -155,21 +164,23 @@
             <p class="mt-1 text-sm text-slate-600">The printer that is chosen first when someone prints. It is set for each person when they sign in.</p>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
                 <label class="text-xs">Default printer
-                    <select name="default_printer_id" class="mt-1 w-full rounded border-slate-300 text-sm" data-default-printer>
+                    <select id="field-default_printer_id" name="default_printer_id" class="mt-1 w-full rounded {{ $bc('default_printer_id') }} text-sm" data-default-printer @error('default_printer_id') aria-invalid="true" @enderror>
                         <option value="">No default printer</option>
                         @foreach ($printers as $printer)<option value="{{ $printer->id }}" translate="no" data-for="{{ $printer->id }}" @selected((string) $v('default_printer_id') === (string) $printer->id)>{{ $printer->name }}</option>@endforeach
-                    </select></label>
-                <fieldset class="text-sm">
+                    </select><x-printing.field-error name="default_printer_id" /></label>
+                <fieldset id="field-default_printer_mode" class="text-sm">
                     <legend class="text-xs">How</legend>
-                    @php $mode = (string) $v('default_printer_mode', 'none'); @endphp
-                    <label class="mt-1 flex items-center gap-2"><input type="radio" name="default_printer_mode" value="set_once" @checked($mode === 'set_once' || ($mode === 'none' && $v('default_printer_id') !== ''))> Set it once; people may choose another one</label>
+                    {{-- A new profile and old input hold null (not an empty text) for "no default printer": both mean none. --}}
+                    @php $mode = (string) $v('default_printer_mode', 'none'); $hasDefault = trim((string) $v('default_printer_id', '')) !== ''; @endphp
+                    <label class="mt-1 flex items-center gap-2"><input type="radio" name="default_printer_mode" value="set_once" @checked($mode === 'set_once' || ($mode === 'none' && $hasDefault))> Set it once; people may choose another one</label>
                     <label class="mt-1 flex items-center gap-2"><input type="radio" name="default_printer_mode" value="always" @checked($mode === 'always')> Set it again at every sign-in</label>
-                    <label class="mt-1 flex items-center gap-2"><input type="radio" name="default_printer_mode" value="none" @checked($mode === 'none' && $v('default_printer_id') === '')> Do not set a default printer</label>
+                    <label class="mt-1 flex items-center gap-2"><input type="radio" name="default_printer_mode" value="none" @checked($mode === 'none' && ! $hasDefault)> Do not set a default printer</label>
+                    <x-printing.field-error name="default_printer_mode" />
                 </fieldset>
             </div>
         </section>
 
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-profile-papercut>
+        <section id="field-papercut_mode" class="rounded-2xl border {{ $errors->hasAny(['papercut_mode', 'papercut_server']) ? 'border-rose-500' : 'border-slate-200' }} bg-white p-5 shadow-sm" data-profile-papercut>
             <h3 class="font-semibold text-slate-900"><span>Step 4.</span> <span>PaperCut client (optional)</span></h3>
             <p class="mt-1 text-sm text-slate-600">Only if you use PaperCut. The client itself is installed from the PaperCut client page; here you choose which PaperCut server the PCs of this profile use.</p>
             @php $pc = (string) $v('papercut_mode', 'inherit'); $server = (array) ($profile->papercut_server ?? []); @endphp
@@ -179,8 +190,8 @@
                     <label class="mt-1 flex items-center gap-2"><input type="radio" name="papercut_mode" value="on" @checked($pc === 'on')> Use this PaperCut server</label>
                     <label class="mt-1 flex items-center gap-2"><input type="radio" name="papercut_mode" value="off" @checked($pc === 'off')> Take the DMS PaperCut settings off these PCs</label>
                 </fieldset>
-                <label class="text-xs sm:col-span-2">PaperCut server name or IPv4 address (empty: the organisation's server)<input name="papercut_host" value="{{ old('papercut_host', ($server['server-name'] ?? '') !== '' ? $server['server-name'] : ($server['server-ip'] ?? '')) }}" maxlength="253" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
-                <label class="text-xs">Port<input name="papercut_port" value="{{ old('papercut_port', $server['server-port'] ?? '9191') }}" inputmode="numeric" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                <label class="text-xs sm:col-span-2">PaperCut server name or IPv4 address (empty: the organisation's server)<input id="field-papercut_server" name="papercut_host" value="{{ old('papercut_host', ($server['server-name'] ?? '') !== '' ? $server['server-name'] : ($server['server-ip'] ?? '')) }}" maxlength="253" class="mt-1 w-full rounded {{ $bc('papercut_server') }} text-sm"><x-printing.field-error name="papercut_server" /><x-printing.field-error name="papercut_mode" /></label>
+                <label class="text-xs">Port<input name="papercut_port" value="{{ old('papercut_port', $server['server-port'] ?? '9191') }}" inputmode="numeric" class="mt-1 w-full rounded {{ $bc('papercut_server') }} text-sm"></label>
             </div>
         </section>
         </fieldset>
@@ -293,8 +304,8 @@
                     <p class="mt-1"><code class="text-xs">(Get-PrintConfiguration -PrinterName 'Lab 1').PrintTicketXML | Out-File ticket.xml</code></p>
                     <p class="mt-1 text-xs text-slate-600">Or use "Read options" above: it keeps the PC's current settings as a PrintTicket too.</p>
                     <form method="post" action="{{ route('admin.printing.profiles.tickets.upload') }}" enctype="multipart/form-data" class="mt-2 grid gap-2 sm:grid-cols-2">@csrf
-                        <label class="text-xs">Name (optional)<input name="ticket_name" maxlength="80" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
-                        <label class="text-xs">PrintTicket file (.xml, at most 256 KB)<input type="file" name="ticket" accept=".xml,text/xml,application/xml" required class="mt-1 block text-sm"></label>
+                        <label class="text-xs">Name (optional)<input name="ticket_name" value="{{ old('ticket_name') }}" maxlength="80" class="mt-1 w-full rounded {{ $bc('ticket_name') }} text-sm"><x-printing.field-error name="ticket_name" /></label>
+                        <label class="text-xs">PrintTicket file (.xml, at most 256 KB)<input type="file" name="ticket" accept=".xml,text/xml,application/xml" required class="mt-1 block rounded border {{ $bc('ticket') }} text-sm"><x-printing.field-error name="ticket" /></label>
                         <div class="sm:col-span-2"><x-ui.button size="sm" type="submit">Upload</x-ui.button></div>
                     </form>
                 </div>
@@ -346,6 +357,17 @@
                 });
                 sync();
             }
+            // The entries of the error summary at the top lead to their field: scroll there and put the cursor in it.
+            document.querySelectorAll('[data-error-link]').forEach(function (link) {
+                link.addEventListener('click', function (event) {
+                    var target = document.getElementById((link.getAttribute('href') || '').replace('#', ''));
+                    if (!target) { return; }
+                    event.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    var focusable = target.matches('input,select,textarea') ? target : target.querySelector('input,select,textarea');
+                    if (focusable) { focusable.focus({ preventScroll: true }); }
+                });
+            });
             var deviceSelect = document.querySelector('[data-capture-device]');
             var list = document.getElementById('capture-printer-names');
             if (deviceSelect && list) {

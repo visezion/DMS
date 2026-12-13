@@ -132,14 +132,14 @@ class BlackoutService
         $starts = ProtectionTime::parse($data['starts_at'] ?? null);
         $ends = ProtectionTime::parse($data['ends_at'] ?? null);
         if ($starts === null) {
-            $errors['starts_at'][] = 'The start time must be a valid ISO-8601 timestamp.';
+            $errors['starts_at'][] = 'Enter a valid start date and time.';
         }
         if ($ends === null) {
-            $errors['ends_at'][] = 'The end time must be a valid ISO-8601 timestamp.';
+            $errors['ends_at'][] = 'Enter a valid end date and time.';
         }
         if ($starts !== null && $ends !== null) {
             if ($ends->lte($starts)) {
-                $errors['ends_at'][] = 'The end time must be after the start time.';
+                $errors['ends_at'][] = 'The end must be after the start.';
             } elseif ($starts->diffInDays($ends) > self::MAX_SPAN_DAYS) {
                 $errors['ends_at'][] = sprintf('A blackout period may not be longer than %d days.', self::MAX_SPAN_DAYS);
             }
@@ -148,7 +148,7 @@ class BlackoutService
         $targetType = (string) ($data['target_type'] ?? 'all');
         $targetId = $data['target_id'] ?? null;
         if (! in_array($targetType, ['all', 'device', 'group'], true)) {
-            $errors['target_type'][] = 'target_type must be all, device or group.';
+            $errors['target_type'][] = 'Choose what the blackout applies to: all devices, a group or one device.';
         } elseif ($targetType === 'all') {
             $targetId = null;
         } elseif (! is_string($targetId) || ! Str::isUuid($targetId)) {
@@ -162,12 +162,12 @@ class BlackoutService
 
         $reason = $data['reason'] ?? null;
         if ($reason !== null && (! is_string($reason) || mb_strlen($reason) > 500)) {
-            $errors['reason'][] = 'reason must be text of at most 500 characters.';
+            $errors['reason'][] = 'The reason must be text of at most 500 characters.';
         }
 
         $enabled = $data['enabled'] ?? true;
         if (! is_bool($enabled)) {
-            $errors['enabled'][] = 'enabled must be true or false.';
+            $errors['enabled'][] = 'Enabled must be on or off.';
         }
 
         if ($errors !== []) {

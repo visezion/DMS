@@ -12,12 +12,12 @@
                         <td class="flex flex-wrap gap-1 py-1">
                             @if ($canEnroll)
                                 {{-- Only opens the Enroll Devices page: nothing is sent to the device from here. --}}
-                                <a class="pr-btn pr-btn-secondary pr-btn-sm" href="{{ route('admin.enroll-devices', array_filter(['ip' => $a->ip, 'mac' => $a->mac])) }}" title="Opens Enroll Devices: create the install command there and run it on this computer. Nothing is sent to it from here." data-enroll-help>How to enroll</a>
+                                <a class="ds-btn ds-btn--secondary ds-btn--sm" href="{{ route('admin.enroll-devices', array_filter(['ip' => $a->ip, 'mac' => $a->mac])) }}" title="Opens Enroll Devices: create the install command there and run it on this computer. Nothing is sent to it from here." data-enroll-help>How to enroll</a>
                             @endif
                             @if ($can['manage'])
-                                <form method="post" action="{{ route('admin.network.addresses.ignore', ['addressId' => $a->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Ignore</button></form>
+                                <form method="post" action="{{ route('admin.network.addresses.ignore', ['addressId' => $a->id]) }}">@csrf<x-ui.button type="submit" size="sm">Ignore</x-ui.button></form>
                                 @if ($assetsAvailable)
-                                    <form method="post" action="{{ route('admin.network.addresses.asset', ['addressId' => $a->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Create asset</button></form>
+                                    <form method="post" action="{{ route('admin.network.addresses.asset', ['addressId' => $a->id]) }}">@csrf<x-ui.button type="submit" size="sm">Create asset</x-ui.button></form>
                                 @endif
                             @endif
                         </td>
@@ -32,7 +32,7 @@
             <h3 class="font-semibold text-slate-900">Ignored</h3>
             @foreach ($ignored as $a)
                 <div class="mt-2 flex items-center justify-between text-sm"><span class="font-mono">{{ $a->ip }} {{ $a->mac }}</span>
-                    @if ($can['manage'])<form method="post" action="{{ route('admin.network.addresses.unignore', ['addressId' => $a->id]) }}">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">List as unknown again</button></form>@endif</div>
+                    @if ($can['manage'])<form method="post" action="{{ route('admin.network.addresses.unignore', ['addressId' => $a->id]) }}">@csrf<x-ui.button type="submit" size="sm">List as unknown again</x-ui.button></form>@endif</div>
             @endforeach
         </section>
     @endif

@@ -159,16 +159,51 @@ abstract class ProtectionWebController extends Controller
     /**
      * A ProtectionException from a service becomes a flash on the page the operator came from, with the form input kept.
      */
-    protected function failure(Request $request, ProtectionException $e, string $fallbackRoute = 'admin.protection.overview', array $fallbackParams = []): RedirectResponse
+    protected function failure(Request $request, ProtectionException $e, string $fallbackRoute = 'admin.protection.overview', array $fallbackParams = [], ?string $scope = null): RedirectResponse
     {
         if ($e->errorCode === 'not_found') {
             abort(404);
         }
 
-        return redirect()
+        $response = redirect()
             ->back(302, [], route($fallbackRoute, $fallbackParams))
             ->withInput($request->except(['password', 'password_confirmation', 'challenge']))
             ->with('protection_error', self::errorFlash($e));
+        if ($scope !== null) {
+            $response->with('protection_error_scope', $scope);
+        }
+        $fieldErrors = self::formFieldErrors($e, (string) $request->input('target_type', ''));
+
+        return $fieldErrors === [] ? $response : $response->withErrors($fieldErrors);
+    }
+
+    /**
+     * The service's per-field errors under the names of the form inputs, so a page can show each one next to its field
+     * (the summary at the top stays).
+     *
+     * @return array<string,list<string>>
+     */
+    protected static function formFieldErrors(ProtectionException $e, string $targetType = ''): array
+    {
+        if ($e->errorCode !== 'validation_failed') {
+            return [];
+        }
+        $map = [
+            'target_id' => $targetType === 'device' ? 'target_device' : 'target_group_id',
+            'notify.title' => 'notify_title',
+            'notify.message' => 'notify_message',
+        ];
+        $out = [];
+        foreach ($e->errors as $field => $messages) {
+            $name = $map[(string) $field] ?? (string) $field;
+            foreach ((array) $messages as $message) {
+                if (is_string($message)) {
+                    $out[$name][] = $message;
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**
