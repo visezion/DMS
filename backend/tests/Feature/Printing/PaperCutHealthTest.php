@@ -175,7 +175,7 @@ class PaperCutHealthTest extends TestCase
         $checks = Tenancy::runForTenant($t, function () use ($t, $read) {
             $d = $this->everything($t);
             JobRun::query()->where('device_id', $d['device']->id)->update(['status' => 'failed', 'updated_at' => now()->subMinutes(10)]);
-            $failed = $read();
+            $failed = [$read(), app(PaperCutHealth::class)->forDevice($d['device'])['install']];
             // "Re-run" on the PC page clones the group job as a job aimed at the PC.
             $rerun = DmsJob::query()->create(['id' => (string) Str::uuid(), 'job_type' => 'install_archive', 'status' => 'queued', 'priority' => 100, 'payload' => ['package_version_id' => $d['version']->id], 'target_type' => 'device', 'target_id' => $d['device']->id]);
             JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $rerun->id, 'device_id' => $d['device']->id, 'status' => 'success']);
@@ -183,10 +183,13 @@ class PaperCutHealthTest extends TestCase
             $other = DmsJob::query()->create(['id' => (string) Str::uuid(), 'job_type' => 'install_archive', 'status' => 'queued', 'priority' => 100, 'payload' => ['package_version_id' => (string) Str::uuid()], 'target_type' => 'device', 'target_id' => $d['device']->id]);
             JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $other->id, 'device_id' => $d['device']->id, 'status' => 'failed']);
 
-            return [$failed, $read()];
+            return [$failed[0], $read(), $failed[1], app(PaperCutHealth::class)->forDevice($d['device'])['install']];
         });
 
         $this->assertStringContainsString('0 installed, 1 failed', $checks[0]['detail']);
+        // The PC page agrees with the checklist, before and after the re-run.
+        $this->assertSame('failed', $checks[2]);
+        $this->assertSame('installed', $checks[3]);
         $this->assertTrue($checks[1]['ok']);
         $this->assertStringContainsString('1 installed, 0 failed, 0 waiting', $checks[1]['detail']);
     }

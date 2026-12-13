@@ -152,8 +152,11 @@ final class PaperCutHealth
         }
         $off = $profile !== null && $profile['mode'] === 'off';
 
-        // The newest install run of the client for this PC.
-        $run = $packageJobs->isEmpty() ? null : JobRun::query()->whereIn('job_id', $packageJobs->pluck('id')->all())->where('device_id', $device->id)->orderByDesc('updated_at')->first(['status', 'result_payload']);
+        // The newest install run of the client for this PC, also from a "Re-run" on the PC page (a new job aimed at the PC).
+        $rerunJobIds = $packageJobs->isEmpty() ? [] : DmsJob::query()->where('target_type', 'device')->where('target_id', $device->id)
+            ->whereIn('job_type', PaperCutClientDeployment::INSTALL_TYPES)->get(['id', 'payload'])
+            ->filter(fn (DmsJob $j) => (string) ((is_array($j->payload) ? $j->payload : [])['package_version_id'] ?? '') === $versionId)->pluck('id')->all();
+        $run = $packageJobs->isEmpty() ? null : JobRun::query()->whereIn('job_id', array_merge($packageJobs->pluck('id')->all(), $rerunJobIds))->where('device_id', $device->id)->orderByDesc('updated_at')->first(['status', 'result_payload']);
         $runStatus = $run === null ? null : strtolower((string) $run->status);
         $install = match (true) {
             $packageJobs->isEmpty() => 'none',
