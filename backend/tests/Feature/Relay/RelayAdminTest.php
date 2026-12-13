@@ -182,4 +182,32 @@ class RelayAdminTest extends TestCase
         $this->assertContains('relays', $labels(fn ($p) => (bool) array_intersect((array) $p, ['relays.manage'])));
         $this->assertContains('admin.relays.index', AdminNavigation::routeNames());
     }
+
+    public function test_the_address_must_be_https_with_a_host(): void
+    {
+        $manager = $this->makeUser(['relays.manage']);
+        foreach (['http://foo', 'http://relay.example', 'https://', 'ftp://x'] as $bad) {
+            $this->actingAs($manager)->post(route('admin.relays.store'), ['relay_id' => 'ok-id', 'name' => 'Ok', 'url' => $bad])->assertSessionHasErrors('url');
+        }
+        $this->actingAs($manager)->post(route('admin.relays.store'), ['relay_id' => 'ok-id', 'name' => 'Ok', 'url' => 'https://relay.example'])->assertSessionHasNoErrors();
+    }
+
+    public function test_only_a_revoked_relay_can_be_removed_and_its_id_is_then_free_and_the_removal_is_audited(): void
+    {
+        [$relay] = $this->relay('branch-gone');
+        $manager = $this->makeUser(['relays.manage']);
+        $url = route('admin.relays.remove', ['relayId' => $relay->id]);
+
+        $this->actingAs($manager)->post($url)->assertSessionHasErrors('relay');
+        $this->assertNotNull(Relay::query()->find($relay->id));
+
+        $this->actingAs($manager)->post(route('admin.relays.revoke', ['relayId' => $relay->id]), ['reason' => 'retired']);
+        $this->actingAs($manager)->get(route('admin.relays.index'))->assertSee('data-relay-remove', false);
+        $this->actingAs($manager)->post($url)->assertSessionHas('status');
+        $this->assertNull(Relay::query()->find($relay->id));
+        $this->assertTrue(AuditLog::query()->where('action', 'relay.remove')->exists());
+
+        $this->actingAs($manager)->post(route('admin.relays.store'), ['relay_id' => 'branch-gone', 'name' => 'Again'])->assertSessionHasNoErrors();
+        $this->actingAs($this->makeUser(['relays.view']))->post($url)->assertForbidden();
+    }
 }

@@ -12,7 +12,7 @@
         ];
         $summaryCards = [
             ['label' => 'Policies Total', 'value' => $policiesTotal, 'description' => 'All autonomy policies currently stored.'],
-            ['class' => 'rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm', 'label_class' => 'text-xs uppercase tracking-[0.18em] text-emerald-700', 'value_class' => 'mt-2 text-3xl font-semibold text-emerald-900', 'description_class' => 'mt-1 text-sm text-emerald-800', 'label' => 'Active Policies', 'value' => $activePolicies, 'description' => 'Policies that currently allow enforced boundaries.'],
+            ['class' => 'rounded-2xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm', 'label_class' => 'text-xs uppercase tracking-[0.18em] text-emerald-700', 'value_class' => 'mt-2 text-3xl font-semibold text-emerald-900', 'description_class' => 'mt-1 text-sm text-emerald-800', 'label' => 'Active Policies', 'value' => $activePolicies, 'description' => 'Policies that allow DMS to act on its own.'],
             ['label' => 'Global Policies', 'value' => $globalPolicies, 'description' => 'Default rules that apply broadly across the platform.'],
             ['class' => 'rounded-2xl border border-blue-200 bg-blue-50 p-4 shadow-sm', 'label_class' => 'text-xs uppercase tracking-[0.18em] text-blue-700', 'value_class' => 'mt-2 text-3xl font-semibold text-blue-900', 'description_class' => 'mt-1 text-sm text-blue-800', 'label' => 'Queued Remediation', 'value' => $queuedRemediation, 'description' => 'Currently executing remediation that autonomy may influence.'],
         ];
@@ -53,6 +53,7 @@
                                 <option value="group" @selected(old('scope_type', 'global') === 'group')>Group</option>
                                 <option value="device" @selected(old('scope_type', 'global') === 'device')>Device</option>
                             </select>
+                            @error('scope_type')<p class="mt-1 text-xs text-rose-700" role="alert" data-field-error>{{ $message }}</p>@enderror
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-600">Autonomy Level</label>
@@ -62,6 +63,7 @@
                                 <option value="semi_auto" @selected(old('autonomy_level', 'advisory') === 'semi_auto')>Semi Auto</option>
                                 <option value="auto" @selected(old('autonomy_level', 'advisory') === 'auto')>Auto</option>
                             </select>
+                            @error('autonomy_level')<p class="mt-1 text-xs text-rose-700" role="alert" data-field-error>{{ $message }}</p>@enderror
                         </div>
                     </div>
 
@@ -69,12 +71,12 @@
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-600">Scope ID</label>
                             <input name="scope_id" value="{{ old('scope_id') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="Leave blank for global">
-                            @error('scope_id')<p class="mt-1 text-xs text-rose-700">{{ $message }}</p>@enderror
+                            @error('scope_id')<p class="mt-1 text-xs text-rose-700" role="alert" data-field-error>{{ $message }}</p>@enderror
                         </div>
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-600">Maximum parallel actions</label>
                             <input name="max_parallel_actions" type="number" min="1" max="100" value="{{ old('max_parallel_actions', 5) }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
-                            @error('max_parallel_actions')<p class="mt-1 text-xs text-rose-700">{{ $message }}</p>@enderror
+                            @error('max_parallel_actions')<p class="mt-1 text-xs text-rose-700" role="alert" data-field-error>{{ $message }}</p>@enderror
                         </div>
                     </div>
 

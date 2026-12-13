@@ -9,6 +9,7 @@ use App\Services\Printing\PrinterService;
 use App\Services\Printing\Server\PrintQueueService;
 use App\Services\Printing\Server\PrintServerException;
 use App\Services\Printing\Server\PrintServerValidation;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -32,6 +33,7 @@ class PrintQueueController extends Controller
         } catch (PrintServerException $e) {
             return back()->with('printing_error', $e->getMessage());
         }
+        PrinterService::rememberQueueNames((string) $server->id, array_map('strval', array_keys($list)));
 
         return back()->with('queues_import', ['server' => (string) $server->id, 'queues' => $list])
             ->with('status', count($list) === 0 ? 'The print server has no queue yet.' : count($list).' queue(s) found on the print server. Nothing was changed.');
@@ -41,7 +43,16 @@ class PrintQueueController extends Controller
     public function addPrinters(string $serverId, Request $request): RedirectResponse
     {
         $server = $this->server($serverId);
-        $data = $request->validate(['queues' => ['nullable', 'array', 'max:200'], 'queues.*' => ['string', 'max:80'], 'all' => ['nullable', 'boolean']]);
+        $data = $request->validate(['queues' => ['nullable', 'array', 'max:200'], 'queues.*' => ['string', 'max:80'], 'all' => ['nullable', 'boolean'], 'group_id' => ['nullable', 'uuid'], 'admin_password' => ['nullable', 'string', 'max:255']]);
+        $groupId = (string) ($data['group_id'] ?? '');
+        if ($groupId !== '') {
+            // Giving printers to a group is printing.deploy, as on the printer page and the bulk give.
+            $user = $request->user();
+            abort_unless($user instanceof \App\Models\User && $user->hasPermission('printing.deploy'), 403);
+            // Refuse a foreign group or a big group without the password before anything is created.
+            $this->printers->assignMany([], $groupId, $request->user()?->id);
+            $this->printers->confirmReach($groupId, (string) ($data['admin_password'] ?? ''), $request->user(), 'admin_password');
+        }
         try {
             $onServer = $this->queues->import($server, $request->user()?->id);
         } catch (PrintServerException $e) {
@@ -49,8 +60,10 @@ class PrintQueueController extends Controller
         }
         $wanted = $request->boolean('all') ? array_keys($onServer) : array_values(array_unique(array_map('strval', $data['queues'] ?? [])));
         $existing = Printer::query()->where('connector_instance_id', $server->id)->pluck('queue_name')->all();
+        PrinterService::rememberQueueNames((string) $server->id, array_map('strval', array_keys($onServer)));
         $added = 0;
         $skipped = 0;
+        $created = [];
         foreach ($wanted as $queue) {
             if (! array_key_exists($queue, $onServer) || ! PrintServerValidation::queue($queue) || in_array($queue, $existing, true)) {
                 $skipped++;
@@ -58,7 +71,7 @@ class PrintQueueController extends Controller
                 continue;
             }
             try {
-                $this->printers->create([
+                $created[] = $this->printers->create([
                     'name' => $queue, 'kind' => $server->connector === 'cups' ? 'ipp' : 'smb',
                     'connector_instance_id' => (string) $server->id, 'queue_name' => $queue, 'enabled' => true,
                 ], $request->user()?->id);
@@ -71,7 +84,43 @@ class PrintQueueController extends Controller
             return back()->with('printing_error', 'No printer was added. The queues are already printers, or are not on the server.');
         }
 
-        return back()->with('status', $added.' printer(s) added from the print server'.($skipped > 0 ? ' ('.$skipped.' skipped).' : '.').' Choose who gets them in the printer list.');
+        $left = $skipped > 0 ? ' ('.$skipped.' skipped)' : '';
+        if ($groupId !== '') {
+            try {
+                $result = $this->printers->assignMany($created, $groupId, $request->user()?->id);
+                $text = $added.' printer(s) added and given to "'.$result['group'].'"'.$left.'. PCs that are on get them at their next check-in.';
+            } catch (\Throwable $e) {
+                // The printers exist: say so, and that the group still has to be given (nothing is half hidden).
+                report($e);
+
+                return redirect()->route('admin.printing.printers.index')
+                    ->with('printing_error', $added.' printer(s) added, but they could not be given to the group. Tick them and use the Give to group button.')
+                    ->with('printers_new', array_map(fn ($p) => (string) $p->id, $created));
+            }
+        } else {
+            $text = $added.' printer(s) added from the print server'.$left.'. Choose who gets them: tick them and use the Give to group button.';
+        }
+
+        return redirect()->route('admin.printing.printers.index')->with('status', $text)->with('printers_new', array_map(fn ($p) => (string) $p->id, $created));
+    }
+
+    /** "Load queue names" on the printer form: reads the queues of one print server (read only) and remembers the names for 15 minutes. */
+    public function names(Request $request): JsonResponse
+    {
+        $data = $request->validate(['server_id' => ['required', 'uuid']]);
+        $server = $this->server((string) $data['server_id']);
+        if (PrinterService::queueReason($server) !== 'ok') {
+            return response()->json(['error' => 'DMS cannot list the queues of this print server. Turn on SSH in the server settings first.'], 422);
+        }
+        try {
+            $list = $this->queues->import($server, $request->user()?->id);
+        } catch (PrintServerException $e) {
+            return response()->json(['error' => $e->getMessage()], 422);
+        }
+        $names = array_map('strval', array_keys($list));
+        PrinterService::rememberQueueNames((string) $server->id, $names);
+
+        return response()->json(['queues' => array_slice($names, 0, 500)]);
     }
 
     public function create(string $serverId, Request $request): RedirectResponse

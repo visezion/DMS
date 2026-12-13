@@ -92,5 +92,14 @@
         @endif
     </section>
 
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-700 shadow-sm" data-policy-change-note>
+        <h3 class="text-lg font-semibold text-slate-900">Change or remove this policy</h3>
+        <ul class="mt-2 list-disc space-y-1 pl-5">
+            <li>The list of allowed apps only grows: allow a program or folder from the <a class="underline" href="{{ route('admin.lockdown.index') }}">Application control overview</a> (blocked programs list). Every change appears as a new revision in the history above.</li>
+            <li>To loosen or stop blocking, use "Back to audit" above. Nothing is blocked in audit mode.</li>
+            <li>To take application control off a PC, open the PC from the table above and use "Remove application control from this PC". A policy cannot be deleted here, because deleting it would leave the PCs with rules that DMS can no longer change.</li>
+        </ul>
+    </section>
+
     @include('admin.lockdown.partials.notes')
 </x-lockdown.page>

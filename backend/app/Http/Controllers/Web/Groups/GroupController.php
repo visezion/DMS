@@ -165,31 +165,26 @@ class GroupController extends Controller
             ->whereIn('id', $packageVersionsById->pluck('package_id')->filter()->unique()->values())
             ->get(['id', 'name', 'slug'])
             ->keyBy('id');
-        $jobRunSummaryRows = \DB::table('job_runs')
-            ->selectRaw('job_id, status, count(*) as total')
-            ->whereIn('job_id', $groupPackageJobs->pluck('id'))
-            ->groupBy('job_id', 'status')
-            ->get();
-        $jobRunSummaryByJob = $jobRunSummaryRows
-            ->groupBy('job_id')
-            ->map(function ($rows) {
-                return [
-                    'pending' => (int) ($rows->firstWhere('status', 'pending')->total ?? 0),
-                    'running' => (int) ($rows->firstWhere('status', 'running')->total ?? 0),
-                    'acked' => (int) ($rows->firstWhere('status', 'acked')->total ?? 0),
-                    'success' => (int) ($rows->firstWhere('status', 'success')->total ?? 0),
-                    'failed' => (int) ($rows->firstWhere('status', 'failed')->total ?? 0),
-                ];
-            });
-        $packages = $groupPackageJobs->map(function (DmsJob $job) use ($packageVersionsById, $packagesById, $jobRunSummaryByJob) {
+        $jobRunSummaryByJob = $this->packageRunSummaries($groupPackageJobs);
+        // One row per package version: the newest group job stands for it (a re-run from the job page makes another group job
+        // of the same version; its runs are counted in the same row).
+        $packages = $groupPackageJobs->unique(function (DmsJob $job) {
+            $versionId = (string) ((is_array($job->payload) ? $job->payload : [])['package_version_id'] ?? '');
+
+            return $versionId !== '' ? 'v:'.$versionId : 'j:'.$job->id;
+        })->values()->map(function (DmsJob $job) use ($packageVersionsById, $packagesById, $jobRunSummaryByJob) {
             $payload = is_array($job->payload) ? $job->payload : [];
             $versionId = (string) ($payload['package_version_id'] ?? '');
             $version = $packageVersionsById->get($versionId);
             $package = $version ? $packagesById->get($version->package_id) : null;
+            $summary = $jobRunSummaryByJob->get($job->id, ['pending' => 0, 'running' => 0, 'acked' => 0, 'success' => 0, 'failed' => 0]);
+
             return (object) [
                 'job_id' => $job->id,
                 'job_type' => $job->job_type,
-                'job_status' => $job->status,
+                // From the newest run per PC once there are runs, so a successful re-run does not leave the row "failed".
+                'job_status' => $summary['success'] > 0 && $summary['failed'] + $summary['pending'] + $summary['running'] + $summary['acked'] === 0
+                    ? 'success' : $job->status,
                 'created_at' => $job->created_at,
                 'package_name' => $package?->name,
                 'package_slug' => $package?->slug,
@@ -267,13 +262,40 @@ class GroupController extends Controller
             'description' => ['nullable', 'string', 'max:1000'],
             'device_ids' => ['nullable', 'array'],
             'device_ids.*' => ['uuid'],
+            'mode' => ['nullable', 'in:static,dynamic'],
+        ], [], [
+            'name' => __('Group name'),
+            'description' => __('Description'),
+            'device_ids' => __('Members'),
         ]);
+
+        // A dynamic group takes its members from a rule (same fields as the group page), so the rule is checked before anything is saved.
+        $dynamicRule = null;
+        if (($data['mode'] ?? 'static') === 'dynamic') {
+            $conditions = [];
+            $ops = (array) $request->input('rule_op', []);
+            $values = (array) $request->input('rule_value', []);
+            foreach ((array) $request->input('rule_attribute', []) as $i => $attr) {
+                $conditions[] = ['attribute' => (string) $attr, 'op' => (string) ($ops[$i] ?? 'equals'), 'value' => (string) ($values[$i] ?? '')];
+            }
+            try {
+                $dynamicRule = app(\App\Services\Groups\DynamicDeviceGroups::class)->validate(['match' => $request->input('match', 'all'), 'conditions' => $conditions]);
+            } catch (\RuntimeException $e) {
+                return back()->withInput()->withErrors(['group' => $e->getMessage()]);
+            }
+        }
 
         $group = DeviceGroup::query()->create([
             'id' => (string) Str::uuid(),
             'name' => trim($data['name']),
             'description' => $data['description'] ?? null,
+            'dynamic_rule' => $dynamicRule,
         ]);
+
+        if ($dynamicRule !== null) {
+            $data['device_ids'] = [];
+            $result = app(\App\Services\Groups\DynamicDeviceGroups::class)->sync($group->fresh(), false, $request->user()?->id);
+        }
 
         if (! empty($data['device_ids'])) {
             foreach ($data['device_ids'] as $deviceId) {
@@ -405,7 +427,7 @@ class GroupController extends Controller
     {
         $data = $request->validate([
             'device_id' => ['required', 'uuid', 'exists:devices,id'],
-        ]);
+        ], [], ['device_id' => trans('validation.labels.pc_to_add')]);
 
         $group = DeviceGroup::query()->findOrFail($groupId);
         if (\App\Services\Groups\DynamicDeviceGroups::isDynamic($group)) {
@@ -565,7 +587,7 @@ class GroupController extends Controller
             'policy_version_id' => ['required', 'uuid', 'exists:policy_versions,id'],
             'queue_now' => ['nullable', 'boolean'],
             'confirm_wide_scope' => ['nullable', 'boolean'],
-        ]);
+        ], [], ['policy_version_id' => trans('validation.labels.policy_version')]);
 
         $group = DeviceGroup::query()->findOrFail($groupId);
         $policyVersion = PolicyVersion::query()->findOrFail($data['policy_version_id']);
@@ -755,6 +777,12 @@ class GroupController extends Controller
             'stagger_seconds' => ['nullable', 'integer', 'min:0', 'max:3600'],
             'expires_hours' => ['nullable', 'integer', 'min:1', 'max:168'],
             'public_base_url' => ['nullable', 'url'],
+        ], [], [
+            'package_version_id' => trans('validation.labels.package_version'),
+            'priority' => trans('validation.labels.priority'),
+            'stagger_seconds' => trans('validation.labels.stagger_between_pcs'),
+            'expires_hours' => trans('validation.labels.link_valid_hours'),
+            'public_base_url' => trans('validation.labels.server_address'),
         ]);
 
         $group = DeviceGroup::query()->findOrFail($groupId);
@@ -1009,9 +1037,21 @@ class GroupController extends Controller
         }
 
         $before = $job->toArray();
-        \DB::transaction(function () use ($job) {
-            JobRun::query()->where('job_id', $job->id)->delete();
-            $job->delete();
+        // Every group job of this package version goes (a re-run made another one): the PCs are uninstalled once, above.
+        $sameVersionJobIds = DmsJob::query()
+            ->where('target_type', 'group')
+            ->where('target_id', $group->id)
+            ->whereIn('job_type', ['install_package', 'install_msi', 'install_exe', 'install_custom', 'install_archive'])
+            ->get(['id', 'payload'])
+            ->filter(fn (DmsJob $j) => (string) ((is_array($j->payload) ? $j->payload : [])['package_version_id'] ?? '') === $packageVersionId)
+            ->pluck('id')
+            ->push($job->id)
+            ->unique()
+            ->values()
+            ->all();
+        \DB::transaction(function () use ($sameVersionJobIds) {
+            JobRun::query()->whereIn('job_id', $sameVersionJobIds)->delete();
+            DmsJob::query()->whereIn('id', $sameVersionJobIds)->delete();
         });
 
         $auditLogger->log('group.package_assignment.remove.web', 'job', $jobId, $before, [
@@ -1185,6 +1225,41 @@ class GroupController extends Controller
         }
 
         return (string) $value;
+    }
+
+    /**
+     * Run counts per group package job, from the newest run per PC. A "Re-run" on a PC page makes a new job aimed at that PC
+     * with the same package version: its run replaces the PC's older run of the group job (otherwise a re-run that installed
+     * the package left the group row "failed"; seen on the TESTPC lab).
+     *
+     * @param  \Illuminate\Support\Collection<int,DmsJob>  $groupJobs
+     * @return \Illuminate\Support\Collection<string,array{pending:int,running:int,acked:int,success:int,failed:int}>
+     */
+    private function packageRunSummaries(\Illuminate\Support\Collection $groupJobs): \Illuminate\Support\Collection
+    {
+        $versionOf = fn (DmsJob $j): string => (string) ((is_array($j->payload) ? $j->payload : [])['package_version_id'] ?? '');
+        $runs = JobRun::query()->whereIn('job_id', $groupJobs->pluck('id'))->get(['job_id', 'device_id', 'status', 'updated_at'])->groupBy('job_id');
+        $deviceIds = $runs->flatten(1)->pluck('device_id')->unique()->values()->all();
+        $reruns = collect();
+        if ($deviceIds !== []) {
+            $rerunJobs = DmsJob::query()->whereIn('job_type', $groupJobs->pluck('job_type')->unique()->all())->where('target_type', 'device')
+                ->whereIn('target_id', $deviceIds)->get(['id', 'payload']);
+            $versionByJob = $rerunJobs->mapWithKeys(fn (DmsJob $j) => [(string) $j->id => $versionOf($j)]);
+            $reruns = $rerunJobs->isEmpty() ? collect() : JobRun::query()->whereIn('job_id', $rerunJobs->pluck('id'))->get(['job_id', 'device_id', 'status', 'updated_at'])
+                ->map(fn (JobRun $r) => tap($r, fn ($r) => $r->setAttribute('version_id', $versionByJob[(string) $r->job_id] ?? '')));
+        }
+
+        return $groupJobs->mapWithKeys(function (DmsJob $job) use ($runs, $reruns, $versionOf, $groupJobs) {
+            $version = $versionOf($job);
+            $own = $version === ''
+                ? $runs->get($job->id, collect())
+                : $groupJobs->filter(fn (DmsJob $j) => $versionOf($j) === $version)->flatMap(fn (DmsJob $j) => $runs->get($j->id, collect()));
+            $mine = $version === '' ? collect() : $reruns->filter(fn (JobRun $r) => $r->getAttribute('version_id') === $version && $own->contains('device_id', $r->device_id));
+            $newest = $own->concat($mine)->sortByDesc(fn (JobRun $r) => (string) $r->updated_at)->unique('device_id');
+            $count = fn (string $status): int => $newest->filter(fn (JobRun $r) => strtolower((string) $r->status) === $status)->count();
+
+            return [(string) $job->id => ['pending' => $count('pending'), 'running' => $count('running'), 'acked' => $count('acked'), 'success' => $count('success'), 'failed' => $count('failed')]];
+        });
     }
 
     private function backfillGroupAssignmentsForDevice(string $groupId, string $deviceId, ?int $createdBy): array

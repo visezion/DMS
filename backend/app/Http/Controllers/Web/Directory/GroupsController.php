@@ -54,7 +54,9 @@ class GroupsController extends DirectoryController
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate(['name' => ['required', 'string', 'max:190'], 'kind' => ['required', 'in:static,dynamic'], 'description' => ['nullable', 'string', 'max:500'], 'ou_id' => ['nullable', 'uuid']]);
+        $nameMessage = 'The group name is required, at most 190 characters, and cannot contain "/".';
+        $data = $request->validate(['name' => ['required', 'string', 'max:190', 'not_regex:/\//'], 'kind' => ['required', 'in:static,dynamic'], 'description' => ['nullable', 'string', 'max:500'], 'ou_id' => ['nullable', 'uuid']],
+            $this->nameMessages($nameMessage), ['description' => trans('validation.labels.field_description')]);
         $rule = $data['kind'] === 'dynamic' ? $this->ruleFrom($request) : null;
         $created = null;
 
@@ -65,10 +67,18 @@ class GroupsController extends DirectoryController
         return $created ? redirect()->route('admin.directory.groups.show', $created->id)->with('status', 'Group created.') : $response;
     }
 
+    /** @return array<string,string> one message for every way a group name can be wrong */
+    private function nameMessages(string $message): array
+    {
+        return array_fill_keys(['name.required', 'name.max', 'name.not_regex', 'name.string'], $message);
+    }
+
     public function update(Request $request, string $id): RedirectResponse
     {
         $group = DirectoryGroup::query()->findOrFail($id);
-        $data = $request->validate(['name' => ['required', 'string', 'max:190'], 'description' => ['nullable', 'string', 'max:500']]);
+        $nameMessage = 'The group name is required, at most 190 characters, and cannot contain "/".';
+        $data = $request->validate(['name' => ['required', 'string', 'max:190', 'not_regex:/\//'], 'description' => ['nullable', 'string', 'max:500']],
+            $this->nameMessages($nameMessage), ['description' => trans('validation.labels.field_description')]);
         $rule = $group->kind === 'dynamic' ? $this->ruleFrom($request) : null;
 
         return $this->attempt(fn () => $this->directory->updateGroup($group, $data['name'], $data['description'] ?? null, $rule, $request->user()->id), 'Saved.');

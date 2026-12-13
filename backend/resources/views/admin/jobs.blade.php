@@ -15,6 +15,12 @@
         $deviceNameMap = collect($devices ?? [])->pluck('hostname', 'id');
         $groupNameMap = collect($groups ?? [])->pluck('name', 'id');
     @endphp
+<style>
+    /* The grid column must be allowed to shrink: the timeline table inside is wider than a phone and scrolls inside its own box. */
+    .jobs-shell .jobs-reveal { grid-template-columns: minmax(0, 1fr); }
+    .jobs-shell .jobs-reveal > * { min-width: 0; }
+    @media (min-width: 1280px) { .jobs-shell .jobs-reveal { grid-template-columns: repeat(3, minmax(0, 1fr)); } .jobs-shell .jobs-reveal > .xl\:col-span-2 { grid-column: span 2 / span 2; } }
+</style>
 <div class="jobs-shell space-y-4">
         <x-ui.page-header title="Jobs" description="Actions sent to devices" help="Dispatch actions to devices, watch their status and manage retries." icon="list-checks">
             <span class="ds-badge" data-tone="{{ $ops['kill_switch'] ? 'danger' : 'neutral' }}"><x-icon :name="$ops['kill_switch'] ? 'power' : 'circle-dashed'" :size="16" /><span>Kill switch: {{ $ops['kill_switch'] ? 'enabled' : 'disabled' }}</span></span>
@@ -126,7 +132,7 @@
 
                     <div>
                         <label class="mb-1 block text-xs font-medium text-slate-600">Payload JSON</label>
-                        <textarea id="payload-json-input" name="payload_json" data-keep="{{ old('payload_json') !== null ? '1' : '0' }}" class="w-full min-h-40 rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" required>{{ old('payload_json', '{"command":"whoami"}') }}</textarea>
+                        <textarea id="payload-json-input" name="payload_json" translate="no" data-keep="{{ old('payload_json') !== null ? '1' : '0' }}" placeholder='{"winget_id":"Vendor.App"}' class="w-full min-h-40 rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" required>{{ old('payload_json') }}</textarea>
                     </div>
 
                     <div class="rounded-lg border border-slate-200 bg-slate-50 p-2">
@@ -239,7 +245,7 @@
                                         @endif
                                     </td>
                                     <td class="px-3 py-2 align-top jobs-mono text-slate-700">{{ $job->priority }}</td>
-                                    <td class="px-3 py-2 align-top text-slate-600">{{ $job->created_at?->isoFormat('L LT') }}</td>
+                                    <td class="px-3 py-2 align-top text-slate-600">{{ $job->created_at?->isoFormat('YYYY-MM-DD HH:mm') }}</td>
                                     <td class="px-3 py-2 align-top">
                                         <div class="flex flex-wrap items-center gap-1">
                                             <a href="{{ route('admin.jobs.show', $job->id) }}" class="rounded border border-slate-300 bg-slate-50 px-2 py-1 text-xs text-slate-700">Details</a>
@@ -316,6 +322,11 @@
 
             const options = Array.from(target.options);
             const templates = {
+                install_package: {"winget_id":"Vendor.App"},
+                uninstall_package: {"winget_id":"Vendor.App"},
+                install_msi: {"download_url":"https://example.local/app.msi","sha256":"<64-hex>","file_name":"app.msi","msi_args":"/qn /norestart"},
+                uninstall_msi: {"product_code":"{00000000-0000-0000-0000-000000000000}"},
+                install_exe: {"download_url":"https://example.local/app.exe","sha256":"<64-hex>","file_name":"app.exe","silent_args":"/S"},
                 run_command: {"script":"Get-ComputerInfo | Select-Object WindowsProductName,OsVersion"},
                 create_snapshot: {"provider":"windows_restore_point","label":"Lab-Before-Exam","restore_point_type":"MODIFY_SETTINGS","include_vss":false,"vss_volumes":["C:"],"fail_on_vss_error":false},
                 restore_snapshot: {"provider":"windows_restore_point","restore_point_description":"Lab-Before-Exam","reboot_now":true,"reboot_command":"shutdown.exe /r /t 0"},
@@ -323,8 +334,10 @@
                 uninstall_agent: {"service_name":"DMSAgent","install_dir":"C:\\Program Files\\DMS Agent","data_dir":"C:\\ProgramData\\DMS","admin_confirmed":true,"admin_confirmed_at":"2026-02-26T00:00:00Z","admin_confirmation_ttl_minutes":30,"admin_confirmation_nonce":"<uuid>"},
                 install_custom: {"download_url":"https://example.local/app.exe","sha256":"<64-hex>","file_name":"app.exe","silent_args":"/S","rollback_command":"\"C:\\Program Files\\Vendor\\App\\uninstall.exe\" /S"},
                 uninstall_exe: {"command":"\"C:\\Program Files\\Vendor\\App\\uninstall.exe\" /S"},
+                apply_policy: {"rules":[{"type":"registry","config":{"path":"HKLM\\SOFTWARE\\Vendor\\App","name":"Setting","type":"DWORD","value":1},"enforce":true}]},
                 reconcile_software_inventory: {"sources":["registry_uninstall","winget_list","dpkg_list","rpm_list"]}
             };
+            const defaultHelp = help ? help.textContent : '';
             const helps = {
                 run_command: 'run_command executes payload.script directly; allowlist and policy checks apply on agent.',
                 create_snapshot: 'create_snapshot creates a Windows restore point and can optionally include VSS shadows.',
@@ -333,6 +346,7 @@
                 uninstall_agent: 'uninstall_agent may require tamper-protection confirmation fields.',
                 install_custom: 'install_custom supports EXE/custom installer with silent args.',
                 uninstall_exe: 'uninstall_exe executes the uninstall command via endpoint shell.',
+                apply_policy: 'apply_policy sends the rules of the payload straight to the devices. Prefer assigning a policy version.',
                 reconcile_software_inventory: 'Collects software inventory and writes back endpoint software state.'
             };
 
@@ -350,10 +364,19 @@
                 }
             }
 
+            // The example follows the selected type until the admin types in the box.
+            let payloadEdited = payload ? payload.getAttribute('data-keep') === '1' : false;
+            if (payload) payload.addEventListener('input', function () { payloadEdited = true; });
+
             function setTemplate(job, keepTyped) {
                 if (!payload) return;
+                if (templates[job]) {
+                    // The grey hint always shows the example of the selected type.
+                    payload.placeholder = JSON.stringify(templates[job]);
+                }
                 if (templates[job] && !keepTyped) {
                     payload.value = JSON.stringify(templates[job], null, 2);
+                    payloadEdited = false;
                 }
                 if (help && helps[job]) {
                     help.textContent = helps[job];
@@ -397,9 +420,11 @@
             if (jobType) {
                 jobType.addEventListener('change', function () {
                     const selected = jobType.value;
-                    if (helps[selected] && help) {
-                        help.textContent = helps[selected];
+                    if (help) {
+                        help.textContent = helps[selected] || defaultHelp;
                     }
+                    // The example follows the type unless the admin typed in the box; the grey hint always follows the type.
+                    setTemplate(selected, payloadEdited);
                     syncRunCommandOptions();
                 });
             }

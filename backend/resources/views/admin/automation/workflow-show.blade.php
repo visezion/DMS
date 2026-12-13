@@ -12,6 +12,15 @@
         <p><span>Status</span>: <span class="rounded-full px-2 py-0.5 text-xs {{ $tone[$workflow->status] ?? '' }}">{{ $L::status($workflow->status) }}</span>, <span>version</span> <span translate="no">{{ $workflow->version }}</span>
             @if ($workflow->origin === 'ai')<span class="ml-2 rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800" data-ai-origin>Drafted by AI: review every step before publishing</span>@endif
             @if ($workflow->pre_approved)<span class="ml-2 rounded-full bg-rose-100 px-2 py-0.5 text-xs text-rose-800" data-pre-approved>Pre-approved: changing steps run without an approval step</span>@endif</p>
+        <div class="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700" data-target-preview>
+            @if ($targetPreview['matched'] === 0)
+                <p>This workflow names no devices of its own. A run acts on the device you pick, or on the device of the event that starts it.</p>
+            @elseif ($targetPreview['too_many'])
+                <p class="text-amber-900">{{ $targetPreview['matched'] }} devices match but the limit is {{ $targetPreview['max'] }}. A run does not start with more devices than the limit: raise the limit on purpose or narrow the targets.</p>
+            @else
+                <p>{{ $targetPreview['matched'] }} devices would run: <span translate="no">{{ implode(', ', $targetPreview['names']) }}@if ($targetPreview['matched'] > count($targetPreview['names'])) ...@endif</span></p>
+            @endif
+        </div>
         @if ($safety !== [])
             <div class="mt-2 rounded-lg bg-amber-50 p-2 text-amber-900" data-safety-problems>@foreach ($safety as $p)<p>{{ $p }}</p>@endforeach</div>
         @endif

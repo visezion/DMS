@@ -4,7 +4,7 @@
         <label class="text-xs text-slate-600 md:col-span-2">Subject<input class="pr-field w-full" name="subject" value="{{ old('subject') }}" required maxlength="255"></label>
         <label class="text-xs text-slate-600">Type<select name="type" class="pr-field w-full">@foreach (\App\Models\Helpdesk\Ticket::TYPES as $k => $l)<option value="{{ $k }}" @selected(old('type', 'incident') === $k)>{{ $l }}</option>@endforeach</select></label>
         <label class="text-xs text-slate-600">Priority<select name="priority" class="pr-field w-full">@foreach (\App\Models\Helpdesk\Ticket::PRIORITIES as $k => $l)<option value="{{ $k }}" @selected(old('priority', 'medium') === $k)>{{ $l }}</option>@endforeach</select></label>
-        <label class="text-xs text-slate-600">Requester (a person from the directory, or an e-mail address)<input class="pr-field w-full" name="requester" list="ticket-people" value="{{ old('requester') }}" maxlength="255"></label>
+        <label class="text-xs text-slate-600">Requester (a person from the directory, or an e-mail address)<input class="pr-field w-full" name="requester" list="ticket-people" value="{{ old('requester') }}" maxlength="255" @error('requester') aria-invalid="true" @enderror>@error('requester')<span class="mt-1 block text-xs text-rose-700" role="alert" data-field-error>{{ $message }}</span>@enderror</label>
         <datalist id="ticket-people">@foreach ($people as $p)<option value="{{ $p }}"></option>@endforeach</datalist>
         <label class="text-xs text-slate-600">Category<input class="pr-field w-full" name="category" value="{{ old('category') }}" maxlength="120"></label>
         <label class="text-xs text-slate-600">Device

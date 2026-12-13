@@ -50,7 +50,7 @@ class AgentPolicyService
         foreach ($this->lines($input['run_command_allowlist_sha256'] ?? []) as $hash) {
             $hash = strtolower($hash);
             if (preg_match('/^[0-9a-f]{64}$/', $hash) !== 1) {
-                throw new InvalidArgumentException("Allowlist entry is not a SHA-256 (64 hex characters): {$hash}");
+                throw new InvalidArgumentException("Allowlist entry is not a SHA-256 (64 hex characters): \"{$hash}\"");
             }
             $allow[$hash] = true;
         }
@@ -310,7 +310,7 @@ class AgentPolicyService
         if (! is_array($parts) || strtolower((string) ($parts['scheme'] ?? '')) !== 'https' || empty($parts['host'])
             || isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) || isset($parts['fragment'])
             || (isset($parts['path']) && $parts['path'] !== '' && $parts['path'] !== '/')) {
-            throw new InvalidArgumentException("Download origin must look like https://host[:port] (no path, credentials or query): {$origin}");
+            throw new InvalidArgumentException("Download origin must look like https://host[:port] (no path, credentials or query): \"{$origin}\"");
         }
         $port = isset($parts['port']) && (int) $parts['port'] !== 443 ? ':'.(int) $parts['port'] : '';
 

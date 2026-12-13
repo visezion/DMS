@@ -22,7 +22,7 @@
                 $keyHere = ($newKey['server'] ?? null) === (string) $id ? $newKey['key'] : null;
                 $scriptHere = ($made['server'] ?? null) === (string) $id ? $made : null;
             @endphp
-            <div class="mt-4 rounded-xl border border-slate-200 p-4" data-setup-server="{{ $id }}">
+            <div class="mt-4 rounded-xl border border-slate-200 p-4" id="setup-{{ $id }}" data-setup-server="{{ $id }}">
                 <h4 class="font-medium text-slate-900" @if (! \App\Services\Printing\PrintStatusText::isDefaultServerName($s['instance']->name)) translate="no" @endif>{{ \App\Services\Printing\PrintStatusText::serverName($s['instance']->name) }} @if (trim((string) data_get($s['instance']->config, 'host')) !== '')<span class="font-normal text-slate-600" translate="no">({{ data_get($s['instance']->config, 'host') }})</span>@endif</h4>
                 <ol class="mt-2 space-y-4 text-sm">
                     <li>
@@ -63,7 +63,7 @@
                         <p class="font-medium">3. Pin the server's host key</p>
                         <p class="text-xs text-slate-600">The script ends by printing a fingerprint (SHA256:...). Paste it here so DMS only talks to that server.@if (! empty($cfg['ssh_host_key_sha256'])) A fingerprint is already pinned.@endif</p>
                         <form method="post" action="{{ route('admin.printing.servers.setup.fingerprint', ['serverId' => $id]) }}" class="mt-2 flex flex-wrap items-end gap-2" data-setup-fingerprint-form>@csrf
-                            <label class="block text-xs"><span class="block">Host key fingerprint</span><input name="fingerprint" required maxlength="100" placeholder="SHA256:..." class="mt-1 w-96 max-w-full rounded border-slate-300 font-mono text-sm"></label>
+                            <label class="block w-full min-w-0 text-xs sm:w-auto"><span class="block">Host key fingerprint</span><input name="fingerprint" required maxlength="100" placeholder="SHA256:..." class="mt-1 w-full min-w-0 break-all rounded border-slate-300 font-mono text-sm sm:w-96"></label>
                             <x-ui.button size="sm" type="submit">Pin it</x-ui.button>
                         </form>
                     </li>

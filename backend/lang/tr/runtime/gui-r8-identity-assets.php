@@ -1,0 +1,32 @@
+<?php
+
+// GUI test round 8: directory, access, network, assets, settings wording and the new inline messages.
+return [
+    'Employee ID' => 'Personel numarası',
+    'E-mail' => 'E-posta',
+    'OU' => 'OU',
+    'Rules can use: department, title, location, employee_id, email, state, ou, source or attr.<name> for custom attributes.' => 'Kurallarda şunlar kullanılabilir: bölüm, unvan, konum, personel numarası, e-posta, durum, OU, kaynak veya özel öznitelikler için attr.<ad>.',
+    'Make active' => 'Aktif yap',
+    '12+ characters' => '12+ karakter',
+    'At least 12 characters, with letters and numbers.' => 'En az 12 karakter; harf ve rakam içermelidir.',
+    'Only the protected Super admin role exists. Create a role first under Roles.' => 'Yalnızca korumalı Süper yönetici rolü var. Önce Roller bölümünde bir rol oluşturun.',
+    'Also searches model, person and room.' => 'Model, kişi ve oda da aranır.',
+    'Tag, name, serial' => 'Etiket, ad, seri no',
+    'Back to register' => 'Kayda dön',
+    'Label size:' => 'Etiket boyutu:',
+    'Small' => 'Küçük',
+    'Large' => 'Büyük',
+    'No matching assets' => 'Eşleşen varlık yok',
+    'Change the details of this asset' => 'Bu varlığın ayrıntılarını değiştirin',
+    'Changes' => 'Değişiklikler',
+    'No changes' => 'Değişiklik yok',
+    '(empty)' => '(boş)',
+    'Basics about your organization' => 'Kuruluşunuzla ilgili temel bilgiler',
+    'Name, logo and colors' => 'Ad, logo ve renkler',
+    'Save SNMP credentials under' => 'SNMP kimlik bilgilerini önce',
+    'first.' => 'bölümünde kaydedin.',
+    'The directory server could not be reached. Check the address, the port, the firewall and DNS.' => 'Dizin sunucusuna ulaşılamadı. Adresi, bağlantı noktasını, güvenlik duvarını ve DNS\'i denetleyin.',
+    'The directory server answered but refused the bind account. Check the bind user name and password.' => 'Dizin sunucusu yanıt verdi ancak bağlanma hesabını reddetti. Bağlanma kullanıcı adını ve parolasını denetleyin.',
+    '- Fixed: forms in Directory, Network, Assets, Settings and Access keep what you typed after a failed save and show each error under its field, named as the form names it. A subnet with a bad network and a bad VLAN reports both. A failed LDAP test says whether the server could not be reached or refused the bind account. Error pages follow your theme. Print labels has a toolbar (Back to register, Print, label size), skips retired assets and shows No matching assets for unknown ids. The CSV import preview shows what an update changes and lists every bad value of a row. Tab bars that are wider than the screen fade at the edge and scroll the open tab into view.' => '- Düzeltme: Dizin, Ağ, Varlıklar, Ayarlar ve Erişim bölümlerindeki formlar, kayıt başarısız olunca yazdıklarınızı korur ve her hatayı ilgili alanın altında, formun adlandırdığı şekilde gösterir. Ağı ve VLAN\'ı hatalı bir alt ağ ikisini birden bildirir. Başarısız bir LDAP testi, sunucuya ulaşılamadığını mı yoksa bağlanma hesabının mı reddedildiğini söyler. Hata sayfaları temanızı izler. Etiket yazdır sayfasında bir araç çubuğu (Kayda dön, Yazdır, etiket boyutu) vardır, kullanımdan kaldırılmış varlıkları atlar ve bilinmeyen kimlikler için Eşleşen varlık yok gösterir. CSV içe aktarma önizlemesi bir güncellemenin neyi değiştirdiğini gösterir ve bir satırdaki tüm hatalı değerleri listeler. Ekrandan geniş sekme çubukları kenarda solar ve açık sekmeyi görünüme kaydırır.',
+    'For a row that updates an asset, the Changes column shows each field that changes, as old value to new value. An empty cell keeps the stored value.' => 'Bir varlığı güncelleyen satırda Değişiklikler sütunu, değişen her alanı eski değerden yeni değere olarak gösterir. Boş bir hücre kayıtlı değeri korur.',
+];

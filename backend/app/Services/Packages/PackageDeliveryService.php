@@ -60,6 +60,45 @@ class PackageDeliveryService
         return $this->buildAbsoluteUrl($base, $signedPath);
     }
 
+    /**
+     * A job keeps the download link it was made with. A group assignment is delivered to every PC that joins the group later, long
+     * after that link (24 hours by default) has expired: the PC got a 403 and the install failed. At delivery, a DMS-signed package
+     * link that expires within two hours is signed again for 24 hours, same file and same address; anything else is left as it is.
+     *
+     * @param  array<string,mixed>|null  $payload
+     * @return array<string,mixed>|null
+     */
+    public static function renewSignedDownloadUrl(?array $payload, int $hours = 24): ?array
+    {
+        $url = is_array($payload) ? ($payload['download_url'] ?? null) : null;
+        if (! is_string($url) || $url === '') {
+            return $payload;
+        }
+        $parts = parse_url($url);
+        if (! is_array($parts) || ! isset($parts['path'], $parts['query'])) {
+            return $payload;
+        }
+        parse_str($parts['query'], $query);
+        if (! isset($query['signature'], $query['expires']) || ! is_numeric($query['expires'])) {
+            return $payload;
+        }
+        if (preg_match('#/packages/files/([0-9a-fA-F-]{36})/download$#D', $parts['path'], $m) !== 1) {
+            return $payload;
+        }
+        if ((int) $query['expires'] > now()->addHours(2)->getTimestamp()) {
+            return $payload;
+        }
+        $fresh = URL::temporarySignedRoute('package.file.download', now()->addHours(max(1, $hours)), ['packageFileId' => $m[1]], absolute: false);
+        $at = strpos($url, '/packages/files/');
+        $freshAt = strpos($fresh, '/packages/files/');
+        if ($at === false || $freshAt === false) {
+            return $payload;
+        }
+        $payload['download_url'] = substr($url, 0, $at).substr($fresh, $freshAt);
+
+        return $payload;
+    }
+
     public function buildConfigFilePushPowerShellArgs(
         string $downloadUrl,
         string $sha256,

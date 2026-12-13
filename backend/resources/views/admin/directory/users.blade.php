@@ -31,7 +31,7 @@
                     <td class="py-2 pr-3"><a class="text-skyline underline" href="{{ route('admin.directory.users.show', $u->id) }}">{{ $u->username }}</a></td>
                     <td class="pr-3">{{ $u->display_name }}</td><td class="pr-3">{{ $u->department }}</td>
                     <td class="pr-3 text-xs text-slate-600">{{ $ouPaths[$u->ou_id] ?? '' }}</td>
-                    <td class="pr-3"><span class="rounded-full px-2 py-0.5 text-xs {{ $badge[$u->state] ?? '' }}">{{ $u->state }}</span></td>
+                    <td class="pr-3"><span class="rounded-full px-2 py-0.5 text-xs {{ $badge[$u->state] ?? '' }}">{{ ucfirst($u->state) }}</span></td>
                     <td class="text-xs text-slate-600">{{ $u->source === 'local' ? 'DMS' : 'Directory server' }}</td>
                 </tr>
             @empty

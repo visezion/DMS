@@ -384,7 +384,7 @@ return [
             'The start is a wall-clock time in the chosen zone, so it keeps its local time across daylight-saving changes. The length is in real minutes.',
             'In monthly schedules, months with fewer days run on their last day.',
             'After a preview, a list of the next windows with local start and end times.',
-            'Validation errors appear next to the field.',
+            'A refused form shows each problem in red under its field, in the same words as the field labels, and in a list at the top of the page.',
         ],
         'know' => [
             'Needs the manage permission.',
@@ -429,7 +429,7 @@ return [
         'purpose' => 'One maintenance schedule: its settings, tasks and the history of its runs on each PC.',
         'actions' => [
             'Pause or Enable the schedule (needs the "Manage protection" permission).',
-            'Edit opens the schedule form.',
+            'Edit opens the schedule form. Delete removes the schedule after a confirmation; its run history is kept.',
             'Filter the run history by status; the status list shows counts.',
             'Click a PC in the history to open it. "All schedules" returns to the list.',
         ],

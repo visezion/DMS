@@ -6,15 +6,18 @@
         $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm';
         // A choice of a connector setting as words (the stored value stays the plain key).
         $optionWords = ['starttls' => 'StartTLS', 'ssl' => 'SSL/TLS', 'tls' => 'TLS', 'ldaps' => 'LDAPS', 'none' => 'None', 'tcp' => 'TCP', 'udp' => 'UDP', 'http' => 'HTTP', 'https' => 'HTTPS'];
+        $returnMarker = $returnMarker ?? null;
+        $backUrl = match ($returnMarker) { 'printing-servers' => route('admin.printing.servers'), 'printing-settings' => route('admin.printing.settings'), 'printing' => route('admin.printing.index'), default => route('admin.integrations.index') };
         $optionLabel = fn (mixed $option): string => $optionWords[(string) $option] ?? ucfirst(str_replace('_', ' ', (string) $option));
     @endphp
 
     <x-ui.page-header :title="$manifest->name" description="Integration settings" :help="$manifest->description" icon="plug">
-        <x-ui.button variant="secondary" icon="arrow-right" :href="route('admin.integrations.index')">Back to Integrations</x-ui.button>
+        @if ($returnMarker !== null)<x-ui.button variant="secondary" icon="arrow-right" :href="$backUrl">Back to Printing</x-ui.button>@else<x-ui.button variant="secondary" icon="arrow-right" :href="route('admin.integrations.index')">Back to Integrations</x-ui.button>@endif
     </x-ui.page-header>
 
     <form method="POST" action="{{ $action }}" class="rounded-2xl bg-white border border-slate-200 p-4 grid gap-4 md:grid-cols-2" autocomplete="off" data-integration-form>
         @csrf
+        @if ($returnMarker !== null)<input type="hidden" name="return" value="{{ $returnMarker }}">@endif
         <div class="md:col-span-2">
             <label class="text-xs uppercase text-slate-500" for="name">Name <span class="text-red-600">*</span></label>
             <input id="name" name="name" value="{{ old('name', $instance->name ?? app(\App\Support\UiTextLocalizer::class)->translatePlain($manifest->name, app()->getLocale())['text']) }}" maxlength="120" required class="{{ $inputClass }}" />
@@ -72,7 +75,7 @@
 
         <div class="md:col-span-2 flex gap-2">
             <button class="rounded bg-skyline text-white px-4 py-2 text-sm">Save</button>
-            <a href="{{ route('admin.integrations.index') }}" class="rounded bg-slate-100 text-slate-700 px-4 py-2 text-sm">Cancel</a>
+            <a href="{{ $backUrl }}" class="rounded bg-slate-100 text-slate-700 px-4 py-2 text-sm">Cancel</a>
         </div>
         <p class="md:col-span-2 text-xs text-slate-500">Secret values are stored encrypted and are never shown again after saving. Saving does not switch the integration on; test it first.</p>
     </form>

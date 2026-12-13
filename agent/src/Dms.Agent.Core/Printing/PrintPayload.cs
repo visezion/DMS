@@ -14,8 +14,13 @@ public sealed record PrinterSpec(
     int Port,
     string Protocol,
     string LprQueue,
-    string Driver)
+    string Driver,
+    PrinterSettings? Settings = null,
+    string? PrintTicket = null)
 {
+    /// <summary>True when the printer entry carries printer defaults (agent 1.13.0+ field).</summary>
+    public bool HasSettings => Settings is not null || PrintTicket is not null;
+
     public const string Ipp = "ipp";
     public const string Smb = "smb";
     public const string TcpIp = "tcpip";
@@ -37,7 +42,7 @@ public sealed record PrinterSpec(
 
 public sealed record PaperCutDesired(bool Present, string ServerName, string ServerIp, string ServerPort);
 
-public sealed record PrintPayload(string DesiredHash, bool ManagePrinters, IReadOnlyList<PrinterSpec> Printers, PaperCutDesired? PaperCut)
+public sealed record PrintPayload(string DesiredHash, bool ManagePrinters, IReadOnlyList<PrinterSpec> Printers, PaperCutDesired? PaperCut, DefaultPrinterDesired? DefaultPrinter = null)
 {
     /// <summary>Parses and validates the whole payload; one bad entry throws <see cref="PayloadException"/> and nothing may change.</summary>
     public static PrintPayload Parse(PayloadReader payload)
@@ -75,10 +80,28 @@ public sealed record PrintPayload(string DesiredHash, bool ManagePrinters, IRead
             printers.Add(spec);
         }
 
-        return new PrintPayload(hash.ToLowerInvariant(), manage, printers, ParsePaperCut(payload));
+        return new PrintPayload(hash.ToLowerInvariant(), manage, printers, ParsePaperCut(payload), PrintSettingsRules.ParseDefaultPrinter(payload, printers));
     }
 
     private static PrinterSpec ParsePrinter(PayloadReader e)
+    {
+        PrinterSpec spec = ParseConnection(e);
+        PrinterSettings? settings = e.Has("settings") ? PrintSettingsRules.ParseSettings(e.GetObject("settings")!) : null;
+        string? ticket = e.GetString("print_ticket") is { } t ? PrintSettingsRules.ParseTicket(t) : null;
+        if (settings is null && ticket is null)
+        {
+            return spec;
+        }
+
+        if (spec.Kind == PrinterSpec.Smb)
+        {
+            throw new PayloadException("Shared (smb) printers take their settings from the print server; 'settings' and 'print_ticket' are not allowed.");
+        }
+
+        return spec with { Settings = settings, PrintTicket = ticket };
+    }
+
+    private static PrinterSpec ParseConnection(PayloadReader e)
     {
         string key = e.RequireString("key");
         if (!Guid.TryParseExact(key, "D", out _))
@@ -207,6 +230,23 @@ public static class PrintRules
     public static Regex Sha256 { get; } = new(@"^[0-9a-fA-F]{64}\z", Options);
 
     public static Regex PortText { get; } = new(@"^[0-9]{1,5}\z", Options);
+
+    /// <summary>A name Windows lists a DMS printer under: a printer name, or <c>\\host\queue</c> of a machine connection.</summary>
+    public static bool IsLocalName(string value)
+    {
+        if (Name.IsMatch(value))
+        {
+            return true;
+        }
+
+        if (!value.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        string[] parts = value[2..].Split('\\');
+        return parts.Length == 2 && Host.IsMatch(parts[0]) && Queue.IsMatch(parts[1]);
+    }
 
     private static readonly Regex IppUrlPattern = new(@"^(ipps?)://([^/:?#@\s]+)(?::([0-9]{1,5}))?(/[A-Za-z0-9._/-]{0,200})\z", Options);
 

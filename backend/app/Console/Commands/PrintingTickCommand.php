@@ -30,6 +30,11 @@ class PrintingTickCommand extends Command
                 report($e);
             }
             try {
+                app(\App\Services\Printing\PrintCaptureService::class)->expireStale();
+            } catch (Throwable $e) {
+                report($e);
+            }
+            try {
                 $papercut = ConnectorInstance::firstEnabled('papercut');
                 if ($papercut !== null) {
                     app(PaperCutStatus::class)->refresh($papercut);

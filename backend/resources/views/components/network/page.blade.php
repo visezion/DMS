@@ -22,8 +22,10 @@
         @if (is_string($networkStatus) && $networkStatus !== '')
             <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-network-status>{{ $networkStatus }}</section>
         @endif
-        @if ($errors->any())
-            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</section>
+        {{-- Only the errors the page does not show under a field itself. --}}
+        @php $slotHtml = (string) $slot; $summary = array_values(array_filter(array_unique($errors->all()), fn ($m) => ! str_contains($slotHtml, 'data-field-error>'.e((string) $m).'<'))); @endphp
+        @if ($summary !== [])
+            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">@foreach ($summary as $message)<p>{{ $message }}</p>@endforeach</section>
         @endif
         {{ $slot }}
     </div>

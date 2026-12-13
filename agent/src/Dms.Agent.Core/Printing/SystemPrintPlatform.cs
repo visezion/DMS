@@ -18,7 +18,8 @@ public interface IPrintProcess
 
 public sealed class SystemPrintProcess : IPrintProcess
 {
-    public const int MaxCapturedChars = 256 * 1024;
+    /// <summary>Print capabilities of some drivers are large, and ConvertTo-Json escapes every angle bracket (6 characters each).</summary>
+    public const int MaxCapturedChars = 8 * 1024 * 1024;
 
     public async Task<PrintProcessResult> RunAsync(string exe, IReadOnlyList<string> args, string? stdin, TimeSpan timeout, CancellationToken ct)
     {
@@ -173,11 +174,76 @@ try {
             if ($users.Count -eq 0) { Remove-PrinterPort -Name $portName -ErrorAction SilentlyContinue }
         }
         Write-Result $true '' $null
+    } elseif ($action -eq 'get_config') {
+        $cfg = Get-PrintConfiguration -PrinterName ([string]$req.name)
+        Write-Result $true '' ([pscustomobject]@{ capabilities = [string]$cfg.PrintCapabilitiesXML; ticket = [string]$cfg.PrintTicketXML })
+    } elseif ($action -eq 'set_config') {
+        $name = [string]$req.name
+        Set-PrintConfiguration -PrinterName $name -PrintTicketXml ([string]$req.ticket)
+        $after = Get-PrintConfiguration -PrinterName $name
+        Write-Result $true '' ([pscustomobject]@{ ticket = [string]$after.PrintTicketXML })
+    } elseif ($action -eq 'default_task') {
+        $taskAction = New-ScheduledTaskAction -Execute ([string]$req.exe) -Argument ([string]$req.arguments)
+        $trigger = New-ScheduledTaskTrigger -AtLogOn
+        $principal = New-ScheduledTaskPrincipal -GroupId 'S-1-5-32-545' -RunLevel Limited
+        $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -MultipleInstances IgnoreNew
+        Register-ScheduledTask -TaskPath '\DMS\' -TaskName 'Default printer' -Action $taskAction -Trigger $trigger -Principal $principal -Settings $settings -Description 'Sets the default printer chosen in DMS for the person who signs in.' -Force | Out-Null
+        if ([bool]$req.start) { Start-ScheduledTask -TaskPath '\DMS\' -TaskName 'Default printer' -ErrorAction SilentlyContinue }
+        Write-Result $true '' $null
+    } elseif ($action -eq 'default_task_status') {
+        $found = @(Get-ScheduledTask -TaskPath '\DMS\' -TaskName 'Default printer' -ErrorAction SilentlyContinue)
+        Write-Result $true '' ($found.Count -gt 0)
+    } elseif ($action -eq 'remove_default_task') {
+        $found = @(Get-ScheduledTask -TaskPath '\DMS\' -TaskName 'Default printer' -ErrorAction SilentlyContinue)
+        if ($found.Count -gt 0) { Unregister-ScheduledTask -TaskPath '\DMS\' -TaskName 'Default printer' -Confirm:$false }
+        Write-Result $true '' $null
     } else {
         Write-Result $false 'unknown action' $null
     }
 } catch {
     Write-Result $false ([string]$_.Exception.Message) $null
+}
+""".ReplaceLineEndings("\r\n"));
+
+    /// <summary>
+    /// <c>dms-default-printer.ps1</c>: runs as the person who signs in (task <c>\DMS\Default printer</c>, group BUILTIN\Users). Reads the file the
+    /// agent wrote, waits up to 60 seconds for the printer, sets it as the default with <c>Win32_Printer.SetDefaultPrinter</c>, turns off
+    /// "Let Windows manage my default printer" and records the stamp (set_once: once per stamp). No network, no other actions. Exit codes:
+    /// 0 done or nothing to do, 1 error, 2 invalid file, 3 printer not found, 4 Windows refused.
+    /// </summary>
+    public static readonly ShippedScript UserScript = new("dms-default-printer.ps1", """
+$ErrorActionPreference = 'Stop'
+try {
+    $path = Join-Path $env:ProgramData 'DMS\Printing\default-printer.json'
+    if (-not (Test-Path -LiteralPath $path)) { exit 0 }
+    $cfg = Get-Content -LiteralPath $path -Raw -Encoding UTF8 | ConvertFrom-Json
+    $name = [string]$cfg.printer
+    $mode = [string]$cfg.mode
+    $stamp = [string]$cfg.stamp
+    if ($name.Length -eq 0 -or $name.Length -gt 200 -or $stamp -notmatch '^[0-9a-f]{16}$' -or ($mode -ne 'set_once' -and $mode -ne 'always')) { exit 2 }
+    $dmsKey = 'HKCU:\Software\DMS\Printing'
+    if ($mode -eq 'set_once') {
+        $previous = Get-ItemProperty -LiteralPath $dmsKey -Name 'DefaultPrinterStamp' -ErrorAction SilentlyContinue
+        if ($null -ne $previous -and [string]$previous.DefaultPrinterStamp -eq $stamp) { exit 0 }
+    }
+    $escaped = $name.Replace('\', '\\').Replace("'", "\'")
+    $printer = $null
+    for ($i = 0; $i -lt 30; $i++) {
+        $printer = Get-CimInstance -ClassName Win32_Printer -Filter "Name='$escaped'" -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -ne $printer) { break }
+        Start-Sleep -Seconds 2
+    }
+    if ($null -eq $printer) { exit 3 }
+    $windowsKey = 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\Windows'
+    if (-not (Test-Path -LiteralPath $windowsKey)) { New-Item -Path $windowsKey -Force | Out-Null }
+    Set-ItemProperty -LiteralPath $windowsKey -Name 'LegacyDefaultPrinterMode' -Value 1 -Type DWord
+    $result = Invoke-CimMethod -InputObject $printer -MethodName SetDefaultPrinter
+    if ($null -ne $result -and [int]$result.ReturnValue -ne 0) { exit 4 }
+    if (-not (Test-Path -LiteralPath $dmsKey)) { New-Item -Path $dmsKey -Force | Out-Null }
+    Set-ItemProperty -LiteralPath $dmsKey -Name 'DefaultPrinterStamp' -Value $stamp -Type String
+    exit 0
+} catch {
+    exit 1
 }
 """.ReplaceLineEndings("\r\n"));
 }
@@ -264,6 +330,48 @@ public sealed class SystemPrintPlatform : IPrintPlatform
     {
         Require(PrintRules.Driver.IsMatch(driver));
         JsonElement? data = await RunScriptAsync(new { action = "driver", driver }, ct).ConfigureAwait(false);
+        return data is { ValueKind: JsonValueKind.True };
+    }
+
+    public async Task<PrintConfiguration> GetPrintConfigurationAsync(string localName, CancellationToken ct)
+    {
+        Require(PrintRules.IsLocalName(localName));
+        JsonElement data = await RunScriptAsync(new { action = "get_config", name = localName }, ct).ConfigureAwait(false) ?? throw new InvalidOperationException("The printer configuration could not be read.");
+        string caps = Str(data, "capabilities");
+        string ticket = Str(data, "ticket");
+        if (caps.Length == 0 || ticket.Length == 0)
+        {
+            throw new InvalidOperationException("Windows returned no print capabilities or ticket for this printer.");
+        }
+
+        return new PrintConfiguration(caps, ticket);
+    }
+
+    public async Task<PrintTicketWrite> SetPrintTicketAsync(string name, string ticketXml, CancellationToken ct)
+    {
+        Require(PrintRules.Name.IsMatch(name) && ticketXml.Length > 0 && ticketXml.Length <= PrintTicketBuilder.MaxCapabilitiesChars);
+        (bool ok, string message, JsonElement? data) = await RunScriptCoreAsync(new { action = "set_config", name, ticket = ticketXml }, ct).ConfigureAwait(false);
+        return new PrintTicketWrite(ok, message, data is { } d ? Str(d, "ticket") : string.Empty);
+    }
+
+    public Task<PlatformResult> RegisterDefaultPrinterTaskAsync(bool start, CancellationToken ct)
+    {
+        string userScript = _scripts.Ensure(PrintingScripts.UserScript);
+        if (userScript.Contains('"'))
+        {
+            throw new ArgumentException("Invalid script path.");
+        }
+
+        string exe = Path.Combine(_systemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
+        string arguments = $"-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"{userScript}\"";
+        return ScriptResultAsync(new { action = "default_task", exe, arguments, start }, ct);
+    }
+
+    public Task<PlatformResult> RemoveDefaultPrinterTaskAsync(CancellationToken ct) => ScriptResultAsync(new { action = "remove_default_task" }, ct);
+
+    public async Task<bool> DefaultPrinterTaskPresentAsync(CancellationToken ct)
+    {
+        JsonElement? data = await RunScriptAsync(new { action = "default_task_status" }, ct).ConfigureAwait(false);
         return data is { ValueKind: JsonValueKind.True };
     }
 

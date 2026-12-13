@@ -49,13 +49,15 @@ class RelayAdminController extends Controller
             'relay_id' => ['required', 'string', 'max:128', 'regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/', Rule::unique('relays', 'relay_id')],
             'name' => ['required', 'string', 'max:190'],
             'site' => ['nullable', 'string', 'max:190'],
-            'url' => ['nullable', 'url:http,https', 'max:500'],
+            'url' => ['nullable', 'url:https', 'max:500', 'regex:#^https://[^/\s:@]+#i'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'client_cert_serial' => ['nullable', 'string', 'max:128', 'regex:'.self::SERIAL_PATTERN],
             'client_cert_fingerprint' => ['nullable', 'string', 'max:128', 'regex:'.self::FINGERPRINT_PATTERN],
         ], [
             // Said in full: "format is invalid" did not tell what a relay id may look like (GUI test).
             'relay_id.regex' => 'A relay id may only hold letters, digits, dots, dashes and underscores, and must start with a letter or digit (for example branch-north).',
+            'url.url' => 'The address devices use must start with https:// and name a server, for example https://relay.branch.example.org.',
+            'url.regex' => 'The address devices use must start with https:// and name a server, for example https://relay.branch.example.org.',
             'client_cert_serial.regex' => 'The certificate serial number must be hexadecimal (digits 0-9 and letters A-F, optionally separated by colons).',
             'client_cert_fingerprint.regex' => 'The SHA-256 fingerprint must be 64 hexadecimal characters (digits 0-9 and letters A-F), optionally written as 32 pairs separated by colons.',
         ]);
@@ -64,7 +66,7 @@ class RelayAdminController extends Controller
 
         return redirect()->route('admin.relays.index')
             ->with('status', 'Relay registered. Copy the token now: it is shown once.')
-            ->with('relay_token', ['relay_id' => $relay->relay_id, 'token' => $issued['token'], 'expires_at' => $issued['expires_at']->copy()->locale(app()->getLocale())->isoFormat('LLL')]);
+            ->with('relay_token', ['relay_id' => $relay->relay_id, 'token' => $issued['token'], 'expires_at' => \App\Support\Protection\ProtectionFormat::dateTime($issued['expires_at'])]);
     }
 
     public function update(Request $request, string $relayId): RedirectResponse
@@ -74,11 +76,13 @@ class RelayAdminController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:190'],
             'site' => ['nullable', 'string', 'max:190'],
-            'url' => ['nullable', 'url:http,https', 'max:500'],
+            'url' => ['nullable', 'url:https', 'max:500', 'regex:#^https://[^/\s:@]+#i'],
             'notes' => ['nullable', 'string', 'max:2000'],
             'client_cert_serial' => ['nullable', 'string', 'max:128', 'regex:'.self::SERIAL_PATTERN],
             'client_cert_fingerprint' => ['nullable', 'string', 'max:128', 'regex:'.self::FINGERPRINT_PATTERN],
         ], [
+            'url.url' => 'The address devices use must start with https:// and name a server, for example https://relay.branch.example.org.',
+            'url.regex' => 'The address devices use must start with https:// and name a server, for example https://relay.branch.example.org.',
             'client_cert_serial.regex' => 'The certificate serial number must be hexadecimal (digits 0-9 and letters A-F, optionally separated by colons).',
             'client_cert_fingerprint.regex' => 'The SHA-256 fingerprint must be 64 hexadecimal characters (digits 0-9 and letters A-F), optionally written as 32 pairs separated by colons.',
         ]);
@@ -108,7 +112,7 @@ class RelayAdminController extends Controller
         }
 
         return back()->with('status', 'New enrolment token created. Copy it now: it is shown once. Any earlier open token stopped working.')
-            ->with('relay_token', ['relay_id' => $relay->relay_id, 'token' => $issued['token'], 'expires_at' => $issued['expires_at']->copy()->locale(app()->getLocale())->isoFormat('LLL')]);
+            ->with('relay_token', ['relay_id' => $relay->relay_id, 'token' => $issued['token'], 'expires_at' => \App\Support\Protection\ProtectionFormat::dateTime($issued['expires_at'])]);
     }
 
     public function revokeToken(Request $request, string $relayId): RedirectResponse
@@ -142,6 +146,19 @@ class RelayAdminController extends Controller
         $this->relays->revoke(Relay::query()->findOrFail($relayId), $user->id, $data['reason'] ?? null);
 
         return back()->with('status', 'Relay revoked. It cannot be enrolled again; register a new relay to replace it.');
+    }
+
+    /** Removes a revoked relay for good (its id can then be registered again). Audited. */
+    public function destroy(Request $request, string $relayId): RedirectResponse
+    {
+        $user = $this->manager($request);
+        $relay = Relay::query()->findOrFail($relayId);
+        if ($relay->status !== Relay::STATUS_REVOKED) {
+            return back()->withErrors(['relay' => 'Only a revoked relay can be removed. Revoke it first.']);
+        }
+        $this->relays->remove($relay, $user->id);
+
+        return back()->with('status', 'Relay removed. Its id can be registered again.');
     }
 
     private function viewer(Request $request): User

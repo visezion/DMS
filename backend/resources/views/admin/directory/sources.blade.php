@@ -47,8 +47,8 @@
         @csrf
         <h3 class="font-semibold md:col-span-2">Sign-in and privileged access policy</h3>
         <label class="text-sm flex items-start gap-2 md:col-span-2"><input type="checkbox" name="local_login" value="1" @checked($policy['local_login']) @disabled(!$isPlatformAdmin) class="mt-1"> Allow local password sign-in for everyone. When off, only platform administrators with MFA can still sign in locally (break-glass); everyone else uses single sign-on.</label>
-        <div><label class="text-xs uppercase text-slate-500">Longest temporary admin period (minutes)</label><input type="number" name="max_minutes" min="5" max="1440" value="{{ $policy['max_minutes'] }}" class="{{ $inputClass }}"></div>
-        <div><label class="text-xs uppercase text-slate-500">Change the password this many minutes after it was shown</label><input type="number" name="rotate_after_reveal_minutes" min="1" max="1440" value="{{ $policy['rotate_after_reveal_minutes'] }}" class="{{ $inputClass }}"></div>
+        <div><label class="text-xs uppercase text-slate-500">Longest temporary admin period (minutes)</label><input type="number" name="max_minutes" min="5" max="1440" value="{{ old('max_minutes', $policy['max_minutes']) }}" class="{{ $inputClass }} @error('max_minutes') is-invalid @enderror"><x-ui.field-error name="max_minutes" /></div>
+        <div><label class="text-xs uppercase text-slate-500">Change the password this many minutes after it was shown</label><input type="number" name="rotate_after_reveal_minutes" min="1" max="1440" value="{{ old('rotate_after_reveal_minutes', $policy['rotate_after_reveal_minutes']) }}" class="{{ $inputClass }} @error('rotate_after_reveal_minutes') is-invalid @enderror"><x-ui.field-error name="rotate_after_reveal_minutes" /></div>
         <div class="md:col-span-2"><button class="rounded bg-skyline text-white px-4 py-2 text-sm">Save policy</button></div>
     </form>
 </x-admin-layout>

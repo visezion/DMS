@@ -23,6 +23,12 @@ RUN apk add --no-cache 'cmd:samba-tool' \
 RUN apk add --no-cache wimlib 'cmd:net' \
     && wimlib-imagex --version > /dev/null \
     && command -v net > /dev/null
+
+# Printing: smbclient lists the shared printers of a Windows or Samba print server ("smbclient -g -L host"; its -g output names the
+# type of every share, so printers can be told from disks). Read only. The build fails here if it does not work.
+RUN apk add --no-cache 'cmd:smbclient' \
+    && smbclient --version > /dev/null \
+    && command -v smbclient > /dev/null
 COPY deploy/docker/php/conf.d/dms.ini /usr/local/etc/php/conf.d/zz-dms.ini
 
 RUN apk add --no-cache \

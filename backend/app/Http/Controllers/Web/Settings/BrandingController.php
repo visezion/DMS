@@ -42,6 +42,11 @@ class BrandingController extends Controller
             'remove_logo' => ['nullable', 'boolean'],
             'remove_favicon' => ['nullable', 'boolean'],
             'reset_defaults' => ['nullable', 'boolean'],
+        ], [], [
+            'project_name' => trans('validation.labels.field_project_name'), 'project_tagline' => trans('validation.labels.field_project_tagline'),
+            'primary_color' => trans('validation.labels.field_primary_color'), 'accent_color' => trans('validation.labels.field_accent_color'),
+            'background_color' => trans('validation.labels.field_background_color'), 'sidebar_tint' => trans('validation.labels.field_sidebar_tint'),
+            'border_radius_px' => trans('validation.labels.field_border_radius'), 'logo' => trans('validation.labels.field_logo'), 'favicon' => trans('validation.labels.field_favicon'),
         ]);
 
         if ($request->boolean('reset_defaults')) {

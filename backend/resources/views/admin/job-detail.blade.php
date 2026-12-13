@@ -250,17 +250,23 @@
             <div class="jd-panel rounded-2xl p-4 xl:col-span-1">
                 <h3 class="font-semibold text-slate-900">Job Metadata</h3>
                 <div class="mt-3 space-y-3 text-sm">
+                    @if (filled($targetName ?? null))
+                        <div>
+                            <p class="jd-label">{{ (string) $job->target_type === 'group' ? 'Group' : 'Device' }}</p>
+                            <p class="mt-1 text-slate-800"><a href="{{ $targetUrl }}" class="underline" translate="no">{{ $targetName }}</a></p>
+                        </div>
+                    @endif
                     <div>
                         <p class="jd-label">Target ID</p>
                         <p class="jd-mono mt-1 text-xs text-slate-700 break-all">{{ $job->target_id }}</p>
                     </div>
                     <div>
                         <p class="jd-label">Created</p>
-                        <p class="mt-1 text-slate-800">{{ $job->created_at?->isoFormat('L LT') }}</p>
+                        <p class="mt-1 text-slate-800">{{ $job->created_at?->isoFormat('YYYY-MM-DD HH:mm') }}</p>
                     </div>
                     <div>
                         <p class="jd-label">Updated</p>
-                        <p class="mt-1 text-slate-800">{{ $job->updated_at?->isoFormat('L LT') }}</p>
+                        <p class="mt-1 text-slate-800">{{ $job->updated_at?->isoFormat('YYYY-MM-DD HH:mm') }}</p>
                     </div>
                     <div>
                         <p class="jd-label">Current Status</p>
@@ -314,7 +320,7 @@
                                         @if(isset($deviceNames[$run->device_id]))<span translate="no">{{ $deviceNames[$run->device_id] }}</span>@else Unknown Device @endif
                                         <span class="jd-mono text-xs text-slate-500">({{ $run->device_id }})</span>
                                     </p>
-                                    <p class="mt-1 text-xs text-slate-500"><span>Attempt</span> {{ $run->attempt_count ?? 0 }} | <span>Updated</span> {{ $run->updated_at?->isoFormat('L LT') }}</p>
+                                    <p class="mt-1 text-xs text-slate-500"><span>Attempt</span> {{ $run->attempt_count ?? 0 }} | <span>Updated</span> {{ $run->updated_at?->isoFormat('YYYY-MM-DD HH:mm') }}</p>
                                 </div>
                                 <div class="text-right">
                                     <p><span class="rounded-full px-2 py-1 text-xs {{ $runTone }}">{{ \App\Support\Admin\JobTypeLabel::statusLabel($run->status) }}</span></p>

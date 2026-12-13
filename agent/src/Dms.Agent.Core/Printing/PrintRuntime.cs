@@ -38,7 +38,9 @@ public sealed class PrintRuntime
     public static PrintRuntime CreateDefault(string agentStateDirectory, Action<string>? harden)
     {
         var ledger = new PrintLedger(Path.Combine(agentStateDirectory, "printing"), harden);
-        var reconciler = new PrintReconciler(new SystemPrintPlatform(), ledger, new SystemWppState(), new PaperCutClientConfigurator(new SystemPaperCutHost(), ledger));
+        var platform = new SystemPrintPlatform();
+        var defaultPrinter = new DefaultPrinterTask(platform, ledger, DefaultPrinterTask.DefaultDirectory(), DefaultPrinterTask.SecureDirectory);
+        var reconciler = new PrintReconciler(platform, ledger, new SystemWppState(), new PaperCutClientConfigurator(new SystemPaperCutHost(), ledger), defaultPrinter);
         return new PrintRuntime(reconciler, ledger);
     }
 

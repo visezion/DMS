@@ -23,12 +23,27 @@
     </section>
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-run-usage>
         <h3 class="text-lg font-semibold text-slate-900">Recent classes</h3>
+        <p class="text-xs text-slate-500">@if ($orgTz)<span>Times are shown in the time zone</span> <span translate="no">{{ $tz }}</span>@else<span>Times are shown in the time zone of your browser:</span> <span translate="no" data-browser-zone>{{ $tz }}</span>@endif</p>
         <ul class="mt-2 divide-y divide-slate-100 text-sm">
             @forelse ($runs as $run)
-                <li class="py-2" data-run-usage-row><span translate="no">{{ $run->starts_at->timezone(config('app.timezone'))->format('Y-m-d H:i') }}</span> &middot; <strong translate="no">{{ $run->title }}</strong> <span translate="no">{{ $rooms[$run->room_id]->name ?? '' }}</span>: <span>{{ $summary[$run->id]['students'] ?? 0 }} user(s) on {{ $summary[$run->id]['pcs'] ?? 0 }} PC(s)</span></li>
+                <li class="py-2" data-run-usage-row><span translate="no" data-utc="{{ $run->starts_at->utc()->toIso8601String() }}" data-fmt="datetime">{{ $run->starts_at->timezone($tz)->format('Y-m-d H:i') }}</span> &middot; <strong translate="no">{{ $run->title }}</strong> <span translate="no">{{ $rooms[$run->room_id]->name ?? '' }}</span>: <span>{{ $summary[$run->id]['students'] ?? 0 }} user(s) on {{ $summary[$run->id]['pcs'] ?? 0 }} PC(s)</span></li>
             @empty
                 <li class="py-2 text-slate-500">No classes have run yet.</li>
             @endforelse
         </ul>
     </section>
+@unless ($orgTz)
+    <script>
+        (function () {
+            var zone = ''; try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+            if (!zone) { return; }
+            document.querySelectorAll('[data-browser-zone]').forEach(function (n) { n.textContent = zone; });
+            function p(v) { return (v < 10 ? '0' : '') + v; }
+            document.querySelectorAll('[data-utc]').forEach(function (n) {
+                var d = new Date(n.getAttribute('data-utc')); if (isNaN(d)) { return; }
+                n.textContent = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+            });
+        })();
+    </script>
+    @endunless
 </x-classroom.page>

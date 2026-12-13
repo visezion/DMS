@@ -22,13 +22,13 @@
                 @csrf
                 <div>
                     <label class="mb-1 block text-xs font-medium text-slate-600">Title</label>
-                    <input name="title" value="{{ old('title') }}" required maxlength="180" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
-                    @error('title')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                    <input name="title" value="{{ old('title') }}" required maxlength="180" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm @error('title') is-invalid @enderror" />
+                    <x-ui.field-error name="title" />
                 </div>
                 <div>
                     <label class="mb-1 block text-xs font-medium text-slate-600">Note Body</label>
-                    <textarea name="body" rows="8" required maxlength="20000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">{{ old('body') }}</textarea>
-                    @error('body')<p class="mt-1 text-xs text-red-600">{{ $message }}</p>@enderror
+                    <textarea name="body" rows="8" required maxlength="20000" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm @error('body') is-invalid @enderror">{{ old('body') }}</textarea>
+                    <x-ui.field-error name="body" />
                 </div>
                 <label class="inline-flex items-center gap-2 text-xs text-slate-700">
                     <input type="checkbox" name="is_pinned" value="1" @checked(old('is_pinned')) class="rounded border-slate-300">

@@ -43,15 +43,15 @@
             <h3 class="text-lg font-semibold text-slate-900">Add a licence</h3>
             <form method="post" action="{{ route('admin.assets.licences.store') }}" class="mt-3 grid gap-3 md:grid-cols-3" data-license-form>
                 @csrf
-                <label class="text-xs text-slate-600">Name<input class="pr-field w-full" name="name" value="{{ old('name') }}" required maxlength="190"></label>
-                <label class="text-xs text-slate-600">Publisher<input class="pr-field w-full" name="publisher" value="{{ old('publisher') }}" maxlength="190"></label>
-                <label class="text-xs text-slate-600">Installed title contains<input class="pr-field w-full" name="match_pattern" value="{{ old('match_pattern') }}" required maxlength="190" placeholder="for example: office 365"></label>
-                <label class="text-xs text-slate-600">Seats<input class="pr-field w-full" type="number" name="seats" value="{{ old('seats') }}" min="0" required></label>
-                <label class="text-xs text-slate-600">Expires<input class="pr-field w-full" type="date" name="expires_at" value="{{ old('expires_at') }}"></label>
-                <label class="text-xs text-slate-600">Supplier<input class="pr-field w-full" name="supplier" value="{{ old('supplier') }}" maxlength="190"></label>
-                <label class="text-xs text-slate-600">Licence key (stored encrypted, never shown in full again)<input class="pr-field w-full" type="password" name="license_key" autocomplete="new-password" maxlength="2000"></label>
-                <label class="text-xs text-slate-600">Cost<input class="pr-field w-full" type="number" step="0.01" min="0" name="cost" value="{{ old('cost') }}"></label>
-                <label class="text-xs text-slate-600">Invoice reference<input class="pr-field w-full" name="invoice_ref" value="{{ old('invoice_ref') }}" maxlength="120"></label>
+                <label class="text-xs text-slate-600">Name<input class="@error('name') is-invalid @enderror pr-field w-full" name="name" value="{{ old('name') }}" required maxlength="190"><x-ui.field-error name="name" /></label>
+                <label class="text-xs text-slate-600">Publisher<input class="@error('publisher') is-invalid @enderror pr-field w-full" name="publisher" value="{{ old('publisher') }}" maxlength="190"><x-ui.field-error name="publisher" /></label>
+                <label class="text-xs text-slate-600">Installed title contains<input class="@error('match_pattern') is-invalid @enderror pr-field w-full" name="match_pattern" value="{{ old('match_pattern') }}" required maxlength="190" placeholder="for example: office 365"><x-ui.field-error name="match_pattern" /></label>
+                <label class="text-xs text-slate-600">Seats<input class="@error('seats') is-invalid @enderror pr-field w-full" type="number" name="seats" value="{{ old('seats') }}" min="0" required><x-ui.field-error name="seats" /></label>
+                <label class="text-xs text-slate-600">Expires<input class="@error('expires_at') is-invalid @enderror pr-field w-full" type="date" name="expires_at" value="{{ old('expires_at') }}"><x-ui.field-error name="expires_at" /></label>
+                <label class="text-xs text-slate-600">Supplier<input class="@error('supplier') is-invalid @enderror pr-field w-full" name="supplier" value="{{ old('supplier') }}" maxlength="190"><x-ui.field-error name="supplier" /></label>
+                <label class="text-xs text-slate-600">Licence key (stored encrypted, never shown in full again)<input class="@error('license_key') is-invalid @enderror pr-field w-full" type="password" name="license_key" autocomplete="new-password" maxlength="2000"><x-ui.field-error name="license_key" /></label>
+                <label class="text-xs text-slate-600">Cost<input class="@error('cost') is-invalid @enderror pr-field w-full" type="number" step="0.01" min="0" name="cost" value="{{ old('cost') }}"><x-ui.field-error name="cost" /></label>
+                <label class="text-xs text-slate-600">Invoice reference<input class="@error('invoice_ref') is-invalid @enderror pr-field w-full" name="invoice_ref" value="{{ old('invoice_ref') }}" maxlength="120"><x-ui.field-error name="invoice_ref" /></label>
                 <div class="md:col-span-3"><button class="pr-btn" type="submit">Add licence</button></div>
             </form>
         </section>

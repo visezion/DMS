@@ -40,7 +40,7 @@ PaperCut client config and sends `printers: []` without removing anything: see `
 
 ## Tables
 
-- `printers`: `id` uuid, `tenant_id`, `name` (display name and the local Windows queue name; unique per tenant), `kind`
+- `printers`: `id` uuid, `tenant_id`, `name` (display name and the local Windows queue name; unique per tenant, ignoring case: Windows printer names are case insensitive), `kind`
   (`ipp` | `smb` | `tcpip`), `connector_instance_id` (nullable; required for `smb`, optional for `ipp`), `queue_name`
   (nullable; smb share or CUPS queue), `ipp_url` (nullable; direct IPP printers only), `host` (nullable; tcpip), `port`
   (nullable int; tcpip, default 9100), `protocol` (`raw` | `lpr`, tcpip), `lpr_queue` (nullable), `driver_name` (nullable;
@@ -68,7 +68,7 @@ sync now). Routes `admin.printing.*` in `routes/printing.php`.
 | `host` | `^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*$` (hostname or IPv4; no IPv6, no userinfo) |
 | `queue`, `lpr_queue` | `^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$` (no spaces, quotes, slashes, `@`, commas, leading `-`) |
 | `driver` | empty, or `^[A-Za-z0-9][A-Za-z0-9 ()._+,/-]{0,199}$` |
-| `ipp_url` | scheme `ipp` or `ipps`; host matches `host`; optional port 1-65535; path `^/[A-Za-z0-9._/-]{0,200}$`; no userinfo, query or fragment. For a printer on a `cups` connector the backend builds it: `ipps://<host>:<ipp_port>/printers/<queue>` (`ipp://` when `use_tls` is false) |
+| `ipp_url` | scheme `ipp` or `ipps`; host matches `host`; optional port 1-65535; path `^/[A-Za-z0-9._/-]{0,200}$`; no userinfo, query or fragment. The add and edit forms also accept `http://` and `https://` and store them as `ipp://` and `ipps://` (`PrintingRules::toIppAddress`, the same conversion as "add by address"); the agent only ever sees `ipp` or `ipps`. For a printer on a `cups` connector the backend builds it: `ipps://<host>:<ipp_port>/printers/<queue>` (`ipp://` when `use_tls` is false) |
 | `port` | integer 1-65535 |
 | `protocol` | `raw` or `lpr` |
 | PaperCut config | keys exactly `server-name`, `server-ip`, `server-port`; `server-name` and `server-ip` match `host` (or empty), `server-port` digits 1-65535 as a string |
@@ -129,6 +129,183 @@ Printer statuses: `installed`, `pending_logon`, `refused_wpp`, `conflict_existin
 `removed`, `pending_removal_logon`, `failed`. PaperCut statuses: `configured`, `not_installed`, `removed`, `unchanged`,
 `failed`, `not_managed`.
 
+## Print profiles
+
+A print profile is a named printer setup given to groups and PCs: printers with settings per printer, a default printer, a
+PaperCut client choice and a priority. Printer assignments (`printer_assignments`) keep working next to profiles.
+
+Tables (reversible migrations `2026_12_20_10000x`, tenant-scoped with `BelongsToTenant`):
+
+- `print_profiles`: `id`, `tenant_id`, `name` (unique per tenant, max 80), `description` (max 500), `priority` (0 to 1000,
+  default 50), `enabled`, `default_printer_id` (nullable; must be one of the profile's printers), `default_printer_mode`
+  (`none` | `set_once` | `always`), `papercut_mode` (`inherit` | `on` | `off`), `papercut_server` json (`server-name`,
+  `server-ip`, `server-port`; only with `on`, empty means the organization's server), `created_by`, timestamps.
+- `print_profile_printers`: `profile_id`, `printer_id`, `settings` json (section "Printer settings" below), `print_ticket_id`
+  (nullable), `sort`; unique (`profile_id`, `printer_id`). At most 50 printers per profile. An `smb` printer takes no
+  settings and no ticket.
+- `print_profile_assignments`: `profile_id`, `target_type` (`device` | `group`), `target_id`; unique triple.
+- `print_tickets`: `name`, `source` (`upload` | `captured`), `source_device_id`, `source_printer`, `xml` (at most 256 KB,
+  cleaned by `PrintTicketXml`), `sha256`, `created_by`.
+- `print_captures`: `device_id`, `printer_name`, `job_id`, `status` (`pending` | `done` | `failed`), `message`, `driver`,
+  `capabilities` json (at most 100 features of 200 options), `current` json, `print_ticket_id`, `created_by`.
+- Added columns: `print_device_states.settings_status`, `settings_message`; `print_device_syncs.default_printer_status`,
+  `default_printer_message`.
+
+Conflict rule (`PrintProfileResolver`). The enabled profiles of a PC are ordered:
+
+1. given to the PC itself before given through a group;
+2. higher `priority` first;
+3. name (alphabetical).
+
+| What | Comes from |
+|---|---|
+| Printers | the union of all profiles and the direct printer assignments |
+| Settings and PrintTicket of one printer | the first profile in the order that has the printer, all keys together (never mixed) |
+| Default printer | the first profile that sets one |
+| PaperCut client | the first profile whose `papercut_mode` is not `inherit`; otherwise the organization setting |
+
+Every case where a later profile loses is reported as a conflict (`kind` settings, default_printer or papercut). The
+profile page, the PC page and the group page show the order and the winners. A disabled profile reaches nothing.
+
+The agent writes only the settings the winning profile names, on top of what the printer has. "Leave as it is" means
+not touched, so a value that an earlier profile wrote stays on the printer until a profile names another value (seen in
+the TESTPC lab: after a higher-priority profile set colour, two-sided and the tray of the earlier profile remained).
+
+Changes sync at once: saving, giving, removing or deleting a profile calls `PrintSyncService::syncNow` for the PCs before
+and after the change (at most 50 PCs inside the request; the others are marked dirty and `dms:printing:tick` queues them
+within 5 minutes). A turned off profile reaches no PC. Captures the PC does not answer within an hour are marked failed by
+the tick. Giving a profile to a group of more than 25 PCs, or deleting one that reaches more than 25 PCs,
+asks for the admin's password again. Audit actions: `printing.profile.created`, `updated`, `deleted`, `duplicated`,
+`assigned`, `unassigned`, `exported`, `imported`, `printing.ticket.uploaded`, `printing.ticket.deleted`, `printing.capture.requested`.
+The success messages promise "at their next check-in" (a PC is reached when it next answers), not "at once".
+
+Uploads:
+
+- PrintTicket XML (`PrintTicketXml::clean` through `App\Support\SafeXml`): UTF-8 or UTF-16, at most 256 KB, no DOCTYPE or
+  ENTITY, no network (`LIBXML_NONET`), no processing instructions, root `psf:PrintTicket` in the Print Schema framework
+  namespace, only the elements PrintTicket, Feature, Option, ParameterInit, ParameterRef, Property, ScoredProperty and
+  Value, at most 4000 elements and depth 12. Stored re-serialized as UTF-8.
+- Profile files, format `dms.print-profile.v1` (JSON, at most 2 MB): the profile, its printers by name and address (print
+  server by connector name, never a secret) with settings and tickets. Import shows a plan first (reuse a printer with the
+  same name and address, create one, or refuse: same name with another address, or a print server that is not connected
+  here). The plan checks every part with the rules of the forms (profile name, priority, default and PaperCut mode, the
+  PaperCut server, and each new printer through `PrinterService::problems`, the same checks as saving a printer) and lists each
+  problem with its real reason; a file of the right format with bad values is never called "not a DMS print profile file".
+  Printer names are matched ignoring case. A failed preview is shown once and not kept; a valid one is kept in the session
+  until Import or Cancel, and a new upload replaces it. The imported profile starts turned off and given to nobody.
+- PrintTickets: listed on the Print profiles page (name, size, profiles that use it, date). `POST
+  admin/printing/profiles/tickets/{id}/delete` (`printing.manage`, audit `printing.ticket.deleted`) is refused while a printer of
+  a profile uses the ticket, naming the profile; captures that point at it are cleared.
+- Add a printer by address (`PrinterService::createFromAddress`): `http(s)://` and `ipp(s)://` become an `ipp` printer
+  (`https`/`ipps` as `ipps`); a shared printer path (two backslashes, host, backslash, queue) becomes `smb` and needs a
+  connected print server with that host. A printer with the same address is reused.
+
+Permissions: viewing needs `printing.view`; making, changing, importing, uploading and reading options need
+`printing.manage`; giving and removing need `printing.deploy`. Jobs of type `print_sync` and `print_capture` cannot be
+made by hand on the Jobs page.
+
+## Printer settings and default printer (agent 1.13.0 or newer: `PrintingRules::SETTINGS_MIN_AGENT_VERSION = '1.13.0'`)
+
+Print profiles (section "Print profiles" above) add optional fields to `print_sync`. `schema` stays 1. An agent older
+than 1.13.0 ignores unknown printer fields, so the server never sends `settings`, `print_ticket` or `default_printer` to
+it (the printers still go out) and shows "Settings need agent 1.13.0 or newer" (`settings_status = agent_too_old`).
+
+Extra fields of a printer entry (only `ipp` and `tcpip`; for `smb` the print server's queue defaults apply and the server
+sends neither field; an `smb` entry with one of them is an invalid payload):
+
+```json
+{
+  "key": "<uuid>", "name": "Lab 1 Printer", "kind": "ipp", "ipp_url": "ipps://print.example.org:631/printers/lab1",
+  "settings": {
+    "color": "mono", "duplex": "long_edge", "paper_size": "ISOA4", "orientation": "portrait", "collate": true,
+    "quality": "normal", "pages_per_sheet": 2,
+    "input_bin": {"ns": "http://schemas.microsoft.com/windows/2003/08/printing/printschemakeywords", "name": "AutoSelect"},
+    "media_type": {"ns": "http://schemas.microsoft.com/windows/2003/08/printing/printschemakeywords", "name": "Plain"},
+    "vendor": [{"feature": {"ns": "<uri>", "name": "PageXrxHalftone"}, "option": {"ns": "<uri>", "name": "Auto"}}]
+  },
+  "print_ticket": "<?xml version=\"1.0\"?><psf:PrintTicket ...>...</psf:PrintTicket>"
+}
+```
+
+| Field | Rule | Print Schema feature (psk = `http://schemas.microsoft.com/windows/2003/08/printing/printschemakeywords`) |
+|---|---|---|
+| `color` | `color`, `mono`, `grayscale` | psk:PageOutputColor: psk:Color, psk:Monochrome, psk:Grayscale |
+| `duplex` | `one_sided`, `long_edge`, `short_edge` | psk:JobDuplexAllDocumentsContiguously: psk:OneSided, psk:TwoSidedLongEdge, psk:TwoSidedShortEdge |
+| `paper_size` | `ISOA3`, `ISOA4`, `ISOA5`, `ISOA6`, `ISOB4`, `ISOB5`, `JISB4`, `JISB5`, `NorthAmericaLetter`, `NorthAmericaLegal`, `NorthAmericaTabloid`, `NorthAmericaExecutive`, `NorthAmericaStatement` | psk:PageMediaSize: psk:&lt;value&gt; |
+| `orientation` | `portrait`, `landscape` | psk:PageOrientation: psk:Portrait, psk:Landscape |
+| `collate` | boolean | psk:DocumentCollate: psk:Collated, psk:Uncollated |
+| `quality` | `draft`, `normal`, `high` | psk:PageOutputQuality: psk:Draft, psk:Normal, psk:High |
+| `pages_per_sheet` | integer 1, 2, 4, 6, 9 or 16 | psk:JobNUpAllDocumentsContiguously: the option whose ScoredProperty psk:PagesPerSheet has that value |
+| `input_bin`, `media_type` | `{ns, name}` | psk:PageInputBin, psk:PageMediaType: that option |
+| `vendor` | list of at most 20 `{feature:{ns,name}, option:{ns,name}}`, no feature twice | that feature: that option |
+| `ns` | URI, at most 200 characters, `^[A-Za-z][A-Za-z0-9+.-]*:[^\s"'<>]{1,190}$` | |
+| `name` | `^[A-Za-z_][A-Za-z0-9_.-]{0,99}$` | |
+| `print_ticket` | string, at most 262144 bytes UTF-8, no DTD, root `PrintTicket` in the framework namespace `http://schemas.microsoft.com/windows/2003/08/printing/printschemaframework` | the base ticket; the settings above are applied on top |
+
+Every settings key is optional; `settings` with no key is invalid (leave it out instead). Unknown keys inside
+`settings` are invalid (unlike unknown printer fields, which old agents must tolerate).
+
+Agent behaviour for settings:
+- Only for printers in the agent's ledger (created by DMS) whose status is `installed`; never for other printers.
+- The agent reads the printer's PrintCapabilities and PrintTicket (`Get-PrintConfiguration`), starts from `print_ticket`
+  (or the current ticket), and for each wanted value **copies the matching `psf:Option` element of the capabilities**
+  into the ticket's feature (so scored properties such as media size dimensions come from the driver itself). Then
+  `Set-PrintConfiguration -PrinterName <name> -PrintTicketXml <xml>` and reads the ticket back.
+- A feature or option the printer does not offer is skipped and listed in `not_supported`.
+- Settings are written only when the settings hash in the ledger changed or the read-back no longer matches.
+- These are the printer's defaults for every user. People can still change settings for one print job.
+
+Top-level field `default_printer` (null: DMS manages no default printer on this PC; remove its task if there is one):
+
+```json
+"default_printer": {"name": "Lab 1 Printer", "mode": "set_once", "stamp": "<16 lowercase hex>"}
+```
+
+- `name`: the local name of a printer in this payload (`\\host\queue` for `smb`). `mode`: `set_once` (set once per
+  `stamp`; people may change it afterwards) or `always` (set at every sign-in). `stamp` changes when the profile's
+  default changes.
+- The agent writes `ProgramData\DMS\Printing\default-printer.json` (`{printer, mode, stamp}`; SYSTEM and Administrators
+  full control, Users read) and registers the scheduled task `\DMS\Default printer` (group principal BUILTIN\Users,
+  trigger at logon) that runs the shipped script `dms-default-printer.ps1` as the signed-in person. The script waits up to
+  60 seconds for the printer, sets it with `Win32_Printer.SetDefaultPrinter`, sets
+  `HKCU\Software\Microsoft\Windows NT\CurrentVersion\Windows\LegacyDefaultPrinterMode = 1` and records the stamp in
+  `HKCU\Software\DMS\Printing\DefaultPrinterStamp`. The agent starts the task once after a change for people already
+  signed in.
+- `default_printer: null` removes the task and the file; people keep their current default.
+
+Result additions:
+
+```json
+{
+  "printers": [{"key": "<uuid>", "name": "Lab 1 Printer", "status": "installed", "message": "",
+                "settings": {"status": "applied", "message": "", "not_supported": ["paper_size"]}}],
+  "default_printer": {"status": "set", "message": ""}
+}
+```
+
+Settings statuses: `applied`, `unchanged`, `partial` (some values not supported), `not_supported` (none supported),
+`not_installed` (the printer is not installed yet), `failed`. Default printer statuses: `set` (task and file written),
+`unchanged`, `removed`, `not_managed`, `failed`.
+
+## Agent job `print_capture` (agent 1.13.0+, read only)
+
+Payload `{"printer_name": "<local name, rules of name or \\host\queue>"}`. The printer must be visible to the machine
+(`Get-Printer`). Nothing is changed. Result:
+
+```json
+{
+  "printer_name": "Lab 1 Printer", "driver": "Microsoft IPP Class Driver",
+  "features": [{"ns": "<uri>", "name": "PageInputBin", "display": "Paper source",
+                "options": [{"ns": "<uri>", "name": "AutoSelect", "display": "Automatically select"}]}],
+  "current": {"color": "color", "duplex": "one_sided", "paper_size": "ISOA4", "collate": true},
+  "print_ticket": "<xml>", "print_ticket_truncated": false
+}
+```
+
+At most 100 features and 200 options per feature; strings at most 200 characters; `print_ticket` at most 262144 bytes
+(else empty and `print_ticket_truncated` true). Options without a name are listed with `name` "" (they can only be used
+through `pages_per_sheet`). `current` holds only the values it could map to the settings above.
+
 ## Inventory section `printers` (agent 1.10.0+)
 
 ```json
@@ -150,6 +327,73 @@ Printer statuses: `installed`, `pending_logon`, `refused_wpp`, `conflict_existin
 `SshPrintServerRunner` runs them over `App\Support\Ssh\PinnedSshSession` (pinned host key, `env -i`, argv quoting).
 Each create/remove is password-confirmed, audited (`printing.queue.*`) and recorded in `print_server_changes`. On a Samba
 print server with `load printers = yes`, a new CUPS queue is shared as `\\<host>\<queue>` automatically.
+
+## Shared printers of Windows and Samba print servers (read only)
+
+A Windows print server (or Samba without SSH) cannot be managed, but its shared printers can be listed so nobody types share names.
+`App\Services\Printing\Server\SmbShareLister` runs `smbclient -g -L <vetted ip> -N` (or `-A <auth file>`) on the DMS server
+(Symfony Process, argument array, no shell, 15 s timeout; package `samba-client` in `deploy/docker/php/Dockerfile`). The `-g` output marks the
+type of every share (`Printer|name|comment`), so disks, `IPC$` and hidden `$` shares are dropped; names that fail `PrintingRules::QUEUE`
+(for example with spaces) are dropped and counted; at most 500 shares. The connector `smb_print_server` has the optional fields `smb_user`
+(`DOMAIN\user` or `user@domain`) and `smb_password` (a connector secret: stored encrypted, never shown again). Empty means anonymous.
+The password goes to smbclient only in an authentication file (0600, temp dir, deleted in `finally`), never on the command line, and is
+scrubbed from every error message; it is never logged or audited. Page: `GET admin/printing/servers/{id}/windows-shares` (ticked shares are
+added as `smb` printers with `POST` on the same path; both need `printing.manage`). Nothing is changed on the print server.
+Visible printer shares whose names DMS cannot send to a PC (spaces, for example) are named on the page (at most 50) with what to do:
+rename the share on the print server, or add the printer by its own network address.
+
+## Compatibility (what works today)
+
+| Where the printer is | How DMS adds it | Queue list from the server |
+|---|---|---|
+| CUPS server | `ipp`/`ipps` printer, or a queue import | Yes, over SSH (`lpstat`), when SSH is on and the host key is confirmed |
+| Samba with CUPS behind it | `smb` printer (`\\server\share`), or a queue import | Yes, over SSH, as for CUPS; also the share list |
+| Windows print server, Samba without SSH | `smb` printer (`\\server\share`) | The share list (smbclient, read only) |
+| A printer with no server (IPP Everywhere, network card) | `ipp`/`ipps` address, or `tcpip` (raw 9100 or LPR) | No |
+| PaperCut | PaperCut's own queues on the print server, as above; with authority `papercut_print_deploy` PaperCut Print Deploy adds the printers and DMS only sends the client settings | No |
+
+- PCs: Windows only (the DMS agent). Other systems are refused with the reason "does not run Windows".
+- Addresses: host names or IPv4. No IPv6, no WSD, no DNS-SD/Bonjour discovery, no SNMP probe.
+- `ipps` with a self-signed certificate works only when the PCs trust that certificate; DMS does not put it on the PCs.
+- Share and queue names: letters, digits, dot, dash and underscore (`PrintingRules::QUEUE`, the same rule in the agent).
+
+## Printers page and overview
+
+- Add by address on the Printers page (`POST admin/printing/printers/by-address`, `printing.manage`): the same parser as the profile quick
+  add (`PrinterService::createFromAddress`), then the printer's "Who gets this printer" section.
+- Give many printers to a group at once (`POST admin/printing/printers/assign-bulk`, `printing.deploy`): the same `PrinterService::assign`
+  per printer (audit, sync, duplicates skipped); a group of more than 25 PCs asks for the admin password. Importing queues can give the new
+  printers to a group in the same step.
+- Queue names a server listed in the last 15 minutes are offered in the printer form (cache, names only); "Load queue names" reads them
+  again on request. No SSH call happens on a page render.
+- The servers table says per server whether DMS can import queues and links the fix (turn on SSH, confirm the host key, or the share
+  list for Windows servers).
+- Every number of "PCs by printer sync status" opens `GET admin/printing/pcs?status=...` (`printing.view`): the PCs with that status
+  (worked out exactly like the counts, `PrintingOverview::statusMap`), when they last answered, why they were refused, and per printer
+  what went wrong. At most 200 PCs per status are listed.
+- The "assigned" setup step counts printers and print profiles given to groups and links to the print profiles.
+
+## PaperCut end to end
+
+`App\Services\Printing\PaperCutHealth` checks the whole chain in order and is shown on the PaperCut client page, in the PaperCut card of
+the overview and in the PaperCut step of the setup checklist (the first check that is not done is the next step, with a link that fixes it):
+
+1. The PaperCut connector is added and turned on.
+2. The PaperCut server answers (the cached status only; no network call on a page render).
+3. The client folder is uploaded (PaperCut client page).
+4. The client server address is set; a note when it differs from the connector address (fine when the PCs reach PaperCut another way).
+5. Groups get the client.
+6. PCs have the client installed (installed, failed, waiting: the package install runs).
+7. PCs wrote the client settings: `print_device_syncs.papercut_status` (migration `2026_12_20_100003`), stored by
+   `PrintResultIngestor::papercutResult` from the `papercut` block of every `print_sync` result: `configured`, `removed`, `not_managed`,
+   `not_installed` or `failed` (an unknown word is `failed`); the agent's `unchanged` is stored as what is in place (`configured` when the
+   job sent a server, `removed` when it sent off, `not_managed` when it sent nothing). `papercut_message` (500 characters, control
+   characters removed) and `papercut_at` go with it.
+8. No printer is in error on the PaperCut server (cached status).
+
+The device page has a "PaperCut on this PC" block when PaperCut is in use for that PC: client installed, client settings written (with the
+PC's message), and which PaperCut server address the PC gets and where it comes from (a print profile, the PaperCut client page or the
+connector).
 
 ## PaperCut connector
 

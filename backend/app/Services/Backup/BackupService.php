@@ -53,7 +53,7 @@ class BackupService
         try {
             $recipient = trim((string) $cfg['recipient']);
             if ($recipient === '' || (! BackupCrypto::isValidRecipient($recipient) && ! $this->isAge($recipient))) {
-                throw new RuntimeException('No backup encryption key is configured. Set a recipient (public key) first: backups are never written unencrypted.');
+                throw new RuntimeException('No backup passphrase is set. Set a backup passphrase first: backups are never written unencrypted.');
             }
             mkdir($stage, 0700, true);
             $db = $this->dumper->dump($stage.DIRECTORY_SEPARATOR.'db');

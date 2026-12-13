@@ -22,11 +22,11 @@
                     <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.message', ['roomId' => $room->id]) }}" data-action="message">Send message</button>
                 </div>
                 <div class="mt-3 flex flex-wrap gap-2 border-t border-slate-100 pt-3">
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.logoff', ['roomId' => $room->id]) }}" data-confirm-key="logoff" data-action="logoff">Sign users out</button>
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="restart" data-confirm-key="restart" data-action="restart">Restart</button>
-                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="shutdown" data-confirm-key="shutdown" data-action="shutdown">Shut down</button>
+                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.logoff', ['roomId' => $room->id]) }}" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Sign out the selected PCs? Unsaved work is lost.', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Sign out all PCs of this room? Unsaved work is lost.', app()->getLocale())['text'] }}" data-action="logoff">Sign users out</button>
+                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="restart" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Restart the selected PCs?', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Restart all PCs of this room?', app()->getLocale())['text'] }}" data-action="restart">Restart</button>
+                    <button type="submit" class="pr-btn pr-btn-secondary" formaction="{{ route('admin.classroom.room.power', ['roomId' => $room->id]) }}" name="action" value="shutdown" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Shut down the selected PCs?', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('Shut down all PCs of this room?', app()->getLocale())['text'] }}" data-action="shutdown">Shut down</button>
                     @if ($run)
-                        <button type="submit" class="pr-btn pr-btn-danger" formaction="{{ route('admin.classroom.room.end', ['roomId' => $room->id]) }}" data-confirm-key="end" data-action="end">End class</button>
+                        <button type="submit" class="pr-btn pr-btn-danger" formaction="{{ route('admin.classroom.room.end', ['roomId' => $room->id]) }}" data-confirm-ticked="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('End the class? Restrictions are removed, users are signed out and the PCs are reset.', app()->getLocale())['text'] }}" data-confirm-all="{{ app(\App\Support\UiTextLocalizer::class)->translatePlain('End the class? Restrictions are removed, users are signed out and the PCs are reset.', app()->getLocale())['text'] }}" data-action="end">End class</button>
                     @endif
                 </div>
                 {{-- With nothing ticked the buttons act on every PC of the room; that was not said anywhere (GUI test). --}}
@@ -58,19 +58,23 @@
         (function () {
             var form = document.getElementById('room-form');
             if (!form) { return; }
-            // [message when PCs are ticked, message when none is ticked and the button acts on every PC of the room]
-            var asks = {
-                logoff: ['Sign out the selected PCs? Unsaved work is lost.', 'Sign out all PCs of this room? Unsaved work is lost.'],
-                restart: ['Restart the selected PCs?', 'Restart all PCs of this room?'],
-                shutdown: ['Shut down the selected PCs?', 'Shut down all PCs of this room?'],
-                end: ['End the class? Restrictions are removed, users are signed out and the PCs are reset.', 'End the class? Restrictions are removed, users are signed out and the PCs are reset.']
-            };
+            // The in-page confirm window of the layout asks (it reads data-confirm-message of the form). The clicked button's
+            // target and value are copied into the form first, because the window submits the form without the button.
+            var extra = null;
             form.addEventListener('click', function (e) {
-                var btn = e.target.closest('[data-confirm-key]');
-                if (!btn || !asks[btn.getAttribute('data-confirm-key')]) { return; }
+                var btn = e.target.closest('button[type="submit"]');
+                if (!btn) { return; }
+                if (extra) { extra.remove(); extra = null; }
+                form.removeAttribute('data-confirm-message');
+                if (!btn.hasAttribute('data-confirm-ticked')) { return; }
                 var ticked = form.querySelector('input[name="device_ids[]"]:checked') !== null;
-                if (!window.confirm(asks[btn.getAttribute('data-confirm-key')][ticked ? 0 : 1])) { e.preventDefault(); }
-            });
+                form.setAttribute('data-confirm-message', btn.getAttribute(ticked ? 'data-confirm-ticked' : 'data-confirm-all'));
+                form.setAttribute('action', btn.getAttribute('formaction'));
+                if (btn.name) {
+                    extra = document.createElement('input'); extra.type = 'hidden'; extra.name = btn.name; extra.value = btn.value;
+                    form.appendChild(extra);
+                }
+            }, true);
             // The words shown on the cards come from this hidden list, so they are in the language of the page.
             function label(key) { var n = document.querySelector('[data-label="' + key + '"]'); return n ? n.textContent : key; }
             var url = @json(route('admin.classroom.room.state', ['roomId' => $room->id]));

@@ -1,14 +1,15 @@
-<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-card>
+<section id="papercut" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-card>
     <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="font-semibold text-slate-900">PaperCut</h3>
         @if ($papercutInstance === null)
             @if ($can['integrations'])
-                <x-ui.button size="sm" icon="plus" :href="route('admin.integrations.create', ['connector' => 'papercut'])">Connect PaperCut</x-ui.button>
+                <x-ui.button size="sm" icon="plus" :href="route('admin.integrations.create', ['connector' => 'papercut', 'return' => 'printing'])">Connect PaperCut</x-ui.button>
             @endif
         @elseif ($can['integrations'])
-            <a class="text-sm underline" href="{{ route('admin.integrations.edit', ['id' => $papercutInstance->id]) }}">Configure the connector</a>
+            <a class="text-sm underline" href="{{ route('admin.integrations.edit', ['id' => $papercutInstance->id, 'return' => 'printing']) }}">Configure the connector</a>
         @endif
     </div>
+    <x-printing.papercut-health class="mt-3" />
     @if ($papercutInstance === null)
         <p class="mt-2 text-sm text-slate-600">Not connected. Only needed if your organization runs PaperCut with its own licence. DMS only reads from PaperCut and never changes anything in it.</p>
     @else
@@ -47,14 +48,14 @@
                 </p>
             @endif
         @endif
-        <p class="mt-3 text-sm text-slate-600" data-papercut-package>
-            @if ($papercutPackage)
-                The PaperCut client package is chosen: DMS installs it on the PCs that get printers.
-            @else
-                No PaperCut client package is chosen yet.
-            @endif
-            <a class="underline" href="{{ route('admin.printing.settings') }}">{{ $papercutPackage ? 'Change the client package in Printing settings' : 'Pick the client package in Printing settings' }}</a>.
-        </p>
     @endif
+    <p class="mt-3 text-sm text-slate-600" data-papercut-package>
+        @if ($papercutPackage)
+            The PaperCut client is uploaded. It goes to the groups you choose on the PaperCut client page.
+        @else
+            The PaperCut client is not uploaded yet.
+        @endif
+        <a class="underline" href="{{ route('admin.printing.papercut-client') }}">{{ $papercutPackage ? 'Open the PaperCut client page' : 'Set up the PaperCut client' }}</a>
+    </p>
     <p class="mt-2 text-xs text-slate-500">Who manages the printers: {{ $summary['authority'] === 'papercut_print_deploy' ? 'PaperCut Print Deploy. DMS only sends the PaperCut client settings and never adds or removes a printer.' : 'DMS. DMS adds and removes printers on PCs; PaperCut only counts the pages.' }} You change this in Printing settings.</p>
 </section>

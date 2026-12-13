@@ -14,10 +14,10 @@
 
     <section class="ds-stats" aria-label="Fleet summary">
         <x-ui.stat label="Total Fleet" :value="$fleetTotal ?? $devices->total()" icon="monitor" />
-        <x-ui.stat label="Online (page)" :value="$onlineCount" icon="circle-check" />
-        <x-ui.stat label="Offline (page)" :value="$offlineCount" icon="circle-dashed" />
-        <x-ui.stat label="Pending (page)" :value="$pendingCount" icon="clock" :tone="$pendingCount > 0 ? 'warning' : null" />
-        <x-ui.stat label="Quarantined (page)" :value="$quarantinedCount" icon="triangle-alert" :tone="$quarantinedCount > 0 ? 'danger' : null" />
+        <x-ui.stat label="Online on this page" :value="$onlineCount" icon="circle-check" />
+        <x-ui.stat label="Offline on this page" :value="$offlineCount" icon="circle-dashed" />
+        <x-ui.stat label="Pending on this page" :value="$pendingCount" icon="clock" :tone="$pendingCount > 0 ? 'warning' : null" />
+        <x-ui.stat label="Quarantined on this page" :value="$quarantinedCount" icon="triangle-alert" :tone="$quarantinedCount > 0 ? 'danger' : null" />
     </section>
 
     <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -27,10 +27,18 @@
         @error('device_force_delete')
             <div class="mb-3 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700">{{ $message }}</div>
         @enderror
-        <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center">
+        <style>
+            /* The search form wraps on a narrow screen instead of pushing the page sideways. */
+            .device-toolbar-form { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; width: 100%; min-width: 0; }
+            .device-toolbar-form > input[type="text"] { flex: 1 1 14rem; min-width: 0; width: auto; }
+            .device-toolbar-form > select { flex: 0 1 auto; max-width: 100%; }
+            .device-toolbar-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; min-width: 0; }
+            .device-toolbar-wrap > form { flex: 1 1 18rem; }
+        </style>
+        <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center" style="min-width:0">
             <h2 class="font-semibold">Device List</h2>
-            <div class="flex items-center gap-2">
-                <form method="GET" action="{{ route('admin.devices') }}" class="flex w-full items-center gap-2">
+            <div class="device-toolbar-wrap">
+                <form method="GET" action="{{ route('admin.devices') }}" class="device-toolbar-form">
                     <input
                         type="text"
                         name="q"

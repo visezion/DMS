@@ -324,6 +324,21 @@ class WorkflowService
 
     // ---- helpers -----------------------------------------------------------------------------------------------------
 
+    /**
+     * The devices a run started without a chosen device would act on, and the limit start() applies: more devices than the limit do not
+     * "run the first N", the whole run is refused. Used by the workflow page so it says what a run really does.
+     *
+     * @return array{ids:list<string>,matched:int,max:int,too_many:bool}
+     */
+    public function previewTargets(AutomationWorkflow $workflow): array
+    {
+        $def = (array) $workflow->definition;
+        $ids = $this->resolveDevices((array) ($def['targets'] ?? []), []);
+        $max = min((int) (((array) ($def['limits'] ?? []))['max_devices'] ?? config('automation.default_max_devices', 25)), (int) config('automation.max_devices_per_run', 200));
+
+        return ['ids' => $ids, 'matched' => count($ids), 'max' => $max, 'too_many' => count($ids) > $max];
+    }
+
     /** @param array<string,mixed> $targets @param array<string,mixed> $triggerData @return list<string> */
     private function resolveDevices(array $targets, array $triggerData): array
     {

@@ -13,8 +13,8 @@
                 <h3 class="text-lg font-semibold text-slate-900" translate="no">{{ $profile->name }}</h3>
                 <span class="flex flex-wrap gap-1">
                     @if ($profile->exam_mode)<x-protection.badge tone="amber">exam mode</x-protection.badge>@endif
-                    <x-protection.badge tone="slate"><span>web:</span> <span>{{ $profile->web_mode }}</span></x-protection.badge>
-                    <x-protection.badge tone="slate"><span>programs:</span> <span>{{ $profile->app_mode }}</span></x-protection.badge>
+                    <x-protection.badge tone="slate">{{ ['off' => 'No website limits', 'deny' => 'Block the listed sites', 'allow' => 'Only the listed sites open'][$profile->web_mode] ?? $profile->web_mode }}</x-protection.badge>
+                    <x-protection.badge tone="slate">{{ ['off' => 'No program limits', 'block' => 'Close the listed programs', 'allow' => 'Close visible programs that are not listed'][$profile->app_mode] ?? $profile->app_mode }}</x-protection.badge>
                     @if ($profile->usb_block)<x-protection.badge tone="sky">USB blocked</x-protection.badge>@endif
                 </span>
             </div>

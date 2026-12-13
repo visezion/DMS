@@ -466,11 +466,11 @@
                                 : false;
                         @endphp
                         <p class="font-mono">{{ $run->id }}</p>
-                        <p><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($run->status) }}</span> | <span>Attempt:</span> {{ $run->attempt_count ?? 0 }} | <span>Next Retry:</span> {{ $run->next_retry_at ? \Illuminate\Support\Carbon::parse($run->next_retry_at)->isoFormat('L LT') : '-' }}</p>
+                        <p><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($run->status) }}</span> | <span>Attempt:</span> {{ $run->attempt_count ?? 0 }} | <span>Next Retry:</span> {{ $run->next_retry_at ? \Illuminate\Support\Carbon::parse($run->next_retry_at)->isoFormat('YYYY-MM-DD HH:mm') : '-' }}</p>
                         @if($alreadyInstalled)
                             <p><span class="inline-block rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5">Already Installed (Skipped)</span></p>
                         @endif
-                        <p><span>Last Error:</span> <span translate="no">{{ $run->last_error ?: '-' }}</span></p>
+                        <p><span>Last Error:</span> <span>{{ $run->last_error ?: '-' }}</span></p>
                         @if($trustHint = \App\Support\Admin\AgentTrustHint::forError($run->last_error))
                             <p class="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-amber-900" data-trust-hint>{{ $trustHint }}</p>
                         @endif

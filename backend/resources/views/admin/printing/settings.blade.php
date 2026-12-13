@@ -11,9 +11,16 @@
             <label class="block text-sm">PaperCut client package (optional)
                 <select name="papercut_package_version_id" class="mt-1 block w-full max-w-md rounded border-slate-300 text-sm" @disabled(! $can['manage'])>
                     <option value="">None</option>
-                    @foreach ($versions as $v)<option value="{{ $v['id'] }}" @selected($packageVersionId === $v['id'])>{{ $v['label'] }}</option>@endforeach
+                    @php $likePapercut = array_values(array_filter($versions, fn ($v) => $v['papercut'])); $otherPackages = array_values(array_filter($versions, fn ($v) => ! $v['papercut'])); $groupLabels = \App\Services\Printing\PrintingFieldLabels::translate(['like' => 'Looks like PaperCut', 'other' => 'Other packages']); @endphp
+                    @if ($likePapercut !== [])
+                        <optgroup label="{{ $groupLabels['like'] }}" data-papercut-like>@foreach ($likePapercut as $v)<option value="{{ $v['id'] }}" @selected($packageVersionId === $v['id'])>{{ $v['label'] }}</option>@endforeach</optgroup>
+                    @endif
+                    @if ($otherPackages !== [])
+                        <optgroup label="{{ $groupLabels['other'] }}" data-papercut-other>@foreach ($otherPackages as $v)<option value="{{ $v['id'] }}" @selected($packageVersionId === $v['id'])>{{ $v['label'] }}</option>@endforeach</optgroup>
+                    @endif
                 </select>
-                <span class="mt-1 block text-xs text-slate-500">Upload pc-client-admin-deploy.msi from your own PaperCut server as a package, then choose it here. DMS ships no PaperCut files.</span>
+                <span class="mt-1 block text-xs text-slate-500">Set by the PaperCut client page when you upload the client folder there. The MSI alone does not install: it needs the files next to it. DMS ships no PaperCut files.</span>
+                <a class="mt-1 block text-xs underline" href="{{ route('admin.printing.papercut-client') }}">Open the PaperCut client page</a>
             </label>
             @if ($can['manage'])<x-ui.button variant="primary" type="submit">Save</x-ui.button>@endif
         </form>
@@ -24,10 +31,10 @@
             <p class="mt-2 text-sm text-slate-600">The PaperCut connector is not available in this version.</p>
         @elseif ($papercut)
             <p class="mt-2 text-sm text-slate-600"><span>A PaperCut server is connected:</span> <strong translate="no">{{ $papercut->name }}</strong></p>
-            @if ($can['integrations'])<p class="mt-2"><x-ui.button size="sm" :href="route('admin.integrations.edit', ['id' => $papercut->id])">Open the PaperCut connection</x-ui.button></p>@endif
+            @if ($can['integrations'])<p class="mt-2"><x-ui.button size="sm" :href="route('admin.integrations.edit', ['id' => $papercut->id, 'return' => 'printing-settings'])">Open the PaperCut connection</x-ui.button></p>@endif
         @else
             <p class="mt-2 text-sm text-slate-600">No PaperCut server is connected. This is optional.</p>
-            @if ($can['integrations'])<p class="mt-2"><x-ui.button size="sm" icon="plus" :href="route('admin.integrations.create', ['connector' => 'papercut'])">Connect PaperCut</x-ui.button></p>@endif
+            @if ($can['integrations'])<p class="mt-2"><x-ui.button size="sm" icon="plus" :href="route('admin.integrations.create', ['connector' => 'papercut', 'return' => 'printing-settings'])">Connect PaperCut</x-ui.button></p>@endif
         @endif
     </section>
 </x-printing.page>

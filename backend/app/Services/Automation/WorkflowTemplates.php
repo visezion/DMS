@@ -29,6 +29,34 @@ final class WorkflowTemplates
         };
     }
 
+    /**
+     * Ready workflows for the "Start from an example" picker on the new-workflow page: the shipped templates plus two small ones.
+     * Each is built only from registry actions. "template" is the shipped template key (kept as the draft's origin), or null.
+     *
+     * @return list<array{key:string,label:string,summary:string,template:?string,definition:array<string,mixed>}>
+     */
+    public static function examples(): array
+    {
+        $examples = [
+            ['key' => 'hello', 'label' => 'Say hello (manual)', 'summary' => 'One notification when someone starts it. The smallest workflow, good for trying a dry run.', 'template' => null, 'definition' => [
+                'name' => 'Say hello', 'description' => 'Sends one notification when started by hand.', 'trigger' => ['type' => 'manual'], 'targets' => [], 'limits' => ['max_devices' => 10],
+                'steps' => [['id' => 'tell', 'action' => 'notify', 'params' => ['title' => 'Hello', 'message' => 'A workflow ran.']]],
+            ]],
+            ['key' => 'weekly_reminder', 'label' => 'Weekly reminder and ticket', 'summary' => 'Every Monday at 08:00: notify the team and open one ticket. Changes nothing on devices.', 'template' => null, 'definition' => [
+                'name' => 'Weekly check reminder', 'description' => 'A reminder and a ticket every Monday morning.', 'trigger' => ['type' => 'schedule', 'cron' => '0 8 * * 1'], 'targets' => [], 'limits' => ['max_devices' => 10, 'max_active_runs' => 1],
+                'steps' => [
+                    ['id' => 'tell', 'action' => 'notify', 'params' => ['title' => 'Weekly check', 'message' => 'Time for the weekly check of the lab PCs.', 'severity' => 'info']],
+                    ['id' => 'ticket', 'action' => 'ticket.create', 'params' => ['subject' => 'Weekly check of the lab PCs', 'description' => 'Created by the weekly reminder workflow.', 'priority' => 'low', 'dedupe_key' => 'weekly-check']],
+                ],
+            ]],
+        ];
+        foreach (self::catalog() as $key => $meta) {
+            $examples[] = ['key' => $key, 'label' => $meta['name'], 'summary' => $meta['summary'], 'template' => $key, 'definition' => self::definition($key)];
+        }
+
+        return $examples;
+    }
+
     /** @return array<string,mixed> */
     private static function protectedMaintenance(array $options): array
     {

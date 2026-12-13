@@ -9,8 +9,8 @@
         @endif
         @foreach ((array) $switch->warnings as $w)<p class="mt-1 text-xs text-amber-800">{{ $w }}</p>@endforeach
         <div class="mt-3 flex flex-wrap gap-2">
-            @if ($can['probe'])<form method="post" action="{{ route('admin.network.switches.poll', ['switchId' => $switch->id]) }}">@csrf<button class="pr-btn pr-btn-primary pr-btn-sm" type="submit">Poll now</button></form>@endif
-            @if ($can['manage'])<form method="post" action="{{ route('admin.network.switches.delete', ['switchId' => $switch->id]) }}" onsubmit="return confirm('Remove this switch and its port list?');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Remove</button></form>@endif
+            @if ($can['probe'])<form method="post" action="{{ route('admin.network.switches.poll', ['switchId' => $switch->id]) }}">@csrf<x-ui.button type="submit" variant="primary" size="sm">Poll now</x-ui.button></form>@endif
+            @if ($can['manage'])<form method="post" action="{{ route('admin.network.switches.delete', ['switchId' => $switch->id]) }}" onsubmit="return confirm('Remove this switch and its port list?');">@csrf<x-ui.button type="submit" size="sm">Remove</x-ui.button></form>@endif
         </div>
         @if ($can['manage'])<details class="mt-3"><summary class="cursor-pointer text-sm font-semibold">Edit</summary>@include('admin.network.partials.switch-form', ['action' => route('admin.network.switches.update', ['switchId' => $switch->id]), 'switch' => $switch, 'credentials' => $credentials, 'probes' => $probes])</details>@endif
     </section>

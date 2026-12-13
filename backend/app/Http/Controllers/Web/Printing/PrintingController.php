@@ -56,6 +56,8 @@ class PrintingController extends Controller
                 'ssh' => (bool) ($config['ssh_enabled'] ?? false) && trim((string) ($config['ssh_host_key_sha256'] ?? '')) !== '',
                 'ssh_waiting' => (bool) ($config['ssh_enabled'] ?? false) && trim((string) ($config['ssh_host_key_sha256'] ?? '')) === '',
                 'has_key' => (bool) ($view['secrets_set']['ssh_private_key'] ?? false),
+                // Why queues can or cannot be imported: ok, ssh_off, host_key or windows (the table shows the reason and the fix).
+                'reason' => \App\Services\Printing\PrinterService::queueReason($i),
                 'printers' => (int) ($counts[$i->id] ?? 0),
                 'answers' => $i->state === ConnectorInstance::STATE_ENABLED,
                 'error' => $i->enabled && $i->state !== ConnectorInstance::STATE_ENABLED && (string) $i->last_error !== ''
@@ -86,7 +88,7 @@ class PrintingController extends Controller
             'enablePending' => ! $settings->enabled() && $request->boolean('enable'),
             'authority' => $settings->printerAuthority(),
             'packageVersionId' => $settings->papercutPackageVersionId(),
-            'versions' => $versions->map(fn ($v) => ['id' => (string) $v->id, 'label' => ($names[$v->package_id] ?? 'Package').' '.$v->version])->all(),
+            'versions' => $versions->map(fn ($v) => ['id' => (string) $v->id, 'label' => ($names[$v->package_id] ?? 'Package').' '.$v->version, 'papercut' => stripos((string) ($names[$v->package_id] ?? ''), 'papercut') !== false])->all(),
             'papercut' => $papercut,
             'papercutAvailable' => app(ConnectorRegistry::class)->has('papercut'),
             'can' => $this->can($request),

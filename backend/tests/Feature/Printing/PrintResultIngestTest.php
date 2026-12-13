@@ -55,6 +55,33 @@ class PrintResultIngestTest extends TestCase
         $this->assertSame('needs logon', $states[1]->message);
     }
 
+    public function test_the_papercut_result_is_stored_per_pc_and_unchanged_becomes_what_is_in_place(): void
+    {
+        [$device, $job] = $this->queued();
+        $installed = [['name' => 'Lab A', 'status' => 'installed'], ['name' => 'Lab B', 'status' => 'installed']];
+        $read = fn () => PrintDeviceSync::query()->where('device_id', $device->id)->first();
+
+        $this->ingest($device, $job, ['printers' => $installed, 'papercut' => ['status' => 'failed', 'message' => "access\ndenied"]]);
+        $this->assertSame('failed', $read()->papercut_status);
+        $this->assertSame('access denied', $read()->papercut_message);
+        $this->assertNotNull($read()->papercut_at);
+
+        // "unchanged" for a job that sent a server: the settings are in place.
+        $job->forceFill(['payload' => array_merge($job->payload, ['papercut' => ['present' => true, 'config' => ['server_name' => 'papercut.example.org']]])])->save();
+        $this->ingest($device, $job, ['printers' => $installed, 'papercut' => ['status' => 'unchanged', 'message' => '']]);
+        $this->assertSame('configured', $read()->papercut_status);
+        $this->assertNull($read()->papercut_message);
+
+        // "unchanged" for a job that turned PaperCut off: removed. Unknown words are failures. No PaperCut block: nothing stored.
+        $job->forceFill(['payload' => array_merge($job->payload, ['papercut' => ['present' => false]])])->save();
+        $this->ingest($device, $job, ['printers' => $installed, 'papercut' => ['status' => 'unchanged']]);
+        $this->assertSame('removed', $read()->papercut_status);
+        $this->ingest($device, $job, ['printers' => $installed, 'papercut' => ['status' => 'exploded']]);
+        $this->assertSame('failed', $read()->papercut_status);
+        $this->ingest($device, $job, ['printers' => $installed]);
+        $this->assertNull($read()->papercut_status);
+    }
+
     public function test_a_mixed_result_is_partial(): void
     {
         [$device, $job] = $this->queued();

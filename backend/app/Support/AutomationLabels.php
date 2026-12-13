@@ -2,7 +2,7 @@
 
 namespace App\Support;
 
-use App\Services\Integrations\EventCatalog;
+use App\Integrations\EventCatalog;
 
 /**
  * Words for the keys of the automation pages (workflow and run statuses, triggers). Each result is a phrase the Turkish dictionary

@@ -6,7 +6,7 @@
 <x-protection.page title="Saved-data space" description="Space for users' files" help="Space that keeps users' files across restarts on PCs whose other drives are restored. Shows what PCs report.">
     <section class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-persistent-notice>
         <p class="font-semibold">Persistent spaces work with the native kernel driver, on a thawed host volume.</p>
-        <p class="mt-1">A persistent space is a fixed-size virtual disk (64 MiB to 1 TiB, up to 8 per volume) with a drive letter or hidden. Its contents survive restarts on a frozen volume. <strong>Creating or deleting a space changes the volume layout, so the host volume must be thawed</strong>: a device whose volume is frozen refuses with <span class="pr-mono">persistent_space_requires_thawed</span>. Thaw the device, change the spaces, then freeze again. The UWF provider does not support persistent spaces (<span class="pr-mono">provider_unavailable</span>). The engine also keeps its own <em>state space</em> (kind &quot;state&quot;) on a frozen system volume; it is listed here but you do not manage it.</p>
+        <p class="mt-1">A persistent space is a fixed-size virtual disk (64 MiB to 1 TiB, up to 8 per volume) with a drive letter or hidden. Its contents survive restarts on a frozen volume. <strong>Creating or deleting a space changes the volume layout, so the host volume must be thawed</strong>: <span>a device whose volume is frozen refuses the change.</span> <span class="text-[11px] text-slate-400" translate="no">persistent_space_requires_thawed</span> <span>Thaw the device, change the spaces, then freeze again.</span> <span>The UWF provider does not support persistent spaces.</span> <span class="text-[11px] text-slate-400" translate="no">provider_unavailable</span> The engine also keeps its own <em>state space</em> (kind &quot;state&quot;) on a frozen system volume; it is listed here but you do not manage it.</p>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -78,7 +78,7 @@
         <section class="grid gap-5 xl:grid-cols-2">
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <h3 class="font-semibold text-slate-900">Request a persistent space</h3>
-                <p class="mt-1 text-xs text-slate-500">Sends a configuration command with one persistent space. The host volume must be thawed (a frozen device refuses with persistent_space_requires_thawed). You review the devices first and see how many have a frozen volume.</p>
+                <p class="mt-1 text-xs text-slate-500">Sends a configuration command with one persistent space. The host volume must be thawed (a frozen device refuses the change). You review the devices first and see how many have a frozen volume.</p>
                 <form method="POST" action="{{ route('admin.protection.actions.start') }}" class="mt-3 space-y-3">
                     @csrf
                     <input type="hidden" name="op" value="configure_persistent">

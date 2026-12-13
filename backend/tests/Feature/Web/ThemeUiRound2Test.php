@@ -34,7 +34,7 @@ class ThemeUiRound2Test extends TestCase
         $this->assertDoesNotMatchRegularExpression('#id="runtime-alert-popup"[^>]*class="[^"]*\bfixed\b#u', $html);
         $this->assertDoesNotMatchRegularExpression('#id="runtime-alert-popup"[^>]*class="[^"]*\bbottom-4\b#u', $html);
         $this->assertMatchesRegularExpression('#id="runtime-alert-close"[^>]*>\s*Close\s*</button>#u', $html);
-        $this->assertMatchesRegularExpression('#<details[^>]*>\s*<summary[^>]*>Technical details</summary>\s*<p id="global-agent-backend-meta" translate="no"#u', $html);
+        $this->assertMatchesRegularExpression('#<details[^>]*>\s*<summary[^>]*>Technical details</summary>\s*<p id="global-agent-backend-meta"[^>]*><span>Address</span>: <code translate="no"#u', $html);
     }
 
     public function test_the_theme_toggle_labels_are_turkish_on_turkish_pages(): void
@@ -75,8 +75,8 @@ class ThemeUiRound2Test extends TestCase
         $this->actingAs($this->makeUser(['patch.view']));
         $html = $this->get(route('admin.patch.index'))->assertOk()->getContent();
 
-        $this->assertMatchesRegularExpression('#<h3 class="[^"]*text-slate-900[^"]*">Action Confirmation</h3>#u', $html);
-        $this->assertDoesNotMatchRegularExpression('#<h3 class="[^"]*text-ink[^"]*">Action Confirmation</h3>#u', $html);
+        $this->assertMatchesRegularExpression('#<h3 class="[^"]*text-slate-900[^"]*">Please confirm</h3>#u', $html);
+        $this->assertDoesNotMatchRegularExpression('#<h3 class="[^"]*text-ink[^"]*">Please confirm</h3>#u', $html);
     }
 
     public function test_a_non_string_page_title_still_reaches_the_title_tag(): void

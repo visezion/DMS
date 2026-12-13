@@ -6,7 +6,7 @@
         $devicesAtRiskCount = (int) ($metrics['devices_at_risk'] ?? 0);
         $staleRiskDevices = (int) data_get($freshness, 'stale_risk_devices', 0);
         $missingRiskScores = (int) data_get($freshness, 'risk_missing_devices', 0);
-        $latestRiskUpdate = data_get($freshness, 'risk_latest.age_human', 'No data yet');
+        $latestRiskUpdate = trim((string) data_get($freshness, 'risk_latest.age_human', '')) ?: 'None yet';
         $staleThresholdMinutes = (int) data_get($freshness, 'stale_after_minutes', 120);
         $heroBadges = [
             ['class' => 'ei-chip ei-chip-primary', 'label' => 'Average risk: '.$fleetRiskAverage],
@@ -54,7 +54,7 @@
                 <div class="mt-4 space-y-3">
                     <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                         <p class="text-sm font-semibold text-slate-900">1. Confirm the signal is current</p>
-                        <p class="mt-1 text-xs text-slate-600">Latest risk update: {{ $latestRiskUpdate }}</p>
+                        <p class="mt-1 text-xs text-slate-600"><span>Latest risk update:</span> <span>{{ $latestRiskUpdate }}</span></p>
                     </div>
                     <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
                         <p class="text-sm font-semibold text-slate-900">2. Start with high and critical findings</p>

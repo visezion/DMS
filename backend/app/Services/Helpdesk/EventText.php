@@ -34,6 +34,16 @@ final class EventText
         ['Status changed from {0} to {1}.', '/^Status changed from (.+?) to (.+?)(?:\.|(?=: ))/su', 'tt'],
     ];
 
+    /** The English history line with the source named as the ticket header names it ("source: Opened by staff", not "via admin"). */
+    public static function readable(string $summary): string
+    {
+        if ((string) app()->getLocale() !== 'en' && (string) app()->getLocale() !== '') {
+            return $summary;
+        }
+
+        return preg_replace_callback('/, via (admin|self_service|event)\)\./', fn (array $m) => ', source: '.Ticket::sourceLabel($m[1]).').', $summary) ?? $summary;
+    }
+
     /** The line in the current language, or null when the page should translate the stored text as it is. */
     public static function localize(string $summary, ?string $locale = null): ?string
     {

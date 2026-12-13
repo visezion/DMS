@@ -71,6 +71,61 @@ internal sealed class FakePrintPlatform : IPrintPlatform
     }
 
     public Task<bool> DriverPresentAsync(string driver, CancellationToken ct) => Task.FromResult(Drivers.Contains(driver));
+
+    /// <summary>Capabilities per printer (default: the real Xerox fixture) and the ticket Windows currently has.</summary>
+    public string Capabilities { get; set; } = PrintFixtures.XeroxCapabilities;
+    public Dictionary<string, string> Tickets { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public bool TaskPresent { get; set; }
+    public bool SetConfigFails { get; set; }
+
+    /// <summary>Turns the ticket written into the one Windows keeps (default: keeps it as written).</summary>
+    public Func<string, string>? KeepTicket { get; set; }
+
+    public Task<PrintConfiguration> GetPrintConfigurationAsync(string localName, CancellationToken ct)
+    {
+        Calls.Add($"get_config {localName}");
+        return Task.FromResult(new PrintConfiguration(Capabilities, Tickets.TryGetValue(localName, out string? t) ? t : PrintFixtures.XeroxTicket));
+    }
+
+    public Task<PrintTicketWrite> SetPrintTicketAsync(string name, string ticketXml, CancellationToken ct)
+    {
+        Calls.Add($"set_config {name}");
+        if (SetConfigFails)
+        {
+            return Task.FromResult(new PrintTicketWrite(false, "The parameter is incorrect.", string.Empty));
+        }
+
+        string kept = KeepTicket?.Invoke(ticketXml) ?? ticketXml;
+        Tickets[name] = kept;
+        return Task.FromResult(new PrintTicketWrite(true, string.Empty, kept));
+    }
+
+    public Task<PlatformResult> RegisterDefaultPrinterTaskAsync(bool start, CancellationToken ct)
+    {
+        Calls.Add($"default_task start={start}");
+        TaskPresent = true;
+        return Task.FromResult(PlatformResult.Success);
+    }
+
+    public Task<PlatformResult> RemoveDefaultPrinterTaskAsync(CancellationToken ct)
+    {
+        Calls.Add("remove_default_task");
+        TaskPresent = false;
+        return Task.FromResult(PlatformResult.Success);
+    }
+
+    public Task<bool> DefaultPrinterTaskPresentAsync(CancellationToken ct) => Task.FromResult(TaskPresent);
+}
+
+/// <summary>Print capabilities and tickets captured read-only from real printers (a Xerox GPD PCL6 IPP queue and Microsoft Print to PDF).</summary>
+internal static class PrintFixtures
+{
+    private static string Load(string name) => File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "Printing", "Fixtures", name));
+
+    public static string XeroxCapabilities { get; } = Load("xerox-capabilities.xml");
+    public static string XeroxTicket { get; } = Load("xerox-ticket.xml");
+    public static string PdfCapabilities { get; } = Load("pdf-capabilities.xml");
+    public static string PdfTicket { get; } = Load("pdf-ticket.xml");
 }
 
 internal sealed class FakeWpp(bool on = false) : IWppState

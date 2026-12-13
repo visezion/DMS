@@ -313,7 +313,7 @@ class NetworkModuleTest extends TestCase
         $this->post('/admin/network/subnets/'.$subnet->id, ['name' => 'Labs', 'sweep_enabled' => 1])->assertSessionHas('network_error');
         $this->assertFalse((bool) $subnet->fresh()->sweep_enabled);
 
-        $this->post('/admin/network/switches', ['name' => 'sw', 'address' => '127.0.0.1'])->assertSessionHas('network_error');
+        $this->post('/admin/network/switches', ['name' => 'sw', 'address' => '127.0.0.1'])->assertSessionHasErrors('address');
         $this->post('/admin/network/switches', ['name' => 'sw', 'address' => '10.9.0.2'])->assertSessionHas('status');
         $this->assertSame(1, NetworkSwitch::query()->count());
     }

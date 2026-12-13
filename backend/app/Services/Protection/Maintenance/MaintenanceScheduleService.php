@@ -138,14 +138,14 @@ class MaintenanceScheduleService
         }
         $description = $data['description'] ?? null;
         if ($description !== null && (! is_string($description) || mb_strlen($description) > 2000)) {
-            $errors['description'][] = 'description must be text of at most 2000 characters.';
+            $errors['description'][] = 'The description must be text of at most 2000 characters.';
         }
 
         // Target.
         $targetType = (string) ($data['target_type'] ?? '');
         $targetId = $data['target_id'] ?? null;
         if (! in_array($targetType, ['device', 'group', 'all'], true)) {
-            $errors['target_type'][] = 'target_type must be device, group or all.';
+            $errors['target_type'][] = 'Choose what the schedule applies to: all devices, a group or one device.';
         } elseif ($targetType === 'all') {
             $targetId = null;
         } elseif (! is_string($targetId) || ! Str::isUuid($targetId)) {
@@ -169,34 +169,34 @@ class MaintenanceScheduleService
         $enabled = $data['enabled'] ?? true;
         foreach (['require_no_users' => $requireNoUsers, 'lock_users' => $lockUsers, 'enabled' => $enabled] as $field => $value) {
             if (! is_bool($value)) {
-                $errors[$field][] = "$field must be true or false.";
+                $errors[$field][] = "This option must be on or off.";
             }
         }
         $onFailure = $data['on_failure'] ?? 'refreeze';
         if ($onFailure !== 'refreeze') {
-            $errors['on_failure'][] = 'on_failure must be "refreeze" (a failed maintenance always returns the device to its protected mode).';
+            $errors['on_failure'][] = 'A failed maintenance always returns the device to its protected mode.';
         }
         $restartDelay = $data['restart_delay_seconds'] ?? 120;
         if (! is_int($restartDelay) || $restartDelay < 0 || $restartDelay > 3600) {
-            $errors['restart_delay_seconds'][] = 'restart_delay_seconds must be an integer between 0 and 3600.';
+            $errors['restart_delay_seconds'][] = 'Restart delay must be a whole number of seconds from 0 to 3600.';
         }
         $maxConcurrency = $data['max_concurrency'] ?? 10;
         if (! is_int($maxConcurrency) || $maxConcurrency < 1 || $maxConcurrency > 500) {
-            $errors['max_concurrency'][] = 'max_concurrency must be an integer between 1 and 500.';
+            $errors['max_concurrency'][] = 'Devices at once must be a whole number from 1 to 500.';
         }
 
         $notify = $data['notify'] ?? null;
         if ($notify !== null) {
             if (! is_array($notify) || ($notify !== [] && array_is_list($notify))) {
-                $errors['notify'][] = 'notify must be an object with title and message.';
+                $errors['notify'][] = 'The restart message needs a title and a text.';
             } else {
                 $title = $notify['title'] ?? 'Scheduled maintenance';
                 $message = $notify['message'] ?? 'This computer will restart for maintenance.';
                 if (! is_string($title) || mb_strlen($title) > 120) {
-                    $errors['notify.title'][] = 'notify.title must be text of at most 120 characters.';
+                    $errors['notify.title'][] = 'The message title must be at most 120 characters.';
                 }
                 if (! is_string($message) || mb_strlen($message) > 500) {
-                    $errors['notify.message'][] = 'notify.message must be text of at most 500 characters.';
+                    $errors['notify.message'][] = 'The message text must be at most 500 characters.';
                 }
                 $notify = ['title' => (string) $title, 'message' => (string) $message];
             }
@@ -216,7 +216,7 @@ class MaintenanceScheduleService
             if ($rule->type === 'once') {
                 $errors['start_date'][] = 'A one-time schedule must start in the future.';
             } else {
-                $errors['end_date'][] = 'The schedule would never run again because end_date has already passed.';
+                $errors['end_date'][] = 'The schedule would never run again because the end date has already passed.';
             }
         }
 
@@ -257,14 +257,19 @@ class MaintenanceScheduleService
     {
         $type = (string) ($data['recurrence_type'] ?? '');
         if (! in_array($type, RecurrenceRule::TYPES, true)) {
-            $errors['recurrence_type'][] = 'recurrence_type must be once, daily, weekly or monthly.';
+            $errors['recurrence_type'][] = 'Choose how often the schedule repeats.';
             $type = 'once';
         }
 
         $interval = $data['recurrence_interval'] ?? 1;
         $maxInterval = ['once' => 1, 'daily' => 365, 'weekly' => 52, 'monthly' => 12][$type];
         if (! is_int($interval) || $interval < 1 || $interval > $maxInterval) {
-            $errors['recurrence_interval'][] = sprintf('recurrence_interval must be an integer between 1 and %d for %s schedules.', $maxInterval, $type);
+            $errors['recurrence_interval'][] = match ($type) {
+                'once' => 'Every N must be 1 for a one-time schedule.',
+                'daily' => sprintf('Every N must be a whole number from 1 to %d for a daily schedule.', $maxInterval),
+                'weekly' => sprintf('Every N must be a whole number from 1 to %d for a weekly schedule.', $maxInterval),
+                default => sprintf('Every N must be a whole number from 1 to %d for a monthly schedule.', $maxInterval),
+            };
             $interval = 1;
         }
 
@@ -272,11 +277,11 @@ class MaintenanceScheduleService
         if ($type === 'weekly') {
             $raw = $data['weekdays'] ?? null;
             if (! is_array($raw) || ! array_is_list($raw) || $raw === []) {
-                $errors['weekdays'][] = 'weekdays must list at least one ISO weekday (1 = Monday ... 7 = Sunday).';
+                $errors['weekdays'][] = 'Choose at least one day of the week.';
             } else {
                 foreach ($raw as $day) {
                     if (! is_int($day) || $day < 1 || $day > 7) {
-                        $errors['weekdays'][] = 'weekdays may only contain integers from 1 (Monday) to 7 (Sunday).';
+                        $errors['weekdays'][] = 'Days of the week may only be Monday to Sunday.';
                         $weekdays = [];
                         break;
                     }
@@ -291,7 +296,7 @@ class MaintenanceScheduleService
         if ($type === 'monthly') {
             $dayOfMonth = $data['day_of_month'] ?? null;
             if (! is_int($dayOfMonth) || $dayOfMonth < 1 || $dayOfMonth > 31) {
-                $errors['day_of_month'][] = 'day_of_month must be an integer between 1 and 31 (months with fewer days run on their last day).';
+                $errors['day_of_month'][] = 'Day of month must be a whole number from 1 to 31 (months with fewer days run on their last day).';
                 $dayOfMonth = null;
             }
         }
@@ -301,7 +306,7 @@ class MaintenanceScheduleService
             $startDate = $startDate->format('Y-m-d');
         }
         if (! is_string($startDate) || ! $this->isDate($startDate)) {
-            $errors['start_date'][] = 'The start date must be a date (YYYY-MM-DD).';
+            $errors['start_date'][] = 'The start date must be a date.';
             $startDate = '1970-01-01';
         }
 
@@ -311,12 +316,12 @@ class MaintenanceScheduleService
         }
         if ($endDate !== null && $endDate !== '') {
             if (! is_string($endDate) || ! $this->isDate($endDate)) {
-                $errors['end_date'][] = 'end_date must be a date (YYYY-MM-DD).';
+                $errors['end_date'][] = 'The end date must be a date.';
                 $endDate = null;
             } elseif ($type === 'once') {
                 $endDate = null;
             } elseif ($endDate < $startDate) {
-                $errors['end_date'][] = 'end_date cannot be before start_date.';
+                $errors['end_date'][] = 'The end date cannot be before the start date.';
                 $endDate = null;
             }
         } else {
@@ -337,7 +342,7 @@ class MaintenanceScheduleService
 
         $duration = $data['duration_minutes'] ?? null;
         if (! is_int($duration) || $duration < self::MIN_DURATION || $duration > self::MAX_DURATION) {
-            $errors['duration_minutes'][] = sprintf('Enter a duration between %d and %d minutes.', self::MIN_DURATION, self::MAX_DURATION);
+            $errors['duration_minutes'][] = sprintf('Window length must be between %d and %d minutes.', self::MIN_DURATION, self::MAX_DURATION);
             $duration = 60;
         }
 

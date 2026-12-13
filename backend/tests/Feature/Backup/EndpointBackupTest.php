@@ -255,4 +255,18 @@ class EndpointBackupTest extends TestCase
         $this->assertContains('backup_target', BackupSftpConnector::manifest()->capabilities);
         $this->assertSame(['password', 'private_key'], BackupSftpConnector::manifest()->secretFields());
     }
+
+    public function test_a_rejected_policy_keeps_the_credential_names_not_the_values_and_shows_the_repository_error_inline(): void
+    {
+        $group = \App\Models\DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => 'G']);
+        $user = $this->makeUser(['endpoint_backup.manage']);
+        $input = $this->input(['target_id' => $group->id, 'repository' => 'ftp://bad', 'env_names' => ['AWS_ACCESS_KEY_ID', '', ''], 'env_values' => ['topsecretvalue', '', '']]);
+
+        $this->actingAs($user)->from(route('admin.backups.endpoints'))->post(route('admin.backups.endpoints.policies.store'), $input)->assertSessionHasErrors('repository');
+        $html = $this->actingAs($user)->get(route('admin.backups.endpoints'))->assertOk()->getContent();
+        $this->assertStringContainsString('value="AWS_ACCESS_KEY_ID"', $html);
+        $this->assertStringNotContainsString('topsecretvalue', $html);
+        $this->assertStringContainsString('class="ds-error"', $html);
+        $this->assertSame(0, EndpointBackupPolicy::query()->count());
+    }
 }

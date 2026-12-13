@@ -167,11 +167,12 @@
                                 @endif
                             </div>
                             @if ($can['manage'])
-                                <details class="mt-3 rounded-lg border border-slate-200 bg-white p-3">
+                                @php $scoped = session('protection_error_scope') === $blackout['id']; @endphp
+                                <details class="mt-3 rounded-lg border border-slate-200 bg-white p-3" @if ($scoped) open @endif>
                                     <summary class="pr-summary text-xs font-semibold text-slate-700">Edit</summary>
                                     <form method="POST" action="{{ route('admin.protection.blackouts.update', ['blackoutId' => $blackout['id']]) }}" class="mt-3 space-y-3">
                                         @csrf @method('PUT')
-                                        @include('admin.protection.partials.blackout-fields', ['b' => ['name' => $blackout['name'], 'starts_at' => $localInput($blackout['starts_at']), 'ends_at' => $localInput($blackout['ends_at']), 'timezone' => $appZone, 'target_type' => $blackout['target']['type'], 'target_group_id' => $blackout['target']['type'] === 'group' ? $blackout['target']['id'] : '', 'target_device' => $blackout['target']['type'] === 'device' ? $blackout['target']['id'] : '', 'reason' => $blackout['reason'], 'enabled' => $blackout['enabled']], 'idPrefix' => 'be-'.$blackout['id']])
+                                        @include('admin.protection.partials.blackout-fields', ['showErrors' => $scoped, 'b' => ['name' => $scoped ? old('name', $blackout['name']) : $blackout['name'], 'starts_at' => $scoped ? old('starts_at', $localInput($blackout['starts_at'])) : $localInput($blackout['starts_at']), 'ends_at' => $scoped ? old('ends_at', $localInput($blackout['ends_at'])) : $localInput($blackout['ends_at']), 'timezone' => $scoped ? old('timezone', $appZone) : $appZone, 'target_type' => $blackout['target']['type'], 'target_group_id' => $blackout['target']['type'] === 'group' ? $blackout['target']['id'] : '', 'target_device' => $blackout['target']['type'] === 'device' ? $blackout['target']['id'] : '', 'reason' => $scoped ? old('reason', $blackout['reason']) : $blackout['reason'], 'enabled' => $blackout['enabled']], 'idPrefix' => 'be-'.$blackout['id']])
                                         <button type="submit" class="pr-btn pr-btn-primary">Save changes</button>
                                     </form>
                                 </details>
@@ -190,7 +191,7 @@
                 <h3 class="font-semibold text-slate-900">Add a blackout period</h3>
                 <form method="POST" action="{{ route('admin.protection.blackouts.store') }}" class="mt-3 space-y-3">
                     @csrf
-                    @include('admin.protection.partials.blackout-fields', ['b' => ['name' => old('name', ''), 'starts_at' => old('starts_at', ''), 'ends_at' => old('ends_at', ''), 'timezone' => old('timezone', $appZone), 'target_type' => old('target_type', 'all'), 'target_group_id' => old('target_group_id', ''), 'target_device' => old('target_device', ''), 'reason' => old('reason', ''), 'enabled' => true], 'idPrefix' => 'bn'])
+                    @include('admin.protection.partials.blackout-fields', ['showErrors' => session('protection_error_scope') === null, 'b' => ['name' => old('name', ''), 'starts_at' => old('starts_at', ''), 'ends_at' => old('ends_at', ''), 'timezone' => old('timezone', $appZone), 'target_type' => old('target_type', 'all'), 'target_group_id' => old('target_group_id', ''), 'target_device' => old('target_device', ''), 'reason' => old('reason', ''), 'enabled' => true], 'idPrefix' => 'bn'])
                     <button type="submit" class="pr-btn pr-btn-primary">Add blackout period</button>
                 </form>
             </section>

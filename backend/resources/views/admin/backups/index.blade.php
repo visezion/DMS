@@ -6,16 +6,17 @@
     <div class="space-y-5" data-backups-page>
         <x-ui.page-header title="Backups and recovery" description="Encrypted server backups" help="Encrypted backups of this DMS server (database, keys, certificate authority, settings), checked automatically and tested with restore drills. Restoring the live server is done on the host with dmsctl, never from this page." icon="hard-drive">
             @if ($can->manage)
-                <form method="post" action="{{ route('admin.backups.run') }}">@csrf<x-ui.button variant="primary" type="submit" icon="play" data-backup-run>Back up now</x-ui.button></form>
+                <form method="post" action="{{ route('admin.backups.run') }}">@csrf<x-ui.button variant="primary" type="submit" icon="play" data-backup-run :disabled="$cfg['recipient'] === ''" :title="$cfg['recipient'] === '' ? __('Set a backup passphrase first') : null">Back up now</x-ui.button></form>
+                @if ($cfg['recipient'] === '')<p class="text-xs text-slate-500 self-center" data-backup-run-hint>Set a backup passphrase first</p>@endif
             @endif
             <x-ui.button :href="route('admin.config-history.index')" icon="history">Configuration history</x-ui.button>
             <x-ui.button :href="route('admin.backups.endpoints')" icon="monitor">Endpoint file backup</x-ui.button>
         </x-ui.page-header>
 
         @if (session('status'))<x-ui.alert tone="success"><span data-backup-status>{{ session('status') }}</span>@if (session('status_detail')) @include('admin.backups.partials.verify-detail', ['text' => session('status_detail')])@endif</x-ui.alert>@endif
-        @if ($errors->any())<x-ui.alert tone="danger">@foreach ($errors->all() as $m)<p data-backup-error>{{ $m }}</p>@endforeach</x-ui.alert>@endif
+        @if ($errors->any())<x-ui.alert tone="danger">@foreach ($errors->all() as $m)<p data-backup-error>{{ $m }}</p>@endforeach @if (session('backup_reason'))<p class="mt-1 text-xs" data-backup-reason><span>Reason</span>: <span translate="no">{{ session('backup_reason') }}</span></p>@endif</x-ui.alert>@endif
         @if ($stale)<x-ui.alert tone="warning"><span data-backup-stale>Backups are enabled but the last successful one is older than {{ config('backup.stale_after_hours') }} hours (or there is none).</span></x-ui.alert>@endif
-        @if ($cfg['recipient'] === '')<x-ui.alert tone="warning">No encryption key is set yet. Backups are never written unencrypted, so set a key below first.</x-ui.alert>@endif
+        @if ($cfg['recipient'] === '')<x-ui.alert tone="warning">No backup passphrase is set yet. Backups are never written unencrypted, so set a passphrase below first.</x-ui.alert>@endif
 
         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <x-ui.stat label="Last successful backup" :value="$last?->finished_at?->diffForHumans() ?? 'never'" :hint="$last?->file_name" :tone="$stale ? 'warning' : null" />
@@ -31,7 +32,7 @@
                     <tbody>
                     @forelse ($runs as $run)
                         <tr data-backup-run-id="{{ $run->id }}">
-                            <td><span translate="no">{{ ($run->finished_at ?? $run->created_at)->isoFormat('lll') }}</span><br><span class="text-xs">{{ $run->trigger }}</span></td>
+                            <td><span translate="no">{{ \App\Support\Protection\ProtectionFormat::dateTime($run->finished_at ?? $run->created_at) }}</span><br><span class="text-xs">{{ $run->trigger }}</span></td>
                             <td>@if ($run->status === 'success')<x-ui.badge tone="success">Success</x-ui.badge>@elseif ($run->status === 'failed')<x-ui.badge tone="danger">Failed</x-ui.badge><p class="text-xs mt-1">{{ $run->error }}</p>@else<x-ui.badge tone="info">Running</x-ui.badge>@endif</td>
                             <td class="text-xs">@if ($run->file_name)<span translate="no">{{ $run->file_name }}</span><br><span>{{ $fmtBytes($run->size_bytes) }}</span> &middot; <span translate="no">{{ $run->encryption }}</span> &middot; <span>key</span> <code>{{ $run->key_id }}</code><br><span class="font-mono break-all" translate="no">{{ $run->sha256 }}</span>@if ($run->pruned)<br><em>pruned</em>@endif @endif</td>
                             <td class="text-xs">@if ($run->verify_status)<x-ui.badge :tone="$run->verify_status === 'ok' ? 'success' : 'danger'"><span>{{ $run->verify_status === 'ok' ? 'OK' : 'Failed' }}</span> (<span>{{ $run->verify_level }}</span>)</x-ui.badge><br>@include('admin.backups.partials.verify-detail', ['text' => $run->verify_detail])@else - @endif</td>
@@ -119,7 +120,7 @@
 
         <x-ui.card title="How to restore" description="Restoring is a host operation by design: nothing in the web console can overwrite the live server.">
             <ol class="list-decimal pl-5 space-y-1 text-sm">
-                <li>Get the archive (<code>dms-backup-*.dmsb</code>) from this server, your off-server copy, or Download above, and keep your secret key or passphrase ready.</li>
+                <li>Get the archive (<code>dms-backup-*.dmsb</code>) from this server, your off-server copy, or the Download button in the table above, and keep your secret key or passphrase ready.</li>
                 <li>On the DMS host: <code>dmsctl restore FILE --verify</code> decrypts and checks it without changing anything.</li>
                 <li>Then <code>dmsctl restore FILE --yes</code> stops the app, replaces the database, keys and certificate authority, and starts it again.</li>
                 <li>Full runbook (server lost, new host, failed upgrade, branch relays): <code>docs/strategy/BACKUP_AND_DR.md</code>.</li>

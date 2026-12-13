@@ -117,7 +117,8 @@ class PrintDesiredStateTest extends TestCase
         $this->assertSame($first['hash'], $first['payload']['desired_hash']);
         $this->assertSame(64, strlen($first['hash']));
 
-        $core = ['manage_printers' => $first['payload']['manage_printers'], 'printers' => $first['payload']['printers'], 'papercut' => $first['payload']['papercut']];
+        // The core is every payload field except schema and desired_hash (default_printer is there for agents 1.13.0 and newer).
+        $core = array_diff_key($first['payload'], ['schema' => true, 'desired_hash' => true]);
         $this->assertSame(hash('sha256', PrintDesiredState::canonical($core)), $first['hash']);
         // Key order of the input never matters.
         $this->assertSame(PrintDesiredState::canonical(['b' => 1, 'a' => ['y' => 2, 'x' => 1]]), PrintDesiredState::canonical(['a' => ['x' => 1, 'y' => 2], 'b' => 1]));

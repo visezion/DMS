@@ -7,6 +7,8 @@ namespace App\Services\Printing;
 use App\Models\ConnectorInstance;
 use App\Models\Device;
 use App\Models\Printing\PrintDeviceSync;
+use App\Models\Printing\PrintProfile;
+use App\Models\Printing\PrintProfileAssignment;
 use App\Models\Printing\Printer;
 use App\Models\Printing\PrinterAssignment;
 use App\Services\Integrations\ConnectorManager;
@@ -50,19 +52,23 @@ final class PrintingSetupChecklist
             $printerCount > 0 ? $printerCount.' printer(s) added.' : 'Add a printer, or import the queues of your print server in one click.',
             route('admin.printing.printers.create'), 'Add a printer');
 
-        $groupAssignments = PrinterAssignment::query()->where('target_type', 'group')->count();
-        $deviceAssignments = PrinterAssignment::query()->where('target_type', 'device')->count();
+        // Printers reach groups directly or through a print profile; both count.
+        $groupAssignments = PrinterAssignment::query()->where('target_type', 'group')->count()
+            + PrintProfileAssignment::query()->where('target_type', 'group')->count();
+        $deviceAssignments = PrinterAssignment::query()->where('target_type', 'device')->count()
+            + PrintProfileAssignment::query()->where('target_type', 'device')->count();
         $steps[] = $this->step('assigned', 'Printers are assigned to a group', $groupAssignments > 0,
-            $groupAssignments > 0 ? $groupAssignments.' group assignment(s).' : ($deviceAssignments > 0 ? 'Only single PCs get printers now. A group keeps new PCs in step automatically.' : 'Open a printer and choose the group of PCs that gets it.'),
-            $printerCount > 0 ? route('admin.printing.printers.index') : route('admin.printing.printers.create'), 'Choose who gets a printer');
+            $groupAssignments > 0 ? $groupAssignments.' group assignment(s).' : ($deviceAssignments > 0 ? 'Only single PCs get printers now. A group keeps new PCs in step automatically.' : 'Make a print profile (printers with their settings) and give it to a group, or give one printer to a group.'),
+            $this->assignUrl($printerCount), 'Choose who gets a printer');
 
         $pcs = $this->pcs();
         $steps[] = $this->step('pcs', 'PCs are ready', $pcs['ready'] > 0 && $pcs['refused'] === 0, $pcs['detail'], $pcs['url'], $pcs['action']);
 
         if ($this->settings->printerAuthority() === 'papercut_print_deploy') {
-            // PaperCut Print Deploy puts the printers on PCs, so DMS does not need printers or assignments of its own.
+            // PaperCut Print Deploy puts the printers on PCs, so DMS needs no print server, printers or assignments of its own:
+            // those steps do not apply and are not counted.
             foreach ($steps as $i => $s) {
-                if (in_array($s['key'], ['printers', 'assigned'], true)) {
+                if (in_array($s['key'], ['server', 'reachable', 'printers', 'assigned'], true)) {
                     $steps[$i]['optional'] = true;
                     $steps[$i]['done'] = true;
                     $steps[$i]['detail'] = 'PaperCut Print Deploy manages the printers, so DMS does not add or remove printers on PCs. This step does not apply.';
@@ -79,6 +85,18 @@ final class PrintingSetupChecklist
         return ['steps' => $steps, 'summary' => ['done' => $done, 'total' => count($required), 'next' => $next]];
     }
 
+    /** Where "Choose who gets a printer" goes: the profiles list (profiles are the recommended way), the printers list when printers are given one by one. */
+    private function assignUrl(int $printerCount): string
+    {
+        if ($printerCount === 0) {
+            return route('admin.printing.printers.create');
+        }
+        if (! PrintProfile::query()->exists() && PrinterAssignment::query()->exists()) {
+            return route('admin.printing.printers.index');
+        }
+
+        return route('admin.printing.profiles.index');
+    }
     /**
      * @param  \Illuminate\Support\Collection<int,ConnectorInstance>  $servers
      * @return array{done:bool,detail:string,url:string}
@@ -139,24 +157,17 @@ final class PrintingSetupChecklist
     {
         $instance = ConnectorInstance::query()->where('connector', 'papercut')->first();
         if ($instance === null) {
-            return $this->step('papercut', 'PaperCut (connector, client package, username check)', false, 'Only if you use PaperCut: connect it so DMS can show its status and put its client on PCs.',
+            return $this->step('papercut', 'PaperCut (connector, client package, username check)', false, 'Only if you use PaperCut: connect it so DMS can show its status. The PaperCut client itself is set up on the PaperCut client page.',
                 route('admin.integrations.create', ['connector' => 'papercut']), 'Connect PaperCut', true);
         }
-        $status = $this->papercut->get($instance->tenant_id);
-        $package = $this->settings->papercutPackageVersionId();
-        $problems = [];
-        if (! $instance->enabled) {
-            $problems[] = 'Turn the connector on.';
-        } elseif ($status === null || ! $status['ok']) {
-            $problems[] = 'The PaperCut server does not answer yet. Refresh its status.';
-        }
-        if ($package === null) {
-            $problems[] = 'Choose the PaperCut client package in Printing settings.';
-        }
+        // The same checks as the PaperCut card and the PaperCut client page; the next one that is not ok is the link.
+        $health = app(PaperCutHealth::class)->build();
+        $problems = array_values(array_map(fn (array $c) => (string) $c['label'], array_filter($health['checks'], fn (array $c) => $c['ok'] === false)));
+        $next = $health['next'];
 
-        $step = $this->step('papercut', 'PaperCut (connector, client package, username check)', $problems === [],
-            $problems === [] ? 'PaperCut answers and its client package is chosen.' : 'To finish:',
-            $package === null && $instance->enabled ? route('admin.printing.settings') : route('admin.integrations.edit', ['id' => $instance->id]),
+        $step = $this->step('papercut', 'PaperCut (connector, client package, username check)', $health['ok'],
+            $health['ok'] ? 'PaperCut works end to end.' : 'To finish:',
+            (string) ($next['fix_url'] ?? route('admin.integrations.edit', ['id' => $instance->id])),
             'Finish PaperCut', true);
         $step['items'] = $problems;
 

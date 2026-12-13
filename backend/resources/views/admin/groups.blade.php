@@ -94,7 +94,7 @@
                             <circle cx="12" cy="12" r="8"></circle>
                             <path d="M12 8v4l2.5 2.5"></path>
                         </svg>
-                        Updated {{ $group->updated_at?->isoFormat('L LT') }}
+                        Updated {{ $group->updated_at?->isoFormat('YYYY-MM-DD HH:mm') }}
                     </p>
 
                     <div class="group-actions">

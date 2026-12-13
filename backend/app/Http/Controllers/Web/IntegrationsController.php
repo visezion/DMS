@@ -24,6 +24,11 @@ use App\Support\UiTextLocalizer;
  */
 class IntegrationsController extends Controller
 {
+    /**
+     * Where a form opened from another page returns after saving: a marker (never a URL) that names one of these internal
+     * Printing pages. Anything else is ignored, so the "return" value can never send an admin to another site.
+     */
+    private const RETURN_ROUTES = ['printing-servers' => 'admin.printing.servers', 'printing-settings' => 'admin.printing.settings', 'printing' => 'admin.printing.index'];
     public function __construct(
         private readonly ConnectorRegistry $registry,
         private readonly ConnectorManager $manager,
@@ -49,12 +54,12 @@ class IntegrationsController extends Controller
         ]);
     }
 
-    public function create(string $connector): View|RedirectResponse
+    public function create(Request $request, string $connector): View|RedirectResponse
     {
         abort_unless($this->registry->has($connector), 404);
         // One PaperCut connection per organisation: send the admin to the existing one (saving a second is refused as a backstop).
         if ($connector === 'papercut' && ($existing = ConnectorInstance::query()->where('connector', 'papercut')->first()) !== null) {
-            return redirect()->route('admin.integrations.edit', $existing->id);
+            return redirect()->route('admin.integrations.edit', ['id' => $existing->id] + ($this->returnMarker($request) !== null ? ['return' => $this->returnMarker($request)] : []));
         }
 
         return view('admin.integrations.form', [
@@ -62,6 +67,7 @@ class IntegrationsController extends Controller
             'instance' => null,
             'values' => [],
             'secretsSet' => [],
+            'returnMarker' => $this->returnMarker($request),
         ]);
     }
 
@@ -71,7 +77,27 @@ class IntegrationsController extends Controller
         $this->assertSafeFolder($connector, (array) $request->input('config', []));
         $instance = $this->manager->create($connector, (string) $request->input('name', ''), (array) $request->input('config', []), $request->user()?->id);
 
+        if (($back = $this->returnTo($request, 'Integration "'.$this->shownName($instance).'" saved. It is turned off until you test it and turn it on.')) !== null) {
+            return $back;
+        }
+
         return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => 'Integration', 'name' => $this->shownName($instance), 'post' => 'saved. It is disabled until you test it and switch it on.']);
+    }
+
+    /** The marker of the page this form was opened from, or null (an unknown marker is dropped). */
+    private function returnMarker(Request $request): ?string
+    {
+        $marker = $request->input('return');
+
+        return is_string($marker) && isset(self::RETURN_ROUTES[$marker]) ? $marker : null;
+    }
+
+    /** Back to the Printing page the form was opened from, with a status message; null when it was not opened from one. */
+    private function returnTo(Request $request, string $status): ?RedirectResponse
+    {
+        $marker = $this->returnMarker($request);
+
+        return $marker === null ? null : redirect()->route(self::RETURN_ROUTES[$marker])->with('status', $status);
     }
 
     /** The default name (the connector's own name) is shown in the reader's language, like the pre-filled form field; a name an admin typed stays as typed. */
@@ -87,7 +113,7 @@ class IntegrationsController extends Controller
             : $instance->name;
     }
 
-    public function edit(string $id): View
+    public function edit(Request $request, string $id): View
     {
         $instance = ConnectorInstance::query()->findOrFail($id);
         $view = $this->manager->viewModel($instance);
@@ -97,6 +123,7 @@ class IntegrationsController extends Controller
             'instance' => $instance,
             'values' => $view['config'],
             'secretsSet' => $view['secrets_set'],
+            'returnMarker' => $this->returnMarker($request),
         ]);
     }
 
@@ -106,6 +133,9 @@ class IntegrationsController extends Controller
         $clear = array_keys(array_filter((array) $request->input('clear_secret', [])));
         $this->assertSafeFolder($instance->connector, (array) $request->input('config', []));
         $this->manager->update($instance, (string) $request->input('name', $instance->name), (array) $request->input('config', []), $request->user()?->id, $clear);
+        if (($back = $this->returnTo($request, 'Integration "'.$this->shownName($instance).'" updated.')) !== null) {
+            return $back;
+        }
 
         return redirect()->route('admin.integrations.index')->with('integration_flash', ['pre' => 'Integration', 'name' => $this->shownName($instance), 'post' => 'updated.']);
     }

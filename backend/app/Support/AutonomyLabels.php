@@ -23,7 +23,7 @@ final class AutonomyLabels
      */
     public static function parseRationale(string $text): ?array
     {
-        if (! preg_match('/^Confidence ([\d.]+) because (\S+) is elevated, telemetry corroboration is ([\d.]+), and (\S+) is (\S+) with current policy alignment ([\d.]+)\.?$/', trim($text), $m)) {
+        if (! preg_match('/^Confidence (\d+(?:\.\d+)?)%? because (\S+) is elevated, telemetry corroboration is (\d+(?:\.\d+)?), and (\S+) is (\S+) with current policy alignment (\d+(?:\.\d+)?)\.?$/', trim($text), $m)) {
             return null;
         }
 

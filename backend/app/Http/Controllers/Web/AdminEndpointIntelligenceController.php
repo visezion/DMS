@@ -453,6 +453,8 @@ class AdminEndpointIntelligenceController extends Controller
             'blocked_conditions' => ['nullable', 'array'],
             'maintenance_windows' => ['nullable', 'array'],
             'max_parallel_actions' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ], [
+            'scope_id.required_unless' => 'Choose a scope, or set the scope type to Global.',
         ]);
 
         $scopeId = trim((string) ($payload['scope_id'] ?? ''));

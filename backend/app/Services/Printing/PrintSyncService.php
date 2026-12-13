@@ -102,6 +102,11 @@ class PrintSyncService
         foreach ($groups as $groupId) {
             $ids = array_merge($ids, $this->devicesForGroup($groupId));
         }
+        // Through the print profiles that contain the printer.
+        $profileIds = \App\Models\Printing\PrintProfilePrinter::query()->where('printer_id', $printer->id)->pluck('profile_id')->unique()->all();
+        foreach (\App\Models\Printing\PrintProfile::query()->whereIn('id', $profileIds)->where('enabled', true)->get() as $profile) {
+            $ids = array_merge($ids, $this->devicesForProfile($profile));
+        }
 
         return array_values(array_unique($ids));
     }
@@ -113,7 +118,7 @@ class PrintSyncService
      */
     public function assignedDeviceIds(): array
     {
-        $targets = PrinterAssignment::query()->get(['target_type', 'target_id']);
+        $targets = PrinterAssignment::query()->get(['target_type', 'target_id'])->concat(self::profileTargets());
         $ids = $targets->where('target_type', 'device')->pluck('target_id')->map(fn ($id) => (string) $id)->all();
         $groups = $targets->where('target_type', 'group')->pluck('target_id')->map(fn ($id) => (string) $id)->unique()->values()->all();
         if ($groups !== []) {
@@ -145,6 +150,33 @@ class PrintSyncService
         }
 
         return array_intersect_key($deviceIdsByKey, $this->assignedDeviceIds());
+    }
+
+    /**
+     * The targets of the enabled print profiles (assignments of disabled profiles reach nothing).
+     *
+     * @return \Illuminate\Support\Collection<int,\App\Models\Printing\PrintProfileAssignment>
+     */
+    public static function profileTargets(): \Illuminate\Support\Collection
+    {
+        $enabled = \App\Models\Printing\PrintProfile::query()->where('enabled', true)->pluck('id')->all();
+
+        return $enabled === [] ? collect() : \App\Models\Printing\PrintProfileAssignment::query()->whereIn('profile_id', $enabled)->get(['target_type', 'target_id']);
+    }
+
+    /** @return list<string> every PC a print profile reaches now (assigned to it, or to a group it is in) */
+    public function devicesForProfile(\App\Models\Printing\PrintProfile $profile): array
+    {
+        if (! $profile->enabled) {
+            return []; // a turned off profile reaches no PC
+        }
+        $assignments = \App\Models\Printing\PrintProfileAssignment::query()->where('profile_id', $profile->id)->get(['target_type', 'target_id']);
+        $ids = $assignments->where('target_type', 'device')->pluck('target_id')->map(fn ($id) => (string) $id)->all();
+        foreach ($assignments->where('target_type', 'group')->pluck('target_id')->map(fn ($id) => (string) $id)->unique() as $groupId) {
+            $ids = array_merge($ids, $this->devicesForGroup($groupId));
+        }
+
+        return array_values(array_unique($ids));
     }
 
     /** @return list<string> the members of a group of this organization */

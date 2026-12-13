@@ -103,7 +103,9 @@ class AutonomousResponseEngine
         $recommended = is_array($ranking['recommended_action'] ?? null) ? $ranking['recommended_action'] : null;
         $recommendedKey = (string) ($recommended['action_key'] ?? '');
         $recommendedDefinition = is_array($recommended['definition'] ?? null) ? $recommended['definition'] : $this->catalog->get($recommendedKey);
-        $blocked = $recommendedKey !== '' && in_array($recommendedKey, (array) ($policy['blocked_actions'] ?? []), true);
+        // "Blocked" also when the policy removed every action the mappings proposed: the fallback "manual investigation" then
+        // stands in for them, and the data must say so (it said blocked: false next to "blocked by policy").
+        $blocked = ($recommendedKey !== '' && in_array($recommendedKey, (array) ($policy['blocked_actions'] ?? []), true)) || $blockedByPolicyOnly;
         $killSwitch = $this->killSwitchEnabled();
         $autonomyPaused = $this->autonomyPaused();
         $minimumConfidence = (float) ($policy['minimum_confidence'] ?? config('autonomous_response.default_confidence', 70));

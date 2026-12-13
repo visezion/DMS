@@ -53,7 +53,8 @@ class AutonomousConfidenceService
             'confidence_score' => $confidence,
             'factors' => $factors,
             'summary' => sprintf(
-                'Confidence %.2f because %s is elevated, telemetry corroboration is %.0f, and %s is %s with current policy alignment %.0f.',
+                // The same form the page shows: a rounded percent and no full stop at the end.
+                'Confidence %.0f%% because %s is elevated, telemetry corroboration is %.0f, and %s is %s with current policy alignment %.0f',
                 $confidence,
                 strtolower((string) ($context['trigger_type'] ?? 'risk')),
                 $telemetryValue,

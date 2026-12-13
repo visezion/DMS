@@ -8,6 +8,8 @@ use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\Printing\PrintDeviceState;
 use App\Models\Printing\PrintDeviceSync;
+use App\Models\Printing\PrintProfile;
+use App\Models\Printing\PrintProfileAssignment;
 use App\Models\Printing\Printer;
 use App\Models\Printing\PrinterAssignment;
 use Illuminate\Support\Facades\DB;
@@ -19,8 +21,80 @@ final class PrintingOverview
     {
     }
 
+    public const STATUSES = ['idle', 'queued', 'applied', 'partial', 'failed', 'refused'];
+
     /** @return array<string,mixed> */
     public function summary(): array
+    {
+        $map = $this->statusMap();
+        $byStatus = $map['by_status'];
+        $refusedIds = $map['refused_ids'];
+        $tooOld = $map['too_old'];
+        $stored = $map['stored'];
+
+        $show = array_slice($refusedIds, 0, 25, true);
+        $hosts = Device::query()->whereIn('id', array_keys($show))->pluck('hostname', 'id');
+        $list = [];
+        foreach (array_keys($show) as $id) {
+            $reason = isset($tooOld[$id]) ? self::AGENT_REASON : $this->reason($stored[$id] ?? null);
+            $list[] = ['device_id' => (string) $id, 'hostname' => (string) ($hosts[$id] ?? ''), 'reason' => $reason, 'agent_old' => isset($tooOld[$id])];
+        }
+
+        return [
+            'enabled' => $map['enabled'],
+            'authority' => $this->settings->printerAuthority(),
+            'printers' => Printer::query()->count(),
+            'printers_enabled' => Printer::query()->where('enabled', true)->count(),
+            'assignments' => PrinterAssignment::query()->count(),
+            'profiles' => PrintProfile::query()->count(),
+            'profile_assignments' => PrintProfileAssignment::query()->count(),
+            'by_status' => $byStatus,
+            'refused' => $list,
+            'refused_total' => count($refusedIds),
+            'agent_old_waiting' => $map['not_ready'],
+            'min_agent' => PrintingRules::MIN_AGENT_VERSION,
+        ];
+    }
+
+    /**
+     * The PCs that have one sync status, worked out exactly like the counts of summary(), with what went wrong per PC.
+     *
+     * @return array{rows: list<array<string,mixed>>, total: int, by_status: array<string,int>}
+     */
+    public function devicesWithStatus(string $status, int $limit = 200): array
+    {
+        $map = $this->statusMap();
+        $ids = array_keys(array_filter($map['device_status'], fn (string $s) => $s === $status));
+        $total = count($ids);
+        $ids = array_slice($ids, 0, $limit);
+        $devices = Device::query()->whereIn('id', $ids)->get(['id', 'hostname'])->keyBy(fn ($d) => (string) $d->id);
+        $syncs = PrintDeviceSync::query()->whereIn('device_id', $ids)->get(['device_id', 'last_result_at', 'updated_at'])->keyBy(fn ($s) => (string) $s->device_id);
+        $problems = PrintDeviceState::query()->whereIn('device_id', $ids)->whereNotIn('status', ['installed', 'pending_logon', 'removed'])
+            ->orderBy('local_name')->get(['device_id', 'local_name', 'status', 'message'])->groupBy(fn ($r) => (string) $r->device_id);
+
+        $rows = [];
+        foreach ($ids as $id) {
+            $sync = $syncs[$id] ?? null;
+            $rows[] = [
+                'device_id' => $id,
+                'hostname' => (string) ($devices[$id]->hostname ?? ''),
+                'reason' => $status === 'refused' ? (isset($map['too_old'][$id]) ? self::AGENT_REASON : $this->reason($map['stored'][$id] ?? null)) : null,
+                'agent_old' => isset($map['too_old'][$id]),
+                'last_result_at' => $sync?->last_result_at ?? $sync?->updated_at,
+                'problems' => collect($problems[$id] ?? [])->take(5)->map(fn ($p) => ['printer' => (string) $p->local_name, 'status' => (string) $p->status, 'message' => $p->message !== null ? (string) $p->message : null])->values()->all(),
+            ];
+        }
+        usort($rows, fn ($a, $b) => strcasecmp($a['hostname'], $b['hostname']));
+
+        return ['rows' => $rows, 'total' => $total, 'by_status' => $map['by_status']];
+    }
+
+    /**
+     * One status per PC, as the overview counts it.
+     *
+     * @return array{enabled: bool, by_status: array<string,int>, device_status: array<string,string>, refused_ids: array<string,bool>, too_old: array<string,mixed>, stored: array<string,string>, not_ready: int}
+     */
+    private function statusMap(): array
     {
         $enabled = $this->settings->enabled();
         // Refusals are worked out here from the device rows too, so the numbers are right before the scheduler has run.
@@ -31,6 +105,7 @@ final class PrintingOverview
         $assigned = $this->sync->assignedDeviceIds();
 
         $byStatus = [];
+        $deviceStatus = [];
         $refusedIds = array_fill_keys(array_keys($tooOld), true);
         $stored = [];
         $seen = [];
@@ -54,32 +129,14 @@ final class PrintingOverview
                 continue;
             }
             $byStatus[$status] = ($byStatus[$status] ?? 0) + 1;
+            $deviceStatus[$id] = $status;
         }
-        $missing = count(array_diff_key($tooOld, $seen));
-        if ($missing > 0) {
-            $byStatus['refused'] = ($byStatus['refused'] ?? 0) + $missing;
-        }
-
-        $show = array_slice($refusedIds, 0, 25, true);
-        $hosts = Device::query()->whereIn('id', array_keys($show))->pluck('hostname', 'id');
-        $list = [];
-        foreach (array_keys($show) as $id) {
-            $reason = isset($tooOld[$id]) ? self::AGENT_REASON : $this->reason($stored[$id] ?? null);
-            $list[] = ['device_id' => (string) $id, 'hostname' => (string) ($hosts[$id] ?? ''), 'reason' => $reason, 'agent_old' => isset($tooOld[$id])];
+        foreach (array_keys(array_diff_key($tooOld, $seen)) as $id) {
+            $byStatus['refused'] = ($byStatus['refused'] ?? 0) + 1;
+            $deviceStatus[(string) $id] = 'refused';
         }
 
-        return [
-            'enabled' => $enabled,
-            'authority' => $this->settings->printerAuthority(),
-            'printers' => Printer::query()->count(),
-            'printers_enabled' => Printer::query()->where('enabled', true)->count(),
-            'assignments' => PrinterAssignment::query()->count(),
-            'by_status' => $byStatus,
-            'refused' => $list,
-            'refused_total' => count($refusedIds),
-            'agent_old_waiting' => $notReady,
-            'min_agent' => PrintingRules::MIN_AGENT_VERSION,
-        ];
+        return ['enabled' => $enabled, 'by_status' => $byStatus, 'device_status' => $deviceStatus, 'refused_ids' => $refusedIds, 'too_old' => $tooOld, 'stored' => $stored, 'not_ready' => $notReady];
     }
 
     private const AGENT_REASON = 'The agent on this PC is too old for printing. Update it first.';
@@ -129,7 +186,13 @@ final class PrintingOverview
             ->where(fn ($q) => $q->where(fn ($d) => $d->where('target_type', 'device')->where('target_id', $device->id))
                 ->when($groupIds !== [], fn ($q2) => $q2->orWhere(fn ($g) => $g->where('target_type', 'group')->whereIn('target_id', $groupIds))))
             ->get();
-        $printers = Printer::query()->whereIn('id', $assignments->pluck('printer_id')->unique()->all())->orderBy('name')->get();
+        // The effective configuration: printers of direct assignments and of every print profile this PC gets.
+        $effective = app(PrintProfileResolver::class)->forDevice($device);
+        // Directly assigned printers that are turned off stay listed (as before profiles existed); the resolver only has enabled ones.
+        $printers = collect($effective['printers'])->pluck('printer')->filter()
+            ->concat(Printer::query()->whereIn('id', $assignments->pluck('printer_id')->unique()->all())->get())
+            ->unique(fn (Printer $p) => (string) $p->id)
+            ->sortBy(fn (Printer $p) => mb_strtolower((string) $p->name))->values();
         $groupNames = $groupIds === [] ? collect() : DeviceGroup::query()->whereIn('id', $groupIds)->pluck('name', 'id');
         $states = PrintDeviceState::query()->where('device_id', $device->id)->get()->keyBy('printer_id');
         $sync = PrintDeviceSync::query()->where('device_id', $device->id)->first();
@@ -140,12 +203,25 @@ final class PrintingOverview
 
         return [
             'enabled' => $this->settings->enabled(),
-            'printers' => $printers->map(function (Printer $p) use ($assignments, $states, $groupNames) {
+            'printers' => $printers->map(function (Printer $p) use ($assignments, $states, $groupNames, $effective) {
                 $via = $assignments->where('printer_id', $p->id)->map(fn ($a) => $a->target_type === 'device' ? 'this PC' : (string) ($groupNames[$a->target_id] ?? 'a group'))->unique()->values()->all();
+                $row = $effective['printers'][(string) $p->id] ?? null;
                 $s = $states->get($p->id);
 
-                return ['printer' => $p, 'via' => $via, 'status' => $s?->status, 'message' => $s?->message, 'observed_at' => $s?->observed_at];
+                return [
+                    'printer' => $p, 'via' => $via, 'status' => $s?->status, 'message' => $s?->message, 'observed_at' => $s?->observed_at,
+                    // The profile that decides this printer's settings (the first one in the conflict order that has it).
+                    'profile' => $row['profile'] ?? null,
+                    'settings' => (array) ($row['settings'] ?? []),
+                    'ticket' => ($row['ticket_id'] ?? null) !== null,
+                    'settings_status' => $s?->settings_status,
+                    'settings_message' => $s?->settings_message,
+                ];
             })->all(),
+            'profiles' => array_map(fn (array $p) => ['profile' => $p['profile'], 'via' => $p['via'], 'groups' => $p['groups']], $effective['profiles']),
+            'default' => $effective['default'],
+            'papercut' => $effective['papercut'],
+            'conflicts' => $effective['conflicts'],
             'sync' => $sync,
             'sync_status' => $this->syncStatus($device, $sync, $printers->isEmpty(), $refusalText),
             'refusal' => $this->reason($refusalText),
@@ -200,6 +276,14 @@ final class PrintingOverview
         $blocked = $printers->isEmpty() ? 0 : Device::query()->whereIn('id', $members)->get(['id', 'hostname', 'os_name', 'agent_version'])
             ->filter(fn (Device $d) => $this->sync->deviceRefusal($d) !== null)->count();
 
-        return ['enabled' => $this->settings->enabled(), 'printers' => $printers, 'members' => count($members), 'blocked' => $blocked, 'authority' => $this->settings->printerAuthority()];
+        $profileAssignments = PrintProfileAssignment::query()->where('target_type', 'group')->where('target_id', $group->id)->get();
+        $profiles = PrintProfile::query()->whereIn('id', $profileAssignments->pluck('profile_id')->all())->orderByDesc('priority')->orderBy('name')->get();
+        $others = PrintProfile::query()->whereNotIn('id', $profiles->pluck('id')->all())->orderBy('name')->limit(200)->get(['id', 'name']);
+
+        return [
+            'enabled' => $this->settings->enabled(), 'printers' => $printers, 'members' => count($members), 'blocked' => $blocked, 'authority' => $this->settings->printerAuthority(),
+            'profiles' => $profiles->map(fn (PrintProfile $p) => ['profile' => $p, 'assignment_id' => (string) $profileAssignments->firstWhere('profile_id', $p->id)?->id])->all(),
+            'other_profiles' => $others,
+        ];
     }
 }

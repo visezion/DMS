@@ -74,7 +74,7 @@
 
             <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-ticket-history>
                 <h3 class="text-lg font-semibold text-slate-900">History</h3>
-                <ol class="mt-2 space-y-1 text-sm">@foreach ($events as $e)<li class="border-b border-slate-100 pb-1" data-ticket-event data-event-type="{{ $e->type }}">@php $localSummary = \App\Services\Helpdesk\EventText::localize((string) $e->summary); @endphp@if ($localSummary !== null)<span translate="no">{{ $localSummary }}</span>@else<span>{{ $e->summary }}</span>@endif <span class="text-xs text-slate-500"><span translate="no">{{ $when($e->created_at) }}</span>@if ($e->actor_label) · <span translate="no">{{ $e->actor_label }}</span>@endif</span></li>@endforeach</ol>
+                <ol class="mt-2 space-y-1 text-sm">@foreach ($events as $e)<li class="border-b border-slate-100 pb-1" data-ticket-event data-event-type="{{ $e->type }}">@php $localSummary = \App\Services\Helpdesk\EventText::localize((string) $e->summary); @endphp@if ($localSummary !== null)<span translate="no">{{ $localSummary }}</span>@else<span>{{ \App\Services\Helpdesk\EventText::readable((string) $e->summary) }}</span>@endif <span class="text-xs text-slate-500"><span translate="no">{{ $when($e->created_at) }}</span>@if ($e->actor_label) · <span translate="no">{{ $e->actor_label }}</span>@endif</span></li>@endforeach</ol>
             </div>
         </div>
 

@@ -40,7 +40,13 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions) {
         // The admin password typed to confirm a sensitive action is never flashed back into the session when validation fails.
-        $exceptions->dontFlash(['admin_password', 'confirm_password']);
+        $exceptions->dontFlash(['admin_password', 'confirm_password', 'community', 'auth_secret', 'priv_secret', 'bind_password', 'password']);
+        // Secret fields of integration forms (config[...], keys marked x-secret by the connectors) and backup storage credential values.
+        $exceptions->dontFlash(array_merge(['env_values'], array_map(fn (string $key): string => 'config.'.$key, [
+            'access_key_id', 'secret_access_key', 'password', 'private_key', 'api_token', 'login_key', 'client_secret', 'api_key',
+            'xmlrpc_token', 'health_key', 'public_key', 'smb_password', 'signing_secret', 'bind_password', 'gpo_admin_password',
+            'ssh_private_key', 'ssh_password', 'sync_bind_password',
+        ])));
         // An address no route matches never reaches the web middleware: its error page is translated here, from the language cookie.
         $exceptions->respond(function (\Symfony\Component\HttpFoundation\Response $response, \Throwable $e, \Illuminate\Http\Request $request) {
             $locale = (string) $request->cookies->get(SetPreferredLocale::COOKIE, '');

@@ -56,7 +56,7 @@
 
                 @if ($relay->status === 'active' || $relay->status === 'disabled')
                     <dl class="mt-3 grid gap-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
-                        <div><dt class="text-xs text-slate-500">Last seen</dt><dd data-relay-last-seen>{{ $relay->last_seen_at ? $relay->last_seen_at->diffForHumans() : 'never' }}</dd></div>
+                        <div><dt class="text-xs text-slate-500">Last seen</dt><dd data-relay-last-seen @if ($relay->last_seen_at) title="{{ \App\Support\Protection\ProtectionFormat::dateTime($relay->last_seen_at) }}" @endif>{{ $relay->last_seen_at ? $relay->last_seen_at->diffForHumans() : 'never' }}</dd></div>
                         <div><dt class="text-xs text-slate-500">Queue waiting</dt><dd data-relay-queue>{{ $relay->queue_pending ?? '-' }}@if ($relay->queue_pending_bytes) <span class="text-xs text-slate-500">({{ $fmtBytes($relay->queue_pending_bytes) }})</span>@endif</dd></div>
                         <div><dt class="text-xs text-slate-500">Refused by server</dt><dd class="{{ (int) $relay->queue_rejected > 0 ? 'font-semibold text-rose-700' : '' }}" data-relay-rejected>{{ $relay->queue_rejected ?? '-' }}</dd></div>
                         <div><dt class="text-xs text-slate-500">Download cache</dt><dd>{{ $fmtBytes($relay->cache_bytes) }}@if ($relay->cache_max_bytes) <span class="text-xs text-slate-500">of {{ $fmtBytes($relay->cache_max_bytes) }}</span>@endif</dd></div>
@@ -90,11 +90,16 @@
                         @endif
                     </div>
                     @if ($relay->status !== 'revoked')
-                        <details class="mt-3 text-sm"><summary class="cursor-pointer text-slate-700">Edit relay details</summary>
+                        @php
+                            // The error bag is shared by the page: only the relay whose edit form was sent shows its errors and the typed values.
+                            $editFailed = (string) old('edited_relay') === (string) $relay->id && $errors->any();
+                        @endphp
+                        <details class="mt-3 text-sm" @if ($editFailed) open @endif><summary class="cursor-pointer text-slate-700">Edit relay details</summary>
                             <form method="post" action="{{ route('admin.relays.update', ['relayId' => $relay->id]) }}" class="mt-2 grid gap-2 sm:grid-cols-2">@csrf
+                                <input type="hidden" name="edited_relay" value="{{ $relay->id }}">
                                 <label class="text-xs">Name<input name="name" required maxlength="190" value="{{ $relay->name }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
                                 <label class="text-xs">Site<input name="site" maxlength="190" value="{{ $relay->site }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
-                                <label class="text-xs">Address devices use (https://...)<input name="url" maxlength="500" value="{{ $relay->url }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                                <label class="text-xs">Address devices use (https://...)<input name="url" maxlength="500" value="{{ $editFailed ? old('url') : $relay->url }}" class="mt-1 w-full rounded border-slate-300 text-sm @if ($editFailed && $errors->has('url')) is-invalid @endif">@if ($editFailed && $errors->has('url'))<span class="mt-1 block text-rose-700" role="alert" data-field-error>{{ $errors->first('url') }}</span>@endif</label>
                                 <label class="text-xs">Client certificate serial (mutual TLS, optional)<input name="client_cert_serial" maxlength="128" value="{{ $relay->client_cert_serial }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
                                 <label class="text-xs">Client certificate fingerprint SHA-256 (optional)<input name="client_cert_fingerprint" maxlength="128" value="{{ $relay->client_cert_fingerprint }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
                                 <label class="text-xs sm:col-span-2">Notes<textarea name="notes" maxlength="2000" rows="2" class="mt-1 w-full rounded border-slate-300 text-sm">{{ $relay->notes }}</textarea></label>
@@ -104,7 +109,10 @@
                     @endif
                 @endif
                 @if ($relay->status === 'revoked')
-                    <p class="mt-2 text-sm text-slate-600"><span>Revoked</span> <span>{{ $relay->revoked_at?->diffForHumans() }}</span>@if ($relay->revoked_reason): <span translate="no">{{ $relay->revoked_reason }}</span>@endif</p>
+                    <p class="mt-2 text-sm text-slate-600"><span>Revoked</span> <span translate="no">{{ \App\Support\Protection\ProtectionFormat::dateTime($relay->revoked_at) }}</span>@if ($relay->revoked_reason): <span translate="no">{{ $relay->revoked_reason }}</span>@endif</p>
+                    @if ($can['manage'])
+                        <form method="post" action="{{ route('admin.relays.remove', ['relayId' => $relay->id]) }}" class="mt-2" onsubmit="return confirm('Remove this revoked relay from the list? Its id can then be registered again.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit" data-relay-remove>Remove</button></form>
+                    @endif
                 @endif
             </section>
         @empty
@@ -119,7 +127,7 @@
                     <label class="text-xs">Relay id<input name="relay_id" required maxlength="128" pattern="[A-Za-z0-9][A-Za-z0-9._\-]*" placeholder="branch-north" value="{{ $o('relay_id') }}" title="Letters, digits, dots, dashes and underscores. Start with a letter or digit." class="mt-1 w-full rounded border-slate-300 text-sm"></label>
                     <label class="text-xs">Name<input name="name" required maxlength="190" value="{{ $o('name') }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
                     <label class="text-xs">Site (optional)<input name="site" maxlength="190" value="{{ $o('site') }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
-                    <label class="text-xs">Address devices use (optional, https://...)<input name="url" maxlength="500" value="{{ $o('url') }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
+                    <label class="text-xs">Address devices use (optional, https://...)<input name="url" maxlength="500" value="{{ $o('url') }}" class="mt-1 w-full rounded border-slate-300 text-sm @if (old('_form') === 'new' && $errors->has('url')) is-invalid @endif">@if (old('_form') === 'new' && $errors->has('url'))<span class="mt-1 block text-rose-700" role="alert" data-field-error>{{ $errors->first('url') }}</span>@endif</label>
                     <label class="text-xs">Client certificate serial (mutual TLS, optional)<input name="client_cert_serial" maxlength="128" value="{{ $o('client_cert_serial') }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
                     <label class="text-xs">Client certificate fingerprint SHA-256 (optional)<input name="client_cert_fingerprint" maxlength="128" value="{{ $o('client_cert_fingerprint') }}" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
                     <label class="text-xs sm:col-span-2">Notes (optional)<textarea name="notes" maxlength="2000" rows="2" class="mt-1 w-full rounded border-slate-300 text-sm">{{ $o('notes') }}</textarea></label>

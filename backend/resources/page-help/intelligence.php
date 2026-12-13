@@ -519,7 +519,8 @@ return [
             'Definition (JSON): the text box holding the workflow. A template fills it in when you came from Use this template.',
             'Save as draft: validates and saves the workflow, which then cannot run for real until published.',
             'Cancel: returns to the Automation page.',
-            'Available actions: expands the list of step actions you can use.',
+            'Start from an example: pick a ready workflow to fill the text box. It replaces what is in the box, and you can edit it afterwards.',
+            'Available actions: the list of step actions you can use, shown next to the editor.',
         ],
         'sees' => [
             'Available actions list: each action key, its risk (read or change) and a description.',
@@ -552,9 +553,11 @@ return [
             'Safety problems: a list of issues found in the definition that should be fixed before publishing.',
             'Definition (JSON): editable with the Edit automations permission, otherwise shown read-only.',
             'Runs: the runs of this workflow with date, a dry run tag and status.',
+            'Devices: which devices a run uses without a chosen device, and a warning when more devices match than the workflow limit allows.',
         ],
         'know' => [
             'Needs the View automations permission to open the page.',
+            'A run with more devices than the limit of the workflow does not start at all: it is not cut to the first devices. Raise the limit on purpose or narrow the targets.',
             'Saving an edit creates a new draft version and removes any pre-approval, so it must be published again.',
             'An AI drafted workflow must be reviewed step by step by a person before publishing.',
             'Pre-approval removes the approval pause for changing steps. Use it only for workflows you fully trust.',

@@ -35,7 +35,7 @@
                             <td><strong>{{ $p->name }}</strong><div class="text-xs text-slate-600">{{ $p->domain_join ? 'joins the domain' : 'no domain join' }}, {{ $p->reuse_records ? 'keeps the record of a known PC' : 'always a new record' }}</div></td>
                             <td>{{ $p->group?->name ?? 'deleted group' }}</td>
                             <td>{{ (int) ($p->token?->use_count ?? 0) }} / {{ $p->max_uses }}</td>
-                            <td class="text-xs">{{ $p->expires_at->isoFormat('L LT') }}</td>
+                            <td class="text-xs">{{ \App\Support\Protection\ProtectionFormat::dateTime($p->expires_at) }}</td>
                             <td>@include('admin.imaging.partials.status-badge', ['status' => $p->state()])</td>
                             @if ($canDeploy)
                                 <td class="whitespace-nowrap">

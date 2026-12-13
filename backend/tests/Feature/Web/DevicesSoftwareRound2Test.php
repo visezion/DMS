@@ -91,6 +91,31 @@ class DevicesSoftwareRound2Test extends TestCase
         $this->assertSame('online', $members['FRESH-PC']->status);
     }
 
+    public function test_a_successful_rerun_on_a_pc_replaces_its_failed_run_in_the_group_package_row(): void
+    {
+        $group = DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => 'Rerun Group', 'description' => 'x']);
+        $pc = $this->device('RERUN-PC', 'online', now());
+        $other = $this->device('OTHER-PC', 'online', now());
+        $versionId = (string) Str::uuid();
+        $groupJob = DmsJob::query()->create(['id' => (string) Str::uuid(), 'job_type' => 'install_archive', 'status' => 'failed', 'priority' => 100, 'payload' => ['package_version_id' => $versionId], 'target_type' => 'group', 'target_id' => $group->id]);
+        JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $groupJob->id, 'device_id' => $pc->id, 'status' => 'failed', 'updated_at' => now()->subMinutes(10)]);
+        $read = fn () => $this->get(route('admin.groups.show', $group->id))->assertOk()->viewData('packages')->first();
+
+        $before = $read();
+        // "Re-run" on the PC page: a new job aimed at the PC with the same version. A re-run of another version, or on a PC that
+        // has no run of the group job, does not count.
+        foreach ([[$pc, $versionId, 'success'], [$pc, (string) Str::uuid(), 'failed'], [$other, $versionId, 'failed']] as [$device, $version, $status]) {
+            $job = DmsJob::query()->create(['id' => (string) Str::uuid(), 'job_type' => 'install_archive', 'status' => 'queued', 'priority' => 100, 'payload' => ['package_version_id' => $version], 'target_type' => 'device', 'target_id' => $device->id]);
+            JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $job->id, 'device_id' => $device->id, 'status' => $status]);
+        }
+        $after = $read();
+
+        $this->assertSame('failed', $before->job_status);
+        $this->assertSame(1, $before->run_summary['failed']);
+        $this->assertSame('success', $after->job_status);
+        $this->assertSame(['pending' => 0, 'running' => 0, 'acked' => 0, 'success' => 1, 'failed' => 0], $after->run_summary);
+    }
+
     public function test_home_active_jobs_counts_jobs_not_runs(): void
     {
         $job = DmsJob::query()->create([

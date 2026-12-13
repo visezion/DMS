@@ -189,16 +189,16 @@ class PrintingRefusalViewsTest extends TestCase
         $this->actingAs($admin)->get(route('admin.printing.index'))->assertOk()->assertSee('PCs refused')->assertSee('Assignments');
     }
 
-    public function test_the_papercut_package_link_says_pick_or_change(): void
+    public function test_the_papercut_link_says_set_up_until_the_client_is_uploaded(): void
     {
         $this->printingOn();
         $this->connector('papercut', ['host' => 'print.example.org', 'api_port' => 9192]);
         $admin = $this->admin();
         $this->actingAs($admin)->get(route('admin.printing.settings'))->assertOk();
         $page = $this->actingAs($admin)->get(route('admin.printing.index'))->assertOk();
-        $page->assertSee('Pick the client package in Printing settings')->assertDontSee('Change the client package in Printing settings');
+        $page->assertSee('Set up the PaperCut client')->assertSee('The PaperCut client is not uploaded yet.')->assertDontSee('Open the PaperCut client page');
         $tr = $this->actingAs($admin)->withSession(['locale' => 'tr'])->get(route('admin.printing.index'))->assertOk();
-        $tr->assertSee('İstemci paketini Yazdırma ayarlarında seçin');
+        $tr->assertSee('PaperCut istemcisini kurun');
     }
 
     public function test_a_key_without_a_pinned_host_key_is_not_shown_as_ssh_on(): void
@@ -209,7 +209,7 @@ class PrintingRefusalViewsTest extends TestCase
         $this->actingAs($admin)->get(route('admin.printing.servers'))->assertOk()->assertSee('Waiting for the host key')->assertDontSee('SSH on')->assertDontSee('data-queues-server', false);
 
         $cups->update(['config' => ['host' => 'print.example.org', 'ssh_enabled' => true, 'ssh_user' => 'dms-print', 'ssh_host_key_sha256' => 'SHA256:'.str_repeat('A', 43)]]);
-        $this->actingAs($admin)->get(route('admin.printing.servers'))->assertOk()->assertSee('SSH on')->assertSee('data-queues-server', false);
+        $this->actingAs($admin)->get(route('admin.printing.servers'))->assertOk()->assertSee('Can import queues')->assertSee('data-queues-server', false);
     }
 
     public function test_the_setup_subnet_must_be_a_network_address(): void

@@ -82,7 +82,8 @@ class ConnectorManager
     private function createInstance(string $connectorId, string $name, array $input, ?int $userId): ConnectorInstance
     {
         $manifest = $this->registry->manifest($connectorId);
-        $name = $this->cleanName($name);
+        $nameErrors = $this->nameErrors($name);
+        $name = trim(mb_substr($name, 0, 120));
         // The create form pre-fills the translated default name; when it is unchanged the English manifest name is stored, so the
         // name is translated for each reader instead of being saved in one language.
         if ($name === app(UiTextLocalizer::class)->translatePlain($manifest->name, 'tr')['text']) {
@@ -93,7 +94,8 @@ class ConnectorManager
         }
         [$config, $secrets] = $this->split($manifest, $input, []);
         $errors = $this->validator->validate($manifest->schema, $config + $secrets);
-        $this->throwIfInvalid($errors);
+        // The name and the settings are checked together, so one save shows every problem instead of the name first and the rest on a second try.
+        $this->throwIfInvalid($nameErrors + $errors);
 
         $instance = new ConnectorInstance([
             'connector' => $connectorId,
@@ -126,9 +128,9 @@ class ConnectorManager
         }
         [$config, $secrets] = $this->split($manifest, $input, $existingSecrets);
         $errors = $this->validator->validate($manifest->schema, $config + $secrets);
-        $this->throwIfInvalid($errors);
+        $this->throwIfInvalid($this->nameErrors($name) + $errors);
 
-        $instance->name = $this->cleanName($name);
+        $instance->name = trim(mb_substr($name, 0, 120));
         $instance->config = $config;
         $instance->secrets = $secrets;
         $instance->consecutive_failures = 0;
@@ -313,14 +315,10 @@ class ConnectorManager
         ];
     }
 
-    private function cleanName(string $name): string
+    /** @return array<string,string> the name field error, or none */
+    private function nameErrors(string $name): array
     {
-        $name = trim(mb_substr($name, 0, 120));
-        if ($name === '') {
-            throw ValidationException::withMessages(['name' => 'Give this integration a name.']);
-        }
-
-        return $name;
+        return trim(mb_substr($name, 0, 120)) === '' ? ['name' => 'Give this integration a name.'] : [];
     }
 
     /**

@@ -156,6 +156,7 @@ return [
             'The list of expected columns and the allowed status values (in_stock, deployed, in_repair, retired, disposed). Dates look like 2025-09-30.',
             'Preview summary: how many rows will be created and how many updated, then a table of the first 100 rows with Line, Action, Tag, Name, Serial and Status.',
             'Red messages list rows or problems found in the file.',
+            'For a row that updates an asset, the Changes column shows each field that changes, as old value to new value. An empty cell keeps the stored value.',
         ],
         'know' => [
             'Rows are matched by asset tag, otherwise by serial number. A match updates that asset; any other row creates a new one.',
@@ -280,6 +281,7 @@ return [
         ],
         'know' => [
             'Needs the Work on tickets permission.',
+            'The requester must be a person from the directory or a valid e-mail address. Anything else is refused with a message under the field.',
             'A Change ticket also opens an approval request. Work on it can start only after a person with the Manage help desk permission approves it by confirming with their password.',
             'SLA due times are set from the Settings page when the ticket is created.',
         ],
@@ -511,7 +513,7 @@ return [
         'sees' => [
             'Coming up: each occurrence with room, time and a state badge (green when active) and an amber "exam" badge for exam profiles.',
             'Scheduled classes: the series with course code, room, first start, length and repeat rule.',
-            'Times are shown in the timezone named in the page description.',
+            'Times are shown in the organisation time zone (Settings, Organisation). When none is set, your browser\'s time zone is used for the times you type and the times shown, and the zone is named on the page. Classes are stored in UTC.',
         ],
         'know' => [
             'The lecturer is a directory person who must be linked to a console account to teach from the room console.',

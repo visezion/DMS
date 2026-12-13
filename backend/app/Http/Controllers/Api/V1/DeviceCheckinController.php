@@ -261,6 +261,8 @@ class DeviceCheckinController extends Controller
 
             // Package signature is (re)made with the CURRENT trust root at delivery, so a root rotation cannot strand queued jobs.
             $deliveryPayload = app(\App\Services\Packages\PackageIntegrity::class)->refreshForDelivery(is_array($job->payload) ? $job->payload : null, $device) ?? $job->payload;
+            // A group assignment reaches PCs that join the group long after its download link expired: renew an expiring DMS link.
+            $deliveryPayload = \App\Services\Packages\PackageDeliveryService::renewSignedDownloadUrl(is_array($deliveryPayload) ? $deliveryPayload : null) ?? $deliveryPayload;
             // An empty payload (a job made on the Jobs page with {}) would go out as [] or null. The agent reads the payload as an object
             // and could not read the whole check-in answer, so the PC got no job at all until this one gave up (found on a Windows 11 PC
             // with "Reconcile software inventory"). One harmless key keeps it an object for every agent version.
@@ -701,9 +703,17 @@ class DeviceCheckinController extends Controller
             }
         }
         // Printing: the per-printer statuses of a print_sync job (only for the PC it was addressed to, only for the job the sync waits for).
-        if ($device && $job && is_array($resultPayload) && \App\Services\Printing\PrintingRules::isPrintJobType($job->job_type)) {
+        if ($device && $job && is_array($resultPayload) && $job->job_type === \App\Services\Printing\PrintingRules::JOB_SYNC) {
             try {
                 app(\App\Services\Printing\PrintResultIngestor::class)->ingestJobResult($device, $job, $resultPayload, (string) $status);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Printing: the options a PC read from one printer (print_capture; a failed run marks the capture failed).
+        if ($device && $job && $job->job_type === \App\Services\Printing\PrintingRules::JOB_CAPTURE) {
+            try {
+                app(\App\Services\Printing\PrintCaptureService::class)->ingestJobResult($device, $job, is_array($resultPayload) ? $resultPayload : null, (string) $status);
             } catch (\Throwable $e) {
                 report($e);
             }

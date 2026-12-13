@@ -38,7 +38,7 @@ class NoteController extends Controller
             'title' => ['required', 'string', 'max:180'],
             'body' => ['required', 'string', 'max:20000'],
             'is_pinned' => ['nullable', 'boolean'],
-        ]);
+        ], [], ['body' => trans('validation.labels.field_note_body')]);
 
         $note = AdminNote::query()->create([
             'id' => (string) Str::uuid(),

@@ -18,10 +18,12 @@
                 <div class="sm:col-span-2">
                     <label for="sf-name" class="pr-label">Name</label>
                     <input id="sf-name" type="text" name="name" value="{{ $v['name'] }}" maxlength="160" class="pr-field" required>
+                    @error('name')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div class="sm:col-span-2">
                     <label for="sf-description" class="pr-label">Description (optional)</label>
                     <input id="sf-description" type="text" name="description" value="{{ $v['description'] }}" maxlength="2000" class="pr-field">
+                    @error('description')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" class="rounded border-slate-300" @checked(! empty($v['enabled']))> Enabled (a paused schedule never opens a window)</label>
             </div>
@@ -37,6 +39,7 @@
                             <option value="{{ $value }}" @selected($v['target_type'] === $value)>{{ $text }}</option>
                         @endforeach
                     </select>
+                    @error('target_type')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="sf-target-group" class="pr-label">Group (when "A group")</label>
@@ -46,10 +49,12 @@
                             <option value="{{ $group->id }}" @selected($v['target_group_id'] === $group->id)>{{ $group->name }}</option>
                         @endforeach
                     </select>
+                    @error('target_group_id')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="sf-target-device" class="pr-label">Device (when "One device"): hostname or id</label>
                     <input id="sf-target-device" type="text" name="target_device" value="{{ $v['target_device'] }}" class="pr-field" autocomplete="off">
+                    @error('target_device')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
             </div>
         </section>
@@ -65,35 +70,43 @@
                             <option value="{{ $value }}" @selected($v['recurrence_type'] === $value)>{{ $text }}</option>
                         @endforeach
                     </select>
+                    @error('recurrence_type')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="sf-interval" class="pr-label">Every N (once: 1, days 1-365, weeks 1-52, months 1-12)</label>
                     <input id="sf-interval" type="number" name="recurrence_interval" min="1" max="365" value="{{ $v['recurrence_interval'] }}" class="pr-field">
+                    @error('recurrence_interval')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="sf-start-date" class="pr-label">Start date</label>
                     <input id="sf-start-date" type="date" name="start_date" value="{{ $v['start_date'] }}" class="pr-field" required>
+                    @error('start_date')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="sf-end-date" class="pr-label">End date (optional, inclusive)</label>
                     <input id="sf-end-date" type="date" name="end_date" value="{{ $v['end_date'] }}" class="pr-field">
+                    @error('end_date')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="sf-time" class="pr-label">Start time</label>
                     <input id="sf-time" type="time" name="local_start_time" value="{{ $v['local_start_time'] }}" class="pr-field" required>
+                    @error('local_start_time')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="sf-zone" class="pr-label">Time zone</label>
                     <input id="sf-zone" type="text" name="timezone" list="pr-timezones" value="{{ $v['timezone'] }}" class="pr-field" autocomplete="off" required>
+                    @error('timezone')<p class="pr-error">{{ $message }}</p>@enderror
                     <datalist id="pr-timezones">@foreach ($timezones as $zone)<option value="{{ $zone }}"></option>@endforeach</datalist>
                 </div>
                 <div>
                     <label for="sf-duration" class="pr-label">Window length, minutes (15-1440)</label>
                     <input id="sf-duration" type="number" name="duration_minutes" min="15" max="1440" value="{{ $v['duration_minutes'] }}" class="pr-field" required>
+                    @error('duration_minutes')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="sf-dom" class="pr-label">Day of month (monthly only)</label>
                     <input id="sf-dom" type="number" name="day_of_month" min="1" max="31" value="{{ $v['day_of_month'] }}" class="pr-field">
+                    @error('day_of_month')<p class="pr-error">{{ $message }}</p>@enderror
                     <p class="pr-hint">Months with fewer days run on their last day.</p>
                 </div>
             </div>
@@ -104,6 +117,7 @@
                         <label class="flex items-center gap-1.5 text-sm"><input type="checkbox" name="weekdays[]" value="{{ $number }}" class="rounded border-slate-300" @checked(in_array($number, $selectedDays, true))> {{ $name }}</label>
                     @endforeach
                 </div>
+                @error('weekdays')<p class="pr-error">{{ $message }}</p>@enderror
             </fieldset>
         </section>
 
@@ -113,10 +127,12 @@
                 <div>
                     <label for="sf-restart-delay" class="pr-label">Restart delay, seconds (0-3600)</label>
                     <input id="sf-restart-delay" type="number" name="restart_delay_seconds" min="0" max="3600" value="{{ $v['restart_delay_seconds'] }}" class="pr-field">
+                    @error('restart_delay_seconds')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="sf-concurrency" class="pr-label">Devices at once (1-500)</label>
                     <input id="sf-concurrency" type="number" name="max_concurrency" min="1" max="500" value="{{ $v['max_concurrency'] }}" class="pr-field">
+                    @error('max_concurrency')<p class="pr-error">{{ $message }}</p>@enderror
                     <p class="pr-hint">The fleet-wide limit in Protection Settings also applies.</p>
                 </div>
                 <div class="sm:col-span-2">
@@ -126,10 +142,12 @@
                 <div class="sm:col-span-2">
                     <label for="sf-notify-title" class="pr-label">Message title shown before the restart (optional)</label>
                     <input id="sf-notify-title" type="text" name="notify_title" value="{{ $v['notify_title'] }}" maxlength="120" class="pr-field">
+                    @error('notify_title')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
                 <div class="sm:col-span-2">
                     <label for="sf-notify-message" class="pr-label">Message text (optional)</label>
                     <input id="sf-notify-message" type="text" name="notify_message" value="{{ $v['notify_message'] }}" maxlength="500" class="pr-field">
+                    @error('notify_message')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>
             </div>
         </section>
@@ -150,6 +168,7 @@
         <div class="flex flex-wrap gap-3">
             <button type="submit" class="pr-btn pr-btn-primary">{{ $editing ? 'Save schedule' : 'Create schedule' }}</button>
             <button type="submit" formaction="{{ route('admin.protection.schedules.preview') }}" class="pr-btn pr-btn-secondary">Preview the next 5 windows</button>
+            <a href="{{ $editing ? route('admin.protection.schedules.show', ['scheduleId' => $schedule['id']]) : route('admin.protection.schedules') }}" class="pr-btn pr-btn-secondary" data-form-cancel>Cancel</a>
         </div>
     </form>
 </x-protection.page>

@@ -125,13 +125,13 @@
                             <option value="testing" @selected($currentEnv === 'testing')>Testing</option>
                         </select>
                     </div>
-                    <div class="mt-3 space-y-2">
-                        <label class="inline-flex items-center gap-2 text-sm">
+                    <div class="mt-3 flex flex-col gap-2">
+                        <label class="flex items-center gap-2 text-sm">
                             <input type="hidden" name="disable_debug_mode" value="0">
                             <input type="checkbox" name="disable_debug_mode" value="1" {{ $debugDisabled ? 'checked' : '' }} class="rounded border-slate-300">
                             Disable debug mode
                         </label>
-                        <label class="inline-flex items-center gap-2 text-sm">
+                        <label class="flex items-center gap-2 text-sm">
                             <input type="hidden" name="secure_session_cookies" value="0">
                             <input type="checkbox" name="secure_session_cookies" value="1" {{ $secureCookies ? 'checked' : '' }} class="rounded border-slate-300">
                             Use secure session cookies

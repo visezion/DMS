@@ -84,6 +84,36 @@ final class PrintStatusText
         return self::STATUS[$status] ?? $status;
     }
 
+    /** The result of applying a profile's settings to one printer, in plain words. */
+    public static function settings(?string $status): string
+    {
+        return [
+            '' => 'No settings asked',
+            'applied' => 'Applied',
+            'unchanged' => 'Already as asked',
+            'partial' => 'Partly applied',
+            'not_supported' => 'Not supported by this printer',
+            'not_installed' => 'Printer not installed yet',
+            'failed' => 'Failed',
+            'settings_on_server' => 'Set on the print server',
+            'agent_too_old' => 'Needs a newer DMS agent',
+        ][(string) $status] ?? (string) $status;
+    }
+
+    /** The result of setting the default printer on one PC, in plain words. */
+    public static function defaultPrinter(?string $status): string
+    {
+        return [
+            '' => 'Not reported yet',
+            'set' => 'Set',
+            'unchanged' => 'Already set',
+            'removed' => 'No longer managed',
+            'not_managed' => 'Not managed',
+            'failed' => 'Failed',
+            'agent_too_old' => 'Needs a newer DMS agent',
+        ][(string) $status] ?? (string) $status;
+    }
+
     public static function message(?string $message): ?string
     {
         if ($message === null || trim($message) === '') {

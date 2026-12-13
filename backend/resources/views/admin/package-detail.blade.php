@@ -30,41 +30,41 @@
                 <div class="grid gap-2 md:grid-cols-2">
                     <div>
                         <label class="mb-1 block text-xs font-medium text-slate-600">Version</label>
-                        <input name="version" placeholder="e.g. 8.7.0" required class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                        <input name="version" value="{{ old('version') }}" placeholder="e.g. 8.7.0" required class="rounded-lg border {{ $errors->has('version') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@error('version')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                     </div>
                     <div>
                         <label class="mb-1 block text-xs font-medium text-slate-600">Channel</label>
-                        <input name="channel" placeholder="stable" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                        <input name="channel" value="{{ old('channel') }}" placeholder="stable" class="rounded-lg border {{ $errors->has('channel') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@error('channel')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                     </div>
                 </div>
                 <div>
                     <label class="mb-1 block text-xs font-medium text-slate-600">Source URI (Optional, requires SHA256)</label>
                     <div class="flex gap-2">
-                        <input id="source-uri-input" name="source_uri" placeholder="https://..." class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                        <input id="source-uri-input" name="source_uri" value="{{ old('source_uri') }}" placeholder="https://..." class="rounded-lg border {{ $errors->has('source_uri') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@error('source_uri')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                         <button id="fetch-sha256-btn" type="button" class="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Fetch SHA256</button>
                     </div>
                     <p id="fetch-sha256-status" class="mt-1 text-xs text-slate-500"></p>
                 </div>
                 <div>
                     <label class="mb-1 block text-xs font-medium text-slate-600">SHA256 (Optional, required with Source URI)</label>
-                    <input id="sha256-input" name="sha256" placeholder="SHA256 checksum" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                    <input id="sha256-input" name="sha256" value="{{ old('sha256') }}" placeholder="SHA256 checksum" class="rounded-lg border {{ $errors->has('sha256') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@error('sha256')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="mb-1 block text-xs font-medium text-slate-600">Artifact File</label>
-                    <input name="artifact" type="file" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                    <input name="artifact" type="file" class="rounded-lg border {{ $errors->has('artifact') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@error('artifact')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="mb-1 block text-xs font-medium text-slate-600">Install Args JSON</label>
-                    <input name="install_args_json" placeholder='{{ $package->package_type === "archive_bundle" ? "e.g. {\"extract_to\":\"C:\\\\Apps\\\\MyApp\",\"clean_target\":false,\"strip_top_level\":true,\"post_install_command\":\"powershell -File C:\\\\Apps\\\\MyApp\\\\post.ps1\"}" : "e.g. {\"silent_args\":\"/S\"}" }}' class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                    <input name="install_args_json" value="{{ old('install_args_json') }}" placeholder='{{ $package->package_type === "archive_bundle" ? "e.g. {\"extract_to\":\"C:\\\\Apps\\\\MyApp\",\"clean_target\":false,\"strip_top_level\":true,\"post_install_command\":\"powershell -File C:\\\\Apps\\\\MyApp\\\\post.ps1\"}" : "e.g. {\"silent_args\":\"/S\"}" }}' class="rounded-lg border {{ $errors->has('install_args_json') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@error('install_args_json')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label class="mb-1 block text-xs font-medium text-slate-600">Uninstall Args JSON</label>
-                    <input name="uninstall_args_json" placeholder='{{ $package->package_type === "archive_bundle" ? "e.g. {\"remove_path\":\"C:\\\\Apps\\\\MyApp\"} or {\"command\":\"cmd /c rmdir /s /q C:\\\\Apps\\\\MyApp\"}" : "e.g. {\"product_code\":\"{GUID}\"} or {\"command\":\"\\\"C:\\\\Program Files\\\\App\\\\uninstall.exe\\\" /S\"}" }}' class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                    <input name="uninstall_args_json" value="{{ old('uninstall_args_json') }}" placeholder='{{ $package->package_type === "archive_bundle" ? "e.g. {\"remove_path\":\"C:\\\\Apps\\\\MyApp\"} or {\"command\":\"cmd /c rmdir /s /q C:\\\\Apps\\\\MyApp\"}" : "e.g. {\"product_code\":\"{GUID}\"} or {\"command\":\"C:\\\\Apps\\\\MyApp\\\\uninstall.exe /S\"}" }}' class="rounded-lg border {{ $errors->has('uninstall_args_json') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@error('uninstall_args_json')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                 </div>
                 @if($package->package_type === 'config_file')
                     <div>
                         <label class="mb-1 block text-xs font-medium text-slate-600">Config Target Path</label>
-                        <input name="config_target_path" placeholder="e.g. C:\ProgramData\Vendor\appsettings.json" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full" required/>
+                        <input name="config_target_path" value="{{ old('config_target_path') }}" placeholder="e.g. C:\ProgramData\Vendor\appsettings.json" class="rounded-lg border {{ $errors->has('config_target_path') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full" required/>@error('config_target_path')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                     </div>
                     <div class="grid gap-2 md:grid-cols-2">
                         <label class="flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-xs">
@@ -73,7 +73,7 @@
                         </label>
                         <div>
                             <label class="mb-1 block text-xs font-medium text-slate-600">Restart Service (Optional)</label>
-                            <input name="restart_service" placeholder="e.g. Spooler" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                            <input name="restart_service" value="{{ old('restart_service') }}" placeholder="e.g. Spooler" class="rounded-lg border {{ $errors->has('restart_service') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@error('restart_service')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror
                         </div>
                     </div>
                 @endif
@@ -113,7 +113,7 @@
                                 <span>{{ $job->target_type === 'group' ? 'Group:' : 'Device:' }}</span>
                                 <span translate="no">{{ $job->target_type === 'group' ? ($groupNames[$job->target_id] ?? $job->target_id) : ($deviceNames[$job->target_id] ?? $job->target_id) }}</span>
                             </p>
-                            <p class="text-slate-700"><span class="font-medium">Job:</span> <span>{{ \App\Support\Admin\JobTypeLabel::label($job->job_type) }}</span> | <span class="font-medium">Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($job->status) }}</span> | <span class="font-medium">Created:</span> {{ $job->created_at?->isoFormat('L LT') }}</p>
+                            <p class="text-slate-700"><span class="font-medium">Job:</span> <span>{{ \App\Support\Admin\JobTypeLabel::label($job->job_type) }}</span> | <span class="font-medium">Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($job->status) }}</span> | <span class="font-medium">Created:</span> {{ $job->created_at?->isoFormat('YYYY-MM-DD HH:mm') }}</p>
                             @if($summary)
                                 <p class="text-slate-700"><span class="font-medium">Runs:</span> {{ $summary->total_runs }} | <span class="font-medium">Success:</span> {{ $summary->success_runs }} | <span class="font-medium">Failed:</span> {{ $summary->failed_runs }} | <span class="font-medium">Pending:</span> {{ $summary->pending_runs }}</p>
                             @endif
@@ -135,6 +135,7 @@
             <div class="space-y-4">
                 @forelse($versions as $version)
                     @php($file = $filesByVersion[$version->id] ?? null)
+                    @php($deployHere = (string) old('deploy_version') === (string) $version->id)
                     <article class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                         <div class="flex items-center justify-between gap-2">
                             <div>
@@ -150,18 +151,20 @@
 
                         <form method="POST" action="{{ route('admin.packages.versions.deploy', $version->id) }}" class="mt-3 grid gap-2 deploy-form">
                             @csrf
+                            <input type="hidden" name="deploy_version" value="{{ $version->id }}">
                             <div class="grid gap-2 md:grid-cols-2">
                                 <div>
                                     <label class="mb-1 block text-xs font-medium text-slate-600">Target Scope</label>
-                                    <select name="target_scope" class="deploy-target-scope rounded-lg border border-slate-300 px-3 py-2.5 w-full">
+                                    <select name="target_scope" class="deploy-target-scope rounded-lg border {{ $deployHere && $errors->has('target_scope') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full">
                                         <option value="device">Device</option>
                                         <option value="group">Group</option>
                                         <option value="all">All devices</option>
                                     </select>
+                                    @if($deployHere)@error('target_scope')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror @endif
                                 </div>
                                 <div>
                                     <label class="mb-1 block text-xs font-medium text-slate-600">Target Device/Group</label>
-                                    <select name="target_id" class="deploy-target-id rounded-lg border border-slate-300 px-3 py-2.5 w-full">
+                                    <select name="target_id" class="deploy-target-id rounded-lg border {{ $deployHere && $errors->has('target_id') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full">
                                         <option value="" data-kind="all">Select target device/group</option>
                                         @foreach($devices as $device)
                                             <option value="{{ $device->id }}" data-kind="device">Device: {{ $device->hostname }}</option>
@@ -170,28 +173,30 @@
                                             <option value="{{ $group->id }}" data-kind="group">Group: {{ $group->name }}</option>
                                         @endforeach
                                     </select>
+                                    @if($deployHere)@error('target_id')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror @endif
                                 </div>
                             </div>
 
                             <div class="grid gap-2 md:grid-cols-3">
                                 <div>
                                     <label class="mb-1 block text-xs font-medium text-slate-600">Priority</label>
-                                    <input name="priority" type="number" min="1" max="1000" value="100" placeholder="100" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                                    <input name="priority" type="number" min="1" max="1000" value="100" placeholder="100" class="rounded-lg border {{ $deployHere && $errors->has('priority') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@if($deployHere)@error('priority')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror @endif
                                 </div>
                                 <div>
                                     <label class="mb-1 block text-xs font-medium text-slate-600">Stagger Seconds</label>
-                                    <input name="stagger_seconds" type="number" min="0" max="3600" value="0" placeholder="0" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                                    <input name="stagger_seconds" type="number" min="0" max="3600" value="0" placeholder="0" class="rounded-lg border {{ $deployHere && $errors->has('stagger_seconds') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@if($deployHere)@error('stagger_seconds')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror @endif
                                 </div>
                                 <div>
                                     <label class="mb-1 block text-xs font-medium text-slate-600">Signed URL Hours</label>
-                                    <input name="expires_hours" type="number" min="1" max="168" value="24" placeholder="24" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                                    <input name="expires_hours" type="number" min="1" max="168" value="24" placeholder="24" class="rounded-lg border {{ $deployHere && $errors->has('expires_hours') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@if($deployHere)@error('expires_hours')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror @endif
                                 </div>
                             </div>
 
                             <div>
-                                <label class="mb-1 block text-xs font-medium text-slate-600">Public Base URL</label>
-                                <input name="public_base_url" placeholder="e.g. http://172.16.x.x/DMS/backend/public" class="rounded-lg border border-slate-300 px-3 py-2.5 w-full"/>
+                                <label class="mb-1 block text-xs font-medium text-slate-600">Server address PCs download from</label>
+                                <input name="public_base_url" value="{{ old('public_base_url', $defaultPublicBase ?? '') }}" placeholder="e.g. http://172.16.x.x/DMS/backend/public" class="rounded-lg border {{ $deployHere && $errors->has('public_base_url') ? 'border-red-500' : 'border-slate-300' }} px-3 py-2.5 w-full"/>@if($deployHere)@error('public_base_url')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }}</p>@enderror @endif
                             </div>
+                            @if($deployHere)@error('package_deploy')<p class="text-xs text-red-700" role="alert">{{ $message }}</p>@enderror @endif
                             <button class="rounded-lg bg-skyline px-3 py-2.5 text-sm font-medium text-white hover:bg-sky-600">Deploy This Version</button>
                         </form>
                     </article>

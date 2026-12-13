@@ -60,9 +60,9 @@ class PrintingConnectorsTest extends TestCase
     public function test_only_the_ssh_key_and_passphrase_are_secret(): void
     {
         $this->assertSame(['ssh_private_key', 'ssh_private_key_passphrase'], PrintServerSsh::secretFields());
-        foreach ([CupsConnector::manifest(), SmbPrintServerConnector::manifest()] as $m) {
-            $this->assertSame(['ssh_private_key', 'ssh_private_key_passphrase'], $m->secretFields());
-        }
+        $this->assertSame(['ssh_private_key', 'ssh_private_key_passphrase'], CupsConnector::manifest()->secretFields());
+        // The SMB print server also has the optional account password for listing shared printers.
+        $this->assertSame(['smb_password', 'ssh_private_key', 'ssh_private_key_passphrase'], SmbPrintServerConnector::manifest()->secretFields());
     }
 
     public function test_manifest_defaults_match_the_contract(): void

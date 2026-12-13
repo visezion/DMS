@@ -35,6 +35,8 @@ final class SmbPrintServerConnector implements Connector
                     'host' => ['type' => 'string', 'title' => 'Print server address', 'maxLength' => 253, 'pattern' => PrintingRules::HOST_STRICT, 'x-pattern-message' => 'Must be a host name or IPv4 address (no https://, no port).', 'x-order' => 1, 'x-placeholder' => 'print.example.org', 'x-help' => 'Host name or IPv4 address of the print server, as the PCs reach it.'],
                     'cups_backend' => ['type' => 'boolean', 'title' => 'Samba with CUPS (queues can be managed)', 'default' => true, 'x-order' => 2, 'x-help' => 'On: Samba with CUPS, manageable over SSH. Off: a Windows print server, which DMS does not manage.'],
                     'allow_private_network' => ['type' => 'boolean', 'title' => 'The print server is on a private network address', 'default' => true, 'x-order' => 3],
+                    'smb_user' => ['type' => 'string', 'title' => 'Account to list the shared printers (optional)', 'maxLength' => 100, 'pattern' => '^[^\\r\\n\\\\\\x00]*(\\\\[^\\r\\n\\\\\\x00]*)?$', 'x-order' => 4, 'x-placeholder' => 'DOMAIN\\user', 'x-help' => 'Windows print servers usually need an account to list their shared printers. Use DOMAIN\\user or user@domain. Empty: DMS tries without signing in. A read-only account is enough; DMS only reads the list.'],
+                    'smb_password' => ['type' => 'string', 'title' => 'Account password (optional)', 'maxLength' => 200, 'x-secret' => true, 'x-order' => 5, 'x-help' => 'Stored encrypted, never shown again and never written to logs.'],
                 ], PrintServerSsh::schemaFields(20)),
             ],
         );

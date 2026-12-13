@@ -22,7 +22,11 @@ final class IntegrationErrorText
         if (preg_match('/^Reached \S+ on port \d+\.?$/', $clean)) {
             return ['plain' => 'The server answered on that port.', 'detail' => $clean];
         }
-        if (preg_match('/getaddrinfo|php_network_getaddresses|Name or service not known|No such host|Could not resolve host|cURL error 6\b/i', $clean)) {
+        if (preg_match('/^Could not reach the directory server /', $clean)) {
+            $plain = 'The directory server could not be reached. Check the address, the port, the firewall and DNS.';
+        } elseif (preg_match('/^The directory refused the bind account/', $clean)) {
+            $plain = 'The directory server answered but refused the bind account. Check the bind user name and password.';
+        } elseif (preg_match('/getaddrinfo|php_network_getaddresses|Name or service not known|No such host|Could not resolve host|cURL error 6\b/i', $clean)) {
             $plain = 'The server name could not be found. Check the host name and the DNS settings.';
         } elseif (preg_match('/Connection refused|actively refused|cURL error 7\b/i', $clean)) {
             $plain = 'The server refused the connection. Check the port and that the service is running.';

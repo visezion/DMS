@@ -9,8 +9,8 @@
                 <h2 class="mt-1 text-xl font-semibold text-slate-900">Installed software visibility</h2>
                 <p class="mt-1 text-sm text-slate-600">Detect installed software, identify unmanaged software, and use installation counts for manual license awareness.</p>
             </div>
-            <form method="GET" action="{{ route('admin.assets.software') }}" class="flex items-center gap-2">
-                <input name="q" value="{{ $searchQuery }}" placeholder="Search software, publisher, version" class="w-72 rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+            <form method="GET" action="{{ route('admin.assets.software') }}" class="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+                <input name="q" value="{{ $searchQuery }}" placeholder="Search software, publisher, version" class="min-w-0 flex-1 sm:w-72 sm:flex-none rounded-lg border border-slate-300 px-3 py-2 text-sm" />
                 <button class="rounded-lg bg-skyline px-3 py-2 text-xs font-medium text-white">Search</button>
             </form>
         </div>
@@ -35,8 +35,8 @@
         </div>
     </section>
 
-    <section class="grid gap-4 xl:grid-cols-12">
-        <article class="rounded-2xl border border-slate-200 bg-white p-4 xl:col-span-8">
+    <section class="grid min-w-0 gap-4 xl:grid-cols-12">
+        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 xl:col-span-8">
             <h3 class="text-base font-semibold text-slate-900">Software Installation Counts</h3>
             <p class="mt-1 text-xs text-slate-500">Use install counts to compare against purchased licenses (manual process).</p>
             <div class="mt-3 overflow-x-auto">
@@ -74,7 +74,7 @@
             </div>
         </article>
 
-        <aside class="rounded-2xl border border-slate-200 bg-white p-4 xl:col-span-4">
+        <aside class="min-w-0 rounded-2xl border border-slate-200 bg-white p-4 xl:col-span-4">
             <h3 class="text-base font-semibold text-slate-900">Unmanaged Software Signals</h3>
             <div class="mt-3 space-y-2 max-h-[26rem] overflow-auto">
                 @forelse($unauthorizedRows as $row)

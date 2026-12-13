@@ -121,7 +121,7 @@
                             </div>
                             <div>
                                 <label class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Trigger</label>
-                                <input name="trigger_type" value="{{ $policy->trigger_type }}" class="mt-1 w-full rounded-xl border border-slate-300 px-4py-3">
+                                <input name="trigger_type" value="{{ $policy->trigger_type }}" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3">
                                 <p class="mt-1 text-[11px] text-slate-500">Write any to match every trigger.</p>
                             </div>
                             <div>
@@ -134,10 +134,10 @@
                             </div>
                         </div>
                         <div class="mt-3 grid gap-3 md:grid-cols-4">
-                            <input type="number" name="minimum_risk_score" value="{{ $policy->minimum_risk_score }}" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Min risk">
-                            <input type="number" name="minimum_confidence" value="{{ $policy->minimum_confidence }}" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Min confidence">
-                            <input type="number" name="max_actions_per_hour" value="{{ $policy->max_actions_per_hour }}" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Max / hour">
-                            <input type="number" name="cooldown_minutes" value="{{ $policy->cooldown_minutes }}" class="rounded-xl border border-slate-300 px-4 py-3" placeholder="Cooldown">
+                            <label class="block min-w-0"><span class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Minimum Risk Score</span><input type="number" name="minimum_risk_score" value="{{ $policy->minimum_risk_score }}" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 px-4 py-3" placeholder="Min risk"></label>
+                            <label class="block min-w-0"><span class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Minimum Confidence</span><input type="number" name="minimum_confidence" value="{{ $policy->minimum_confidence }}" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 px-4 py-3" placeholder="Min confidence"></label>
+                            <label class="block min-w-0"><span class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Max Actions / Hour</span><input type="number" name="max_actions_per_hour" value="{{ $policy->max_actions_per_hour }}" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 px-4 py-3" placeholder="Max / hour"></label>
+                            <label class="block min-w-0"><span class="text-[11px] uppercase tracking-[0.16em] text-slate-500">Cooldown Minutes</span><input type="number" name="cooldown_minutes" value="{{ $policy->cooldown_minutes }}" class="mt-1 w-full min-w-0 rounded-xl border border-slate-300 px-4 py-3" placeholder="Cooldown"></label>
                         </div>
                         @foreach($policy->allowed_actions ?? [] as $allowedAction)
                             <input type="hidden" name="allowed_actions[]" value="{{ $allowedAction }}">

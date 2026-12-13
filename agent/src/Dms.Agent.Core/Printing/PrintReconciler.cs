@@ -11,20 +11,49 @@ public static class PrinterStatuses
     public const string PendingRemovalLogon = "pending_removal_logon";
 }
 
-public sealed record PrinterOutcome(string Key, string Name, string Status, string Message);
+public static class SettingsStatuses
+{
+    public const string Applied = "applied";
+    public const string Unchanged = "unchanged";
+    public const string Partial = "partial";
+    public const string NotSupported = "not_supported";
+    public const string NotInstalled = "not_installed";
+    public const string Failed = "failed";
+}
+
+/// <summary>How the printer defaults of one printer went (<c>not_supported</c>: settings keys the printer does not offer or Windows did not keep).</summary>
+public sealed record SettingsOutcome(string Status, string Message, IReadOnlyList<string> NotSupported)
+{
+    public Dictionary<string, object?> ToResult() => new() { ["status"] = Status, ["message"] = Message, ["not_supported"] = NotSupported.ToList() };
+}
+
+public sealed record PrinterOutcome(string Key, string Name, string Status, string Message, SettingsOutcome? Settings = null)
+{
+    public Dictionary<string, object?> ToResult()
+    {
+        var result = new Dictionary<string, object?> { ["key"] = Key, ["name"] = Name, ["status"] = Status, ["message"] = Message };
+        if (Settings is not null)
+        {
+            result["settings"] = Settings.ToResult();
+        }
+
+        return result;
+    }
+}
 
 public sealed record RemovedOutcome(string Name, string Status, string Message);
 
-public sealed record PrintSyncOutcome(string DesiredHash, IReadOnlyList<PrinterOutcome> Printers, IReadOnlyList<RemovedOutcome> Removed, PaperCutOutcome PaperCut, bool Wpp)
+public sealed record PrintSyncOutcome(string DesiredHash, IReadOnlyList<PrinterOutcome> Printers, IReadOnlyList<RemovedOutcome> Removed, PaperCutOutcome PaperCut, bool Wpp, DefaultPrinterOutcome? DefaultPrinter = null)
 {
     /// <summary>The job result object exactly as the printing contract shows it.</summary>
     public Dictionary<string, object?> ToResult() => new()
     {
         ["desired_hash"] = DesiredHash,
-        ["printers"] = Printers.Select(p => new Dictionary<string, object?> { ["key"] = p.Key, ["name"] = p.Name, ["status"] = p.Status, ["message"] = p.Message }).ToList(),
+        ["printers"] = Printers.Select(p => p.ToResult()).ToList(),
         ["removed"] = Removed.Select(r => new Dictionary<string, object?> { ["name"] = r.Name, ["status"] = r.Status, ["message"] = r.Message }).ToList(),
         ["papercut"] = new Dictionary<string, object?> { ["status"] = PaperCut.Status, ["message"] = PaperCut.Message },
         ["wpp"] = Wpp,
+        ["default_printer"] = DefaultPrinter is null ? null : new Dictionary<string, object?> { ["status"] = DefaultPrinter.Status, ["message"] = DefaultPrinter.Message },
     };
 }
 
@@ -32,9 +61,13 @@ public sealed record PrintSyncOutcome(string DesiredHash, IReadOnlyList<PrinterO
 /// Brings the PC to the desired printer list: adds what is missing, removes what DMS created earlier and is no longer wanted, and never touches
 /// anything that is not in the ledger or no longer matches what DMS created. One run at a time (the job and the boot re-apply share the gate).
 /// </summary>
-public sealed class PrintReconciler(IPrintPlatform platform, PrintLedger ledger, IWppState wpp, PaperCutClientConfigurator paperCut)
+public sealed class PrintReconciler(IPrintPlatform platform, PrintLedger ledger, IWppState wpp, PaperCutClientConfigurator paperCut, DefaultPrinterTask? defaultPrinter = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly DefaultPrinterTask _defaultPrinter = defaultPrinter ?? new DefaultPrinterTask(platform, ledger, DefaultPrinterTask.DefaultDirectory(), DefaultPrinterTask.SecureDirectory);
+
+    /// <summary>The platform (the capture job reads printer configurations through it).</summary>
+    public IPrintPlatform Platform => platform;
 
     public async Task<PrintSyncOutcome> ReconcileAsync(PrintPayload payload, CancellationToken ct)
     {
@@ -68,7 +101,13 @@ public sealed class PrintReconciler(IPrintPlatform platform, PrintLedger ledger,
 
                 foreach (PrinterSpec spec in payload.Printers)
                 {
-                    printers.Add(await EnsureAsync(spec, wppOn, live, connections, ct).ConfigureAwait(false));
+                    PrinterOutcome outcome = await EnsureAsync(spec, wppOn, live, connections, ct).ConfigureAwait(false);
+                    if (spec.HasSettings)
+                    {
+                        outcome = outcome with { Settings = await ApplySettingsAsync(spec, outcome, ct).ConfigureAwait(false) };
+                    }
+
+                    printers.Add(outcome);
                 }
 
                 foreach (LedgerPrinter owned in ledger.Printers.Where(p => !desiredNames.Contains(p.Name)).ToList())
@@ -78,7 +117,8 @@ public sealed class PrintReconciler(IPrintPlatform platform, PrintLedger ledger,
             }
 
             PaperCutOutcome pc = paperCut.Apply(payload.PaperCut);
-            return new PrintSyncOutcome(payload.DesiredHash, printers, removed, pc, wppOn);
+            DefaultPrinterOutcome dp = await _defaultPrinter.ApplyAsync(payload.DefaultPrinter, ct).ConfigureAwait(false);
+            return new PrintSyncOutcome(payload.DesiredHash, printers, removed, pc, wppOn, dp);
         }
         finally
         {
@@ -281,6 +321,68 @@ public sealed class PrintReconciler(IPrintPlatform platform, PrintLedger ledger,
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return new RemovedOutcome(owned.Name, PrinterStatuses.Failed, Trim(ex.Message));
+        }
+    }
+
+    /// <summary>
+    /// Applies the printer defaults of an installed DMS printer (ipp or tcpip, in the ledger): builds the ticket from the printer's own
+    /// capabilities and writes it only when the settings changed since the last write or Windows' ticket no longer matches.
+    /// </summary>
+    private async Task<SettingsOutcome> ApplySettingsAsync(PrinterSpec spec, PrinterOutcome installed, CancellationToken ct)
+    {
+        LedgerPrinter? owned = ledger.Find(spec.Name);
+        if (installed.Status != PrinterStatuses.Installed || spec.Kind == PrinterSpec.Smb || owned is null || owned.Kind == PrinterSpec.Smb)
+        {
+            return new SettingsOutcome(SettingsStatuses.NotInstalled, "The printer is not installed; its settings are applied once it is.", []);
+        }
+
+        try
+        {
+            PrintConfiguration config = await platform.GetPrintConfigurationAsync(spec.Name, ct).ConfigureAwait(false);
+            PrintTicketBuild build;
+            try
+            {
+                build = PrintTicketBuilder.Build(config.CapabilitiesXml, spec.PrintTicket ?? config.TicketXml, spec.Settings, verifyBaseTicket: spec.PrintTicket is not null);
+            }
+            catch (System.Xml.XmlException ex)
+            {
+                return new SettingsOutcome(SettingsStatuses.Failed, Trim("The printer's capabilities or the ticket could not be read: " + ex.Message), []);
+            }
+
+            if (build.Wanted.Count == 0 && spec.PrintTicket is null)
+            {
+                return new SettingsOutcome(SettingsStatuses.NotSupported, "This printer offers none of these settings.", build.NotSupported);
+            }
+
+            string hash = PrintSettingsRules.SettingsHash(spec.Settings, spec.PrintTicket);
+            var unkeptBefore = new HashSet<string>(owned.SettingsUnkept ?? [], StringComparer.Ordinal);
+            IReadOnlyList<string> drift = PrintTicketBuilder.Differences(config.TicketXml, build.Wanted);
+            if (owned.SettingsHash == hash && drift.All(unkeptBefore.Contains))
+            {
+                IReadOnlyList<string> notSupported = build.NotSupported.Concat(build.SettingsOf(unkeptBefore)).Distinct(StringComparer.Ordinal).ToList();
+                return new SettingsOutcome(SettingsStatuses.Unchanged, string.Empty, notSupported);
+            }
+
+            PrintTicketWrite write = await platform.SetPrintTicketAsync(spec.Name, build.TicketXml, ct).ConfigureAwait(false);
+            if (!write.Ok)
+            {
+                return new SettingsOutcome(SettingsStatuses.Failed, Trim(write.Message), build.NotSupported);
+            }
+
+            IReadOnlyList<string> unkept = write.TicketAfter.Length == 0 ? [] : PrintTicketBuilder.Differences(write.TicketAfter, build.Wanted);
+            if (build.Wanted.Count > 0 && unkept.Count == build.Wanted.Count)
+            {
+                return new SettingsOutcome(SettingsStatuses.Failed, "Windows did not keep any of the settings.", build.NotSupported.Concat(build.SettingsOf(unkept)).Distinct(StringComparer.Ordinal).ToList());
+            }
+
+            ledger.SetSettingsHash(spec.Name, hash, unkept);
+            List<string> missing = build.NotSupported.Concat(build.SettingsOf(unkept)).Distinct(StringComparer.Ordinal).ToList();
+            string message = write.TicketAfter.Length == 0 ? "Written; Windows' ticket could not be read back." : missing.Count == 0 ? string.Empty : "This printer does not offer or did not keep: " + string.Join(", ", missing) + ".";
+            return new SettingsOutcome(missing.Count == 0 ? SettingsStatuses.Applied : SettingsStatuses.Partial, message, missing);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return new SettingsOutcome(SettingsStatuses.Failed, Trim(ex.Message), []);
         }
     }
 

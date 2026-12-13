@@ -482,7 +482,20 @@ class JobController extends Controller
 
         $approvals = app(PrivilegedJobApproval::class);
 
+        // The group or PC this job was sent to, by name with a link (the id alone says nothing).
+        $targetName = null;
+        $targetUrl = null;
+        if ((string) $job->target_type === 'group') {
+            $targetName = DeviceGroup::query()->whereKey($job->target_id)->value('name');
+            $targetUrl = $targetName !== null ? route('admin.groups.show', ['groupId' => $job->target_id]) : null;
+        } elseif ((string) $job->target_type === 'device') {
+            $targetName = Device::query()->whereKey($job->target_id)->value('hostname');
+            $targetUrl = $targetName !== null ? route('admin.devices.show', ['deviceId' => $job->target_id]) : null;
+        }
+
         return view('admin.job-detail', [
+            'targetName' => $targetName,
+            'targetUrl' => $targetUrl,
             'job' => $job,
             'runs' => $runs,
             'deviceNames' => $deviceNames,

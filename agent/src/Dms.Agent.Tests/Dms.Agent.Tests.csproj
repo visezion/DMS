@@ -20,5 +20,6 @@
 
   <ItemGroup>
     <None Include="GroupPolicy\Fixtures\*.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Printing\Fixtures\*.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

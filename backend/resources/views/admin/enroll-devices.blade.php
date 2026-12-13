@@ -258,8 +258,8 @@
                         @endphp
                         <tr class="border-b align-top">
                             <td class="py-2 font-mono text-xs text-slate-700">{{ $token->id }}</td>
-                            <td class="py-2 text-xs text-slate-600">{{ $token->created_at?->isoFormat('L LT') }}</td>
-                            <td class="py-2 text-xs text-slate-600">{{ $token->expires_at?->isoFormat('L LT') }}</td>
+                            <td class="py-2 text-xs text-slate-600">{{ $token->created_at?->isoFormat('YYYY-MM-DD HH:mm') }}</td>
+                            <td class="py-2 text-xs text-slate-600">{{ $token->expires_at?->isoFormat('YYYY-MM-DD HH:mm') }}</td>
                             <td class="py-2">
                                 @if($isUsed)
                                     <span class="rounded-full bg-emerald-100 px-2 py-1 text-xs text-emerald-700">Used</span>

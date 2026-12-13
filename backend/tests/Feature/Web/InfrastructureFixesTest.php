@@ -136,6 +136,7 @@ class InfrastructureFixesTest extends TestCase
         $this->assertStringContainsString("localStorage.removeItem('dms-imaging-upload-' + root.dataset.kind)", $html);
     }
 
+    // The expiry is shown like every other DMS date (2026-12-14 17:29 UTC): no month names, so it is the same in every language.
     public function test_round_3_a_relay_token_expiry_is_in_the_turkish_date_format(): void
     {
         $manager = $this->makeUser(['relays.view', 'relays.manage']);
@@ -145,7 +146,7 @@ class InfrastructureFixesTest extends TestCase
 
         $this->assertStringContainsString('data-relay-token', $html);
         $this->assertDoesNotMatchRegularExpression('/(Mon|Tue|Wed|Thu|Fri|Sat|Sun), (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)/', $html);
-        $this->assertMatchesRegularExpression('/(Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık) \d{4}/u', $html);
+        $this->assertMatchesRegularExpression('/\d{4}-\d{2}-\d{2} \d{2}:\d{2} [A-Z+0-9]+/', $html);
     }
 
     public function test_round_3_a_folder_error_is_one_turkish_line_and_the_unc_example_has_two_backslashes(): void

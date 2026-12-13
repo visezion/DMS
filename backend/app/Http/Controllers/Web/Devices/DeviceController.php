@@ -419,7 +419,7 @@ class DeviceController extends Controller
                     'status' => $run->status,
                     'attempt_count' => (int) ($run->attempt_count ?? 0),
                     'next_retry_at' => $run->next_retry_at?->toDateTimeString(),
-                    'next_retry_label' => $run->next_retry_at?->isoFormat('L LT'),
+                    'next_retry_label' => $run->next_retry_at?->isoFormat('YYYY-MM-DD HH:mm'),
                     'last_error' => (string) ($run->last_error ?? ''),
                     'already_installed' => (bool) ($resultPayload['already_installed'] ?? false),
                     'updated_at' => $run->updated_at?->toDateTimeString(),

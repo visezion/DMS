@@ -384,6 +384,16 @@
     $navGroups = \App\Support\Navigation\AdminNavigation::visible($navContext->canClosure(), $navFlags);
     $navCurrent = \App\Support\Navigation\AdminNavigation::current($navGroups);
     $breadcrumbs = \App\Support\Navigation\Breadcrumbs::trail($navGroups, request()->route()?->getName(), $heading ?? $title ?? null, route('admin.dashboard'));
+    // A ticket page ends the trail with the ticket number, so the reader knows which ticket it is.
+    if (request()->route()?->getName() === 'admin.helpdesk.show' && count($breadcrumbs) > 1) {
+        $crumbTicket = \App\Models\Helpdesk\Ticket::query()->find((string) request()->route('ticketId'));
+        if ($crumbTicket) {
+            $crumbLast = count($breadcrumbs) - 1;
+            $breadcrumbs[$crumbLast]['current'] = false;
+            $breadcrumbs[$crumbLast]['url'] = route('admin.helpdesk.index');
+            $breadcrumbs[] = ['label' => $crumbTicket->reference(), 'url' => null, 'current' => true, 'data' => true];
+        }
+    }
     $paletteEntries = \App\Support\Navigation\CommandPalette::entries($navContext);
 @endphp
 <head>
@@ -447,7 +457,7 @@
                                 @if($crumb['url'] && ! $crumb['current'])
                                     <a href="{{ $crumb['url'] }}">{{ $crumb['label'] }}</a>
                                 @elseif($crumb['current'])
-                                    <strong aria-current="page"{!! ! empty($titleIsData) && ! empty($crumb['fallback']) ? ' translate="no"' : '' !!}>{{ $crumb['label'] }}</strong>
+                                    <strong aria-current="page"{!! (! empty($titleIsData) && ! empty($crumb['fallback'])) || ! empty($crumb['data']) ? ' translate="no"' : '' !!}>{{ $crumb['label'] }}</strong>
                                 @else
                                     <span>{{ $crumb['label'] }}</span>
                                 @endif
@@ -457,12 +467,12 @@
                 </nav>
             </div>
             <div class="ds-topbar-right">
-                <button type="button" class="ds-search-btn" data-cmdk-open aria-haspopup="dialog" aria-label="Search pages, settings and actions" title="Quick search">
+                <button type="button" class="ds-search-btn" data-cmdk-open aria-haspopup="dialog" aria-label="Search pages, settings, PCs and tickets" title="Quick search">
                     <x-icon name="search" :size="16" />
                     <span>Search</span>
                     <kbd data-cmdk-hint>Ctrl K</kbd>
                 </button>
-                <button type="button" class="ds-icon-btn ds-search-btn--icon" data-cmdk-open aria-haspopup="dialog" aria-label="Search pages, settings and actions">
+                <button type="button" class="ds-icon-btn ds-search-btn--icon" data-cmdk-open aria-haspopup="dialog" aria-label="Search pages, settings, PCs and tickets">
                     <x-icon name="search" :size="20" />
                 </button>
                 <a href="{{ route('admin.settings.all') }}" class="ds-icon-btn ds-hide-sm" aria-label="All settings" title="All settings" data-settings-hub-link>
@@ -521,6 +531,32 @@
                         <div class="px-3 py-2" style="border-bottom:1px solid var(--ds-border)">
                             <p class="text-sm font-semibold truncate" translate="no" style="color:var(--ds-text)">{{ $topbarUserName }}</p>
                             <p class="text-xs truncate" style="color:var(--ds-muted)">{{ $topbarUser?->email }}</p>
+                        </div>
+                        {{-- Below 768px the top bar hides the language, theme and security score: they are reachable here instead. --}}
+                        <div class="ds-only-sm space-y-2 px-3 py-2" style="border-bottom:1px solid var(--ds-border)" data-account-compact>
+                            <form method="POST" action="{{ route('admin.locale.update') }}">
+                                @csrf
+                                <label class="flex items-center justify-between gap-3">
+                                    <span class="ds-label">{{ __('ui.locale.label') }}</span>
+                                    <select name="locale" onchange="this.form.submit()" class="ds-select min-w-[7rem]">
+                                        @foreach($supportedLocales as $localeCode => $localeLabel)
+                                            <option value="{{ $localeCode }}" @selected($topbarCurrentLocale === $localeCode)>{{ $localeLabel }}</option>
+                                        @endforeach
+                                    </select>
+                                </label>
+                            </form>
+                            <x-theme-select
+                                id="account-theme-select"
+                                wrapper-class="flex items-center justify-between gap-3"
+                                label-class="ds-label"
+                                select-class="min-w-[7rem] text-xs"
+                            />
+                            @if($topbarIsSuperAdmin)
+                                <a href="{{ route('admin.security-hardening') }}" class="ds-chip-btn" data-tone="{{ $topbarSecurityScore >= 85 ? 'success' : ($topbarSecurityScore >= 65 ? 'warning' : 'danger') }}" title="Open Security hardening">
+                                    <x-icon name="shield-check" :size="16" />
+                                    <span>Security score {{ $topbarSecurityScore }}%</span>
+                                </a>
+                            @endif
                         </div>
                         <div class="p-1">
                             <a href="{{ route('admin.profile') }}"><x-icon name="user" :size="16" />{{ __('ui.menu.profile') }}</a>
@@ -593,7 +629,7 @@
                             <p class="mt-1 text-xs text-slate-600">DMS cannot reach it. Policy/install actions that depend on it may fail.</p>
                             <details class="mt-2 text-xs text-slate-600">
                                 <summary class="cursor-pointer">Technical details</summary>
-                                <p id="global-agent-backend-meta" translate="no" class="mt-1 break-words text-[11px] font-mono text-slate-500">{{ $agentBackendHost }}:{{ $agentBackendPort }}@if($agentBackendError) | {{ $agentBackendError }}@endif</p>
+                                <p id="global-agent-backend-meta" class="mt-1 break-words text-[11px] text-slate-500"><span>Address</span>: <code translate="no" id="global-agent-backend-addr" class="font-mono">{{ $agentBackendHost }}:{{ $agentBackendPort }}</code><span id="global-agent-backend-error-wrap" class="@unless($agentBackendError) hidden @endunless"> · <span>Error reported by the system</span>: <code translate="no" id="global-agent-backend-error" class="font-mono">{{ $agentBackendError }}</code></span></p>
                                 <p class="mt-2 text-xs text-slate-600">The server restarts it by itself. If this stays, check it on the server: <span translate="no" class="font-mono">sudo dmsctl logs agent-backend</span></p>
                                 <p class="mt-2 text-[11px] text-slate-600">This check refreshes automatically every 10 seconds. Closing this notice hides it in this browser tab until the service has recovered and stops again.</p>
                             </details>
@@ -609,11 +645,12 @@
             </div>
 
             {{-- Not repeated when the page shows the same message itself (several pages did, so it appeared twice). --}}
-            @php $slotHtml = (string) $slot; @endphp
+            {{-- A message the page also shows under its field (data-field-error) still appears in this summary. --}}
+            @php $slotHtml = (string) $slot; $slotSummaryHtml = preg_replace('/<(p|span)\b[^>]*data-field-error[^>]*>.*?<\/\1>/s', '', $slotHtml) ?? $slotHtml; @endphp
             @if(session('status') && ! str_contains($slotHtml, e((string) session('status'))))
                 <x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>
             @endif
-            @php $missingErrors = array_values(array_filter(array_unique($errors->all()), fn ($m) => ! str_contains($slotHtml, e((string) $m)))); @endphp
+            @php $missingErrors = array_values(array_filter(array_unique($errors->all()), fn ($m) => ! str_contains($slotSummaryHtml, e((string) $m)))); @endphp
             @if($missingErrors !== [])
                 <x-ui.alert tone="warning">@foreach($missingErrors as $errorMessage)<span class="block">{{ $errorMessage }}</span>@endforeach</x-ui.alert>
             @endif
@@ -675,8 +712,7 @@
 <div id="confirm-modal" class="modal-backdrop fixed inset-0 z-[100] hidden items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div class="border-b border-slate-200 px-5 py-4">
-            <p class="text-sm uppercase tracking-wide text-slate-500">Please Confirm</p>
-            <h3 class="text-lg font-semibold text-slate-900">Action Confirmation</h3>
+            <h3 class="text-lg font-semibold text-slate-900">Please confirm</h3>
         </div>
         <div class="px-5 py-4">
             <p id="confirm-modal-message" class="text-sm text-slate-700"></p>
@@ -754,7 +790,6 @@
                 const data = await res.json();
                 const configured = data.configured !== false;
                 if (!configured) {
-                    if (agentMeta) agentMeta.textContent = 'Agent backend launcher is not configured.';
                     if (agentEndpointLine) agentEndpointLine.textContent = `${data.host}:${data.port}`;
                     if (agentStatusLine) {
                         agentStatusLine.innerHTML = 'Status: <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">not configured</span>';
@@ -767,9 +802,11 @@
                 }
 
                 const running = !!data.running;
-                const meta = `${data.host}:${data.port}${data.error ? ` | ${data.error}` : ''}`;
-
-                if (agentMeta) agentMeta.textContent = meta;
+                const metaAddr = document.getElementById('global-agent-backend-addr');
+                const metaErr = document.getElementById('global-agent-backend-error');
+                if (metaAddr) metaAddr.textContent = `${data.host}:${data.port}`;
+                if (metaErr) metaErr.textContent = data.error || '';
+                document.getElementById('global-agent-backend-error-wrap')?.classList.toggle('hidden', !data.error);
                 if (agentEndpointLine) agentEndpointLine.textContent = `${data.host}:${data.port}`;
                 if (agentStatusLine) {
                     agentStatusLine.innerHTML = running

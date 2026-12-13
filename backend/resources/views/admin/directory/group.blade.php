@@ -10,14 +10,14 @@
     @if($canManage && ! $readOnly)
         <form method="POST" action="{{ route('admin.directory.groups.update', $group->id) }}" class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 grid gap-3 md:grid-cols-2">
             @csrf
-            <div><label class="text-xs uppercase text-slate-500">Name</label><input name="name" value="{{ old('name', $group->name) }}" required class="{{ $inputClass }}"></div>
+            <div><label class="text-xs uppercase text-slate-500">Name</label><input name="name" value="{{ old('name', $group->name) }}" required class="{{ $inputClass }} @error('name') is-invalid @enderror"><x-ui.field-error name="name" /></div>
             <div><label class="text-xs uppercase text-slate-500">Description</label><input name="description" value="{{ old('description', $group->description) }}" class="{{ $inputClass }}"></div>
             @if($group->kind === 'dynamic')
                 <fieldset class="md:col-span-2 border border-slate-200 rounded p-3"><legend class="text-xs uppercase text-slate-500 px-1">Rule</legend>
                     <select name="rule_match" class="rounded border border-slate-300 px-2 py-1 text-sm"><option value="all" @selected(($rule['match'] ?? 'all') === 'all')>All of these must match</option><option value="any" @selected(($rule['match'] ?? '') === 'any')>Any of these may match</option></select>
                     @foreach(array_pad($rule['conditions'] ?? [], max(2, count($rule['conditions'] ?? [])), ['attribute' => '', 'op' => 'equals', 'value' => '']) as $c)
                         <div class="mt-2 grid gap-2 md:grid-cols-3">
-                            <select name="rule_attribute[]" class="rounded border border-slate-300 px-2 py-1 text-sm"><option value="">(unused)</option>@foreach($ruleAttributes as $a)<option @selected($c['attribute'] === $a)>{{ $a }}</option>@endforeach</select>
+                            <select name="rule_attribute[]" class="rounded border border-slate-300 px-2 py-1 text-sm"><option value="">(unused)</option>@foreach($ruleAttributes as $a)<option value="{{ $a }}" @selected($c['attribute'] === $a)>{{ \App\Services\Identity\DirectoryService::RULE_ATTRIBUTE_LABELS[$a] ?? $a }}</option>@endforeach</select>
                             <select name="rule_op[]" class="rounded border border-slate-300 px-2 py-1 text-sm">@foreach($ruleOps as $o)<option value="{{ $o }}" @selected($c['op'] === $o)>{{ str_replace('_', ' ', $o) }}</option>@endforeach</select>
                             <input name="rule_value[]" value="{{ $c['value'] }}" class="rounded border border-slate-300 px-2 py-1 text-sm">
                         </div>

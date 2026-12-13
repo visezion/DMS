@@ -38,7 +38,26 @@ public interface IPrintPlatform
     Task<PlatformResult> RemoveLocalPrinterAsync(string name, string? dmsPortName, CancellationToken ct);
 
     Task<bool> DriverPresentAsync(string driver, CancellationToken ct);
+
+    /// <summary><c>Get-PrintConfiguration</c>: the printer's PrintCapabilities and current PrintTicket (XML). Read only.</summary>
+    Task<PrintConfiguration> GetPrintConfigurationAsync(string localName, CancellationToken ct);
+
+    /// <summary><c>Set-PrintConfiguration -PrintTicketXml</c>; the result carries the ticket Windows kept (read back).</summary>
+    Task<PrintTicketWrite> SetPrintTicketAsync(string name, string ticketXml, CancellationToken ct);
+
+    /// <summary>Registers (or replaces) the at-logon task <c>\DMS\Default printer</c> for BUILTIN\Users; <paramref name="start"/> also runs it now.</summary>
+    Task<PlatformResult> RegisterDefaultPrinterTaskAsync(bool start, CancellationToken ct);
+
+    Task<PlatformResult> RemoveDefaultPrinterTaskAsync(CancellationToken ct);
+
+    Task<bool> DefaultPrinterTaskPresentAsync(CancellationToken ct);
 }
+
+/// <summary>What <c>Get-PrintConfiguration</c> returned for one printer.</summary>
+public sealed record PrintConfiguration(string CapabilitiesXml, string TicketXml);
+
+/// <summary>The outcome of <c>Set-PrintConfiguration</c> and the ticket read back afterwards (empty when it could not be read).</summary>
+public sealed record PrintTicketWrite(bool Ok, string Message, string TicketAfter);
 
 /// <summary>The Point and Print / RPC settings (read only). A <c>null</c> value is "not configured".</summary>
 public sealed record PointAndPrintSettings(

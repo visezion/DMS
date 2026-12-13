@@ -616,6 +616,11 @@ public sealed class JobProcessor
             return TimeSpan.FromMinutes(15);
         }
 
+        if (string.Equals(jobType, Dms.Agent.Core.Printing.PrintCaptureHandler.Type, StringComparison.OrdinalIgnoreCase))
+        {
+            return TimeSpan.FromMinutes(4); // read only; one script run of at most 3 minutes plus the printer list
+        }
+
         return ProtectionJobTypes.MaintenanceTaskTypes.Contains(jobType) ? TimeSpan.FromHours(8) : TimeSpan.FromHours(2);
     }
 

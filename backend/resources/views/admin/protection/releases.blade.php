@@ -48,7 +48,7 @@
                 <select id="r-channel" name="channel" class="pr-field"><option value="">Any</option>@foreach ($channels as $channel)<option value="{{ $channel }}" @selected(($filters['channel'] ?? null) === $channel)>{{ $channel }}</option>@endforeach</select>
             </div>
             <div>
-                <label for="r-platform" class="pr-label">Platform</label>
+                <label for="r-platform" class="pr-label">Platform (operating system)</label>
                 <select id="r-platform" name="platform" class="pr-field"><option value="">Any</option>@foreach ($platforms as $platform)<option value="{{ $platform }}" @selected(($filters['platform'] ?? null) === $platform)>{{ $platform }}</option>@endforeach</select>
             </div>
             <div class="flex items-end gap-2"><button type="submit" class="pr-btn pr-btn-primary">Apply filters</button><a href="{{ route('admin.protection.releases') }}" class="pr-btn pr-btn-secondary">Clear</a></div>
@@ -156,7 +156,7 @@
                 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                     <div><label for="nr-version" class="pr-label">Version (for example 1.2.3)</label><input id="nr-version" type="text" name="version" value="{{ old('version') }}" maxlength="64" class="pr-field pr-mono" required></div>
                     <div><label for="nr-channel" class="pr-label">Channel</label><select id="nr-channel" name="channel" class="pr-field">@foreach ($channels as $channel)<option value="{{ $channel }}" @selected(old('channel', 'stable') === $channel)>{{ $channel }}</option>@endforeach</select></div>
-                    <div><label for="nr-platform" class="pr-label">Platform</label><select id="nr-platform" name="platform" class="pr-field">@foreach ($platforms as $platform)<option value="{{ $platform }}" @selected(old('platform', 'windows-x64') === $platform)>{{ $platform }}</option>@endforeach</select></div>
+                    <div><label for="nr-platform" class="pr-label">Platform (operating system)</label><select id="nr-platform" name="platform" class="pr-field">@foreach ($platforms as $platform)<option value="{{ $platform }}" @selected(old('platform', 'windows-x64') === $platform)>{{ $platform }}</option>@endforeach</select></div>
                     <div><label for="nr-notes" class="pr-label">Notes (optional)</label><input id="nr-notes" type="text" name="notes" value="{{ old('notes') }}" maxlength="2000" class="pr-field"></div>
                 </div>
                 <div class="grid gap-4 lg:grid-cols-2">
