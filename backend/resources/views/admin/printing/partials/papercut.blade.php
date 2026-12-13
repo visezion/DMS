@@ -1,4 +1,4 @@
-<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-card>
+<section id="papercut" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-card>
     <div class="flex flex-wrap items-center justify-between gap-2">
         <h3 class="font-semibold text-slate-900">PaperCut</h3>
         @if ($papercutInstance === null)
@@ -9,6 +9,7 @@
             <a class="text-sm underline" href="{{ route('admin.integrations.edit', ['id' => $papercutInstance->id]) }}">Configure the connector</a>
         @endif
     </div>
+    <x-printing.papercut-health class="mt-3" />
     @if ($papercutInstance === null)
         <p class="mt-2 text-sm text-slate-600">Not connected. Only needed if your organization runs PaperCut with its own licence. DMS only reads from PaperCut and never changes anything in it.</p>
     @else

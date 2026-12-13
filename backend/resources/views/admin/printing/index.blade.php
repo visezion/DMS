@@ -43,11 +43,12 @@
         <section class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950">PaperCut Print Deploy manages the printers. DMS only sends the PaperCut client settings and never adds or removes a printer.</section>
     @endif
     @if ($summary['authority'] !== 'papercut_print_deploy')
-    <section class="grid gap-3 sm:grid-cols-4">
+    <section class="grid gap-3 sm:grid-cols-5">
         <x-ui.stat label="Printers" :value="$summary['printers']" :href="route('admin.printing.printers.index')" icon="printer" />
         <x-ui.stat label="Turned on" :value="$summary['printers_enabled']" icon="circle-check" />
-        <x-ui.stat label="Assignments" :value="$summary['assignments']" icon="users" />
-        <x-ui.stat label="PCs refused" :value="($summary['by_status']['refused'] ?? 0)" :tone="($summary['by_status']['refused'] ?? 0) > 0 ? 'warning' : null" icon="triangle-alert" />
+        <x-ui.stat label="Print profiles" :value="$summary['profiles'] ?? 0" :href="route('admin.printing.profiles.index')" icon="sliders-horizontal" />
+        <x-ui.stat label="Assignments" :value="$summary['assignments'] + ($summary['profile_assignments'] ?? 0)" icon="users" />
+        <x-ui.stat label="PCs refused" :value="($summary['by_status']['refused'] ?? 0)" :href="route('admin.printing.pcs', ['status' => 'refused'])" :tone="($summary['by_status']['refused'] ?? 0) > 0 ? 'warning' : null" icon="triangle-alert" />
     </section>
     @endif
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-sync-status>
@@ -58,7 +59,7 @@
         @else
             <ul class="mt-2 grid gap-2 text-sm sm:grid-cols-3">
                 @foreach ($labels as $key => $label)
-                    <li class="flex justify-between rounded-lg border border-slate-200 px-3 py-2"><span>{{ $label }}</span><strong>{{ $summary['by_status'][$key] ?? 0 }}</strong></li>
+                    <li><a href="{{ route('admin.printing.pcs', ['status' => $key]) }}" class="flex justify-between rounded-lg border px-3 py-2 hover:bg-slate-50 {{ in_array($key, ['failed', 'partial'], true) && ($summary['by_status'][$key] ?? 0) > 0 ? 'border-rose-200 bg-rose-50/50' : 'border-slate-200' }}" data-sync-status-link="{{ $key }}"><span>{{ $label }}</span><strong>{{ $summary['by_status'][$key] ?? 0 }}</strong></a></li>
                 @endforeach
             </ul>
         @endif

@@ -316,6 +316,73 @@ through `pages_per_sheet`). `current` holds only the values it could map to the 
 Each create/remove is password-confirmed, audited (`printing.queue.*`) and recorded in `print_server_changes`. On a Samba
 print server with `load printers = yes`, a new CUPS queue is shared as `\\<host>\<queue>` automatically.
 
+## Shared printers of Windows and Samba print servers (read only)
+
+A Windows print server (or Samba without SSH) cannot be managed, but its shared printers can be listed so nobody types share names.
+`App\Services\Printing\Server\SmbShareLister` runs `smbclient -g -L <vetted ip> -N` (or `-A <auth file>`) on the DMS server
+(Symfony Process, argument array, no shell, 15 s timeout; package `samba-client` in `deploy/docker/php/Dockerfile`). The `-g` output marks the
+type of every share (`Printer|name|comment`), so disks, `IPC$` and hidden `$` shares are dropped; names that fail `PrintingRules::QUEUE`
+(for example with spaces) are dropped and counted; at most 500 shares. The connector `smb_print_server` has the optional fields `smb_user`
+(`DOMAIN\user` or `user@domain`) and `smb_password` (a connector secret: stored encrypted, never shown again). Empty means anonymous.
+The password goes to smbclient only in an authentication file (0600, temp dir, deleted in `finally`), never on the command line, and is
+scrubbed from every error message; it is never logged or audited. Page: `GET admin/printing/servers/{id}/windows-shares` (ticked shares are
+added as `smb` printers with `POST` on the same path; both need `printing.manage`). Nothing is changed on the print server.
+Visible printer shares whose names DMS cannot send to a PC (spaces, for example) are named on the page (at most 50) with what to do:
+rename the share on the print server, or add the printer by its own network address.
+
+## Compatibility (what works today)
+
+| Where the printer is | How DMS adds it | Queue list from the server |
+|---|---|---|
+| CUPS server | `ipp`/`ipps` printer, or a queue import | Yes, over SSH (`lpstat`), when SSH is on and the host key is confirmed |
+| Samba with CUPS behind it | `smb` printer (`\\server\share`), or a queue import | Yes, over SSH, as for CUPS; also the share list |
+| Windows print server, Samba without SSH | `smb` printer (`\\server\share`) | The share list (smbclient, read only) |
+| A printer with no server (IPP Everywhere, network card) | `ipp`/`ipps` address, or `tcpip` (raw 9100 or LPR) | No |
+| PaperCut | PaperCut's own queues on the print server, as above; with authority `papercut_print_deploy` PaperCut Print Deploy adds the printers and DMS only sends the client settings | No |
+
+- PCs: Windows only (the DMS agent). Other systems are refused with the reason "does not run Windows".
+- Addresses: host names or IPv4. No IPv6, no WSD, no DNS-SD/Bonjour discovery, no SNMP probe.
+- `ipps` with a self-signed certificate works only when the PCs trust that certificate; DMS does not put it on the PCs.
+- Share and queue names: letters, digits, dot, dash and underscore (`PrintingRules::QUEUE`, the same rule in the agent).
+
+## Printers page and overview
+
+- Add by address on the Printers page (`POST admin/printing/printers/by-address`, `printing.manage`): the same parser as the profile quick
+  add (`PrinterService::createFromAddress`), then the printer's "Who gets this printer" section.
+- Give many printers to a group at once (`POST admin/printing/printers/assign-bulk`, `printing.deploy`): the same `PrinterService::assign`
+  per printer (audit, sync, duplicates skipped); a group of more than 25 PCs asks for the admin password. Importing queues can give the new
+  printers to a group in the same step.
+- Queue names a server listed in the last 15 minutes are offered in the printer form (cache, names only); "Load queue names" reads them
+  again on request. No SSH call happens on a page render.
+- The servers table says per server whether DMS can import queues and links the fix (turn on SSH, confirm the host key, or the share
+  list for Windows servers).
+- Every number of "PCs by printer sync status" opens `GET admin/printing/pcs?status=...` (`printing.view`): the PCs with that status
+  (worked out exactly like the counts, `PrintingOverview::statusMap`), when they last answered, why they were refused, and per printer
+  what went wrong. At most 200 PCs per status are listed.
+- The "assigned" setup step counts printers and print profiles given to groups and links to the print profiles.
+
+## PaperCut end to end
+
+`App\Services\Printing\PaperCutHealth` checks the whole chain in order and is shown on the PaperCut client page, in the PaperCut card of
+the overview and in the PaperCut step of the setup checklist (the first check that is not done is the next step, with a link that fixes it):
+
+1. The PaperCut connector is added and turned on.
+2. The PaperCut server answers (the cached status only; no network call on a page render).
+3. The client folder is uploaded (PaperCut client page).
+4. The client server address is set; a note when it differs from the connector address (fine when the PCs reach PaperCut another way).
+5. Groups get the client.
+6. PCs have the client installed (installed, failed, waiting: the package install runs).
+7. PCs wrote the client settings: `print_device_syncs.papercut_status` (migration `2026_12_20_100003`), stored by
+   `PrintResultIngestor::papercutResult` from the `papercut` block of every `print_sync` result: `configured`, `removed`, `not_managed`,
+   `not_installed` or `failed` (an unknown word is `failed`); the agent's `unchanged` is stored as what is in place (`configured` when the
+   job sent a server, `removed` when it sent off, `not_managed` when it sent nothing). `papercut_message` (500 characters, control
+   characters removed) and `papercut_at` go with it.
+8. No printer is in error on the PaperCut server (cached status).
+
+The device page has a "PaperCut on this PC" block when PaperCut is in use for that PC: client installed, client settings written (with the
+PC's message), and which PaperCut server address the PC gets and where it comes from (a print profile, the PaperCut client page or the
+connector).
+
 ## PaperCut connector
 
 `App\Integrations\Connectors\PaperCut\PaperCutApi`: https only, `SafeUrl` vetting, address pinning, no redirects,

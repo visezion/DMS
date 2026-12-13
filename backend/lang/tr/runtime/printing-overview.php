@@ -1,0 +1,47 @@
+<?php
+
+// Printing overview: the PCs behind each sync status number, and the assignment step that counts print profiles.
+return [
+    'Which PCs are behind each number' => 'Her sayının arkasındaki PC\'ler',
+    'These PCs have printers to get and wait for their turn. DMS sends them within a few minutes when they are online.' => 'Bu PC\'lerin alacağı yazıcılar var ve sıralarını bekliyorlar. DMS, çevrimiçi olduklarında birkaç dakika içinde gönderir.',
+    'The printers were sent. The PC applies them when it next checks in.' => 'Yazıcılar gönderildi. PC, bir sonraki bağlantısında bunları uygular.',
+    'These PCs have every printer meant for them.' => 'Bu PC\'ler kendileri için olan tüm yazıcılara sahip.',
+    'Some printers were added and some were not. The reason is shown per printer.' => 'Bazı yazıcılar eklendi, bazıları eklenmedi. Nedeni her yazıcı için gösterilir.',
+    'Nothing could be applied on these PCs. DMS tries again by itself; the reason is shown per printer.' => 'Bu PC\'lerde hiçbir şey uygulanamadı. DMS kendiliğinden yeniden dener; nedeni her yazıcı için gösterilir.',
+    'DMS does not send printers to these PCs. The reason is shown per PC.' => 'DMS bu PC\'lere yazıcı göndermez. Nedeni her PC için gösterilir.',
+    'No PC has this status.' => 'Bu durumda PC yok.',
+    'Last answer' => 'Son yanıt',
+    'What to know' => 'Bilinmesi gerekenler',
+    'Open the PC for details.' => 'Ayrıntılar için PC\'yi açın.',
+    'Back to Printing' => 'Yazdırma\'ya dön',
+    'Sync status' => 'Eşitleme durumu',
+    // Docs page: printers in a few clicks.
+    'Printers in a few clicks, from any kind of print server' => 'Her tür yazdırma sunucusundan birkaç tıklamayla yazıcılar',
+    'Paste an address.' => 'Bir adres yapıştırın.',
+    'On the Printers page, paste the address of a printer or a print server queue. DMS fills in the rest and opens "Who gets this printer".' => 'Yazıcılar sayfasında bir yazıcının veya yazdırma sunucusu kuyruğunun adresini yapıştırın. DMS gerisini doldurur ve "Bu yazıcıyı kim alır" bölümünü açar.',
+    'CUPS servers.' => 'CUPS sunucuları.',
+    'Turn on SSH for the server, confirm its host key, then import its queues. You can give the new printers to a group in the same step.' => 'Sunucu için SSH\'yi açın, ana bilgisayar anahtarını onaylayın, ardından kuyruklarını içe aktarın. Yeni yazıcıları aynı adımda bir gruba verebilirsiniz.',
+    'Windows print servers.' => 'Windows yazdırma sunucuları.',
+    'On Print servers, click List shared printers, tick the shares and add them. If the server asks for a sign-in, add a user name and password in the server settings; the password is stored encrypted and never shown again.' => 'Yazdırma sunucuları sayfasında Paylaşımlı yazıcıları listele\'ye tıklayın, paylaşımları işaretleyin ve ekleyin. Sunucu oturum açma isterse sunucu ayarlarına bir kullanıcı adı ve parola ekleyin; parola şifreli saklanır ve bir daha gösterilmez.',
+    'Many printers to one group.' => 'Bir gruba birçok yazıcı.',
+    'On the Printers page, tick the printers, choose a group and click Give to group.' => 'Yazıcılar sayfasında yazıcıları işaretleyin, bir grup seçin ve Gruba ver\'e tıklayın.',
+    'Which PCs are behind a number.' => 'Bir sayının arkasında hangi PC\'ler var.',
+    'On the Printing page, click any number under PCs by printer sync status to see those PCs and what went wrong on each.' => 'Yazdırma sayfasında, o PC\'leri ve her birinde neyin ters gittiğini görmek için Yazıcı eşitleme durumuna göre PC\'ler altındaki herhangi bir sayıya tıklayın.',
+    'PaperCut end to end.' => 'Baştan sona PaperCut.',
+    'The PaperCut card and the PaperCut client page check every step, from the connector to the client settings on each PC, and link the next thing to do. Each PC page says whether the client is installed and which PaperCut server it uses.' => 'PaperCut kartı ve PaperCut istemcisi sayfası, bağlayıcıdan her PC\'deki istemci ayarlarına kadar her adımı denetler ve yapılacak sonraki işe bağlantı verir. Her PC sayfası istemcinin kurulu olup olmadığını ve hangi PaperCut sunucusunu kullandığını söyler.',
+    'What is supported.' => 'Neler destekleniyor.',
+    'Windows PCs only. Printers by host name or IPv4 address, over IPP, IPPS, SMB shares, raw port 9100 or LPR. Share names without spaces.' => 'Yalnızca Windows PC\'ler. Ana bilgisayar adı veya IPv4 adresiyle, IPP, IPPS, SMB paylaşımları, ham 9100 bağlantı noktası veya LPR üzerinden yazıcılar. Boşluksuz paylaşım adları.',
+    'Windows PCs only. Printers by host name or IPv4 address, over IPP, IPPS, SMB shares, raw port # or LPR. Share names without spaces.' => 'Yalnızca Windows PC\'ler. Ana bilgisayar adı veya IPv4 adresiyle, IPP, IPPS, SMB paylaşımları, ham # bağlantı noktası veya LPR üzerinden yazıcılar. Boşluksuz paylaşım adları.',
+
+    // Page help of the PC list.
+    'The PCs behind one number of the printer sync status on the Printing page.' => 'Yazdırma sayfasındaki yazıcı eşitleme durumunun bir sayısının arkasındaki PC\'ler.',
+    'Click a status at the top to see the PCs that have it.' => 'O duruma sahip PC\'leri görmek için üstteki bir duruma tıklayın.',
+    'Open a PC to see every printer it should get and what it reported.' => 'Alması gereken her yazıcıyı ve neyi bildirdiğini görmek için bir PC\'yi açın.',
+    'For a PC refused because of an old agent, click Update the agent.' => 'Eski bir ajan nedeniyle reddedilen bir PC için Ajanı güncelle\'ye tıklayın.',
+    'Per PC: when it last answered, why it was refused, and per printer what went wrong.' => 'PC başına: en son ne zaman yanıt verdiği, neden reddedildiği ve yazıcı başına neyin ters gittiği.',
+    'The numbers are the same as on the Printing page.' => 'Sayılar Yazdırma sayfasındakilerle aynıdır.',
+    'DMS tries failed PCs again by itself, a little later each time.' => 'DMS başarısız PC\'leri kendiliğinden, her seferinde biraz daha geç olmak üzere yeniden dener.',
+    'Only the first 200 PCs of a status are listed.' => 'Bir durumun yalnızca ilk 200 PC\'si listelenir.',
+    'Only the first # PCs of a status are listed.' => 'Bir durumun yalnızca ilk # PC\'si listelenir.',
+    'Make a print profile (printers with their settings) and give it to a group, or give one printer to a group.' => 'Bir yazdırma profili (ayarlarıyla birlikte yazıcılar) oluşturup bir gruba verin veya tek bir yazıcıyı bir gruba verin.',
+];

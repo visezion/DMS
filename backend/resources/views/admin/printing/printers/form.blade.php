@@ -25,7 +25,8 @@
                         <option value="">None: type the IPP address</option>
                         @foreach ($cupsServers as $s)<option value="{{ $s->id }}" translate="no" @selected($v('connector_instance_id') === $s->id)>{{ \App\Services\Printing\PrintStatusText::serverChoice($s->name, data_get($s->config, 'host')) }}</option>@endforeach
                     </select></label>
-                <label class="text-xs">Queue name on the CUPS server<input name="queue_name" value="{{ $kind === 'ipp' ? $v('queue_name') : '' }}" maxlength="80" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'ipp') disabled @endif></label>
+                <label class="text-xs">Queue name<input name="queue_name" value="{{ $kind === 'ipp' ? $v('queue_name') : '' }}" maxlength="80" list="queue-names-list" autocomplete="off" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'ipp') disabled @endif>
+                    <span class="mt-1 block text-slate-500">The name of the queue on the CUPS server, for example lab1. Only used when a CUPS print server is chosen.</span></label>
                 <label class="text-xs sm:col-span-2">IPP address (when no CUPS server is chosen)<input name="ipp_url" value="{{ $v('ipp_url') }}" placeholder="ipps://print.example.org:631/printers/lab1" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'ipp') disabled @endif></label>
             </fieldset>
             <fieldset class="sm:col-span-2 grid gap-3 sm:grid-cols-2 rounded-lg border border-slate-200 p-3" data-kind-section="smb">
@@ -39,7 +40,8 @@
                         <option value="">Choose...</option>
                         @foreach ($smbServers as $s)<option value="{{ $s->id }}" translate="no" @selected($v('connector_instance_id') === $s->id)>{{ \App\Services\Printing\PrintStatusText::serverChoice($s->name, data_get($s->config, 'host')) }}</option>@endforeach
                     </select></label>
-                <label class="text-xs">Share name<input name="queue_name" value="{{ $kind === 'smb' ? $v('queue_name') : '' }}" maxlength="80" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'smb') disabled @endif></label>
+                <label class="text-xs">Share name<input name="queue_name" value="{{ $kind === 'smb' ? $v('queue_name') : '' }}" maxlength="80" list="queue-names-list" autocomplete="off" class="mt-1 w-full rounded border-slate-300 text-sm" @if ($kind !== 'smb') disabled @endif>
+                    <span class="mt-1 block text-slate-500">The name the print server shares the printer as (the part after the server name in the shared address).</span></label>
             </fieldset>
             <fieldset class="sm:col-span-2 grid gap-3 sm:grid-cols-4 rounded-lg border border-slate-200 p-3" data-kind-section="tcpip">
                 <legend class="px-1 text-xs font-semibold">Direct TCP/IP printer</legend>
@@ -62,6 +64,11 @@
                         @foreach ($packageVersions as $pv)<option value="{{ $pv['id'] }}" @selected($v('driver_package_version_id') === $pv['id'])>{{ $pv['label'] }}</option>@endforeach
                     </select></label>
             </div>
+            <div class="sm:col-span-2 flex flex-wrap items-center gap-2 text-xs text-slate-600 hidden" data-queue-loader>
+                <datalist id="queue-names-list"></datalist>
+                <button type="button" class="ds-btn ds-btn--secondary ds-btn--sm" data-load-queues>Load queue names</button>
+                <span data-queue-loader-note>DMS can read the queue names from this print server. You can still type any name.</span>
+            </div>
             <label class="text-xs">Location<input name="location" value="{{ $v('location') }}" maxlength="190" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
             <label class="text-xs">Comment<input name="comment" value="{{ $v('comment') }}" maxlength="190" class="mt-1 w-full rounded border-slate-300 text-sm"></label>
             <label class="flex items-center gap-2 text-sm sm:col-span-2"><input type="hidden" name="enabled" value="0"><input type="checkbox" name="enabled" value="1" @checked((bool) $v('enabled', true))> Turned on (a turned off printer is removed from PCs at their next sync)</label>
@@ -75,6 +82,7 @@
                 <x-ui.button variant="ghost" :href="route('admin.printing.printers.index')">Back to printers</x-ui.button>
             </div>
         </form>
+        <script type="application/json" id="printer-queue-servers">@json($queueServers, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)</script>
         <script type="application/json" id="printer-server-bases">@json($serverBases, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP)</script>
         <script>
             (function () {
@@ -110,6 +118,7 @@
                     encrypted: 'The connection is encrypted.',
                     plain: 'The connection is not encrypted.',
                     name: '(printer name)', queue: '(queue name)', ippAddress: '(IPP address)', share: '(share name)', server: '(print server)',
+                    loaded: 'Queue names loaded. Pick one or type your own.', readFail: 'DMS could not read the queues.',
                     host: '(host name)', driver: '(driver name needed)', raw: 'Raw (port 9100)', lpr: 'LPR'
                 };
                 function fill(t) { var a = Array.prototype.slice.call(arguments, 1), i = 0; return t.replace(/%s/g, function () { return a[i++]; }); }
@@ -128,7 +137,40 @@
                     }
                     form.querySelector('[data-preview-text]').textContent = text + '.' + (enc ? ' ' + enc : '');
                 }
-                kind.addEventListener('change', function () { sync(); defaults(); preview(); });
+                // Queue names for the chosen print server: only the names read lately (cache) or when the button is pressed. No SSH call on page load.
+                var queueServers = JSON.parse(document.getElementById('printer-queue-servers').textContent || '{}');
+                var loader = form.querySelector('[data-queue-loader]');
+                var list = document.getElementById('queue-names-list');
+                var note = form.querySelector('[data-queue-loader-note]');
+                var loadBtn = form.querySelector('[data-load-queues]');
+                function fillNames(names) {
+                    list.innerHTML = '';
+                    (names || []).forEach(function (n) { var o = document.createElement('option'); o.value = n; list.appendChild(o); });
+                }
+                function queueSync() {
+                    var srv = (kind.value === 'ipp' || kind.value === 'smb') ? val('connector_instance_id') : '';
+                    var known = srv && Object.prototype.hasOwnProperty.call(queueServers, srv);
+                    loader.classList.toggle('hidden', !known);
+                    fillNames(known ? queueServers[srv] : []);
+                }
+                if (loadBtn) {
+                    loadBtn.addEventListener('click', function () {
+                        var srv = val('connector_instance_id');
+                        if (!srv) { return; }
+                        loadBtn.disabled = true;
+                        var body = new URLSearchParams(); body.set('server_id', srv); body.set('_token', form.querySelector('[name="_token"]').value);
+                        fetch(@json(route('admin.printing.printers.queue-names')), { method: 'POST', body: body, headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' })
+                            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+                            .then(function (res) {
+                                if (res.ok && res.j.queues) { queueServers[srv] = res.j.queues; fillNames(res.j.queues); note.textContent = T.loaded; }
+                                else { note.textContent = (res.j && res.j.error) || (res.j && res.j.message) || T.readFail; }
+                            })
+                            .catch(function () { note.textContent = T.readFail; })
+                            .then(function () { loadBtn.disabled = false; });
+                    });
+                }
+                form.addEventListener('change', queueSync);
+                kind.addEventListener('change', function () { sync(); defaults(); preview(); queueSync(); });
                 form.addEventListener('input', preview);
                 form.addEventListener('change', sync);
                 function defaults() {
@@ -137,12 +179,13 @@
                 }
                 sync();
                 preview();
+                queueSync();
             })();
         </script>
     </section>
 
     @if ($editing)
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-printer-assignments>
+        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="who-gets-it" data-printer-assignments>
             <h3 class="font-semibold text-slate-900">Who gets this printer</h3>
             <p class="mt-1 text-sm text-slate-600" data-blast-radius><span>This printer reaches {{ $affected }} PC(s) now.</span> @if ($blocked > 0)<span>Of these, {{ $blocked }} cannot get it yet because their agent is too old or they do not run Windows.</span>@endif</p>
             <ul class="mt-3 space-y-1 text-sm">

@@ -20,6 +20,9 @@ use Illuminate\Http\Request;
 /** The printer list, the create/edit form and who gets each printer. All writes go through PrinterService. */
 class PrinterController extends Controller
 {
+    /** Groups offered in a group dropdown; a note says when an organization has more. */
+    public const GROUP_PICKER_LIMIT = 2000;
+
     public function __construct(private readonly PrinterService $printers)
     {
     }
@@ -28,9 +31,55 @@ class PrinterController extends Controller
     {
         $rows = Printer::query()->orderBy('name')->get();
         $servers = ConnectorInstance::query()->whereIn('id', $rows->pluck('connector_instance_id')->filter()->all())->pluck('name', 'id');
-        $counts = PrinterAssignment::query()->selectRaw('printer_id, count(*) as c')->groupBy('printer_id')->pluck('c', 'printer_id');
+        $assignments = PrinterAssignment::query()->whereIn('printer_id', $rows->pluck('id')->all())->get(['printer_id', 'target_type', 'target_id']);
+        $counts = $assignments->groupBy('printer_id')->map->count();
+        $groupNames = DeviceGroup::query()->whereIn('id', $assignments->where('target_type', 'group')->pluck('target_id')->unique()->all())->pluck('name', 'id');
+        $deviceNames = Device::query()->whereIn('id', $assignments->where('target_type', 'device')->pluck('target_id')->unique()->all())->pluck('hostname', 'id');
+        // The names of the groups and PCs each printer goes to (the table shows three and "and N more").
+        $targets = $assignments->groupBy('printer_id')->map(fn ($g) => $g->map(fn ($a) => $a->target_type === 'group' ? ($groupNames[$a->target_id] ?? null) : ($deviceNames[$a->target_id] ?? null))->filter()->sort()->values()->all())->all();
 
-        return view('admin.printing.printers.index', ['printers' => $rows, 'servers' => $servers, 'counts' => $counts, 'can' => $this->can($request)]);
+        return view('admin.printing.printers.index', [
+            'printers' => $rows, 'servers' => $servers, 'counts' => $counts, 'targets' => $targets, 'can' => $this->can($request),
+            'allGroups' => DeviceGroup::query()->orderBy('name')->limit(self::GROUP_PICKER_LIMIT)->get(['id', 'name']),
+            'groupsTotal' => DeviceGroup::query()->count(),
+            'bigReach' => PrinterService::BIG_REACH,
+            'highlight' => array_map('strval', (array) session('printers_new', [])),
+        ]);
+    }
+
+    /** "Paste a printer address" on the Printers page: the same parser as the profile page's quick add. */
+    public function addByAddress(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['address' => ['required', 'string', 'max:450'], 'printer_name' => ['nullable', 'string', 'max:64']]);
+        $printer = $this->printers->createFromAddress((string) $data['address'], $data['printer_name'] ?? null, $request->user()?->id);
+
+        return redirect()->to(route('admin.printing.printers.edit', ['printerId' => $printer->id]).'#who-gets-it')
+            ->with('status', 'Printer "'.$printer->name.'" is ready. Choose who gets it below.');
+    }
+
+    /** Several printers to one group at once, through PrinterService::assign (audit, sync and duplicate checks as for one printer). */
+    public function assignBulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'printer_ids' => ['required', 'array', 'min:1', 'max:200'], 'printer_ids.*' => ['uuid'],
+            'group_id' => ['required', 'uuid'], 'admin_password' => ['nullable', 'string', 'max:255'],
+        ], ['printer_ids.required' => 'Tick at least one printer first.', 'group_id.required' => 'Choose a group.']);
+        $this->printers->confirmReach((string) $data['group_id'], (string) ($data['admin_password'] ?? ''), $request->user(), 'admin_password');
+        $found = Printer::query()->whereIn('id', array_values(array_unique($data['printer_ids'])))->orderBy('name')->get();
+        $result = $this->printers->assignMany($found, (string) $data['group_id'], $request->user()?->id);
+
+        return back()->with('status', self::givenText($result));
+    }
+
+    /** @param array{given:int,skipped:int,group:string} $r */
+    public static function givenText(array $r): string
+    {
+        $text = $r['given'].' printer(s) given to "'.$r['group'].'".';
+        if ($r['skipped'] > 0) {
+            $text .= ' '.$r['skipped'].' skipped: the group already gets them.';
+        }
+
+        return $text.' PCs that are on get them at their next check-in.';
     }
 
     public function create(): View
@@ -56,7 +105,7 @@ class PrinterController extends Controller
             'assignments' => $assignments,
             'targetNames' => ['device' => $devices, 'group' => $groups],
             'allDevices' => Device::query()->whereNotIn('id', $assignments->where('target_type', 'device')->pluck('target_id')->all())->orderBy('hostname')->limit(500)->get(['id', 'hostname']),
-            'allGroups' => DeviceGroup::query()->whereNotIn('id', $assignments->where('target_type', 'group')->pluck('target_id')->all())->orderBy('name')->limit(300)->get(['id', 'name']),
+            'allGroups' => DeviceGroup::query()->whereNotIn('id', $assignments->where('target_type', 'group')->pluck('target_id')->all())->orderBy('name')->limit(self::GROUP_PICKER_LIMIT)->get(['id', 'name']),
             'affected' => $this->printers->affectedCount($printer),
             'blocked' => $this->printers->blockedCount($printer),
             'can' => $this->can($request),
@@ -124,6 +173,7 @@ class PrinterController extends Controller
             'cupsServers' => ConnectorInstance::query()->where('connector', 'cups')->orderBy('name')->get(['id', 'name']),
             'smbServers' => ConnectorInstance::query()->where('connector', 'smb_print_server')->orderBy('name')->get(['id', 'name']),
             'serverBases' => $this->serverBases(),
+            'queueServers' => $this->queueServers(),
             'packageVersions' => $versions->map(fn ($v) => ['id' => (string) $v->id, 'label' => ($names[$v->package_id] ?? 'Package').' '.$v->version])->all(),
             'assignments' => collect(),
             'targetNames' => ['device' => collect(), 'group' => collect()],
@@ -133,6 +183,19 @@ class PrinterController extends Controller
             'blocked' => 0,
             'can' => ['manage' => true, 'deploy' => false, 'integrations' => false],
         ];
+    }
+
+    /** The print servers DMS can list queues for, with the queue names read lately (cache only: no SSH call while the page renders). @return array<string,list<string>> */
+    private function queueServers(): array
+    {
+        $out = [];
+        foreach (ConnectorInstance::query()->whereIn('connector', ['cups', 'smb_print_server'])->get() as $i) {
+            if (PrinterService::queueReason($i) === 'ok') {
+                $out[(string) $i->id] = PrinterService::cachedQueueNames((string) $i->id);
+            }
+        }
+
+        return $out;
     }
 
     /** What the PC would receive per print server (address prefix of an IPP queue, SMB prefix), for the live preview in the form. @return array<string,array{ipp:string,smb:string}> */

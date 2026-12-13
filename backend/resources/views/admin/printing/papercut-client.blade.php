@@ -1,4 +1,6 @@
 <x-printing.page title="PaperCut client" description="Put the PaperCut client on your PCs in three steps">
+    <x-printing.papercut-health />
+
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-client-upload>
         <h3 class="font-semibold text-slate-900">1. Upload the PaperCut client</h3>
         <p class="mt-2 text-sm text-slate-600">DMS uses the client files of your own PaperCut server and ships nothing of PaperCut.</p>
@@ -26,7 +28,7 @@
         @endif
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-client-server>
+    <section id="server" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-client-server>
         <h3 class="font-semibold text-slate-900">2. The PaperCut server the client connects to</h3>
         <p class="mt-2 text-sm text-slate-600">Read from the ZIP. Change it only if the PCs must reach PaperCut at another address.</p>
         @if ($server === null && $serverFromConnector !== '')
@@ -41,7 +43,7 @@
         <p class="mt-2 text-xs text-slate-500"><span>The ZIP already contains these values, so a fresh install uses them. When printing is turned on, DMS also keeps them in the client's config.properties on each PC (agent 1.10.0 or newer).</span>@unless ($printingOn) <span>Printing is turned off now.</span>@endunless</p>
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-client-deploy>
+    <section id="groups" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-client-deploy>
         <h3 class="font-semibold text-slate-900">3. Install on PCs</h3>
         <p class="mt-2 text-sm text-slate-600">Tick the groups. Every PC in them gets the client, and PCs that join these groups later get it too. The client then starts for every user who signs in.</p>
         @if ($version === null || ! $madeHere)

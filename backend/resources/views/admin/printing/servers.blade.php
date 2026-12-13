@@ -13,14 +13,14 @@
             <p class="mt-3 text-sm text-slate-600">No print server yet. DMS does not install one: connect the CUPS or Samba server your organization already runs.@if ($noServer) You said you only use direct network printers.@endif</p>
         @else
             <div class="mt-3 overflow-x-auto"><table class="min-w-full text-sm">
-                <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Kind</th><th class="py-2 pr-3">Address</th><th class="py-2 pr-3">Queue management</th><th class="py-2 pr-3">Printers</th><th class="py-2 pr-3">State</th><th></th></tr></thead>
+                <thead><tr class="text-left text-xs uppercase text-slate-500"><th class="py-2 pr-3">Name</th><th class="py-2 pr-3">Kind</th><th class="py-2 pr-3">Address</th><th class="py-2 pr-3">Can DMS import queues?</th><th class="py-2 pr-3">Printers</th><th class="py-2 pr-3">State</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($servers as $s)
                     <tr class="border-t border-slate-100" data-server="{{ $s['instance']->id }}">
                         <td class="py-2 pr-3 font-medium" @if (! \App\Services\Printing\PrintStatusText::isDefaultServerName($s['instance']->name)) translate="no" @endif>{{ \App\Services\Printing\PrintStatusText::serverName($s['instance']->name) }}</td>
                         <td class="py-2 pr-3">{{ $s['instance']->connector === 'cups' ? 'CUPS' : 'Samba or Windows' }}</td>
                         <td class="py-2 pr-3" translate="no">{{ $s['host'] }}</td>
-                        <td class="py-2 pr-3">{{ $s['ssh'] ? 'SSH on' : ($s['ssh_waiting'] ? 'Waiting for the host key' : 'Off') }}</td>
+                        <td class="py-2 pr-3" data-queue-reason="{{ $s['reason'] }}">@include('admin.printing.partials.queue-reason', ['s' => $s, 'can' => $can])</td>
                         <td class="py-2 pr-3">{{ $s['printers'] }}</td>
                         <td class="py-2 pr-3" id="server-{{ $s['instance']->id }}">
                             @if (! $s['instance']->enabled)
@@ -43,4 +43,5 @@
     </section>
     @include('admin.printing.partials.queues')
     @include('admin.printing.partials.server-setup')
+    @include('admin.printing.partials.windows-shares')
 </x-printing.page>

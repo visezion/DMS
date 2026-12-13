@@ -129,6 +129,24 @@ return [
         'related' => [['Printing settings', 'admin.printing.settings'], ['Print profiles', 'admin.printing.profiles.index']],
     ],
 
+    'admin.printing.pcs' => [
+        'purpose' => 'The PCs behind one number of the printer sync status on the Printing page.',
+        'actions' => [
+            'Click a status at the top to see the PCs that have it.',
+            'Open a PC to see every printer it should get and what it reported.',
+            'For a PC refused because of an old agent, click Update the agent.',
+        ],
+        'sees' => [
+            'Per PC: when it last answered, why it was refused, and per printer what went wrong.',
+        ],
+        'know' => [
+            'The numbers are the same as on the Printing page.',
+            'DMS tries failed PCs again by itself, a little later each time.',
+            'Only the first 200 PCs of a status are listed.',
+        ],
+        'related' => [['Printing', 'admin.printing.index'], ['Printers', 'admin.printing.printers.index']],
+    ],
+
     'admin.printing.profiles.index' => [
         'purpose' => 'Ready-made printer setups: which printers PCs get, how they print, the default printer and the PaperCut client, given to groups and PCs.',
         'actions' => [

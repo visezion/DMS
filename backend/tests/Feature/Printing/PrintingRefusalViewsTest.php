@@ -209,7 +209,7 @@ class PrintingRefusalViewsTest extends TestCase
         $this->actingAs($admin)->get(route('admin.printing.servers'))->assertOk()->assertSee('Waiting for the host key')->assertDontSee('SSH on')->assertDontSee('data-queues-server', false);
 
         $cups->update(['config' => ['host' => 'print.example.org', 'ssh_enabled' => true, 'ssh_user' => 'dms-print', 'ssh_host_key_sha256' => 'SHA256:'.str_repeat('A', 43)]]);
-        $this->actingAs($admin)->get(route('admin.printing.servers'))->assertOk()->assertSee('SSH on')->assertSee('data-queues-server', false);
+        $this->actingAs($admin)->get(route('admin.printing.servers'))->assertOk()->assertSee('Can import queues')->assertSee('data-queues-server', false);
     }
 
     public function test_the_setup_subnet_must_be_a_network_address(): void

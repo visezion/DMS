@@ -57,8 +57,9 @@ class PrintResultIngestor
         $outcome = $this->outcome($printers, $removed, $papercut);
         $printers = $this->markAgentTooOld($device, $printers);
         $default = $this->defaultPrinter($device, $job, $result['default_printer'] ?? null);
+        $papercutResult = $this->papercutResult($job, $result['papercut'] ?? null);
 
-        DB::transaction(function () use ($device, $sync, $hash, $printers, $removed, $outcome, $default): void {
+        DB::transaction(function () use ($device, $sync, $hash, $printers, $removed, $outcome, $default, $papercutResult): void {
             $this->storeStates($device, $printers, $removed);
             $applied = in_array($outcome, ['applied', 'partial'], true);
             $sync->forceFill([
@@ -70,8 +71,35 @@ class PrintResultIngestor
                 'refusal' => null,
                 'default_printer_status' => $default['status'],
                 'default_printer_message' => $default['message'] === '' ? null : $default['message'],
+                'papercut_status' => $papercutResult['status'],
+                'papercut_message' => $papercutResult['message'],
+                'papercut_at' => $papercutResult['status'] === null ? null : now(),
             ])->save();
         });
+    }
+
+    private const PAPERCUT_STATUSES = ['configured', 'removed', 'not_managed', 'not_installed', 'failed'];
+
+    /**
+     * What the PC reported about the PaperCut client settings. "unchanged" means the PC already had what DMS sent, so it is stored as
+     * that state: configured when DMS sent a server, removed when it sent "off", not_managed when it sent nothing.
+     *
+     * @return array{status: ?string, message: ?string}
+     */
+    private function papercutResult(DmsJob $job, mixed $reported): array
+    {
+        if (! is_array($reported) || ! is_string($reported['status'] ?? null) || $reported['status'] === '') {
+            return ['status' => null, 'message' => null];
+        }
+        $status = $reported['status'];
+        if ($status === 'unchanged') {
+            $sent = is_array($job->payload) ? ($job->payload['papercut'] ?? null) : null;
+            $status = ! is_array($sent) ? 'not_managed' : (($sent['present'] ?? false) === true ? 'configured' : 'removed');
+        }
+        $status = in_array($status, self::PAPERCUT_STATUSES, true) ? $status : 'failed';
+        $message = self::text($reported['message'] ?? '');
+
+        return ['status' => $status, 'message' => $message === '' ? null : $message];
     }
 
     /**

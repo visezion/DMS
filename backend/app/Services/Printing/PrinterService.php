@@ -182,6 +182,89 @@ final class PrinterService
         return $assignment;
     }
 
+    /** More PCs than this in one group need the admin password again (same rule as print profiles). */
+    public const BIG_REACH = 25;
+
+    /**
+     * Why DMS can or cannot list the queues of a print server: ok, ssh_off (SSH not turned on), host_key (SSH on but the host key is
+     * not confirmed yet) or windows (a Windows print server: DMS lists its shared printers instead, not CUPS queues).
+     */
+    public static function queueReason(ConnectorInstance $server): string
+    {
+        $config = (array) $server->config;
+        if ($server->connector === 'smb_print_server' && ! (bool) ($config['cups_backend'] ?? true)) {
+            return 'windows';
+        }
+        if (! (bool) ($config['ssh_enabled'] ?? false)) {
+            return 'ssh_off';
+        }
+
+        return trim((string) ($config['ssh_host_key_sha256'] ?? '')) === '' ? 'host_key' : 'ok';
+    }
+
+    /** @param list<string> $names the queue names the import page just read (names only, kept 15 minutes for the printer form) */
+    public static function rememberQueueNames(string $serverId, array $names): void
+    {
+        \Illuminate\Support\Facades\Cache::put('printing.queue-names.'.$serverId, array_slice(array_values($names), 0, 500), 900);
+    }
+
+    /** @return list<string> */
+    public static function cachedQueueNames(string $serverId): array
+    {
+        $names = \Illuminate\Support\Facades\Cache::get('printing.queue-names.'.$serverId, []);
+
+        return is_array($names) ? array_values(array_filter($names, 'is_string')) : [];
+    }
+
+    /** How many PCs a group has. */
+    public function groupReach(string $groupId): int
+    {
+        return Str::isUuid($groupId) ? count($this->sync->devicesForGroup($groupId)) : 0;
+    }
+
+    /**
+     * A group of more than BIG_REACH PCs needs the admin password again.
+     *
+     * @throws ValidationException
+     */
+    public function confirmReach(string $groupId, string $password, ?\App\Models\User $user, string $field): void
+    {
+        if ($this->groupReach($groupId) <= self::BIG_REACH) {
+            return;
+        }
+        if ($password === '' || $user === null || ! \Illuminate\Support\Facades\Hash::check($password, (string) $user->password)) {
+            throw ValidationException::withMessages([$field => 'This reaches more than '.self::BIG_REACH.' PCs. Type your password to confirm.']);
+        }
+    }
+
+    /**
+     * Gives several printers to one group through the same assign() path (audit, sync, duplicate check stay the same).
+     * A printer the group already has is skipped, not changed.
+     *
+     * @param  iterable<Printer>  $printers
+     * @return array{given:int,skipped:int,group:string}
+     *
+     * @throws ValidationException when the group is not one of this organization
+     */
+    public function assignMany(iterable $printers, string $groupId, ?int $userId = null): array
+    {
+        $this->targetDevices('group', $groupId); // refuses an unknown or foreign group once, before anything changes
+        $given = 0;
+        $skipped = 0;
+        foreach ($printers as $printer) {
+            $exists = PrinterAssignment::query()->where('printer_id', $printer->id)->where('target_type', 'group')->where('target_id', $groupId)->exists();
+            if ($exists) {
+                $skipped++;
+
+                continue;
+            }
+            $this->assign($printer, 'group', $groupId, $userId);
+            $given++;
+        }
+
+        return ['given' => $given, 'skipped' => $skipped, 'group' => (string) (DeviceGroup::query()->whereKey($groupId)->value('name') ?? '')];
+    }
+
     /** @throws \Illuminate\Database\Eloquent\ModelNotFoundException when the assignment is not this printer's */
     public function unassign(Printer $printer, string $assignmentId, ?int $userId = null): int
     {

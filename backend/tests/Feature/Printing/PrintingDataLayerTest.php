@@ -89,7 +89,7 @@ class PrintingDataLayerTest extends TestCase
             $files[] = 'database/migrations/'.basename($f);
         }
         sort($files);
-        $this->assertCount(3, $files);
+        $this->assertCount(4, $files);
         foreach ($tables as $table) {
             $this->assertTrue(Schema::hasColumn($table, 'tenant_id'), $table);
         }
@@ -101,6 +101,7 @@ class PrintingDataLayerTest extends TestCase
         }
         $this->assertFalse(Schema::hasColumn('print_device_states', 'settings_status'));
         $this->assertFalse(Schema::hasColumn('print_device_syncs', 'default_printer_status'));
+        $this->assertFalse(Schema::hasColumn('print_device_syncs', 'papercut_status'));
         $this->assertTrue(Schema::hasTable('printers'), 'the printers stay');
         foreach ($files as $file) {
             Artisan::call('migrate', ['--path' => $file, '--force' => true]);

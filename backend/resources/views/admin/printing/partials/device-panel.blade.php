@@ -48,6 +48,25 @@
                 @endforeach
             </div>
         @endif
+        @php $pcut = app(\App\Services\Printing\PaperCutHealth::class)->forDevice($device); @endphp
+        @if ($pcut)
+            <div class="mt-3 rounded-xl border border-slate-200 p-3 text-xs" data-device-papercut>
+                <p class="font-semibold">PaperCut on this PC</p>
+                @if ($pcut['off'])
+                    <p class="mt-1 text-slate-600" data-device-papercut-off><span>PaperCut is turned off for this PC by the print profile</span> @if ($pcut['profile'])<span translate="no">{{ $pcut['profile']->name }}</span>@endif</p>
+                @endif
+                <p class="mt-1" data-device-papercut-install><span>Client installed:</span> <strong>{{ ['installed' => 'Yes', 'failed' => 'Failed', 'waiting' => 'Waiting', 'none' => 'Not sent to this PC'][$pcut['install']] }}</strong>@if ($pcut['install_message']) <span class="text-slate-600" translate="no">{{ $pcut['install_message'] }}</span>@endif</p>
+                <p class="mt-1" data-device-papercut-settings><span>Client settings written:</span> <strong>{{ ['ok' => 'Yes', 'failed' => 'Failed', 'waiting' => 'Waiting', 'off' => 'Not needed', 'none' => 'Nothing to send'][$pcut['settings']] }}</strong>@if ($pcut['settings'] === 'failed' && $pcut['settings_message'] !== '') <span class="text-slate-600" @if (! str_starts_with($pcut['settings_message'], 'The PaperCut client is not installed on this PC')) translate="no" @endif>{{ $pcut['settings_message'] }}</span>@endif</p>
+                @if ($pcut['server'])
+                    <p class="mt-1" data-device-papercut-server><span>PaperCut server this PC gets:</span> <strong translate="no">{{ $pcut['server'] }}</strong>
+                        @if ($pcut['source'] === 'profile')<span>from the print profile</span> <a class="underline" translate="no" href="{{ route('admin.printing.profiles.show', ['profileId' => $pcut['profile']->id]) }}">{{ $pcut['profile']->name }}</a>
+                        @elseif ($pcut['source'] === 'organization')<span>from the PaperCut client page</span>
+                        @else<span>from the PaperCut connector</span>@endif
+                    </p>
+                @endif
+                <p class="mt-1"><a class="underline" href="{{ $pcut['url'] }}">Open the PaperCut client page</a></p>
+            </div>
+        @endif
         @if ($canDeploy && $info['can_sync'])
             <form method="post" action="{{ route('admin.printing.devices.sync', ['deviceId' => $device->id]) }}" class="mt-3">@csrf<x-ui.button size="sm" icon="refresh-cw" type="submit">Sync printers now</x-ui.button></form>
         @endif

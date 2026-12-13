@@ -7,6 +7,7 @@ use App\Http\Controllers\Web\Printing\PrintProfileController;
 use App\Http\Controllers\Web\Printing\PrintQueueController;
 use App\Http\Controllers\Web\Printing\PrintServerSetupController;
 use App\Http\Controllers\Web\Printing\PrintingController;
+use App\Http\Controllers\Web\Printing\WindowsShareController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -20,6 +21,8 @@ Route::middleware('auth')->prefix('admin/printing')->name('admin.printing.')->gr
     Route::get('/settings', [PrintingController::class, 'settings'])->middleware('permission:printing.view')->name('settings');
     Route::get('/printers', [PrinterController::class, 'index'])->middleware('permission:printing.view')->name('printers.index');
     Route::get('/papercut-client', [PrintingPapercutClientController::class, 'show'])->middleware('permission:printing.view')->name('papercut-client');
+    // The PCs behind one number of "PCs by printer sync status" on the overview.
+    Route::get('/pcs', [\App\Http\Controllers\Web\Printing\PrintingPcsController::class, 'index'])->middleware('permission:printing.view')->name('pcs');
     Route::get('/profiles', [PrintProfileController::class, 'index'])->middleware('permission:printing.view')->name('profiles.index');
     Route::get('/profiles/new', [PrintProfileController::class, 'create'])->middleware('permission:printing.manage')->name('profiles.create');
     Route::get('/profiles/{profileId}', [PrintProfileController::class, 'show'])->middleware('permission:printing.view')->whereUuid('profileId')->name('profiles.show');
@@ -28,8 +31,14 @@ Route::middleware('auth')->prefix('admin/printing')->name('admin.printing.')->gr
     Route::post('/papercut-client/server', [PrintingPapercutClientController::class, 'saveServer'])->middleware(['permission:printing.manage', 'throttle:30,1'])->name('papercut-client.server');
     Route::post('/papercut-client/deploy', [PrintingPapercutClientController::class, 'deploy'])->middleware(['permission:printing.deploy', 'permission:packages.write', 'throttle:20,1'])->name('papercut-client.deploy');
 
+    // Printing UX (easy setup): give ticked printers to a group. Registered before /printers/{printerId} so that path is not taken for an id.
+    Route::post('/printers/assign-bulk', [PrinterController::class, 'assignBulk'])->middleware(['permission:printing.deploy', 'throttle:30,1'])->name('printers.assign-bulk');
+
     Route::middleware('permission:printing.manage')->group(function () {
         Route::get('/printers/new', [PrinterController::class, 'create'])->name('printers.create');
+        // Printing UX (easy setup): add by address, read queue names for the form.
+        Route::post('/printers/by-address', [PrinterController::class, 'addByAddress'])->middleware('throttle:30,1')->name('printers.by-address');
+        Route::post('/printers/queue-names', [PrintQueueController::class, 'names'])->middleware('throttle:20,1')->name('printers.queue-names');
         Route::post('/printers', [PrinterController::class, 'store'])->middleware('throttle:30,1')->name('printers.store');
         Route::get('/printers/{printerId}/edit', [PrinterController::class, 'edit'])->name('printers.edit');
         Route::post('/printers/{printerId}', [PrinterController::class, 'update'])->middleware('throttle:30,1')->name('printers.update');
@@ -49,7 +58,10 @@ Route::middleware('auth')->prefix('admin/printing')->name('admin.printing.')->gr
         Route::post('/servers/{serverId}/queues/add-printers', [PrintQueueController::class, 'addPrinters'])->middleware('throttle:20,1')->name('servers.queues.add');
         Route::post('/servers/{serverId}/queues/create', [PrintQueueController::class, 'create'])->middleware('throttle:10,1')->name('servers.queues.create');
         Route::post('/servers/{serverId}/queues/remove', [PrintQueueController::class, 'remove'])->middleware('throttle:10,1')->name('servers.queues.remove');
-        Route::post('/servers/no-server', [PrintServerSetupController::class, 'noServer'])->middleware('throttle:30,1')->name('servers.no-server');
+        // Shared printers of a Windows or Samba print server (read only, from the DMS server), added as printers by ticking them.
+        Route::get('/servers/{serverId}/windows-shares', [WindowsShareController::class, 'index'])->middleware('throttle:20,1')->name('windows-shares');
+        Route::post('/servers/{serverId}/windows-shares', [WindowsShareController::class, 'add'])->middleware('throttle:20,1')->name('windows-shares.add');
+        Route::post('/servers/no-server',[PrintServerSetupController::class, 'noServer'])->middleware('throttle:30,1')->name('servers.no-server');
         Route::post('/papercut/refresh', [PrintingPapercutController::class, 'refresh'])->middleware('throttle:12,1')->name('papercut.refresh');
         Route::post('/papercut/check-user', [PrintingPapercutController::class, 'checkUser'])->middleware('throttle:30,1')->name('papercut.check-user');
         // Preparing a print server changes the connector's secrets: it also needs the integrations permission.
