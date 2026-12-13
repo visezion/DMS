@@ -545,6 +545,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                 <option value="scheduled_task" @selected(old('remove_rule_type') === 'scheduled_task')>{{ \App\Support\Admin\RuleTypeLabel::label('scheduled_task') }}</option>
                 <option value="command" @selected(old('remove_rule_type') === 'command')>{{ \App\Support\Admin\RuleTypeLabel::label('command') }}</option>
                 <option value="firewall" @selected(old('remove_rule_type') === 'firewall')>{{ \App\Support\Admin\RuleTypeLabel::label('firewall') }}</option>
+                <option value="remote_desktop" @selected(old('remove_rule_type') === 'remote_desktop')>{{ \App\Support\Admin\RuleTypeLabel::label('remote_desktop') }}</option>
                 <option value="dns" @selected(old('remove_rule_type') === 'dns')>{{ \App\Support\Admin\RuleTypeLabel::label('dns') }}</option>
                 <option value="network_adapter" @selected(old('remove_rule_type') === 'network_adapter')>{{ \App\Support\Admin\RuleTypeLabel::label('network_adapter') }}</option>
                 <option value="bitlocker" @selected(old('remove_rule_type') === 'bitlocker')>{{ \App\Support\Admin\RuleTypeLabel::label('bitlocker') }}</option>
@@ -1112,7 +1113,7 @@ C:\ProgramData\DMS\Uwf</textarea>
                     </select>
                     <label class="text-xs text-slate-500 remove-json-type-label hidden">Remove Rule Type</label>
                     <select name="remove_rule_type" class="rounded border border-slate-300 px-2 py-1 remove-json-field {{ $removeModeDefault === 'json' ? '' : 'hidden' }}">
-                        @foreach(['registry','scheduled_task','command','firewall','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $type)
+                        @foreach(['registry','scheduled_task','command','firewall','remote_desktop','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $type)
                             <option value="{{ $type }}" @selected($removeRuleType === $type)>{{ \App\Support\Admin\RuleTypeLabel::label($type) }}</option>
                         @endforeach
                     </select>

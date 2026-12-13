@@ -10,6 +10,28 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-13
+
+### Fixed
+
+- **"Enable Remote Desktop" turned Remote Desktop on, but no one could connect.** The catalog policy only set the registry
+  value. On a PC whose network is Public (the Windows default for a new network), Windows Firewall dropped every connection
+  to port 3389, so the PC looked switched off from the network. The policy now uses a new rule type, Remote Desktop
+  (`remote_desktop`): the agent turns Remote Desktop on and adds two Windows Firewall rules, "DMS Remote Desktop (TCP-In)" and
+  "(UDP-In)", for the port the PC really uses, on every network type, but only from the PC's own subnet. To allow your admin
+  network instead, change `allow_from` (IP addresses, CIDR blocks or ranges; "any" is refused). Removing the policy turns
+  Remote Desktop off and deletes the two rules. A Group Policy that turns Remote Desktop off is reported, not overridden.
+  The policy check every 30 minutes puts Remote Desktop and the rules back when they were changed on the PC. Tested on a
+  Windows PC on a Public network: before, the connection timed out; after, the PC answered Remote Desktop from the same
+  subnet, and after removal it was closed again. Needs the agent of this release; an older agent reports the rule as not
+  supported and changes nothing.
+
+### Security
+
+- The dependency check now lists the Laravel Pint advisory GHSA-x3fj-vxgr-g763 as reviewed. Pint is a code formatter used
+  only by developers: it is not installed on DMS servers (they install without development packages) and DMS has no
+  `pint.json`. The fixed Pint needs PHP 8.3, and DMS still supports PHP 8.2.
+
 ## [0.12.0] - 2026-12-11
 
 ### Added

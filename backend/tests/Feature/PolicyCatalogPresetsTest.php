@@ -106,7 +106,6 @@ class PolicyCatalogPresetsTest extends TestCase
             'kiosk_shell_explorer_only' => 'explorer.exe',
             'enforce_uac' => 1,
             'disable_rdp' => 1,
-            'enable_rdp' => 1,
             'lab_non_persistent_disable_cached_logons' => '10',
             'lab_non_persistent_clear_pagefile' => 0,
         ];
@@ -116,6 +115,9 @@ class PolicyCatalogPresetsTest extends TestCase
             $this->assertSame('present', $remove[0]['config']['ensure'], $key);
             $this->assertSame($value, $remove[0]['config']['value'], $key);
         }
+
+        // "Enable Remote Desktop" is a remote_desktop rule: its removal turns Remote Desktop off and deletes the DMS firewall rules.
+        $this->assertSame([['type' => 'remote_desktop', 'config' => ['enabled' => false], 'enforce' => true]], $presets['enable_rdp']['remove_rules']);
 
         // Values Windows does not need are still simply deleted.
         $cmd = $presets['disable_cmd']['remove_rules'][0]['config'];

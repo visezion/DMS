@@ -55,13 +55,13 @@ public sealed class PolicyDriftMonitor
     /// <summary>Rule types whose check-only run has no side effects.</summary>
     public static readonly IReadOnlySet<string> CheckedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "registry", "windows_update", "firewall", "dns", "time", "device_control", "local_group", "bitlocker", "network_adapter",
+        "registry", "windows_update", "firewall", "dns", "time", "device_control", "local_group", "bitlocker", "network_adapter", "remote_desktop",
     };
 
     /// <summary>Rule types the monitor sets again when they drifted.</summary>
     public static readonly IReadOnlySet<string> RepairedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
     {
-        "registry", "windows_update", "firewall", "dns", "time", "device_control",
+        "registry", "windows_update", "firewall", "dns", "time", "device_control", "remote_desktop",
     };
 
     private readonly PolicyEnforcementStore _store;

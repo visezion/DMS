@@ -17,7 +17,7 @@ class PolicyRemovalRuleBuilder
      * Rule types whose removal rule describes the whole setting of the device. It was dropped here before, so removing
      * "Fast Reboot Restore Mode" left the PC restoring (lab PC, 2026-12-08). device_control is merged key by key instead.
      */
-    private const WHOLE_SETTING_TYPES = ['reboot_restore_mode'];
+    private const WHOLE_SETTING_TYPES = ['reboot_restore_mode', 'remote_desktop'];
 
     public function queuePolicyRemovalProfileForDevice(string $deviceId, string $removedPolicyVersionId, ?int $createdBy): int
     {
@@ -993,6 +993,12 @@ class PolicyRemovalRuleBuilder
 
         if ($type === 'uwf') {
             return [$this->buildUwfRemovalCommandRule()];
+        }
+
+        if ($type === 'remote_desktop') {
+            // Removing a policy that turned Remote Desktop on turns it off again and deletes the DMS firewall rules (a policy that
+            // turned it off has nothing to undo: off is the Windows default). Sent only when no other policy of the PC sets it.
+            return ($ruleConfig['enabled'] ?? true) === false ? [] : [['type' => 'remote_desktop', 'config' => ['enabled' => false], 'enforce' => true]];
         }
 
         if ($type === 'device_control') {

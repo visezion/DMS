@@ -108,7 +108,8 @@
                 "PKSA-xggw-63vc-6cjz": "Fixed in 12.72.0; DMS runs 12.76.0 (the advisory range \"<12.72.0|<13.43.0\" also matches fixed 12.x releases).",
                 "PKSA-yxbx-3c9s-cjt9": "No 12.x fix; DMS does not use the Concurrency facade / process driver (checked 2026-12-10).",
                 "PKSA-zqv1-wb2k-m778": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<12.73.0|<13.43.0\" also matches fixed 12.x releases).",
-                "PKSA-zz6c-99qn-3hnd": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases)."
+                "PKSA-zz6c-99qn-3hnd": "Fixed in 12.73.0; DMS runs 12.76.0 (the advisory range \"<13.43.0|<12.73.0\" also matches fixed 12.x releases).",
+                "PKSA-dsy9-9bhh-pkx6": "laravel/pint GHSA-x3fj-vxgr-g763 (a malicious pint.json in an untrusted repository can overwrite files). Pint is a dev-only formatter: servers install with --no-dev, no CI job runs it and DMS has no pint.json. The fix (1.32.2) needs PHP 8.3; DMS supports PHP 8.2. Do not run pint on untrusted repositories; remove this entry when the PHP floor is 8.3."
             }
         }
     },

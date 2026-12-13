@@ -1,0 +1,13 @@
+<?php
+
+// Remote Desktop policy rule (remote_desktop): the "Enable Remote Desktop" preset turns it on and lets it through the firewall.
+return [
+    'Remote Desktop' => 'Uzak Masaüstü',
+    '0.12.1: Enable Remote Desktop now lets people connect.' => '0.12.1: Uzak Masaüstünü Etkinleştir artık bağlanılmasını sağlar.',
+    '- Fixed: the Enable Remote Desktop policy turned Remote Desktop on, but on a PC with a Public network Windows Firewall blocked every connection. The policy now also adds a firewall rule for Remote Desktop, on every network type but only from the PC\'s own subnet. To allow your admin network instead, change allow_from. Removing the policy turns Remote Desktop off and deletes the rule. It needs the agent of this release.' => '- Düzeltildi: Uzak Masaüstünü Etkinleştir ilkesi Uzak Masaüstünü açıyordu, ancak Ortak ağdaki bir PC\'de Windows Güvenlik Duvarı her bağlantıyı engelliyordu. İlke artık Uzak Masaüstü için bir güvenlik duvarı kuralı da ekler; her ağ türünde, ancak yalnızca PC\'nin kendi alt ağından. Bunun yerine yönetici ağınıza izin vermek için allow_from değerini değiştirin. İlke kaldırıldığında Uzak Masaüstü kapanır ve kural silinir. Bu sürümün ajanını gerektirir.',
+    'Turns Remote Desktop on and lets it through Windows Firewall on every network type, but only from the PC\'s own subnet. To allow your admin network instead, change allow_from, for example to ["#"]. Removing the policy turns Remote Desktop off and deletes the firewall rule. A PC with an older agent reports the rule as not supported and changes nothing.' => 'Uzak Masaüstünü açar ve her ağ türünde Windows Güvenlik Duvarı\'ndan geçirir, ancak yalnızca PC\'nin kendi alt ağından. Bunun yerine yönetici ağınıza izin vermek için allow_from değerini değiştirin, örneğin ["#"]. İlke kaldırıldığında Uzak Masaüstü kapanır ve güvenlik duvarı kuralı silinir. Eski bir ajanı olan PC kuralı desteklenmiyor olarak bildirir ve hiçbir şeyi değiştirmez.',
+    'Remote Desktop rules only take "#" and "#".' => 'Uzak Masaüstü kuralları yalnızca "#" ve "#" alır.',
+    'Remote Desktop "#" must be true or false.' => 'Uzak Masaüstü "#" değeri true veya false olmalıdır.',
+    'Remote Desktop "#" must be a list of # to # entries, for example ["#"] or ["#"].' => 'Uzak Masaüstü "#" değeri # ile # arasında girdi içeren bir liste olmalıdır, örneğin ["#"] veya ["#"].',
+    'Remote Desktop "#" takes localsubnet, IP addresses, CIDR blocks (for example #/#) and ranges (#-#). "#" and /# are not allowed.' => 'Uzak Masaüstü "#" değeri localsubnet, IP adresleri, CIDR blokları (örneğin #/#) ve aralıklar (#-#) alır. "#" ve /# kullanılamaz.',
+];
