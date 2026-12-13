@@ -139,7 +139,7 @@ final class PrintingSetupChecklist
     {
         $instance = ConnectorInstance::query()->where('connector', 'papercut')->first();
         if ($instance === null) {
-            return $this->step('papercut', 'PaperCut (connector, client package, username check)', false, 'Only if you use PaperCut: connect it so DMS can show its status and put its client on PCs.',
+            return $this->step('papercut', 'PaperCut (connector, client package, username check)', false, 'Only if you use PaperCut: connect it so DMS can show its status. The PaperCut client itself is set up on the PaperCut client page.',
                 route('admin.integrations.create', ['connector' => 'papercut']), 'Connect PaperCut', true);
         }
         $status = $this->papercut->get($instance->tenant_id);
@@ -151,12 +151,12 @@ final class PrintingSetupChecklist
             $problems[] = 'The PaperCut server does not answer yet. Refresh its status.';
         }
         if ($package === null) {
-            $problems[] = 'Choose the PaperCut client package in Printing settings.';
+            $problems[] = 'Upload the PaperCut client on the PaperCut client page.';
         }
 
         $step = $this->step('papercut', 'PaperCut (connector, client package, username check)', $problems === [],
             $problems === [] ? 'PaperCut answers and its client package is chosen.' : 'To finish:',
-            $package === null && $instance->enabled ? route('admin.printing.settings') : route('admin.integrations.edit', ['id' => $instance->id]),
+            $package === null && $instance->enabled ? route('admin.printing.papercut-client') : route('admin.integrations.edit', ['id' => $instance->id]),
             'Finish PaperCut', true);
         $step['items'] = $problems;
 

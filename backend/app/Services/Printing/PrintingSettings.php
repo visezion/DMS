@@ -18,6 +18,7 @@ final class PrintingSettings
     public const KEY_AUTHORITY = 'printing.printer_authority';
     public const KEY_PAPERCUT_PACKAGE = 'printing.papercut_package_version_id';
     public const KEY_NO_SERVER = 'printing.no_print_server';
+    public const KEY_PAPERCUT_CLIENT_SERVER = 'printing.papercut_client_server';
 
     public function enabled(): bool
     {
@@ -62,6 +63,32 @@ final class PrintingSettings
     public function setPapercutPackageVersionId(?string $id, ?int $by = null): void
     {
         $this->put(self::KEY_PAPERCUT_PACKAGE, $id ?? '', $by);
+    }
+
+    /**
+     * The PaperCut server the client connects to (config.properties server-name, server-ip, server-port), set on the PaperCut client
+     * page; null when not set there (then the PaperCut connector's address is used, if there is one).
+     *
+     * @return array{server-name:string,server-ip:string,server-port:string}|null
+     */
+    public function papercutClientServer(): ?array
+    {
+        $v = $this->settingArray(self::KEY_PAPERCUT_CLIENT_SERVER, []);
+        $candidate = ['server-name' => (string) ($v['server-name'] ?? ''), 'server-ip' => (string) ($v['server-ip'] ?? ''), 'server-port' => (string) ($v['server-port'] ?? '')];
+        if (! PrintingRules::paperCutConfig($candidate) || ($candidate['server-name'] === '' && $candidate['server-ip'] === '')) {
+            return null;
+        }
+
+        return $candidate;
+    }
+
+    /** @param  array{server-name:string,server-ip:string,server-port:string}|null  $server */
+    public function setPapercutClientServer(?array $server, ?int $by = null): void
+    {
+        if ($server !== null && ! PrintingRules::paperCutConfig($server)) {
+            throw new \InvalidArgumentException('Invalid PaperCut client server.');
+        }
+        $this->put(self::KEY_PAPERCUT_CLIENT_SERVER, $server ?? [], $by);
     }
 
     /** True when the admin said they only use direct network printers (no print server): the setup checklist treats that step as done. */

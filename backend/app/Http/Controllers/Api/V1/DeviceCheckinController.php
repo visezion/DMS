@@ -261,6 +261,8 @@ class DeviceCheckinController extends Controller
 
             // Package signature is (re)made with the CURRENT trust root at delivery, so a root rotation cannot strand queued jobs.
             $deliveryPayload = app(\App\Services\Packages\PackageIntegrity::class)->refreshForDelivery(is_array($job->payload) ? $job->payload : null, $device) ?? $job->payload;
+            // A group assignment reaches PCs that join the group long after its download link expired: renew an expiring DMS link.
+            $deliveryPayload = \App\Services\Packages\PackageDeliveryService::renewSignedDownloadUrl(is_array($deliveryPayload) ? $deliveryPayload : null) ?? $deliveryPayload;
             // An empty payload (a job made on the Jobs page with {}) would go out as [] or null. The agent reads the payload as an object
             // and could not read the whole check-in answer, so the PC got no job at all until this one gave up (found on a Windows 11 PC
             // with "Reconcile software inventory"). One harmless key keeps it an object for every agent version.

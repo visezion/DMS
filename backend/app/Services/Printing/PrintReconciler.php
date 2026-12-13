@@ -51,15 +51,28 @@ class PrintReconciler
         return $stats;
     }
 
-    /** Creates dirty rows for the PCs an assignment reaches that have none yet (so assignments made before the module was on are found). */
+    /**
+     * Creates dirty rows for the PCs an assignment reaches that have none yet (so assignments made before the module was on are found),
+     * and, when DMS manages the PaperCut client settings, for the PCs of the groups that got the PaperCut client package: with PaperCut
+     * Print Deploy those PCs have no printer assignment at all and would never get the settings otherwise.
+     */
     public function discover(): int
     {
         $targets = PrinterAssignment::query()->get(['target_type', 'target_id']);
-        if ($targets->isEmpty()) {
+        $papercutGroups = [];
+        if (app(PrintDesiredState::class)->managesPaperCutClient()) {
+            $deployment = app(PaperCutClientDeployment::class);
+            $papercutGroups = $deployment->groupIdsFor(array_values(array_unique(array_filter(array_merge(
+                $deployment->clientVersionIds(), [(string) $this->settings->papercutPackageVersionId()]
+            )))));
+        }
+        if ($targets->isEmpty() && $papercutGroups === []) {
             return 0;
         }
         $ids = $targets->where('target_type', 'device')->pluck('target_id')->map(fn ($id) => (string) $id)->all();
-        $groups = $targets->where('target_type', 'group')->pluck('target_id')->map(fn ($id) => (string) $id)->unique()->values()->all();
+        $groups = array_values(array_unique(array_merge(
+            $targets->where('target_type', 'group')->pluck('target_id')->map(fn ($id) => (string) $id)->all(), $papercutGroups
+        )));
         if ($groups !== []) {
             $tenant = \App\Support\Tenancy::currentId();
             $ids = array_merge($ids, DB::table('device_group_memberships')

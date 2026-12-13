@@ -13,7 +13,8 @@
                     <option value="">None</option>
                     @foreach ($versions as $v)<option value="{{ $v['id'] }}" @selected($packageVersionId === $v['id'])>{{ $v['label'] }}</option>@endforeach
                 </select>
-                <span class="mt-1 block text-xs text-slate-500">Upload pc-client-admin-deploy.msi from your own PaperCut server as a package, then choose it here. DMS ships no PaperCut files.</span>
+                <span class="mt-1 block text-xs text-slate-500">Set by the PaperCut client page when you upload the client folder there. The MSI alone does not install: it needs the files next to it. DMS ships no PaperCut files.</span>
+                <a class="mt-1 block text-xs underline" href="{{ route('admin.printing.papercut-client') }}">Open the PaperCut client page</a>
             </label>
             @if ($can['manage'])<x-ui.button variant="primary" type="submit">Save</x-ui.button>@endif
         </form>

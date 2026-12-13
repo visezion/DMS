@@ -193,8 +193,8 @@ final class PrintDesiredState
     }
 
     /**
-     * The PaperCut client block: null (not managed) unless the tenant has a PaperCut connector and a client package chosen.
-     * Only the three config.properties values are read from the connector's non-secret config.
+     * The PaperCut client block: null (not managed) unless a client package is chosen and a PaperCut server is known: the one set on
+     * the PaperCut client page, or else the PaperCut connector's address (only its three non-secret values are read).
      *
      * @return array{present:bool,config:array<string,string>}|null
      */
@@ -202,6 +202,10 @@ final class PrintDesiredState
     {
         if ($this->settings->papercutPackageVersionId() === null) {
             return null;
+        }
+        $server = $this->settings->papercutClientServer();
+        if ($server !== null) {
+            return ['present' => true, 'config' => $server];
         }
         $instance = ConnectorInstance::query()->where('connector', 'papercut')->where('enabled', true)->orderBy('created_at')->first();
         if ($instance === null) {

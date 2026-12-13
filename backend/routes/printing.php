@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Web\Printing\PrinterController;
+use App\Http\Controllers\Web\Printing\PrintingPapercutClientController;
 use App\Http\Controllers\Web\Printing\PrintingPapercutController;
 use App\Http\Controllers\Web\Printing\PrintQueueController;
 use App\Http\Controllers\Web\Printing\PrintServerSetupController;
@@ -17,6 +18,11 @@ Route::middleware('auth')->prefix('admin/printing')->name('admin.printing.')->gr
     Route::get('/servers', [PrintingController::class, 'servers'])->middleware('permission:printing.view')->name('servers');
     Route::get('/settings', [PrintingController::class, 'settings'])->middleware('permission:printing.view')->name('settings');
     Route::get('/printers', [PrinterController::class, 'index'])->middleware('permission:printing.view')->name('printers.index');
+    Route::get('/papercut-client', [PrintingPapercutClientController::class, 'show'])->middleware('permission:printing.view')->name('papercut-client');
+    // Uploading the client makes a package and installing it assigns a package to groups: both also need packages.write.
+    Route::post('/papercut-client/upload', [PrintingPapercutClientController::class, 'upload'])->middleware(['permission:printing.manage', 'permission:packages.write', 'throttle:10,1'])->name('papercut-client.upload');
+    Route::post('/papercut-client/server', [PrintingPapercutClientController::class, 'saveServer'])->middleware(['permission:printing.manage', 'throttle:30,1'])->name('papercut-client.server');
+    Route::post('/papercut-client/deploy', [PrintingPapercutClientController::class, 'deploy'])->middleware(['permission:printing.deploy', 'permission:packages.write', 'throttle:20,1'])->name('papercut-client.deploy');
 
     Route::middleware('permission:printing.manage')->group(function () {
         Route::get('/printers/new', [PrinterController::class, 'create'])->name('printers.create');

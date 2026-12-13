@@ -4,6 +4,7 @@
         ['label' => 'Overview', 'route' => 'admin.printing.index', 'patterns' => ['admin.printing.index']],
         ['label' => 'Printers', 'route' => 'admin.printing.printers.index', 'patterns' => ['admin.printing.printers*']],
         ['label' => 'Print servers', 'route' => 'admin.printing.servers', 'patterns' => ['admin.printing.servers']],
+        ['label' => 'PaperCut client', 'route' => 'admin.printing.papercut-client', 'patterns' => ['admin.printing.papercut-client*']],
         ['label' => 'Settings', 'route' => 'admin.printing.settings', 'patterns' => ['admin.printing.settings*']],
     ];
     $printingError = session('printing_error');
