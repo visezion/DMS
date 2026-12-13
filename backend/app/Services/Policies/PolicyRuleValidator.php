@@ -12,6 +12,7 @@ class PolicyRuleValidator
         return match ($ruleType) {
             'registry' => $this->validateRegistryRuleConfig($config),
             'firewall' => $this->validateFirewallRuleConfig($config),
+            'remote_desktop' => self::remoteDesktopError($config),
             'dns' => $this->validateDnsRuleConfig($config),
             'network_adapter' => $this->validateNetworkAdapterRuleConfig($config),
             'time' => $this->validateTimeRuleConfig($config),
@@ -27,6 +28,59 @@ class PolicyRuleValidator
             'app_control', 'device_control' => \App\Services\Lockdown\LockdownRules::firstError($ruleType, $config),
             default => 'Unsupported rule type.',
         };
+    }
+
+    /**
+     * remote_desktop: {"enabled": true|false, "allow_from": ["localsubnet" | IP | CIDR | a-b range, ...]} (the agent checks the same).
+     * "any" and /0 are refused: the rule exists so that Remote Desktop is reachable from the admins' network, not from everywhere.
+     */
+    public static function remoteDesktopError(array $config): ?string
+    {
+        $unknown = array_diff(array_keys($config), ['enabled', 'allow_from']);
+        if ($unknown !== []) {
+            return 'Remote Desktop rules only take "enabled" and "allow_from".';
+        }
+        if (array_key_exists('enabled', $config) && ! is_bool($config['enabled'])) {
+            return 'Remote Desktop "enabled" must be true or false.';
+        }
+        if (! array_key_exists('allow_from', $config) || $config['allow_from'] === null) {
+            return null;
+        }
+        $list = $config['allow_from'];
+        if (! is_array($list) || ! array_is_list($list) || $list === [] || count($list) > 32) {
+            return 'Remote Desktop "allow_from" must be a list of 1 to 32 entries, for example ["localsubnet"] or ["10.20.0.0/16"].';
+        }
+        foreach ($list as $entry) {
+            if (! is_string($entry) || ! self::remoteDesktopAddress(trim($entry))) {
+                return 'Remote Desktop "allow_from" takes localsubnet, IP addresses, CIDR blocks (for example 10.20.0.0/16) and ranges (10.0.0.1-10.0.0.50). "any" and /0 are not allowed.';
+            }
+        }
+
+        return null;
+    }
+
+    private static function remoteDesktopAddress(string $value): bool
+    {
+        if (strcasecmp($value, 'localsubnet') === 0) {
+            return true;
+        }
+        if (str_contains($value, '/')) {
+            [$ip, $prefix] = explode('/', $value, 2);
+            if (filter_var($ip, FILTER_VALIDATE_IP) === false || preg_match('/^[0-9]{1,3}$/D', $prefix) !== 1) {
+                return false;
+            }
+            $max = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false ? 128 : 32;
+
+            return (int) $prefix >= 1 && (int) $prefix <= $max;
+        }
+        if (str_contains($value, '-')) {
+            [$from, $to] = explode('-', $value, 2);
+            $v6 = fn (string $ip) => filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+
+            return filter_var($from, FILTER_VALIDATE_IP) !== false && filter_var($to, FILTER_VALIDATE_IP) !== false && $v6($from) === $v6($to);
+        }
+
+        return filter_var($value, FILTER_VALIDATE_IP) !== false;
     }
 
     private function validateBaselineProfileRuleConfig(array $config): ?string

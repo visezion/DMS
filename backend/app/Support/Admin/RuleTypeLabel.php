@@ -11,6 +11,7 @@ final class RuleTypeLabel
     private const TYPES = [
         'registry' => 'Registry',
         'firewall' => 'Firewall',
+        'remote_desktop' => 'Remote Desktop',
         'dns' => 'DNS',
         'network_adapter' => 'Network adapter',
         'time' => 'Time',

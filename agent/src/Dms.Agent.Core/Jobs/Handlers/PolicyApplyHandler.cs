@@ -309,6 +309,7 @@ public sealed class PolicyApplyHandler : IJobHandler
                     applied = type.ToLowerInvariant() switch
                     {
                         "firewall" => await ApplyFirewallAsync(config, enforce, cancellationToken),
+                        "remote_desktop" => await new RemoteDesktopRule().ApplyAsync(config, enforce, cancellationToken),
                         "dns" => await ApplyDnsAsync(config, enforce, cancellationToken),
                         "network_adapter" => await ApplyNetworkAdapterAsync(config, enforce, cancellationToken),
                         "time" => await ApplyTimeSyncAsync(config, enforce, cancellationToken),

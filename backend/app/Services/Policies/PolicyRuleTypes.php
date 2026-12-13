@@ -7,6 +7,7 @@ final class PolicyRuleTypes
 {
     public const FORM_TYPES = [
         'firewall',
+        'remote_desktop',
         'dns',
         'network_adapter',
         'time',

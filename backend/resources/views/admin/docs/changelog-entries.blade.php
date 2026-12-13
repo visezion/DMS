@@ -1,3 +1,7 @@
+        <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-remote-desktop">
+            <p class="font-medium text-slate-900">0.12.1: Enable Remote Desktop now lets people connect.</p>
+            <p>- Fixed: the Enable Remote Desktop policy turned Remote Desktop on, but on a PC with a Public network Windows Firewall blocked every connection. The policy now also adds a firewall rule for Remote Desktop, on every network type but only from the PC's own subnet. To allow your admin network instead, change allow_from. Removing the policy turns Remote Desktop off and deletes the rule. It needs the agent of this release.</p>
+        </div>
         <div class="doc-card rounded-xl p-4 text-sm text-slate-700 space-y-2" id="ui-update-more-apps">
             <p class="font-medium text-slate-900">0.12.0: 22 more free apps in the App catalog.</p>
             <p>- New: Software packages, App catalog now also offers PDFsam Basic, Zotero, GIMP, Krita, Blender 4.5 LTS, Paint.NET, HandBrake, Shotcut, draw.io, WinMerge, Greenshot, ShareX, Everything, PowerToys, Java 21 JDK, R, RStudio Desktop, GNU Octave, QGIS, FreeCAD, KiCad and LibreCAD, with two new categories: Science and education, and Engineering and CAD. All are free to use. Each was installed and uninstalled through DMS on a Windows 11 PC before it was added.</p>
