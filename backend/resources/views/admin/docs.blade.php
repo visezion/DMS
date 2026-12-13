@@ -52,7 +52,7 @@
                 'paths' => ['/admin/groups', '/admin/groups/{groupId}'],
                 'works' => [
                     'A group collects devices so you can assign policy versions and package deployments once instead of device by device.',
-                    'Group Detail lets admins search and add members, then attach policies and packages from searchable pickers.',
+                    'Group Detail opens with who is in the group and what it gives its PCs, with a strip that jumps to PCs, Software, Policies, Printing and Advanced. Rare or risky settings (the kiosk lockdown bundle and the agent policy) are folded away under Advanced.',
                     'The kiosk lockdown bundle composes multiple existing policies into one controlled rollout for labs or kiosks.',
                     'A dynamic group follows a rule instead: every PC whose computer account is in an OU (from the directory sync), or whose host name or operating system matches. New PCs of the OU join and get the group policies and packages by themselves; PCs that move away leave and their policies are removed.',
                 ],

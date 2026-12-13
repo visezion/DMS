@@ -27,9 +27,9 @@
             @if($canApprove)
                 <form method="POST" action="{{ route('admin.agent-policies.approve', $pending->id) }}" class="mt-2 flex flex-wrap items-end gap-2">@csrf
                     <x-ui.confirm-password />
-                    <button class="rounded-lg bg-emerald-600 text-white px-3 py-1">Confirm and send</button>
+                    <x-ui.button variant="primary" size="sm" type="submit">Confirm and send</x-ui.button>
                 </form>
-                <form method="POST" action="{{ route('admin.agent-policies.reject', $pending->id) }}" class="inline">@csrf<button class="mt-2 rounded-lg border border-slate-300 px-3 py-1">Reject</button></form>
+                <form method="POST" action="{{ route('admin.agent-policies.reject', $pending->id) }}" class="mt-2 inline-block">@csrf<x-ui.button size="sm" type="submit">Reject</x-ui.button></form>
             @endif
         </div>
     @endforeach
@@ -68,7 +68,7 @@
                 <input type="password" name="confirm_password" autocomplete="current-password" class="w-full rounded-lg border border-slate-300 p-2">
                 @error('confirm_password')<span class="block text-xs text-rose-700">{{ $message }}</span>@enderror
             </label>
-            <div class="md:col-span-2"><button class="rounded-lg bg-slate-900 text-white px-4 py-2">Save and send policy</button></div>
+            <div class="md:col-span-2"><x-ui.button variant="primary" type="submit">Save and send policy</x-ui.button></div>
         </form>
     @endif
 </section>
