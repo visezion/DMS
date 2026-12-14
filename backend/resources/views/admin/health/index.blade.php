@@ -6,7 +6,7 @@
         $checkLabel = ['pass' => 'Pass', 'warn' => 'Warning', 'fail' => 'Failed', 'skip' => 'Skipped'];
         $triggerLabel = ['manual' => 'Manual', 'upgrade' => 'After an upgrade', 'daily' => 'Daily'];
         $user = auth()->user();
-        $shown = fn ($run) => \App\Http\Controllers\Web\Health\HealthCheckController::visibleResults((array) ($run->results ?? []), $user);
+        $shown = fn ($run) => \App\Services\Health\HealthCheckVisibility::visibleResults((array) ($run->results ?? []), $user);
         $overall = fn ($run) => $run->status === 'running' ? 'running' : \App\Services\Health\HealthCheckRunner::overall($shown($run));
     @endphp
 

@@ -210,8 +210,8 @@ class DiagnosticsPagesTest extends TestCase
         $tenantUser = $this->makeUser(['settings.manage'], (string) Str::uuid());
         $operator = $this->makeUser(['settings.manage']);
 
-        $this->assertSame(['pc_online'], array_column(\App\Http\Controllers\Web\Health\HealthCheckController::visibleResults($results, $tenantUser), 'key'));
-        $this->assertCount(2, \App\Http\Controllers\Web\Health\HealthCheckController::visibleResults($results, $operator));
+        $this->assertSame(['pc_online'], array_column(\App\Services\Health\HealthCheckVisibility::visibleResults($results, $tenantUser), 'key'));
+        $this->assertCount(2, \App\Services\Health\HealthCheckVisibility::visibleResults($results, $operator));
     }
 
     public function test_the_getting_started_step_is_done_with_a_test_pc_and_a_passed_run(): void

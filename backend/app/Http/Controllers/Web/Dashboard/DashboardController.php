@@ -11,7 +11,6 @@ use App\Models\JobRun;
 use App\Models\KeyMaterial;
 use App\Models\PackageModel;
 use App\Models\Policy;
-use App\Http\Controllers\Web\Health\HealthCheckController;
 use App\Models\Health\HealthCheckRun;
 use App\Services\Health\HealthCheckRunner;
 use App\Support\Admin\ReadsControlPlaneSettings;
@@ -192,7 +191,7 @@ class DashboardController extends Controller
         if ($run === null) {
             return null;
         }
-        $results = HealthCheckController::visibleResults((array) $run->results, $user);
+        $results = \App\Services\Health\HealthCheckVisibility::visibleResults((array) $run->results, $user);
 
         return ['status' => HealthCheckRunner::overall($results), 'at' => $run->finished_at ?? $run->started_at];
     }

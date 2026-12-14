@@ -478,8 +478,8 @@ class HealthCheckTest extends TestCase
         $operator = $this->makeUser(['settings.manage']);
         config(['dms.standalone_mode' => false]);
 
-        $this->assertSame('passed', \App\Http\Controllers\Web\Health\HealthCheckController::visibleStatus($bad, $tenantUser));
-        $this->assertSame('failed', \App\Http\Controllers\Web\Health\HealthCheckController::visibleStatus($bad, $operator));
+        $this->assertSame('passed', \App\Services\Health\HealthCheckVisibility::visibleStatus($bad, $tenantUser));
+        $this->assertSame('failed', \App\Services\Health\HealthCheckVisibility::visibleStatus($bad, $operator));
     }
 
     public function test_the_command_goes_on_with_the_next_organization_when_one_throws(): void
