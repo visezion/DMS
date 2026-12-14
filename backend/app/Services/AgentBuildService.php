@@ -88,18 +88,45 @@ class AgentBuildService
             throw new \RuntimeException('Build completed but ZIP artifact missing in '.$outputRoot);
         }
 
+        // Sign DMS's own programs BEFORE the package hash is taken: the hash (and the package signature made from it) is the hash of what the PCs download.
+        $signing = $this->signBuild($zipPath);
+        $output .= "\n".$signing['log'];
+
         return [
             'zip_name' => basename($zipPath),
             'zip_full_path' => $zipPath,
             'size_bytes' => filesize($zipPath),
             'sha256' => hash_file('sha256', $zipPath),
             'log' => $output,
+            'signed_thumbprint' => $signing['thumbprint'],
             'source_commit' => $source['commit'],
             'source_dirty' => $source['dirty'],
             'source_warning' => $source['warning'],
             'source_summary' => $source['summary'],
             'backend_commit' => $source['backend_commit'],
         ];
+    }
+
+    /**
+     * Signs the built zip with the server's code-signing certificate (docs/strategy/SETUP_AND_PKI.md, "Agent code signing").
+     * A host without a signer builds an unsigned agent (and says so) unless DMS_REQUIRE_SIGNED_BUILDS is set; a signer that runs
+     * and fails, or a signature that does not verify, always fails the build.
+     *
+     * @return array{thumbprint:?string,log:string}
+     */
+    protected function signBuild(string $zipPath): array
+    {
+        try {
+            $signed = app(\App\Services\Agent\AgentCodeSigner::class)->signZip($zipPath);
+
+            return ['thumbprint' => $signed['thumbprint'], 'log' => 'Code signing: '.count($signed['files']).' DMS file(s) signed and verified with '.$signed['method'].' (certificate '.$signed['thumbprint'].').'."\n".$signed['log']];
+        } catch (\App\Services\Agent\SignerUnavailableException $e) {
+            if (config('dms.code_signing.require_signed_builds')) {
+                throw new \RuntimeException('Signed builds are required (DMS_REQUIRE_SIGNED_BUILDS) but this server cannot sign: '.$e->getMessage());
+            }
+
+            return ['thumbprint' => null, 'log' => 'WARNING: the agent is NOT signed: '.$e->getMessage()];
+        }
     }
 
     /**

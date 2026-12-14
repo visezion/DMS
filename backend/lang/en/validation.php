@@ -260,6 +260,7 @@ return [
         'inventory_collect_interval_seconds' => 'inventory collection interval (seconds)',
         'confirm_password' => 'password confirmation',
         'offer_days' => 'root offer window (days)',
+        'timestamp_url' => 'timestamp server address',
         'type' => 'type',
         'summary' => 'summary',
         'outcome' => 'outcome',

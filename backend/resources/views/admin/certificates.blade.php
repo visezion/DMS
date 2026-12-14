@@ -1,6 +1,7 @@
 <x-admin-layout title="Certificates and trust" heading="Certificates and trust">
     @php
         $fmt = fn ($d) => $d ? $d->format('Y-m-d') : '-';
+        $day = fn ($v) => $v ? \Illuminate\Support\Carbon::parse($v)->format('Y-m-d') : '-';
         $fp = fn ($v) => $v ? implode(':', str_split(strtoupper($v), 2)) : '-';
         $mode = $status['mode'];
     @endphp
@@ -57,6 +58,53 @@
                 <button class="rounded bg-skyline text-white px-3 py-2 text-xs">Create the agent trust root</button>
             </form>
         @endif
+    </div>
+
+    @error('code_signing')
+        <div class="mb-3 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-800" role="alert" data-code-signing-error>{{ $message }}</div>
+    @enderror
+
+    <div id="code-signing" class="rounded-2xl bg-white border @if ($codeSigning['state'] === 'ready') border-slate-200 @else border-amber-300 @endif p-4 mb-4" data-code-signing-card data-code-signing-state="{{ $codeSigning['state'] }}">
+        <h3 class="font-semibold">Agent code signing</h3>
+        <p class="text-xs text-slate-600 mt-1">This server makes its own code-signing certificate and signs the agents it builds with it. The agent trusts that one certificate on the PCs for code signing only, so Windows shows a verified publisher for DMS programs on your PCs and any change to a signed file is detected.</p>
+        <p class="text-xs text-slate-600 mt-1" data-code-signing-honest>An own certificate does not improve SmartScreen or antivirus reputation outside your PCs, because those services only know certificates from public authorities. It is a basis for App Control publisher rules (Lockdown).</p>
+        @if ($codeSigning['state'] === 'ready')
+            <dl class="mt-2 text-xs text-slate-700 space-y-1">
+                <div><dt class="inline text-slate-500">Subject:</dt> <dd class="inline break-all" translate="no">{{ $codeSigning['subject'] }}</dd></div>
+                <div><dt class="inline text-slate-500">Thumbprint (SHA-1):</dt> <dd class="inline break-all font-mono" translate="no" data-code-signing-thumbprint>{{ $codeSigning['thumbprint'] }}</dd></div>
+                <div><dt class="inline text-slate-500">Valid until:</dt> <dd class="inline">{{ $day($codeSigning['not_after']) }}</dd></div>
+                <div><dt class="inline text-slate-500">Created:</dt> <dd class="inline">{{ $day($codeSigning['created_at']) }}</dd></div>
+                <div><dt class="inline text-slate-500">PCs that trust it:</dt> <dd class="inline" data-code-signing-trusting>{{ $codeSigning['trusting_devices'] }} / {{ $codeSigning['enrolled_devices'] }}</dd></div>
+                <div><dt class="inline text-slate-500">PCs that run an agent signed with it:</dt> <dd class="inline">{{ $codeSigning['running_signed_devices'] }}</dd></div>
+                <div><dt class="inline text-slate-500">Signing method on this server:</dt> <dd class="inline">{{ $codeSigning['signer']['method'] ?? 'none' }}</dd></div>
+            </dl>
+            @unless ($codeSigning['signer']['available'])
+                <p class="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="alert" data-code-signing-no-signer>This server has no code signer (osslsigncode on Linux, PowerShell on Windows), so the agents it builds are not signed.</p>
+            @endunless
+            @if (count($codeSigning['retired_thumbprints']) > 0)
+                <p class="mt-2 text-xs text-slate-600">Replaced certificates that PCs still remove after they run a build signed with the new one:</p>
+                <ul class="text-xs font-mono text-slate-600" translate="no">
+                    @foreach ($codeSigning['retired_thumbprints'] as $retired)<li>{{ $retired }}</li>@endforeach
+                </ul>
+            @endif
+        @elseif ($codeSigning['state'] === 'unreadable')
+            <p class="mt-2 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs text-rose-900" role="alert" data-code-signing-unreadable>The code-signing certificate exists but its private key cannot be read (APP_KEY changed or the key file is missing). Restore the key folder and APP_KEY from a backup (dmsctl restore), or replace the certificate below.</p>
+        @else
+            <p class="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="alert" data-code-signing-missing>No code-signing certificate exists yet. It is created automatically at install, at upgrade and before the next agent build; you can also create it now.</p>
+        @endif
+        <form method="POST" action="{{ route('admin.settings.certificates.code-signing.rotate') }}" class="mt-3 space-y-2" data-code-signing-rotate-form onsubmit="return confirm('Replace the agent code-signing certificate? Agents built before keep working; PCs trust the new certificate at their next check-in.');">
+            @csrf
+            <input type="password" name="confirm_password" required autocomplete="current-password" placeholder="Your password to confirm" class="w-full max-w-xs rounded border border-slate-300 px-3 py-2 text-xs">
+            <button class="rounded bg-skyline text-white px-3 py-2 text-xs">@if ($codeSigning['state'] === 'missing') Create the code-signing certificate @else Replace the code-signing certificate @endif</button>
+        </form>
+        <form method="POST" action="{{ route('admin.settings.certificates.code-signing.timestamp') }}" class="mt-3 space-y-2" data-code-signing-timestamp-form>
+            @csrf
+            <label class="block text-xs text-slate-700">Timestamp server address (optional)
+                <input type="url" name="timestamp_url" value="{{ old('timestamp_url', $codeSigning['timestamp_url']) }}" class="mt-1 w-full max-w-md rounded border border-slate-300 px-3 py-2 text-xs">
+            </label>
+            <p class="text-xs text-slate-500">Empty by default: DMS contacts no outside service. A timestamp keeps a signature valid after the certificate expires; the certificate lasts 10 years, so most servers never need one.</p>
+            <button class="rounded border border-slate-300 px-3 py-2 text-xs">Save timestamp server</button>
+        </form>
     </div>
 
     @if ($mode !== 'acme')

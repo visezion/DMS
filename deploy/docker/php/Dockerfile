@@ -29,6 +29,12 @@ RUN apk add --no-cache wimlib 'cmd:net' \
 RUN apk add --no-cache 'cmd:smbclient' \
     && smbclient --version > /dev/null \
     && command -v smbclient > /dev/null
+# Agent code signing: osslsigncode signs the DMS programs of every agent this server builds (Authenticode, with the server's own
+# certificate; docs/strategy/SETUP_AND_PKI.md). GPL, used as a separate program and not linked, like the Samba tools above.
+# The build fails here if it does not work.
+RUN apk add --no-cache 'cmd:osslsigncode' \
+    && osslsigncode --version > /dev/null \
+    && command -v osslsigncode > /dev/null
 COPY deploy/docker/php/conf.d/dms.ini /usr/local/etc/php/conf.d/zz-dms.ini
 
 RUN apk add --no-cache \

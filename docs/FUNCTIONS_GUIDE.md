@@ -43,6 +43,11 @@ Use this section as a quick map of what the platform does and why it exists.
   - Compilers differ: Windows downloads the .NET SDK pinned in `agent/global.json` (10.x); the Docker image installs
     `DOTNET_CHANNEL` (8.0), whose older C# compiler rejects some code the newer one accepts. The CI job "Agent build on
     Linux" (`.github/workflows/agent-engine.yml`) runs `build-agent.sh` with that SDK on every agent/engine change.
+  - Signing: after the build the server signs the DMS programs (`Dms.*.exe`, `Dms.*.dll`) with its own code-signing certificate
+    (`osslsigncode` in the Docker image, PowerShell `Set-AuthenticodeSignature` on a Windows server), checks every signature and
+    only then takes the SHA-256 of the zip. Agent delivery shows "Signed by <thumbprint>" or "Unsigned" for each release. The
+    agent trusts that one certificate on the PC (code signing only). It gives a verified publisher on your PCs and tamper
+    evidence; it does not improve SmartScreen or antivirus reputation. See `docs/strategy/SETUP_AND_PKI.md`.
   - Example: Activate agent 1.3.0, pilot on one device, then push update to all devices.
 - **Security and operations controls**
   - Meaning: Kill switch, signature/allowlist controls, auth posture, and environment hardening settings.

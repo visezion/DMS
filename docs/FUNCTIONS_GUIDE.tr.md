@@ -43,6 +43,11 @@ Bu bölümü, platformun ne yaptığının ve neden var olduğunun hızlı harit
   - Derleyiciler farklıdır: Windows, `agent/global.json` içinde sabitlenen .NET SDK'yı (10.x) indirir; Docker imajı
     `DOTNET_CHANNEL` (8.0) kurar ve bunun eski C# derleyicisi, yenisinin kabul ettiği bazı kodları reddeder. "Agent build on
     Linux" CI işi (`.github/workflows/agent-engine.yml`), her ajan/motor değişikliğinde `build-agent.sh` betiğini bu SDK ile çalıştırır.
+  - İmzalama: derlemeden sonra sunucu, DMS programlarını (`Dms.*.exe`, `Dms.*.dll`) kendi kod imzalama sertifikasıyla imzalar
+    (Docker imajında `osslsigncode`, Windows sunucuda PowerShell `Set-AuthenticodeSignature`), her imzayı denetler ve ancak
+    ondan sonra zip dosyasının SHA-256 değerini alır. Ajan dağıtımı her sürüm için "İmzalayan <parmak izi>" veya "İmzasız" gösterir. Ajan,
+    bilgisayarda yalnızca bu sertifikaya güvenir (yalnızca kod imzalama için). PC'lerinizde doğrulanmış bir yayıncı ve değişiklik
+    kanıtı sağlar; SmartScreen veya antivirüs itibarını iyileştirmez. Bkz. `docs/strategy/SETUP_AND_PKI.md`.
   - Örnek: Ajan 1.3.0'ı etkinleştirin, bir cihazda pilot uygulayın, ardından güncellemeyi tüm cihazlara gönderin.
 - **Güvenlik ve operasyon denetimleri**
   - Anlamı: Acil durdurma anahtarı, imza/izin listesi denetimleri, kimlik doğrulama duruşu ve ortam sertleştirme ayarları.

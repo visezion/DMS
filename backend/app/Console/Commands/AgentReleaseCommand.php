@@ -77,6 +77,7 @@ class AgentReleaseCommand extends Command
             'size_bytes' => $build['size_bytes'],
             'sha256' => $build['sha256'],
             'notes' => AgentBuildService::releaseNote('Built with dms:agent:release', $build),
+            'signed_thumbprint' => $build['signed_thumbprint'] ?? null,
             'is_active' => false,
         ]);
         if (! $this->option('no-activate')) {

@@ -87,6 +87,7 @@ class AgentReleaseController extends Controller
                 'size_bytes' => $build['size_bytes'],
                 'sha256' => $build['sha256'],
                 'notes' => AgentBuildService::releaseNote('Auto-built via dashboard', $build),
+                'signed_thumbprint' => $build['signed_thumbprint'] ?? null,
                 'is_active' => false,
                 'uploaded_by' => $request->user()?->id,
             ]);
@@ -100,6 +101,7 @@ class AgentReleaseController extends Controller
             $auditLogger->log('agent.release.autobuild.web', 'agent_release', $release->id, null, [
                 'file_name' => $release->file_name,
                 'sha256' => $release->sha256,
+                'signed_thumbprint' => $release->signed_thumbprint,
                 'source_commit' => $build['source_commit'] ?? null,
                 'source_dirty' => $build['source_dirty'] ?? null,
                 'source_warning' => $build['source_warning'] ?? null,

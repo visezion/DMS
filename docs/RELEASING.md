@@ -74,6 +74,15 @@ licence policy" to pass, and do not allow force pushes. Settings > Tags (ruleset
 5. For a pre-release, tag `vX.Y.Z-rc.N` with `VERSION` set to `X.Y.Z-rc.N`. It is published as a pre-release and is not
    deployed.
 
+## Signing
+
+The Windows zips in a GitHub release are **unsigned**, and no signing key may ever be given to GitHub. Authenticode signing
+happens on the DMS server: when a server builds an agent (Agent delivery, Build and Register, or `dms:agent:release build`) it
+signs the DMS programs with its own code-signing certificate, verifies the signatures and then takes the package hash. The agent
+installs that certificate on the PCs, for code signing only. This gives a verified publisher on the PCs of that server and tamper
+evidence; it does not give SmartScreen or antivirus reputation. See `docs/strategy/SETUP_AND_PKI.md` (Agent code signing).
+A release that raises the agent feature level (`AgentVersionGuard::SOURCE_FEATURE_LEVEL`) needs a new agent build on each server.
+
 ## Installing and upgrading a server
 
 First install (Ubuntu 22.04/24.04, Debian 12). It installs every dependency (Docker included) and the newest stable

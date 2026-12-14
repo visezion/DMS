@@ -71,6 +71,16 @@ return [
         'offer_days' => (int) env('DMS_TRUST_OFFER_DAYS', 60),
     ],
 
+    // Agent code signing (docs/strategy/SETUP_AND_PKI.md, "Agent code signing"): the DMS server signs the agents it builds with its own certificate.
+    'code_signing' => [
+        'valid_years' => (int) env('DMS_CODE_SIGNING_VALID_YEARS', 10),
+        // The Linux signer (Docker image). On a Windows build host PowerShell Set-AuthenticodeSignature is used instead.
+        'osslsigncode' => env('DMS_OSSLSIGNCODE', 'osslsigncode'),
+        // true: a build is refused when it cannot be signed. false: it is built unsigned and the release says so (default, so a
+        // server without the signer keeps building agents).
+        'require_signed_builds' => (bool) env('DMS_REQUIRE_SIGNED_BUILDS', false),
+    ],
+
     // Agent check-in security telemetry (agent_security) and missed check-in alerts.
     'agent_security' => [
         'events_per_checkin' => 50,

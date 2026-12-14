@@ -52,6 +52,20 @@ class TrustRootCommand extends Command
      */
     private function ensure(TrustRootService $trust, AuditLogger $audit): int
     {
+        // The code-signing certificate is ensured in the same step (install, upgrade and deploy already run this command).
+        // It never fails this command: a server without it still works, its agents are just not signed.
+        try {
+            $signing = app(\App\Services\Trust\CodeSigningService::class)->ensure();
+            if ($signing['result'] === 'created') {
+                $audit->log('code_signing.init.auto', 'key_material', $signing['key']->kid, null, ['kid' => $signing['key']->kid, 'thumbprint' => app(\App\Services\Trust\CodeSigningService::class)->thumbprint($signing['key'])], null);
+                $this->info('Code-signing certificate created. Agents built from this server are signed with it.');
+            } elseif ($signing['result'] === 'unreadable') {
+                $this->warn('The code-signing private key is not readable (APP_KEY changed or the key file is missing); agents cannot be signed until it is restored or rotated.');
+            }
+        } catch (\Throwable $e) {
+            $this->warn('Code-signing certificate not created: '.$e->getMessage());
+        }
+
         $offer = $this->option('offer-days');
         $outcome = $trust->ensure($offer !== null ? (int) $offer : null, $this->option('kid') ?: null);
 

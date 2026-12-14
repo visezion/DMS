@@ -557,12 +557,13 @@ return [
         ],
         'sees' => [
             'Agent Backend Server status: not configured, running or not running, with host, port and start command.',
-            'Agent Releases table: version, file, SHA256, size, status (Active or Inactive) and actions.',
+            'Agent Releases table: version, file, SHA256, size, status (Active or Inactive), whether the build is signed (and by which certificate thumbprint) and actions.',
             'Generated Installer Bundle: script URL, download URL, one-liner and CMD script with an expiry time.',
             'Latest Build Output and the Connectivity Report with status and latency.',
         ],
         'know' => [
             'Keep one stable active release for production.',
+            'Agents built here are signed with the code-signing certificate of this server when a signer is available (Settings, Certificates and trust, Agent code signing). An unsigned build is marked Unsigned.',
             'An installer cannot be built while the server has no agent trust root: a red warning explains it and links to Settings, Certificates and trust, where a platform administrator creates the root.',
             'Over HTTPS the command trusts only the certificate authority of this server, so a new PC needs nothing installed. The address in the command must be in the server certificate; if it is not, a red warning names it.',
             'Auto build runs on the Laravel server and needs the .NET 8 SDK and PowerShell. Do not close the tab while it builds.',

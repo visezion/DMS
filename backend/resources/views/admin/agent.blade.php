@@ -214,6 +214,11 @@
                                 @else
                                     <span class="rounded-full bg-slate-100 text-slate-600 px-2 py-1 text-xs">Inactive</span>
                                 @endif
+                                @if($release->signed_thumbprint)
+                                    <span class="mt-1 block rounded-full bg-emerald-50 text-emerald-800 px-2 py-1 text-xs" data-release-signed>Signed by <span class="font-mono" translate="no">{{ $release->signed_thumbprint }}</span></span>
+                                @else
+                                    <span class="mt-1 block rounded-full bg-amber-50 text-amber-800 px-2 py-1 text-xs" data-release-unsigned>Unsigned</span>
+                                @endif
                             </td>
                             <td class="py-2">
                                 @if(!$release->is_active)

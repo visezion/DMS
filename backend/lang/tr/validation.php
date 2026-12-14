@@ -238,6 +238,7 @@ return [
         'password' => 'parola',
         'confirm_password' => 'parola onayı',
         'offer_days' => 'kök teklif süresi (gün)',
+        'timestamp_url' => 'zaman damgası sunucusu adresi',
         'description' => 'açıklama',
         'category' => 'kategori',
         'version' => 'sürüm',

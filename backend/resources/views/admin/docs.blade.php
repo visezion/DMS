@@ -1156,6 +1156,16 @@ deploy/scripts/dmsctl upgrade    # with automatic rollback</code></pre><button t
                     <li><strong>Leave.</strong> "Remove from DMS and the domain" on the device page takes the PC out of management (below).</li>
                 </ol>
                 <p>Service path: <code>C:\Program Files\DMS Agent\Dms.Agent.Service.exe</code></p>
+                <h3 id="agent-code-signing">Agent code signing</h3>
+                <p>This server makes its own code-signing certificate and signs the DMS programs (Dms.*.exe and Dms.*.dll) of every agent it builds. The agent then trusts that one certificate on the PC, for code signing only, so Windows shows a verified publisher for DMS programs and any change to a signed file is detected. Settings, Certificates and trust has the card <em>Agent code signing</em>: thumbprint, valid until, how many PCs trust it, and Replace (password confirmation, audited).</p>
+                <ul class="dk-list">
+                    <li>An own certificate does not improve SmartScreen or antivirus reputation. Those services only know certificates from public authorities. It does give a verified publisher on the PCs of this server, tamper evidence, and a basis for App Control publisher rules.</li>
+                    <li>The certificate is created automatically at install, at upgrade and before a build. Its private key is stored encrypted with APP_KEY and never leaves the server. Back up <code>.env</code> and <code>storage/app/pki</code> together (dmsctl backup does).</li>
+                    <li>The PCs get the public certificate through a signed command (job <em>Trust DMS code signing</em>) at their next check-in. It goes into Trusted Publishers and Trusted Root on that PC. Its usage is code signing only, so Windows does not accept it for websites or anything else. An agent older than 1.14.0 simply does not install it.</li>
+                    <li>Agent delivery shows for each release whether it is signed and by which thumbprint. A server without a signer (osslsigncode on Linux, PowerShell on Windows) builds an unsigned agent and says so.</li>
+                    <li>Replacing the certificate: build and push a new agent. PCs trust the new certificate first and remove the old one after they run a build signed with the new one.</li>
+                    <li>When an agent is uninstalled it removes this certificate from the PC.</li>
+                </ul>
                 <h3 id="remove-from-dms">Remove a PC from DMS and the domain</h3>
                 <p>Device page, Danger Zone, "Remove from DMS and the domain" (permission devices.decommission). Use it when a PC leaves the organization. DMS shows what it will do on this PC; you confirm with a reason, the PC name and your password.</p>
                 <ol class="dk-steps">

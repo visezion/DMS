@@ -25,6 +25,7 @@ final class JobTypeLabel
         'update_agent' => 'Update agent',
         'uninstall_agent' => 'Uninstall agent',
         'reconcile_software_inventory' => 'Reconcile software inventory',
+        'codesign_trust' => 'Trust DMS code signing',
     ];
 
     public static function label(?string $type): string
