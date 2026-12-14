@@ -27,6 +27,7 @@
         };
     @endphp
     <style>
+        .pkg-page [hidden] { display: none !important; }
         .pkg-page details > summary { cursor: pointer; list-style: none; }
         .pkg-page details > summary::-webkit-details-marker { display: none; }
         .pkg-page .pkg-step { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: .75rem; }

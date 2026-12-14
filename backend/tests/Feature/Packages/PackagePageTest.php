@@ -121,6 +121,7 @@ class PackagePageTest extends TestCase
         $this->assertStringContainsString('No file yet: this version cannot be installed.', $html, 'a version without its file says so instead of offering Install on PCs');
         $this->assertStringNotContainsString('class="deploy-form', $html);
         $this->assertStringContainsString('data-max-bytes="'.(1048576 * 1024).'"', $html);
+        $this->assertStringContainsString('.pkg-page [hidden] { display: none !important; }', $html, 'hidden parts (the download link fields, Cancel upload) stay hidden although their classes set a display');
         $this->assertMatchesRegularExpression('/<h1\s+translate="no"/', $html, 'the package name is shown as written');
     }
 
