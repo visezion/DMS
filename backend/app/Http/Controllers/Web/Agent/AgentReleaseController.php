@@ -22,10 +22,13 @@ class AgentReleaseController extends Controller
     public function uploadAgentRelease(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
         $data = $request->validate([
-            'version' => ['required', 'string', 'max:100'],
+            // A number the agent can report (1.14.0, 1.14.0.1, 1.13.0-profiles): free text such as "latest" made version gates refuse PCs.
+            'version' => ['required', 'string', 'max:100', 'regex:/^\d{1,5}\.\d{1,5}\.\d{1,5}(\.\d{1,5})?([-+][0-9A-Za-z.-]{1,40})?$/'],
             'platform' => ['nullable', 'string', 'max:50'],
             'notes' => ['nullable', 'string', 'max:255'],
             'installer' => ['required', 'file', 'max:307200', 'extensions:exe,msi,zip'],
+        ], [
+            'version.regex' => 'The version must look like 1.2.3 (numbers separated by dots), as the agent reports it. Nothing was uploaded.',
         ]);
 
         $file = $request->file('installer');

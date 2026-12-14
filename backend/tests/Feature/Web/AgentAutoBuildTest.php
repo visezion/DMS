@@ -134,6 +134,16 @@ class AgentAutoBuildTest extends TestCase
         ]);
     }
 
+    public function test_an_uploaded_release_needs_a_version_number_the_agent_can_report(): void
+    {
+        $this->actingAs($this->admin());
+        $file = \Illuminate\Http\UploadedFile::fake()->create('dms-agent.zip', 5, 'application/zip');
+
+        $this->post(route('admin.agent.releases.upload'), ['version' => 'latest', 'installer' => $file])
+            ->assertSessionHasErrors('version');
+        $this->assertSame(0, AgentRelease::query()->count());
+    }
+
     private function admin(): User
     {
         $user = User::factory()->create(['is_active' => true]);

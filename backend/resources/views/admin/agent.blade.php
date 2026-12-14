@@ -103,7 +103,8 @@
                         <form method="POST" action="{{ route('admin.agent.releases.upload') }}" enctype="multipart/form-data" class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
                             @csrf
                             <label class="block text-xs uppercase text-slate-500">Version</label>
-                            <input name="version" required placeholder="Version (e.g. 1.0.0)" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <input name="version" required value="{{ old('version') }}" placeholder="{{ $suggestedAgentVersion ?? '' }}" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <p class="text-xs text-slate-500">Type the version the agent itself reports. A wrong number makes printing, imaging and Group Policy refuse the PCs.</p>
                             <label class="block text-xs uppercase text-slate-500">Platform</label>
                             <input name="platform" value="windows-x64" placeholder="Platform" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
                             <label class="block text-xs uppercase text-slate-500">Installer File</label>
