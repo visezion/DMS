@@ -480,8 +480,15 @@ class AgentCodeSigner
 
     private function removeDir(string $dir): void
     {
-        foreach (glob($dir.DIRECTORY_SEPARATOR.'{,.}*', GLOB_BRACE) ?: [] as $file) {
-            if (is_file($file) || is_link($file)) {
+        // scandir, not glob with brace patterns: that flag does not exist on musl (the Alpine server image), so the build failed there.
+        foreach (@scandir($dir) ?: [] as $name) {
+            if ($name === '.' || $name === '..') {
+                continue;
+            }
+            $file = $dir.DIRECTORY_SEPARATOR.$name;
+            if (is_link($file)) {
+                @unlink($file); // never write through a link: only the link goes
+            } elseif (is_file($file)) {
                 @file_put_contents($file, str_repeat("\0", 4096)); // a leftover key file is not readable afterwards
                 @unlink($file);
             }
