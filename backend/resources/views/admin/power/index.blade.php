@@ -3,7 +3,7 @@
         $dayNames = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
     @endphp
     <div class="space-y-5" data-power-page>
-        <x-ui.page-header title="Power schedules" description="Wake lab PCs before the first class and shut them down after the last" icon="power">
+        <x-ui.page-header title="Power schedules" description="Wake PCs before class, shut them down after" icon="power">
             @if ($can['manage'])<x-ui.button variant="primary" size="sm" icon="plus" :href="route('admin.power.create')">New power schedule</x-ui.button>@endif
         </x-ui.page-header>
 
