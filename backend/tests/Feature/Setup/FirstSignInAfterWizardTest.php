@@ -70,8 +70,10 @@ class FirstSignInAfterWizardTest extends TestCase
             ->assertRedirect(route('admin.login.mfa.form'));
         $this->get(route('admin.login.mfa.form'))->assertOk()->assertSee('admin@example.test');
 
-        // The next code (the wizard used the current one; a code is never accepted twice).
-        $this->post(route('admin.login.mfa.verify'), ['code' => $this->code($secret, 1)])->assertRedirect(route('admin.dashboard'));
+        // The next code (the wizard used the current one; a code is never accepted twice). Computed once: computing it again after a
+        // 30-second boundary gave a different, valid code and the replay check below failed now and then.
+        $next = $this->code($secret, 1);
+        $this->post(route('admin.login.mfa.verify'), ['code' => $next])->assertRedirect(route('admin.dashboard'));
         $this->assertAuthenticatedAs($admin->fresh());
         $this->get(route('admin.dashboard'))->assertOk();
 
@@ -80,7 +82,7 @@ class FirstSignInAfterWizardTest extends TestCase
         $this->withSession(['admin_login_captcha_code' => 'abc'])
             ->post(route('admin.login.submit'), ['email' => 'admin@example.test', 'password' => self::PASSWORD, 'captcha_answer' => 'abc'])
             ->assertRedirect(route('admin.login.mfa.form'));
-        $this->from(route('admin.login.mfa.form'))->post(route('admin.login.mfa.verify'), ['code' => $this->code($secret, 1)])
+        $this->from(route('admin.login.mfa.form'))->post(route('admin.login.mfa.verify'), ['code' => $next])
             ->assertRedirect(route('admin.login.mfa.form'))->assertSessionHasErrors('code');
         $this->assertGuest();
     }
