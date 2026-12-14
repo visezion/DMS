@@ -89,6 +89,15 @@ final class ProtectionJobGuard
     {
         $type = self::normalize($jobType);
 
+        // The code-signing trust job makes PCs trust a certificate: only the server's own sync creates it, never AI or a person.
+        if (\App\Services\Trust\CodeSigningJobGuard::isCodeSigningJobType($type)) {
+            return [
+                'code' => \App\Services\Trust\CodeSigningJobGuard::CODE_RESERVED,
+                'message' => 'Code-signing trust jobs are created only by the DMS server itself, never by remediation, AI or autonomous response.',
+                'details' => ['job_type' => $type],
+            ];
+        }
+
         if (\App\Services\Lockdown\LockdownRules::isLockdownJobType($type)
             && ! ($type === 'app_control_revert_to_audit' && (bool) config('lockdown.ai_may_use_kill_switch', false))) {
             return [

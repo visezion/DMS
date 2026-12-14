@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Security;
 
+use App\Integrations\Support\SafeUrl;
 use App\Models\AgentRelease;
 use App\Models\AuditLog;
 use App\Models\Device;
@@ -205,8 +206,10 @@ class AgentCodeSigningTest extends TestCase
     public function test_the_timestamp_server_is_empty_by_default_and_saved_audited(): void
     {
         $this->assertNull($this->service()->timestampUrl());
-        $this->actingAs($this->admin())->post(route('admin.settings.certificates.code-signing.timestamp'), ['timestamp_url' => 'http://timestamp.example.test/ts'])->assertSessionHasNoErrors();
-        $this->assertSame('http://timestamp.example.test/ts', $this->service()->timestampUrl());
+        SafeUrl::useResolver(fn (string $host) => ['93.184.216.34']);
+        $this->beforeApplicationDestroyed(fn () => SafeUrl::useResolver(null));
+        $this->actingAs($this->admin())->post(route('admin.settings.certificates.code-signing.timestamp'), ['timestamp_url' => 'https://timestamp.example.test/ts'])->assertSessionHasNoErrors();
+        $this->assertSame('https://timestamp.example.test/ts', $this->service()->timestampUrl());
         $this->assertSame(1, AuditLog::query()->where('action', 'code_signing.timestamp.web')->count());
     }
 
@@ -229,15 +232,54 @@ class AgentCodeSigningTest extends TestCase
     }
 
     /** A signer that "signs" by appending a marker, so the tests see what was and was not touched. */
-    private function fakeSigner(?string $method = 'osslsigncode', bool $failVerify = false): AgentCodeSigner
+    private function fakeSigner(?string $method = 'osslsigncode', bool $failVerify = false, ?string $memoryBase = 'auto', ?string $diskBase = null): AgentCodeSigner
     {
-        return new class($this->service(), $method, $failVerify) extends AgentCodeSigner
+        if ($memoryBase === 'auto') {
+            $memoryBase = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-shm-'.Str::random(6);
+            mkdir($memoryBase, 0700);
+            $this->beforeApplicationDestroyed(function () use ($memoryBase): void {
+                foreach (glob($memoryBase.DIRECTORY_SEPARATOR.'*') ?: [] as $leftover) {
+                    @rmdir($leftover);
+                }
+                @rmdir($memoryBase);
+            });
+        }
+        $diskBase ??= sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-disk-'.Str::random(6);
+
+        return new class($this->service(), $method, $failVerify, $memoryBase, $diskBase) extends AgentCodeSigner
         {
             public array $signed = [];
 
-            public function __construct(CodeSigningService $certificate, private ?string $fakeMethod, private bool $failVerify)
+            public array $seen = [];
+
+            public function __construct(CodeSigningService $certificate, private ?string $fakeMethod, private bool $failVerify, private ?string $fakeMemory, private string $fakeDisk)
             {
                 parent::__construct($certificate);
+            }
+
+            protected function memoryBase(): ?string
+            {
+                return $this->fakeMemory;
+            }
+
+            protected function diskBase(): string
+            {
+                return $this->fakeDisk;
+            }
+
+            public function sweep(): int
+            {
+                return $this->sweepStaleWorkDirs();
+            }
+
+            public function peBlock(string $path): ?string
+            {
+                return $this->authenticodeBlock($path);
+            }
+
+            public function carries(string $path, string $der): bool
+            {
+                return $this->signatureContainsCertificate($path, $der);
             }
 
             protected function method(): ?string
@@ -245,8 +287,9 @@ class AgentCodeSigningTest extends TestCase
                 return $this->fakeMethod;
             }
 
-            protected function signWithOsslsigncode(array $files, string $work): string
+            protected function signWithOsslsigncode(array $files, string $work, \App\Models\KeyMaterial $material, ?string $timestamp): string
             {
+                $this->seen = ['thumbprint' => $material->metadata['thumbprint'], 'timestamp' => $timestamp, 'work' => $work, 'perms' => substr(sprintf('%o', fileperms($work)), -4)];
                 if ($this->failVerify) {
                     throw new \RuntimeException('The signature of x does not verify');
                 }
@@ -496,6 +539,300 @@ class AgentCodeSigningTest extends TestCase
         $snapshot = app(CodeSigningTrustDispatcher::class)->ingest($device, ['trusted' => ['not-a-thumbprint', str_repeat('a', 40), ['x']], 'signed_by' => '<script>']);
         $this->assertSame([str_repeat('A', 40)], $snapshot['trusted']);
         $this->assertNull($snapshot['signed_by']);
+    }
+
+    // ---------------------------------------------------------------- hardening (security review)
+
+    public function test_the_private_key_file_is_refused_without_memory_backed_storage(): void
+    {
+        $zipPath = $this->zipWithAgent();
+        $before = hash_file('sha256', $zipPath);
+        $disk = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-disk-'.Str::random(6);
+        $signer = $this->fakeSigner(memoryBase: null, diskBase: $disk);
+        try {
+            $signer->signZip($zipPath);
+            $this->fail('signing must fail closed');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('memory-backed', $e->getMessage());
+            $this->assertStringContainsString('never written to disk', $e->getMessage());
+        }
+        $this->assertSame($before, hash_file('sha256', $zipPath));
+        $this->assertDirectoryDoesNotExist($disk, 'nothing was created on disk');
+    }
+
+    public function test_the_work_folder_is_private_and_removed_and_stale_leftovers_are_swept(): void
+    {
+        $memory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-shm-'.Str::random(6);
+        mkdir($memory, 0700);
+        $stale = $memory.DIRECTORY_SEPARATOR.'dms-sign-deadbeef0000';
+        mkdir($stale, 0700);
+        file_put_contents($stale.DIRECTORY_SEPARATOR.'signing.key', 'LEFTOVER-KEY');
+        touch($stale, time() - 3600);
+        $fresh = $memory.DIRECTORY_SEPARATOR.'dms-sign-fresh0000000';
+        mkdir($fresh, 0700);
+        $unrelated = $memory.DIRECTORY_SEPARATOR.'other-folder';
+        mkdir($unrelated, 0700);
+        touch($unrelated, time() - 3600);
+
+        $signer = $this->fakeSigner(memoryBase: $memory);
+        $signer->signZip($this->zipWithAgent());
+
+        $this->assertDirectoryDoesNotExist($stale, 'a folder older than ten minutes is a leftover of a killed process');
+        $this->assertDirectoryExists($fresh, 'a young folder may belong to a running process');
+        $this->assertDirectoryExists($unrelated, 'only dms-sign-* is touched');
+        $this->assertSame([$fresh], glob($memory.DIRECTORY_SEPARATOR.'dms-sign-*'), 'this run left nothing behind');
+        if (DIRECTORY_SEPARATOR === '/') {
+            $this->assertSame('0700', $signer->seen['perms']);
+        }
+        @rmdir($fresh);
+        @rmdir($unrelated);
+        @rmdir($memory);
+    }
+
+    public function test_a_zip_entry_that_cannot_be_extracted_completely_fails_the_build_and_leaves_the_zip(): void
+    {
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-lie-'.Str::random(6).'.zip';
+        $zip = new ZipArchive;
+        $zip->open($path, ZipArchive::CREATE);
+        $zip->addFromString('agent/Dms.Agent.Service.exe', str_repeat('MZ', 600));
+        $zip->setCompressionName('agent/Dms.Agent.Service.exe', ZipArchive::CM_STORE);
+        $zip->close();
+        $this->beforeApplicationDestroyed(fn () => @unlink($path));
+
+        // Lie about the uncompressed size in the central directory (offset 24 of the "PK\1\2" record).
+        $bytes = (string) file_get_contents($path);
+        $central = strpos($bytes, "PK\x01\x02");
+        $this->assertNotFalse($central);
+        $bytes = substr_replace($bytes, pack('V', 5000), $central + 24, 4);
+        file_put_contents($path, $bytes);
+        $before = hash_file('sha256', $path);
+
+        $signer = $this->fakeSigner();
+        try {
+            $signer->signZip($path);
+            $this->fail('a short or lying entry must fail');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Dms.Agent.Service.exe', $e->getMessage());
+        }
+        $this->assertSame([], $signer->signed, 'nothing was signed');
+        $this->assertSame($before, hash_file('sha256', $path));
+    }
+
+    public function test_not_enough_free_space_stops_before_anything_is_written(): void
+    {
+        $signer = new class($this->service()) extends AgentCodeSigner
+        {
+            protected function method(): ?string
+            {
+                return 'powershell';
+            }
+
+            protected function diskBase(): string
+            {
+                return sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-disk-'.bin2hex(random_bytes(4));
+            }
+
+            protected function freeSpace(string $dir): float|false
+            {
+                return 1024.0;
+            }
+
+            protected function signWithPowerShell(array $files, string $work, \App\Models\KeyMaterial $material, ?string $timestamp): string
+            {
+                throw new \LogicException('must not be reached');
+            }
+        };
+        $zipPath = $this->zipWithAgent();
+        $before = hash_file('sha256', $zipPath);
+        try {
+            $signer->signZip($zipPath);
+            $this->fail('low disk space must stop the build');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('Not enough free space', $e->getMessage());
+        }
+        $this->assertSame($before, hash_file('sha256', $zipPath));
+    }
+
+    public function test_the_certificate_is_read_once_and_a_rotation_during_signing_is_refused(): void
+    {
+        config(['dms.code_signing.lock_wait_seconds' => 1]);
+        $service = $this->service();
+        $service->ensure();
+        $original = (string) $service->thumbprint();
+
+        $signer = new class($service) extends AgentCodeSigner
+        {
+            public ?string $rotationRefused = null;
+
+            public ?string $signedWith = null;
+
+            public function __construct(private readonly CodeSigningService $svc)
+            {
+                parent::__construct($svc);
+            }
+
+            protected function method(): ?string
+            {
+                return 'osslsigncode';
+            }
+
+            protected function memoryBase(): ?string
+            {
+                return sys_get_temp_dir();
+            }
+
+            protected function signWithOsslsigncode(array $files, string $work, \App\Models\KeyMaterial $material, ?string $timestamp): string
+            {
+                $this->signedWith = $material->metadata['thumbprint'];
+                try {
+                    $this->svc->rotate(); // another request replaces the certificate while this build signs
+                } catch (\RuntimeException $e) {
+                    $this->rotationRefused = $e->getMessage();
+                }
+
+                return "ok\n";
+            }
+        };
+        $result = $signer->signZip($this->zipWithAgent());
+
+        $this->assertSame($original, $result['thumbprint']);
+        $this->assertSame($original, $signer->signedWith, 'the signer got the very certificate the release is recorded with');
+        $this->assertStringContainsString('Another code-signing operation', (string) $signer->rotationRefused);
+        $this->assertSame($original, $service->thumbprint(), 'the rotation did not happen under the build');
+
+        // After the build the rotation works again.
+        $service->rotate();
+        $this->assertNotSame($original, $service->thumbprint());
+    }
+
+    public function test_the_signature_block_check_reads_the_certificate_out_of_a_pe_file(): void
+    {
+        $service = $this->service();
+        $service->ensure();
+        $der = (string) $service->certificateDer();
+        $signer = $this->fakeSigner();
+
+        $build = function (string $blobContent): string {
+            $peOffset = 0x80;
+            $dos = str_pad('MZ', 60, "\0").pack('V', $peOffset);
+            $coff = "PE\0\0".str_repeat("\0", 20);
+            $optional = pack('v', 0x20b).str_repeat("\0", 110); // PE32+: 112 bytes before the data directories
+            $directories = str_repeat("\0", 8 * 16);
+            $table = pack('Vvv', 8 + strlen($blobContent), 0x200, 2).$blobContent; // WIN_CERTIFICATE header + PKCS#7 bytes
+            $offset = $peOffset + strlen($coff) + strlen($optional) + strlen($directories);
+            $directories = substr_replace($directories, pack('VV', $offset, strlen($table)), 4 * 8, 8);
+
+            return str_pad($dos, $peOffset, "\0").$coff.$optional.$directories.$table;
+        };
+
+        $signed = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-pe-'.Str::random(6).'.exe';
+        file_put_contents($signed, $build("junk\x30\x82".$der.'more'));
+        $unsigned = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-pe-'.Str::random(6).'.exe';
+        file_put_contents($unsigned, str_pad('MZ', 60, "\0").pack('V', 0x80).str_repeat("\0", 400));
+        $other = sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-pe-'.Str::random(6).'.exe';
+        file_put_contents($other, $build('another certificate entirely'));
+        $this->beforeApplicationDestroyed(function () use ($signed, $unsigned, $other): void {
+            @unlink($signed);
+            @unlink($unsigned);
+            @unlink($other);
+        });
+
+        $this->assertStringContainsString($der, (string) $signer->peBlock($signed));
+        $this->assertNull($signer->peBlock($unsigned));
+        $this->assertTrue($signer->carries($signed, $der));
+        $this->assertFalse($signer->carries($other, $der), 'a file signed by someone else is not ours');
+        $this->assertFalse($signer->carries($unsigned, $der));
+    }
+
+    public function test_the_signable_pattern_has_no_trailing_newline_loophole(): void
+    {
+        $this->assertSame(1, preg_match(AgentCodeSigner::SIGNABLE, 'agent/Dms.Agent.Service.exe'));
+        $this->assertSame(1, preg_match(AgentCodeSigner::SIGNABLE, 'Dms.Agent.Core.DLL'));
+        $this->assertSame(0, preg_match(AgentCodeSigner::SIGNABLE, "agent/Dms.Agent.Service.exe\n"));
+        $this->assertSame(0, preg_match(AgentCodeSigner::SIGNABLE, "agent/Dms.Agent.Core.dll\n"));
+        $this->assertSame(0, preg_match(AgentCodeSigner::SIGNABLE, 'agent/sub/Dms.Agent.Core.dll'));
+    }
+
+    public function test_the_timestamp_address_must_be_https_and_public_before_a_build_contacts_it(): void
+    {
+        $settings = app(SettingsService::class);
+        $zipPath = $this->zipWithAgent();
+        $before = hash_file('sha256', $zipPath);
+        SafeUrl::useResolver(fn (string $host) => $host === 'inside.example.test' ? ['10.0.0.5'] : ($host === 'meta.example.test' ? ['169.254.169.254'] : ['93.184.216.34']));
+        $this->beforeApplicationDestroyed(fn () => SafeUrl::useResolver(null));
+
+        foreach ([
+            'http://timestamp.example.test/ts',
+            'https://127.0.0.1/ts',
+            'https://10.1.2.3/ts',
+            'https://192.168.1.1/ts',
+            'https://169.254.169.254/latest',
+            'https://[::1]/ts',
+            'https://inside.example.test/ts',
+            'https://meta.example.test/ts',
+            'https://user:pw@timestamp.example.test/ts',
+            'ftp://timestamp.example.test/ts',
+        ] as $url) {
+            $settings->set('code_signing.timestamp_url', $url);
+            $signer = $this->fakeSigner();
+            try {
+                $signer->signZip($zipPath);
+                $this->fail('refused expected: '.$url);
+            } catch (\RuntimeException $e) {
+                $this->assertStringContainsString('timestamp server address is not allowed', $e->getMessage(), $url);
+            }
+            $this->assertSame([], $signer->seen, 'the signer was never started: '.$url);
+        }
+        $this->assertSame($before, hash_file('sha256', $zipPath));
+
+        $settings->set('code_signing.timestamp_url', 'https://timestamp.example.test/ts');
+        $signer = $this->fakeSigner();
+        $signer->signZip($zipPath);
+        $this->assertSame('https://timestamp.example.test/ts', $signer->seen['timestamp']);
+    }
+
+    public function test_saving_a_timestamp_address_refuses_private_targets_and_plain_http(): void
+    {
+        SafeUrl::useResolver(fn (string $host) => $host === 'inside.example.test' ? ['10.0.0.5'] : ['93.184.216.34']);
+        $this->beforeApplicationDestroyed(fn () => SafeUrl::useResolver(null));
+        $this->actingAs($this->admin());
+        foreach (['http://timestamp.example.test/ts', 'https://127.0.0.1/ts', 'https://192.168.0.9/x', 'https://inside.example.test/ts'] as $url) {
+            $this->post(route('admin.settings.certificates.code-signing.timestamp'), ['timestamp_url' => $url])->assertSessionHasErrors('timestamp_url');
+            $this->assertNull($this->service()->timestampUrl(), $url);
+        }
+    }
+
+    public function test_an_organisation_name_with_odd_characters_cannot_add_relative_distinguished_names(): void
+    {
+        $nasty = [
+            'Acme, O=Evil' => 'Acme OEvil',
+            'Acme+CN=Other' => 'AcmeCNOther',
+            'Say "hi"' => 'Say hi',
+            "Line\nBreak\r\nHere" => 'LineBreakHere',
+            '=' => 'DMS',
+            '/O=Evil/CN=x' => 'OEvilCNx',
+            "Back\\slash;semi<>#" => 'Backslashsemi',
+            '  spaced    out  ' => 'spaced out',
+            'Okul ğüş & Lise-1.0 _' => 'Okul ğüş & Lise-1.0 _',
+        ];
+        foreach ($nasty as $input => $expected) {
+            $clean = CodeSigningService::sanitiseOrganisation((string) $input);
+            $this->assertSame($expected, $clean, var_export($input, true));
+            $this->assertMatchesRegularExpression('/\A[\p{L}\p{N} ._&-]{1,36}\z/u', $clean);
+        }
+        $this->assertSame(36, mb_strlen(CodeSigningService::sanitiseOrganisation(str_repeat('a', 80))));
+
+        // End to end: a real certificate from the nastiest name has exactly one RDN, a CN of the agreed form, and never more than 10 years.
+        config(['dms.code_signing.valid_years' => 30]);
+        app(SettingsService::class)->set('org.name', "Evil, O=Hacker+OU=x \"q\"\n=CN=Root/CN=y");
+        $this->service()->ensure();
+        $parsed = openssl_x509_parse((string) $this->service()->certificatePem());
+        $this->assertSame(['CN'], array_keys($parsed['subject']));
+        $this->assertSame($parsed['subject'], $parsed['issuer']);
+        $this->assertMatchesRegularExpression('/\ADMS Agent Code Signing \([\p{L}\p{N} ._&-]{1,36}\)\z/u', $parsed['subject']['CN']);
+        $this->assertSame('CN='.$parsed['subject']['CN'], $this->service()->active()->metadata['subject']);
+        $years = ($parsed['validTo_time_t'] - $parsed['validFrom_time_t']) / 86400 / 365;
+        $this->assertLessThanOrEqual(10.1, $years, 'the agent refuses certificates valid for more than 11 years');
     }
 
     public function test_the_signer_unavailable_exception_is_a_runtime_exception(): void

@@ -345,6 +345,9 @@ class JobController extends Controller
      */
     private function protectionRerunRefusal(DmsJob $source): ?RedirectResponse
     {
+        if (\App\Services\Trust\CodeSigningJobGuard::isCodeSigningJobType((string) $source->job_type)) {
+            return back()->withErrors(['job' => 'Code-signing trust jobs cannot be re-run here. The DMS server sends them itself when a PC needs them.']);
+        }
         if (\App\Services\Devices\DeviceDecommissionService::isDecommissionJobType((string) $source->job_type)) {
             return back()->withErrors(['job' => 'Leaving the domain cannot be re-run here. It is a step of "Remove from DMS and the domain" on the device page, where it can be retried.']);
         }

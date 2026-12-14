@@ -99,7 +99,8 @@ class CodeSigningTrustDispatcher
             }
         }
 
-        $job = DmsJob::query()->create([
+        // The only place in DMS that may create this job type (CodeSigningJobGuard checks the payload again at creation).
+        $job = CodeSigningJobGuard::asServer(fn () => DmsJob::query()->create([
             'id' => (string) Str::uuid(),
             'job_type' => self::JOB_TYPE,
             'status' => 'queued',
@@ -108,7 +109,7 @@ class CodeSigningTrustDispatcher
             'target_type' => 'device',
             'target_id' => $device->id,
             'created_by' => null,
-        ]);
+        ]));
         JobRun::query()->create([
             'id' => (string) Str::uuid(),
             'job_id' => $job->id,

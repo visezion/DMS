@@ -79,6 +79,8 @@ return [
         // true: a build is refused when it cannot be signed. false: it is built unsigned and the release says so (default, so a
         // server without the signer keeps building agents).
         'require_signed_builds' => (bool) env('DMS_REQUIRE_SIGNED_BUILDS', false),
+        // Seconds a build or a certificate replacement waits for the other one (they exclude each other).
+        'lock_wait_seconds' => (int) env('DMS_CODE_SIGNING_LOCK_WAIT', 60),
     ],
 
     // Agent check-in security telemetry (agent_security) and missed check-in alerts.

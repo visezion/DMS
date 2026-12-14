@@ -110,8 +110,16 @@ class CertificatesController extends Controller
     /** Optional RFC 3161 timestamp server used when agents are signed (empty = none). Not a secret; audited. */
     public function saveCodeSigningTimestamp(Request $request): RedirectResponse
     {
-        $data = $request->validate(['timestamp_url' => ['nullable', 'string', 'max:255', 'url:http,https']]);
+        $data = $request->validate(['timestamp_url' => ['nullable', 'string', 'max:255', 'url:https']]);
         $url = trim((string) ($data['timestamp_url'] ?? ''));
+        if ($url !== '') {
+            // The server contacts this address while it builds: https only, never a private, loopback or link-local target (SSRF guard).
+            try {
+                \App\Integrations\Support\SafeUrl::vet($url);
+            } catch (\InvalidArgumentException) {
+                return back()->withErrors(['timestamp_url' => 'The timestamp server must be an https:// address on a public host (not an IP address or host on a private network, loopback or link-local).'])->withInput();
+            }
+        }
         $before = $this->codeSigning->timestampUrl();
         if ($url === '') {
             $this->settings->forget('code_signing.timestamp_url');

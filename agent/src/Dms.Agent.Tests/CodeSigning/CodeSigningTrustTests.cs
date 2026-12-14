@@ -114,6 +114,76 @@ public sealed class CodeSigningTrustTests
         Assert.NotNull(CodeSigningCertificateRules.Problem(fine.RawData, fine.Thumbprint, Now.AddYears(-1), out _));
     }
 
+    [Theory]
+    [InlineData("CN=DMS Agent Code Signing (Test School), O=Evil")]
+    [InlineData("CN=DMS Agent Code Signing (Test School), OU=x")]
+    [InlineData("CN=DMS Agent Code Signing Evil")]
+    [InlineData("CN=DMS Agent Code Signing (Test)Evil")]
+    [InlineData("CN=DMS Agent Code Signing (A)+O=B")]
+    [InlineData("O=Evil, CN=DMS Agent Code Signing")]
+    [InlineData("CN=DMS Agent Code Signing ()")]
+    [InlineData("CN=\"DMS Agent Code Signing (a,b)\"")]
+    [InlineData("CN=\"DMS Agent Code Signing (a=b)\"")]
+    public void A_subject_that_is_not_exactly_one_dms_common_name_is_refused_to_install_and_to_remove(string subject)
+    {
+        using X509Certificate2 cert = Make(subject: subject);
+        Assert.NotNull(CodeSigningCertificateRules.Problem(cert.RawData, cert.Thumbprint, Now, out _));
+        Assert.False(CodeSigningCertificateRules.HasExactSubject(cert), "the store filter used by Remove and the report must not match it either");
+    }
+
+    [Theory]
+    [InlineData("CN=DMS Agent Code Signing")]
+    [InlineData("CN=DMS Agent Code Signing (Test School)")]
+    [InlineData("CN=DMS Agent Code Signing (Okul & Lise-1.0 _ğüş)")]
+    public void The_exact_subject_forms_the_server_makes_are_accepted(string subject)
+    {
+        using X509Certificate2 cert = Make(subject: subject);
+        Assert.True(CodeSigningCertificateRules.HasExactSubject(cert));
+        Assert.Null(CodeSigningCertificateRules.Problem(cert.RawData, cert.Thumbprint, Now, out X509Certificate2? parsed));
+        parsed?.Dispose();
+    }
+
+    [Fact]
+    public void A_certificate_whose_signature_does_not_verify_with_its_own_key_is_refused()
+    {
+        using X509Certificate2 good = Make();
+        Assert.True(CodeSigningCertificateRules.IsSelfSigned(good));
+
+        // Subject equals issuer, but the signature bytes are damaged (the last byte of the DER is the end of the signature).
+        byte[] tampered = (byte[])good.RawData.Clone();
+        tampered[^1] ^= 0xFF;
+        using var broken = new X509Certificate2(tampered);
+        Assert.Equal(broken.Subject, broken.Issuer);
+        Assert.False(CodeSigningCertificateRules.IsSelfSigned(broken));
+        Assert.NotNull(CodeSigningCertificateRules.Problem(tampered, CodeSigningCertificateRules.Thumbprint(tampered), Now, out _));
+
+        // Same names, issued by another key: a certificate "issued" by someone else but with the self-signed look.
+        using var issuerKey = RSA.Create(3072);
+        using var subjectKey = RSA.Create(3072);
+        var request = new CertificateRequest("CN=DMS Agent Code Signing (Test School)", subjectKey, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
+        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
+        request.CertificateExtensions.Add(new X509EnhancedKeyUsageExtension([new Oid("1.3.6.1.5.5.7.3.3")], false));
+        var issuer = new X500DistinguishedName("CN=DMS Agent Code Signing (Test School)");
+        byte[] serial = [1, 2, 3, 4, 5, 6, 7, 8];
+        byte[] der = request.Create(issuer, X509SignatureGenerator.CreateForRSA(issuerKey, RSASignaturePadding.Pkcs1), Now.AddDays(-1), Now.AddDays(30), serial).RawData;
+        using var impostor = new X509Certificate2(der);
+        Assert.Equal(impostor.Subject, impostor.Issuer);
+        Assert.False(CodeSigningCertificateRules.IsSelfSigned(impostor));
+        Assert.NotNull(CodeSigningCertificateRules.Problem(der, CodeSigningCertificateRules.Thumbprint(der), Now, out _));
+    }
+
+    [Fact]
+    public void A_validity_longer_than_eleven_years_is_refused_and_ten_years_is_fine()
+    {
+        using X509Certificate2 ten = Make(validDays: 3650);
+        Assert.Null(CodeSigningCertificateRules.Problem(ten.RawData, ten.Thumbprint, Now, out X509Certificate2? parsed));
+        parsed?.Dispose();
+
+        using X509Certificate2 forever = Make(validDays: 365 * 25);
+        Assert.NotNull(CodeSigningCertificateRules.Problem(forever.RawData, forever.Thumbprint, Now, out _));
+    }
+
     [Fact]
     public void A_certificate_with_another_thumbprint_than_named_is_refused_and_garbage_too()
     {

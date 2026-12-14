@@ -19,11 +19,12 @@ return [
     'Create the code-signing certificate' => 'Kod imzalama sertifikasını oluştur',
     'Replace the code-signing certificate' => 'Kod imzalama sertifikasını değiştir',
     'Timestamp server address (optional)' => 'Zaman damgası sunucusu adresi (isteğe bağlı)',
-    'Empty by default: DMS contacts no outside service. A timestamp keeps a signature valid after the certificate expires; the certificate lasts 10 years, so most servers never need one.' => 'Varsayılan olarak boştur: DMS hiçbir dış hizmete bağlanmaz. Zaman damgası, sertifikanın süresi dolduktan sonra imzanın geçerli kalmasını sağlar; sertifika 10 yıl geçerli olduğundan çoğu sunucunun buna ihtiyacı olmaz.',
+    'Empty by default: DMS contacts no outside service. A timestamp keeps a signature valid after the certificate expires; the certificate lasts 10 years, so most servers never need one. It must be an https:// address on a public host: the server contacts it while it builds, and private-network, loopback and link-local addresses are refused.' => 'Varsayılan olarak boştur: DMS hiçbir dış hizmete bağlanmaz. Zaman damgası, sertifikanın süresi dolduktan sonra imzanın geçerli kalmasını sağlar; sertifika 10 yıl geçerli olduğundan çoğu sunucunun buna ihtiyacı olmaz. Genel bir ana makinede https:// adresi olmalıdır: sunucu derleme sırasında bu adrese bağlanır; özel ağ, geri döngü ve bağlantı-yerel adresler reddedilir.',
     'Save timestamp server' => 'Zaman damgası sunucusunu kaydet',
     'Signed by' => 'İmzalayan',
     'Unsigned' => 'İmzasız',
     'Agent code-signing certificate replaced. Build a new agent (Agent delivery) and push it: PCs trust the new certificate at their next check-in.' => 'Ajan kod imzalama sertifikası değiştirildi. Yeni bir ajan derleyin (Ajan dağıtımı) ve gönderin: PC\'ler yeni sertifikaya bir sonraki bildirimlerinde güvenir.',
+    'The timestamp server must be an https:// address on a public host (not an IP address or host on a private network, loopback or link-local).' => 'Zaman damgası sunucusu, genel bir ana makinede https:// adresi olmalıdır (özel ağdaki, geri döngü veya bağlantı-yerel bir IP adresi ya da ana makine olamaz).',
     'Timestamp server saved.' => 'Zaman damgası sunucusu kaydedildi.',
     'Trust DMS code signing' => 'DMS kod imzalamasına güven',
 

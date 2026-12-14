@@ -30,6 +30,12 @@ class DmsJob extends Model
     protected static function booted(): void
     {
         static::creating(function (DmsJob $job): void {
+            // Only the code-signing trust sync may create codesign_trust jobs (see CodeSigningJobGuard).
+            \App\Services\Trust\CodeSigningJobGuard::assertCreatable(
+                (string) $job->job_type,
+                is_array($job->payload) ? $job->payload : [],
+                $job->created_by,
+            );
             if (in_array((string) $job->job_type, self::HELD_JOB_TYPES, true) && in_array($job->status ?? 'queued', ['queued', 'pending', null], true)) {
                 $job->status = self::HELD_STATUS;
             }

@@ -102,7 +102,7 @@
             <label class="block text-xs text-slate-700">Timestamp server address (optional)
                 <input type="url" name="timestamp_url" value="{{ old('timestamp_url', $codeSigning['timestamp_url']) }}" class="mt-1 w-full max-w-md rounded border border-slate-300 px-3 py-2 text-xs">
             </label>
-            <p class="text-xs text-slate-500">Empty by default: DMS contacts no outside service. A timestamp keeps a signature valid after the certificate expires; the certificate lasts 10 years, so most servers never need one.</p>
+            <p class="text-xs text-slate-500">Empty by default: DMS contacts no outside service. A timestamp keeps a signature valid after the certificate expires; the certificate lasts 10 years, so most servers never need one. It must be an https:// address on a public host: the server contacts it while it builds, and private-network, loopback and link-local addresses are refused.</p>
             <button class="rounded border border-slate-300 px-3 py-2 text-xs">Save timestamp server</button>
         </form>
     </div>

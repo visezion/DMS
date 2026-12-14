@@ -1,6 +1,8 @@
+using System.Formats.Asn1;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using Dms.Agent.Core.Protocol;
 
 namespace Dms.Agent.Core.CodeSigning;
@@ -17,6 +19,12 @@ public static class CodeSigningCertificateRules
 
     /// <summary>The subject prefix of the certificate the DMS server creates ("CN=DMS Agent Code Signing (name)").</summary>
     public const string SubjectPrefix = "CN=DMS Agent Code Signing";
+
+    /// <summary>The only common names we accept: "DMS Agent Code Signing" or "DMS Agent Code Signing (name)" (the server cleans the name to these characters).</summary>
+    private static readonly Regex CommonNamePattern = new(@"^DMS Agent Code Signing(?: \([\p{L}\p{N} ._&-]{1,64}\))?$", RegexOptions.CultureInvariant);
+
+    /// <summary>Longest validity accepted (the server makes 10 years).</summary>
+    public static readonly TimeSpan MaxValidity = TimeSpan.FromDays(11 * 366);
 
     /// <summary>Largest certificate accepted (bytes of DER): a real one is about 1.3 KB.</summary>
     public const int MaxDerLength = 8192;
@@ -67,17 +75,110 @@ public static class CodeSigningCertificateRules
         return null;
     }
 
+    /// <summary>
+    /// True when the subject is exactly ONE relative distinguished name, a single CN of the form "DMS Agent Code Signing" or
+    /// "DMS Agent Code Signing (name)". A prefix match is not enough: "CN=DMS Agent Code Signing, O=x" or "CN=DMS Agent Code Signing Evil"
+    /// are not ours. Used to recognise our certificates in the stores (report, remove) and to accept a certificate for install.
+    /// </summary>
+    public static bool HasExactSubject(X509Certificate2 cert)
+    {
+        try
+        {
+            int count = 0;
+            foreach (X500RelativeDistinguishedName rdn in cert.SubjectName.EnumerateRelativeDistinguishedNames())
+            {
+                count++;
+                if (count > 1 || rdn.HasMultipleElements || rdn.GetSingleElementType().Value != "2.5.4.3")
+                {
+                    return false;
+                }
+
+                string? value = rdn.GetSingleElementValue();
+                if (value is null || !CommonNamePattern.IsMatch(value))
+                {
+                    return false;
+                }
+            }
+
+            return count == 1;
+        }
+        catch (Exception ex) when (ex is CryptographicException or ArgumentException or AsnContentException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Verifies the certificate's own signature with its own public key (RSA PKCS#1 or ECDSA with SHA-256/384/512): a real self-signed
+    /// certificate. Equal subject and issuer strings prove nothing on their own.
+    /// </summary>
+    public static bool IsSelfSigned(X509Certificate2 cert)
+    {
+        try
+        {
+            if (!cert.SubjectName.RawData.AsSpan().SequenceEqual(cert.IssuerName.RawData))
+            {
+                return false;
+            }
+
+            var reader = new AsnReader(cert.RawData, AsnEncodingRules.DER);
+            AsnReader certificate = reader.ReadSequence();
+            byte[] tbs = certificate.ReadEncodedValue().ToArray();
+            AsnReader algorithm = certificate.ReadSequence();
+            string oid = algorithm.ReadObjectIdentifier();
+            byte[] signature = certificate.ReadBitString(out int unused);
+            if (unused != 0)
+            {
+                return false;
+            }
+
+            (string hash, bool rsa) = oid switch
+            {
+                "1.2.840.113549.1.1.11" => ("SHA256", true),
+                "1.2.840.113549.1.1.12" => ("SHA384", true),
+                "1.2.840.113549.1.1.13" => ("SHA512", true),
+                "1.2.840.10045.4.3.2" => ("SHA256", false),
+                "1.2.840.10045.4.3.3" => ("SHA384", false),
+                "1.2.840.10045.4.3.4" => ("SHA512", false),
+                _ => (string.Empty, false),
+            };
+            if (hash.Length == 0)
+            {
+                return false;
+            }
+
+            var name = new HashAlgorithmName(hash);
+            if (rsa)
+            {
+                using RSA? key = cert.GetRSAPublicKey();
+                return key is not null && key.VerifyData(tbs, signature, name, RSASignaturePadding.Pkcs1);
+            }
+
+            using ECDsa? ec = cert.GetECDsaPublicKey();
+            return ec is not null && ec.VerifyData(tbs, signature, name, DSASignatureFormat.Rfc3279DerSequence);
+        }
+        catch (Exception ex) when (ex is CryptographicException or AsnContentException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>The shape rules, applied to a parsed certificate (also used to recognise our own certificates in the stores).</summary>
     public static string? ProblemOf(X509Certificate2 cert, DateTimeOffset now)
     {
-        if (!cert.Subject.StartsWith(SubjectPrefix, StringComparison.Ordinal))
+        if (!HasExactSubject(cert))
         {
-            return "the subject is not a DMS code-signing certificate";
+            return "the subject is not exactly one DMS code-signing common name";
         }
 
-        if (!string.Equals(cert.Subject, cert.Issuer, StringComparison.Ordinal))
+        if (!string.Equals(cert.Subject, cert.Issuer, StringComparison.Ordinal) || !IsSelfSigned(cert))
         {
-            return "the certificate is not self-signed";
+            return "the certificate is not self-signed (its signature does not verify with its own key)";
+        }
+
+        if (cert.NotAfter.ToUniversalTime() - cert.NotBefore.ToUniversalTime() > MaxValidity)
+        {
+            return "the certificate is valid for longer than 11 years";
         }
 
         X509BasicConstraintsExtension? basic = cert.Extensions.OfType<X509BasicConstraintsExtension>().FirstOrDefault();
@@ -161,7 +262,7 @@ public sealed class WindowsCodeSigningCertificateStore : ICodeSigningCertificate
             {
                 using (c)
                 {
-                    if (c.Subject.StartsWith(CodeSigningCertificateRules.SubjectPrefix, StringComparison.Ordinal))
+                    if (CodeSigningCertificateRules.HasExactSubject(c))
                     {
                         found.Add(c.Thumbprint);
                     }
@@ -198,7 +299,7 @@ public sealed class WindowsCodeSigningCertificateStore : ICodeSigningCertificate
                 using (c)
                 {
                     // Never remove anything that is not shaped like our certificate (a thumbprint collision is not possible, but the rule is cheap).
-                    if (c.Subject.StartsWith(CodeSigningCertificateRules.SubjectPrefix, StringComparison.Ordinal))
+                    if (CodeSigningCertificateRules.HasExactSubject(c))
                     {
                         store.Remove(c);
                         removed = true;

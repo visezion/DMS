@@ -75,6 +75,35 @@ class CodeSigningService
      */
     public function rotate(): KeyMaterial
     {
+        // Signing a build holds the same lock, so a rotation never swaps the certificate under a build that is signing.
+        return $this->withLock(fn () => $this->rotateLocked());
+    }
+
+    /**
+     * Runs the callback while holding the code-signing lock (rotation and signing exclude each other).
+     *
+     * @template T
+     *
+     * @param  callable():T  $callback
+     * @return T
+     */
+    public function withLock(callable $callback): mixed
+    {
+        $lock = \Illuminate\Support\Facades\Cache::lock('dms:code-signing', 900);
+        try {
+            $lock->block(max(1, (int) config('dms.code_signing.lock_wait_seconds', 60)));
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException) {
+            throw new RuntimeException('Another code-signing operation (a build that is signing, or a certificate replacement) is running. Try again in a minute.');
+        }
+        try {
+            return $callback();
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function rotateLocked(): KeyMaterial
+    {
         $old = $this->active();
         $new = $this->create(activate: false);
         if ($old !== null) {
@@ -132,9 +161,9 @@ class CodeSigningService
      *
      * @return array{pfx:string,password:string}|null
      */
-    public function pfx(): ?array
+    public function pfx(?KeyMaterial $key = null): ?array
     {
-        $key = $this->active();
+        $key ??= $this->active();
         $private = $key ? $this->privateKeyPem($key) : null;
         $cert = $key ? $this->certificatePem($key) : null;
         if ($private === null || $cert === null) {
@@ -151,6 +180,28 @@ class CodeSigningService
         $url = trim((string) $this->settings->get('code_signing.timestamp_url'));
 
         return $url !== '' ? $url : null;
+    }
+
+    /**
+     * The timestamp server for signing, checked every time the server is about to contact it (the setting is written by an
+     * administrator, so it is treated as untrusted input): https only, no credentials, no IP address or host that resolves to a
+     * loopback, link-local, reserved or private-network address (blind SSRF guard, the same one connectors use).
+     *
+     * @throws RuntimeException when the saved address is not allowed
+     */
+    public function vettedTimestampUrl(): ?string
+    {
+        $url = $this->timestampUrl();
+        if ($url === null) {
+            return null;
+        }
+        try {
+            \App\Integrations\Support\SafeUrl::vet($url);
+        } catch (\InvalidArgumentException $e) {
+            throw new RuntimeException('The timestamp server address is not allowed ('.$e->getMessage().'). Use an https:// address on a public host or clear it on the Certificates page.');
+        }
+
+        return $url;
     }
 
     /** @return array<int,string> upper-case thumbprints of certificates that were replaced by a rotation */
@@ -230,7 +281,7 @@ class CodeSigningService
 
         $organisation = $this->organisationName();
         $commonName = self::SUBJECT_PREFIX.' ('.$organisation.')';
-        $years = max(1, min(30, (int) config('dms.code_signing.valid_years', 10)));
+        $years = max(1, min(10, (int) config('dms.code_signing.valid_years', 10)));
 
         return $this->withConfig(function (string $cnf) use ($commonName, $years, $activate): KeyMaterial {
             $opts = ['config' => $cnf, 'private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 3072, 'digest_alg' => 'sha256'];
@@ -275,12 +326,23 @@ class CodeSigningService
         });
     }
 
+    /**
+     * The organisation name as it may appear in the certificate subject. Only letters, digits, space and . _ & - survive, so a name
+     * can never add a relative distinguished name (comma, plus, equals, quotes, slash, backslash, line breaks, control characters
+     * and everything else are dropped). The agent accepts exactly this shape and nothing wider.
+     */
+    public static function sanitiseOrganisation(string $name): string
+    {
+        $name = (string) preg_replace('/[^\p{L}\p{N} ._&-]/u', '', $name);
+        $name = trim((string) preg_replace('/ {2,}/', ' ', $name));
+        $name = trim(mb_substr($name, 0, 36));
+
+        return $name !== '' ? $name : 'DMS';
+    }
+
     private function organisationName(): string
     {
-        $name = trim((string) $this->settings->get('org.name'));
-        $name = trim((string) preg_replace('/[^\p{L}\p{N} ._&-]/u', '', $name));
-
-        return $name !== '' ? mb_substr($name, 0, 36) : 'DMS';
+        return self::sanitiseOrganisation((string) $this->settings->get('org.name'));
     }
 
     private function addRetired(string $thumbprint): void
