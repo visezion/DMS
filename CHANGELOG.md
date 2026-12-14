@@ -12,6 +12,14 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Added
 
+- **The Engine updates page sets itself up.** The DMS server now builds the Workstation Protection engine itself from
+  the engine source it ships with, signs its programs with the server's own code-signing certificate, registers it as a
+  release and makes it active: within a few minutes after an install or `dmsctl upgrade`, without anyone opening the
+  page. An engine package uploaded by hand stays active; a newer server build then waits as a draft with a "Use the new
+  engine" button. The page leads with one card: building, ready (with Install on PCs), or what went wrong with Try
+  again and the technical details. Filters, the kernel driver notice and registering a package by hand are folded away.
+  A failed automatic build is not retried for six hours (the button retries at once). A server build has no kernel
+  driver. Building or activating installs nothing on a PC.
 - **Agent code signing.** The DMS server creates its own code-signing certificate (RSA 3072, valid 10 years, private key
   encrypted like the agent trust root and never sent anywhere) and signs the DMS programs of every agent it builds: on
   Ubuntu servers with osslsigncode 2.16 (built from its pinned source in the server image), on Windows servers with

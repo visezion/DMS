@@ -20,6 +20,8 @@ return [
     ],
     // Agent builds from the dashboard read the agent sources here (Docker: /var/www/agent).
     'agent_build_repo_path' => env('AGENT_BUILD_REPO_PATH', ''),
+    // The protection engine source the server builds the engine from (empty: ../freeze, then /var/www/freeze).
+    'engine_build_source_path' => env('DMS_ENGINE_BUILD_SOURCE_PATH', ''),
     // Public sign-up of new organisations (SaaS mode only).
     'self_signup_enabled' => filter_var(env('DMS_SELF_SIGNUP_ENABLED', false), FILTER_VALIDATE_BOOL),
     // Command envelope signature format and the formats agents may still answer with.

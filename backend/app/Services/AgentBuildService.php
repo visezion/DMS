@@ -253,7 +253,7 @@ class AgentBuildService
      *
      * @return array<string, string|false>
      */
-    protected function windowsEnvironment(): array
+    public function windowsEnvironment(): array
     {
         $keep = ['SystemRoot', 'windir', 'SystemDrive', 'ComSpec', 'PATHEXT', 'Path', 'TEMP', 'TMP', 'USERPROFILE', 'USERNAME',
             'USERDOMAIN', 'COMPUTERNAME', 'ALLUSERSPROFILE', 'ProgramData', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramW6432',
