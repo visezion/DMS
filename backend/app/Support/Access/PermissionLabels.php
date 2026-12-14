@@ -94,6 +94,8 @@ final class PermissionLabels
         'protection.operate' => ['Operate protection', 'Freeze, thaw, restart, power off and send messages to computers, and run diagnostics.'],
         'protection.recovery' => ['Recover protection', 'Use recovery codes and emergency recovery, and remove the protection engine.'],
         'protection.releases' => ['Manage protection releases', 'Manage engine releases and deploy the engine to computers.'],
+        'software_usage.view' => ['View software usage', 'See which licensed programs are used, on how many computers and for how long.'],
+        'software_usage.manage' => ['Manage software usage', 'Add, change and delete the licensed programs that are watched, and set the currency label.'],
         'relays.view' => ['View relays', 'See branch relays and their status: queue, cache and last contact.'],
         'relays.manage' => ['Manage relays', 'Register branch relays, create enrollment tokens, and disable, enable or revoke relays.'],
         'remediation.read' => ['View remediation plans', 'See suggested fixes and their results.'],

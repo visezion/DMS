@@ -142,3 +142,5 @@ Schedule::command('dms:pki renew')->dailyAt('03:25')->withoutOverlapping(30);
 // Health check: finish waiting diagnoses and runs, run once after an upgrade; a full self-test every day.
 Schedule::command('dms:health:tick')->everyMinute()->withoutOverlapping(10);
 Schedule::command('dms:health-check --trigger=daily')->dailyAt('04:10')->withoutOverlapping(30);
+// Software usage: keep 400 days of per-program usage.
+Schedule::command('dms:software-usage:prune')->dailyAt('03:55')->withoutOverlapping(30);

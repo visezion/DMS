@@ -419,6 +419,8 @@ require __DIR__.'/printing.php';
 
 // Diagnose this PC and the health check (self-test after an upgrade).
 require __DIR__.'/diagnostics.php';
+// Software usage: which licensed programs are used, on how many PCs, for how long (docs/SOFTWARE_USAGE.md).
+require __DIR__.'/software-usage.php';
 
 // Automation: workflows, runs, approvals, AI helpers (docs/strategy/AUTOMATION_AND_AI.md).
 require __DIR__.'/automation.php';

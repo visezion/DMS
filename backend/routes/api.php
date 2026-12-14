@@ -38,6 +38,8 @@ Route::prefix('v1')->group(function () {
     Route::post('/device/heartbeat', [DeviceCheckinController::class, 'heartbeat'])->middleware(['throttle:device-api', 'device.auth']);
     Route::post('/device/checkin', [DeviceCheckinController::class, 'checkin'])->middleware(['throttle:device-api', 'device.auth']);
     Route::post('/device/behavior-log', [DeviceBehaviorLogController::class, 'store'])->middleware(['device.auth', 'throttle:300,1']);
+    // Software usage: the agent's per-program usage per day (no user names); cumulative totals, replaced per PC, day and path.
+    Route::post('/device/usage-report', [\App\Http\Controllers\Api\V1\DeviceUsageReportController::class, 'store'])->middleware(['throttle:device-api', 'device.auth']);
     Route::post('/device/pki/certificate', [\App\Http\Controllers\Api\V1\DevicePkiController::class, 'issue'])->middleware(['throttle:device-api', 'device.auth']);
     Route::get('/device/keyset', [KeysetController::class, 'index'])->middleware('throttle:device-api');
     Route::get('/device/policies', [DeviceCheckinController::class, 'policies'])->middleware(['throttle:device-api', 'device.auth']);
