@@ -7,7 +7,22 @@ RUN npm ci
 COPY backend/ ./
 RUN npm run build
 
-# Stage 2: PHP runtime (target app). Source, vendor/ and built assets are baked in; no bind mounts needed in production.
+# Stage 2: agent code signing. osslsigncode signs the DMS programs of every agent this server builds (Authenticode, with the server's
+# own certificate; docs/strategy/SETUP_AND_PKI.md). Alpine has no package for it, so it is built from the release source,
+# pinned by SHA-256, on the same base image as the runtime (same musl and OpenSSL). GPL, used as a separate program and not
+# linked, like the Samba tools below. To update: change both ARGs (sha256sum of the tag's source tarball).
+FROM php:8.2-fpm-alpine AS osslsigncode
+ARG OSSLSIGNCODE_VERSION=2.16
+ARG OSSLSIGNCODE_SHA256=c8fce7cdb0f1643d98a6689cb3106fda8265f17014fd7912856c9473f9b141a7
+RUN apk add --no-cache --virtual .build cmake make gcc g++ musl-dev openssl-dev curl-dev zlib-dev \
+    && curl -fsSL -o /tmp/osslsigncode.tar.gz "https://github.com/mtrojnar/osslsigncode/archive/refs/tags/${OSSLSIGNCODE_VERSION}.tar.gz" \
+    && echo "${OSSLSIGNCODE_SHA256}  /tmp/osslsigncode.tar.gz" | sha256sum -c - \
+    && mkdir /tmp/src && tar -xzf /tmp/osslsigncode.tar.gz -C /tmp/src --strip-components=1 \
+    && cmake -S /tmp/src -B /tmp/build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF \
+    && cmake --build /tmp/build -j2 \
+    && install -m 755 /tmp/build/osslsigncode /usr/local/bin/osslsigncode
+
+# Stage 3: PHP runtime (target app). Source, vendor/ and built assets are baked in; no bind mounts needed in production.
 FROM php:8.2-fpm-alpine AS app
 
 ARG DOTNET_CHANNEL=8.0
@@ -29,12 +44,10 @@ RUN apk add --no-cache wimlib 'cmd:net' \
 RUN apk add --no-cache 'cmd:smbclient' \
     && smbclient --version > /dev/null \
     && command -v smbclient > /dev/null
-# Agent code signing: osslsigncode signs the DMS programs of every agent this server builds (Authenticode, with the server's own
-# certificate; docs/strategy/SETUP_AND_PKI.md). GPL, used as a separate program and not linked, like the Samba tools above.
-# The build fails here if it does not work.
-RUN apk add --no-cache 'cmd:osslsigncode' \
-    && osslsigncode --version > /dev/null \
-    && command -v osslsigncode > /dev/null
+# Agent code signing: osslsigncode from the build stage above, with the libraries it needs. The build fails here if it does not work.
+COPY --from=osslsigncode /usr/local/bin/osslsigncode /usr/local/bin/osslsigncode
+RUN apk add --no-cache openssl libcurl zlib \
+    && osslsigncode --version > /dev/null
 COPY deploy/docker/php/conf.d/dms.ini /usr/local/etc/php/conf.d/zz-dms.ini
 
 RUN apk add --no-cache \
@@ -89,7 +102,7 @@ RUN chmod 755 /usr/local/bin/dms-app-entrypoint && sh -n /usr/local/bin/dms-app-
 ENTRYPOINT ["dms-app-entrypoint"]
 CMD ["php-fpm"]
 
-# Stage 3: web server (target web) serving only the static public/ directory.
+# Stage 4: web server (target web) serving only the static public/ directory.
 FROM nginx:1.27-alpine AS web
 COPY deploy/docker/nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=app /var/www/html/public /var/www/html/public
