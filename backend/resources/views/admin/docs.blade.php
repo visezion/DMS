@@ -357,7 +357,10 @@
                 ['guide-patching', 'Patching'],
                 ['guide-remote', 'Remote support'],
                 ['guide-classroom', 'Classrooms'],
+                ['guide-room-calendar', 'Room calendar and exam booking'],
+                ['guide-power-schedules', 'Power schedules'],
                 ['guide-assets-helpdesk', 'Assets and helpdesk'],
+                ['guide-software-usage', 'Software usage'],
                 ['guide-lockdown', 'Application control'],
                 ['guide-integrations', 'Integrations and identity'],
                 ['guide-backup', 'Backup and recovery'],
@@ -369,6 +372,8 @@
                 ['agent-lifecycle', 'Agent lifecycle'],
                 ['api-reference', 'API reference'],
                 ['security-ops', 'Security and operations'],
+                ['guide-health-check', 'Health check'],
+                ['guide-diagnose-pc', 'Diagnose this PC'],
                 ['debug-path', 'When something does not work: check in this order'],
                 ['troubleshooting', 'Troubleshooting'],
                 ['runbooks', 'Embedded runbooks'],
@@ -1094,6 +1099,38 @@ Students
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Honest limits</strong>Website limits cover Edge and Chrome (plus a hosts-file block). Program limits are a deterrent. A local administrator can bypass all of it, so students must use standard accounts. The lock screen needs the Dms.Agent.SessionHelper program next to the agent. There are no screen thumbnails or keystroke capture.</div></x-ui.alert>
             </section>
 
+            <section id="guide-room-calendar" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Room calendar and exam booking</h2>
+                <p class="dk-lead">See every class of a week in one grid and book an exam in a few clicks. Open <strong>Classrooms, Calendar</strong>.</p>
+                <ul class="dk-list">
+                    <li>The grid shows Monday to Sunday for every room or for one room. Repeating classes are shown on each day. Exam classes have an amber dashed block and an Exam badge. The class that is running now is highlighted, and the strip on top says when the room is next free.</li>
+                    <li><strong>Book an exam or a class:</strong> click an empty hour, then choose the room, the date, the start and end time and a lab profile (exam profiles are listed first). The booking is a one-time class, so exam mode starts and stops by itself.</li>
+                    <li>A booking that overlaps another class in the same room is refused and the message names the clash. Use <strong>Book anyway</strong> only when you mean it. A booking inside a maintenance window gets a warning.</li>
+                    <li>No exam profile yet? Click <strong>Create a standard exam profile</strong>. It turns on exam mode, blocks USB and messaging, blocks remote control and chat programs, and signs people out at the end. Websites stay open.</li>
+                    <li>Download one room's week as an .ics file for your own calendar. Times use the time zone of your organization.</li>
+                </ul>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Who can do what</strong><span>Anyone with <code translate="no">classroom.view</code> can look and download. Booking needs <code translate="no">classroom.manage</code>.</span></div></x-ui.alert>
+            </section>
+
+            <section id="guide-power-schedules" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Power schedules</h2>
+                <p class="dk-lead">Turn lab PCs off at night and on in the morning, and see roughly how much energy that saves. Open <strong>Devices, Power schedules</strong>.</p>
+                <ol class="dk-steps">
+                    <li>Create a schedule: pick rooms (groups) or single PCs, the weekdays, a wake time, a shutdown time, the time zone and any holidays.</li>
+                    <li>At the shutdown time each online PC that is not busy gets the normal shutdown command. A PC is busy when a class is running in its room, in a maintenance window, during an update run or in a blackout period.</li>
+                    <li>At the wake time, offline PCs get a Wake-on-LAN signal sent through another online PC on the same network. If there is no such PC, the page says so plainly.</li>
+                </ol>
+                <ul class="dk-list">
+                    <li><strong>Signed-in people:</strong> "Don't shut down a PC while someone is signed in" is on by default. A PC with someone signed in stays on; a PC with nobody signed in shuts down one minute after the check. Untick it (and confirm) to shut down signed-in PCs too, after a warning of zero to thirty minutes.</li>
+                    <li>Each action runs once, at most ten minutes late. The results are listed per PC.</li>
+                    <li><strong>Energy saved:</strong> the last thirty days, from the hours off after confirmed shutdowns times the watts per PC (default sixty). You can add a price and a currency label. It is an estimate and is never measured.</li>
+                    <li>Creating or enabling a schedule, <strong>Run shutdown now</strong> and <strong>Wake now</strong> ask for your password and are written to the audit log.</li>
+                </ul>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions and command</strong><span><code translate="no">power.view</code> to look, <code translate="no">power.manage</code> to change. The scheduler runs <code translate="no">dms:power:tick</code> every minute.</span></div></x-ui.alert>
+            </section>
+
             <section id="guide-assets-helpdesk" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Guide</p>
                 <h2>Assets and helpdesk</h2>
@@ -1103,6 +1140,23 @@ Students
                     <li><strong>Helpdesk:</strong> tickets (incident, request, change, maintenance) with SLA targets you configure, comments, attachments and links to devices and assets. Critical protection, security and patch events open an incident by themselves. A secret-link form lets people without an account send requests.</li>
                     <li>An AI assistant may draft replies. A person must publish them.</li>
                 </ul>
+            </section>
+
+            <section id="guide-software-usage" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Software usage</h2>
+                <p class="dk-lead">Find out which licensed programs people really use, and whether you pay for seats nobody needs. Open <strong>Software and updates, Software usage</strong>.</p>
+                <ol class="dk-steps">
+                    <li>Agents of version <code translate="no">1.14.0</code> or newer note once a minute which programs run in a signed-in session. They store no user names, command lines or window titles, and send daily minutes and launches per program about once an hour.</li>
+                    <li>Add a licensed program: the file name of the program (for example <code translate="no">stats.exe</code>), optionally the installed-software name so installs can be counted, the number of seats and the cost per seat. On the <strong>All programs</strong> tab use <strong>Track as a licensed program</strong>.</li>
+                    <li>Choose a period of thirty, ninety or three hundred sixty-five days. For each program you see the PCs that used it, the total hours, the busiest day, the PCs where it is installed but unused, the suggested number of seats and the possible saving.</li>
+                </ol>
+                <ul class="dk-list">
+                    <li>Suggested seats are the busiest day, scaled to the share of PCs that reported. The installed count shows Unknown when installs cannot be matched.</li>
+                    <li>Every program has a detail page, a CSV export and a panel on the PC's own page.</li>
+                    <li>Usage is kept for four hundred days. <code translate="no">dms:software-usage:prune</code> removes older data every day.</li>
+                </ul>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions</strong><span><code translate="no">software_usage.view</code> to look, <code translate="no">software_usage.manage</code> to add programs and change settings.</span></div></x-ui.alert>
             </section>
 
             <section id="guide-lockdown" class="dk-section" data-docs-section>
@@ -1352,10 +1406,36 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                 </ul>
             </section>
 
+            <section id="guide-health-check" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>Health check</h2>
+                <p class="dk-lead">One button that tests DMS from the server to a real PC. Open <strong>Settings, Health check</strong>. It is optional, and it needs <code translate="no">settings.manage</code>.</p>
+                <ul class="dk-list">
+                    <li><strong>The server:</strong> the database, pending migrations, the scheduler and queue heartbeats, storage, command signing, the agent release file, the engine release, backups and the server disk.</li>
+                    <li><strong>One always-on test PC:</strong> it must be online, answer a diagnostics job within five minutes and have no critical findings. Choose it in the settings of the page.</li>
+                    <li>It runs every day at <code translate="no">04:10</code>, once after each upgrade, and when you click <strong>Run now</strong>. The last twenty runs are listed.</li>
+                    <li>The Overview shows an attention item when a test fails or warns, and "Health check passed" otherwise.</li>
+                </ul>
+                <p>On the server you can also run <code translate="no">php artisan dms:health-check</code>. A failed test says what to fix. If it points at one PC, continue with <a href="#guide-diagnose-pc">Diagnose this PC</a>.</p>
+            </section>
+
+            <section id="guide-diagnose-pc" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>Diagnose this PC</h2>
+                <p class="dk-lead">The first click for one broken PC. Open the computer and click <strong>Diagnose this PC</strong>.</p>
+                <ul class="dk-list">
+                    <li>The PC checks its disks, important services, DNS, network reachability and recent event log problems. DMS adds what it knows: last seen, failed jobs, protection and application control state, a pending restart and printing sync.</li>
+                    <li>You get the findings worst first, each with a plain next step. Nothing on the PC is changed.</li>
+                    <li>It needs agent <code translate="no">1.14.0</code> or newer and the PC online. Otherwise you still get a server-only result that says why.</li>
+                    <li>The last ten diagnoses of each PC are kept. <code translate="no">devices.diagnose</code> starts one and <code translate="no">devices.read</code> shows the results.</li>
+                </ul>
+            </section>
+
             <section id="debug-path" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Reference</p>
                 <h2>When something does not work: check in this order</h2>
                 <p class="dk-lead">Most problems are found in the first two stages. Go down the list and stop at the first stage that is not OK: fixing it often fixes everything below it.</p>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">One PC is broken?</strong><span>Open the computer and click <a href="#guide-diagnose-pc">Diagnose this PC</a> first. It lists what is wrong, worst first. To test the whole system, run the <a href="#guide-health-check">Health check</a>.</span></div></x-ui.alert>
                 <figure class="dk-figure">
                     <img src="{{ asset('images/docs/debug-path.svg') }}" alt="Flowchart: check six stages from top to bottom. 1 the server and its background services, 2 HTTPS and the address, 3 the agent on the PC, 4 the job result, 5 the module's own page, 6 the audit log. Stop at the first stage that is not OK." loading="lazy">
                     <figcaption>The debugging order. Stop at the first stage that is not OK.</figcaption>

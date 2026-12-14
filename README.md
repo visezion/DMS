@@ -397,6 +397,7 @@ Contributions follow the same path: a pull request to `main` with green checks. 
 | Setup path and debugging order, with pictures | [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) ([Türkçe](docs/GETTING_STARTED.tr.md)) |
 | Daily operations and incidents | [`docs/runbooks/operations.md`](docs/runbooks/operations.md) |
 | Every function, page and API | [`docs/FUNCTIONS_GUIDE.md`](docs/FUNCTIONS_GUIDE.md) |
+| Diagnose this PC, health check, software usage, power schedules, room calendar | [`DIAGNOSTICS.md`](docs/DIAGNOSTICS.md) ([Türkçe](docs/DIAGNOSTICS.tr.md)), [`HEALTH_CHECK.md`](docs/HEALTH_CHECK.md) ([Türkçe](docs/HEALTH_CHECK.tr.md)), [`SOFTWARE_USAGE.md`](docs/SOFTWARE_USAGE.md) ([Türkçe](docs/SOFTWARE_USAGE.tr.md)), [`POWER_SCHEDULES.md`](docs/POWER_SCHEDULES.md) ([Türkçe](docs/POWER_SCHEDULES.tr.md)), [`ROOM_CALENDAR.md`](docs/ROOM_CALENDAR.md) ([Türkçe](docs/ROOM_CALENDAR.tr.md)) |
 | Identity and Windows sign-in | [`IDENTITY.md`](docs/strategy/IDENTITY.md), [`IDENTITY_LOGON_CONTRACT.md`](docs/strategy/IDENTITY_LOGON_CONTRACT.md) |
 | Integrations framework | [`INTEGRATIONS_FRAMEWORK.md`](docs/strategy/INTEGRATIONS_FRAMEWORK.md) |
 | Setup wizard, certificates, `dmsctl` | [`SETUP_AND_PKI.md`](docs/strategy/SETUP_AND_PKI.md) |

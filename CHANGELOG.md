@@ -12,6 +12,43 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Added
 
+- **Diagnose this PC.** A new panel on the device page answers "why is this PC not working?" in one click. The PC checks
+  itself (disk space, pending restart, the DMS and Windows services it needs, whether it can reach the DMS server, the most
+  frequent errors in its System and Application event logs, the agent's own recent warnings) and DMS adds what the server
+  knows (last seen, failed jobs, protection and application control state, printing). The result is a list of findings,
+  worst first, each with a plain next step: for example a program that fails with a side-by-side error is missing its
+  Visual C++ runtime. Nothing on the PC is changed. Every text is stripped of passwords, tokens and keys before it leaves
+  the PC. Needs agent 1.14.0; an offline PC or an older agent gets the server's part at once with the reason. The last 10
+  diagnoses per PC are kept. New permission `devices.diagnose`; requests are audited.
+- **Health check: a self-test after every upgrade.** Settings, Health check tests the server (database, pending
+  migrations, scheduler and queue, storage, command signing, the agent release file, the engine release, backups, disk
+  space) and one test PC you choose (online, answers a diagnosis within five minutes, no critical findings). It runs by
+  itself once after every upgrade and every day, and with Run now. Overview shows a warning when a check failed and a quiet
+  "Health check passed" line otherwise. Getting started has an optional step for it. Command `dms:health-check`.
+- **Software usage (license metering).** Agents 1.14.0 and newer note once a minute which programs run in signed-in
+  sessions and report minutes and launches per program and day once an hour (no user names, command lines or window
+  titles). On the new Software usage page you list the programs you pay for (file name such as `stats.exe`, seats, cost
+  per seat) and see for 30, 90 or 365 days how many PCs used each one, the hours, the busiest day, the PCs where it is
+  installed but unused, the suggested number of seats and the possible saving. An All programs tab, a program page, a CSV
+  export and a panel on the PC page. DMS never uninstalls anything by itself. Usage is kept 400 days. New permissions
+  `software_usage.view` and `software_usage.manage`.
+- **Power schedules.** Wake lab PCs before the first class and shut them down after the last one, per room (group) or PC,
+  on chosen weekdays, with holidays and a time zone. A PC with someone signed in is left on by default; a PC that is in a
+  running class, maintenance window, update run or blackout period is left alone. Wake-up uses Wake-on-LAN through another
+  online PC on the same network and says so when there is none. Each run keeps the result per PC, and the list shows an
+  estimate of the energy saved from the watts per PC you enter (an estimate, never presented as measured). Creating,
+  enabling, Run shutdown now and Wake now ask for your password and are audited. New permissions `power.view` and
+  `power.manage`. The "Recurring power schedule" policy preset stays, but power schedules are the better choice.
+- **Room calendar.** Classrooms has a Calendar tab: the week of every room or one room, with exam classes marked and the
+  running class highlighted, and per room "Now: ... until ..." or "Free until ...". Book an exam or a class in under a
+  minute (click an empty hour); the booking is a one-time timetable class, so exam mode starts and stops by itself. A
+  booking over another class in the same room is refused unless you tick Book anyway; a maintenance window over the
+  room's PCs gives a warning. If there is no exam profile, one click creates a standard one. A room's week can be
+  downloaded as an `.ics` calendar file.
+- **Agent 1.14.0** has the `collect_diagnostics` job and the program usage meter (state in `ProgramData\DMS\usage`,
+  readable by SYSTEM and Administrators only, never able to stop the service). An agent built without an explicit version
+  now reports 1.14.0 instead of 1.0.0, the upload form needs a version number the agent can report, and
+  `dms:agent:release build` refuses numbers below 1.14.0.
 - **Getting started: a setup checklist with a production sign-off.** A new page under Overview lists every step to do
   before DMS is used for real, in the order that works, in four parts: secure the server (HTTPS, two-step sign-in, a
   second administrator, recent backups, background services), connect your organization (name, user directory, Windows

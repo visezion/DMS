@@ -441,6 +441,26 @@ Kaynak: `backend/routes/printing.php` (`admin.printing.*`), `backend/app/Http/Co
 - Ajan işi `print_capture` (ajan 1.13.0+, salt okunur, yalnızca Yazdırma modülü tarafından oluşturulur): bilgisayar kurulu bir yazıcının özelliklerini ve seçeneklerini, geçerli ayarlarını ve PrintTicket'ını okur; sonuç `print_captures` içinde saklanır (200 seçenekten en fazla 100 özellik) ve profil düzenleyicisinin Gelişmiş seçimlerini doldurur.
 - PaperCut istemci sayfası `GET /admin/printing/papercut-client`: kendi PaperCut sunucunuzun istemci klasörünün ZIP'ini yükleyin (DMS MSI'yi ve yanındaki dosyaları denetler ve paketi oluşturur), bilgisayarlar başka bir adres kullanacaksa sunucu adresini ayarlayın, istemciyi alacak grupları işaretleyin.
 
+### 1.20 Bu bilgisayarı tanıla ve Sağlık denetimi
+Kaynak: `backend/routes/diagnostics.php`, `docs/DIAGNOSTICS.tr.md`, `docs/HEALTH_CHECK.tr.md`. Bilgisayar tarafı için ajan 1.14.0 veya daha yenisi gerekir.
+- Bu bilgisayarı tanıla (Cihaz Detayı): `POST /admin/devices/{device}/diagnose` (`admin.devices.diagnose`, `devices.diagnose`, salt okunur `collect_diagnostics` ajan işini kuyruğa alır), `GET /admin/devices/{device}/diagnose/status` (`admin.devices.diagnose.status`, `devices.read`, JSON). Sonuç bulguları en kötüden başlayarak bir sonraki adımla listeler; bilgisayar başına son 10 sonuç saklanır. Kullanılabilir ajan yoksa veya bilgisayar çevrimdışıysa sonuç yalnızca sunucuya aittir ve nedenini söyler. Bilgisayarda hiçbir şey değiştirilmez.
+- Sağlık denetimi (Ayarlar, Sağlık denetimi): `GET /admin/health-check` (`admin.health-check`), `POST .../health-check/settings` (`admin.health-check.settings`, test bilgisayarını seçer), `POST .../health-check/run` (`admin.health-check.run`, Şimdi çalıştır), `GET .../health-check/status` (`admin.health-check.status`, JSON). Hepsi `settings.manage` ister. Sunucuyu (veritabanı, bekleyen geçişler, zamanlayıcı ve kuyruk nabızları, depolama, komut imzalama, ajan sürüm dosyası, motor sürümü, yedekler, disk) ve her zaman açık bir test bilgisayarını (çevrimiçi, 5 dakika içinde bir tanılama işini yanıtlar, kritik bulgu yok) sınar. Her gün 04:10'da, bir yükseltmeden sonra bir kez ve Şimdi çalıştır ile çalışır; son 20 çalışma saklanır ve Genel bakış, hata veya uyarıda bir dikkat öğesi gösterir.
+- Komutlar: `dms:health-check` ve `dms:health:tick` (bkz. 3).
+
+### 1.21 Yazılım kullanımı
+Kaynak: `backend/routes/software-usage.php` (`admin.software-usage.*`), `docs/SOFTWARE_USAGE.tr.md`. Menü: Yazılım ve güncellemeler, Yazılım kullanımı.
+- Sayfalar (`software_usage.view`): `GET /admin/software-usage` (30, 90 veya 365 gün için lisanslı programlar), `.../all` (tüm programlar, "Lisanslı program olarak izle" ile), `.../programs/{id}` (program ayrıntısı), `.../export` (CSV). Eylemler (`software_usage.manage`): `GET .../programs/new`, `.../programs/{id}/edit`, `POST .../programs`, `.../programs/{id}` (güncelle), `.../programs/{id}/delete`, `.../settings` (para birimi etiketi). Bilgisayar sayfasında bir kullanım paneli vardır.
+- Veri ajan 1.14.0+ sürümünden gelir: etkileşimli oturumlarda hangi programların çalıştığını dakikada bir not eder (kullanıcı adı, komut satırı veya pencere başlığı yok) ve program başına günlük dakika ve başlatma sayısını yaklaşık saatte bir `POST /api/v1/device/usage-report` adresine gönderir (cihaz kimlik doğrulaması). 400 gün saklanır; `dms:software-usage:prune` daha eski satırları siler.
+
+### 1.22 Güç programları
+Kaynak: `backend/routes/power.php` (`admin.power.*`), `docs/POWER_SCHEDULES.tr.md`. Menü: Cihazlar, Güç programları.
+- Sayfalar: `GET /admin/power-schedules` (`power.view`), `.../{id}` (`power.view`, bilgisayar başına sonuçlar), `.../new` ve `.../{id}/edit` (`power.manage`). Eylemler (`power.manage`): `POST /admin/power-schedules` (oluştur), `.../{id}` (güncelle), `.../{id}/toggle`, `.../{id}/delete`, `.../settings` (bilgisayar başına watt, fiyat, para birimi etiketi), `.../{id}/run/{action}` (`shutdown` veya `wake`: Kapatmayı şimdi çalıştır, Şimdi uyandır).
+- Bir program odaları (grupları) veya bilgisayarları, hafta içi günleri, açılış saatini, kapanış saatini, saat dilimini ve tatilleri içerir. Kapanış saatinde meşgul olmayan (odasında ders, bakım penceresi, güncelleme çalışması, yasak dönem) her çevrimiçi bilgisayar normal güç komutunu alır; biri oturum açmış bilgisayar, kutunun işareti kaldırılmadıkça açık bırakılır (kaldırılırsa 0 ile 30 dakika uyarı). Açılış saatinde çevrimdışı bilgisayarlara aynı ağdaki başka bir çevrimiçi bilgisayar üzerinden Wake-on-LAN gönderilir. Her eylem bir kez ve en fazla 10 dakika gecikmeyle çalışır. Tasarruf edilen enerji (son 30 gün) bir tahmindir. Oluşturma, etkinleştirme, Kapatmayı şimdi çalıştır ve Şimdi uyandır parola ister ve denetlenir. `dms:power:tick` (her dakika) ile yürütülür.
+
+### 1.23 Oda takvimi
+Kaynak: `backend/routes/classroom.php` (`admin.classroom.calendar*`), `docs/ROOM_CALENDAR.tr.md`. Menü: Sınıflar, Takvim.
+- `GET /admin/classrooms/calendar` (tüm odaların veya tek odanın hafta tablosu; `classroom.view`), `GET .../calendar/rooms/{roomId}.ics` (bir odanın haftasını indir; `classroom.view`), `POST .../calendar/book` (sınav veya dersi tek seferlik ders programı dersi olarak rezerve et; `classroom.manage`; aynı odadaki çakışma "Yine de rezerve et" seçilmedikçe reddedilir, bakım penceresi uyarı verir), `POST .../calendar/exam-profile` (standart sınav profilini oluştur; `classroom.manage`). Saatler kurumun saat dilimini kullanır.
+
 ## 2. API İşlevleri (`/api/v1`)
 Kaynak: `backend/routes/api.php`
 
@@ -457,6 +477,7 @@ Kaynak: `backend/routes/api.php`
 - `POST /api/v1/device/job-ack` -> komut alındısını onayla
 - `POST /api/v1/device/job-result` -> yürütme sonucunu yükle
 - `POST /api/v1/device/compliance-report` -> uyumluluk raporunu yükle
+- `POST /api/v1/device/usage-report` -> günlük program kullanım dakikalarını ve başlatma sayılarını yükle (ajan 1.14.0+, cihaz kimlik doğrulaması; bkz. 1.21)
 - `POST /api/v1/device/behavior-log` -> davranışsal telemetri olaylarını al (oturum açma/uygulama başlatma/dosya erişimi)
 - `GET /api/v1/device/packages/{packageVersionId}/download-meta` -> paket üst verisini getir (URI/özet/boyut). Cihaz istek imzalamayı gerektirir ve sürüm çağıran cihaza atanmış olmalıdır (aksi halde 404)
 
@@ -553,6 +574,15 @@ Kaynak: `backend/routes/console.php`
   - Yazdırma (1.19). Her 5 dakikada, kuruluş başına: istenen yazıcıları son uygulananlardan farklı olan her bilgisayar için bir `print_sync` kuyruğa alır (geri çekilmeye uyarak), reddedilen bilgisayarları yeniden denetler (örneğin bir ajan yükseltmesinden sonra) ve önbellekteki PaperCut durumunu yeniler. Yazdırması kapalı bir kuruluş için hiçbir şey yapmaz.
 - `php artisan dms:gpo:tick`
   - Grup İlkesi (1.13). Modül kapalıyken bekleyen `gpo_refresh` ve `gpo_report` işlerini ve çalıştırmalarını iptal eder. Aksi halde, ajan 1.7.9 veya üstü olan çevrimiçi, etki alanına katılmış bilgisayarlardan, raporları `gpo.report_interval_hours` süresinden (varsayılan 24; 0 kapatır) eskiyse yeni bir rapor ister; çalıştırma başına en fazla 50. Saatlik zamanlanır.
+
+- `php artisan dms:health-check [--trigger=manual|upgrade|daily]`
+  - Sağlık denetimini (1.20) çalıştırır: sunucu testleri ve test bilgisayarı. Her gün 04:10'da zamanlanır (`--trigger=daily`); bir yükseltmeden sonra da bir kez başlatılır.
+- `php artisan dms:health:tick`
+  - Sağlık denetimi (1.20). Her dakika: bekleyen bir çalışmayı başlatır, test bilgisayarı yanıt vermiş veya zaman aşımına uğramış çalışmaları bitirir ve dikkat öğesini ekler veya kaldırır.
+- `php artisan dms:power:tick`
+  - Güç programları (1.22). Her dakika: etkin programların zamanı gelen kapatma ve uyandırma eylemlerini kuyruğa alır, meşgul bilgisayarları atlar ve sonuçları bilgisayar bazında kaydeder.
+- `php artisan dms:software-usage:prune [--days=400]`
+  - Yazılım kullanımı (1.21). `--days` değerinden (varsayılan 400) eski kullanım satırlarını siler. Her gün 03:55'te zamanlanır.
 
 ## 4. Arka Uç Betik İşlevleri
 Kaynak klasör: `backend/scripts`

@@ -441,6 +441,26 @@ Source: `backend/routes/printing.php` (`admin.printing.*`), `backend/app/Http/Co
 - Agent job `print_capture` (agent 1.13.0+, read only, made only by the Printing module): the PC reads one installed printer's features and options, its current settings and its PrintTicket; the result is stored in `print_captures` (at most 100 features of 200 options) and fills the Advanced choices of the profile editor.
 - PaperCut client page `GET /admin/printing/papercut-client`: upload the ZIP of the client folder of your own PaperCut server (DMS checks the MSI and the files next to it and makes the package), set the server address if the PCs must use another one, tick the groups that get the client.
 
+### 1.20 Diagnose this PC and Health check
+Source: `backend/routes/diagnostics.php`, `docs/DIAGNOSTICS.md`, `docs/HEALTH_CHECK.md`. Needs agent 1.14.0 or newer for the PC part.
+- Diagnose this PC (Device Detail): `POST /admin/devices/{device}/diagnose` (`admin.devices.diagnose`, `devices.diagnose`, queues the read-only agent job `collect_diagnostics`), `GET /admin/devices/{device}/diagnose/status` (`admin.devices.diagnose.status`, `devices.read`, JSON). The result lists findings worst first with a next step; the last 10 per PC are kept. Without a usable agent or while the PC is offline the result is server-only and says why. Nothing on the PC is changed.
+- Health check (Settings, Health check): `GET /admin/health-check` (`admin.health-check`), `POST .../health-check/settings` (`admin.health-check.settings`, chooses the test PC), `POST .../health-check/run` (`admin.health-check.run`, Run now), `GET .../health-check/status` (`admin.health-check.status`, JSON). All need `settings.manage`. It tests the server (database, pending migrations, scheduler and queue heartbeats, storage, command signing, agent release file, engine release, backups, disk) and one always-on test PC (online, answers a diagnostics job within 5 minutes, no critical findings). It runs daily at 04:10, once after an upgrade and on Run now; the last 20 runs are kept and the Overview shows an attention item on a failure or warning.
+- Commands: `dms:health-check` and `dms:health:tick` (see 3).
+
+### 1.21 Software usage
+Source: `backend/routes/software-usage.php` (`admin.software-usage.*`), `docs/SOFTWARE_USAGE.md`. Menu: Software and updates, Software usage.
+- Pages (`software_usage.view`): `GET /admin/software-usage` (licensed programs for 30, 90 or 365 days), `.../all` (all programs, with "Track as a licensed program"), `.../programs/{id}` (program detail), `.../export` (CSV). Actions (`software_usage.manage`): `GET .../programs/new`, `.../programs/{id}/edit`, `POST .../programs`, `.../programs/{id}` (update), `.../programs/{id}/delete`, `.../settings` (currency label). The PC page has a usage panel.
+- Data comes from agent 1.14.0+: it notes once a minute which programs run in interactive sessions (no user names, command lines or window titles) and sends daily minutes and launches per program about once an hour to `POST /api/v1/device/usage-report` (device authentication). Kept 400 days; `dms:software-usage:prune` removes older rows.
+
+### 1.22 Power schedules
+Source: `backend/routes/power.php` (`admin.power.*`), `docs/POWER_SCHEDULES.md`. Menu: Devices, Power schedules.
+- Pages: `GET /admin/power-schedules` (`power.view`), `.../{id}` (`power.view`, results per PC), `.../new` and `.../{id}/edit` (`power.manage`). Actions (`power.manage`): `POST /admin/power-schedules` (create), `.../{id}` (update), `.../{id}/toggle`, `.../{id}/delete`, `.../settings` (watts per PC, price, currency label), `.../{id}/run/{action}` (`shutdown` or `wake`: Run shutdown now, Wake now).
+- A schedule has rooms (groups) or PCs, weekdays, wake time, shutdown time, time zone and holidays. At shutdown time every online PC that is not busy (class in its room, maintenance window, update run, blackout) gets the normal power command; a PC with someone signed in is left on unless the box is unticked (then 0 to 30 warning minutes). At wake time offline PCs get Wake-on-LAN through another online PC on the same network. Each action runs once, at most 10 minutes late. Energy saved (last 30 days) is an estimate. Creating, enabling, Run shutdown now and Wake now ask for the password and are audited. Driven by `dms:power:tick` (every minute).
+
+### 1.23 Room calendar
+Source: `backend/routes/classroom.php` (`admin.classroom.calendar*`), `docs/ROOM_CALENDAR.md`. Menu: Classrooms, Calendar.
+- `GET /admin/classrooms/calendar` (week grid of every room or one room; `classroom.view`), `GET .../calendar/rooms/{roomId}.ics` (download one room's week; `classroom.view`), `POST .../calendar/book` (book an exam or class as a one-time timetable class; `classroom.manage`; an overlap in the same room is refused unless "Book anyway", a maintenance window gives a warning), `POST .../calendar/exam-profile` (create the standard exam profile; `classroom.manage`). Times use the organization time zone.
+
 ## 2. API Functions (`/api/v1`)
 Source: `backend/routes/api.php`
 
@@ -457,6 +477,7 @@ Source: `backend/routes/api.php`
 - `POST /api/v1/device/job-ack` -> acknowledge command receipt
 - `POST /api/v1/device/job-result` -> upload execution result
 - `POST /api/v1/device/compliance-report` -> upload compliance report
+- `POST /api/v1/device/usage-report` -> upload daily program usage minutes and launches (agent 1.14.0+, device authentication; see 1.21)
 - `POST /api/v1/device/behavior-log` -> ingest behavioral telemetry events (logon/app launch/file access)
 - `GET /api/v1/device/packages/{packageVersionId}/download-meta` -> fetch package metadata (URI/hash/size). Requires device request signing and the version must be assigned to the calling device (404 otherwise)
 
@@ -553,6 +574,15 @@ Source: `backend/routes/console.php`
   - Printing (1.19). Every 5 minutes, per organization: queues a `print_sync` for each PC whose desired printers differ from what was last applied (respecting back-off), re-checks refused PCs (for example after an agent upgrade) and refreshes the cached PaperCut status. Does nothing for an organization with printing off.
 - `php artisan dms:gpo:tick`
   - Group Policy (1.13). While the module is off it cancels waiting `gpo_refresh` and `gpo_report` jobs and their runs. Otherwise it asks online, domain-joined PCs with agent 1.7.9 or later for a fresh report when theirs is older than `gpo.report_interval_hours` (default 24; 0 turns it off), at most 50 per run. Scheduled hourly.
+
+- `php artisan dms:health-check [--trigger=manual|upgrade|daily]`
+  - Runs the health check (1.20): server tests and the test PC. Scheduled daily at 04:10 (`--trigger=daily`); also started once after an upgrade.
+- `php artisan dms:health:tick`
+  - Health check (1.20). Every minute: starts a waiting run, finishes runs whose test PC answered or timed out and raises or clears the attention item.
+- `php artisan dms:power:tick`
+  - Power schedules (1.22). Every minute: queues the due shutdown and wake actions of enabled schedules, skips busy PCs and records results per PC.
+- `php artisan dms:software-usage:prune [--days=400]`
+  - Software usage (1.21). Deletes usage rows older than `--days` (default 400). Scheduled daily at 03:55.
 
 ## 4. Backend Script Functions
 Source folder: `backend/scripts`

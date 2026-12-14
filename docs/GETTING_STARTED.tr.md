@@ -50,6 +50,7 @@ DMS dört bölümde kurulur. Bunları bu sırayla yapın. Düz çerçeveli kutul
 | Kurulacak yazılım | İsteğe bağlı | Yazılım Paketleri |
 | Bir ilke atanmış | İsteğe bağlı | İlkeler, bir gruba atanır |
 | Koruma motoru hazır (DMS kendisi derler) | İsteğe bağlı | Koruma (DMS Freeze) |
+| Bir test bilgisayarında sağlık denetimi geçiyor | İsteğe bağlı | Ayarlar, Sağlık denetimi (sunucuyu ve her zaman açık bir bilgisayarı sınar; her gün çalışır) |
 | Yazıcılar bilgisayarlara ulaşıyor | İsteğe bağlı | Yazdırma |
 
 ## Başlarken sayfası
@@ -67,6 +68,8 @@ DMS dört bölümde kurulur. Bunları bu sırayla yapın. Düz çerçeveli kutul
 ## Bir şey çalışmadığında: şu sırayla kontrol edin
 
 Tamam olmayan ilk aşamada durun: onu düzeltmek çoğu zaman altındakilerin hepsini düzeltir.
+
+Tek bir bilgisayar mı bozuk? Bilgisayarı açın ve önce **Bu bilgisayarı tanıla** düğmesine tıklayın. Bilgisayarı denetler ve neyin yanlış olduğunu en kötüden başlayarak, bir sonraki adımla listeler. Tüm sistemi sınamak için **Ayarlar, Sağlık denetimi** sayfasını çalıştırın.
 
 ![Altı hata ayıklama aşamasının akış şeması](../backend/public/images/docs/debug-path.svg)
 

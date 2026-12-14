@@ -50,6 +50,7 @@ DMS is set up in four parts. Do them in this order. Solid boxes are required for
 | Software to install | Optional | Software Packages |
 | A policy is assigned | Optional | Policies, assigned to a group |
 | The protection engine is ready (DMS builds it itself) | Optional | Protection (DMS Freeze) |
+| A health check passes on a test PC | Optional | Settings, Health check (tests the server and one always-on PC; runs daily) |
 | Printers reach the PCs | Optional | Printing |
 
 ## The Getting started page
@@ -67,6 +68,8 @@ After the first sign-in a banner on Overview leads you to this page. "Skip setup
 ## When something does not work: check in this order
 
 Stop at the first stage that is not OK: fixing it often fixes everything below it.
+
+One PC is broken? Open the computer and click **Diagnose this PC** first. It checks the PC and lists what is wrong, worst first, with a next step. To test the whole system, run **Settings, Health check**.
 
 ![Flowchart of the six debugging stages](../backend/public/images/docs/debug-path.svg)
 
