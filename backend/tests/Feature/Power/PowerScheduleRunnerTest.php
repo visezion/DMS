@@ -88,9 +88,9 @@ class PowerScheduleRunnerTest extends TestCase
         $payload = $jobs->first()->payload;
         $this->assertSame('shutdown', $payload['action']);
         $this->assertTrue($payload['only_if_no_users'], 'a signed-in user is never shut down by default');
-        $this->assertSame(600, $payload['delay_seconds']);
+        $this->assertSame(60, $payload['delay_seconds'], 'signed-in people are checked on arrival, so the gap after the check stays one minute');
         $this->assertFalse($payload['force']);
-        $this->assertStringContainsString('shuts down in 10 minutes', $payload['message']);
+        $this->assertStringContainsString('shuts down in 1 minute', $payload['message']);
         $this->assertSame(2, ProtectionCommand::query()->where('action', 'power')->where('origin', 'system')->count());
 
         // A second tick (and a third, a minute later) changes nothing.
@@ -277,12 +277,12 @@ class PowerScheduleRunnerTest extends TestCase
         $this->runner()->tick();
 
         app(PowerSettings::class)->save(100, 0.5, 'EUR');
-        // Down at 18:10:30 UTC, next wake 04:30 UTC on Tuesday: about 10.33 hours, only counted up to "now".
+        // Down at 18:01:30 UTC (one minute after the check), next wake 04:30 UTC on Tuesday: about 10.5 hours, only counted up to "now".
         Carbon::setTestNow(CarbonImmutable::parse('2027-03-02 12:00:00 UTC'));
         $e = app(PowerEnergyEstimator::class)->lastDays(30);
         $this->assertSame(1, $e['shutdowns'], 'a shutdown nobody confirmed saves nothing');
-        $this->assertEqualsWithDelta(10.3, $e['pc_hours'], 0.1);
-        $this->assertEqualsWithDelta(1.0, $e['kwh'], 0.1, '10.3 h x 100 W');
+        $this->assertEqualsWithDelta(10.5, $e['pc_hours'], 0.1);
+        $this->assertEqualsWithDelta(1.0, $e['kwh'], 0.1, '10.5 h x 100 W');
         $this->assertEqualsWithDelta(0.52, $e['cost'], 0.06);
         $this->assertSame('EUR', $e['currency']);
         $this->assertSame(60, PowerSettings::DEFAULT_WATTS);

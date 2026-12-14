@@ -28,6 +28,9 @@ use Illuminate\Support\Str;
  */
 final class PowerScheduleRunner
 {
+    /** Delay of a shutdown that spares signed-in people: they are checked on arrival, so the gap after the check stays short. */
+    public const PROTECTED_DELAY_SECONDS = 60;
+
     public const SENT = 'sent';
     public const CONFIRMED = 'confirmed';
     public const SKIPPED_SIGNED_IN = 'skipped_signed_in';
@@ -123,7 +126,10 @@ final class PowerScheduleRunner
             }
         }
 
-        $delay = max(0, min(30, (int) $schedule->warn_minutes)) * 60;
+        // The agent checks "only if nobody is signed in" when the command arrives, not when the delay ends. With that protection on, a
+        // long warning would only widen the gap in which someone can sign in and still lose their work (nobody is there to read it
+        // anyway), so the PC shuts down one minute after the check. The warning minutes apply when signed-in people are shut down too.
+        $delay = $schedule->skip_if_signed_in ? self::PROTECTED_DELAY_SECONDS : max(0, min(30, (int) $schedule->warn_minutes)) * 60;
         if ($send !== []) {
             $this->submit($schedule, $run, $send, $devices, $entries, [
                 'action' => 'shutdown', 'delay_seconds' => $delay, 'message' => self::message($schedule),
@@ -296,7 +302,7 @@ final class PowerScheduleRunner
 
     public static function message(PowerSchedule $schedule): string
     {
-        $n = (int) $schedule->warn_minutes;
+        $n = $schedule->skip_if_signed_in ? intdiv(self::PROTECTED_DELAY_SECONDS, 60) : (int) $schedule->warn_minutes;
         $when = $n > 0 ? 'This PC shuts down in '.$n.' minute'.($n === 1 ? '' : 's').' (scheduled).' : 'This PC is shutting down now (scheduled).';
 
         return $when.($schedule->skip_if_signed_in ? ' Save your work.' : ' Save your work and sign out.');

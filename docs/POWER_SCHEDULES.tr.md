@@ -38,7 +38,8 @@ Zamanlamanın her PC'si için:
 - **Meşgul**: nedeni belirtilerek dokunulmaz: odasında ders sürüyor (Derslikler), üzerinde bir bakım penceresi veya bakım çalıştırması etkin,
   bir güncelleme çalıştırması çalışıyor veya bir koruma yasak dönemi (örneğin sınav haftası) kapsıyor.
 - Aksi halde DMS normal `power` komutunu gönderir (eylem `shutdown`, köken `system`; diğer tüm komutlarla aynı denetim ve teslim yolu) ve
-  `only_if_no_users` = oturum koruması seçiminiz, `force` = false, `delay_seconds` = uyarı dakikası x 60 ve "Bu PC 10 dakika içinde kapanacak
+  `only_if_no_users` = oturum koruması seçiminiz, `force` = false, `delay_seconds` = oturum açmış kişiler korunuyorsa 60
+  (PC komutu aldığında denetler; uzun bir uyarı yalnızca birinin oturum açabileceği aralığı uzatır), aksi halde uyarı dakikası x 60 ve "Bu PC 10 dakika içinde kapanacak
   (zamanlandı). Çalışmanızı kaydedin." gibi sade bir mesaj ekler.
 - PC, komutu aldığında oturum açmış kullanıcı olup olmadığını kendisi denetler. Biri oturum açmışsa reddeder ve sonuç "Açık bırakıldı: biri
   oturum açmış" olarak kaydedilir. Denetim, uyarı süresinin sonunda değil komut geldiğinde yapılır.

@@ -35,7 +35,7 @@ return [
         'sees' => ['The form only. Nothing happens to a PC until a scheduled time arrives or you press a test button.'],
         'know' => [
             'Times are wall-clock times in the chosen time zone and follow daylight saving changes.',
-            'The warning minutes tell people at the PC how long they have to save their work.',
+            'The warning minutes apply when PCs with someone signed in are shut down too. With the sign-in protection on, a PC with nobody signed in shuts down one minute after the check.',
             'Unticking the sign-in protection box makes the shutdown sign people out. You must confirm that in a second box.',
         ],
         'related' => [['Power schedules', 'admin.power.index']],
