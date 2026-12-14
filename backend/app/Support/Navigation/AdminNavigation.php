@@ -126,6 +126,7 @@ final class AdminNavigation
                     self::item('branding', 'Branding', 'admin.settings.branding', ['admin.settings.branding*'], 'palette'),
                     self::item('integrations', 'Integrations', 'admin.integrations.index', ['admin.integrations*'], 'plug'),
                     self::item('backups', 'Backups and recovery', 'admin.backups.index', ['admin.backups*'], 'hard-drive', ['perm' => [['backup.view', 'backup.manage']], 'data' => 'data-backups-nav']),
+                    self::item('health-check', 'Health check', 'admin.health-check', ['admin.health-check*'], 'heart-pulse', ['perm' => [['settings.manage']], 'data' => 'data-health-nav']),
                     self::item('config-history', 'Configuration history', 'admin.config-history.index', ['admin.config-history*'], 'history', ['perm' => [['config.history.view', 'config.history.rollback']]]),
                     // The page itself requires platform.admin (it manages the internal CA), so the link is only shown to platform admins.
                     self::item('certificates', 'Certificates and trust', 'admin.settings.certificates.index', ['admin.settings.certificates*'], 'file-badge', ['perm' => [['platform.admin']]]),

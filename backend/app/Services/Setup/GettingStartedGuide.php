@@ -10,10 +10,12 @@ use App\Models\ConnectorInstance;
 use App\Models\ControlPlaneSetting;
 use App\Models\Device;
 use App\Models\DeviceGroup;
+use App\Models\Health\HealthCheckRun;
 use App\Models\PackageModel;
 use App\Models\ProtectionEngineRelease;
 use App\Models\User;
 use App\Services\Backup\BackupSettings;
+use App\Services\Health\HealthCheckSettings;
 use App\Services\MfaService;
 use App\Services\Printing\PrintingSettings;
 use App\Services\Settings\SettingsService;
@@ -64,7 +66,7 @@ final class GettingStartedGuide
 
     public static function stepKeys(): array
     {
-        return ['https', 'mfa', 'second_admin', 'backups', 'background', 'organization', 'directory', 'domain', 'email', 'agent', 'enroll', 'groups', 'packages', 'policies', 'protection', 'printing'];
+        return ['https', 'mfa', 'second_admin', 'backups', 'background', 'health_check', 'organization', 'directory', 'domain', 'email', 'agent', 'enroll', 'groups', 'packages', 'policies', 'protection', 'printing'];
     }
 
     /**
@@ -325,6 +327,27 @@ final class GettingStartedGuide
                     return $down === []
                         ? ['done' => true, 'detail' => 'The scheduler and the queue worker are running.']
                         : ['done' => false, 'detail' => 'Not running: '.implode(' and ', $down).'.'];
+                },
+            ],
+
+            [
+                'key' => 'health_check', 'phase' => 'server', 'optional' => true, 'platform' => false,
+                'title' => 'A test PC for the health check',
+                'why' => 'After every upgrade DMS checks itself. With a test PC it also checks that a real PC still answers, so you find a broken upgrade before your users do.',
+                'how' => 'Choose a PC that is always on (a test PC) under Health check and run the check once.',
+                'route' => 'admin.health-check', 'page' => 'Health check', 'action' => 'Open Health check',
+                'check' => function (): array {
+                    if (app(HealthCheckSettings::class)->testDeviceId() === null) {
+                        return ['done' => false, 'detail' => 'No test PC is chosen yet.'];
+                    }
+                    $run = HealthCheckRun::query()->where('status', '!=', HealthCheckRun::RUNNING)->latest('started_at')->first();
+                    if ($run === null) {
+                        return ['done' => false, 'detail' => 'A test PC is chosen, but the health check has not finished a run yet.'];
+                    }
+
+                    return $run->status === HealthCheckRun::PASSED
+                        ? ['done' => true, 'detail' => 'The last health check passed:', 'when' => $run->started_at?->diffForHumans()]
+                        : ['done' => false, 'detail' => 'The last health check did not pass. Open it to see why.'];
                 },
             ],
 

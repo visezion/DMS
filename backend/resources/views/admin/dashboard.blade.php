@@ -44,6 +44,11 @@
             $attention[] = ['tone' => 'warning', 'icon' => 'refresh-cw', 'text' => $retrying.' job run(s) are waiting for a retry.', 'url' => route('admin.jobs'), 'link' => 'Open jobs', 'show' => $can('jobs.read') || $can('jobs.write')];
         }
 
+        $health = $healthCheck ?? null;
+        if (is_array($health) && in_array($health['status'], ['failed', 'warning'], true)) {
+            $attention[] = ['tone' => $health['status'] === 'failed' ? 'danger' : 'warning', 'icon' => 'heart-pulse', 'text' => $health['status'] === 'failed' ? 'The last health check failed.' : 'The last health check found warnings.', 'url' => route('admin.health-check'), 'link' => 'Open health check', 'show' => $can('settings.manage')];
+        }
+
         $quick = array_values(array_filter([
             ['label' => 'Enroll devices', 'icon' => 'plus', 'url' => route('admin.enroll-devices'), 'show' => $can('devices.write')],
             ['label' => 'All devices', 'icon' => 'monitor', 'url' => route('admin.devices'), 'show' => $can('devices.read') || $can('devices.write')],
@@ -71,6 +76,10 @@
     </x-ui.page-header>
 
     @include('admin.partials.getting-started-banner')
+
+    @if(is_array($health ?? null) && ($health['status'] ?? '') === 'passed')
+        <p class="mb-3 flex items-center gap-2 text-xs text-slate-500" data-health-line><x-icon name="heart-pulse" :size="16" /> <span>Health check passed</span> <a class="underline" href="{{ route('admin.health-check') }}" translate="no">{{ $health['at']->diffForHumans() }}</a></p>
+    @endif
 
     @if(! empty($deviceAuthWarning) && (int) ($deviceAuthWarning['unsigned_count'] ?? 0) === 0)
         {{-- Grace (compat) mode is still on but nothing depends on it: suggest strict mode instead of warning. --}}

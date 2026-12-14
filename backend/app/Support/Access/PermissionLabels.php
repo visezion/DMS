@@ -43,6 +43,7 @@ final class PermissionLabels
         'config.history.rollback' => ['Roll back settings', 'Restore an earlier version of the settings.'],
         'device_control.edit' => ['Edit device control rules', 'Create and edit USB and device control policies.'],
         'devices.read' => ['View devices', 'See computers, their details and their status.'],
+        'devices.diagnose' => ['Diagnose computers', 'Ask a computer to check itself (disks, services, network, event log) and read what it reports. Nothing is changed.'],
         'devices.write' => ['Change devices', 'Edit computers, assign tags and send commands to them.'],
         'devices.decommission' => ['Retire devices', 'Retire a computer and remove it from management.'],
         'directory.view' => ['View directory', 'See directory people, groups and synchronization status.'],
