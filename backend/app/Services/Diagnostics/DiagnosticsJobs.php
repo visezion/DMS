@@ -46,6 +46,11 @@ final class DiagnosticsJobs
     ) {
     }
 
+    public static function isDiagnosticsJobType(?string $type): bool
+    {
+        return strtolower(trim((string) $type)) === self::JOB_TYPE;
+    }
+
     /** A diagnosis is a snapshot of now: a failed run is not repeated by itself (the person asks again). */
     public static function disablesAutoRetry(?string $type): bool
     {

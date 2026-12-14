@@ -525,7 +525,11 @@ class DeviceCheckinController extends Controller
             'checkin_id' => $payload['checkin_id'] ?? null,
         ];
         $protectionAck = null;
-        if (is_array($resultPayload) && ($job === null || ProtectionActionCatalog::isProtectionJobType($job->job_type) || array_key_exists('protection', $resultPayload))) {
+        if (is_array($resultPayload) && $job !== null && \App\Services\Diagnostics\DiagnosticsJobs::isDiagnosticsJobType($job->job_type)) {
+            // A diagnosis carries a redacted, shortened copy of the protection report under "protection" and event-log groups under
+            // "events": it must never update the protection state or its events. Key material is still stripped before storage.
+            $resultPayload = ProtectionJobLifecycle::redactResult($resultPayload);
+        } elseif (is_array($resultPayload) && ($job === null || ProtectionActionCatalog::isProtectionJobType($job->job_type) || array_key_exists('protection', $resultPayload))) {
             // Ingest the post-operation protection report and strip recovery key material before the result is stored or audited.
             try {
                 [$resultPayload, $protectionAck] = $this->protectionLifecycle->ingestResultReport($device, $resultPayload, $this->isSignedDeviceRequest($request));

@@ -126,6 +126,24 @@ class DiagnosticsIngestTest extends TestCase
         $this->assertSame('critical', $diagnosis->worst);
     }
 
+    public function test_the_protection_copy_in_a_diagnosis_never_updates_the_protection_state(): void
+    {
+        // The diagnosis carries a shortened, redacted copy of the protection report: feeding it to the protection ingest would
+        // overwrite the real state with altered data (independent review, 2026-12-15).
+        [, $diagnosis, , $run] = $this->request();
+        $run->update(['status' => 'acked']);
+        $lifecycle = \Mockery::mock(\App\Services\Protection\ProtectionJobLifecycle::class)->makePartial();
+        $lifecycle->shouldNotReceive('ingestResultReport');
+        $this->app->instance(\App\Services\Protection\ProtectionJobLifecycle::class, $lifecycle);
+
+        $this->postResult($run, 'success', $this->validReport([
+            'protection' => ['schema' => 'dms.protection.v1', 'mode' => 'frozen', 'engine' => ['installed' => true, 'version' => '0.7.2']],
+        ]))->assertOk();
+
+        $this->assertSame('received', $diagnosis->refresh()->status);
+        $this->assertSame('frozen', $diagnosis->report['protection']['mode'] ?? null, 'the copy is still shown in the diagnosis');
+    }
+
     public function test_a_failed_run_marks_the_diagnosis_failed_and_is_not_retried(): void
     {
         [, $diagnosis, , $run] = $this->request();
