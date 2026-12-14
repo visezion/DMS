@@ -43,6 +43,11 @@ Use this section as a quick map of what the platform does and why it exists.
   - Compilers differ: Windows downloads the .NET SDK pinned in `agent/global.json` (10.x); the Docker image installs
     `DOTNET_CHANNEL` (8.0), whose older C# compiler rejects some code the newer one accepts. The CI job "Agent build on
     Linux" (`.github/workflows/agent-engine.yml`) runs `build-agent.sh` with that SDK on every agent/engine change.
+  - Signing: after the build the server signs the DMS programs (`Dms.*.exe`, `Dms.*.dll`) with its own code-signing certificate
+    (`osslsigncode` in the Docker image, PowerShell `Set-AuthenticodeSignature` on a Windows server), checks every signature and
+    only then takes the SHA-256 of the zip. Agent delivery shows "Signed by <thumbprint>" or "Unsigned" for each release. The
+    agent trusts that one certificate on the PC (code signing only). It gives a verified publisher on your PCs and tamper
+    evidence; it does not improve SmartScreen or antivirus reputation. See `docs/strategy/SETUP_AND_PKI.md`.
   - Example: Activate agent 1.3.0, pilot on one device, then push update to all devices.
 - **Security and operations controls**
   - Meaning: Kill switch, signature/allowlist controls, auth posture, and environment hardening settings.
@@ -129,7 +134,7 @@ Source: `backend/routes/web.php`
 - `POST /admin/packages/hash-from-uri` -> derive SHA256 from package URL
 - `GET /admin/packages/{packageId}` -> package detail
 - `POST /admin/packages` -> create package
-- `POST /admin/packages/{packageId}/versions` -> create package version
+- `POST /admin/packages/{packageId}/versions` -> create package version. Besides the file or link and `install_args_json`/`uninstall_args_json` it takes plain fields: `silent_args` (exe/custom), `msi_args`, `product_code` (`{GUID}`, also used to uninstall an MSI), `winget_id` + `winget_scope` (machine|user), `extract_to` (required for a ZIP) with `clean_target`/`strip_top_level`/`post_install_command`, `uninstall_command`, `remove_path`. A plain field wins over the same JSON key. The page sends it with XHR (progress bar); a JSON request gets `{status, version_id, redirect}` or 422 `{message, errors}` with one message per field, a normal form post is redirected as before. The page fills the form from the newest version (`PackagePayloadBuilder::detectionToForm` turns its detection rule back into the form's type and value).
 - `DELETE /admin/packages/{packageId}` -> delete package
 - `DELETE /admin/packages/{packageId}/versions/{versionId}` -> delete package version
 - `POST /admin/packages/versions/{versionId}/deploy` -> deploy version (queue jobs)
@@ -268,7 +273,7 @@ Check-in never hands out a run whose job is `cancelled` or `expired`. Job status
 
 ### 1.10 Docs, Notes, Profile, Settings, RBAC, Audit
 - Languages: every admin page is available in English and Turkish (Profile > Language, kept per user and in the session). `ApplyLocalizedUiStrings` translates the rendered HTML with `App\Support\UiTextLocalizer` and the phrase dictionaries `backend/lang/tr/runtime.php` (navigation and common words) and `lang/tr/runtime/*.php` (`pages.php`, `docs.php`, `messages.php` generated from translation rounds; `manual.php` maintained by hand): English phrase => Turkish, `#` for a number (`#1`, `#2` reorder). Whole text first, then the number template, then the longest phrases at word boundaries, but only when nothing English is left over (otherwise the text stays English rather than half-translated: "Taşı to Open", a translated word inside a person's name); a text made of parts joined by " · ", " | ", " - ", " — " or ": " (a page title and the organisation name, a label and a value) is translated part by part, each whole or not at all. Laravel's validation messages come from `lang/tr/validation.php`; code, `pre`, form fields and scripts are not translated, except script string literals that are exactly a known phrase. `tests/Feature/Web/TurkishCoverageTest.php` renders every admin page and fails on English left over; `DMS_I18N_REPORT=<file.json> php artisan test --filter=TurkishCoverageTest` lists the missing phrases with their pages.
-- `GET /admin/getting-started` -> onboarding page
+- `GET /admin/getting-started` -> the Getting started checklist (`App\Services\Setup\GettingStartedGuide`): 16 steps in four parts, each `{key, done, optional, skipped, managed, detail}` read from the real state. `GET /admin/getting-started/go/{step}` remembers the step in the session (the layout then shows a "Back to Getting started" bar) and redirects to its page; `POST /admin/getting-started/leave` closes that bar. `POST /admin/getting-started/steps/{step}/skip|unskip` and `POST /admin/getting-started/production` (`ready=1|0`, refused while a required step is missing) need `settings.manage` and are audited (`setup.step.skipped|unskipped`, `setup.production_ready.confirmed|withdrawn`). `POST /admin/getting-started/banner` (`hidden=1|0`) hides or shows the Overview banner for the signed-in admin. Stored in control-plane settings `onboarding.skipped`, `onboarding.production_ready` and `users.onboarding.<id>`.
 - `GET /admin/docs` -> docs page
 - `GET /admin/notes` -> notes page
 - `POST /admin/notes` -> create note
@@ -331,6 +336,7 @@ Every route carries a `permission:protection.*` slug. Pages need `protection.vie
 - `GET /admin/protection/events` -> protection events with filters and a daily trend
 - `GET /admin/protection/recovery` -> key coverage, approvals inbox, issued codes; `POST /admin/protection/recovery/response` -> recovery code response, shown once (`protection.recovery`, throttled; emergency recovery needs the admin's own password in `confirm_password` and the code is issued at once, audited; no second person)
 - `GET /admin/protection/releases` -> engine releases (there is no driver release); `POST .../releases`, `PATCH|DELETE .../releases/{id}`, `POST .../releases/{id}/activate|retire` (`protection.releases`)
+- `POST /admin/protection/releases/build` -> build the engine on this server now (`protection.releases`, throttled 6 per 10 minutes). With a running scheduler it is queued for the next minute; without one it builds during the request. `GET /admin/protection/releases/build-status` (`protection.view`) -> JSON `{status, version, message}` that the page polls while it builds. Releases have an `origin`: `upload`, `registered` or `server_build`.
 - `GET /admin/protection/reports` -> maintenance and command outcomes, attention counts
 - `GET /admin/protection/settings` -> limits, thresholds and the console password; `POST .../settings`, `POST|DELETE .../settings/local-password` (`protection.manage`)
 - `POST /admin/protection/actions` -> start an action on selected devices (runs at once, or opens a review); `GET|POST /admin/protection/actions/review/{token}` -> review (device count, impact, reason) and confirm
@@ -528,6 +534,8 @@ Source: `backend/routes/console.php`
 - `php artisan dms:protection:dispatch-maintenance [--now=<ISO-8601>] [--skip-housekeeping]`
   - Workstation Protection scheduler tick (every minute, without overlapping): opens due maintenance windows, dispatches them in concurrency-limited waves, ends finished windows, expires undelivered commands. Needs `php artisan schedule:run` to run every minute (or the Docker `scheduler` container, or the `dms-scheduler` supervisor program).
   - `--now` evaluates as of another instant (diagnostics: it dispatches real jobs). `--skip-housekeeping` skips the expiry of undelivered commands. Prints counters (windows opened, missed and ended, skipped, dispatched, failed, timed out, commands expired). While the jobs kill switch is on nothing is dispatched.
+- `php artisan dms:protection:engine-build [--if-needed] [--force]`
+  - Builds the protection engine from the shipped source (`../freeze` or `/var/www/freeze`, or `DMS_ENGINE_BUILD_SOURCE_PATH`) with the .NET SDK, signs the DMS programs, registers it for every organization that does not have that version yet and activates it unless an uploaded package is active. `--if-needed` (scheduled every minute) does nothing when every organization has the version or a failure is less than six hours old; `--force` rebuilds and re-registers. Needs about 200 MB free disk space and network access to nuget.org on the first build.
 - `php artisan dms:protection:prune-events [--days=N]`
   - Deletes protection events and finished maintenance runs older than the retention (`--days`, default the setting `protection.events.retention_days`, 365). Commands and audit logs are kept. Scheduled daily at 03:15.
 - `php artisan dms:intelligence:prune [--days=N]`

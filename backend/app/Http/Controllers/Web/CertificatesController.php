@@ -28,6 +28,7 @@ class CertificatesController extends Controller
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
         private readonly TrustRootService $trust,
+        private readonly \App\Services\Trust\CodeSigningService $codeSigning,
     ) {
     }
 
@@ -40,6 +41,7 @@ class CertificatesController extends Controller
             'publicUrls' => (string) $this->settings->get('server.public_urls', ''),
             'deployDir' => $this->pki->deployDirectory(),
             'trustRoot' => $this->trust->status(),
+            'codeSigning' => $this->codeSigning->status(),
             'trustOfferDefault' => $this->trustOfferDefault(),
             'recentDevices' => PkiCertificate::query()->where('kind', 'device')->latest('created_at')->limit(10)->get(),
         ]);
@@ -80,6 +82,55 @@ class CertificatesController extends Controller
     }
 
     /** Always 0: opening the one-time migration window for enrolled agents must be a number the operator types. */
+    /**
+     * Replaces the agent code-signing certificate. Platform administrators only, password confirmed, audited with the old and new
+     * thumbprint (public values). The old private key is deleted; PCs drop the old trust after they run a build signed with the new one.
+     */
+    public function rotateCodeSigning(Request $request): RedirectResponse
+    {
+        $request->validate(['confirm_password' => ['required', 'string', 'max:255']]);
+        $user = $request->user();
+        if (! Hash::check((string) $request->input('confirm_password'), (string) $user->password)) {
+            $this->audit->log('code_signing.rotate.web.denied', 'key_material', 'code_signing', null, ['reason' => 'password_confirmation_failed'], $user->id);
+
+            return back()->withErrors(['confirm_password' => 'Password confirmation failed.']);
+        }
+        try {
+            $before = $this->codeSigning->thumbprint();
+            $key = $this->codeSigning->active() === null ? $this->codeSigning->ensure()['key'] : $this->codeSigning->rotate();
+        } catch (RuntimeException $e) {
+            return back()->withErrors(['code_signing' => $e->getMessage()]);
+        }
+        $this->audit->log('code_signing.rotate.web', 'key_material', $key->kid, ['thumbprint' => $before], ['thumbprint' => $this->codeSigning->thumbprint($key), 'subject' => $key->metadata['subject'] ?? null], $user->id);
+
+        return redirect()->to(route('admin.settings.certificates.index').'#code-signing')
+            ->with('status', 'Agent code-signing certificate replaced. Build a new agent (Agent delivery) and push it: PCs trust the new certificate at their next check-in.');
+    }
+
+    /** Optional RFC 3161 timestamp server used when agents are signed (empty = none). Not a secret; audited. */
+    public function saveCodeSigningTimestamp(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['timestamp_url' => ['nullable', 'string', 'max:255', 'url:https']]);
+        $url = trim((string) ($data['timestamp_url'] ?? ''));
+        if ($url !== '') {
+            // The server contacts this address while it builds: https only, never a private, loopback or link-local target (SSRF guard).
+            try {
+                \App\Integrations\Support\SafeUrl::vet($url);
+            } catch (\InvalidArgumentException) {
+                return back()->withErrors(['timestamp_url' => 'The timestamp server must be an https:// address on a public host (not an IP address or host on a private network, loopback or link-local).'])->withInput();
+            }
+        }
+        $before = $this->codeSigning->timestampUrl();
+        if ($url === '') {
+            $this->settings->forget('code_signing.timestamp_url');
+        } else {
+            $this->settings->set('code_signing.timestamp_url', $url);
+        }
+        $this->audit->log('code_signing.timestamp.web', 'platform_setting', 'code_signing.timestamp_url', ['url' => $before], ['url' => $url !== '' ? $url : null], $request->user()?->id);
+
+        return redirect()->to(route('admin.settings.certificates.index').'#code-signing')->with('status', 'Timestamp server saved.');
+    }
+
     private function trustOfferDefault(): int
     {
         return 0;

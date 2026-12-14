@@ -53,7 +53,7 @@ final class GpoSettingsCatalog
             self::e('user_no_close', 'Remove Shut down, Restart, Sleep and Hibernate', 'desktop', 'USER', self::EXPLORER, 'NoClose', 'REG_DWORD', $on, 'Users can still sign out; the PC can still be restarted by DMS.'),
             self::e('user_no_changing_wallpaper', 'Prevent changing the desktop background', 'desktop', 'USER', 'Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\ActiveDesktop', 'NoChangingWallPaper', 'REG_DWORD', $on),
             self::e('user_wallpaper', 'Desktop wallpaper (file path)', 'desktop', 'USER', self::SYSTEM, 'Wallpaper', 'REG_SZ', null, 'A path every PC can read, for example \\\\server\\share\\wallpaper.jpg or C:\\Windows\\Web\\Wallpaper\\Windows\\img0.jpg.', 260),
-            self::e('user_wallpaper_style', 'Desktop wallpaper style', 'desktop', 'USER', self::SYSTEM, 'WallpaperStyle', 'REG_SZ', ['0' => 'Centre', '1' => 'Tile', '2' => 'Stretch', '3' => 'Fit', '4' => 'Fill', '5' => 'Span']),
+            self::e('user_wallpaper_style', 'Desktop wallpaper style', 'desktop', 'USER', self::SYSTEM, 'WallpaperStyle', 'REG_SZ', ['0' => 'Center', '1' => 'Tile', '2' => 'Stretch', '3' => 'Fit', '4' => 'Fill', '5' => 'Span']),
             self::e('user_hide_drives', 'Hide drives in File Explorer', 'drives', 'USER', self::EXPLORER, 'NoDrives', 'REG_DWORD', [4 => 'Hide C:', 8 => 'Hide D:', 12 => 'Hide C: and D:', 67108863 => 'Hide all drives'], 'Only hides the drive letters; programs can still open files there.'),
             self::e('user_block_drives', 'Prevent access to drives from File Explorer', 'drives', 'USER', self::EXPLORER, 'NoViewOnDrive', 'REG_DWORD', [4 => 'Block C:', 8 => 'Block D:', 12 => 'Block C: and D:', 67108863 => 'Block all drives']),
             self::e('user_removable_deny_all', 'Deny all removable storage (this user)', 'drives', 'USER', self::REMOVABLE, 'Deny_All', 'REG_DWORD', $on),
@@ -127,7 +127,7 @@ final class GpoSettingsCatalog
             self::e('machine_delivery_optimization', 'Delivery Optimization (sharing updates between PCs)', 'updates', 'MACHINE', 'Software\\Policies\\Microsoft\\Windows\\DeliveryOptimization', 'DODownloadMode', 'REG_DWORD', [0 => 'Off (download from Microsoft only)', 1 => 'PCs on the same network share', 2 => 'PCs in the same group share', 99 => 'Simple download', 100 => 'Bypass']),
 
             // Security.
-            self::e('machine_defender_behavior', 'Defender behaviour monitoring', 'security', 'MACHINE', self::DEFENDER.'\\Real-Time Protection', 'DisableBehaviorMonitoring', 'REG_DWORD', [0 => 'On', 1 => 'Off']),
+            self::e('machine_defender_behavior', 'Defender behavior monitoring', 'security', 'MACHINE', self::DEFENDER.'\\Real-Time Protection', 'DisableBehaviorMonitoring', 'REG_DWORD', [0 => 'On', 1 => 'Off']),
             self::e('machine_defender_download_scan', 'Defender scanning of downloads and attachments', 'security', 'MACHINE', self::DEFENDER.'\\Real-Time Protection', 'DisableIOAVProtection', 'REG_DWORD', [0 => 'On', 1 => 'Off']),
             self::e('machine_defender_pua', 'Defender: block potentially unwanted apps', 'security', 'MACHINE', self::DEFENDER, 'PUAProtection', 'REG_DWORD', [1 => 'Block', 2 => 'Audit only', 0 => 'Off']),
             self::e('machine_defender_usb_scan', 'Defender: scan USB drives during full scans', 'security', 'MACHINE', self::DEFENDER.'\\Scan', 'DisableRemovableDriveScanning', 'REG_DWORD', [0 => 'On', 1 => 'Off']),

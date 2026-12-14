@@ -1,6 +1,6 @@
 @props(['name', 'size' => 20, 'label' => null])
 {{--
-    Inline Lucide icon (ISC licence, see resources/icons/LICENSE-lucide.txt). Decorative by default (aria-hidden): keep the text
+    Inline Lucide icon (ISC license, see resources/icons/LICENSE-lucide.txt). Decorative by default (aria-hidden): keep the text
     label next to it. Pass label="..." only for an icon that stands alone, which then gets role="img".
     Sizes used across the dashboard: 16 (inside buttons, badges, nav) and 20 (page headers, stat tiles); 40 for empty states.
 --}}

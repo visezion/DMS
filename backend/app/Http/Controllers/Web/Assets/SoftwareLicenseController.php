@@ -32,7 +32,7 @@ class SoftwareLicenseController extends Controller
     {
         SoftwareLicense::query()->create($this->validated($request, true));
 
-        return back()->with('status', 'Licence added.');
+        return back()->with('status', 'License added.');
     }
 
     public function update(Request $request, string $licenseId): RedirectResponse
@@ -47,14 +47,14 @@ class SoftwareLicenseController extends Controller
         }
         $license->update($data);
 
-        return back()->with('status', 'Licence saved.');
+        return back()->with('status', 'License saved.');
     }
 
     public function destroy(string $licenseId): RedirectResponse
     {
         SoftwareLicense::query()->findOrFail($licenseId)->delete();
 
-        return back()->with('status', 'Licence removed.');
+        return back()->with('status', 'License removed.');
     }
 
     public function planning(Request $request, ReplacementPlanner $planner): View

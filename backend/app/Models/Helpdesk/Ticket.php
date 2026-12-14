@@ -18,7 +18,7 @@ class Ticket extends Model
 
     public const TYPES = ['incident' => 'Incident', 'request' => 'Service request', 'change' => 'Change', 'maintenance' => 'Maintenance'];
     public const PRIORITIES = ['low' => 'Low', 'medium' => 'Medium', 'high' => 'High', 'critical' => 'Critical'];
-    public const STATUSES = ['new' => 'New', 'open' => 'Open', 'pending' => 'Waiting for requester', 'resolved' => 'Resolved', 'closed' => 'Closed', 'cancelled' => 'Cancelled'];
+    public const STATUSES = ['new' => 'New', 'open' => 'Open', 'pending' => 'Waiting for requester', 'resolved' => 'Resolved', 'closed' => 'Closed', 'cancelled' => 'Canceled'];
     public const ACTIVE = ['new', 'open', 'pending'];
     /** Where a ticket came from, as words for a page. */
     public const SOURCES = ['admin' => 'Opened by staff', 'self_service' => 'Request form', 'event' => 'Automatic event'];

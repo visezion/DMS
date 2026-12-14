@@ -40,6 +40,6 @@ final class ConnectorContext
 
     public function __serialize(): array
     {
-        throw new \LogicException('ConnectorContext must not be serialised.');
+        throw new \LogicException('ConnectorContext must not be serialized.');
     }
 }

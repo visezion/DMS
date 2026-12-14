@@ -27,7 +27,7 @@ class WindowsSharesTest extends TestCase
 
     private const PASSWORD = 'S3cret-Pw-77';
 
-    private const WINDOWS = "Disk|C\$|Default share\nIPC|IPC\$|Remote IPC\nPrinter|print\$|Printer Drivers\nPrinter|HP-LaserJet|Floor 1\nPrinter|Lab1|Lab one\nDisk|Docs|Files\nPrinter|bad;name|x\nPrinter|Front Desk|x\nPrinter|Hidden\$|x\nWorkgroup|WORKGROUP|SRV\n";
+    private const WINDOWS = "Disk|C\$|Default share\nIPC|IPC\$|Remote IPC\nPrinter|print\$|Printer Drivers\nPrinter|HP-LaserJet|Floor 1\nPrinter|Lab1|Lab one\nDisk|Docs|Files\nPrinter|bad;name|x\nPrinter|Front\"Desk|x\nPrinter|Hidden\$|x\nWorkgroup|WORKGROUP|SRV\n";
 
     protected function tearDown(): void
     {
@@ -95,7 +95,14 @@ class WindowsSharesTest extends TestCase
         $this->assertSame([['name' => 'HP-LaserJet', 'comment' => 'Floor 1'], ['name' => 'Lab1', 'comment' => 'Lab one']], $r['shares']);
         $this->assertSame(4, $r['dropped']);
         // Visible printer shares DMS cannot use are named (so the page can say what to do); hidden ones ($) are not.
-        $this->assertSame(['bad;name', 'Front Desk'], $r['unusable']);
+        $this->assertSame(['bad;name', 'Front"Desk'], $r['unusable']);
+    }
+
+    public function test_a_share_name_with_single_spaces_is_listed(): void
+    {
+        $r = SmbShareLister::parse("Printer|Front Desk|x\nPrinter|Bad  |x\nPrinter| Lead|y\n");
+        $this->assertSame(['Front Desk', 'Bad', 'Lead'], array_column($r['shares'], 'name'));
+        $this->assertSame([], $r['unusable']);
     }
 
     public function test_the_parser_handles_samba_output_and_limits(): void

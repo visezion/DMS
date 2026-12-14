@@ -264,6 +264,29 @@ class PackagePayloadBuilder
         };
     }
 
+    /**
+     * The package form's type and single value for a stored detection rule (the reverse of {@see detectionFromForm()}), so a new
+     * version can start from the previous one. Null when the rule cannot be shown in the form.
+     *
+     * @param  array<string,mixed>  $rule
+     * @return array{type: string, value: string}|null
+     */
+    public static function detectionToForm(array $rule): ?array
+    {
+        $rule = self::normalizeDetectionRule($rule);
+        if ($rule === null) {
+            return null;
+        }
+
+        return match ($rule['type']) {
+            'file' => isset($rule['path']) ? ['type' => 'file', 'value' => $rule['path']] : null,
+            'product_code' => isset($rule['product_code']) ? ['type' => 'product_code', 'value' => $rule['product_code']] : null,
+            'registry' => isset($rule['path'], $rule['name'], $rule['expected']) ? ['type' => 'registry', 'value' => $rule['path'].'|'.$rule['name'].'|'.$rule['expected']] : null,
+            'version' => isset($rule['path'], $rule['min_version']) ? ['type' => 'version', 'value' => $rule['path'].'|'.$rule['min_version']] : null,
+            default => null,
+        };
+    }
+
     public function resolveArtifactDownloadUrl(PackageFile $file, int $expiresHours, string $publicBaseUrl): string
     {
         $sourceUri = trim((string) ($file->source_uri ?? ''));

@@ -27,7 +27,7 @@ class RelayController extends Controller
         $result = $this->relays->enroll($data['relay_id'], $data['public_key_base64'], $data['enrolment_token'], $data['version'] ?? null, $request->ip());
         if (! $result['ok']) {
             // One answer for every refusal: no hint whether the token, the relay id or the key was wrong.
-            return response()->json(['message' => 'Relay enrolment failed.', 'reason' => 'enrolment_invalid'], 401);
+            return response()->json(['message' => 'Relay enrollment failed.', 'reason' => 'enrolment_invalid'], 401);
         }
 
         return response()->json(['relay_id' => $result['relay']->relay_id]);

@@ -394,6 +394,7 @@ Contributions follow the same path: a pull request to `main` with green checks. 
 | Install a test server and a live server | [`deploy/UBUNTU_GO_LIVE.md`](deploy/UBUNTU_GO_LIVE.md) |
 | Installer options, Docker, Windows Server | [`deploy/README.md`](deploy/README.md), [`deploy/windows/README.md`](deploy/windows/README.md) |
 | Versions, releases, deploying from GitHub | [`docs/RELEASING.md`](docs/RELEASING.md), [`CHANGELOG.md`](CHANGELOG.md) |
+| Setup path and debugging order, with pictures | [`docs/GETTING_STARTED.md`](docs/GETTING_STARTED.md) ([Türkçe](docs/GETTING_STARTED.tr.md)) |
 | Daily operations and incidents | [`docs/runbooks/operations.md`](docs/runbooks/operations.md) |
 | Every function, page and API | [`docs/FUNCTIONS_GUIDE.md`](docs/FUNCTIONS_GUIDE.md) |
 | Identity and Windows sign-in | [`IDENTITY.md`](docs/strategy/IDENTITY.md), [`IDENTITY_LOGON_CONTRACT.md`](docs/strategy/IDENTITY_LOGON_CONTRACT.md) |

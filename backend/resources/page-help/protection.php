@@ -51,7 +51,7 @@ return [
             'Last seen is the last check-in; Last report is the last protection report received.',
         ],
         'know' => [
-            'The action list only contains actions your role may run. Options this engine build refuses are shown greyed out.',
+            'The action list only contains actions your role may run. Options this engine build refuses are shown grayed out.',
             'Before anything is sent you see how many PCs are affected and must confirm; dangerous actions also ask for a reason and your own password.',
             'When you arrive from an Overview task button, a hint at the top explains the next step. "Install" tells you to open the PC first.',
         ],
@@ -106,7 +106,7 @@ return [
         'sees' => [
             'One card per group with its name, description and the number of PCs.',
             'The share of PCs confirmed protected in that group.',
-            'A coloured bar and legend counting the group\'s PCs per status (Protected, Unprotected, Maintenance, Pending restart, Offline, Unsupported, Error, Unknown).',
+            'A colored bar and legend counting the group\'s PCs per status (Protected, Unprotected, Maintenance, Pending restart, Offline, Unsupported, Error, Unknown).',
             'A card for PCs that belong to no group appears when there are such PCs.',
         ],
         'know' => [
@@ -183,7 +183,7 @@ return [
         ],
         'sees' => [
             'A summary: action, who requested it, when, how many PCs, and the reason.',
-            'Status badges with counts: waiting for approval, queued, sent, acknowledged, running, succeeded, failed, expired, cancelled, rejected.',
+            'Status badges with counts: waiting for approval, queued, sent, acknowledged, running, succeeded, failed, expired, canceled, rejected.',
             'The approval box (if any) with its risk level, reason, expiry and decision note.',
             'The commands table: PC, status, details (parameters, error code with a hint, message), created time.',
         ],
@@ -262,7 +262,7 @@ return [
             'The three-step guide: create, assign, optionally push now.',
             'A guide to the protection providers: Auto, Microsoft UWF, DMS Native Protection, DMS Recovery and DMS Kernel Protection.',
             'Per policy: name, slug, status. Per version: number, status, a "not enforced" badge, a one-line summary of the settings, how many PCs it is assigned to, and how many reported it applied.',
-            'Validation result: valid with a normalised copy, or a list of errors with path and code.',
+            'Validation result: valid with a normalized copy, or a list of errors with path and code.',
         ],
         'know' => [
             'A policy carries configuration only. It never forces a freeze or thaw on a PC whose engine is already running, so it cannot undo a thaw or a running maintenance.',
@@ -286,25 +286,23 @@ return [
     ],
 
     'admin.protection.releases' => [
-        'purpose' => 'Manages the protection engine software versions that PCs install and update from.',
+        'purpose' => 'Keeps the protection engine ready for PCs. DMS builds the engine itself from the source it ships with, so normally there is nothing to do here except Install on PCs.',
         'actions' => [
-            'Filter releases by status, channel and platform.',
-            'Activate a release (makes it the "latest" for its channel and platform and retires the one active now), Retire it, or Delete it. Each asks for confirmation. Needs the releases permission.',
-            'The deploy form on a release: pick PCs (a group, matching PCs or all), optionally tick "Install even on devices that already run" the version, then "Review deployment".',
-            '"Edit notes or channel" saves notes and the channel; an active release cannot change channel until retired.',
-            'The release form: enter the version, channel, platform and notes, then upload the package or give a path to a file already in the allowed server folder.',
+            'Install on PCs: choose a group, matching PCs or all, then Review and install. The next page shows exactly which PCs get it and asks you to confirm.',
+            'Build the engine now, Build again or Try again: DMS builds the engine on this server (one to three minutes) and makes it active. Needs the releases permission.',
+            'Use the new engine: shown when an engine uploaded by hand is active and this server has built a newer one.',
+            'Advanced: register an engine package by hand, for example one with the test-signed kernel driver. Then Activate, Retire or Delete it in the list.',
         ],
         'sees' => [
-            'A notice that the native kernel driver is test-signed and lab only.',
-            '"Active releases" with version, channel, platform, how many PCs report it and when it was activated.',
-            'Each release: status (draft, active, retired), channel, platform, file name, size, SHA-256, registered and activated dates, notes.',
-            'Bundled kernel driver details when present: version, protocol, signing, capabilities, a "can protect C:" badge and a "test-signed: lab only" badge.',
+            'At the top, whether the engine is ready, being built or could not be built, and the technical details of the last build.',
+            'A notice that the native kernel driver is test-signed and lab only. A server build never contains the driver.',
+            'Every engine version: status (draft, active, retired), channel, file, size, SHA-256, how many PCs report it, and the bundled driver if there is one.',
         ],
         'know' => [
-            'A new release starts as a draft. The server computes the SHA-256 and size itself, and PCs verify the hash before installing.',
-            'The driver is not deployed on its own; it travels inside the engine package.',
+            'After every DMS upgrade the server builds the new engine version by itself within a few minutes and makes it active, unless an engine uploaded by hand is active.',
+            'Building or activating installs nothing on a PC. Only Install on PCs does, after the review step.',
+            'The server signs its build with its own code-signing certificate, and PCs check the SHA-256 of the package before they install it.',
             'Do not deploy the test-signed driver to PCs you cannot put in test-signing mode.',
-            'Upload size is limited by the server and PHP settings shown on the page; for large packages use the server folder option.',
         ],
         'related' => [
             ['Computers', 'admin.protection.devices'],
@@ -491,7 +489,7 @@ return [
         'sees' => [
             'Columns: Device, Device status, Label, Drive, Host volume, Size, Hidden, Space status, Last report.',
             'A "state" badge marks the engine\'s own state space; it is listed but you do not manage it.',
-            'Space status colours: attached is green, detached is amber, missing or error is red.',
+            'Space status colors: attached is green, detached is amber, missing or error is red.',
         ],
         'know' => [
             'Persistent spaces work with the native kernel driver only, which is research and test-signed. The Microsoft UWF provider does not support them.',

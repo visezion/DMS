@@ -213,7 +213,7 @@
                     @elseif ($approval['status'] === 'approved')
                         Confirmed with the administrator's password.
                     @elseif ($approval['status'] === 'rejected')
-                        Refused. The job was cancelled.
+                        Refused. The job was canceled.
                     @else
                         Command job.
                     @endif

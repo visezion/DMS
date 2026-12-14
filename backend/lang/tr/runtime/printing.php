@@ -188,7 +188,7 @@ return [
     'Give an IPP address or choose a CUPS print server.' => 'Bir IPP adresi girin veya bir CUPS yazdırma sunucusu seçin.',
     'Give the queue name on the print server.' => 'Yazdırma sunucusundaki kuyruk adını girin.',
     'Choose a print server.' => 'Bir yazdırma sunucusu seçin.',
-    'The share name may use letters, digits . _ - only.' => 'Paylaşım adında yalnızca harf, rakam ve . _ - kullanılabilir.',
+    'The share name may use letters, digits, spaces and . _ - only.' => 'Paylaşım adında yalnızca harf, rakam, boşluk ve . _ - kullanılabilir.',
     'Give a host name or an IPv4 address.' => 'Bir ana bilgisayar adı veya IPv4 adresi girin.',
     'The protocol must be raw or lpr.' => 'Protokol raw veya lpr olmalıdır.',
     'The LPR queue name has characters that are not allowed.' => 'LPR kuyruk adında izin verilmeyen karakterler var.',
@@ -242,6 +242,6 @@ return [
     'Choose the PaperCut client package you uploaded, if you use PaperCut.' => 'PaperCut kullanıyorsanız yüklediğiniz PaperCut istemci paketini seçin.',
     'The current settings and the PaperCut connection, if there is one.' => 'Geçerli ayarlar ve varsa PaperCut bağlantısı.',
     'With PaperCut Print Deploy, DMS only installs the PaperCut client settings and never adds or removes a printer.' => 'PaperCut Print Deploy ile DMS yalnızca PaperCut istemci ayarlarını kurar, hiçbir yazıcı eklemez veya kaldırmaz.',
-    'DMS ships no PaperCut files. You need your own PaperCut licence, and you confirm that when you connect PaperCut.' => 'DMS hiçbir PaperCut dosyası içermez. Kendi PaperCut lisansınız olmalıdır ve PaperCut\'ı bağlarken bunu onaylarsınız.',
+    'DMS ships no PaperCut files. You need your own PaperCut license, and you confirm that when you connect PaperCut.' => 'DMS hiçbir PaperCut dosyası içermez. Kendi PaperCut lisansınız olmalıdır ve PaperCut\'ı bağlarken bunu onaylarsınız.',
     'ipps://print.example.org:631/printers/lab1' => 'ipps://print.example.org:631/printers/lab1',
 ];

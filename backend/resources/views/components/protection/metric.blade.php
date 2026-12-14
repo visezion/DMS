@@ -1,7 +1,7 @@
 @props(['label', 'value', 'hint' => null, 'href' => null, 'tone' => 'slate'])
 @php
     // Full class names on purpose (Tailwind only generates classes it can read here). Tinted tiles carry their own text
-    // colours: the dark theme recolours every slate text class to a light colour, which would vanish on a pale tile.
+    // colors: the dark theme recolours every slate text class to a light color, which would vanish on a pale tile.
     $tones = [
         'slate' => ['box' => 'border-slate-200 bg-white', 'label' => 'text-slate-500', 'value' => 'text-slate-900', 'hint' => 'text-slate-500'],
         'emerald' => ['box' => 'border-emerald-200 bg-emerald-50', 'label' => 'text-emerald-700', 'value' => 'text-emerald-950', 'hint' => 'text-emerald-800'],

@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Web\Protection;
 
 use App\Exceptions\ProtectionException;
 use App\Models\ProtectionEngineRelease;
+use App\Services\Protection\EngineAutoSetup;
+use App\Services\Protection\EngineBuildService;
 use App\Services\Protection\EngineReleaseService;
 use App\Services\Protection\Queries\ProtectionReleaseQuery;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -20,8 +23,26 @@ use Illuminate\Support\Str;
  */
 class ProtectionReleaseController extends ProtectionWebController
 {
-    public function index(Request $request, ProtectionReleaseQuery $releases): View
+    public function index(Request $request, ProtectionReleaseQuery $releases, EngineAutoSetup $setup, EngineBuildService $builder): View
     {
+        $activeStable = ProtectionEngineRelease::query()
+            ->where('channel', EngineAutoSetup::CHANNEL)->where('platform', EngineBuildService::PLATFORM)
+            ->where('status', ProtectionEngineRelease::STATUS_ACTIVE)->first();
+        // A newer server build that waits as a draft because an uploaded package is active: the page offers to switch.
+        $waiting = ProtectionEngineRelease::query()
+            ->where('channel', EngineAutoSetup::CHANNEL)->where('platform', EngineBuildService::PLATFORM)
+            ->where('status', ProtectionEngineRelease::STATUS_DRAFT)->where('origin', EngineReleaseService::ORIGIN_SERVER_BUILD)
+            ->orderByDesc('created_at')->first();
+        if ($waiting !== null && $activeStable !== null && version_compare((string) $waiting->version, (string) $activeStable->version, '<=')) {
+            $waiting = null;
+        }
+        $engine = [
+            'state' => $setup->state(),
+            'availability' => $builder->availability(),
+            'active' => $activeStable,
+            'waiting' => $waiting,
+        ];
+
         $filters = [];
         if (in_array($request->query('status'), ['draft', 'active', 'retired'], true)) {
             $filters['status'] = \App\Support\QueryText::get($request, 'status');
@@ -41,6 +62,7 @@ class ProtectionReleaseController extends ProtectionWebController
             'channels' => ProtectionReleaseQuery::channels(),
             'platforms' => ProtectionReleaseQuery::platforms(),
             'groups' => $this->groupOptions(),
+            'engine' => $engine,
             'uploadLimits' => [
                 'upload_max_filesize' => (string) ini_get('upload_max_filesize'),
                 'post_max_size' => (string) ini_get('post_max_size'),
@@ -152,6 +174,43 @@ class ProtectionReleaseController extends ProtectionWebController
         }
 
         return redirect()->route('admin.protection.releases')->with('status', 'Release '.$release->version.' deleted and its file removed.');
+    }
+
+    /**
+     * "Build now": the scheduler builds within a minute (the page follows it). Without a running scheduler (a test machine started
+     * with php artisan serve) the build runs in this request instead, so the button always does something.
+     */
+    public function build(Request $request, EngineAutoSetup $setup, EngineBuildService $builder): RedirectResponse
+    {
+        $availability = $builder->availability();
+        if (! $availability['ok']) {
+            return redirect()->route('admin.protection.releases')->withErrors(['engine_build' => 'This server cannot build the engine. '.$availability['reason']]);
+        }
+        if (! $setup->request($this->actor($request)->id)) {
+            return redirect()->route('admin.protection.releases')->with('status', 'The engine is already being built. This page shows when it is ready.');
+        }
+        if (! $setup->schedulerAlive()) {
+            @set_time_limit(EngineBuildService::BUILD_TIMEOUT_SECONDS * 2);
+            $result = $setup->run();
+
+            return $result['status'] === 'failed'
+                ? redirect()->route('admin.protection.releases')->withErrors(['engine_build' => $result['message']])
+                : redirect()->route('admin.protection.releases')->with('status', $result['message']);
+        }
+
+        return redirect()->route('admin.protection.releases')->with('status', 'DMS is building the engine. It usually takes one to three minutes; this page shows when it is ready.');
+    }
+
+    /** What the build is doing, for the page to follow without reloading. */
+    public function buildStatus(EngineAutoSetup $setup): JsonResponse
+    {
+        $state = $setup->state();
+
+        return response()->json([
+            'status' => $state['status'],
+            'version' => $state['version'],
+            'message' => $state['message'],
+        ]);
     }
 
     private function find(string $releaseId): ProtectionEngineRelease

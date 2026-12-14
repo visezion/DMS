@@ -214,7 +214,7 @@ class WorkflowService
             try {
                 foreach (ProtectionCommand::query()->whereIn('id', (array) ($state['command_ids'] ?? []))->get() as $command) {
                     if ($command->isOpen()) {
-                        app(ProtectionCommandService::class)->cancel($command, $actor->id, 'Cancelled with automation run '.$run->id);
+                        app(ProtectionCommandService::class)->cancel($command, $actor->id, 'Canceled with automation run '.$run->id);
                     }
                 }
                 if (! empty($state['patch_run_id']) && ($patch = PatchRun::query()->find($state['patch_run_id']))) {

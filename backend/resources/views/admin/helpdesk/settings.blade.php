@@ -27,7 +27,7 @@
     </section>
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-self-service-settings>
         <h3 class="text-lg font-semibold text-slate-900">Request form for people</h3>
-        <p class="text-sm text-slate-600">DMS has no sign-in for end users, so the form is protected by a secret link you share with your organisation (intranet, e-mail signature). It is rate limited, has a hidden trap field and never confirms whether an address or ticket exists. Create a new link to cancel the old one.</p>
+        <p class="text-sm text-slate-600">DMS has no sign-in for end users, so the form is protected by a secret link you share with your organization (intranet, e-mail signature). It is rate limited, has a hidden trap field and never confirms whether an address or ticket exists. Create a new link to cancel the old one.</p>
         @if ($newLink)
             <div class="mt-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-950" data-new-link><p class="font-semibold">Copy this link now. It is shown only once.</p><p class="mt-1 break-all"><code>{{ $newLink }}</code></p></div>
         @endif

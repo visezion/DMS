@@ -188,7 +188,7 @@ class AutomationController extends Controller
     {
         $run = AutomationRun::query()->findOrFail($id);
 
-        return $this->attempt(fn () => $this->workflows->cancel($run, $this->user($request)), 'Run cancelled.');
+        return $this->attempt(fn () => $this->workflows->cancel($run, $this->user($request)), 'Run canceled.');
     }
 
     public function decide(string $id, string $decision, Request $request): RedirectResponse

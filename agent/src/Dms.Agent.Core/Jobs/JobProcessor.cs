@@ -199,6 +199,7 @@ public sealed class JobProcessor
             new Handlers.AgentUpdateHandler(),
             new Handlers.AgentUninstallHandler(_runtime.Reports),
             new Handlers.DomainLeaveHandler(_runtime.Reports),
+            new Dms.Agent.Core.CodeSigning.CodeSigningTrustHandler(),
 
             // DMS Freeze (contract section 4).
             new ProtectionSetModeHandler(_runtime),

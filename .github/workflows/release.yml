@@ -77,9 +77,10 @@ jobs:
           dotnet publish freeze/src/Dms.Freeze.Service/Dms.Freeze.Service.csproj -c Release -r win-x64 --self-contained true -o out/engine
           dotnet publish freeze/src/Dms.Freeze.Console/Dms.Freeze.Console.csproj -c Release -r win-x64 --self-contained true -o out/engine
 
-      # TODO(signing): Authenticode-sign out/**/*.exe and *.dll here using the internal-PKI code-signing certificate
-      # (see docs/strategy/ internal-PKI plan). Signing material must come from a protected GitHub Environment
-      # or an HSM/remote signer, never from files in this repository. Until then artifacts are UNSIGNED.
+      # TODO(signing): the zips of this workflow stay UNSIGNED, and no signing key may ever be given to GitHub (no secret, no
+      # Environment, no remote signer). Authenticode signing happens on the DMS server instead: when a server builds the agent
+      # (Agent delivery, Build and Register, or dms:agent:release build) it signs the DMS programs with its own code-signing
+      # certificate (docs/strategy/SETUP_AND_PKI.md, "Agent code signing") and the agents install that certificate on the PCs.
 
       - name: Package
         shell: pwsh

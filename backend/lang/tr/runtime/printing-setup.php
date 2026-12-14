@@ -72,7 +72,7 @@ return [
     // PaperCut card
     'PaperCut' => 'PaperCut',
     'Configure the connector' => 'Bağlayıcıyı yapılandır',
-    'Not connected. Only needed if your organization runs PaperCut with its own licence. DMS only reads from PaperCut and never changes anything in it.' => 'Bağlı değil. Yalnızca kurumunuz kendi lisansıyla PaperCut çalıştırıyorsa gerekir. DMS PaperCut\'tan yalnızca okur ve içinde hiçbir şeyi değiştirmez.',
+    'Not connected. Only needed if your organization runs PaperCut with its own license. DMS only reads from PaperCut and never changes anything in it.' => 'Bağlı değil. Yalnızca kurumunuz kendi lisansıyla PaperCut çalıştırıyorsa gerekir. DMS PaperCut\'tan yalnızca okur ve içinde hiçbir şeyi değiştirmez.',
     'The PaperCut connection is turned off. Turn it on in the connector to see its status.' => 'PaperCut bağlantısı kapalı. Durumunu görmek için bağlayıcıda açın.',
     'The status has not been read yet. Use Refresh status.' => 'Durum henüz okunmadı. Durumu yenile\'yi kullanın.',
     'PaperCut answers' => 'PaperCut yanıt veriyor',

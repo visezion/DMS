@@ -29,6 +29,7 @@ final class AdminNavigation
             [
                 'key' => 'overview', 'label' => null, 'icon' => 'layout-dashboard', 'flat' => true, 'items' => [
                     self::item('overview', 'Overview', 'admin.dashboard', ['admin.dashboard'], 'layout-dashboard'),
+                    self::item('getting-started', 'Getting started', 'admin.getting-started', ['admin.getting-started*'], 'list-checks'),
                 ],
             ],
             [

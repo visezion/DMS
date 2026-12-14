@@ -21,7 +21,7 @@
             'running' => ['border-sky-200 bg-sky-50 text-sky-900', 'In progress: each step waits until the PC confirms it. This page refreshes by itself.'],
             'failed' => ['border-red-300 bg-red-50 text-red-900', 'Stopped: a step failed. Retry it, skip it, or cancel the run.'],
             'completed' => ['border-green-300 bg-green-50 text-green-900', 'Done: the PC was removed from DMS and the domain.'],
-            'cancelled' => ['border-slate-300 bg-slate-50 text-slate-800', 'Cancelled. What the PC already removed stays removed.'],
+            'cancelled' => ['border-slate-300 bg-slate-50 text-slate-800', 'Canceled. What the PC already removed stays removed.'],
         ];
     @endphp
     <x-ui.page-header title="Removal from DMS and the domain" description="Progress of each step" icon="monitor" eyebrow="Devices">

@@ -274,9 +274,16 @@ public sealed class SystemPrintPlatform : IPrintPlatform
     /// <summary>The arguments of <c>rundll32</c> for a <c>printui</c> verb (<c>/ga</c> or <c>/gd</c>).</summary>
     public static IReadOnlyList<string> PrintUiArguments(string verb, string host, string queue)
     {
-        if (verb is not ("/ga" or "/gd") || !PrintRules.Host.IsMatch(host) || !PrintRules.Queue.IsMatch(queue))
+        if (verb is not ("/ga" or "/gd") || !PrintRules.Host.IsMatch(host) || !PrintRules.SmbShare.IsMatch(queue))
         {
             throw new ArgumentException("Invalid printui request.");
+        }
+
+        // A share name with a space is its own argument (/n, then the name): .NET quotes it, which is how printui documents /n "\\server\printer".
+        // The name is data only; the allowlist has no quote, tab, slash or control character.
+        if (queue.Contains(' ', StringComparison.Ordinal))
+        {
+            return ["printui.dll,PrintUIEntry", verb, "/n", $"\\\\{host}\\{queue}", "/q"];
         }
 
         return ["printui.dll,PrintUIEntry", verb, $"/n\\\\{host}\\{queue}", "/q"];

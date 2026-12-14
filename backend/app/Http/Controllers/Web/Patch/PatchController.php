@@ -215,7 +215,7 @@ class PatchController extends Controller
         return $this->attempt(function () use ($service, $run, $request): string {
             $service->cancel($run, $this->user($request), $this->actorType($request));
 
-            return 'Cancelled. PCs that already started are taken to a safe end first.';
+            return 'Canceled. PCs that already started are taken to a safe end first.';
         });
     }
 

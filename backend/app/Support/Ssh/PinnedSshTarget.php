@@ -46,7 +46,7 @@ final class PinnedSshTarget
 
     public function __serialize(): array
     {
-        throw new LogicException('An SSH target holds a private key and cannot be serialised.');
+        throw new LogicException('An SSH target holds a private key and cannot be serialized.');
     }
 
     public function __debugInfo(): array

@@ -41,7 +41,7 @@ final class PrintDesiredState
         $manage = $this->settings->managesPrinters();
         $resolved = $this->resolver->forDevice($device);
         $withSettings = PrintingRules::agentAtLeast($device->agent_version, PrintingRules::SETTINGS_MIN_AGENT_VERSION);
-        $printers = $manage ? $this->printersFor($resolved, $withSettings, $skipped) : [];
+        $printers = $manage ? $this->printersFor($resolved, $withSettings, $skipped, (string) $device->agent_version) : [];
         $default = $withSettings ? ($manage ? $this->defaultPrinter($resolved, $printers) : null) : false;
 
         return $this->build($manage, $printers, $this->papercut($resolved['papercut']), $skipped, $default);
@@ -107,7 +107,7 @@ final class PrintDesiredState
      * @param  list<string>  $skipped
      * @return list<array<string,mixed>>
      */
-    private function printersFor(array $resolved, bool $withSettings, array &$skipped): array
+    private function printersFor(array $resolved, bool $withSettings, array &$skipped, string $agentVersion = ''): array
     {
         $rows = collect($resolved['printers']);
         if ($rows->isEmpty()) {
@@ -122,7 +122,7 @@ final class PrintDesiredState
         $ticketBytes = 0;
         foreach ($rows->sortBy(fn (array $r) => (string) $r['printer']->id) as $row) {
             $printer = $row['printer'];
-            $entry = $this->entry($printer, $connectors->get($printer->connector_instance_id));
+            $entry = $this->entry($printer, $connectors->get($printer->connector_instance_id), $agentVersion);
             if ($entry === null) {
                 $skipped[] = (string) $printer->name;
 
@@ -180,7 +180,7 @@ final class PrintDesiredState
      *
      * @return array<string,mixed>|null
      */
-    private function entry(Printer $printer, ?ConnectorInstance $connector): ?array
+    private function entry(Printer $printer, ?ConnectorInstance $connector, string $agentVersion = ''): ?array
     {
         $name = (string) $printer->name;
         if (! PrintingRules::name($name)) {
@@ -208,7 +208,7 @@ final class PrintDesiredState
             case 'smb':
                 $host = $connector !== null ? trim((string) (((array) $connector->config)['host'] ?? '')) : '';
                 $queue = (string) $printer->queue_name;
-                if (! PrintingRules::host($host) || ! PrintingRules::queue($queue)) {
+                if (! PrintingRules::host($host) || ! PrintingRules::smbShare($queue) || PrintingRules::smbShareNeedsNewerAgent($queue, $agentVersion)) {
                     return null;
                 }
 

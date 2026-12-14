@@ -146,14 +146,14 @@ class PatchRunService
             throw new PatchException('run_finished', 'This run is already finished.');
         }
         if (in_array($run->status, ['awaiting_approval', 'scheduled'], true)) {
-            $this->finishWithoutRunning($run, 'cancelled', 'Cancelled before it started.');
+            $this->finishWithoutRunning($run, 'cancelled', 'Canceled before it started.');
         } else {
             $summary = is_array($run->summary) ? $run->summary : [];
             $summary['cancel_requested'] = true;
             $run->forceFill(['summary' => $summary])->save();
             PatchRunDevice::query()->where('run_id', $run->id)->where('state', 'queued')->get()->each(function (PatchRunDevice $rd): void {
                 $timeline = is_array($rd->timeline) ? $rd->timeline : [];
-                $timeline[] = ['at' => now()->toIso8601String(), 'state' => 'skipped', 'text' => 'Run cancelled before this device started.'];
+                $timeline[] = ['at' => now()->toIso8601String(), 'state' => 'skipped', 'text' => 'Run canceled before this device started.'];
                 $rd->forceFill(['state' => 'skipped', 'result' => 'skipped', 'state_since' => now(), 'timeline' => $timeline])->save();
             });
         }

@@ -212,7 +212,7 @@ class ChunkedUploadService
     public function abort(ImagingFile $file, ?int $userId): void
     {
         if (! in_array($file->status, [ImagingFile::STATUS_UPLOADING, ImagingFile::STATUS_FAILED], true)) {
-            throw new ImagingException('Only an unfinished or failed upload can be cancelled here.', 409);
+            throw new ImagingException('Only an unfinished or failed upload can be canceled here.', 409);
         }
         $this->deleteStored($file);
         $this->audit->log('imaging.upload.cancelled', 'imaging_file', $file->id, ['file_name' => $file->file_name, 'received' => $file->received_bytes], null, $userId);

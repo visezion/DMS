@@ -44,6 +44,10 @@ class JobAdminController extends Controller
             abort_unless(\App\Models\DeviceGroup::query()->whereKey($payload['target_id'])->exists(), 404, 'Device group not found.');
         }
 
+        // Trusting a code-signing certificate on the PCs is done only by the server's own sync (CodeSigningTrustDispatcher).
+        if (\App\Services\Trust\CodeSigningJobGuard::isCodeSigningJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule(\App\Services\Trust\CodeSigningJobGuard::CODE_RESERVED, 'Code-signing trust jobs are created only by the DMS server itself.', 403);
+        }
         // Workstation Protection jobs carry their own permissions, approvals and idempotency (command_id): they are
         // created only through /api/v1/protection/commands, never through the generic job endpoint.
         if (ProtectionActionCatalog::isProtectionJobType((string) $payload['job_type'])) {

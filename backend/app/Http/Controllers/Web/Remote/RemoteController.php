@@ -93,7 +93,7 @@ class RemoteController extends Controller
 
     public function cancel(Request $request, string $id): RedirectResponse
     {
-        return $this->act($id, fn (RemoteSession $s) => $this->sessions->cancel(RemoteActor::console($request->user()), $s), 'Cancelled.');
+        return $this->act($id, fn (RemoteSession $s) => $this->sessions->cancel(RemoteActor::console($request->user()), $s), 'Canceled.');
     }
 
     public function end(Request $request, string $id): RedirectResponse
