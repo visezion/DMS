@@ -11,6 +11,9 @@ use App\Models\JobRun;
 use App\Models\KeyMaterial;
 use App\Models\PackageModel;
 use App\Models\Policy;
+use App\Http\Controllers\Web\Health\HealthCheckController;
+use App\Models\Health\HealthCheckRun;
+use App\Services\Health\HealthCheckRunner;
 use App\Support\Admin\ReadsControlPlaneSettings;
 use Illuminate\View\View;
 
@@ -107,6 +110,7 @@ class DashboardController extends Controller
 
         return view('admin.dashboard', [
             'deviceAuthWarning' => $this->deviceAuthWarning(),
+            'healthCheck' => $this->healthCheckSummary(),
             'metrics' => [
                 'devices_total' => $devicesTotal,
                 'devices_online' => $devicesOnline,
@@ -166,6 +170,31 @@ class DashboardController extends Controller
             ],
             'endpointIntelligenceEnabled' => $this->settingBool('endpoint_intelligence.enabled', true),
         ]);
+    }
+
+    /**
+     * The last finished health check for the Overview (null for people who may not open it, or when none has run). A run that is still
+     * waiting for the test PC is not reported yet. Server checks count only for people who look after the server.
+     *
+     * @return array{status:string,at:\Illuminate\Support\Carbon}|null
+     */
+    private function healthCheckSummary(): ?array
+    {
+        $user = auth()->user();
+        if (! $user?->hasPermission('settings.manage')) {
+            return null;
+        }
+        try {
+            $run = HealthCheckRun::query()->where('status', '!=', HealthCheckRun::RUNNING)->latest('started_at')->first();
+        } catch (\Throwable) {
+            return null;
+        }
+        if ($run === null) {
+            return null;
+        }
+        $results = HealthCheckController::visibleResults((array) $run->results, $user);
+
+        return ['status' => HealthCheckRunner::overall($results), 'at' => $run->finished_at ?? $run->started_at];
     }
 
     /**

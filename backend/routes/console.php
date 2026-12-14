@@ -138,3 +138,7 @@ Schedule::command('dms:integrations:deliver --prune')->dailyAt('03:50');
 
 // Internal PKI: renew the server certificate inside its renewal window (docs/strategy/SETUP_AND_PKI.md).
 Schedule::command('dms:pki renew')->dailyAt('03:25')->withoutOverlapping(30);
+
+// Health check: finish waiting diagnoses and runs, run once after an upgrade; a full self-test every day.
+Schedule::command('dms:health:tick')->everyMinute()->withoutOverlapping(10);
+Schedule::command('dms:health-check --trigger=daily')->dailyAt('04:10')->withoutOverlapping(30);

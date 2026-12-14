@@ -99,6 +99,7 @@ return [
 
     'attributes' => [
         'payload_json' => 'payload',
+        'test_device_id' => 'test PC',
         // Field names as the forms label them (GUI test round 3: "The min ram gb field", "Queue field", "package field").
         'start_date' => 'start date',
         'date' => 'date',

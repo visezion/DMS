@@ -232,6 +232,7 @@ return [
     ],
 
     'attributes' => [
+        'test_device_id' => 'test bilgisayarı',
         'name' => 'ad',
         'slug' => 'kısa ad (slug)',
         'email' => 'e-posta',

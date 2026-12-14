@@ -6,6 +6,10 @@ return [
     // testing = plain HTTP only, for a test server; production = HTTPS only (secure cookies, https links). Empty on
     // installations made before server modes existed: nothing is changed. Applied by App\Support\ServerMode.
     'server_mode' => env('DMS_SERVER_MODE', ''),
+    // Health check (self-test): the server disk warns when less than this percent is free.
+    'health' => [
+        'min_free_percent' => (float) env('DMS_HEALTH_MIN_FREE_PERCENT', 10),
+    ],
     // Prometheus metrics at GET /metrics (counts and timestamps only). Off unless a token is set; the scraper sends it as a bearer token.
     'metrics' => [
         'token' => env('DMS_METRICS_TOKEN', ''),

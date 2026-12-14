@@ -146,6 +146,7 @@ final class SettingsCatalog
                     self::e('Platform settings', 'Environment, HTTPS address and operations controls (General settings).', 'admin.settings', 'server', ['only' => 'super', 'keywords' => 'environment https posture']),
                     self::e('Organizations (tenants)', 'Create organizations and switch which one you manage.', 'admin.saas.tenants', 'building-2', ['only' => 'saas', 'keywords' => 'tenancy tenant switch saas']),
                     self::e('Platform dashboard', 'Fleet totals across organizations.', 'admin.saas.dashboard', 'server', ['only' => 'saas']),
+                    self::e('Health check', 'Self-test of the server and a test PC, after every upgrade and every day.', 'admin.health-check', 'heart-pulse', ['perm' => [['settings.manage']], 'keywords' => 'self test upgrade diagnose status check']),
                     self::e('Audit logs', 'Who changed what, and when.', 'admin.audit', 'history', ['keywords' => 'log history trail']),
                     self::e('Documentation', 'Functions guide and operator documentation.', 'admin.docs', 'book-open'),
                 ],

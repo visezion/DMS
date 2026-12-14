@@ -572,7 +572,7 @@ class DeviceCheckinController extends Controller
         $maxRetries = max(0, (int) ($this->settingInt('jobs.max_retries', 3)));
         $baseBackoffSeconds = max(5, (int) ($this->settingInt('jobs.base_backoff_seconds', 30)));
         $retryable = $status === 'failed' && ($attempt <= $maxRetries || $isTransient);
-        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type) || \App\Services\Classroom\ClassroomRules::disablesAutoRetry($job->job_type) || \App\Services\Network\NetworkRules::disablesAutoRetry($job->job_type) || \App\Services\GroupPolicy\GpoJobs::disablesAutoRetry($job->job_type) || \App\Services\Printing\PrintingRules::disablesAutoRetry($job->job_type) || \App\Services\Imaging\ImageDeploymentService::disablesAutoRetry($job->job_type))))) {
+        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type) || \App\Services\Classroom\ClassroomRules::disablesAutoRetry($job->job_type) || \App\Services\Network\NetworkRules::disablesAutoRetry($job->job_type) || \App\Services\GroupPolicy\GpoJobs::disablesAutoRetry($job->job_type) || \App\Services\Printing\PrintingRules::disablesAutoRetry($job->job_type) || \App\Services\Diagnostics\DiagnosticsJobs::disablesAutoRetry($job->job_type) || \App\Services\Imaging\ImageDeploymentService::disablesAutoRetry($job->job_type))))) {
             // Re-running a freeze/thaw, restart or maintenance window automatically would repeat disruptive actions, and a
             // state conflict does not resolve by waiting: an operator has to thaw the device first.
             $retryable = false;
@@ -714,6 +714,14 @@ class DeviceCheckinController extends Controller
         if ($device && $job && $job->job_type === \App\Services\Printing\PrintingRules::JOB_CAPTURE) {
             try {
                 app(\App\Services\Printing\PrintCaptureService::class)->ingestJobResult($device, $job, is_array($resultPayload) ? $resultPayload : null, (string) $status);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Diagnose this PC: the cleaned report of a collect_diagnostics job (a failed run marks the diagnosis failed).
+        if ($device && $job && $job->job_type === \App\Services\Diagnostics\DiagnosticsJobs::JOB_TYPE && $status !== 'running') {
+            try {
+                app(\App\Services\Diagnostics\DiagnosticsJobs::class)->ingestJobResult($device, $job, is_array($resultPayload) ? $resultPayload : null, (string) $status);
             } catch (\Throwable $e) {
                 report($e);
             }
