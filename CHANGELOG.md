@@ -50,6 +50,8 @@ The release workflow copies the section of a version into its GitHub release, so
   now list those trays under Paper tray. No agent update needed.
 - An invalid rule of a dynamic group is shown under the rule field. Note messages name the field ("The note title field is
   required."). The autonomy forms have labels tied to their fields.
+- A winget install whose MSI fails (0x8A150049, for example error 1603) now says so on the job page: the installer's exit
+  code and log path are in the output, with the usual causes. Before, it only said "The output below shows its reason".
 
 ### Tested
 
