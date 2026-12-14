@@ -68,6 +68,7 @@ final class AuditEntityLabels
         'remote_policy' => 'remote policy',
         'remediation_action' => 'remediation action',
         'printing_settings' => 'printing settings',
+        'power_schedule' => 'power schedule',
         'patch_run_device' => 'patch run device',
         'patch_ring' => 'patch ring',
         'network_address' => 'network address',
