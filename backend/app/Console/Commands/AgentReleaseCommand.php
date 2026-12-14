@@ -108,7 +108,7 @@ class AgentReleaseCommand extends Command
     private function push(AuditLogger $audit): int
     {
         $release = $this->option('release')
-            ? AgentRelease::query()->find((string) $this->option('release'))
+            ? (Str::isUuid((string) $this->option('release')) ? AgentRelease::query()->find((string) $this->option('release')) : null)
             : AgentRelease::query()->where('is_active', true)->first();
         if ($release === null) {
             return $this->failWith('No such release (and no active release).');
@@ -118,7 +118,10 @@ class AgentReleaseCommand extends Command
         }
 
         $needle = trim((string) $this->option('device'));
-        $device = $needle === '' ? null : Device::query()->where('id', $needle)->orWhere('hostname', $needle)->first();
+        // Compare the id only with a UUID: PostgreSQL refuses "TESTPC" for a uuid column (SQLite in the tests did not mind).
+        $device = $needle === '' ? null : (Str::isUuid($needle)
+            ? Device::query()->where('id', $needle)->first()
+            : Device::query()->where('hostname', $needle)->first());
         if ($device === null) {
             return $this->failWith('Give --device=<device id or host name> of an enrolled device.');
         }

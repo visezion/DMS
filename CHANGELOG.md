@@ -106,6 +106,14 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **Times on servers whose organization time zone is not UTC.** DMS reads stored times in the organization's time zone,
+  but several parts wrote UTC times: on a server set to Europe/Athens a timetable class was stored two hours off, so the
+  room calendar drew it at the wrong time and the classroom scheduler never started it; maintenance windows and power
+  schedules had the same risk. Every time is now converted to the organization's time zone when it is stored or used in
+  a query. Found on the test server with a real booking. Classes saved before this fix on such a server keep their wrong
+  time: open the Timetable and save them again.
+- `dms:agent:release push --device=<host name>` failed on PostgreSQL ("invalid input syntax for type uuid"); a host name
+  and a device id both work now.
 - **"413 Request Entity Too Large" when uploading a package file over 100 MB.** DMS accepts package files up to 1 GB, but
   the web server (nginx, and Caddy on Windows) and PHP stopped at 100 MB. Only the package upload addresses (a new package
   version, the PaperCut client) now accept up to 1 GB; every other address keeps the 100 MB limit. Existing plain nginx

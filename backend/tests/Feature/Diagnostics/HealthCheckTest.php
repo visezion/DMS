@@ -29,6 +29,17 @@ class HealthCheckTest extends TestCase
     private ?string $beatDir = null;
     private ?string $releaseFile = null;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The command runs once per active organization. A single-organization install always has the default one, but when a
+        // multi-tenant test class migrated this test process first, the migration did not create it (the two command tests
+        // then failed in parallel runs only).
+        if (! \App\Models\Tenant::query()->where('status', 'active')->exists()) {
+            \App\Models\Tenant::query()->create(['name' => 'Default organization', 'slug' => 'default', 'status' => 'active']);
+        }
+    }
+
     protected function tearDown(): void
     {
         if ($this->beatDir !== null) {
