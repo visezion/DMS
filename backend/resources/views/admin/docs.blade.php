@@ -1286,16 +1286,17 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                 <h2>Embedded runbooks</h2>
                 @php
                     $runbookClass = 'dk-runbook max-h-[36rem] overflow-auto text-sm leading-6 [&_h1]:mt-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1 [&_pre]:mt-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-100 [&_pre]:p-3 [&_table]:mt-2 [&_th]:border [&_th]:px-2 [&_td]:border [&_td]:px-2 [&_a]:text-skyline [&_a]:underline';
-                    $renderRunbook = fn (string $text): string => \Illuminate\Support\Str::markdown(\App\Support\RunbookLocalizer::localize($text, app()->getLocale()), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
-                    $runbooks = ['Operations Runbook' => $operationsRunbook, 'Architecture' => $architectureDoc, 'Functions Guide' => $functionsGuide, 'Docs Maintenance Policy' => $docsPolicy];
+                    $renderRunbook = fn (string $text, bool $localize = true): string => \Illuminate\Support\Str::markdown($localize ? \App\Support\RunbookLocalizer::localize($text, app()->getLocale()) : $text, ['html_input' => 'strip', 'allow_unsafe_links' => false]);
+                    $runbooks = ['Operations Runbook' => [$operationsRunbook, $docsTranslated['operationsRunbook'] ?? false], 'Architecture' => [$architectureDoc, $docsTranslated['architectureDoc'] ?? false], 'Functions Guide' => [$functionsGuide, $docsTranslated['functionsGuide'] ?? false], 'Docs Maintenance Policy' => [$docsPolicy, $docsTranslated['docsPolicy'] ?? false]];
+                    $englishReferenceCount = collect($runbooks)->filter(fn ($entry) => ! $entry[1])->count();
                 @endphp
-                @if (app()->getLocale() !== 'en')
+                @if (app()->getLocale() !== 'en' && $englishReferenceCount > 0)
                     <x-ui.alert tone="info" data-runbooks-english-only><span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">English reference</span> <span>The headings, the short steps and a summary of each guide below are in your language.</span> <span>The long technical explanations are an English reference text.</span> <span>Commands and file names stay exactly as written, so they can be copied as they are.</span></x-ui.alert>
                 @endif
-                @foreach ($runbooks as $runbookTitle => $runbookText)
+                @foreach ($runbooks as $runbookTitle => [$runbookText, $runbookIsTurkish])
                     <details class="dk-details" @if ($loop->first) open @endif>
-                        <summary>{{ $runbookTitle }}@if (app()->getLocale() !== 'en') <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800"><span>English reference</span></span>@endif</summary>
-                        <article {!! app()->getLocale() === 'en' ? 'lang="en" ' : '' !!}translate="no" class="{{ $runbookClass }}">{!! $renderRunbook($runbookText) !!}</article>
+                        <summary>{{ $runbookTitle }}@if (app()->getLocale() !== 'en' && ! $runbookIsTurkish) <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800"><span>English reference</span></span>@endif</summary>
+                        <article {!! $runbookIsTurkish ? 'lang="tr" ' : (app()->getLocale() === 'en' ? 'lang="en" ' : '') !!}translate="no" class="{{ $runbookClass }}">{!! $renderRunbook($runbookText, ! $runbookIsTurkish) !!}</article>
                     </details>
                 @endforeach
             </section>

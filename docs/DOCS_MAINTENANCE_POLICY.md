@@ -9,6 +9,7 @@ This project requires documentation updates for every functional change.
   - agent handlers/protocol
   - operations/security controls
 - must include documentation updates in the same change.
+- A change to a document that has a Turkish copy (`<name>.tr.md` next to it, for example `docs/runbooks/operations.tr.md`) updates the Turkish copy in the same commit. `DocsTranslationSyncTest` checks that headings and code blocks match.
 
 ## Required files to keep current
 - `docs/FUNCTIONS_GUIDE.md` (primary usage reference)
