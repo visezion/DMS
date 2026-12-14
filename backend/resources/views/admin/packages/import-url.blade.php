@@ -49,7 +49,7 @@
                 <dl class="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
                     <div><dt class="inline font-medium">File:</dt> <dd class="inline font-mono" translate="no">{{ $import['file_name'] }}</dd></div>
                     <div><dt class="inline font-medium">Size:</dt> <dd class="inline">{{ number_format(($import['size_bytes'] ?? 0) / 1048576, 1) }} MB</dd></div>
-                    <div><dt class="inline font-medium">Installer type:</dt> <dd class="inline">{{ $facts['framework_label'] ?? 'Windows program (EXE), type not recognised' }}</dd></div>
+                    <div><dt class="inline font-medium">Installer type:</dt> <dd class="inline">{{ $facts['framework_label'] ?? 'Windows program (EXE), type not recognized' }}</dd></div>
                     <div class="sm:col-span-2"><dt class="inline font-medium">SHA-256:</dt> <dd class="inline break-all font-mono" translate="no">{{ $import['sha256'] }}</dd></div>
                 </dl>
             </section>
@@ -68,7 +68,7 @@
                             @if (! empty($facts['silent_args']))
                                 Suggested for this installer type. Change them if the vendor documents others.
                             @else
-                                The installer type was not recognised: enter the switches the vendor documents for a silent install.
+                                The installer type was not recognized: enter the switches the vendor documents for a silent install.
                             @endif
                         </p>
                     </div>

@@ -103,7 +103,7 @@ class TenantContext
                 ?? Tenant::query()->orderBy('created_at')->orderBy('id')->value('id');
             if (! is_string($id) || $id === '') {
                 $tenant = Tenant::query()->create([
-                    'name' => (string) config('dms.default_tenant_name', 'Default organisation'),
+                    'name' => (string) config('dms.default_tenant_name', 'Default organization'),
                     'slug' => 'default',
                     'status' => 'active',
                 ]);

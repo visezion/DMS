@@ -55,7 +55,7 @@ final class SambaToolTarget
 
     public function __serialize(): array
     {
-        throw new LogicException('A samba-tool target holds a password and cannot be serialised.');
+        throw new LogicException('A samba-tool target holds a password and cannot be serialized.');
     }
 
     public function __debugInfo(): array

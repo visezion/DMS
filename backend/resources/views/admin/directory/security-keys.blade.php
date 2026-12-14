@@ -69,7 +69,7 @@
                     say('Key added.', true); window.location.reload();
                 } catch (e) {
                     if (e && e.name === 'SecurityError') { say(domainMessage, false); }
-                    else if (e && e.name === 'NotAllowedError') { say('The request was cancelled or timed out. Try again and touch your key when it asks.', false); }
+                    else if (e && e.name === 'NotAllowedError') { say('The request was canceled or timed out. Try again and touch your key when it asks.', false); }
                     else { say(e && e.message ? e.message : 'The key was not added.', false); }
                 }
             });

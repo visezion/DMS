@@ -1,4 +1,4 @@
-<x-classroom.page title="Timetable" description="Classes by room and time" help="Classes by room and time. When a class starts, its lab profile is applied to the room's PCs; when it ends, the profile is taken off and the PCs are cleaned up. Times are in the organisation's time zone, or in your browser's when none is set.">
+<x-classroom.page title="Timetable" description="Classes by room and time" help="Classes by room and time. When a class starts, its lab profile is applied to the room's PCs; when it ends, the profile is taken off and the PCs are cleaned up. Times are in the organization's time zone, or in your browser's when none is set.">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-upcoming-runs>
         <h3 class="text-lg font-semibold text-slate-900">Coming up</h3>
         <p class="text-xs text-slate-500">@if ($orgTz)<span>Times are shown in the time zone</span> <span translate="no">{{ $tz }}</span>@else<span>Times are shown in the time zone of your browser:</span> <span translate="no" data-browser-zone>{{ $tz }}</span>@endif</p>
@@ -20,7 +20,7 @@
             @forelse ($sessions as $s)
                 <li class="flex flex-wrap items-center justify-between gap-2 py-2" data-session-row>
                     <span><strong translate="no">{{ $s->title }}</strong>@if ($s->course_code) <span translate="no">({{ $s->course_code }})</span>@endif, <span translate="no">{{ $rooms[$s->room_id]->name ?? '' }}, <span data-utc="{{ $s->first_starts_at->utc()->toIso8601String() }}" data-fmt="datetime">{{ $s->first_starts_at->timezone($tz)->format('Y-m-d H:i') }}</span></span>, <span>{{ $s->duration_minutes }} min</span>, @if ($s->recurrence === 'none')<span>once</span>@else<span>{{ $s->recurrence }} until {{ $s->recurrence_until?->format('Y-m-d') }}</span>@endif</span>
-                    @if ($can['manage'])<form method="post" action="{{ route('admin.classroom.timetable.cancel', ['sessionId' => $s->id]) }}" onsubmit="return confirm('Cancel this whole class series? Every coming class of it is cancelled.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Cancel series</button></form>@endif
+                    @if ($can['manage'])<form method="post" action="{{ route('admin.classroom.timetable.cancel', ['sessionId' => $s->id]) }}" onsubmit="return confirm('Cancel this whole class series? Every coming class of it is canceled.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm" type="submit">Cancel series</button></form>@endif
                 </li>
             @empty
                 <li class="py-2 text-slate-500">No classes yet.</li>

@@ -37,7 +37,7 @@ final class NetBoxConnector implements Connector
                 'properties' => [
                     'server_url' => ['type' => 'string', 'title' => 'NetBox address', 'format' => 'https-uri', 'maxLength' => 300, 'x-order' => 1, 'x-placeholder' => 'https://netbox.example.org', 'x-help' => 'The address you open NetBox at. Must be https.'],
                     'api_token' => ['type' => 'string', 'title' => 'API token', 'maxLength' => 200, 'x-secret' => true, 'x-order' => 2, 'x-help' => 'Create a token in NetBox for a dedicated user that may read and write IPAM prefixes and IP addresses. Stored encrypted, never shown again.'],
-                    'push_addresses' => ['type' => 'boolean', 'title' => 'Also push the addresses DMS has seen', 'default' => false, 'x-order' => 3, 'x-help' => 'Off: only prefixes are synchronised. On: up to 200 recently seen addresses are added to NetBox per sync (existing ones are left alone).'],
+                    'push_addresses' => ['type' => 'boolean', 'title' => 'Also push the addresses DMS has seen', 'default' => false, 'x-order' => 3, 'x-help' => 'Off: only prefixes are synchronized. On: up to 200 recently seen addresses are added to NetBox per sync (existing ones are left alone).'],
                     'allow_private_network' => ['type' => 'boolean', 'title' => 'NetBox is on a private network address', 'default' => true, 'x-order' => 4],
                 ],
             ],

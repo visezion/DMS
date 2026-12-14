@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Web\Directory;
 
 use App\Http\Controllers\Controller;
 use App\Services\Identity\DirectoryException;
+use App\Services\Identity\DirectoryRuleException;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 
@@ -16,6 +17,8 @@ abstract class DirectoryController extends Controller
     {
         try {
             $action();
+        } catch (DirectoryRuleException $e) {
+            return back()->withErrors(['rule' => $e->getMessage()])->withInput();
         } catch (DirectoryException $e) {
             return back()->withErrors(['directory' => $e->getMessage()])->withInput();
         }

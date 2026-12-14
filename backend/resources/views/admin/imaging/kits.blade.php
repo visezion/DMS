@@ -29,7 +29,7 @@
                             @if ($canDeploy)
                                 <td class="whitespace-nowrap">
                                     @if ($k->isUsable())
-                                        <form method="POST" action="{{ route('admin.imaging.kits.configuration', $k) }}" class="inline" onsubmit="return confirm('Download the kit configuration? It contains a new enrolment token; sticks built from an earlier download stop enrolling new PCs.')">@csrf<x-ui.button type="submit" size="sm" icon="download">Configuration</x-ui.button></form>
+                                        <form method="POST" action="{{ route('admin.imaging.kits.configuration', $k) }}" class="inline" onsubmit="return confirm('Download the kit configuration? It contains a new enrollment token; sticks built from an earlier download stop enrolling new PCs.')">@csrf<x-ui.button type="submit" size="sm" icon="download">Configuration</x-ui.button></form>
                                         <form method="POST" action="{{ route('admin.imaging.kits.revoke', $k) }}" class="inline" onsubmit="return confirm('Revoke this kit? Its sticks stop enrolling PCs.')">@csrf<x-ui.button type="submit" size="sm" variant="danger">Revoke</x-ui.button></form>
                                     @endif
                                 </td>

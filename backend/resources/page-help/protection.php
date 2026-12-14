@@ -51,7 +51,7 @@ return [
             'Last seen is the last check-in; Last report is the last protection report received.',
         ],
         'know' => [
-            'The action list only contains actions your role may run. Options this engine build refuses are shown greyed out.',
+            'The action list only contains actions your role may run. Options this engine build refuses are shown grayed out.',
             'Before anything is sent you see how many PCs are affected and must confirm; dangerous actions also ask for a reason and your own password.',
             'When you arrive from an Overview task button, a hint at the top explains the next step. "Install" tells you to open the PC first.',
         ],
@@ -106,7 +106,7 @@ return [
         'sees' => [
             'One card per group with its name, description and the number of PCs.',
             'The share of PCs confirmed protected in that group.',
-            'A coloured bar and legend counting the group\'s PCs per status (Protected, Unprotected, Maintenance, Pending restart, Offline, Unsupported, Error, Unknown).',
+            'A colored bar and legend counting the group\'s PCs per status (Protected, Unprotected, Maintenance, Pending restart, Offline, Unsupported, Error, Unknown).',
             'A card for PCs that belong to no group appears when there are such PCs.',
         ],
         'know' => [
@@ -183,7 +183,7 @@ return [
         ],
         'sees' => [
             'A summary: action, who requested it, when, how many PCs, and the reason.',
-            'Status badges with counts: waiting for approval, queued, sent, acknowledged, running, succeeded, failed, expired, cancelled, rejected.',
+            'Status badges with counts: waiting for approval, queued, sent, acknowledged, running, succeeded, failed, expired, canceled, rejected.',
             'The approval box (if any) with its risk level, reason, expiry and decision note.',
             'The commands table: PC, status, details (parameters, error code with a hint, message), created time.',
         ],
@@ -262,7 +262,7 @@ return [
             'The three-step guide: create, assign, optionally push now.',
             'A guide to the protection providers: Auto, Microsoft UWF, DMS Native Protection, DMS Recovery and DMS Kernel Protection.',
             'Per policy: name, slug, status. Per version: number, status, a "not enforced" badge, a one-line summary of the settings, how many PCs it is assigned to, and how many reported it applied.',
-            'Validation result: valid with a normalised copy, or a list of errors with path and code.',
+            'Validation result: valid with a normalized copy, or a list of errors with path and code.',
         ],
         'know' => [
             'A policy carries configuration only. It never forces a freeze or thaw on a PC whose engine is already running, so it cannot undo a thaw or a running maintenance.',
@@ -491,7 +491,7 @@ return [
         'sees' => [
             'Columns: Device, Device status, Label, Drive, Host volume, Size, Hidden, Space status, Last report.',
             'A "state" badge marks the engine\'s own state space; it is listed but you do not manage it.',
-            'Space status colours: attached is green, detached is amber, missing or error is red.',
+            'Space status colors: attached is green, detached is amber, missing or error is red.',
         ],
         'know' => [
             'Persistent spaces work with the native kernel driver only, which is research and test-signed. The Microsoft UWF provider does not support them.',

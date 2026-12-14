@@ -12,8 +12,8 @@
             <ul class="mt-2 text-sm"><li>Valid: {{ $summary['warranty']['valid'] }}</li><li>Expired: {{ $summary['warranty']['expired'] }}</li><li>No end date recorded: {{ $summary['warranty']['unknown'] }}</li></ul></div>
     </section>
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-license-report>
-        <h3 class="font-semibold text-slate-900">Software licence compliance</h3>
+        <h3 class="font-semibold text-slate-900">Software license compliance</h3>
         <p class="text-sm text-slate-600">@foreach (['compliant', 'over', 'expiring', 'expired'] as $s){{ $s }}: {{ $licenceStatus[$s] ?? 0 }}@if (! $loop->last) | @endif @endforeach</p>
-        <a class="mt-2 inline-block text-sm text-skyline underline" href="{{ route('admin.assets.licences') }}">Open licences</a>
+        <a class="mt-2 inline-block text-sm text-skyline underline" href="{{ route('admin.assets.licences') }}">Open licenses</a>
     </section>
 </x-assets.page>

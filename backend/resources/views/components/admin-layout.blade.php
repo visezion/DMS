@@ -125,7 +125,7 @@
     }
     $topbarMetricsTtlSeconds = max(15, min(300, (int) config('dms.layout_metrics_ttl_seconds', 45)));
     // Tenant-scoped counters only exist inside a resolved tenant context (a platform user who has not selected an
-    // organisation sees none); the cache key follows the resolved context, never the session alone.
+    // organization sees none); the cache key follows the resolved context, never the session alone.
     $topbarTenantContext = app(\App\Support\TenantContext::class);
     $topbarTenancyReady = $topbarTenantContext->tenantId() !== null || $topbarTenantContext->isPlatform();
     $topbarMetricsTenantScope = (string) ($topbarTenantContext->tenantId() ?? ($topbarTenantContext->isPlatform() ? 'platform-all' : 'none'));
@@ -686,7 +686,7 @@
                         {{-- Restoring showed the engage list ("dispatch is blocked immediately"). --}}
                         <ul id="kill-switch-impact-restore" class="mt-1 hidden list-disc space-y-1 pl-4">
                             <li>Queued commands are handed to the devices again at their next check-in.</li>
-                            <li>Jobs that expired or were cancelled in the meantime do not come back.</li>
+                            <li>Jobs that expired or were canceled in the meantime do not come back.</li>
                         </ul>
                     </div>
                     <input type="hidden" name="enabled" id="kill-switch-enabled" value="">

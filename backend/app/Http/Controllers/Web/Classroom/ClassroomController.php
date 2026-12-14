@@ -439,7 +439,7 @@ class ClassroomController extends Controller
         }
         $this->audit->log('classroom.session.cancel', 'classroom_session', $session->id, null, ['title' => $session->title], $user->id);
 
-        return back()->with('status', 'The class series was cancelled.');
+        return back()->with('status', 'The class series was canceled.');
     }
 
     public function cancelRun(Request $request, string $runId): RedirectResponse
@@ -447,7 +447,7 @@ class ClassroomController extends Controller
         $user = $this->manager($request);
         $this->scheduler->cancel(ClassroomRun::query()->findOrFail($runId), $user->id);
 
-        return back()->with('status', 'That class was cancelled.');
+        return back()->with('status', 'That class was canceled.');
     }
 
     // ---- usage -----------------------------------------------------------------------------------------------------

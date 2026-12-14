@@ -242,6 +242,6 @@ return [
     'Choose the PaperCut client package you uploaded, if you use PaperCut.' => 'PaperCut kullanıyorsanız yüklediğiniz PaperCut istemci paketini seçin.',
     'The current settings and the PaperCut connection, if there is one.' => 'Geçerli ayarlar ve varsa PaperCut bağlantısı.',
     'With PaperCut Print Deploy, DMS only installs the PaperCut client settings and never adds or removes a printer.' => 'PaperCut Print Deploy ile DMS yalnızca PaperCut istemci ayarlarını kurar, hiçbir yazıcı eklemez veya kaldırmaz.',
-    'DMS ships no PaperCut files. You need your own PaperCut licence, and you confirm that when you connect PaperCut.' => 'DMS hiçbir PaperCut dosyası içermez. Kendi PaperCut lisansınız olmalıdır ve PaperCut\'ı bağlarken bunu onaylarsınız.',
+    'DMS ships no PaperCut files. You need your own PaperCut license, and you confirm that when you connect PaperCut.' => 'DMS hiçbir PaperCut dosyası içermez. Kendi PaperCut lisansınız olmalıdır ve PaperCut\'ı bağlarken bunu onaylarsınız.',
     'ipps://print.example.org:631/printers/lab1' => 'ipps://print.example.org:631/printers/lab1',
 ];

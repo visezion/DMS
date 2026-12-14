@@ -614,11 +614,11 @@
         $jsLocalizer = app(\App\Support\UiTextLocalizer::class);
         $jsPhrases = ['Agent', 'Job succeeded', 'Job failed', 'Services', 'Synced:', 'Snapshot:', 'CPU', 'Memory', 'Disks', 'Fixed drives detected', 'Network', 'Storage', 'No disk data.', 'Logged-in Sessions', 'No session data.', 'Top Processes', 'No process data.', 'No software data.', 'No service data.', 'No inventory data yet.', 'No geolocation data.', 'Geolocation', 'Geolocation data collected.', 'No job runs.', 'Already Installed (Skipped)', 'Used:', 'adapters', 'cores', 'Installed Software', 'critical', 'warning', 'healthy', 'unknown', 'Status:', 'online', 'offline', 'pending', 'quarantined', 'Last check-in:', 'Build:', 'never', 'n/a', 'Attempt:', 'Next Retry:', 'Last Error:', 'success', 'failed', 'acked', 'running', 'completed', 'non_compliant', 'cancelled', 'expired', 'Active', 'Disconnected', 'Idle', 'console'];
         $jsDict = collect($jsPhrases)->mapWithKeys(fn (string $p) => [$p => $jsLocalizer->translatePlain($p, app()->getLocale())['text']])->all();
-        // Statuses the live script prints (a device status, a job run status) read as capitalised words, like the rest of the page.
+        // Statuses the live script prints (a device status, a job run status) read as capitalized words, like the rest of the page.
         foreach (['pending', 'queued', 'acked', 'running', 'completed', 'success', 'failed', 'cancelled', 'expired', 'non_compliant', 'awaiting_approval', 'online', 'offline', 'quarantined', 'unknown'] as $rawStatus) {
             $jsDict[$rawStatus] = $jsLocalizer->translatePlain(\App\Support\Admin\JobTypeLabel::statusLabel($rawStatus), app()->getLocale())['text'];
         }
-        // Build and agent version values read as a lowercase "unknown" value, not the capitalised status word.
+        // Build and agent version values read as a lowercase "unknown" value, not the capitalized status word.
         $jsDict['trust_hint'] = $jsLocalizer->translatePlain(\App\Support\Admin\AgentTrustHint::TEXT, app()->getLocale())['text'];
         $jsDict['unknown_value'] = $jsLocalizer->translatePlain('unknown', app()->getLocale())['text'];
     @endphp

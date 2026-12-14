@@ -2,7 +2,7 @@
 
 return [
     'admin.directory.index' => [
-        'purpose' => 'Overview of the people, groups and computers of your organisation. DMS keeps this directory itself; connecting a directory server or single sign-on is optional.',
+        'purpose' => 'Overview of the people, groups and computers of your organization. DMS keeps this directory itself; connecting a directory server or single sign-on is optional.',
         'actions' => [
             'Click any counter card (People, Groups, Computers, Local admin passwords, Temporary admin rights) to open that section.',
             'Use the tabs under the title to move between Overview, People, Groups, Computers, Sources and sign-in, Local admin passwords and Temporary admin rights.',
@@ -25,7 +25,7 @@ return [
     ],
 
     'admin.directory.users.index' => [
-        'purpose' => 'List, search and add the end users of your organisation, and organise them into units.',
+        'purpose' => 'List, search and add the end users of your organization, and organize them into units.',
         'actions' => [
             'Search by name, user name, email, employee id or department, and filter by status and by where the person comes from.',
             'Export CSV downloads the people list.',
@@ -36,8 +36,8 @@ return [
         ],
         'sees' => [
             'Columns: user name, name, department, unit, status and where the person comes from.',
-            'Status badge: active (green), suspended (amber), disabled (grey), deleted (red).',
-            'From: "DMS" means added here; "Directory server" means synchronised from an external directory.',
+            'Status badge: active (green), suspended (amber), disabled (gray), deleted (red).',
+            'From: "DMS" means added here; "Directory server" means synchronized from an external directory.',
             'The default filter shows everyone except deleted people. Choose "Everything" to include them.',
         ],
         'know' => [
@@ -135,7 +135,7 @@ return [
     ],
 
     'admin.directory.computers.index' => [
-        'purpose' => 'List the computer objects of your organisation and tie each one to an enrolled, managed device.',
+        'purpose' => 'List the computer objects of your organization and tie each one to an enrolled, managed device.',
         'actions' => [
             'Search computers by name.',
             'Link by host name matches directory computers to enrolled devices that have the same host name.',
@@ -158,7 +158,7 @@ return [
         'actions' => [
             'Configure opens the settings of a source on the Integrations pages.',
             'Preview (directory server) shows what a sync would change without changing anything.',
-            'Sync now (directory server) runs a synchronisation.',
+            'Sync now (directory server) runs a synchronization.',
             'Add or change in Settings > Integrations opens the integrations page.',
             'Save policy stores the sign-in and privileged access policy below.',
         ],
@@ -227,7 +227,7 @@ return [
         ],
         'sees' => [
             'Columns: computer, account, duration, why (with ticket, who asked and who decided), status and end time.',
-            'Status: requested and revoking (amber), approved (blue), active (green), rejected, expired and revoked (grey), failed (red) with the error.',
+            'Status: requested and revoking (amber), approved (blue), active (green), rejected, expired and revoked (gray), failed (red) with the error.',
         ],
         'know' => [
             'The computer removes the rights on time by itself. On a computer protected by DMS Freeze, a restart also removes them.',
@@ -347,10 +347,10 @@ return [
     ],
 
     'admin.settings.branding' => [
-        'purpose' => 'Set the name, logo and colours used across the console, sign-in, public forms, error pages and e-mails.',
+        'purpose' => 'Set the name, logo and colors used across the console, sign-in, public forms, error pages and e-mails.',
         'actions' => [
             'Edit project name and tagline.',
-            'Pick primary, accent, background and sidebar colours with the colour picker or by typing a hex value.',
+            'Pick primary, accent, background and sidebar colors with the color picker or by typing a hex value.',
             'Set the global corner radius (0 to 32 px).',
             'Upload a logo and a favicon, or tick "Remove current".',
             'Tick "Reset to default look" and press Save Branding to go back to the defaults.',
@@ -360,17 +360,17 @@ return [
             'The Current Assets box shows the logo and favicon in use, or says none is uploaded.',
         ],
         'know' => [
-            'Until a project name is set here, the organisation name (or DMS) is used.',
-            'Text and buttons are kept readable whatever colours you choose.',
+            'Until a project name is set here, the organization name (or DMS) is used.',
+            'Text and buttons are kept readable whatever colors you choose.',
             'The change applies to all administrators, so check the sign-in page after saving.',
         ],
         'related' => [['Organization', 'admin.settings.organization'], ['All settings', 'admin.settings.all']],
     ],
 
     'admin.settings.organization' => [
-        'purpose' => 'Basic facts about your organisation, plus optional presets for network forms.',
+        'purpose' => 'Basic facts about your organization, plus optional presets for network forms.',
         'actions' => [
-            'Set organisation name and support contact.',
+            'Set organization name and support contact.',
             'Choose a time zone and default language, or leave them on the server default.',
             'Fill optional network presets: preferred and alternate DNS server, example IPv4 address and default gateway.',
             'Save.',
@@ -425,12 +425,12 @@ return [
             'Add on a connector card creates a new integration.',
             'Notification routing: tick which integrations receive which events, then Save routing.',
             'Retry on a failed delivery in the delivery log.',
-            'Organization settings opens the organisation page.',
+            'Organization settings opens the organization page.',
         ],
         'sees' => [
-            'State badge: Enabled (green), Partly working (amber, the last check or delivery failed), Disabled (grey), Not configured.',
+            'State badge: Enabled (green), Partly working (amber, the last check or delivery failed), Disabled (gray), Not configured.',
             'Notes such as "paused until" after repeated failures, and the last error.',
-            'For AI model integrations, a licence hint. It is guidance, not legal advice, and DMS ships no model weights.',
+            'For AI model integrations, a license hint. It is guidance, not legal advice, and DMS ships no model weights.',
             'Delivery log of the last 50 messages with status delivered, pending or dead, number of tries and the error.',
             'A red banner when deliveries gave up after repeated failures.',
         ],

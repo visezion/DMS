@@ -29,7 +29,7 @@
         'succeeded' => 'Finished',
         'failed' => 'Failed',
         'expired' => 'Expired before the PC picked it up',
-        'cancelled' => 'Cancelled',
+        'cancelled' => 'Canceled',
         'rejected' => 'Rejected',
     ];
     $hidden = function (string $op, array $extra = []) use ($device) {

@@ -13,12 +13,12 @@ final class TenancyRegistry
 {
     /** @var array<class-string<Model>,string> platform-level models and why they are not tenant-scoped */
     public const PLATFORM_MODELS = [
-        \App\Models\Tenant::class => 'The organisation registry itself.',
-        \App\Models\Permission::class => 'Global permission catalogue (slugs); roles, which are tenant-scoped, grant them.',
+        \App\Models\Tenant::class => 'The organization registry itself.',
+        \App\Models\Permission::class => 'Global permission catalog (slugs); roles, which are tenant-scoped, grant them.',
         \App\Models\PlatformSetting::class => 'Platform/server settings (URLs, device-auth mode, PKI, setup state); only platform.admin edits them.',
         \App\Models\ControlPlaneSetting::class => 'Per-tenant settings stored under a "tenant:<id>:" key prefix (platform keys have none); builder fails closed without a context.',
         \App\Models\PkiCertificate::class => 'Internal PKI (CA / server / device certificates) is installed once per server; issuance is gated by platform.admin / device auth.',
-        \App\Models\Identity\LapsKey::class => 'Server-wide LAPS sealing key pair (APP_KEY encrypted); not organisation data.',
+        \App\Models\Identity\LapsKey::class => 'Server-wide LAPS sealing key pair (APP_KEY encrypted); not organization data.',
         \App\Models\Backup\BackupRun::class => 'Server backups cover the whole DMS server (database, keys, PKI); there is one backup history, visible only to a platform user in multi-tenant mode.',
         \App\Models\Network\NetworkOui::class => 'Public IEEE OUI vendor reference data.',
         \App\Models\PersonalAccessToken::class => 'Sanctum token: resolved before any tenant exists; carries tenant_id and is bound to its owner\'s tenant by the middleware.',

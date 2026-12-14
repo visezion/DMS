@@ -497,7 +497,7 @@
                     <li><strong>Check:</strong> <code>sudo dmsctl version</code> shows the installed version and the newest stable release.</li>
                     <li><strong>Upgrade:</strong> <code>sudo dmsctl upgrade</code> installs the newest stable release: database dump, build, migrations, health check, and the previous version back if something fails.</li>
                     <li><strong>Going back:</strong> downgrades are refused, because database changes are not undone. Restore a backup made with the older version instead.</li>
-                    <li><strong>From GitHub:</strong> an organisation can let GitHub install each stable release on its server after a person approves it (<code>docs/RELEASING.md</code>). It is off until configured.</li>
+                    <li><strong>From GitHub:</strong> an organization can let GitHub install each stable release on its server after a person approves it (<code>docs/RELEASING.md</code>). It is off until configured.</li>
                 </ul>
                 <p>Try every new release on a test server first, and read its changelog.</p>
 
@@ -587,7 +587,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li><strong>Groups</strong> collect devices so you assign policies and packages once. The kiosk lockdown bundle combines several policies for labs and kiosks.</li>
                     <li><strong>Software Packages</strong> hold versions with hashes, detection rules and install arguments. Deploy a version to a device, a group or all devices, and follow it in Jobs.</li>
                     <li><strong>App catalog</strong> (Software Packages, App catalog): common free apps such as Chrome, Firefox, 7-Zip, VLC, LibreOffice and VS Code. Add creates a winget package that installs for the whole PC; any other winget id can be added too. The PCs need internet access and App Installer (winget).</li>
-                    <li><strong>Import from URL</strong>: paste an installer's download link. DMS downloads the MSI or EXE onto its server, checks it, recognises Inno Setup, NSIS, WiX and Squirrel installers and suggests the silent switches. PCs then download the file from DMS, also without internet access.</li>
+                    <li><strong>Import from URL</strong>: paste an installer's download link. DMS downloads the MSI or EXE onto its server, checks it, recognizes Inno Setup, NSIS, WiX and Squirrel installers and suggests the silent switches. PCs then download the file from DMS, also without internet access.</li>
                     <li>A version's detection check (file, product_code, registry key path|value name|expected value, version file path|minimum version) tells the PC whether the install really worked.</li>
                     <li><strong>Agent Delivery</strong> uploads or auto-builds agent releases, activates them, creates installers, pushes updates and tests connectivity. Autobuild needs the .NET SDK 10.x (x64) on the build host.</li>
                     <li><strong>Branch relays</strong> (Devices, Branch relays) let remote sites check in through a local relay and deliver results later, up to 7 days after the device signed them. See the log entry "Branch relays" below.</li>
@@ -681,7 +681,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li>After the restart the agent reports the PC as domain-joined at its next check-in. Now you can install the sign-in tile.</li>
                 </ol>
                 <h3 id="signin-availability">When DMS cannot be reached</h3>
-                <p>Choose the behaviour in <strong>Windows sign-in, Settings, If the service is unreachable</strong>, then press <strong>Configure</strong> for the PCs. Changing a password never falls back: it always needs DMS.</p>
+                <p>Choose the behavior in <strong>Windows sign-in, Settings, If the service is unreachable</strong>, then press <strong>Configure</strong> for the PCs. Changing a password never falls back: it always needs DMS.</p>
                 <ul class="dk-list">
                     <li><strong>Deny</strong> (default, recommended): the tile says the sign-in service is unavailable and nobody signs in with it. Nothing is checked against a stale copy of the password.</li>
                     <li><strong>Offline grace</strong>: a person who DMS verified successfully on <em>this</em> PC within the last N hours (1 to 720, default 24) can still sign in. The PC keeps only a keyed hash of the user name and a time, protected by Windows, readable by the system only, never a password or password hash. Anyone else is denied.</li>
@@ -768,7 +768,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                 <ul class="dk-list">
                     <li><strong>Group Policy objects:</strong> every GPO with status, version, links, how many PCs applied it and conflict warnings. Create, rename, turn the computer or user part on or off, and delete (DMS takes a backup first; type the name to confirm). Default Domain Policy and Default Domain Controllers Policy are read-only.</li>
                     <li><strong>GPO detail, Settings tab:</strong> add, change or remove settings from the ready-made list (for example Disable CMD, Task Manager, Registry Editor, Control Panel, Run; block USB storage and AutoPlay; Windows Update, Defender, telemetry, Remote Desktop, OneDrive) or as an advanced registry entry. If someone changed the GPO elsewhere since you opened it, saving is refused so nothing is overwritten.</li>
-                    <li><strong>Organisation:</strong> the domain's OU tree with the PCs in each OU and the GPOs that apply to them. See the next section.</li>
+                    <li><strong>Organization:</strong> the domain's OU tree with the PCs in each OU and the GPOs that apply to them. See the next section.</li>
                     <li><strong>Settings list:</strong> add, edit and delete your own ready-made settings next to the built-in ones, and import Administrative Templates (an ADMX file with its ADML file): their settings appear in every GPO under Imported Administrative Templates, grouped by the template's categories.</li>
                     <li><strong>GPO detail, Filtering tab:</strong> choose the security groups the GPO applies to (instead of Authenticated Users) and a WMI filter. Computers always keep read access to the GPO, so their own settings keep working. Built-in GPOs are never changed.</li>
                     <li><strong>WMI filters:</strong> create filters such as "Windows 11 only" (WQL queries each PC runs); link one to a GPO on its Filtering tab. A filter a GPO uses cannot be deleted.</li>
@@ -778,8 +778,8 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li>The refresh applies computer settings at once. User settings reach a person at the next sign-in or at Windows' own background refresh, about every 90 minutes, so a new user GPO can be missing from the report until then.</li>
                 </ul>
 
-                <h3 id="gpo-organisation">3. Organisation: OUs, PCs and GPOs</h3>
-                <p>Open <strong>Group Policy, Organisation</strong>. On the left is the OU tree: each OU shows how many PCs it holds (with the OUs inside it) and how many GPOs are linked to it. Find an OU by name, and open or close branches; the tree remembers what you closed. Pick an OU to open it on the right.</p>
+                <h3 id="gpo-organisation">3. Organization: OUs, PCs and GPOs</h3>
+                <p>Open <strong>Group Policy, Organization</strong>. On the left is the OU tree: each OU shows how many PCs it holds (with the OUs inside it) and how many GPOs are linked to it. Find an OU by name, and open or close branches; the tree remembers what you closed. Pick an OU to open it on the right.</p>
                 <ul class="dk-list">
                     <li><strong>Header:</strong> where the OU sits, its counts, and Rename, Move (with everything inside it), Block inheritance, Refresh Group Policy and Collect reports on its PCs, and Delete (only an empty OU).</li>
                     <li><strong>PCs in this OU:</strong> each PC with whether DMS manages it and if it is online, and a Move to list. <strong>Add PCs to this OU</strong> lists the computers elsewhere in the domain: tick them (up to 25) and add them in one go. A PC appears once it has joined the domain. <strong>Computers in no OU</strong> (under the tree) are the ones that only get the domain's GPOs.</li>
@@ -800,7 +800,7 @@ Students
 
                 <h3 id="gpo-permissions">Permissions</h3>
                 <ul class="dk-list">
-                    <li><code>gpo.view</code>: see GPOs, the Organisation page, history and reports.</li>
+                    <li><code>gpo.view</code>: see GPOs, the Organization page, history and reports.</li>
                     <li><code>gpo.manage</code>: every change, the domain connection and PC refresh or report.</li>
                 </ul>
 
@@ -808,7 +808,7 @@ Students
                 <ol class="dk-steps">
                     <li>Create the GPO "Students - restrictions".</li>
                     <li>On its Settings tab add <strong>Prevent access to the command prompt</strong> (a user setting) and press Save settings.</li>
-                    <li>On <strong>Organisation</strong> open the students' OU and link it under <strong>Link a GPO here</strong> (or make the GPO right there with <strong>Create and link</strong>).</li>
+                    <li>On <strong>Organization</strong> open the students' OU and link it under <strong>Link a GPO here</strong> (or make the GPO right there with <strong>Create and link</strong>).</li>
                     <li>On the student PC's Device Detail press <strong>Refresh Group Policy now</strong>, then check the report: the GPO is listed as applied. A student who signs in can no longer open cmd.</li>
                 </ol>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">DMS policies and GPOs</strong>If a DMS policy and a GPO set the same registry value they overwrite each other. Both pages show a conflict warning, with how many PCs get both (a conflict on PCs the GPO does not reach is shown but not counted); keep each setting in one place. The policy page also warns when another DMS policy sets the same value differently. On a frozen PC a refresh lasts only until the next restart unless it runs in a maintenance window.</div></x-ui.alert>
@@ -875,7 +875,7 @@ Students
                 <p>A PC that was in the group before (same hardware ID and serial number, silent for 15 minutes) gets its old record back. When DMS itself re-images a PC, the seal is removed and DMS enrols the PC with its own token (needs protection engine 0.7.1).</p>
 
                 <h3 id="imaging-readiness">Readiness</h3>
-                <p><strong>Readiness</strong> lists what has been proven in your organisation: a virtual and a physical PC re-imaged, a domain rejoin, a capture, a kit enrollment, few failures, nothing stalled and HTTPS downloads. Imaging stays a pilot until every line is green.</p>
+                <p><strong>Readiness</strong> lists what has been proven in your organization: a virtual and a physical PC re-imaged, a domain rejoin, a capture, a kit enrollment, few failures, nothing stalled and HTTPS downloads. Imaging stays a pilot until every line is green.</p>
 
                 <h3 id="imaging-permissions">Permissions</h3>
                 <ul class="dk-list">
@@ -922,11 +922,11 @@ Students
                     <li><strong>PaperCut (optional).</strong> <span>Connect your own PaperCut server (read only: health, printers in error, username check) and add the DMS address to the allowed addresses of PaperCut. On the PaperCut client page, upload the client folder of your own PaperCut server as a ZIP and tick the groups that get it. DMS ships nothing of PaperCut.</span></li>
                 </ul>
                 <h3 id="guide-print-profiles">Print profiles: printers with their settings, for groups and PCs</h3>
-                <p><span>A print profile is a ready-made printer setup that you give to groups or single PCs. It holds the printers, how each one prints, the default printer and the PaperCut server. Make one profile per kind of room or department, for example "Labs, black and white" and "Staff, colour".</span></p>
+                <p><span>A print profile is a ready-made printer setup that you give to groups or single PCs. It holds the printers, how each one prints, the default printer and the PaperCut server. Make one profile per kind of room or department, for example "Labs, black and white" and "Staff, color".</span></p>
                 <ol class="dk-steps">
                     <li><strong>Make the profile.</strong> <span>In Printing, Print profiles, click New print profile and give it a name.</span></li>
                     <li><strong>Choose the printers.</strong> <span>Tick existing printers, or paste a printer address at the top of the page to add one.</span></li>
-                    <li><strong>Choose how they print.</strong> <span>Click a ready-made setting (Save paper, Standard, Draft, Photo) or choose colour, two-sided, paper size, orientation, quality, pages per sheet and collate yourself. "Leave as it is" keeps what the printer already has.</span> <span>DMS writes only the values you choose: a value that an earlier profile wrote stays on the printer until a profile chooses another one.</span></li>
+                    <li><strong>Choose how they print.</strong> <span>Click a ready-made setting (Save paper, Standard, Draft, Photo) or choose color, two-sided, paper size, orientation, quality, pages per sheet and collate yourself. "Leave as it is" keeps what the printer already has.</span> <span>DMS writes only the values you choose: a value that an earlier profile wrote stays on the printer until a profile chooses another one.</span></li>
                     <li><strong>Choose a default printer (optional).</strong> <span>Set it once, so people may choose another one, or set it again at every sign-in.</span></li>
                     <li><strong>Give it to groups or PCs.</strong> <span>Save, then give the profile to a group or a PC. The PCs get it at their next check-in.</span></li>
                 </ol>
@@ -1013,7 +1013,7 @@ Students
                 <h2>Assets and helpdesk</h2>
                 <ul class="dk-list">
                     <li><strong>Asset Register:</strong> enrolled computers appear by themselves from the agent inventory. Add other equipment by hand or by CSV (preview first). Each asset has a history, and you can print barcode labels. Warranty dates are entered by you.</li>
-                    <li><strong>Licences and replacement planning:</strong> compare installs with seats, and list old computers by thresholds that you set.</li>
+                    <li><strong>Licenses and replacement planning:</strong> compare installs with seats, and list old computers by thresholds that you set.</li>
                     <li><strong>Helpdesk:</strong> tickets (incident, request, change, maintenance) with SLA targets you configure, comments, attachments and links to devices and assets. Critical protection, security and patch events open an incident by themselves. A secret-link form lets people without an account send requests.</li>
                     <li>An AI assistant may draft replies. A person must publish them.</li>
                 </ul>
@@ -1157,7 +1157,7 @@ deploy/scripts/dmsctl upgrade    # with automatic rollback</code></pre><button t
                 </ol>
                 <p>Service path: <code>C:\Program Files\DMS Agent\Dms.Agent.Service.exe</code></p>
                 <h3 id="remove-from-dms">Remove a PC from DMS and the domain</h3>
-                <p>Device page, Danger Zone, "Remove from DMS and the domain" (permission devices.decommission). Use it when a PC leaves the organisation. DMS shows what it will do on this PC; you confirm with a reason, the PC name and your password.</p>
+                <p>Device page, Danger Zone, "Remove from DMS and the domain" (permission devices.decommission). Use it when a PC leaves the organization. DMS shows what it will do on this PC; you confirm with a reason, the PC name and your password.</p>
                 <ol class="dk-steps">
                     <li>DMS Native Protection and the protection engine are removed. The PC may restart; DMS waits until it reports the protection gone.</li>
                     <li>Temporary administrator rights are removed.</li>
@@ -1267,7 +1267,7 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <li>If auto-build fails with disk errors, free space or reduce publish footprint.</li>
                     <li>If the sign-in tile install is refused, the PC is not domain-joined yet. Join it first (see <a href="#guide-windows-signin">Windows sign-in</a>).</li>
                     <li>If a sweep shows no results, wait 1 to 2 minutes and reload. A sweep only runs after someone clicks Discover with sweep.</li>
-                    <li>A job shows <strong>cancelled</strong> or <strong>expired</strong> although nobody cancelled it: housekeeping closes jobs that can never finish every 15 minutes. Cancelled means the device was deleted or the job was cancelled; expired means the device did not pick it up before the job expired, or picked it up and sent no answer within 24 hours (setting <code>jobs.stale_running_hours</code>). The reason is in the run's last error. Re-run it if it is still needed.</li>
+                    <li>A job shows <strong>canceled</strong> or <strong>expired</strong> although nobody canceled it: housekeeping closes jobs that can never finish every 15 minutes. Canceled means the device was deleted or the job was canceled; expired means the device did not pick it up before the job expired, or picked it up and sent no answer within 24 hours (setting <code>jobs.stale_running_hours</code>). The reason is in the run's last error. Re-run it if it is still needed.</li>
                     <li>If the Group Policy menu is missing, no Samba AD connection is enabled. If its pages show "changes are unavailable", open Group Policy, Domain connection: the banner says what is missing (Administrator login, trusted host key, or the Samba tools).</li>
                     <li>If a PC's Group Policy report fails, the PC is not domain-joined or its agent is older than 1.7.9.</li>
                     <li>If a new user GPO is missing from a PC's report after Refresh Group Policy now, the person has not signed in again yet. User settings arrive at the next sign-in or at Windows' own refresh, about every 90 minutes.</li>

@@ -25,9 +25,9 @@ final class SettingsCatalog
                 'key' => 'organization', 'title' => 'Organization and branding', 'icon' => 'building-2',
                 'description' => 'Who you are and how the console looks.',
                 'entries' => [
-                    self::e('General settings', 'Platform defaults, sign-in and MFA policy, environment and transport, enrolment and agent policy.', 'admin.settings', 'sliders-horizontal', ['only' => 'super', 'keywords' => 'platform sign-in mfa policy https url agent policy enrolment operations kill switch']),
+                    self::e('General settings', 'Platform defaults, sign-in and MFA policy, environment and transport, enrollment and agent policy.', 'admin.settings', 'sliders-horizontal', ['only' => 'super', 'keywords' => 'platform sign-in mfa policy https url agent policy enrollment operations kill switch']),
                     self::e('Organization', 'Name, contact, time zone and locale of your organization.', 'admin.settings.organization', 'building-2', ['keywords' => 'company name timezone contact']),
-                    self::e('Branding', 'Console name, logo, colours and favicon.', 'admin.settings.branding', 'palette', ['only' => 'super', 'keywords' => 'logo colour color theme favicon']),
+                    self::e('Branding', 'Console name, logo, colors and favicon.', 'admin.settings.branding', 'palette', ['only' => 'super', 'keywords' => 'logo color color theme favicon']),
                 ],
             ],
             [
@@ -48,7 +48,7 @@ final class SettingsCatalog
                 'key' => 'devices', 'title' => 'Devices and agents', 'icon' => 'monitor',
                 'description' => 'Getting computers under management and keeping them connected.',
                 'entries' => [
-                    self::e('Enroll devices', 'Enrolment tokens and the install command for new computers.', 'admin.enroll-devices', 'plus', ['keywords' => 'enrolment token install']),
+                    self::e('Enroll devices', 'Enrollment tokens and the install command for new computers.', 'admin.enroll-devices', 'plus', ['keywords' => 'enrollment token install']),
                     self::e('Agent delivery', 'Agent releases, installers and the backend connection test.', 'admin.agent', 'download', ['keywords' => 'installer msi release update push']),
                     self::e('Agent policy', 'Run-command enablement, download origins and package signature rules (General settings).', 'admin.settings', 'scroll-text', ['only' => 'super', 'keywords' => 'run command download origin signature inventory schedule']),
                     self::e('Branch relays', 'Register branch relays, issue their tokens and watch their status.', 'admin.relays.index', 'router', ['perm' => [['relays.view', 'relays.manage']], 'keywords' => 'relay branch office offline cache']),
@@ -72,7 +72,7 @@ final class SettingsCatalog
                 'key' => 'software', 'title' => 'Software and updates', 'icon' => 'package',
                 'description' => 'What gets installed and when updates roll out.',
                 'entries' => [
-                    self::e('Software packages', 'Package catalogue, versions and deployment defaults.', 'admin.packages', 'package', ['keywords' => 'install msi winget deploy']),
+                    self::e('Software packages', 'Package catalog, versions and deployment defaults.', 'admin.packages', 'package', ['keywords' => 'install msi winget deploy']),
                     self::e('Policies', 'Configuration policies, their versions and assignments.', 'admin.policies', 'scroll-text'),
                     self::e('Policy catalog', 'The reusable settings policies are built from.', 'admin.catalog', 'book-open', ['only' => 'super']),
                     self::e('Update rings', 'Rings, deferrals and maintenance windows for Windows updates.', 'admin.patch.rings', 'refresh-cw', ['keywords' => 'patch windows update ring deferral']),
@@ -141,11 +141,11 @@ final class SettingsCatalog
             ],
             [
                 'key' => 'system', 'title' => 'System', 'icon' => 'server',
-                'description' => 'Platform, organisations (tenants) and the audit trail.',
+                'description' => 'Platform, organizations (tenants) and the audit trail.',
                 'entries' => [
                     self::e('Platform settings', 'Environment, HTTPS address and operations controls (General settings).', 'admin.settings', 'server', ['only' => 'super', 'keywords' => 'environment https posture']),
-                    self::e('Organisations (tenants)', 'Create organisations and switch which one you manage.', 'admin.saas.tenants', 'building-2', ['only' => 'saas', 'keywords' => 'tenancy tenant switch saas']),
-                    self::e('Platform dashboard', 'Fleet totals across organisations.', 'admin.saas.dashboard', 'server', ['only' => 'saas']),
+                    self::e('Organizations (tenants)', 'Create organizations and switch which one you manage.', 'admin.saas.tenants', 'building-2', ['only' => 'saas', 'keywords' => 'tenancy tenant switch saas']),
+                    self::e('Platform dashboard', 'Fleet totals across organizations.', 'admin.saas.dashboard', 'server', ['only' => 'saas']),
                     self::e('Audit logs', 'Who changed what, and when.', 'admin.audit', 'history', ['keywords' => 'log history trail']),
                     self::e('Documentation', 'Functions guide and operator documentation.', 'admin.docs', 'book-open'),
                 ],

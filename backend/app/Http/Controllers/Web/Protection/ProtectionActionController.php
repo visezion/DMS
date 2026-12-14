@@ -260,12 +260,12 @@ class ProtectionActionController extends ProtectionWebController
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
 
         try {
-            $service->cancel($command, $this->actor($request)->id, trim((string) ($data['reason'] ?? '')) !== '' ? trim((string) $data['reason']) : 'Cancelled by operator.');
+            $service->cancel($command, $this->actor($request)->id, trim((string) ($data['reason'] ?? '')) !== '' ? trim((string) $data['reason']) : 'Canceled by operator.');
         } catch (ProtectionException $e) {
             return $this->failure($request, $e);
         }
 
-        return redirect()->back(302, [], route('admin.protection.devices'))->with('status', 'The command was cancelled.');
+        return redirect()->back(302, [], route('admin.protection.devices'))->with('status', 'The command was canceled.');
     }
 
     public function approve(Request $request, string $approvalId, ProtectionCommandService $commands, RecoveryCodeService $recovery): RedirectResponse
@@ -309,7 +309,7 @@ class ProtectionActionController extends ProtectionWebController
                 $released = $commands->approve($approval, $user, $note);
                 $status = 'Approved: '.count($released).' command(s) released for delivery.';
             } else {
-                $status = 'Rejected: '.$commands->reject($approval, $user, $note).' command(s) cancelled.';
+                $status = 'Rejected: '.$commands->reject($approval, $user, $note).' command(s) canceled.';
             }
         } catch (ProtectionException $e) {
             return $this->failure($request, $e, 'admin.protection.recovery');

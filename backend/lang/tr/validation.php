@@ -227,7 +227,8 @@ return [
         'field_default_gateway' => 'Varsayılan ağ geçidi',
         'field_role_name' => 'Rol adı',
         'field_role_slug' => 'Rol kısa adı',
-        'field_note_body' => 'Not metni',
+        'field_note_body' => 'not metni',
+        'field_note_title' => 'not başlığı',
     ],
 
     'attributes' => [

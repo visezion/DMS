@@ -485,7 +485,7 @@ class ProtectionIngestionService
             $fatal ? 'warning' : 'info',
             $fatal
                 ? 'Protection report rejected; the last good state was kept.'
-                : 'Protection report accepted with sanitised fields.',
+                : 'Protection report accepted with sanitized fields.',
             [
                 'fatal' => $fatal,
                 'channel' => $channel,

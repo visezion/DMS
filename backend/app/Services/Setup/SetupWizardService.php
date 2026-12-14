@@ -225,7 +225,7 @@ class SetupWizardService
     {
         $admin = $this->wizardAdmin();
         if (! $admin || $this->pendingMfa() === null) {
-            throw new InvalidArgumentException('There is no MFA enrolment in progress.');
+            throw new InvalidArgumentException('There is no MFA enrollment in progress.');
         }
         if (! $this->mfa->verifyTotp($admin, $code)) {
             throw new InvalidArgumentException('That code is not valid. Check the time on your phone and try again.');

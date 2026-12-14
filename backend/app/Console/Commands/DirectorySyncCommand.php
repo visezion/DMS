@@ -9,7 +9,7 @@ use Illuminate\Console\Command;
 class DirectorySyncCommand extends Command
 {
     protected $signature = 'dms:directory:sync {instance? : Connector instance id (default: every enabled LDAP source)} {--dry-run : Show what would change, change nothing} {--force : Override the safety brake}';
-    protected $description = 'Synchronise the DMS directory from LDAP / Active Directory sources';
+    protected $description = 'Synchronize the DMS directory from LDAP / Active Directory sources';
 
     public function handle(LdapSyncService $sync): int
     {

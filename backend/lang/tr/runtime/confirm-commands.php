@@ -6,7 +6,7 @@ return [
     // Job page and Jobs form
     'This command runs as SYSTEM on the devices. It is held until an administrator confirms it with their password.' => 'Bu komut cihazlarda SYSTEM olarak çalışır. Bir yönetici parolasıyla onaylayana kadar bekletilir.',
     'Confirmed with the administrator\'s password.' => 'Yöneticinin parolasıyla onaylandı.',
-    'Refused. The job was cancelled.' => 'Reddedildi. İş iptal edildi.',
+    'Refused. The job was canceled.' => 'Reddedildi. İş iptal edildi.',
     'Confirm and run' => 'Onayla ve çalıştır',
     'Only people with the policies.privileged_execute permission can confirm this command.' => 'Bu komutu yalnızca policies.privileged_execute iznine sahip kişiler onaylayabilir.',
     'Reason (run_command)' => 'Gerekçe (run_command)',

@@ -56,7 +56,7 @@
         color: #fda4af;
     }
 
-    /* The app's dark theme turns bg-sky-50 into a dark tint (the brand colour) but leaves text-sky-950 and text-sky-800 dark. */
+    /* The app's dark theme turns bg-sky-50 into a dark tint (the brand color) but leaves text-sky-950 and text-sky-800 dark. */
     html[data-theme="dark"] .protection-shell [data-active-maintenance],
     html[data-theme="dark"] .protection-shell [data-schedule-preview] {
         color: var(--theme-text, #dbe7f5);
@@ -137,7 +137,7 @@
         font-weight: 600;
     }
 
-    /* The status card at the top of Device Detail: a coloured edge for the state, the words say the same thing. */
+    /* The status card at the top of Device Detail: a colored edge for the state, the words say the same thing. */
     .protection-shell .pr-status-card {
         border: 1px solid var(--pr-border);
         border-left-width: 6px;

@@ -172,7 +172,7 @@ class PrintResultIngestor
 
     /** Settings keys the agent names in not_supported, in plain words. */
     private const SETTING_LABELS = [
-        'color' => 'colour', 'duplex' => 'two-sided', 'paper_size' => 'paper size', 'orientation' => 'orientation', 'collate' => 'collate',
+        'color' => 'color', 'duplex' => 'two-sided', 'paper_size' => 'paper size', 'orientation' => 'orientation', 'collate' => 'collate',
         'quality' => 'print quality', 'pages_per_sheet' => 'pages per sheet', 'input_bin' => 'paper tray', 'media_type' => 'paper type',
         'vendor' => 'vendor options', 'print_ticket' => 'parts of the PrintTicket',
     ];

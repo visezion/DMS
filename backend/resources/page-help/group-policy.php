@@ -15,7 +15,7 @@ return [
             'Changes run samba-tool on the DMS server, so they need a Linux (Docker) DMS server and a Group Policy admin account in the Samba AD connection. Viewing works everywhere.',
             'Use Group Policy for per-user settings (command prompt, Task Manager, drive mappings) and DMS policies for computer settings. Do not set the same value in both.',
         ],
-        'related' => [['Organisation (OUs)', 'admin.gpo.containers'], ['Group Policy history', 'admin.gpo.history'], ['DMS policies', 'admin.policies'], ['Windows sign-in', 'admin.identity.logon.activity']],
+        'related' => [['Organization (OUs)', 'admin.gpo.containers'], ['Group Policy history', 'admin.gpo.history'], ['DMS policies', 'admin.policies'], ['Windows sign-in', 'admin.identity.logon.activity']],
     ],
 
     'admin.gpo.show' => [
@@ -36,11 +36,11 @@ return [
             'User settings apply at the next sign-in; computer settings at the next refresh (Refresh now on a PC, or within 90 minutes).',
             'Settings outside the Policies registry keys stay on PCs after the GPO is removed.',
         ],
-        'related' => [['All GPOs', 'admin.gpo.index'], ['Organisation (OUs)', 'admin.gpo.containers'], ['Group Policy history', 'admin.gpo.history']],
+        'related' => [['All GPOs', 'admin.gpo.index'], ['Organization (OUs)', 'admin.gpo.containers'], ['Group Policy history', 'admin.gpo.history']],
     ],
 
     'admin.gpo.containers' => [
-        'purpose' => 'Your organisation as the domain sees it: the OU tree, the PCs in each OU and the GPOs that apply to them.',
+        'purpose' => 'Your organization as the domain sees it: the OU tree, the PCs in each OU and the GPOs that apply to them.',
         'actions' => [
             'Pick an OU in the tree (or find it by name) to open it on the right.',
             'Add PCs to the OU: tick them in Add PCs to this OU, or move one PC with Move to.',
@@ -63,7 +63,7 @@ return [
     ],
 
     'admin.gpo.catalog' => [
-        'purpose' => 'The settings the GPO editor offers: the built-in ones, checked against the Windows Administrative Templates, and your organisation\'s own.',
+        'purpose' => 'The settings the GPO editor offers: the built-in ones, checked against the Windows Administrative Templates, and your organization\'s own.',
         'actions' => [
             'Add a setting: a label, User or Computer, the registry key and value name, the type, and optionally the allowed values or a number range.',
             'Edit or delete your own settings. GPOs that already set a value keep it.',
