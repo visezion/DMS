@@ -43,6 +43,10 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **"413 Request Entity Too Large" when uploading a package file over 100 MB.** DMS accepts package files up to 1 GB, but
+  the web server (nginx, and Caddy on Windows) and PHP stopped at 100 MB. Only the package upload addresses (a new package
+  version, the PaperCut client) now accept up to 1 GB; every other address keeps the 100 MB limit. Existing plain nginx
+  setups (deploy/nginx/dms.conf) need the new upload block and PHP `upload_max_filesize = 1024M`, `post_max_size = 1100M`.
 - **Errors after every upgrade.** A new server container started without its configuration cache, so every request in the
   first minute (an open browser tab, the health check) failed with "No application encryption key" or "database.sqlite
   does not exist". The container now builds the cache before it takes requests, also after a restore or a restart.
