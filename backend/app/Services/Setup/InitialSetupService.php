@@ -35,6 +35,7 @@ class InitialSetupService
         'autonomy.manage',
         'autonomous.read', 'autonomous.manage', 'autonomous.approve', 'autonomous.execute',
         'protection.view', 'protection.operate', 'protection.manage', 'protection.recovery', 'protection.releases',
+        'power.view', 'power.manage',
         'platform.admin',
     ];
 

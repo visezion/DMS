@@ -37,6 +37,7 @@ final class AdminNavigation
                     self::item('enroll', 'Enroll devices', 'admin.enroll-devices', ['admin.enroll-devices*'], 'plus', ['perm' => [['devices.write']]]),
                     self::item('devices', 'All devices', 'admin.devices', ['admin.devices', 'admin.devices.show', 'admin.devices.live', 'admin.devices.update', 'admin.devices.delete', 'admin.devices.reenroll'], 'monitor', ['perm' => $devices]),
                     self::item('groups', 'Groups', 'admin.groups', ['admin.groups*'], 'layers', ['perm' => [['groups.read', 'groups.write']]]),
+                    self::item('power', 'Power schedules', 'admin.power.index', ['admin.power*'], 'power', ['perm' => [['power.view', 'power.manage']], 'data' => 'data-power-nav']),
                     self::item('relays', 'Branch relays', 'admin.relays.index', ['admin.relays*'], 'router', ['perm' => [['relays.view', 'relays.manage']], 'data' => 'data-relays-nav']),
                     self::item('assets', 'Inventory and assets', 'admin.assets', ['admin.assets*'], 'boxes', ['perm' => $devices, 'children' => [
                         self::child('Asset overview', 'admin.assets', ['admin.assets']),
