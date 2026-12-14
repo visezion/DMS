@@ -460,6 +460,8 @@ return [
         'install_args' => 'kurulum bağımsız değişkenleri',
         'silent_args' => 'sessiz kurulum bağımsız değişkenleri',
         'msi_args' => 'MSI seçenekleri',
+        'hidden' => 'bant ayarı',
+        'ready' => 'üretime hazır',
         'winget_scope' => 'kimin için kurulacağı',
         'extract_to' => 'çıkarılacağı klasör',
         'archive_options' => 'ZIP seçenekleri',

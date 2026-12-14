@@ -487,6 +487,8 @@ return [
         'url' => 'URL',
         'silent_args' => 'silent arguments',
         'msi_args' => 'MSI options',
+        'hidden' => 'banner setting',
+        'ready' => 'ready for production',
         'winget_scope' => 'install for',
         'extract_to' => 'folder to extract to',
         'archive_options' => 'ZIP options',

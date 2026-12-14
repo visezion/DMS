@@ -1,5 +1,7 @@
 # İşletim Kılavuzu
 
+Yeni kurulum mu? Panoda **Başlarken** sayfasını açın (Genel bakış altında): her kurulum adımını canlı denetler. Aynı yol ve hata ayıklama sırası [docs/GETTING_STARTED.tr.md](../GETTING_STARTED.tr.md) dosyasındadır.
+
 ## Günlük kontroller
 - Kuyruk derinliği ve işçi (worker) sağlığı.
 - Cihazların çevrimiçi/çevrimdışı değişimleri.

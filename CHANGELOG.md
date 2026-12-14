@@ -12,6 +12,16 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Added
 
+- **Getting started: a setup checklist with a production sign-off.** A new page under Overview lists every step to do
+  before DMS is used for real, in the order that works, in four parts: secure the server (HTTPS, two-step sign-in, a
+  second administrator, recent backups, background services), connect your organization (name, user directory, Windows
+  domain, email), prepare the PCs (agent, first PC, groups) and deliver software and settings (packages, policies,
+  protection engine, printing). Every step is checked against the real state each time, never ticked by hand, and has a
+  button to the page that does it; a bar on that page leads back. Steps can be skipped and brought back. Once every
+  required step is done an admin ticks "This system is ready for production" (audited); if a required step breaks later
+  the page and the Overview banner say so. A banner on Overview leads to the checklist until the system is confirmed
+  ready; "Skip setup for now" hides it for that admin and the page stays in the menu. Server steps are the operator's in
+  multi-tenant mode. The old `/admin/getting-started` address, which only opened the docs, is now this page.
 - **The Engine updates page sets itself up.** The DMS server now builds the Workstation Protection engine itself from
   the engine source it ships with, signs its programs with the server's own code-signing certificate, registers it as a
   release and makes it active: within a few minutes after an install or `dmsctl upgrade`, without anyone opening the

@@ -1,5 +1,7 @@
 # Operations Runbook
 
+New setup? Open **Getting started** in the dashboard (under Overview): it checks every setup step live. The same path and the debugging order are in [docs/GETTING_STARTED.md](../GETTING_STARTED.md).
+
 ## Daily checks
 - Queue depth and worker health.
 - Device online/offline deltas.

@@ -70,11 +70,13 @@
         @endif
     </x-ui.page-header>
 
+    @include('admin.partials.getting-started-banner')
+
     @if(! empty($deviceAuthWarning) && (int) ($deviceAuthWarning['unsigned_count'] ?? 0) === 0)
         {{-- Grace (compat) mode is still on but nothing depends on it: suggest strict mode instead of warning. --}}
         <x-ui.alert tone="info" id="device-auth-warning" data-testid="device-auth-compat-unneeded">
             <p class="font-semibold">Every device signs its requests.</p>
-            <p class="mt-1">Device sign-in is still in grace (compat) mode{{ $deviceAuthWarning['compat_until'] ? ' until '.$deviceAuthWarning['compat_until'] : '' }}, which no device needs. Switch to strict mode with <span class="font-mono">php artisan dms:device-auth required</span>.</p>
+            <p class="mt-1">Device sign-in is still in grace (compat) mode{{ $deviceAuthWarning['compat_until'] ? ' until '.$deviceAuthWarning['compat_until'] : '' }}, which no device needs. Switch to strict mode with <span class="font-mono" translate="no">php artisan dms:device-auth required</span>.</p>
         </x-ui.alert>
     @elseif(! empty($deviceAuthWarning))
         <x-ui.alert tone="warning" id="device-auth-warning" data-testid="device-auth-warning">

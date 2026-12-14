@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Web\Docs;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
 class DocsController extends Controller
@@ -27,12 +26,6 @@ class DocsController extends Controller
 
         // $docsTranslated[key] is true when a hand-written Turkish copy (<name>.tr.md) was loaded for this page.
         return view('admin.docs', $data + ['docsTranslated' => $translated]);
-    }
-
-    /** The old Getting started page is now the "Getting started" section of the docs page; the address stays for bookmarks and links. */
-    public function gettingStarted(): RedirectResponse
-    {
-        return redirect()->to(route('admin.docs').'#quick-start');
     }
 
     /**

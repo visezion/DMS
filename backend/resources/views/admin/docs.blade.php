@@ -341,6 +341,7 @@
         // Table of contents. Section ids are stable anchors: keep them when you rename a title.
         $toc = [
             'Getting started' => [
+                ['setup-path', 'The setup path: what to do first and next'],
                 ['quick-start', 'Install, prepare, enroll, first policy'],
                 ['project-capabilities', 'What DMS can do'],
             ],
@@ -368,6 +369,7 @@
                 ['agent-lifecycle', 'Agent lifecycle'],
                 ['api-reference', 'API reference'],
                 ['security-ops', 'Security and operations'],
+                ['debug-path', 'When something does not work: check in this order'],
                 ['troubleshooting', 'Troubleshooting'],
                 ['runbooks', 'Embedded runbooks'],
                 ['sources', 'Documentation sources'],
@@ -440,6 +442,9 @@
         .dk-log .doc-card .text-slate-500 { color: var(--ds-muted); }
         .dk-empty { padding: 1.5rem; text-align: center; color: var(--ds-muted); border: 1px dashed var(--ds-border-strong); border-radius: var(--ds-radius-sm); }
         .dk-top { font-size: .8rem; }
+        .dk-figure { margin: 1rem 0; }
+        .dk-figure img { display: block; width: 100%; max-width: 900px; height: auto; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: #fff; }
+        .dk-figure figcaption { margin-top: .4rem; font-size: .8rem; color: var(--ds-muted); }
         @media print { .dk-nav { display: none; } .dk { display: block; } }
     </style>
 
@@ -470,6 +475,87 @@
             </x-ui.alert>
 
             {{-- ===================== GETTING STARTED ===================== --}}
+            {{-- setup path --}}
+            <section id="setup-path" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Getting started</p>
+                <h2>The setup path: what to do first and next</h2>
+                <p class="dk-lead">DMS is set up in four parts. Do them in this order. The first part makes the server safe, the second connects it to your organization, the third gets your PCs under management, and the fourth delivers software and settings to them.</p>
+
+                <h3>The big picture</h3>
+                <p>The server holds the dashboard, a scheduler, a queue worker and the database. An agent on every managed PC checks in to the server over HTTPS and runs the signed jobs it receives. A directory, Samba AD and a print server are optional.</p>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/how-dms-works.svg') }}" alt="Diagram: the administrator's browser opens the DMS server, which holds the dashboard, scheduler, queue worker and database. Agents on the PCs check in over HTTPS and run signed jobs. A directory, Samba AD and a print server are optional." loading="lazy">
+                    <figcaption>How the parts of DMS fit together.</figcaption>
+                </figure>
+
+                <h3>The four parts at a glance</h3>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/setup-path.svg') }}" alt="Diagram: four parts from left to right. Part 1 secure the server, part 2 connect your organization, part 3 prepare the PCs, part 4 deliver software and settings. Solid boxes are required for production and dashed boxes are optional." loading="lazy">
+                    <figcaption>The 16 setup steps. Solid boxes are required for production, dashed boxes are optional.</figcaption>
+                </figure>
+                <p>The <a href="{{ route('admin.getting-started') }}">Getting started page</a> in the menu checks every step below from the real state of your system, so you do not have to remember where you stopped. This section explains each step and links to the part of this handbook that has the details.</p>
+
+                <h3>Part 1. Secure the server</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>The server uses HTTPS</td><td>Required</td><td><a href="#server-mode">Server mode</a></td></tr>
+                        <tr><td>Your account uses two-step sign-in</td><td>Required</td><td><a href="#install-server">Install the server</a></td></tr>
+                        <tr><td>A second administrator exists</td><td>Required</td><td><a href="#security-ops">Security and operations</a></td></tr>
+                        <tr><td>Backups run and are recent</td><td>Required</td><td><a href="#guide-backup">Backup and recovery</a></td></tr>
+                        <tr><td>Background services are running</td><td>Required</td><td><a href="#debug-path">Check in this order</a></td></tr>
+                    </tbody>
+                </table></div>
+                <p>The background services are the scheduler and the queue worker. Without them nothing timed or slow happens, for example builds, cleanups and printing.</p>
+
+                <h3>Part 2. Connect your organization</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>Organization name and time zone</td><td>Required</td><td><a href="#before-enroll">Prepare the server</a></td></tr>
+                        <tr><td>Your user directory (LDAP, OpenLDAP or SSO) is connected</td><td>Optional</td><td><a href="#guide-integrations">Integrations and identity</a></td></tr>
+                        <tr><td>The Windows domain (Samba AD) is connected</td><td>Optional</td><td><a href="#guide-windows-signin">Windows sign-in and domain join</a></td></tr>
+                        <tr><td>Email (SMTP) for alerts</td><td>Optional</td><td><a href="#guide-integrations">Integrations and identity</a></td></tr>
+                    </tbody>
+                </table></div>
+
+                <h3>Part 3. Prepare the PCs</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>The agent installer is ready</td><td>Required</td><td><a href="#before-enroll">Prepare the server</a></td></tr>
+                        <tr><td>The first PC is enrolled</td><td>Required</td><td><a href="#enroll-pc">Enroll a PC</a></td></tr>
+                        <tr><td>PCs are in groups</td><td>Required</td><td><a href="#first-policy">Make your first policy</a></td></tr>
+                    </tbody>
+                </table></div>
+
+                <h3>Part 4. Deliver software and settings</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>Software to install</td><td>Optional</td><td><a href="#project-capabilities">What DMS can do</a></td></tr>
+                        <tr><td>A policy is assigned</td><td>Optional</td><td><a href="#guide-policies">Policies</a></td></tr>
+                        <tr><td>The protection engine is ready</td><td>Optional</td><td><a href="#workstation-protection">Protection (DMS Freeze)</a></td></tr>
+                        <tr><td>Printers reach the PCs</td><td>Optional</td><td><a href="#guide-printing">Printing</a></td></tr>
+                    </tbody>
+                </table></div>
+                <p>The protection engine is built by DMS itself, so you need no extra tools.</p>
+
+                <h3>How to use the Getting started page</h3>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/getting-started-page.svg') }}" alt="Drawing of the Getting started page with five numbered callouts: the progress bar, the production checkbox, the Next step card with its buttons, the list of parts and steps, and the Skip button of an optional step." loading="lazy">
+                    <figcaption>The Getting started page. The numbers are explained below.</figcaption>
+                </figure>
+                <ol class="dk-steps">
+                    <li><strong>Progress.</strong> Shows how many required and optional steps are done.</li>
+                    <li><strong>Ready for production.</strong> When every required step is done, an administrator ticks "This system is ready for production". The choice is written to the audit log. If a required step breaks later, the page shows "Was ready, now needs attention".</li>
+                    <li><strong>Next step.</strong> The first step that is not done, with a button that opens the right page. When you follow it, a bar at the top of that page brings you back to Getting started.</li>
+                    <li><strong>Parts and steps.</strong> Every step with its state. Open the details of a step to read how to do it, then use Check again.</li>
+                    <li><strong>Skip.</strong> An optional step you do not need can be skipped. Use Undo skip to bring it back.</li>
+                </ol>
+                <p>After the first sign-in, a banner on Overview leads you to this page. "Skip setup for now" hides the banner for you only. The page stays in the menu under Overview.</p>
+            </section>
+
             <section id="quick-start" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Getting started</p>
                 <h2>Install, prepare, enroll, first policy</h2>
@@ -1264,6 +1350,29 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <li>Measured on a Windows desktop with PostgreSQL: about 40 requests per second with no errors. A Linux server with php-fpm should do better; measure it on staging.</li>
                     <li>Use PostgreSQL and cache the configuration. SQLite and the built-in PHP server cannot carry the load.</li>
                 </ul>
+            </section>
+
+            <section id="debug-path" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>When something does not work: check in this order</h2>
+                <p class="dk-lead">Most problems are found in the first two stages. Go down the list and stop at the first stage that is not OK: fixing it often fixes everything below it.</p>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/debug-path.svg') }}" alt="Flowchart: check six stages from top to bottom. 1 the server and its background services, 2 HTTPS and the address, 3 the agent on the PC, 4 the job result, 5 the module's own page, 6 the audit log. Stop at the first stage that is not OK." loading="lazy">
+                    <figcaption>The debugging order. Stop at the first stage that is not OK.</figcaption>
+                </figure>
+                <ol class="dk-steps">
+                    <li><strong>The server and its background services.</strong> On the server run the two commands below. Every service must be healthy. The scheduler and the queue worker write a heartbeat; if one stops, a "Required services are not running" notice appears at the top of the dashboard. Restart with <code translate="no">sudo dmsctl restart</code> and read the log of the service that fails.
+                        <div class="dk-code"><pre><code>sudo dmsctl status
+sudo dmsctl logs</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                        <span class="dk-muted">Add a service name to read one log, for example <code translate="no">sudo dmsctl logs agent-backend</code>. <code translate="no">sudo dmsctl doctor</code> runs a wider check.</span>
+                    </li>
+                    <li><strong>HTTPS, the certificate and the address PCs use.</strong> Open <strong>Settings, Certificates and trust</strong> and compare the addresses of the server certificate with the address in the install command. The agent refuses a certificate made for another address. Check that the PC can reach the server on TCP 443 with a name it can resolve (see <a href="#before-enroll">Prepare the server</a> and <a href="#server-mode">Server mode</a>).</li>
+                    <li><strong>The agent on the PC.</strong> Open <strong>Devices</strong>: the Last Check-in of the PC tells you if it talks to the server. If it does not, on the PC open Windows Event Viewer, Windows Logs, Application: the DMS agent service writes its messages there. A refused enrollment token is written to <code translate="no">C:\ProgramData\DMS\Diagnostics\last-enrollment-error.txt</code>. On the server open <strong>Agent delivery</strong> and press <strong>Run Connectivity Test</strong>. If the agent is old or broken, install it again with a fresh command from Enroll Devices.</li>
+                    <li><strong>The job.</strong> Open <strong>Jobs</strong>, then the job: every PC has its own run with its state, output and last error. A job shown as canceled or expired explains itself in that last error (see <a href="#troubleshooting">Troubleshooting</a>). Fix the cause, then run it again.</li>
+                    <li><strong>The module's own page.</strong> Each module checks its own setup: the <strong>Set up printing</strong> checklist on Printing, <strong>Imaging readiness</strong> on Imaging, <strong>Protection readiness</strong> under Protection, and the <strong>Test</strong> button on each connection under Settings, Integrations. They say in plain words what is missing.</li>
+                    <li><strong>The audit log.</strong> Open <strong>Audit logs</strong> to see who changed what and when, for example a policy, a setting or a certificate that was changed just before the problem began. It cannot be edited.</li>
+                </ol>
+                <p>Still stuck? Write down the PC, the job, the time and the exact message, then look in <a href="#troubleshooting">Troubleshooting</a> and the <a href="#runbooks">Embedded runbooks</a>. The <a href="{{ route('admin.getting-started') }}">Getting started page</a> also shows quickly if a basic step has broken.</p>
             </section>
 
             <section id="troubleshooting" class="dk-section" data-docs-section>

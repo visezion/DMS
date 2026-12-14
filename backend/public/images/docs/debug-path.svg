@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 860" width="900" height="860" role="img" aria-labelledby="dp-title dp-desc" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <title id="dp-title">When something does not work: check in this order</title>
+  <desc id="dp-desc">Six stages from top to bottom: the server and its background services, HTTPS and the address, the agent on the PC, the job result, the module's own page, and the audit log. At each stage, if the answer is no, fix it there; if yes, go to the next stage.</desc>
+  <defs>
+    <marker id="dp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+  </defs>
+  <rect x="0" y="0" width="900" height="860" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="450" y="32" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">Check in this order. Stop at the first "no".</text>
+
+  <!-- Stage boxes -->
+  <g stroke="#1d4ed8" stroke-width="2" fill="#dbeafe">
+    <rect x="30" y="55" width="520" height="95" rx="8"/>
+    <rect x="30" y="185" width="520" height="95" rx="8"/>
+    <rect x="30" y="315" width="520" height="95" rx="8"/>
+    <rect x="30" y="445" width="520" height="95" rx="8"/>
+    <rect x="30" y="575" width="520" height="95" rx="8"/>
+    <rect x="30" y="705" width="520" height="95" rx="8"/>
+  </g>
+  <g fill="#1d4ed8">
+    <circle cx="62" cy="87" r="16"/><circle cx="62" cy="217" r="16"/><circle cx="62" cy="347" r="16"/>
+    <circle cx="62" cy="477" r="16"/><circle cx="62" cy="607" r="16"/><circle cx="62" cy="737" r="16"/>
+  </g>
+  <g fill="#ffffff" font-size="15" font-weight="700" text-anchor="middle">
+    <text x="62" y="92">1</text><text x="62" y="222">2</text><text x="62" y="352">3</text>
+    <text x="62" y="482">4</text><text x="62" y="612">5</text><text x="62" y="742">6</text>
+  </g>
+  <g fill="#0f172a">
+    <text x="90" y="86" font-size="15" font-weight="700">Is the server itself OK?</text>
+    <text x="90" y="108" font-size="13">Run: sudo dmsctl status</text>
+    <text x="90" y="128" font-size="13">Scheduler and queue worker running? Top bar alert?</text>
+
+    <text x="90" y="216" font-size="15" font-weight="700">Is HTTPS and the address OK?</text>
+    <text x="90" y="238" font-size="13">Certificate covers the address PCs use?</text>
+    <text x="90" y="258" font-size="13">Settings, Certificates and trust</text>
+
+    <text x="90" y="346" font-size="15" font-weight="700">Is the agent checking in?</text>
+    <text x="90" y="368" font-size="13">Devices page: Last Check-in. Event Viewer on the PC.</text>
+    <text x="90" y="388" font-size="13">Agent delivery: Run Connectivity Test</text>
+
+    <text x="90" y="476" font-size="15" font-weight="700">What did the job say?</text>
+    <text x="90" y="498" font-size="13">Jobs page: open the job, read each PC's output</text>
+    <text x="90" y="518" font-size="13">and last error</text>
+
+    <text x="90" y="606" font-size="15" font-weight="700">Does the module's own page agree?</text>
+    <text x="90" y="628" font-size="13">Printing checklist, Imaging readiness,</text>
+    <text x="90" y="648" font-size="13">Protection readiness, Integrations Test</text>
+
+    <text x="90" y="736" font-size="15" font-weight="700">Who changed what, and when?</text>
+    <text x="90" y="758" font-size="13">Audit logs: filter by the object or person</text>
+    <text x="90" y="778" font-size="13">Still stuck? Collect the details and ask for help</text>
+  </g>
+
+  <!-- Down arrows ("yes, go on") -->
+  <g stroke="#475569" stroke-width="2" marker-end="url(#dp-arrow)">
+    <line x1="290" y1="151" x2="290" y2="183"/>
+    <line x1="290" y1="281" x2="290" y2="313"/>
+    <line x1="290" y1="411" x2="290" y2="443"/>
+    <line x1="290" y1="541" x2="290" y2="573"/>
+    <line x1="290" y1="671" x2="290" y2="703"/>
+  </g>
+  <g font-size="12" fill="#334155">
+    <text x="302" y="172">OK: go on</text>
+    <text x="302" y="302">OK: go on</text>
+    <text x="302" y="432">OK: go on</text>
+    <text x="302" y="562">OK: go on</text>
+    <text x="302" y="692">OK: go on</text>
+  </g>
+
+  <!-- "Not OK" fix boxes -->
+  <g stroke="#b45309" stroke-width="2" fill="#fef3c7">
+    <rect x="620" y="70" width="250" height="65" rx="8"/>
+    <rect x="620" y="200" width="250" height="65" rx="8"/>
+    <rect x="620" y="330" width="250" height="65" rx="8"/>
+    <rect x="620" y="460" width="250" height="65" rx="8"/>
+    <rect x="620" y="590" width="250" height="65" rx="8"/>
+    <rect x="620" y="720" width="250" height="65" rx="8"/>
+  </g>
+  <g stroke="#b45309" stroke-width="2" marker-end="url(#dp-arrow)">
+    <line x1="551" y1="102" x2="619" y2="102"/>
+    <line x1="551" y1="232" x2="619" y2="232"/>
+    <line x1="551" y1="362" x2="619" y2="362"/>
+    <line x1="551" y1="492" x2="619" y2="492"/>
+    <line x1="551" y1="622" x2="619" y2="622"/>
+    <line x1="551" y1="752" x2="619" y2="752"/>
+  </g>
+  <g fill="#78350f" font-size="13">
+    <text x="632" y="97" font-weight="700">Not OK: restart services</text>
+    <text x="632" y="117">sudo dmsctl restart, then logs</text>
+    <text x="632" y="227" font-weight="700">Not OK: reissue the certificate</text>
+    <text x="632" y="247">with every address, reload proxy</text>
+    <text x="632" y="357" font-weight="700">Not OK: fix reach or reinstall</text>
+    <text x="632" y="377">TCP 443, DNS name, new command</text>
+    <text x="632" y="487" font-weight="700">Not OK: read the error, fix it</text>
+    <text x="632" y="507">then re-run the job</text>
+    <text x="632" y="617" font-weight="700">Not OK: follow the red line</text>
+    <text x="632" y="637">on that page</text>
+    <text x="632" y="747" font-weight="700">Explains "who", not "why"</text>
+    <text x="632" y="767">Use it to find the change</text>
+  </g>
+</svg>

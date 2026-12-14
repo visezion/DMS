@@ -15,5 +15,6 @@
         @elseif ($summary['trust_root'] === 'unreadable')<strong>its private key cannot be read</strong>. Restore the key folder and APP_KEY from a backup.
         @else<strong>will be created when you finish</strong>. Without it no agent can run a job.@endif</p>
     <p>Finishing closes this wizard permanently and signs you out. Then sign in with the administrator account and its authenticator app.</p>
+    <p>After you sign in, <strong>Getting started</strong> (in the menu under Overview) shows the rest of the setup in order: backups, your directory, the agent, the first PC and more, and tells you when the system is ready for production.</p>
     <form method="POST" action="{{ route('setup.complete') }}">@csrf<button type="submit">Finish setup</button></form>
 @endsection

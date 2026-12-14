@@ -29,7 +29,31 @@ return [
             ['Jobs', 'admin.jobs'],
             ['Policies', 'admin.policies'],
             ['Enroll devices', 'admin.enroll-devices'],
-            ['Getting started', 'admin.docs'],
+            ['Getting started', 'admin.getting-started'],
+        ],
+    ],
+
+    'admin.getting-started' => [
+        'purpose' => 'The setup checklist: every step to do before DMS is used for real, in the order that works, and whether the system is ready for production.',
+        'actions' => [
+            'Each step has a button that opens the page where you do it. A bar on that page leads back here.',
+            'Skip moves on to the next step; Undo skip brings it back. A skipped required step still counts as missing for production.',
+            'Tick "This system is ready for production" once every required step is done. Untick it at any time.',
+            'Skip setup for now hides the banner on Overview for you. This page stays in the menu.',
+        ],
+        'sees' => [
+            'Progress: required steps done, optional steps set up, and what production still needs.',
+            'The next step, with why it matters and how to do it.',
+            'Four parts: secure the server, connect your organization, prepare the PCs, deliver software and settings.',
+        ],
+        'know' => [
+            'Every step is checked against the real state each time the page opens, never ticked by hand.',
+            'If a required step breaks later (backups stop, HTTPS is off), the page and the Overview banner say so.',
+            'Skipping and the production confirmation need the settings permission and are in the audit log.',
+        ],
+        'related' => [
+            ['Overview', 'admin.dashboard'],
+            ['Docs', 'admin.docs'],
         ],
     ],
 
@@ -161,7 +185,7 @@ return [
             'Recent Enrollment Tokens: the latest 5, with created and expiry times and a status of Active, Used (with the device) or Expired.',
         ],
         'know' => [
-            'Before the first PC, follow the checklist in Docs, Getting started: HTTPS on, the server certificate covers the address PCs use, an agent built and active on Agent delivery, Connectivity Test passed.',
+            'Before the first PC, follow the Getting started checklist: HTTPS on, the server certificate covers the address PCs use, an agent built and active on Agent delivery, Connectivity Test passed.',
             'Run the install script on the target PC in an elevated (Run as Administrator) PowerShell window.',
             'Without an active agent release no installer can be generated. Activate one in Agent Delivery first.',
             'Treat the generated command as a secret. It contains the enrollment token.',
@@ -172,7 +196,7 @@ return [
             ['Agent delivery', 'admin.agent'],
             ['Devices', 'admin.devices'],
             ['Groups', 'admin.groups'],
-            ['Getting started', 'admin.docs'],
+            ['Getting started', 'admin.getting-started'],
         ],
     ],
 
