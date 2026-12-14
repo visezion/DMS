@@ -257,7 +257,7 @@ class DirectoryModelTest extends TestCase
         $this->actingAs($admin)->post('/admin/directory/groups', ['name' => 'Sci', 'kind' => 'dynamic', 'rule_match' => 'all', 'rule_attribute' => ['department', ''], 'rule_op' => ['equals', 'equals'], 'rule_value' => ['Science', '']])->assertRedirect();
         $this->assertSame('dynamic', DirectoryGroup::query()->where('name', 'Sci')->first()->kind);
 
-        $this->actingAs($admin)->post('/admin/directory/groups', ['name' => 'Bad', 'kind' => 'dynamic', 'rule_match' => 'all'])->assertSessionHasErrors('directory');
+        $this->actingAs($admin)->post('/admin/directory/groups', ['name' => 'Bad', 'kind' => 'dynamic', 'rule_match' => 'all'])->assertSessionHasErrors('rule');
 
         $this->actingAs($admin)->post('/admin/directory/computers', ['name' => 'PC-9'])->assertRedirect();
         $this->actingAs($admin)->get('/admin/directory/computers?q=pc-9')->assertOk()->assertSee('PC-9');

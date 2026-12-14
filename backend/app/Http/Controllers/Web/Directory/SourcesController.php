@@ -45,7 +45,7 @@ class SourcesController extends DirectoryController
             return back()->withErrors(['directory' => 'Nothing was changed. '.$report['aborted']]);
         }
 
-        return back()->with('status', $mode === 'preview' ? 'Preview ready (nothing was changed). See "What a sync would change" below.' : 'Synchronised.');
+        return back()->with('status', $mode === 'preview' ? 'Preview ready (nothing was changed). See "What a sync would change" below.' : 'Synchronized.');
     }
 
     public function policy(Request $request, IdentitySettings $settings, AuditLogger $audit): RedirectResponse

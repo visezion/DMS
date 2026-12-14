@@ -29,9 +29,10 @@
                     <div class="mt-2 grid gap-2 md:grid-cols-3">
                         <select name="rule_attribute[]" class="rounded border border-slate-300 px-2 py-1 text-sm"><option value="">(unused)</option>@foreach($ruleAttributes as $a)<option value="{{ $a }}">{{ \App\Services\Identity\DirectoryService::RULE_ATTRIBUTE_LABELS[$a] ?? $a }}</option>@endforeach</select>
                         <select name="rule_op[]" class="rounded border border-slate-300 px-2 py-1 text-sm">@foreach($ruleOps as $o)<option value="{{ $o }}">{{ str_replace('_', ' ', $o) }}</option>@endforeach</select>
-                        <input name="rule_value[]" placeholder="value" class="rounded border border-slate-300 px-2 py-1 text-sm">
+                        <input name="rule_value[]" placeholder="value" class="rounded border border-slate-300 px-2 py-1 text-sm @error('rule') is-invalid @enderror">
                     </div>
                 @endfor
+                <x-ui.field-error name="rule" />
             </fieldset>
             <div class="md:col-span-2"><button class="rounded bg-skyline text-white px-4 py-2 text-sm">Create group</button></div>
         </form>

@@ -14,7 +14,7 @@ use Illuminate\Console\Command;
  */
 class IdentityServiceTokenCommand extends Command
 {
-    protected $signature = 'dms:identity:service-token {--tenant= : Organisation id (multi-tenant installs; default: every active organisation)}';
+    protected $signature = 'dms:identity:service-token {--tenant= : Organization id (multi-tenant installs; default: every active organization)}';
 
     protected $description = 'Create or rotate the local token of the Windows sign-in service (written to a restricted file)';
 

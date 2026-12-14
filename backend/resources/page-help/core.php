@@ -15,7 +15,7 @@ return [
             'Attention list: kill switch on, devices without a request-signing key, failed job runs, non-compliant policy results, devices waiting to enroll, offline devices, and runs waiting for a retry. An empty list means nothing needs action.',
             'A device counts as offline when it has not checked in during the last 2 minutes.',
             'Job trend table: per day, how many job runs succeeded, failed or are still active.',
-            'Recent devices and recent jobs with status badges (green Online or Succeeded, red Failed, blue Pending/Acked/Running, amber Quarantined, grey otherwise).',
+            'Recent devices and recent jobs with status badges (green Online or Succeeded, red Failed, blue Pending/Acked/Running, amber Quarantined, gray otherwise).',
             'Security counters: when the latest signing key was created, replay attempts rejected, and audit events recorded.',
             'A device authentication banner appears when some devices have no request-signing key. It says whether their unsigned requests are still accepted (compat mode) or already rejected.',
         ],
@@ -272,7 +272,7 @@ return [
         'sees' => [
             'Header chips: kill switch enabled or disabled, retry attempts and backoff seconds.',
             'Jobs Timeline columns: Job, Type, Target, Status, Priority, Created, Actions.',
-            'Statuses: pending, acked, running, completed, failed, not compliant, cancelled, expired.',
+            'Statuses: pending, acked, running, completed, failed, not compliant, canceled, expired.',
             'Runtime Policy Snapshot: kill switch, retry policy, backoff and allowed hashes. Change them in the settings page, not here.',
             'Jobs that were skipped because the software was already installed show a "Skipped installed" count.',
         ],
@@ -281,7 +281,7 @@ return [
             'Run command is off by default on agents. A device runs it only after a signed agent policy enables it, and only for allowlisted script hashes.',
             'Archive and clear all cannot be undone in the interface.',
             'Workstation Protection jobs cannot be re-run from here.',
-            'Jobs that can never finish are closed every 15 minutes: cancelled when the device was deleted, expired when it did not pick the job up before it expired or sent no answer within 24 hours. The reason is in the last error of the run.',
+            'Jobs that can never finish are closed every 15 minutes: canceled when the device was deleted, expired when it did not pick the job up before it expired or sent no answer within 24 hours. The reason is in the last error of the run.',
         ],
         'related' => [
             ['Overview', 'admin.dashboard'],
@@ -332,7 +332,7 @@ return [
         'sees' => [
             'Summary tiles: package count and publisher count.',
             'One card per package with name, publisher, type, number of versions, deployments, latest version and last update.',
-            'Package types: winget, msi, exe, custom, config_file and archive_bundle (shown as colour tags on the card).',
+            'Package types: winget, msi, exe, custom, config_file and archive_bundle (shown as color tags on the card).',
             'An icon for each package when one can be found.',
         ],
         'know' => [
@@ -363,10 +363,10 @@ return [
         ],
         'know' => [
             'Each PC downloads the app from the vendor through winget, so the PCs need internet access and App Installer (included in Windows 10 and 11). Without internet use Import from URL instead.',
-            'The package installs the newest version each time it runs. Adding an app accepts the vendor\'s licence for your organisation.',
-            'Paid apps found by the search (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a licence your organisation owns.',
+            'The package installs the newest version each time it runs. Adding an app accepts the vendor\'s license for your organization.',
+            'Paid apps found by the search (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a license your organization owns.',
             'Servers without internet access: turn the search off with DMS_WINGET_INDEX_ENABLED=false.',
-            'Organisations can add their own entries in config/app_catalog_local.php.',
+            'Organizations can add their own entries in config/app_catalog_local.php.',
         ],
         'related' => [
             ['Packages', 'admin.packages'],
@@ -376,14 +376,14 @@ return [
     ],
 
     'admin.packages.import.form' => [
-        'purpose' => 'Turn an installer download link into a package. DMS downloads the MSI or EXE onto this server, hashes it, recognises the installer type and suggests the silent switches.',
+        'purpose' => 'Turn an installer download link into a package. DMS downloads the MSI or EXE onto this server, hashes it, recognizes the installer type and suggests the silent switches.',
         'actions' => [
             'Paste the download URL and press "Download and check". The page updates by itself while the file downloads.',
             'Check the name, version and silent switches, optionally add a detection value, then press "Create package".',
             '"Discard the download" removes the downloaded file.',
         ],
         'sees' => [
-            'File name, size, SHA-256 and the recognised installer type: MSI, Inno Setup, NSIS, WiX Burn or Squirrel.',
+            'File name, size, SHA-256 and the recognized installer type: MSI, Inno Setup, NSIS, WiX Burn or Squirrel.',
             'Why a download could not be used, for example a ZIP archive, a page that is not an installer, or an address inside your network.',
         ],
         'know' => [
@@ -531,7 +531,7 @@ return [
         ],
         'sees' => [
             'Category Directory with one row per category.',
-            'Usage badges for policies and presets. The colour goes from grey (not used) through green (little use) to amber (5 or more uses).',
+            'Usage badges for policies and presets. The color goes from gray (not used) through green (little use) to amber (5 or more uses).',
             'A hint that explains usage before you rename or delete.',
         ],
         'know' => [

@@ -37,7 +37,7 @@ class GuiRound5DevicesSoftwareTest extends TestCase
     {
         $this->assertSame('Pending', JobTypeLabel::statusLabel('pending'));
         $this->assertSame('Received', JobTypeLabel::statusLabel('acked'));
-        $this->assertSame('Cancelled', JobTypeLabel::statusLabel('cancelled'));
+        $this->assertSame('Canceled', JobTypeLabel::statusLabel('cancelled'));
         $this->assertSame('Not compliant', JobTypeLabel::statusLabel('non_compliant'));
         $this->assertSame('Offline', JobTypeLabel::statusLabel('offline'));
         $this->assertSame('Device', JobTypeLabel::targetTypeLabel('device'));

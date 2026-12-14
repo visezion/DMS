@@ -45,7 +45,7 @@ class PrivilegedExecutionController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:1000']]);
         $result = $privileged->cancelQueued($this->version($policyId, $versionId), $request->user(), $data['reason']);
 
-        return back()->with('status', "Cancelled {$result['jobs']} queued apply job(s) ({$result['runs']} undelivered device run(s)).".($result['revoked'] ? ' The approval was revoked.' : ''));
+        return back()->with('status', "Canceled {$result['jobs']} queued apply job(s) ({$result['runs']} undelivered device run(s)).".($result['revoked'] ? ' The approval was revoked.' : ''));
     }
 
     private function version(string $policyId, string $versionId): PolicyVersion

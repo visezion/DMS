@@ -5,7 +5,7 @@ return [
     // Page
     'Search all winget apps' => 'Tüm winget uygulamalarında ara',
     'Every app in the public winget catalog. Click Add and the PCs install it with winget, from the vendor.' => 'Herkese açık winget kataloğundaki her uygulama. Ekle\'ye tıklayın, PC\'ler onu winget ile üreticiden kursun.',
-    'Free apps are ready to use. Paid apps (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a licence your organisation owns.' => 'Ücretsiz uygulamalar kullanıma hazırdır. Ücretli uygulamalar (örneğin Microsoft 365 veya Adobe Creative Cloud) aynı şekilde kurulur; ardından kişiler kurumunuzun sahip olduğu bir lisansa sahip hesapla oturum açar.',
+    'Free apps are ready to use. Paid apps (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a license your organization owns.' => 'Ücretsiz uygulamalar kullanıma hazırdır. Ücretli uygulamalar (örneğin Microsoft 365 veya Adobe Creative Cloud) aynı şekilde kurulur; ardından kişiler kurumunuzun sahip olduğu bir lisansa sahip hesapla oturum açar.',
     'App name, publisher or winget id' => 'Uygulama adı, yayımcı veya winget kimliği',
     'apps' => 'uygulama',
     'The winget catalog has not been downloaded yet. It is downloaded automatically within the hour, or now:' => 'winget kataloğu henüz indirilmedi. Bir saat içinde kendiliğinden indirilir ya da şimdi:',
@@ -33,7 +33,7 @@ return [
     '"Search all winget apps" searches the whole public winget catalog by name, publisher, id or tag; Add turns a result into a winget package.' => '"Tüm winget uygulamalarında ara" herkese açık winget kataloğunun tamamında ada, yayımcıya, kimliğe veya etikete göre arar; Ekle bir sonucu winget paketine dönüştürür.',
     '"Update now" downloads the winget catalog at once; otherwise the server updates it once a day.' => '"Şimdi güncelle" winget kataloğunu hemen indirir; aksi halde sunucu onu günde bir kez günceller.',
     'Search results: name, winget id and latest version, up to 50 at a time. Under the search box: how many apps the catalog lists and when it was updated.' => 'Arama sonuçları: ad, winget kimliği ve en son sürüm, bir seferde en fazla 50. Arama kutusunun altında: katalogda kaç uygulama olduğu ve ne zaman güncellendiği.',
-    'Paid apps found by the search (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a licence your organisation owns.' => 'Aramada bulunan ücretli uygulamalar (örneğin Microsoft 365 veya Adobe Creative Cloud) aynı şekilde kurulur; ardından kişiler kurumunuzun sahip olduğu bir lisansa sahip hesapla oturum açar.',
+    'Paid apps found by the search (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a license your organization owns.' => 'Aramada bulunan ücretli uygulamalar (örneğin Microsoft 365 veya Adobe Creative Cloud) aynı şekilde kurulur; ardından kişiler kurumunuzun sahip olduğu bir lisansa sahip hesapla oturum açar.',
     'Servers without internet access: turn the search off with DMS_WINGET_INDEX_ENABLED=false.' => 'İnternet erişimi olmayan sunucular: aramayı DMS_WINGET_INDEX_ENABLED=false ile kapatın.',
 
     // Changelog card

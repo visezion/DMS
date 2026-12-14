@@ -17,64 +17,64 @@
                 @endif
                 <div class="grid gap-4 md:grid-cols-2">
                     <div class="md:col-span-2">
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Name</label>
-                        <input name="name" value="{{ old('name') }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" required>
+                        <label for="policy-name" class="text-xs uppercase tracking-[0.18em] text-slate-500">Name</label>
+                        <input id="policy-name" name="name" value="{{ old('name') }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" required>
                     </div>
                     <div>
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Scope Type</label>
-                        <select name="scope_type" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <label for="policy-scope_type" class="text-xs uppercase tracking-[0.18em] text-slate-500">Scope Type</label>
+                        <select id="policy-scope_type" name="scope_type" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                             @foreach(['global', 'tenant', 'group', 'device', 'incident_type', 'finding_type'] as $scope)
                                 <option value="{{ $scope }}" @selected(old('scope_type', 'global') === $scope)>{{ \Illuminate\Support\Str::headline($scope) }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Scope Id</label>
-                        <input name="scope_id" value="{{ old('scope_id') }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" placeholder="optional">
+                        <label for="policy-scope_id" class="text-xs uppercase tracking-[0.18em] text-slate-500">Scope Id</label>
+                        <input id="policy-scope_id" name="scope_id" value="{{ old('scope_id') }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" placeholder="optional">
                         <p class="mt-1 text-[11px] text-slate-500">A group or a device scope needs the ID of an existing group or device.</p>
                     </div>
                     <div>
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Trigger Type</label>
-                        <input name="trigger_type" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" value="{{ old('trigger_type', 'any') }}" required>
+                        <label for="policy-trigger_type" class="text-xs uppercase tracking-[0.18em] text-slate-500">Trigger Type</label>
+                        <input id="policy-trigger_type" name="trigger_type" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3" value="{{ old('trigger_type', 'any') }}" required>
                     </div>
                     <div>
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Autonomy Mode</label>
-                        <select name="autonomy_mode" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <label for="policy-autonomy_mode" class="text-xs uppercase tracking-[0.18em] text-slate-500">Autonomy Mode</label>
+                        <select id="policy-autonomy_mode" name="autonomy_mode" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                             @foreach(['recommend_only', 'approval_required', 'auto_execute'] as $mode)
                                 <option value="{{ $mode }}" @selected(old('autonomy_mode', 'recommend_only') === $mode)>{{ \Illuminate\Support\Str::headline(str_replace('_', ' ', $mode)) }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Minimum Risk Score</label>
-                        <input type="number" name="minimum_risk_score" min="0" max="100" value="{{ old('minimum_risk_score', 0) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <label for="policy-minimum_risk_score" class="text-xs uppercase tracking-[0.18em] text-slate-500">Minimum Risk Score</label>
+                        <input type="number" id="policy-minimum_risk_score" name="minimum_risk_score" min="0" max="100" value="{{ old('minimum_risk_score', 0) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                     </div>
                     <div>
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Minimum Confidence</label>
-                        <input type="number" name="minimum_confidence" min="0" max="100" value="{{ old('minimum_confidence', 70) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <label for="policy-minimum_confidence" class="text-xs uppercase tracking-[0.18em] text-slate-500">Minimum Confidence</label>
+                        <input type="number" id="policy-minimum_confidence" name="minimum_confidence" min="0" max="100" value="{{ old('minimum_confidence', 70) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                     </div>
                     <div>
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Max Actions / Hour</label>
-                        <input type="number" name="max_actions_per_hour" min="1" max="100" value="{{ old('max_actions_per_hour', 4) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <label for="policy-max_actions_per_hour" class="text-xs uppercase tracking-[0.18em] text-slate-500">Max Actions / Hour</label>
+                        <input type="number" id="policy-max_actions_per_hour" name="max_actions_per_hour" min="1" max="100" value="{{ old('max_actions_per_hour', 4) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                     </div>
                     <div>
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Cooldown Minutes</label>
-                        <input type="number" name="cooldown_minutes" min="0" max="1440" value="{{ old('cooldown_minutes', 30) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <label for="policy-cooldown_minutes" class="text-xs uppercase tracking-[0.18em] text-slate-500">Cooldown Minutes</label>
+                        <input type="number" id="policy-cooldown_minutes" name="cooldown_minutes" min="0" max="1440" value="{{ old('cooldown_minutes', 30) }}" class="mt-1.5 w-full rounded-xl border border-slate-300 px-4 py-3">
                     </div>
                 </div>
 
                 <div class="grid gap-4 md:grid-cols-2">
                     <div>
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Allowed Actions</label>
-                        <select name="allowed_actions[]" multiple class="mt-1.5 h-56 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <label for="policy-allowed_actions" class="text-xs uppercase tracking-[0.18em] text-slate-500">Allowed Actions</label>
+                        <select id="policy-allowed_actions" name="allowed_actions[]" multiple class="mt-1.5 h-56 w-full rounded-xl border border-slate-300 px-4 py-3">
                             @foreach($catalog as $entry)
                                 <option value="{{ $entry['key'] }}" @selected(in_array($entry['key'], (array) old('allowed_actions', []), true))>{{ $entry['display_name'] }}</option>
                             @endforeach
                         </select>
                     </div>
                     <div>
-                        <label class="text-xs uppercase tracking-[0.18em] text-slate-500">Blocked Actions</label>
-                        <select name="blocked_actions[]" multiple class="mt-1.5 h-56 w-full rounded-xl border border-slate-300 px-4 py-3">
+                        <label for="policy-blocked_actions" class="text-xs uppercase tracking-[0.18em] text-slate-500">Blocked Actions</label>
+                        <select id="policy-blocked_actions" name="blocked_actions[]" multiple class="mt-1.5 h-56 w-full rounded-xl border border-slate-300 px-4 py-3">
                             @foreach($catalog as $entry)
                                 <option value="{{ $entry['key'] }}" @selected(in_array($entry['key'], (array) old('blocked_actions', []), true))>{{ $entry['display_name'] }}</option>
                             @endforeach

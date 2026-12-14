@@ -4,7 +4,7 @@
         $statusWord = fn (?string $word): string => app(\App\Support\UiTextLocalizer::class)->translatePlain(\App\Support\AutomationLabels::status($word), app()->getLocale())['text'];
         $lic = ['green' => 'bg-green-100 text-green-800', 'amber' => 'bg-amber-100 text-amber-800', 'red' => 'bg-red-100 text-red-800', 'unknown' => 'bg-slate-100 text-slate-700'];
     @endphp
-    <x-ui.page-header title="AI helpers" description="Optional AI that only suggests" help="Optional. They summarise, explain and draft. They only propose: they cannot run, approve or publish anything, and they never see passwords or keys." icon="sparkles">
+    <x-ui.page-header title="AI helpers" description="Optional AI that only suggests" help="Optional. They summarize, explain and draft. They only propose: they cannot run, approve or publish anything, and they never see passwords or keys." icon="sparkles">
         <x-ui.button :href="route('admin.integrations.index')" icon="plug">AI model settings</x-ui.button>
     </x-ui.page-header>
     @if ($errors->any())<x-ui.alert tone="danger" data-errors>@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
@@ -14,12 +14,12 @@
         @if ($ai['mode'] === 'rule_based')
             <p class="mt-1 text-sm text-slate-600">No AI model is connected, so the helpers answer from fixed rules and templates. Add one under Settings, Integrations, "AI model" (Ollama, llama.cpp, vLLM or any OpenAI-compatible server).</p>
         @else
-            <p class="mt-1 text-sm text-slate-600">Provider: {{ $ai['provider'] }}. Prompts contain only the data of this organisation, trimmed and scrubbed of secrets. Every call is audited.</p>
+            <p class="mt-1 text-sm text-slate-600">Provider: {{ $ai['provider'] }}. Prompts contain only the data of this organization, trimmed and scrubbed of secrets. Every call is audited.</p>
         @endif
         @if ($ai['licence'])
             <p class="mt-2 text-sm" data-licence><span class="rounded-full px-2 py-0.5 text-xs {{ $lic[$ai['licence']['level']] ?? '' }}">{{ $ai['licence']['level'] }}</span>
                 <strong>{{ $ai['licence']['family'] }}</strong> ({{ $ai['licence']['licence'] }}): {{ $ai['licence']['note'] }}</p>
-            <p class="mt-1 text-xs text-slate-500">Guidance, not legal advice. DMS ships no model weights; you download the model and accept its licence.</p>
+            <p class="mt-1 text-xs text-slate-500">Guidance, not legal advice. DMS ships no model weights; you download the model and accept its license.</p>
         @endif
     </div>
 
@@ -36,13 +36,13 @@
 
     <div class="grid gap-4 md:grid-cols-2">
         <form method="post" action="{{ route('admin.automation.ai.run', 'summarise-device') }}" class="rounded-2xl border border-slate-200 bg-white p-4" data-ai-form="summarise-device">@csrf
-            <h3 class="font-semibold">Summarise a device</h3>
+            <h3 class="font-semibold">Summarize a device</h3>
             @if ($devices->isEmpty())
                 <p class="mt-2 text-sm text-slate-500" data-ai-empty>No devices yet. Enrol a PC first.</p>
             @else
                 <select name="device_id" class="mt-2 w-full rounded border border-slate-300 text-sm" required>@foreach ($devices as $d)<option value="{{ $d->id }}">{{ $d->hostname }}</option>@endforeach</select>
             @endif
-            <x-ui.button type="submit" class="mt-2" :disabled="$devices->isEmpty()">Summarise</x-ui.button>
+            <x-ui.button type="submit" class="mt-2" :disabled="$devices->isEmpty()">Summarize</x-ui.button>
         </form>
         <form method="post" action="{{ route('admin.automation.ai.run', 'explain-patch-run') }}" class="rounded-2xl border border-slate-200 bg-white p-4" data-ai-form="explain-patch-run">@csrf
             <h3 class="font-semibold">Explain a patch run</h3>

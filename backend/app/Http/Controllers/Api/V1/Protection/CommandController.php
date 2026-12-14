@@ -137,7 +137,7 @@ class CommandController extends ProtectionApiController
         // Cancelling needs the permission the action itself needs.
         $user = $this->requirePermission($request, ProtectionActionCatalog::permission($command->action));
 
-        $cancelled = $service->cancel($command, $user->id, $data['reason'] ?? 'Cancelled by operator.');
+        $cancelled = $service->cancel($command, $user->id, $data['reason'] ?? 'Canceled by operator.');
 
         return response()->json(['command' => ProtectionPresenter::command($cancelled, Device::query()->whereKey($cancelled->device_id)->value('hostname'))]);
     }

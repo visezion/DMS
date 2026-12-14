@@ -267,7 +267,7 @@ class TicketService
             $this->event($ticket, 'approval', 'Change '.($approve ? 'approved' : 'rejected').' by '.$actor->name.($note ? ': '.$note : '.'), ['approval_id' => $approval->id], $actor);
             if (! $approve && $ticket->isActive()) {
                 $ticket->update(['status' => 'cancelled', 'closed_at' => now()]);
-                $this->event($ticket, 'status', 'Status changed to Cancelled because the change was rejected.', ['to' => 'cancelled'], $actor);
+                $this->event($ticket, 'status', 'Status changed to Canceled because the change was rejected.', ['to' => 'cancelled'], $actor);
             }
         });
     }
@@ -282,7 +282,7 @@ class TicketService
     {
         if ($ticket->type === 'change' && $ticket->isActive() && $this->approvalStatus($ticket) === 'rejected') {
             $ticket->update(['status' => 'cancelled', 'closed_at' => now()]);
-            $this->event($ticket, 'status', 'Status changed to Cancelled because the change was rejected.', ['to' => 'cancelled'], null);
+            $this->event($ticket, 'status', 'Status changed to Canceled because the change was rejected.', ['to' => 'cancelled'], null);
         }
     }
 
@@ -299,7 +299,7 @@ class TicketService
     private function assertHuman(?User $actor, bool $viaAi): void
     {
         if ($viaAi || $actor === null) {
-            throw new TicketException('Closing, resolving, cancelling and approving need a person. An AI assistant may only draft and summarise.');
+            throw new TicketException('Closing, resolving, canceling and approving need a person. An AI assistant may only draft and summarize.');
         }
     }
 

@@ -76,7 +76,7 @@ class LapsCrypto
     {
         $parts = explode('.', $sealed);
         if (count($parts) !== 6 || $parts[0] !== 'v1') {
-            throw new RuntimeException('Unrecognised sealed secret format.');
+            throw new RuntimeException('Unrecognized sealed secret format.');
         }
         [, $kid, $epk, $nonce, $ct, $tag] = $parts;
         $key = LapsKey::query()->find($kid);

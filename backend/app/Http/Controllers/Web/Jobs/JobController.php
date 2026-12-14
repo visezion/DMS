@@ -437,7 +437,7 @@ class JobController extends Controller
             return back()->withErrors(['approval' => $e->getMessage()]);
         }
 
-        return back()->with('status', $approve ? 'Confirmed. The devices receive the command at their next check-in.' : 'Refused. The job was cancelled.');
+        return back()->with('status', $approve ? 'Confirmed. The devices receive the command at their next check-in.' : 'Refused. The job was canceled.');
     }
 
     private function rerunMessage(DmsJob $job): string

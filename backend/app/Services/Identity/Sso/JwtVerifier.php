@@ -56,7 +56,7 @@ final class JwtVerifier
             throw new SsoException('The token was issued for a different application.');
         }
         if (count($audiences) > 1 && ($claims['azp'] ?? null) !== $audience) {
-            throw new SsoException('The token has several audiences and was not authorised for DMS.');
+            throw new SsoException('The token has several audiences and was not authorized for DMS.');
         }
         if (! isset($claims['exp']) || ! is_numeric($claims['exp']) || (int) $claims['exp'] < $now - $leeway) {
             throw new SsoException('The sign-in has expired. Please try again.');

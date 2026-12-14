@@ -110,7 +110,7 @@ return [
         ],
         'know' => [
             'With PaperCut Print Deploy, DMS only installs the PaperCut client settings and never adds or removes a printer.',
-            'DMS ships no PaperCut files. You need your own PaperCut licence, and you confirm that when you connect PaperCut.',
+            'DMS ships no PaperCut files. You need your own PaperCut license, and you confirm that when you connect PaperCut.',
         ],
         'related' => [['Overview', 'admin.printing.index'], ['Print servers', 'admin.printing.servers']],
     ],
@@ -175,7 +175,7 @@ return [
         'purpose' => 'Make a print profile: choose printers, how they print and the default printer.',
         'actions' => [
             'Give the profile a name and tick the printers.',
-            'For each printer, click a ready-made setting such as Save paper, or choose colour, two-sided, paper size and more yourself.',
+            'For each printer, click a ready-made setting such as Save paper, or choose color, two-sided, paper size and more yourself.',
             'Add a missing printer by pasting its address at the top.',
             'Under Advanced, choose a paper tray, a paper type or a vendor option after reading the options from a PC.',
             'Save, then choose the groups and PCs that get the profile.',
