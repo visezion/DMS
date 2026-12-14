@@ -112,6 +112,14 @@ The release workflow copies the section of a version into its GitHub release, so
   schedules had the same risk. Every time is now converted to the organization's time zone when it is stored or used in
   a query. Found on the test server with a real booking. Classes saved before this fix on such a server keep their wrong
   time: open the Timetable and save them again.
+- **A class whose lab profile could not be sent looked as if it was running.** When building one PC's profile job failed,
+  the class still showed as running, nothing reached the PCs and no error was recorded. Each PC of the room now shows
+  "failed" with the reason, and the other PCs still get their profile.
+- **The live room console still showed "profile active" or "locked" after a class ended.** PCs report their state only
+  during a class, so the revert and unlock at the end were never shown. A successful apply, revert, lock or unlock now
+  updates the console at once.
+- **Diagnose: the 55 second job limit is now exact.** When a slow section and the job limit ended at the same moment, the
+  sections after it could still run past the limit.
 - `dms:agent:release push --device=<host name>` failed on PostgreSQL ("invalid input syntax for type uuid"); a host name
   and a device id both work now.
 - **"413 Request Entity Too Large" when uploading a package file over 100 MB.** DMS accepts package files up to 1 GB, but

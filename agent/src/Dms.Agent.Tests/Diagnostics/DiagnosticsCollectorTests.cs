@@ -249,15 +249,21 @@ public sealed class DiagnosticsCollectorTests
         DateTimeOffset real = Now.AddDays(-2);
         Assert.Equal(real, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => real, Now));
 
+        // The fallback reads the tick count itself a moment later than this test does, so compare with a tolerance.
         DateTimeOffset tick = Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
-        Assert.Equal(tick, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => null, Now));
-        Assert.Equal(tick, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => throw new InvalidOperationException("wmi"), Now));
-        Assert.Equal(tick, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => Now.AddDays(1), Now)); // a boot in the future is rejected
+        AssertNear(tick, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => null, Now));
+        AssertNear(tick, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => throw new InvalidOperationException("wmi"), Now));
+        AssertNear(tick, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => Now.AddDays(1), Now)); // a boot in the future is rejected
 
         var watch = System.Diagnostics.Stopwatch.StartNew();
         DateTimeOffset slow = WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromMilliseconds(100), () => { Thread.Sleep(3000); return real; }, Now);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2));
-        Assert.Equal(tick, slow);
+        AssertNear(tick, slow);
+    }
+
+    private static void AssertNear(DateTimeOffset expected, DateTimeOffset actual)
+    {
+        Assert.True((expected - actual).Duration() < TimeSpan.FromSeconds(5), $"expected about {expected:O}, got {actual:O}");
     }
 
     [Fact]
@@ -434,7 +440,8 @@ public sealed class DiagnosticsCollectorTests
     {
         var handler = new CollectDiagnosticsHandler(
         [
-            new StubSection("agent", async (_, ct) => { await Task.Delay(TimeSpan.FromSeconds(10), ct); return "x"; }, TimeSpan.FromSeconds(10)),
+            // Ignores its token on purpose, like a collector stuck in a Windows call: only the job limit can end it.
+            new StubSection("agent", async (_, _) => { await Task.Delay(TimeSpan.FromSeconds(10)); return "x"; }, TimeSpan.FromSeconds(10)),
             new StubSection("os", (_, _) => Task.FromResult<object?>("O")),
             new StubSection("disks", (_, _) => Task.FromResult<object?>("D")),
         ], () => Now, TimeSpan.FromMilliseconds(300));

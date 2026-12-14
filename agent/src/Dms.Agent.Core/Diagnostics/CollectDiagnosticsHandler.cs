@@ -72,6 +72,8 @@ public sealed class CollectDiagnosticsHandler(IReadOnlyList<IDiagnosticsSection>
 
         using var overall = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         overall.CancelAfter(_total);
+        // The timer of a section and the job timer can fire in either order; the stopwatch makes "the job limit was reached" exact.
+        var started = System.Diagnostics.Stopwatch.StartNew();
 
         foreach (IDiagnosticsSection section in sections.OrderBy(s => IndexOf(s.Name)))
         {
@@ -81,7 +83,7 @@ public sealed class CollectDiagnosticsHandler(IReadOnlyList<IDiagnosticsSection>
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            if (overall.IsCancellationRequested)
+            if (overall.IsCancellationRequested || started.Elapsed >= _total)
             {
                 errors.Add(Error(section.Name, "Skipped: the 60 second limit of the job was reached."));
                 continue;

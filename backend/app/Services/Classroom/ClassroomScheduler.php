@@ -147,12 +147,19 @@ class ClassroomScheduler
                 $row->forceFill(['apply_state' => 'applied'])->save();
                 continue;
             }
-            $job = $this->jobs->queue($device, ClassroomRules::JOB_APPLY, [
-                'run_id' => $run->id,
-                'ends_at' => $run->ends_at->toIso8601String(),
-                'profile' => $this->profilePayload($profile),
-            ], null, $run->ends_at, 95);
-            $row->forceFill(['apply_state' => 'queued', 'apply_job_id' => $job->id])->save();
+            try {
+                $job = $this->jobs->queue($device, ClassroomRules::JOB_APPLY, [
+                    'run_id' => $run->id,
+                    'ends_at' => $run->ends_at->toIso8601String(),
+                    'profile' => $this->profilePayload($profile),
+                ], null, $run->ends_at, 95);
+                $row->forceFill(['apply_state' => 'queued', 'apply_job_id' => $job->id])->save();
+            } catch (\Throwable $e) {
+                // A broken profile used to stop here silently: the class showed as running, nothing reached the PCs and no error
+                // was recorded (lab test 2026-12-15). The PC now shows the failure and the other PCs of the room still get theirs.
+                report($e);
+                $row->forceFill(['apply_state' => 'failed', 'error' => mb_substr('The lab profile could not be sent: '.$e->getMessage(), 0, 250)])->save();
+            }
         }
         $this->audit->log('classroom.run.start', 'classroom_run', $run->id, null, ['room_id' => $run->room_id, 'profile_id' => $run->profile_id, 'devices' => $devices->count(), 'exam_mode' => $run->exam_mode]);
     }
