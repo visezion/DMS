@@ -114,7 +114,7 @@
     {{-- 3. The whole path --}}
     @foreach ($phases as $phaseIndex => $phase)
         <x-ui.card class="mt-4" data-phase="{{ $phase['key'] }}">
-            <h2 class="gs-phase-title text-base font-semibold"><x-icon :name="$phase['icon']" :size="18" /><span>Part {{ $phaseIndex + 1 }}</span>: <span>{{ $phase['title'] }}</span></h2>
+            <h2 class="gs-phase-title text-base font-semibold"><x-icon :name="$phase['icon']" :size="18" /><span><span>Part {{ $phaseIndex + 1 }}</span>: <span>{{ $phase['title'] }}</span></span></h2>
             <div class="mt-2">
                 @foreach ($phase['steps'] as $s)
                     @php [$tone, $label] = $stepBadge($s); @endphp
