@@ -86,7 +86,7 @@
                     @php
                         $pid = (string) $printer->id;
                         $capture = $captureFor[$pid] ?? null;
-                        $bins = PrintCaptureService::optionsOf($capture, 'PageInputBin');
+                        $bins = PrintCaptureService::optionsOf($capture, PrintCaptureService::TRAY_FEATURES);
                         $media = PrintCaptureService::optionsOf($capture, 'PageMediaType');
                         $vendor = PrintCaptureService::vendorFeatures($capture);
                         $isShared = $printer->kind === 'smb';

@@ -168,9 +168,9 @@ final class PrinterService
 
             return $this->create(['name' => $this->nameFor($name, $queue), 'kind' => 'ipp', 'ipp_url' => $url, 'enabled' => true], $userId);
         }
-        if (preg_match('/^\\\\\\\\([^\\\\\s]+)\\\\([^\\\\\s]+)$/D', $address, $m) === 1) {
+        if (preg_match('/^\\\\\\\\([^\\\\\s]+)\\\\([^\\\\\r\n\t]+)$/D', $address, $m) === 1) {
             [$host, $queue] = [$m[1], $m[2]];
-            if (! PrintingRules::host($host) || ! PrintingRules::queue($queue)) {
+            if (! PrintingRules::host($host) || ! PrintingRules::smbShare($queue)) {
                 throw ValidationException::withMessages(['address' => 'This shared printer address is not valid. Example: \\\\print.example.org\\lab1']);
             }
             $connector = ConnectorInstance::query()->where('connector', 'smb_print_server')->get()

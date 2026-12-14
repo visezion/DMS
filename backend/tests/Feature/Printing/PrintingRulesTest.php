@@ -192,7 +192,7 @@ class PrintingRulesTest extends TestCase
         $this->assertArrayHasKey('ipp_url', PrintingRules::printerErrors(['name' => 'a', 'kind' => 'ipp', 'ipp_url' => 'http://h/p']));
         $this->assertArrayHasKey('ipp_url', PrintingRules::printerErrors(['name' => 'a', 'kind' => 'ipp']));
         $this->assertArrayHasKey('connector_instance_id', PrintingRules::printerErrors(['name' => 'a', 'kind' => 'smb', 'queue_name' => 'q']));
-        $this->assertArrayHasKey('queue_name', PrintingRules::printerErrors(['name' => 'a', 'kind' => 'smb', 'connector_instance_id' => 'x', 'queue_name' => 'a b']));
+        $this->assertArrayHasKey('queue_name', PrintingRules::printerErrors(['name' => 'a', 'kind' => 'smb', 'connector_instance_id' => 'x', 'queue_name' => 'a"b']));
         $this->assertArrayHasKey('host', PrintingRules::printerErrors(['name' => 'a', 'kind' => 'tcpip', 'host' => 'u@h', 'driver_name' => 'D']));
         $this->assertArrayHasKey('port', PrintingRules::printerErrors(['name' => 'a', 'kind' => 'tcpip', 'host' => 'h', 'port' => 0, 'driver_name' => 'D']));
         $this->assertArrayHasKey('protocol', PrintingRules::printerErrors(['name' => 'a', 'kind' => 'tcpip', 'host' => 'h', 'protocol' => 'ftp', 'driver_name' => 'D']));

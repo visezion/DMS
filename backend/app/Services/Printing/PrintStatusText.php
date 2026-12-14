@@ -17,6 +17,7 @@ final class PrintStatusText
         'conflict_existing' => 'Left alone: a printer with this name already exists',
         'failed' => 'Failed',
         'removed' => 'Removed',
+        'agent_too_old' => 'Needs a newer DMS agent',
     ];
 
     private const MESSAGE = [
