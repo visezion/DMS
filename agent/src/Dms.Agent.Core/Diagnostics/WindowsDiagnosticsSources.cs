@@ -55,8 +55,50 @@ public static class WindowsDiagnosticsFacts
             caption = caption.Replace("Windows 10", "Windows 11", StringComparison.Ordinal);
         }
 
-        DateTimeOffset boot = DateTimeOffset.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
+        DateTimeOffset boot = ReadLastBoot(TimeSpan.FromMilliseconds(1500), QueryLastBootWmi, DateTimeOffset.UtcNow);
         return new OsFacts(caption, build, boot);
+    }
+
+    /// <summary>
+    /// The real last boot time. Environment.TickCount64 keeps counting across a Fast Startup shutdown (it is a hibernate, not a boot), so
+    /// it is only the fallback. The query runs on a pool thread and is abandoned after <paramref name="timeout"/>.
+    /// </summary>
+    public static DateTimeOffset ReadLastBoot(TimeSpan timeout, Func<DateTimeOffset?> query, DateTimeOffset now)
+    {
+        DateTimeOffset fallback = now - TimeSpan.FromMilliseconds(Environment.TickCount64);
+        try
+        {
+            Task<DateTimeOffset?> task = Task.Run(query);
+            if (task.Wait(timeout) && task.Result is { } boot && boot <= now.AddMinutes(1) && boot > now.AddYears(-30))
+            {
+                return boot;
+            }
+        }
+        catch (Exception)
+        {
+            // WMI broken or disabled: the tick count is good enough.
+        }
+
+        return fallback;
+    }
+
+    private static DateTimeOffset? QueryLastBootWmi()
+    {
+        using var searcher = new System.Management.ManagementObjectSearcher("SELECT LastBootUpTime FROM Win32_OperatingSystem");
+        searcher.Options.Timeout = TimeSpan.FromSeconds(1);
+        using System.Management.ManagementObjectCollection rows = searcher.Get();
+        foreach (System.Management.ManagementBaseObject row in rows)
+        {
+            using (row)
+            {
+                if (row["LastBootUpTime"] is string raw && raw.Length > 0)
+                {
+                    return new DateTimeOffset(System.Management.ManagementDateTimeConverter.ToDateTime(raw)).ToUniversalTime();
+                }
+            }
+        }
+
+        return null;
     }
 
     public static IReadOnlyList<DiskFacts> ReadDisks()

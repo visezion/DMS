@@ -295,15 +295,21 @@ public sealed class AgentLogSection(IEventLogSource source, Func<DateTimeOffset>
 
     /// <summary>The event sources the agent's logger writes under (the hosting default, the service name, the DMS names).</summary>
     public static bool IsAgentSource(string source) =>
-        source.Equals(".NET Runtime", StringComparison.OrdinalIgnoreCase)
-        || source.StartsWith("Dms", StringComparison.OrdinalIgnoreCase)
+        source.StartsWith("Dms", StringComparison.OrdinalIgnoreCase)
         || source.StartsWith("DMS", StringComparison.Ordinal);
+
+    /// <summary>The event is the agent's: one of its own sources, or a .NET Runtime event whose text names the agent (so other .NET apps' crashes are not collected).</summary>
+    public static bool IsAgentEvent(string source, string? message) =>
+        IsAgentSource(source)
+        || (source.Equals(".NET Runtime", StringComparison.OrdinalIgnoreCase)
+            && message is not null
+            && (message.Contains("Dms.", StringComparison.OrdinalIgnoreCase) || message.Contains("Dms.Agent.Service", StringComparison.OrdinalIgnoreCase)));
 
     public Task<object?> CollectAsync(DiagnosticsRequest request, CancellationToken cancellationToken)
     {
         IReadOnlyList<RawEvent> events = source.Read("Application", [1, 2, 3], _clock() - Lookback, MaxScan, cancellationToken);
         List<Dictionary<string, object?>> lines = events
-            .Where(e => IsAgentSource(e.Source) && e.Level is >= 1 and <= 3)
+            .Where(e => IsAgentEvent(e.Source, e.Message) && e.Level is >= 1 and <= 3)
             .OrderByDescending(e => e.At)
             .Take(MaxLines)
             .Select(e => new Dictionary<string, object?>

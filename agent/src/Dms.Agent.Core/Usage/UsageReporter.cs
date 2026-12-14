@@ -40,6 +40,7 @@ public sealed class UsageReporter(UsageStateStore store, IUsageApi api, Func<Dat
 
     public async Task<UsageSendOutcome> RunOnceAsync(CancellationToken cancellationToken)
     {
+        store.Flush(); // what the meter counted since the last write is on disk before anything is sent
         DateTimeOffset now = _utcNow();
         DateTime local = _localNow();
         string today = UsageLimits.DayKey(local);
@@ -95,6 +96,7 @@ public sealed class UsageReporter(UsageStateStore store, IUsageApi api, Func<Dat
                 {
                     state.BackoffUntil = now + NotFoundBackoff;
                 });
+                store.Flush(); // a restart must not forget the backoff
                 return UsageSendOutcome.BackedOff;
             case 422:
                 MarkSent(revisions, local); // the server will not take this batch however often it is sent
@@ -123,7 +125,8 @@ public sealed class UsageReporter(UsageStateStore store, IUsageApi api, Func<Dat
         return new Dictionary<string, object?> { ["day"] = day, ["programs"] = programs };
     }
 
-    private void MarkSent(Dictionary<string, long> revisions, DateTime local) =>
+    private void MarkSent(Dictionary<string, long> revisions, DateTime local)
+    {
         store.Update(state =>
         {
             foreach ((string day, long revision) in revisions)
@@ -138,6 +141,8 @@ public sealed class UsageReporter(UsageStateStore store, IUsageApi api, Func<Dat
             state.BackoffUntil = null;
             UsageMeter.PruneDays(state, local);
         });
+        store.Flush(); // a restart must not send the same days again
+    }
 
     private static string? Cap(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Length <= UsageLimits.MaxTextLength ? value : value[..UsageLimits.MaxTextLength];

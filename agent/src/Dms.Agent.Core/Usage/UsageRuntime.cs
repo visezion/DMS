@@ -67,13 +67,62 @@ public sealed class SystemProcessSource : IProcessSource
     private static extern bool GetProcessTimes(SafeProcessHandle process, out long creation, out long exit, out long kernel, out long user);
 }
 
-/// <summary>Product and publisher from the file version info, cached per path (the cache is bounded).</summary>
+/// <summary>
+/// Product and publisher from the file version info, cached per path (the cache is bounded; when it is full, new paths are looked up
+/// but not cached, old entries stay). Paths on a network share (UNC) or a drive that is not a fixed disk are not looked up at all:
+/// reading a version resource there can block the one-minute sampler for a long time.
+/// </summary>
 public sealed class FileVersionProgramInfoProvider : IProgramInfoProvider
 {
     private const int MaxCached = 4000;
 
     private readonly Dictionary<string, ProgramInfo> _cache = new(StringComparer.OrdinalIgnoreCase);
     private readonly object _sync = new();
+    private readonly Func<char, DriveType> _driveType;
+
+    public FileVersionProgramInfoProvider(Func<char, DriveType>? driveType = null)
+    {
+        _driveType = driveType ?? DefaultDriveType;
+    }
+
+    /// <summary>True when the version info of <paramref name="path"/> may be read: a local path on a fixed drive.</summary>
+    public static bool IsLookupAllowed(string path, Func<char, DriveType> driveType)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return false;
+        }
+
+        string p = path;
+        if (p.StartsWith(@"\\?\", StringComparison.Ordinal))
+        {
+            p = p[4..];
+            if (p.StartsWith(@"UNC\", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+        }
+        else if (p.StartsWith(@"\\", StringComparison.Ordinal) || p.StartsWith("//", StringComparison.Ordinal))
+        {
+            return false; // UNC (\\server\share) and device paths (\\.\)
+        }
+
+        if (p.Length < 3 || !char.IsAsciiLetter(p[0]) || p[1] != ':')
+        {
+            return false;
+        }
+
+        try
+        {
+            return driveType(char.ToUpperInvariant(p[0])) == DriveType.Fixed;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
+    private static DriveType DefaultDriveType(char letter) => new DriveInfo(letter.ToString()).DriveType;
 
     public ProgramInfo Lookup(string path)
     {
@@ -83,6 +132,11 @@ public sealed class FileVersionProgramInfoProvider : IProgramInfoProvider
             {
                 return cached;
             }
+        }
+
+        if (!IsLookupAllowed(path, _driveType))
+        {
+            return new ProgramInfo(null, null);
         }
 
         ProgramInfo info;
@@ -98,12 +152,10 @@ public sealed class FileVersionProgramInfoProvider : IProgramInfoProvider
 
         lock (_sync)
         {
-            if (_cache.Count >= MaxCached)
+            if (_cache.Count < MaxCached)
             {
-                _cache.Clear();
+                _cache[path] = info;
             }
-
-            _cache[path] = info;
         }
 
         return info;
@@ -127,20 +179,34 @@ public sealed class UsageRuntime
     private readonly UsageMeter _meter;
     private readonly UsageReporter _reporter;
     private readonly Action<string, Exception?> _log;
+    private readonly Action? _flush;
     private int _started;
 
-    public UsageRuntime(UsageMeter meter, UsageReporter reporter, Action<string, Exception?> log)
+    public UsageRuntime(UsageMeter meter, UsageReporter reporter, Action<string, Exception?> log, Action? flush = null)
     {
         _meter = meter;
         _reporter = reporter;
         _log = log;
+        _flush = flush;
+    }
+
+    private void FlushQuietly()
+    {
+        try
+        {
+            _flush?.Invoke();
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _log("The program usage state could not be saved on stop.", ex);
+        }
     }
 
     public static UsageRuntime CreateDefault(IUsageApi api, Action<string, Exception?> log)
     {
         var store = new UsageStateStore(UsageStateStore.DefaultDirectory(), DirectoryAcl.RestrictToSystemAndAdministrators);
         var meter = new UsageMeter(store, new SystemProcessSource(), new FileVersionProgramInfoProvider(), UsageExclusions.Default());
-        return new UsageRuntime(meter, new UsageReporter(store, api), log);
+        return new UsageRuntime(meter, new UsageReporter(store, api), log, store.Flush);
     }
 
     /// <summary>Starts both loops once per process; they stop with <paramref name="lifetime"/>.</summary>
@@ -170,6 +236,7 @@ public sealed class UsageRuntime
 
             if (!await DelayAsync(SampleInterval, lifetime).ConfigureAwait(false))
             {
+                FlushQuietly();
                 return;
             }
         }
@@ -199,6 +266,7 @@ public sealed class UsageRuntime
 
             if (!await DelayAsync(ReportInterval, lifetime).ConfigureAwait(false))
             {
+                FlushQuietly();
                 return;
             }
         }

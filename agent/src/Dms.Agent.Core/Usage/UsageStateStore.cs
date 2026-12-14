@@ -19,10 +19,30 @@ public sealed class UsageStateStore
     private UsageState? _state;
     private bool _hardened;
 
-    public UsageStateStore(string directory, Action<string>? harden = null)
+    /// <summary>The state file is written at most this often while the state keeps changing; <see cref="Flush"/> writes at once.</summary>
+    public static readonly TimeSpan MinSaveInterval = TimeSpan.FromMinutes(5);
+
+    private readonly Func<DateTime> _clock;
+    private string? _savedJson;
+    private DateTime _lastSaveAttempt = DateTime.MinValue;
+
+    public UsageStateStore(string directory, Action<string>? harden = null, Func<DateTime>? utcNow = null)
     {
         _directory = directory;
         _harden = harden;
+        _clock = utcNow ?? (() => DateTime.UtcNow);
+    }
+
+    /// <summary>Writes the state now when it differs from what is on disk (clean stop, before a report is sent).</summary>
+    public void Flush()
+    {
+        lock (_sync)
+        {
+            if (_state is not null)
+            {
+                SaveIfChanged(force: true);
+            }
+        }
     }
 
     /// <summary><c>ProgramData\DMS\usage</c>.</summary>
@@ -45,7 +65,7 @@ public sealed class UsageStateStore
         lock (_sync)
         {
             change(Load());
-            TrySave();
+            SaveIfChanged(force: false);
         }
     }
 
@@ -55,7 +75,7 @@ public sealed class UsageStateStore
         lock (_sync)
         {
             T value = change(Load());
-            TrySave();
+            SaveIfChanged(force: false);
             return value;
         }
     }
@@ -82,6 +102,7 @@ public sealed class UsageStateStore
                     }
 
                     _state = read;
+                    _savedJson = JsonSerializer.Serialize(_state, JsonOptions);
                     return _state;
                 }
             }
@@ -95,7 +116,28 @@ public sealed class UsageStateStore
         return _state;
     }
 
-    private void TrySave()
+    private void SaveIfChanged(bool force)
+    {
+        string json = JsonSerializer.Serialize(_state, JsonOptions);
+        if (string.Equals(json, _savedJson, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        DateTime now = _clock();
+        if (!force && _lastSaveAttempt != DateTime.MinValue && now - _lastSaveAttempt < MinSaveInterval)
+        {
+            return; // kept in memory; written by a later update, Flush or the stop
+        }
+
+        _lastSaveAttempt = now;
+        if (TrySave(json))
+        {
+            _savedJson = json;
+        }
+    }
+
+    private bool TrySave(string json)
     {
         try
         {
@@ -107,12 +149,14 @@ public sealed class UsageStateStore
             }
 
             string temp = FilePath + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(_state, JsonOptions));
+            File.WriteAllText(temp, json);
             File.Move(temp, FilePath, overwrite: true);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            // Disk full, folder locked: the numbers stay in memory and are saved by the next sample.
+            // Disk full, folder locked: the numbers stay in memory and are saved by a later update or the flush.
+            return false;
         }
     }
 }

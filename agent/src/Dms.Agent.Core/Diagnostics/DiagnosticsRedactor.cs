@@ -39,6 +39,35 @@ public static class DiagnosticsRedactor
 
     private static readonly Regex Whitespace = new(@"\s+", RegexOptions.Compiled, RegexTimeout);
 
+    // ---- personal data: profile folder names, SIDs, account names ----
+
+    public const string UserMask = "<user>";
+    public const string SidMask = "<sid>";
+    public const string AccountMask = "<account>";
+
+    // [\\?\][X:]\Users\<name>  (back or forward slashes, any drive letter, any case). The name runs to the next separator (it may hold spaces),
+    // or to the next white space when no separator follows.
+    private static readonly Regex ProfilePath = new(
+        @"(?<p>(?:\\\\[?.]\\)?(?:[A-Za-z]:)?[\\/]+Users[\\/]+)(?<n>[^\\/:*?""<>|\r\n]+(?=[\\/])|[^\s\\/:*?""<>|]+)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexTimeout);
+
+    private static readonly HashSet<string> SharedProfiles = new(StringComparer.OrdinalIgnoreCase) { "Public", "Default", "Default User", "All Users" };
+
+    // Domain and local user SIDs and Entra ID SIDs (well-known SIDs such as S-1-5-18 are not personal).
+    private static readonly Regex Sid = new(@"\bS-1-(?:5-21|12-1)(?:-\d+)+\b", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexTimeout);
+
+    // "Account Name: jsmith", "User: CORP\jsmith", "Target User Name: x" (the value stops at white space on the same line).
+    private static readonly Regex AccountLabel = new(
+        @"(?<n>\b(?:Account\s+Name|Account\s+Domain|User\s*Name|Target\s+User\s*Name|Caller\s+User\s*Name|Logon\s+Account|User|Username)[ \t]*[:=][ \t]*)(?<v>[^\s,;]+)",
+        RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexTimeout);
+
+    // DOMAIN\user: an upper-case NetBIOS-style domain (so "Program Files\Microsoft" is not touched), one backslash, not part of a longer path.
+    private static readonly Regex DomainUser = new(
+        @"(?<![\w:\\/.$<>-])[A-Z][A-Z0-9_-]{1,14}\\[A-Za-z0-9._$-]{1,40}(?![\\\w.])",
+        RegexOptions.Compiled, RegexTimeout);
+
+    private static readonly Regex EmailLike = new(@"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+\b", RegexOptions.Compiled, RegexTimeout);
+
     /// <summary>Removes secrets from <paramref name="text"/>, folds whitespace and cuts it to at most <paramref name="maxLength"/> characters.</summary>
     public static string Redact(string? text, int maxLength = 300)
     {
@@ -53,6 +82,11 @@ public static class DiagnosticsRedactor
         {
             work = StripControl(work);
             work = UrlUserInfo.Replace(work, m => m.Groups["s"].Value + Mask + "@");
+            work = ProfilePath.Replace(work, m => SharedProfiles.Contains(m.Groups["n"].Value.Trim()) ? m.Value : m.Groups["p"].Value + UserMask);
+            work = Sid.Replace(work, SidMask);
+            work = AccountLabel.Replace(work, m => m.Groups["n"].Value + AccountMask);
+            work = DomainUser.Replace(work, AccountMask);
+            work = EmailLike.Replace(work, AccountMask);
             work = AuthHeader.Replace(work, m => m.Groups["n"].Value + Mask);
             work = AuthScheme.Replace(work, m => m.Groups[1].Value + " " + Mask);
             work = Jwt.Replace(work, Mask);

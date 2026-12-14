@@ -587,6 +587,111 @@ public sealed class UsageTests : IDisposable
         Assert.Contains(all, p => p.Path is not null && p.Path.EndsWith("testhost.exe", StringComparison.OrdinalIgnoreCase) || p.Path is not null && p.Path.EndsWith("dotnet.exe", StringComparison.OrdinalIgnoreCase));
     }
 
+    [Theory]
+    [InlineData(@"C:\Tools\a.exe", DriveType.Fixed, true)]
+    [InlineData(@"c:\Tools\a.exe", DriveType.Fixed, true)]
+    [InlineData(@"E:\Tools\a.exe", DriveType.Removable, false)]
+    [InlineData(@"Z:\Tools\a.exe", DriveType.Network, false)]
+    [InlineData(@"D:\Tools\a.exe", DriveType.CDRom, false)]
+    [InlineData(@"\\server\share\a.exe", DriveType.Fixed, false)]
+    [InlineData(@"\\?\UNC\server\share\a.exe", DriveType.Fixed, false)]
+    [InlineData(@"\\?\C:\Tools\a.exe", DriveType.Fixed, true)]
+    [InlineData(@"relative\a.exe", DriveType.Fixed, false)]
+    public void Version_info_is_read_only_for_local_fixed_drives(string path, DriveType type, bool allowed)
+    {
+        Assert.Equal(allowed, FileVersionProgramInfoProvider.IsLookupAllowed(path, _ => type));
+    }
+
+    [Fact]
+    public void A_failing_drive_probe_means_no_lookup()
+    {
+        Assert.False(FileVersionProgramInfoProvider.IsLookupAllowed(@"C:\a.exe", _ => throw new IOException("gone")));
+    }
+
+    [Fact]
+    public void A_path_on_a_removable_drive_is_not_looked_up_even_when_the_file_exists()
+    {
+        var provider = new FileVersionProgramInfoProvider(_ => DriveType.Removable);
+        ProgramInfo info = provider.Lookup(Path.Combine(Environment.SystemDirectory, "notepad.exe"));
+        Assert.Null(info.Product);
+        Assert.Null(info.Publisher);
+    }
+
+    [Fact]
+    public void A_fixed_drive_is_looked_up_with_the_injected_probe()
+    {
+        var provider = new FileVersionProgramInfoProvider(_ => DriveType.Fixed);
+        Assert.NotNull(provider.Lookup(Path.Combine(Environment.SystemDirectory, "notepad.exe")).Product);
+    }
+
+    // ---- state file writes ----
+
+    private DateTime _utc = new(2026, 12, 14, 10, 0, 0, DateTimeKind.Utc);
+
+    private UsageStateStore ThrottledStore() => new(_dir, null, () => _utc);
+
+    private string StateFile => Path.Combine(_dir, UsageStateStore.FileName);
+
+    [Fact]
+    public void The_state_file_is_written_at_most_every_five_minutes_and_only_when_changed()
+    {
+        var store = ThrottledStore();
+        store.Update(s => s.Known.Add("1:1"));
+        DateTime first = File.GetLastWriteTimeUtc(StateFile);
+        Assert.True(File.Exists(StateFile));
+
+        // Changes inside the interval stay in memory.
+        _utc = _utc.AddMinutes(1);
+        store.Update(s => s.Known.Add("2:2"));
+        Assert.DoesNotContain("2:2", File.ReadAllText(StateFile));
+        Assert.Contains("2:2", string.Join(",", store.Read(s => s.Known.ToArray())));
+
+        // After the interval the next change writes everything.
+        _utc = _utc.AddMinutes(5);
+        store.Update(s => s.Known.Add("3:3"));
+        string text = File.ReadAllText(StateFile);
+        Assert.Contains("2:2", text);
+        Assert.Contains("3:3", text);
+        Assert.True(File.GetLastWriteTimeUtc(StateFile) >= first);
+    }
+
+    [Fact]
+    public void An_update_that_changes_nothing_does_not_write_the_file()
+    {
+        var store = ThrottledStore();
+        store.Update(s => s.Known.Add("1:1"));
+        File.Delete(StateFile);
+        _utc = _utc.AddMinutes(30);
+        store.Update(_ => { });
+        store.Flush();
+        Assert.False(File.Exists(StateFile));
+    }
+
+    [Fact]
+    public void Flush_writes_pending_changes_at_once()
+    {
+        var store = ThrottledStore();
+        store.Update(s => s.Known.Add("1:1"));
+        _utc = _utc.AddSeconds(30);
+        store.Update(s => s.Known.Add("2:2"));
+        Assert.DoesNotContain("2:2", File.ReadAllText(StateFile));
+        store.Flush();
+        Assert.Contains("2:2", File.ReadAllText(StateFile));
+        Assert.Contains("2:2", string.Join(",", new UsageStateStore(_dir).Read(s => s.Known.ToArray())));
+    }
+
+    [Fact]
+    public async Task A_report_flushes_the_state_before_sending()
+    {
+        var store = ThrottledStore();
+        store.Update(s => s.Known.Add("1:1"));
+        _utc = _utc.AddSeconds(30);
+        NewMeter(store, new FakeProcesses { Current = [P(1, Spss)] }).Sample();
+        Assert.DoesNotContain("stats.exe", File.ReadAllText(StateFile));
+        await NewReporter(store, new FakeApi(200)).RunOnceAsync(CancellationToken.None);
+        Assert.Contains("stats.exe", File.ReadAllText(StateFile));
+    }
+
     [Fact]
     public void The_real_version_info_provider_reads_a_system_file_and_survives_a_missing_one()
     {

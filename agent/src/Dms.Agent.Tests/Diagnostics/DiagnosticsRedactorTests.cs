@@ -25,6 +25,43 @@ public sealed class DiagnosticsRedactorTests
         Assert.Contains(DiagnosticsRedactor.Mask, result);
     }
 
+    [Theory]
+    [InlineData(@"open C:\Users\jsmith\Documents\a.txt", @"open C:\Users\<user>\Documents\a.txt")]
+    [InlineData(@"open d:\users\JSmith\x", @"open d:\users\<user>\x")]
+    [InlineData(@"open \\?\C:\Users\jsmith\x", @"open \\?\C:\Users\<user>\x")]
+    [InlineData("open C:/Users/jsmith/x", "open C:/Users/<user>/x")]
+    [InlineData(@"open C:\Users\Ayse Kaya\x", @"open C:\Users\<user>\x")]
+    [InlineData(@"open C:\Users\jsmith", @"open C:\Users\<user>")]
+    [InlineData(@"open C:\Users\Public\x", @"open C:\Users\Public\x")]
+    public void Profile_folder_names_are_masked(string text, string expected)
+    {
+        Assert.Equal(expected, DiagnosticsRedactor.Redact(text));
+    }
+
+    [Fact]
+    public void Sids_are_masked_but_well_known_ones_stay()
+    {
+        string result = DiagnosticsRedactor.Redact("user S-1-5-21-3623811015-3361044348-30300820-1013 and S-1-5-18 and S-1-12-1-111-222-333-444");
+        Assert.Equal("user <sid> and S-1-5-18 and <sid>", result);
+    }
+
+    [Theory]
+    [InlineData("Account Name:\t\tjsmith\nAccount Domain: CORP", "Account Name: <account> Account Domain: <account>")]
+    [InlineData("User: jsmith failed", "User: <account> failed")]
+    [InlineData("logon by CORP\\jsmith denied", "logon by <account> denied")]
+    [InlineData("mail to ayse.kaya@contoso.com failed", "mail to <account> failed")]
+    public void Account_names_are_masked(string text, string expected)
+    {
+        Assert.Equal(expected, DiagnosticsRedactor.Redact(text));
+    }
+
+    [Fact]
+    public void Plain_paths_and_text_are_not_destroyed_by_the_account_rules()
+    {
+        const string Text = @"The service C:\Windows\System32\drivers\x.sys stopped, code 0x80070005";
+        Assert.Equal(Text, DiagnosticsRedactor.Redact(Text));
+    }
+
     [Fact]
     public void The_name_stays_so_the_message_still_reads()
     {

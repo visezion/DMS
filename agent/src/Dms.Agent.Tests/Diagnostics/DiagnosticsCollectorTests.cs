@@ -228,19 +228,73 @@ public sealed class DiagnosticsCollectorTests
         var events = new List<RawEvent>();
         for (int i = 0; i < 80; i++)
         {
-            events.Add(new RawEvent("Application", ".NET Runtime", 1000 + i, i % 2 == 0 ? 2 : 3, Now.AddMinutes(-i), "line " + i));
+            events.Add(new RawEvent("Application", ".NET Runtime", 1000 + i, i % 2 == 0 ? 2 : 3, Now.AddMinutes(-i), "Dms.Agent.Service line " + i));
         }
 
         events.Add(new RawEvent("Application", "Contoso Backup", 1, 2, Now, "not ours"));
         var source = new FakeEvents((_, _) => events);
         var list = Collect<List<Dictionary<string, object?>>>(new AgentLogSection(source, () => Now));
         Assert.Equal(50, list.Count);
-        Assert.Equal("line 0", list[0]["message"]);
+        Assert.Equal("Dms.Agent.Service line 0", list[0]["message"]);
         Assert.Equal("error", list[0]["level"]);
         Assert.Equal("warning", list[1]["level"]);
         Assert.DoesNotContain(list, m => (string)m["message"]! == "not ours");
         Assert.Equal(new[] { "at", "level", "message" }, list[0].Keys.ToArray());
         Assert.Equal([1, 2, 3], source.Calls[0].Levels);
+    }
+
+    [Fact]
+    public void Last_boot_uses_the_wmi_value_and_falls_back_to_the_tick_count()
+    {
+        DateTimeOffset real = Now.AddDays(-2);
+        Assert.Equal(real, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => real, Now));
+
+        DateTimeOffset tick = Now - TimeSpan.FromMilliseconds(Environment.TickCount64);
+        Assert.Equal(tick, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => null, Now));
+        Assert.Equal(tick, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => throw new InvalidOperationException("wmi"), Now));
+        Assert.Equal(tick, WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromSeconds(2), () => Now.AddDays(1), Now)); // a boot in the future is rejected
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        DateTimeOffset slow = WindowsDiagnosticsFacts.ReadLastBoot(TimeSpan.FromMilliseconds(100), () => { Thread.Sleep(3000); return real; }, Now);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2));
+        Assert.Equal(tick, slow);
+    }
+
+    [Fact]
+    public void The_real_os_facts_report_a_boot_time_in_the_past()
+    {
+        OsFacts facts = WindowsDiagnosticsFacts.ReadOs();
+        Assert.True(facts.LastBootAt < DateTimeOffset.UtcNow);
+    }
+
+    [Fact]
+    public void Agent_log_takes_dotnet_runtime_events_only_when_they_mention_the_agent()
+    {
+        var source = new FakeEvents((_, _) =>
+        [
+            new RawEvent("Application", ".NET Runtime", 1026, 2, Now, "Application: Contoso.Billing.exe Unhandled Exception"),
+            new RawEvent("Application", ".NET Runtime", 1026, 2, Now.AddMinutes(-1), "Application: Dms.Agent.Service.exe Unhandled Exception"),
+            new RawEvent("Application", ".NET Runtime", 1026, 2, Now.AddMinutes(-2), "at Dms.Agent.Core.Foo()"),
+        ]);
+        var list = Collect<List<Dictionary<string, object?>>>(new AgentLogSection(source, () => Now));
+        Assert.Equal(2, list.Count);
+        Assert.DoesNotContain(list, m => ((string)m["message"]!).Contains("Contoso"));
+    }
+
+    [Fact]
+    public void Event_and_agent_log_messages_hide_profile_names_and_sids()
+    {
+        const string Text = @"Failed in C:\Users\Ayse Kaya\AppData\x for S-1-5-21-1111-2222-3333-1001. Account Name: akaya";
+        var source = new FakeEvents((_, _) => [new RawEvent("Application", "DMSAgent", 1, 2, Now, Text)]);
+        var agent = (string)Collect<List<Dictionary<string, object?>>>(new AgentLogSection(source, () => Now))[0]["message"]!;
+        var events = (string)Collect<List<Dictionary<string, object?>>>(new EventsSection(source, () => Now))[0]["message"]!;
+        foreach (string text in new[] { agent, events })
+        {
+            Assert.DoesNotContain("Kaya", text);
+            Assert.DoesNotContain("S-1-5-21", text);
+            Assert.DoesNotContain("akaya", text);
+            Assert.Contains(@"C:\Users\<user>\AppData", text);
+        }
     }
 
     [Fact]
@@ -496,7 +550,7 @@ public sealed class DiagnosticsCollectorTests
             new ServicesSection(() => [new ServiceFacts("Spooler", "Print Spooler", "running", "automatic")]),
             new NetworkSection(() => "https://dms.example.org", new FakeProbe()),
             new EventsSection(new FakeEvents((_, _) => [new RawEvent("System", "S", 1, 2, Now, "m")]), () => Now),
-            new AgentLogSection(new FakeEvents((_, _) => [new RawEvent("Application", ".NET Runtime", 1, 3, Now, "m")]), () => Now),
+            new AgentLogSection(new FakeEvents((_, _) => [new RawEvent("Application", ".NET Runtime", 1, 3, Now, "Dms.Agent.Service m")]), () => Now),
             new ProtectionSection(_ => Task.FromResult<object?>(null)),
             new PrintingSection(() => null),
         ], () => Now);
