@@ -85,7 +85,7 @@ class GuiRound6PlatformTest extends TestCase
         DmsJob::query()->create(['id' => (string) Str::uuid(), 'job_type' => 'install_package', 'status' => 'queued', 'priority' => 100, 'payload' => ['package_version_id' => $version->id], 'target_type' => 'device', 'target_id' => $device->id]);
 
         $en = $this->withSession(['locale' => 'en'])->get(route('admin.packages.show', $package->id))->assertOk();
-        $en->assertSee('Deployment History')->assertSee('Install package')->assertSee('DEPLOY-PC')->assertDontSee('install_package')->assertDontSee('No deployments yet.');
+        $en->assertSee('Install history')->assertSee('Install package')->assertSee('DEPLOY-PC')->assertDontSee('install_package')->assertDontSee('No deployments yet.');
 
         $tr = $this->withSession(['locale' => 'tr'])->get(route('admin.packages.show', $package->id))->assertOk();
         $tr->assertSee('Paket kur')->assertSee('DEPLOY-PC')->assertDontSee('install_package')->assertDontSee('Install package')->assertDontSee('>queued<', false)->assertDontSee('>Queued<', false);

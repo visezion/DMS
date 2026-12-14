@@ -134,7 +134,7 @@ Source: `backend/routes/web.php`
 - `POST /admin/packages/hash-from-uri` -> derive SHA256 from package URL
 - `GET /admin/packages/{packageId}` -> package detail
 - `POST /admin/packages` -> create package
-- `POST /admin/packages/{packageId}/versions` -> create package version
+- `POST /admin/packages/{packageId}/versions` -> create package version. Besides the file or link and `install_args_json`/`uninstall_args_json` it takes plain fields: `silent_args` (exe/custom), `msi_args`, `product_code` (`{GUID}`, also used to uninstall an MSI), `winget_id` + `winget_scope` (machine|user), `extract_to` (required for a ZIP) with `clean_target`/`strip_top_level`/`post_install_command`, `uninstall_command`, `remove_path`. A plain field wins over the same JSON key. The page sends it with XHR (progress bar); a JSON request gets `{status, version_id, redirect}` or 422 `{message, errors}` with one message per field, a normal form post is redirected as before. The page fills the form from the newest version (`PackagePayloadBuilder::detectionToForm` turns its detection rule back into the form's type and value).
 - `DELETE /admin/packages/{packageId}` -> delete package
 - `DELETE /admin/packages/{packageId}/versions/{versionId}` -> delete package version
 - `POST /admin/packages/versions/{versionId}/deploy` -> deploy version (queue jobs)

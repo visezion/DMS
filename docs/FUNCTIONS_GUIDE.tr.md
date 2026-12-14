@@ -134,7 +134,7 @@ Kaynak: `backend/routes/web.php`
 - `POST /admin/packages/hash-from-uri` -> paket URL'sinden SHA256 türet
 - `GET /admin/packages/{packageId}` -> paket ayrıntısı
 - `POST /admin/packages` -> paket oluştur
-- `POST /admin/packages/{packageId}/versions` -> paket sürümü oluştur
+- `POST /admin/packages/{packageId}/versions` -> paket sürümü oluştur. Dosya veya bağlantı ve `install_args_json`/`uninstall_args_json` dışında düz alanlar alır: `silent_args` (exe/custom), `msi_args`, `product_code` (`{GUID}`, MSI kaldırmada da kullanılır), `winget_id` + `winget_scope` (machine|user), `extract_to` (ZIP için zorunlu) ile `clean_target`/`strip_top_level`/`post_install_command`, `uninstall_command`, `remove_path`. Düz alan aynı JSON anahtarından önce gelir. Sayfa formu XHR ile gönderir (ilerleme çubuğu); JSON isteği `{status, version_id, redirect}` ya da alan başına bir mesajla 422 `{message, errors}` alır, normal form gönderimi eskisi gibi yönlendirilir. Sayfa formu en yeni sürümden doldurur (`PackagePayloadBuilder::detectionToForm` algılama kuralını formun türüne ve değerine geri çevirir).
 - `DELETE /admin/packages/{packageId}` -> paketi sil
 - `DELETE /admin/packages/{packageId}/versions/{versionId}` -> paket sürümünü sil
 - `POST /admin/packages/versions/{versionId}/deploy` -> sürümü dağıt (işleri kuyruğa al)

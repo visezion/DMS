@@ -398,25 +398,22 @@ return [
     ],
 
     'admin.packages.show' => [
-        'purpose' => 'One software package. Add versions, deploy a version to devices or groups, and review earlier rollouts.',
+        'purpose' => 'One software package: its versions, where each one is installed, and how to add the next version.',
         'actions' => [
-            'Add Version: set version, channel, optional source URI with SHA256 (Fetch SHA256 can look it up), or upload an artifact file. Add install and uninstall arguments as JSON and a detection rule (registry, file, product_code or version).',
-            'Config file packages take a target path, an optional .bak backup and an optional service restart. Archive bundle packages need install_args_json with at least extract_to.',
-            'Save Version stores the version.',
-            'Deploy This Version: choose scope (device, group or all devices), target, priority, stagger seconds, signed URL hours and public base URL.',
-            'Delete Version removes one version with its files and jobs.',
-            'Delete Package removes the whole package. Back to Packages returns to the list.',
+            'Add a version: the version number, the file (upload it with a progress bar, or paste a download link and press Get checksum), how it installs and uninstalls, and how DMS checks that it is installed. The fields start with the settings of the newest version.',
+            'Install on PCs, under each version: choose One PC, A group or Every PC, pick the name, then press Install now. More options holds the priority, the wait between PCs, how long the download link is valid and the server address PCs download from.',
+            'Delete version removes one version with its file. Delete package removes the whole package. PCs that have it get an uninstall job.',
         ],
         'sees' => [
-            'Deployment History: recent rollout jobs with target, job type, status and run totals (success, failed, pending).',
-            'Versions list: version, channel and the artifact file name, or a note that it uses a source URI.',
-            'An upload overlay appears while a large artifact is uploading.',
+            'Tiles: the number of versions and of successful, failed and waiting installs.',
+            'Versions: for each one its installer file, its silent switches or MSI options, how DMS checks it and how it is uninstalled.',
+            'Install history: when, where (a PC or a group), what, the status and how many PCs succeeded, failed or are still waiting. Details opens the job.',
         ],
         'know' => [
-            'Keep the tab open while an artifact uploads.',
-            'A source URI needs a SHA256 so devices can verify the download.',
-            'Deploying with scope "all devices" reaches every enrolled device. Test on one device or group first.',
-            'Deleting a version or package also deletes its files and jobs.',
+            'The largest file this server accepts is shown under the file field. A larger file is refused before the upload starts: use a download link instead.',
+            'A download link needs its SHA-256 checksum so PCs can verify the file.',
+            'Every PC reaches every PC that DMS manages. Try one PC or a small group first.',
+            'Extra settings as JSON, under Advanced, are only for settings the fields do not cover.',
         ],
         'related' => [
             ['Packages', 'admin.packages'],

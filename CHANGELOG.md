@@ -40,6 +40,14 @@ The release workflow copies the section of a version into its GitHub release, so
 - All English text in the dashboard uses American spelling (organization, license, color, behavior, enrollment,
   canceled). A test keeps the British forms from coming back. Stored values and names are unchanged.
 - The agent build form now requires agent version 1.14.0 or newer.
+- **The package page is easier to use.** It shows totals (successful, failed and waiting installs), and each version in
+  plain words: the installer, its switches, what DMS checks to know it is installed, and how it is removed. "Install on
+  PCs" asks one question (one PC, a group or every PC) with a search box; the rest is under "More options". "Add a
+  version" starts from the newest version, has one field per setting (silent switches with ready-made choices for the
+  common installers, MSI options, product code, winget ID, ZIP folder, uninstall command) instead of JSON, lets you drop
+  the file on the page, checks its size before sending, shows a progress bar and shows each mistake next to its field.
+  The JSON boxes are still there under "Advanced"; a plain field wins over the same JSON key. "Install history" shows
+  where each install went and how many PCs succeeded or failed, with a link to the details. Turkish throughout.
 
 ### Fixed
 
