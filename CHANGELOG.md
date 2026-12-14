@@ -10,6 +10,65 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+### Added
+
+- **Agent code signing.** The DMS server creates its own code-signing certificate (RSA 3072, valid 10 years, private key
+  encrypted like the agent trust root and never sent anywhere) and signs the DMS programs of every agent it builds: on
+  Ubuntu servers with osslsigncode 2.16 (built from its pinned source in the server image), on Windows servers with
+  PowerShell. Runtime files keep Microsoft's own signature. Agent delivery shows "Signed by" with the thumbprint, or
+  "Unsigned", for each build. Agent 1.14.0 trusts the certificate on the PC for code signing only (Trusted Publishers and
+  Trusted Root, public part only). The PC accepts only the certificate the server names: self-signed, not a certificate
+  authority, code signing only, at most 11 years. Only the server itself can send that job: the Jobs API, re-runs,
+  remediation and autonomous response are refused. After a certificate replacement a PC removes the old certificate once
+  it runs an agent signed with the new one, and uninstalling the agent removes it. Settings, Certificates and trust has an
+  Agent code signing card: thumbprint, valid until, PCs that trust it, Replace (password confirmation, audited) and an
+  optional HTTPS timestamp server. Your own certificate gives a verified publisher on your PCs and tamper evidence; it does
+  **not** improve SmartScreen or antivirus reputation, which needs a bought public certificate. GitHub release zips stay
+  unsigned, and no signing key ever goes to GitHub. An independent security review was done before release and its
+  findings are fixed.
+- **The Docs page is fully Turkish.** The Operations Runbook, Architecture, Functions Guide and Docs Maintenance Policy have
+  Turkish copies (`*.tr.md`), shown in Turkish mode without the "English reference" note. Commands, file names and code
+  stay as written. A test fails when an English guide changes without its Turkish copy, and the server image ships both.
+- **Shared printers with a space in the share name** (for example `\\server\Front Desk`) can be listed and added from a
+  print server. Needs agent 1.13.1 or newer (1.14.0 in this release); a PC with an older agent skips only that printer,
+  says why on its page, and keeps its other printers.
+- The backend tests run in parallel (`php artisan test --parallel`): a full run takes about 7 minutes instead of 22. The
+  test runner (paratest) is a development tool and is not installed on servers.
+
+### Changed
+
+- All English text in the dashboard uses American spelling (organization, license, color, behavior, enrollment,
+  canceled). A test keeps the British forms from coming back. Stored values and names are unchanged.
+- The agent build form now requires agent version 1.14.0 or newer.
+
+### Fixed
+
+- **Errors after every upgrade.** A new server container started without its configuration cache, so every request in the
+  first minute (an open browser tab, the health check) failed with "No application encryption key" or "database.sqlite
+  does not exist". The container now builds the cache before it takes requests, also after a restore or a restart.
+- **Paper tray stayed empty for printers that report their trays as job input bins** (for example Xerox). Print profiles
+  now list those trays under Paper tray. No agent update needed.
+- An invalid rule of a dynamic group is shown under the rule field. Note messages name the field ("The note title field is
+  required."). The autonomy forms have labels tied to their fields.
+
+### Tested
+
+- On the Ubuntu test server (Docker, PostgreSQL): before the upgrade fix, recreating the app container gave 187 failed
+  requests in 40 seconds; after it, none. Backup and restore round trip: a value written after the backup was gone after
+  the restore and every count matched. Two real agent builds on the server were signed, and 7 of 7 DMS programs in each
+  verified against the server's certificate. Paper tray listed the trays read from the real Xerox printer. All 56 sidebar
+  pages opened without an error in English and Turkish.
+- 3014 automated backend tests and 1688 agent tests pass.
+
+### Not tested yet
+
+- Agent 1.14.0 installing the certificate on a real PC, and Windows showing the signed agent as valid there.
+- A shared printer with a space in its name on a real PC.
+- Choosing a tray under Paper tray and applying it on the printer (the menu itself is tested).
+- Restoring a backup onto a different server.
+- From 0.13.0: the default printer for a standard user, printer settings after a restart, removing every profile, and a
+  live PaperCut server.
+
 ## [0.13.0] - 2026-12-14
 
 ### Added
