@@ -5,7 +5,9 @@ namespace App\Services\Power;
 use App\Models\Power\PowerSchedule;
 use App\Models\Power\PowerScheduleRun;
 use Carbon\CarbonImmutable;
+use App\Support\Tenancy;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * An estimate, never a measurement, of the electricity saved by shutdowns the PCs confirmed.
@@ -27,6 +29,29 @@ final class PowerEnergyEstimator
      * @return array{days:int,pc_hours:float,kwh:float,cost:?float,currency:string,watts:int,price:?float,shutdowns:int}
      */
     public function lastDays(int $days = 30, ?CarbonInterface $now = null): array
+    {
+        if ($now !== null) {
+            return $this->compute($days, $now);
+        }
+
+        return Cache::remember(self::cacheKey($days), 300, fn () => $this->compute($days, null));
+    }
+
+    /** Drops the cached estimate (a run changed). */
+    public function forget(): void
+    {
+        foreach ([7, 30, 90] as $d) {
+            Cache::forget(self::cacheKey($d));
+        }
+    }
+
+    private static function cacheKey(int $days): string
+    {
+        return 'power.energy.'.(Tenancy::currentId() ?? 'platform').'.'.$days;
+    }
+
+    /** @return array{days:int,pc_hours:float,kwh:float,cost:?float,currency:string,watts:int,price:?float,shutdowns:int} */
+    private function compute(int $days, ?CarbonInterface $now): array
     {
         $now = CarbonImmutable::instance($now ?? now())->utc();
         $schedules = PowerSchedule::query()->get()->keyBy('id');

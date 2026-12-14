@@ -19,6 +19,7 @@ return [
             'DMS runs this check by itself two minutes after every upgrade and once a day. The Overview tells you when the last run failed or warned.',
             'The test PC check needs agent 1.14.0 or newer on that PC. It only reads: nothing on the PC is changed.',
             'A run stays Running until the test PC answers (at most 5 minutes), then it is finished by itself.',
+            'The daily run only warns when the test PC is off, for example switched off at night by a power schedule. A manual or upgrade run fails.',
             'Server checks (database, scheduler, backups, disk) are for the people who run the server; in a multi-organization install an organization sees only the test PC checks.',
         ],
         'related' => [['Getting started', 'admin.getting-started'], ['Backups and recovery', 'admin.backups.index'], ['Audit logs', 'admin.audit']],

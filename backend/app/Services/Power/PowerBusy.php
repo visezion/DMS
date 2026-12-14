@@ -4,6 +4,7 @@ namespace App\Services\Power;
 
 use App\Models\Classroom\ClassroomRoomDevice;
 use App\Models\Classroom\ClassroomRun;
+use App\Models\Imaging\ImageDeployment;
 use App\Models\MaintenanceExecution;
 use App\Models\Patch\PatchRunDevice;
 use App\Services\Protection\Maintenance\BlackoutService;
@@ -12,7 +13,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Why a PC must not be shut down right now: a class is running in its room, a maintenance window or patch run is working on it,
+ * Why a PC must not be shut down right now: a class is running in its room, a maintenance window, patch run or image deployment is working on it,
  * or a protection blackout period (for example exam week) covers it. A PC that is not busy returns no reason.
  */
 final class PowerBusy
@@ -56,6 +57,11 @@ final class PowerBusy
             ->whereNotIn('state', ['done', 'failed', 'attention', 'skipped', 'deferred', 'queued'])->pluck('device_id');
         foreach ($patching as $id) {
             $reasons[(string) $id] ??= 'An update run is working on this PC.';
+        }
+
+        // An image deployment is working on it.
+        foreach (ImageDeployment::query()->whereIn('device_id', $deviceIds)->whereIn('status', ImageDeployment::ACTIVE)->pluck('device_id') as $id) {
+            $reasons[(string) $id] ??= 'An image deployment is running on this PC.';
         }
 
         // A blackout period covers it.

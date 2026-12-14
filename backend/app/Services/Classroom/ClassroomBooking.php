@@ -40,6 +40,9 @@ class ClassroomBooking
         if ($room === null) {
             throw new ClassroomException('room_missing', 'That room does not exist.');
         }
+        if (! $room->active) {
+            throw new ClassroomException('room_inactive', 'That room is switched off. Switch it on before you book it.');
+        }
         $kind = in_array($data['kind'] ?? 'class', self::KINDS, true) ? ($data['kind'] ?? 'class') : 'class';
         try {
             $start = CarbonImmutable::createFromFormat('!Y-m-d H:i', $data['date'].' '.$data['start'], $tz);
@@ -70,23 +73,28 @@ class ClassroomBooking
             throw new ClassroomException('exam_needs_exam_profile', 'An exam needs a lab profile with exam mode. Pick one, or create the standard exam profile.');
         }
 
-        $clashes = $this->calendar->conflicts($room->id, $start, $end);
-        $forced = [];
-        if ($clashes !== []) {
-            $forced = array_map(fn ($c) => $this->describe($c), $clashes);
-            if (! ($data['force'] ?? false)) {
-                throw new ClassroomException('room_clash', 'This room is already booked then.', $forced);
-            }
-        }
-
         $title = trim((string) ($data['title'] ?? ''));
         if ($title === '') {
             $title = $kind === 'exam' ? 'Exam' : 'Class';
         }
-        $session = ClassroomSession::query()->create([
-            'id' => (string) Str::orderedUuid(), 'title' => mb_substr($title, 0, 190), 'room_id' => $room->id, 'profile_id' => $profile?->id,
-            'first_starts_at' => $start->utc(), 'duration_minutes' => $minutes, 'recurrence' => 'none', 'status' => 'active', 'created_by' => $userId,
-        ]);
+        // The clash check and the booking happen together under a lock on the room row, so two people booking at once cannot both win.
+        [$session, $forced] = DB::transaction(function () use ($room, $start, $end, $minutes, $title, $profile, $data, $userId): array {
+            ClassroomRoom::query()->whereKey($room->id)->lockForUpdate()->first();
+            $clashes = $this->calendar->conflicts($room->id, $start, $end);
+            $forced = [];
+            if ($clashes !== []) {
+                $forced = array_map(fn ($c) => $this->describe($c), $clashes);
+                if (! ($data['force'] ?? false)) {
+                    throw new ClassroomException('room_clash', 'This room is already booked then.', $forced);
+                }
+            }
+            $session = ClassroomSession::query()->create([
+                'id' => (string) Str::orderedUuid(), 'title' => mb_substr($title, 0, 190), 'room_id' => $room->id, 'profile_id' => $profile?->id,
+                'first_starts_at' => $start->utc(), 'duration_minutes' => $minutes, 'recurrence' => 'none', 'status' => 'active', 'created_by' => $userId,
+            ]);
+
+            return [$session, $forced];
+        });
         $this->audit->log('classroom.session.create', 'classroom_session', $session->id, null, [
             'title' => $session->title, 'room' => $room->name, 'recurrence' => 'none', 'booked_from_calendar' => true, 'exam_mode' => (bool) $profile?->exam_mode, 'booked_anyway_over' => $forced,
         ], $userId);

@@ -345,7 +345,7 @@ final class GettingStartedGuide
                         return ['done' => false, 'detail' => 'A test PC is chosen, but the health check has not finished a run yet.'];
                     }
 
-                    return $run->status === HealthCheckRun::PASSED
+                    return \App\Http\Controllers\Web\Health\HealthCheckController::visibleStatus($run, auth()->user()) === HealthCheckRun::PASSED
                         ? ['done' => true, 'detail' => 'The last health check passed:', 'when' => $run->started_at?->diffForHumans()]
                         : ['done' => false, 'detail' => 'The last health check did not pass. Open it to see why.'];
                 },

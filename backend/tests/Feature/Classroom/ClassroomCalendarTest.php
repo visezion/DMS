@@ -570,4 +570,27 @@ class ClassroomCalendarTest extends TestCase
         $this->assertStringContainsString('Sınav', $tr);
         $this->assertStringContainsString('Şu an', $tr);
     }
+
+    public function test_an_inactive_room_cannot_be_booked(): void
+    {
+        $room = $this->room();
+        $room->forceFill(['active' => false])->save();
+        try {
+            app(ClassroomBooking::class)->book(['room_id' => $room->id, 'date' => '2026-12-08', 'start' => '09:00', 'end' => '10:00', 'kind' => 'class'], null);
+            $this->fail('inactive room expected');
+        } catch (ClassroomException $e) {
+            $this->assertSame('room_inactive', $e->errorCode);
+        }
+        $this->assertSame(0, ClassroomSession::query()->count());
+    }
+
+    public function test_a_room_or_profile_id_that_is_not_a_uuid_is_a_validation_error_and_the_ics_route_does_not_match(): void
+    {
+        $room = $this->room();
+        $this->actingAs($this->makeUser(['classroom.manage']));
+        $ok = ['room_id' => $room->id, 'date' => '2026-12-08', 'start' => '09:00', 'end' => '10:00', 'kind' => 'class'];
+        $this->post('/admin/classrooms/calendar/book', ['room_id' => 'not-a-uuid'] + $ok)->assertSessionHasErrors('room_id');
+        $this->post('/admin/classrooms/calendar/book', ['profile_id' => 'nope'] + $ok)->assertSessionHasErrors('profile_id');
+        $this->get('/admin/classrooms/calendar/rooms/not-a-uuid.ics')->assertNotFound();
+    }
 }

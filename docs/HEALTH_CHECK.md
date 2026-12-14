@@ -8,6 +8,8 @@ Server (read only): the database answers; no migrations are pending; the schedul
 
 Test PC (only when one is chosen): the PC contacted the server in the last 10 minutes; it answers a `collect_diagnostics` job within 5 minutes (the run stays "running"; the check-in finishes it, or the scheduler marks it failed after the timeout); its diagnosis has no critical findings (warning for warnings).
 
+The daily run does not fail when the test PC is offline: a power schedule often switches it off at night, so that run records a warning ("The test PC was off; the PC part was skipped"), and says so when the PC is inside the off-window of an enabled power schedule (between its shutdown and the next wake). A manual or upgrade run still fails when the test PC is offline. In a multi-organization install, an organization's Run now runs only the test PC part, and its status is added up from the results that organization can see.
+
 A run is `failed` when any check failed, `warning` when any warned, otherwise `passed`. The last 100 runs are kept; the page shows the last 20.
 
 ## After an upgrade

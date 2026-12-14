@@ -11,6 +11,7 @@ use App\Services\Diagnostics\DiagnosticsJobs;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /** "Diagnose this PC" on the device page: ask for a diagnosis (read only) and poll until it arrives. */
 class DeviceDiagnosisController extends Controller
@@ -23,10 +24,14 @@ class DeviceDiagnosisController extends Controller
     {
         $device = Device::query()->findOrFail($deviceId);
         $this->diagnostics->expireStale($device->id);
-        $waiting = DeviceDiagnosis::query()->where('device_id', $device->id)->where('status', DeviceDiagnosis::REQUESTED)->exists();
-        if (! $waiting) {
-            $this->diagnostics->request($device, $request->user()?->id);
-        }
+        // "Is one waiting? else request" is one step under a lock on the device row, so a double click asks the PC once.
+        DB::transaction(function () use ($device, $request): void {
+            Device::query()->whereKey($device->id)->lockForUpdate()->first();
+            $waiting = DeviceDiagnosis::query()->where('device_id', $device->id)->where('status', DeviceDiagnosis::REQUESTED)->exists();
+            if (! $waiting) {
+                $this->diagnostics->request($device, $request->user()?->id);
+            }
+        });
 
         return redirect()->to(route('admin.devices.show', ['deviceId' => $device->id]).'#diagnose');
     }

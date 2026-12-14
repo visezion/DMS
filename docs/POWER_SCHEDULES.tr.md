@@ -36,7 +36,7 @@ Zamanlamanın her PC'si için:
 
 - **Çevrimdışı** (çevrimdışı eşiğinden uzun süredir görülmedi): yapılacak bir şey yok, "zaten kapalı" olarak kaydedilir.
 - **Meşgul**: nedeni belirtilerek dokunulmaz: odasında ders sürüyor (Derslikler), üzerinde bir bakım penceresi veya bakım çalıştırması etkin,
-  bir güncelleme çalıştırması çalışıyor veya bir koruma yasak dönemi (örneğin sınav haftası) kapsıyor.
+  bir güncelleme çalıştırması ya da imaj dağıtımı çalışıyor veya bir koruma yasak dönemi (örneğin sınav haftası) kapsıyor.
 - Aksi halde DMS normal `power` komutunu gönderir (eylem `shutdown`, köken `system`; diğer tüm komutlarla aynı denetim ve teslim yolu) ve
   `only_if_no_users` = oturum koruması seçiminiz, `force` = false, `delay_seconds` = oturum açmış kişiler korunuyorsa 60
   (PC komutu aldığında denetler; uzun bir uyarı yalnızca birinin oturum açabileceği aralığı uzatır), aksi halde uyarı dakikası x 60 ve "Bu PC 10 dakika içinde kapanacak

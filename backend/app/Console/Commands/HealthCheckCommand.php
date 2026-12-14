@@ -22,12 +22,18 @@ class HealthCheckCommand extends Command
         }
         $failed = false;
         Tenancy::eachTenant(function () use ($runner, $trigger, &$failed): void {
-            $run = $runner->run($trigger);
-            $this->info('Health check '.$run->status.' ('.$run->trigger.')');
-            foreach ((array) $run->results as $r) {
-                $this->line(sprintf('  [%s] %s: %s', strtoupper((string) $r['status']), $r['label'], $r['detail']));
+            try {
+                $run = $runner->run($trigger);
+                $this->info('Health check '.$run->status.' ('.$run->trigger.')');
+                foreach ((array) $run->results as $r) {
+                    $this->line(sprintf('  [%s] %s: %s', strtoupper((string) $r['status']), $r['label'], $r['detail']));
+                }
+                $failed = $failed || $run->status === 'failed';
+            } catch (\Throwable $e) {
+                report($e);
+                $this->error('Health check could not run for one organization: '.$e->getMessage());
+                $failed = true;
             }
-            $failed = $failed || $run->status === 'failed';
         });
 
         return $failed ? self::FAILURE : self::SUCCESS;

@@ -402,4 +402,87 @@ class HealthCheckTest extends TestCase
 
         $this->assertSame(HealthCheckRunner::KEEP_RUNS, HealthCheckRun::query()->count());
     }
+
+    public function test_the_daily_run_only_warns_when_the_test_pc_is_off_but_manual_and_upgrade_runs_fail(): void
+    {
+        $this->healthyServer();
+        $device = $this->makeDevice(['agent_version' => '1.14.1', 'last_seen_at' => now()->subHours(8)]);
+        app(HealthCheckSettings::class)->setTestDeviceId($device->id);
+
+        $daily = app(HealthCheckRunner::class)->run('daily');
+        $r = $this->byKey($daily->results);
+        $this->assertSame('warning', $daily->status);
+        $this->assertSame('warn', $r['pc_online']['status']);
+        $this->assertSame('The test PC was off; the PC part was skipped.', $r['pc_online']['detail']);
+        $this->assertSame('skip', $r['pc_answers']['status']);
+        $this->assertSame('failed', app(HealthCheckRunner::class)->run('manual')->status);
+        $this->assertSame('failed', app(HealthCheckRunner::class)->run('upgrade')->status);
+    }
+
+    public function test_the_daily_run_says_so_when_a_power_schedule_switched_the_test_pc_off(): void
+    {
+        $this->travelTo(now()->utc()->setTime(3, 0));
+        $this->healthyServer();
+        $device = $this->makeDevice(['agent_version' => '1.14.1', 'last_seen_at' => now()->subHours(8)]);
+        app(HealthCheckSettings::class)->setTestDeviceId($device->id);
+        $schedule = app(\App\Services\Power\PowerScheduleService::class)->create(app(\App\Services\Power\PowerScheduleService::class)->validated([
+            'name' => 'Night', 'days' => [1, 2, 3, 4, 5, 6, 7], 'wake_at' => '07:30', 'shutdown_at' => '21:00', 'timezone' => 'UTC',
+            'skip_if_signed_in' => true, 'warn_minutes' => 10, 'enabled' => true, 'group_ids' => [], 'device_ids' => [$device->id], 'exclude_dates' => [],
+        ]), null);
+        \App\Models\Power\PowerScheduleRun::query()->create([
+            'id' => (string) Str::uuid(), 'schedule_id' => $schedule->id, 'action' => 'shutdown', 'trigger' => 'schedule', 'scheduled_for' => now()->subHours(6),
+            'details' => [$device->id => ['hostname' => 'x', 'outcome' => 'confirmed', 'reason' => 'ok']],
+        ]);
+        $device->forceFill(['last_seen_at' => now()->subHours(8)])->save();
+        \App\Models\Power\PowerScheduleRun::query()->update(['scheduled_for' => now()->subHours(6)]);
+
+        $detail = $this->byKey(app(HealthCheckRunner::class)->run('daily')->results)['pc_online']['detail'];
+
+        $this->assertStringContainsString('on purpose (power schedule)', $detail);
+    }
+
+    public function test_an_exception_while_running_ends_the_run_as_failed_instead_of_leaving_it_running(): void
+    {
+        $this->healthyServer();
+        $device = $this->makeDevice(['agent_version' => '1.14.1']);
+        app(HealthCheckSettings::class)->setTestDeviceId($device->id);
+        DeviceDiagnosis::creating(fn () => throw new \RuntimeException('queue exploded'));
+
+        $run = app(HealthCheckRunner::class)->run('manual');
+
+        $this->assertSame('failed', $run->status);
+        $this->assertNotNull($run->finished_at);
+        $this->assertFalse(HealthCheckRun::query()->where('status', 'running')->exists());
+    }
+
+    public function test_a_tenant_users_run_now_makes_no_server_results_and_status_ignores_them(): void
+    {
+        $this->healthyServer();
+        $run = app(HealthCheckRunner::class)->run('manual', null, true);
+        $this->assertSame([], array_values(array_filter((array) $run->results, fn ($r) => $r['scope'] === 'server')));
+        $bad = HealthCheckRun::query()->create(['trigger' => 'daily', 'status' => 'failed', 'started_at' => now()->addMinute(), 'finished_at' => now(), 'results' => [
+            ['key' => 'queue', 'status' => 'fail', 'scope' => 'server', 'label' => 'q', 'detail' => 'd'], ['key' => 'pc_online', 'status' => 'pass', 'scope' => 'pc', 'label' => 'p', 'detail' => 'd'],
+        ]]);
+        $tenantUser = $this->makeUser(['settings.manage'], (string) Str::uuid());
+        $operator = $this->makeUser(['settings.manage']);
+        config(['dms.standalone_mode' => false]);
+
+        $this->assertSame('passed', \App\Http\Controllers\Web\Health\HealthCheckController::visibleStatus($bad, $tenantUser));
+        $this->assertSame('failed', \App\Http\Controllers\Web\Health\HealthCheckController::visibleStatus($bad, $operator));
+    }
+
+    public function test_the_command_goes_on_with_the_next_organization_when_one_throws(): void
+    {
+        $a = \App\Models\Tenant::query()->create(['name' => 'Org A', 'slug' => 'org-a', 'status' => 'active']);
+        $b = \App\Models\Tenant::query()->create(['name' => 'Org B', 'slug' => 'org-b', 'status' => 'active']);
+        HealthCheckRun::creating(function () use ($a): void {
+            if (\App\Support\Tenancy::currentId() === (string) $a->id) {
+                throw new \RuntimeException('Org A is broken');
+            }
+        });
+
+        Artisan::call('dms:health-check', ['--trigger' => 'daily']);
+
+        $this->assertGreaterThanOrEqual(1, \App\Support\Tenancy::runAsPlatform(fn () => HealthCheckRun::query()->where('tenant_id', $b->id)->count()));
+    }
 }

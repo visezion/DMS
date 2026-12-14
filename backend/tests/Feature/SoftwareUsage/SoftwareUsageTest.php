@@ -111,6 +111,39 @@ class SoftwareUsageTest extends TestCase
         $this->assertSame(4, SoftwareUsageDaily::query()->count());
     }
 
+    public function test_a_report_that_races_with_another_for_the_same_pc_and_day_does_not_fail(): void
+    {
+        $pc = $this->makeDevice();
+        $day = $this->day();
+        $program = $this->program('stats.exe', 10, 1, 'C:\Race\stats.exe');
+        $raced = false;
+        // Another report lands between "look for the row" and "write the row": the unique key must not turn that into a 500.
+        DB::listen(function ($q) use (&$raced, $pc, $day, $program): void {
+            if (! $raced && str_contains(strtolower($q->sql), 'software_usage_daily') && str_starts_with(strtolower(ltrim($q->sql)), 'select')) {
+                $raced = true;
+                DB::table('software_usage_daily')->insertOrIgnore(['id' => (string) Str::uuid(), 'tenant_id' => $pc->tenant_id, 'device_id' => $pc->id, 'day' => $day, 'exe' => 'stats.exe',
+                    'path' => $program['path'], 'path_key' => SoftwareUsageDaily::pathKey($program['path']), 'minutes' => 5, 'launches' => 1]);
+            }
+        });
+
+        $this->send($pc, $this->report($pc, [$program]))->assertOk()->assertJson(['accepted' => 1]);
+
+        $this->assertSame(1, SoftwareUsageDaily::query()->count());
+        $this->assertSame(10, SoftwareUsageDaily::query()->sole()->minutes);
+    }
+
+    public function test_the_installed_names_are_cached_per_organization_for_ten_minutes(): void
+    {
+        $pc = $this->makeDevice();
+        $this->inventory($pc, ['IBM SPSS Statistics 21']);
+        $report = app(SoftwareUsageReport::class);
+        $this->assertCount(1, $report->inventoryNames());
+        $this->inventory($pc, ['IBM SPSS Statistics 21', 'MATLAB']);
+        $this->assertSame(['ibm spss statistics 21'], $report->inventoryNames()[(string) $pc->id], 'served from the cache');
+        $this->travel(11)->minutes();
+        $this->assertCount(2, $report->inventoryNames()[(string) $pc->id]);
+    }
+
     public function test_several_days_in_one_request_and_the_edges_of_the_day_window(): void
     {
         $pc = $this->makeDevice();
@@ -268,6 +301,7 @@ class SoftwareUsageTest extends TestCase
             $device->update(['tags' => []]);
         }
         LicensedProgram::query()->update(['match_name_contains' => 'SPSS']);
+        \Illuminate\Support\Facades\Cache::flush(); // the installed names are cached for ten minutes
         $this->assertNull(app(SoftwareUsageReport::class)->summaries(30)['rows'][0]['installed_pcs']);
     }
 

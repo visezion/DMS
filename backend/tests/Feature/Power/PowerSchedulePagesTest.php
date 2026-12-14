@@ -128,6 +128,10 @@ class PowerSchedulePagesTest extends TestCase
         $this->assertSame('manual', PowerScheduleRun::query()->firstOrFail()->trigger);
         $this->assertDatabaseHas('audit_logs', ['action' => 'power.run.shutdown']);
 
+        // The same action started again within a minute is refused with a friendly message.
+        $this->actingAs($admin)->post(route('admin.power.run', [$s->id, 'shutdown']), ['confirm_password' => 'password'])->assertSessionHasErrors('run');
+        $this->assertSame(1, PowerScheduleRun::query()->count());
+
         $this->actingAs($admin)->post(route('admin.power.toggle', $s->id), ['confirm_password' => 'password'])->assertSessionHasNoErrors();
         $this->assertTrue($s->refresh()->enabled);
         $this->actingAs($admin)->post(route('admin.power.toggle', $s->id))->assertSessionHasNoErrors(); // turning off needs no password

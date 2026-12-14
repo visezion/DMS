@@ -89,9 +89,9 @@ class ClassroomCalendarController extends Controller
     {
         $user = $this->manager($request);
         $data = $request->validate([
-            'room_id' => ['required', 'string', 'max:64'], 'date' => ['required', 'date_format:Y-m-d'],
+            'room_id' => ['required', 'uuid'], 'date' => ['required', 'date_format:Y-m-d'],
             'start' => ['required', 'date_format:H:i'], 'end' => ['required', 'date_format:H:i'],
-            'kind' => ['required', 'in:'.implode(',', ClassroomBooking::KINDS)], 'profile_id' => ['nullable', 'string', 'max:64'],
+            'kind' => ['required', 'in:'.implode(',', ClassroomBooking::KINDS)], 'profile_id' => ['nullable', 'uuid'],
             'title' => ['nullable', 'string', 'max:190'],
         ]);
         try {

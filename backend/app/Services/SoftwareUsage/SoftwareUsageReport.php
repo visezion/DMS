@@ -5,7 +5,9 @@ namespace App\Services\SoftwareUsage;
 use App\Models\Device;
 use App\Models\SoftwareUsage\LicensedProgram;
 use App\Models\SoftwareUsage\SoftwareUsageDaily;
+use App\Support\Tenancy;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Cache;
 
 /**
  * The numbers of the Software usage pages, worked out from software_usage_daily and the software inventory (devices.tags.inventory.
@@ -63,6 +65,12 @@ final class SoftwareUsageReport
      * @return array<string,list<string>>
      */
     public function inventoryNames(): array
+    {
+        return Cache::remember('software-usage.inventory.'.(Tenancy::currentId() ?? 'platform'), 600, fn () => $this->scanInventoryNames());
+    }
+
+    /** @return array<string,list<string>> */
+    private function scanInventoryNames(): array
     {
         $out = [];
         foreach (Device::query()->select(['id', 'tags'])->cursor() as $device) {

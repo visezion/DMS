@@ -144,6 +144,11 @@ class PowerScheduleController extends Controller
         abort_unless(in_array($action, PowerScheduleTimes::ACTIONS, true), 404);
         $schedule = PowerSchedule::query()->findOrFail($scheduleId);
         $this->confirm($request, 'power.run.'.$action, (string) $schedule->id);
+        $recent = PowerScheduleRun::query()->where('schedule_id', $schedule->id)->where('action', $action)->where('trigger', 'manual')
+            ->where('created_at', '>=', CarbonImmutable::now()->subSeconds(60))->exists();
+        if ($recent) {
+            return back()->withErrors(['run' => 'This was just started. Wait a moment before you start it again.']);
+        }
         $run = $this->runner->start($schedule, $action, CarbonImmutable::now()->startOfSecond(), 'manual', $request->user()?->id);
         if ($run === null) {
             return back()->withErrors(['run' => 'This was just started. Wait a moment before you start it again.']);
@@ -161,6 +166,7 @@ class PowerScheduleController extends Controller
             'price_per_kwh' => ['nullable', 'numeric', 'min:0', 'max:100000'],
             'currency' => ['nullable', 'string', 'max:12'],
         ]);
+        app(PowerEnergyEstimator::class)->forget();
         app(PowerSettings::class)->save((int) $data['watts_per_pc'], isset($data['price_per_kwh']) && $data['price_per_kwh'] !== null ? (float) $data['price_per_kwh'] : null, (string) ($data['currency'] ?? ''), $request->user()?->id);
         app(AuditLogger::class)->log('power.settings.update', 'power_schedule', 'settings', null, ['watts_per_pc' => (int) $data['watts_per_pc']], $request->user()?->id);
 

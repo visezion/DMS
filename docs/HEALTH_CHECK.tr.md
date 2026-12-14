@@ -8,6 +8,8 @@ Sunucu (salt okunur): veritabanı yanıt veriyor; bekleyen geçiş yok; zamanlay
 
 Test bilgisayarı (yalnızca seçildiyse): bilgisayar son 10 dakikada sunucuyla iletişim kurdu; 5 dakika içinde bir `collect_diagnostics` görevine yanıt veriyor (çalıştırma "çalışıyor" kalır; bildirim alınca biter veya zaman aşımından sonra zamanlayıcı başarısız yapar); tanısında kritik bulgu yok (uyarılar için uyarı).
 
+Günlük çalıştırma, test bilgisayarı kapalıyken başarısız olmaz: bir güç zamanlaması onu genellikle geceleri kapatır; bu yüzden o çalıştırma uyarı kaydeder ("Test bilgisayarı kapalıydı; bilgisayar bölümü atlandı") ve bilgisayar etkin bir güç zamanlamasının kapalı aralığındaysa (kapanışı ile sonraki uyandırma arasında) bunu söyler. Elle veya yükseltme sonrası çalıştırma, test bilgisayarı kapalıysa yine başarısız olur. Çok kuruluşlu kurulumda bir kuruluşun Şimdi çalıştır düğmesi yalnızca test bilgisayarı bölümünü çalıştırır ve durumu o kuruluşun görebildiği sonuçlardan hesaplanır.
+
 Herhangi bir denetim başarısızsa çalıştırma `failed`, uyarı varsa `warning`, aksi halde `passed` olur. Son 100 çalıştırma saklanır; sayfa son 20'yi gösterir.
 
 ## Yükseltmeden sonra

@@ -73,6 +73,7 @@ return [
     'The class is booked. It overlaps another booking in this room.' => 'Ders ayırtıldı. Bu odadaki başka bir ayırtmayla çakışıyor.',
     'This room is already booked then.' => 'Bu oda o saatte zaten ayırtılmış.',
     'The standard exam profile is ready. Edit it under Lab profiles to limit websites.' => 'Standart sınav profili hazır. Web sitelerini sınırlamak için Laboratuvar profilleri bölümünden düzenleyin.',
+    'That room is switched off. Switch it on before you book it.' => 'Bu oda kapalı. Rezervasyon yapmadan önce açın.',
     'That room does not exist.' => 'Böyle bir oda yok.',
     'The date or time is not valid.' => 'Tarih veya saat geçerli değil.',
     'The end time must be after the start time. A booking cannot run past midnight; book two parts instead.' => 'Bitiş saati başlangıç saatinden sonra olmalıdır. Bir ayırtma gece yarısını aşamaz; bunun yerine iki parça ayırtın.',

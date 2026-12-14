@@ -270,5 +270,11 @@ return [
     'DMS runs this check by itself two minutes after every upgrade and once a day. The Overview tells you when the last run failed or warned.' => 'DMS bu denetimi her yükseltmeden iki dakika sonra ve günde bir kez kendisi çalıştırır. Son çalıştırma başarısız olduğunda veya uyardığında Genel Bakış size söyler.',
     'The test PC check needs agent 1.14.0 or newer on that PC. It only reads: nothing on the PC is changed.' => 'Test bilgisayarı denetimi o bilgisayarda #.#.# veya daha yeni bir aracı gerektirir. Yalnızca okur: bilgisayarda hiçbir şey değişmez.',
     'A run stays Running until the test PC answers (at most 5 minutes), then it is finished by itself.' => 'Bir çalıştırma, test bilgisayarı yanıt verene kadar (en çok # dakika) Çalışıyor durumunda kalır, sonra kendiliğinden biter.',
+    'The daily run only warns when the test PC is off, for example switched off at night by a power schedule. A manual or upgrade run fails.' => 'Günlük çalıştırma, test bilgisayarı kapalıysa (örneğin bir güç zamanlamasıyla gece kapatılmışsa) yalnızca uyarır. Elle veya yükseltme sonrası çalıştırma başarısız olur.',
+    'The test PC was off; the PC part was skipped.' => 'Test bilgisayarı kapalıydı; bilgisayar bölümü atlandı.',
+    'The test PC was off on purpose (power schedule); the PC part was skipped.' => 'Test bilgisayarı bir güç zamanlamasıyla bilerek kapatılmıştı; bilgisayar bölümü atlandı.',
+    'The health check could run' => 'Sağlık denetimi çalışabiliyor',
+    'The health check stopped with an error. The server log has the cause.' => 'Sağlık denetimi bir hatayla durdu. Nedeni sunucu günlüğünde.',
+
     'Server checks (database, scheduler, backups, disk) are for the people who run the server; in a multi-organization install an organization sees only the test PC checks.' => 'Sunucu denetimleri (veritabanı, zamanlayıcı, yedekler, disk) sunucuyu çalıştıranlar içindir; çok kuruluşlu kurulumda bir kuruluş yalnızca test bilgisayarı denetimlerini görür.',
 ];

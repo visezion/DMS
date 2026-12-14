@@ -84,6 +84,25 @@ class DiagnosticsPagesTest extends TestCase
         $this->get(route('admin.devices.show', ['deviceId' => $device->id]))->assertOk()->assertDontSee('data-diagnosis-waiting', false)->assertSee('data-diagnosis-note', false);
     }
 
+    public function test_the_waiting_check_and_the_request_happen_in_one_transaction_and_a_second_click_asks_once(): void
+    {
+        $device = $this->makeDevice(['agent_version' => '1.14.1']);
+        $admin = $this->makeUser(['devices.read', 'devices.diagnose']);
+        $levels = [];
+        \Illuminate\Support\Facades\DB::listen(function ($q) use (&$levels): void {
+            if (str_starts_with(strtolower($q->sql), 'insert into "device_diagnoses"')) {
+                $levels[] = \Illuminate\Support\Facades\DB::transactionLevel();
+            }
+        });
+
+        $this->actingAs($admin)->post(route('admin.devices.diagnose', ['deviceId' => $device->id]))->assertRedirect();
+        $this->actingAs($admin)->post(route('admin.devices.diagnose', ['deviceId' => $device->id]))->assertRedirect();
+
+        $this->assertSame(1, DeviceDiagnosis::query()->count());
+        $this->assertNotEmpty($levels);
+        $this->assertGreaterThanOrEqual(1, min($levels), 'the diagnosis is requested inside the lock');
+    }
+
     public function test_requesting_needs_the_diagnose_permission_and_is_audited(): void
     {
         $device = $this->makeDevice(['agent_version' => '1.14.1']);

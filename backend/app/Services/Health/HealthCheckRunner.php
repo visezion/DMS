@@ -14,6 +14,7 @@ use App\Services\AuditLogger;
 use App\Services\Backup\BackupSettings;
 use App\Services\CommandEnvelopeSigner;
 use App\Services\Diagnostics\DiagnosticsJobs;
+use App\Services\Power\PowerOffWindow;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -42,29 +43,40 @@ final class HealthCheckRunner
     ) {
     }
 
-    /** Starts a run for the current organization. Returns the run (still "running" when the test PC has to answer). */
-    public function run(string $trigger = 'manual', ?int $userId = null): HealthCheckRun
+    /**
+     * Starts a run for the current organization. Returns the run (still "running" when the test PC has to answer).
+     * With $pcOnly the server checks are left out (an organization's users never see them, so they must not fill its history).
+     */
+    public function run(string $trigger = 'manual', ?int $userId = null, bool $pcOnly = false): HealthCheckRun
     {
         $run = HealthCheckRun::query()->create([
             'trigger' => in_array($trigger, ['manual', 'upgrade', 'daily'], true) ? $trigger : 'manual',
             'status' => HealthCheckRun::RUNNING, 'version' => mb_substr($this->version->fingerprint(), 0, 200),
             'requested_by' => $userId, 'started_at' => now(), 'results' => [],
         ]);
-        $results = $this->serverChecks();
+        try {
+            $results = $pcOnly ? [] : $this->serverChecks();
 
-        $deviceId = $this->settings->testDeviceId();
-        $run->test_device_id = $deviceId;
-        if ($deviceId !== null) {
-            $device = Device::query()->find($deviceId);
-            if ($device === null) {
-                $results[] = $this->row('pc_online', 'The test PC is online', 'fail', 'The test PC no longer exists. Choose another one.', null, 'pc');
-            } else {
-                $results = array_merge($results, $this->startPcChecks($run, $device));
+            $deviceId = $this->settings->testDeviceId();
+            $run->test_device_id = $deviceId;
+            if ($deviceId !== null) {
+                $device = Device::query()->find($deviceId);
+                if ($device === null) {
+                    $results[] = $this->row('pc_online', 'The test PC is online', 'fail', 'The test PC no longer exists. Choose another one.', null, 'pc');
+                } else {
+                    $results = array_merge($results, $this->startPcChecks($run, $device));
+                }
             }
+            $run->results = $results;
+            $run->save();
+            $this->settle($run);
+        } catch (Throwable $e) {
+            report($e);
+            $run->results = array_merge(array_values(array_filter((array) $run->results, fn ($r) => ($r['pending'] ?? false) !== true)), [
+                $this->row('health_check', 'The health check could run', 'fail', 'The health check stopped with an error. The server log has the cause.', null, 'server'),
+            ]);
+            $run->forceFill(['status' => HealthCheckRun::FAILED, 'finished_at' => now()])->save();
         }
-        $run->results = $results;
-        $run->save();
-        $this->settle($run);
         $this->audit->log('health_check.run', 'health_check_run', (string) $run->id, null, ['trigger' => $run->trigger, 'status' => $run->status], $userId);
         $this->prune();
 
@@ -148,6 +160,18 @@ final class HealthCheckRunner
     private function startPcChecks(HealthCheckRun $run, Device $device): array
     {
         $online = $device->last_seen_at !== null && $device->last_seen_at->gte(now()->subMinutes(self::PC_ONLINE_MINUTES));
+        if (! $online && $run->trigger === 'daily') {
+            // The daily run happens at night, when a power schedule often has the test PC switched off: that is not a failure.
+            $detail = app(PowerOffWindow::class)->scheduleFor((string) $device->id) !== null
+                ? 'The test PC was off on purpose (power schedule); the PC part was skipped.'
+                : 'The test PC was off; the PC part was skipped.';
+
+            return [
+                $this->row('pc_online', 'The test PC is online', 'warn', $detail, $device->hostname, 'pc'),
+                $this->row('pc_answers', 'The test PC answers a diagnosis', 'skip', 'Not tried: the PC is offline.', null, 'pc'),
+                $this->row('pc_findings', 'The test PC has no serious problem', 'skip', 'Not checked: the PC is offline.', null, 'pc'),
+            ];
+        }
         if (! $online) {
             return [
                 $this->row('pc_online', 'The test PC is online', 'fail', 'The test PC has not contacted the server in the last 10 minutes.', $device->hostname, 'pc'),

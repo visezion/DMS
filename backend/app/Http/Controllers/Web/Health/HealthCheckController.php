@@ -44,6 +44,16 @@ class HealthCheckController extends Controller
         return self::seesServerChecks($user) ? $results : array_values(array_filter($results, fn ($r) => ($r['scope'] ?? '') !== 'server'));
     }
 
+    /** The status of a run as the user sees it: only the results that user may see add up. */
+    public static function visibleStatus(HealthCheckRun $run, ?User $user): string
+    {
+        if ($run->status === HealthCheckRun::RUNNING) {
+            return HealthCheckRun::RUNNING;
+        }
+
+        return self::seesServerChecks($user) ? (string) $run->status : HealthCheckRunner::overall(self::visibleResults((array) $run->results, $user));
+    }
+
     public function index(Request $request): View
     {
         $user = $request->user();
@@ -84,16 +94,16 @@ class HealthCheckController extends Controller
         if (HealthCheckRun::query()->where('status', HealthCheckRun::RUNNING)->exists()) {
             return redirect()->route('admin.health-check')->with('status', 'A health check is already running. Wait for it to finish.');
         }
-        $this->runner->run('manual', $request->user()?->id);
+        $this->runner->run('manual', $request->user()?->id, ! self::seesServerChecks($request->user()));
 
         return redirect()->route('admin.health-check')->with('status', 'The health check ran.');
     }
 
-    public function status(): JsonResponse
+    public function status(Request $request): JsonResponse
     {
         $this->runner->refresh();
         $last = HealthCheckRun::query()->latest('started_at')->first();
 
-        return response()->json(['id' => $last?->id, 'status' => $last?->status ?? 'none', 'running' => $last?->status === HealthCheckRun::RUNNING]);
+        return response()->json(['id' => $last?->id, 'status' => $last !== null ? self::visibleStatus($last, $request->user()) : 'none', 'running' => $last?->status === HealthCheckRun::RUNNING]);
     }
 }

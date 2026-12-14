@@ -5,6 +5,7 @@ namespace App\Services\SoftwareUsage;
 use App\Models\Device;
 use App\Models\SoftwareUsage\SoftwareUsageDaily;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Stores what the agent reports (docs/SOFTWARE_USAGE.md, contract dms.usage.v1). The values are cumulative totals for the day, so each
@@ -54,17 +55,18 @@ final class SoftwareUsageIngestor
                     continue;
                 }
 
-                $existing = SoftwareUsageDaily::query()->where('device_id', $device->id)->whereDate('day', $day)->get()->keyBy('path_key');
+                // One upsert per report: two reports for the same PC and day at the same moment cannot hit the unique key.
+                $now = now();
+                $records = [];
                 foreach ($rows as $key => $row) {
-                    $current = $existing->get($key);
-                    if ($current) {
-                        $current->forceFill($row)->setUpdatedAt(now());
-                        $current->save();
-                    } else {
-                        SoftwareUsageDaily::query()->create($row + ['device_id' => $device->id, 'day' => $day, 'path_key' => $key]);
-                    }
-                    $accepted++;
+                    $records[] = $row + [
+                        'id' => (string) Str::orderedUuid(), 'tenant_id' => $device->tenant_id, 'device_id' => $device->id, 'day' => $day, 'path_key' => $key, 'updated_at' => $now,
+                    ];
                 }
+                foreach (array_chunk($records, 100) as $chunk) {
+                    SoftwareUsageDaily::query()->upsert($chunk, ['device_id', 'day', 'path_key'], ['exe', 'path', 'product', 'publisher', 'minutes', 'launches', 'updated_at']);
+                }
+                $accepted += count($records);
             }
         });
 

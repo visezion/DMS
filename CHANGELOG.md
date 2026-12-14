@@ -34,7 +34,7 @@ The release workflow copies the section of a version into its GitHub release, so
   `software_usage.view` and `software_usage.manage`.
 - **Power schedules.** Wake lab PCs before the first class and shut them down after the last one, per room (group) or PC,
   on chosen weekdays, with holidays and a time zone. A PC with someone signed in is left on by default; a PC that is in a
-  running class, maintenance window, update run or blackout period is left alone. Wake-up uses Wake-on-LAN through another
+  running class, maintenance window, update run, image deployment or blackout period is left alone. Wake-up uses Wake-on-LAN through another
   online PC on the same network and says so when there is none. Each run keeps the result per PC, and the list shows an
   estimate of the energy saved from the watts per PC you enter (an estimate, never presented as measured). Creating,
   enabling, Run shutdown now and Wake now ask for your password and are audited. New permissions `power.view` and

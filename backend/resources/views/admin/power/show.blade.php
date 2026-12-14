@@ -72,6 +72,7 @@
                                 @if ($r->trigger === 'manual')<span class="text-xs text-slate-500">(started by hand)</span>@endif
                                 <span class="text-slate-600">: <span translate="no">{{ $r->sent }}</span> <span>sent</span>@if ($r->skipped_signed_in) , <span translate="no">{{ $r->skipped_signed_in }}</span> <span>signed in</span>@endif @if ($r->skipped_busy), <span translate="no">{{ $r->skipped_busy }}</span> <span>busy</span>@endif @if ($r->offline), <span translate="no">{{ $r->offline }}</span> <span>already off</span>@endif @if ($r->already_on), <span translate="no">{{ $r->already_on }}</span> <span>already on</span>@endif @if ($r->failed), <span translate="no">{{ $r->failed }}</span> <span>failed</span>@endif</span>
                             </summary>
+                            @if (! empty($r->error))<p class="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800" data-run-error><span>This run failed:</span> <span translate="no">{{ $r->error }}</span></p>@endif
                             <div class="mt-2 overflow-x-auto"><table class="min-w-full text-xs">
                                 <thead><tr class="text-left uppercase text-slate-500"><th class="py-1 pr-3">PC</th><th class="py-1 pr-3">Result</th><th class="py-1 pr-3">Details</th></tr></thead>
                                 <tbody>

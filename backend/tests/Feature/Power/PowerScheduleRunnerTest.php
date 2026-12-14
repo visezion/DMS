@@ -296,4 +296,73 @@ class PowerScheduleRunnerTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'power.schedule.create']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'power.run.shutdown']);
     }
+
+    public function test_a_shutdown_command_expires_soon_but_a_wake_keeps_an_hour(): void
+    {
+        $a = $this->makeDevice();
+        $this->schedule([$this->makeGroup([$a->id])->id], [], ['skip_if_signed_in' => true]);
+        $this->runner()->tick();
+        $command = ProtectionCommand::query()->where('device_id', $a->id)->firstOrFail();
+        $minutes = (int) round(now()->diffInSeconds($command->expires_at, false) / 60);
+        $this->assertLessThanOrEqual(10, $minutes, 'a PC that picks a shutdown up an hour late must not shut down');
+        $this->assertGreaterThanOrEqual(5, $minutes);
+    }
+
+    public function test_a_pc_with_an_active_image_deployment_is_left_on(): void
+    {
+        $a = $this->makeDevice();
+        \Illuminate\Support\Facades\DB::table('image_deployments')->insert([
+            'id' => (string) Str::uuid(), 'tenant_id' => \App\Support\Tenancy::currentId(), 'device_id' => $a->id, 'status' => 'staging', 'reason' => 'Term image', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->schedule([$this->makeGroup([$a->id])->id]);
+        $this->runner()->tick();
+        $e = PowerScheduleRun::query()->firstOrFail()->entries()[$a->id];
+        $this->assertSame('skipped_busy', $e['outcome']);
+        $this->assertStringContainsString('image deployment', $e['reason']);
+    }
+
+    public function test_a_schedule_that_throws_is_recorded_and_the_others_still_run(): void
+    {
+        $a = $this->makeDevice();
+        $b = $this->makeDevice();
+        $bad = $this->schedule([$this->makeGroup([$a->id])->id], [], ['name' => 'AAA bad']);
+        $good = $this->schedule([$this->makeGroup([$b->id])->id], [], ['name' => 'ZZZ good']);
+        ProtectionCommand::creating(function (ProtectionCommand $c) use ($a): void {
+            if ((string) $c->device_id === (string) $a->id) {
+                throw new \RuntimeException('Targets exploded');
+            }
+        });
+        $started = app(PowerScheduleRunner::class)->tick();
+        $badRun = PowerScheduleRun::query()->where('schedule_id', $bad->id)->first();
+        $this->assertNotNull($badRun, 'no silent missing run');
+        $this->assertStringContainsString('Targets exploded', (string) $badRun->error);
+        $this->assertNotNull(PowerScheduleRun::query()->where('schedule_id', $good->id)->first(), 'the other schedule still ran');
+        $this->assertNotEmpty($started);
+    }
+
+    public function test_the_energy_estimate_is_cached_and_dropped_when_a_run_changes(): void
+    {
+        $a = $this->makeDevice();
+        $this->schedule([$this->makeGroup([$a->id])->id]);
+        $this->runner()->tick();
+        $est = app(PowerEnergyEstimator::class);
+        $this->assertSame(0, $est->lastDays(30)['shutdowns']);
+        ProtectionCommand::query()->where('device_id', $a->id)->update(['status' => 'succeeded', 'finished_at' => now()]);
+        Carbon::setTestNow(CarbonImmutable::parse('2027-03-01 22:00:00 UTC'));
+        $this->assertSame(0, $est->lastDays(30)['shutdowns'], 'served from the cache');
+        $this->runner()->tick(); // the command is picked up: the run changes and the cache is dropped
+        $this->assertSame(1, $est->lastDays(30)['shutdowns']);
+    }
+
+    public function test_runs_older_than_a_day_or_fully_settled_are_not_refreshed(): void
+    {
+        $a = $this->makeDevice();
+        $s = $this->schedule([$this->makeGroup([$a->id])->id]);
+        $old = PowerScheduleRun::query()->create([
+            'id' => (string) Str::uuid(), 'schedule_id' => $s->id, 'action' => 'shutdown', 'trigger' => 'schedule', 'scheduled_for' => now()->subHours(30),
+            'details' => [$a->id => ['hostname' => 'x', 'outcome' => 'sent', 'reason' => 'w', 'command_id' => (string) Str::uuid()]],
+        ]);
+        $this->runner()->refreshRecent(CarbonImmutable::now());
+        $this->assertSame('sent', $old->refresh()->entries()[$a->id]['outcome'], 'older than 24 hours: left alone');
+    }
 }

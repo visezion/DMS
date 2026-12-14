@@ -37,7 +37,7 @@ For each PC of the schedule:
 
 - **Offline** (not seen for the offline threshold): nothing to do, recorded as "already off".
 - **Busy**: left alone, with the reason: a class is running in its room (Classrooms), a maintenance window or maintenance run is active on it,
-  an update run is working on it, or a protection blackout period (for example exam week) covers it.
+  an update run or an image deployment is working on it, or a protection blackout period (for example exam week) covers it.
 - Otherwise DMS submits the normal `power` command (action `shutdown`, origin `system`, so it uses the same audit and delivery path as every
   other command) with `only_if_no_users` = your sign-in protection choice, `force` = false, `delay_seconds` = 60 when signed-in people are spared
   (the PC checks on arrival, so a long warning would only widen the gap in which someone can sign in), otherwise warning minutes x 60, and a

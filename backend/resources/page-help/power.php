@@ -16,7 +16,7 @@ return [
         ],
         'know' => [
             'A PC that someone is signed in on is not shut down, unless you untick that box and confirm it.',
-            'PCs in a running class, in a maintenance window, in an update run or under a blackout period are left alone.',
+            'PCs in a running class, in a maintenance window, in an update run, in an image deployment or under a blackout period are left alone.',
             'The energy figure is an estimate from the watts you set. It is never measured.',
             'A PC in two schedules is acted on by each schedule at its own time.',
             'Power schedules replace the blunt Recurring power schedule policy preset, which shuts PCs down at a fixed time even when someone is working.',

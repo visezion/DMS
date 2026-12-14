@@ -43,7 +43,7 @@ Route::middleware('auth')->prefix('admin/classrooms')->name('admin.classroom.')-
     Route::get('/calendar', [ClassroomCalendarController::class, 'index'])->name('calendar');
     Route::post('/calendar/book', [ClassroomCalendarController::class, 'book'])->name('calendar.book');
     Route::post('/calendar/exam-profile', [ClassroomCalendarController::class, 'createExamProfile'])->name('calendar.exam-profile');
-    Route::get('/calendar/rooms/{roomId}.ics', [ClassroomCalendarController::class, 'ics'])->name('calendar.ics');
+    Route::get('/calendar/rooms/{roomId}.ics', [ClassroomCalendarController::class, 'ics'])->whereUuid('roomId')->name('calendar.ics');
 
     Route::get('/usage', [ClassroomController::class, 'usage'])->name('usage');
 });

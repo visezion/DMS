@@ -58,7 +58,14 @@ final class PowerScheduleRunner
         $started = [];
         foreach (PowerSchedule::query()->where('enabled', true)->get() as $schedule) {
             foreach (PowerScheduleTimes::due($schedule, $now) as $due) {
-                $run = $this->start($schedule, $due['action'], $due['at'], 'schedule', null, $now);
+                try {
+                    $run = $this->start($schedule, $due['action'], $due['at'], 'schedule', null, $now);
+                } catch (\Throwable $e) {
+                    report($e);
+                    $this->recordFailure($schedule, $due['action'], $due['at'], $e);
+
+                    continue;
+                }
                 if ($run !== null) {
                     $started[] = ['schedule' => (string) $schedule->id, 'action' => $due['action'], 'run' => (string) $run->id];
                 }
@@ -67,6 +74,21 @@ final class PowerScheduleRunner
         $this->refreshRecent($now);
 
         return $started;
+    }
+
+    /** Marks the run of a due action as failed (creating it when start() died before it existed) so the detail page shows why. */
+    private function recordFailure(PowerSchedule $schedule, string $action, CarbonInterface $at, \Throwable $e): void
+    {
+        try {
+            $reason = Str::limit(trim(preg_replace('/\s+/', ' ', $e->getMessage()) ?? '') ?: class_basename($e), 250, '');
+            $run = PowerScheduleRun::query()->firstOrCreate(
+                ['schedule_id' => $schedule->id, 'action' => $action, 'scheduled_for' => CarbonImmutable::instance($at)->utc()],
+                ['id' => (string) Str::uuid(), 'trigger' => 'schedule', 'details' => []],
+            );
+            $run->forceFill(['error' => $reason])->save();
+        } catch (\Throwable $inner) {
+            report($inner);
+        }
     }
 
     /**
@@ -94,6 +116,7 @@ final class PowerScheduleRunner
         $run->forceFill(['details' => $entries])->save();
         $this->recount($run);
         $this->refresh($run, $now);
+        app(PowerEnergyEstimator::class)->forget();
         $this->audit->log('power.run.'.$action, 'power_schedule', (string) $schedule->id, null, [
             'trigger' => $trigger, 'run_id' => $run->id, 'sent' => $run->sent, 'skipped_signed_in' => $run->skipped_signed_in, 'skipped_busy' => $run->skipped_busy,
             'offline' => $run->offline, 'already_on' => $run->already_on, 'failed' => $run->failed,
@@ -172,7 +195,7 @@ final class PowerScheduleRunner
         try {
             $result = $this->commands->submit(new CommandSubmission(
                 $action, $params, deviceIds: $ids, reason: $reason, origin: $userId === null ? 'system' : 'human', requestedBy: $userId,
-                idempotencyKey: 'power:'.$run->id, expiresInMinutes: 60,
+                idempotencyKey: 'power:'.$run->id, expiresInMinutes: $action === ProtectionActionCatalog::POWER ? max(5, intdiv($delay, 60) + 5) : 60,
             ));
         } catch (ProtectionException $e) {
             foreach ($ids as $id) {
@@ -198,11 +221,22 @@ final class PowerScheduleRunner
         }
     }
 
-    /** Brings the sent entries of runs of the last 2 days up to date from their commands and check-ins. */
+    /** Brings the sent entries of runs of the last 24 hours up to date from their commands and check-ins. */
     public function refreshRecent(CarbonImmutable $now): void
     {
-        foreach (PowerScheduleRun::query()->where('scheduled_for', '>=', $now->subDays(2))->get() as $run) {
-            $this->refresh($run, $now);
+        $open = [self::SENT, self::CONFIRMED];
+        foreach (PowerScheduleRun::query()->where('scheduled_for', '>=', $now->subDay())->get() as $run) {
+            // Only runs with a PC still to follow (command open, or a confirmed shutdown whose PC may come back) need a look.
+            $needs = false;
+            foreach ($run->entries() as $e) {
+                if (in_array($e['outcome'] ?? '', $open, true)) {
+                    $needs = true;
+                    break;
+                }
+            }
+            if ($needs) {
+                $this->refresh($run, $now);
+            }
         }
     }
 
@@ -236,6 +270,7 @@ final class PowerScheduleRunner
         if ($changed) {
             $run->forceFill(['details' => $entries])->save();
             $this->recount($run);
+            app(PowerEnergyEstimator::class)->forget();
         }
     }
 

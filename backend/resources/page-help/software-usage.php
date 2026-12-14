@@ -16,6 +16,7 @@ return [
         ],
         'know' => [
             'Only PCs with agent 1.14.0 or newer report usage. Older PCs show no use, so the numbers are lower than the real use until they are updated.',
+            'Days are the local dates of the PCs: a PC reports each day by its own clock, so a day is not cut at the midnight of the server. The installed counts are refreshed every 10 minutes.',
             'No user names are collected: only which program ran on which PC on which day, and for how many minutes.',
             'Installed counts come from the software inventory and need the installed software name of the program. Without it they show Unknown.',
             'Suggested seats are a hint, not a promise: they are the busiest day, scaled up when only some PCs report. Nothing is uninstalled automatically.',
