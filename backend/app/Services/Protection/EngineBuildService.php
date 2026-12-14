@@ -21,7 +21,7 @@ use ZipArchive;
  *         SHA256SUMS    every file in bin/ and installer/ (install-engine.ps1 verifies bin/ against it)
  *
  * The version is the engine's own (freeze/Directory.Build.props): it is what the engine reports after installing, and the agent
- * checks that it matches. DMS's own programs (Dms.*.exe, Dms.*.dll) are signed with this server's code-signing certificate before
+ * checks that it matches. DMS's own programs (Dms.*.exe, Dms.*.dll, dmsfreeze.exe and dmsfreeze.dll) are signed with this server's code-signing certificate before
  * SHA256SUMS is written, with the same signer and checks as agent builds. The test-signed kernel driver is never part of a server
  * build (it is built with the Windows Driver Kit, which a server does not have); a package with the driver is still uploaded by hand.
  *
@@ -30,6 +30,9 @@ use ZipArchive;
  */
 class EngineBuildService
 {
+    /** DMS's own programs in bin, signed with the server's certificate; everything else is Microsoft's runtime or a NuGet package. */
+    public const OWN_PROGRAMS = '/^(?:Dms\.[A-Za-z0-9_.-]+|dmsfreeze)\.(?:exe|dll)$/i';
+
     public const RUNTIME = 'win-x64';
     public const PLATFORM = 'windows-x64';
     public const WORK_DIR = 'engine-builds';
@@ -212,14 +215,17 @@ class EngineBuildService
     }
 
     /**
-     * Signs Dms.*.exe and Dms.*.dll in bin with the server's code-signing certificate, through the agent signer (it signs the
-     * top-level Dms.* entries of a zip and verifies every signature): the files go into a small zip, are signed there and copied back.
+     * Signs DMS's own programs in bin (Dms.*.exe, Dms.*.dll and the engine's command line dmsfreeze.exe/.dll) with the server's
+     * code-signing certificate, through the agent signer (it signs the top-level Dms.* entries of a zip and verifies every signature):
+     * the files go into a small zip, are signed there and copied back. dmsfreeze.* go in under a Dms.Engine. name so the signer takes
+     * them; an Authenticode signature does not depend on the file name.
      *
      * @return array{thumbprint:?string,log:string}
      */
     protected function signPrograms(string $bin, string $work): array
     {
-        $names = array_values(array_filter(scandir($bin) ?: [], fn ($name) => preg_match('/^Dms\.[A-Za-z0-9_.-]+\.(exe|dll)$/i', $name) === 1));
+        $names = array_values(array_filter(scandir($bin) ?: [], fn ($name) => preg_match(self::OWN_PROGRAMS, $name) === 1));
+        $entry = fn (string $name): string => str_starts_with(strtolower($name), 'dms.') ? $name : 'Dms.Engine.'.$name;
         if ($names === []) {
             return ['thumbprint' => null, 'log' => 'WARNING: no DMS program files to sign were found.'];
         }
@@ -229,7 +235,7 @@ class EngineBuildService
             throw new RuntimeException('The signing work file cannot be created.');
         }
         foreach ($names as $name) {
-            $zip->addFile($bin.DIRECTORY_SEPARATOR.$name, $name);
+            $zip->addFile($bin.DIRECTORY_SEPARATOR.$name, $entry($name));
         }
         $zip->close();
 
@@ -249,7 +255,7 @@ class EngineBuildService
         }
         try {
             foreach ($names as $name) {
-                $bytes = $zip->getFromName($name);
+                $bytes = $zip->getFromName($entry($name));
                 if (! is_string($bytes) || file_put_contents($bin.DIRECTORY_SEPARATOR.$name, $bytes) !== strlen($bytes)) {
                     throw new RuntimeException('The signed file '.$name.' could not be copied back.');
                 }

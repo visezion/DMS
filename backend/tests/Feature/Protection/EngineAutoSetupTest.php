@@ -170,6 +170,65 @@ class EngineAutoSetupTest extends TestCase
         $this->assertFileDoesNotExist($built['zip_path']);
     }
 
+    public function test_the_server_signs_every_dms_program_of_the_engine_including_its_command_line(): void
+    {
+        $bin = storage_path('framework/testing/engine-sign-'.Str::random(8));
+        @mkdir($bin, 0777, true);
+        foreach (['Dms.Freeze.Service.exe', 'Dms.Freeze.Core.dll', 'dmsfreeze.exe', 'dmsfreeze.dll', 'coreclr.dll', 'Microsoft.CSharp.dll'] as $name) {
+            file_put_contents($bin.DIRECTORY_SEPARATOR.$name, 'binary '.$name);
+        }
+
+        // The signer signs the Dms.* entries of the zip it gets; here it marks them so the test sees what came back.
+        $seen = new \ArrayObject;
+        $this->app->instance(\App\Services\Agent\AgentCodeSigner::class, new class(app(\App\Services\Trust\CodeSigningService::class), $seen) extends \App\Services\Agent\AgentCodeSigner
+        {
+            public function __construct(\App\Services\Trust\CodeSigningService $certificate, private readonly \ArrayObject $seen)
+            {
+                parent::__construct($certificate);
+            }
+
+            public function signZip(string $zipPath): array
+            {
+                $zip = new ZipArchive;
+                $zip->open($zipPath);
+                $files = [];
+                for ($i = 0; $i < $zip->numFiles; $i++) {
+                    $name = (string) $zip->getNameIndex($i);
+                    if (preg_match(self::SIGNABLE, $name) === 1) {
+                        $files[] = $name;
+                        $zip->addFromString($name, 'SIGNED '.$zip->getFromName($name));
+                    }
+                    $this->seen[] = $name;
+                }
+                $zip->close();
+
+                return ['thumbprint' => 'ABC123', 'method' => 'test', 'files' => $files, 'log' => ''];
+            }
+        });
+
+        $builder = new class extends EngineBuildService
+        {
+            public function sign(string $bin, string $work): array
+            {
+                return $this->signPrograms($bin, $work);
+            }
+        };
+        $result = $builder->sign($bin, $bin);
+
+        $this->assertSame('ABC123', $result['thumbprint']);
+        foreach (['Dms.Freeze.Service.exe', 'Dms.Freeze.Core.dll', 'dmsfreeze.exe', 'dmsfreeze.dll'] as $name) {
+            $this->assertSame('SIGNED binary '.$name, file_get_contents($bin.DIRECTORY_SEPARATOR.$name), $name.' is signed');
+        }
+        foreach (['coreclr.dll', 'Microsoft.CSharp.dll'] as $name) {
+            $this->assertSame('binary '.$name, file_get_contents($bin.DIRECTORY_SEPARATOR.$name), $name.' keeps Microsoft\'s own signature');
+            $this->assertNotContains($name, $seen->getArrayCopy());
+        }
+        $this->assertContains('Dms.Engine.dmsfreeze.exe', $seen->getArrayCopy(), 'the command line goes to the signer under a Dms. name');
+
+        array_map('unlink', glob($bin.DIRECTORY_SEPARATOR.'*') ?: []);
+        @rmdir($bin);
+    }
+
     public function test_a_first_build_is_registered_for_the_organization_and_activated(): void
     {
         $builder = $this->fakeBuilder();
