@@ -77,6 +77,12 @@ COPY freeze/ /var/www/freeze/
 COPY docs/ /var/www/docs/
 RUN composer dump-autoload --no-dev --optimize --no-scripts --no-interaction     && mkdir -p /var/www/agent/dist /var/www/html/storage /var/www/html/bootstrap/cache     && chown -R 82:82 /var/www/html/bootstrap/cache /var/www/agent
 
+# Builds the configuration cache before php-fpm takes requests (see the script). Other commands pass straight through.
+COPY deploy/docker/php/app-entrypoint.sh /usr/local/bin/dms-app-entrypoint
+RUN chmod 755 /usr/local/bin/dms-app-entrypoint && sh -n /usr/local/bin/dms-app-entrypoint
+ENTRYPOINT ["dms-app-entrypoint"]
+CMD ["php-fpm"]
+
 # Stage 3: web server (target web) serving only the static public/ directory.
 FROM nginx:1.27-alpine AS web
 COPY deploy/docker/nginx/default.conf /etc/nginx/conf.d/default.conf
