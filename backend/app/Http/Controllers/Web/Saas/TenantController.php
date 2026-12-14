@@ -264,7 +264,7 @@ class TenantController extends Controller
             'previous' => is_string($previous) ? $previous : null,
         ], ['mode' => 'all_organisations', 'via' => 'web'], $request->user()?->id));
 
-        return back()->with('status', 'All-organisations mode is on (audited). Switch to an organisation to work inside it.');
+        return back()->with('status', 'All-organizations mode is on (audited). Switch to an organization to work inside it.');
     }
 
     public function assignUserTenant(Request $request, AuditLogger $auditLogger): RedirectResponse

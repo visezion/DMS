@@ -74,6 +74,17 @@ class WingetFailureResultTest extends TestCase
         $this->assertStringContainsString('winget failed with 0x8A150050', (string) $run->refresh()->last_error);
     }
 
+    public function test_a_failed_msi_is_explained_and_still_retried(): void
+    {
+        $run = $this->makeRun();
+        $this->postFailure($run, -1978335159, ['StdOut' => "Successfully verified installer hash\r\nStarting package install...\r\nInstaller failed with exit code: 1603"])
+            ->assertOk()->assertJson(['retry_scheduled' => true]);
+        $error = (string) $run->refresh()->last_error;
+        $this->assertStringContainsString('0x8A150049', $error);
+        $this->assertStringContainsString('installer (an MSI) failed', $error);
+        $this->assertStringContainsString('1603', $error);
+    }
+
     public function test_an_error_the_agent_sent_is_kept(): void
     {
         $run = $this->makeRun();

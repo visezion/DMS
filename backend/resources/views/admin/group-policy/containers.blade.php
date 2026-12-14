@@ -1,6 +1,6 @@
 @use('App\Services\GroupPolicy\GpoRules')
 @use('App\Services\GroupPolicy\OuTree')
-<x-admin-layout title="Organisation" heading="Group Policy">
+<x-admin-layout title="Organization" heading="Group Policy">
     @php
         $canWrite = $canManage && $capability->available;
         $defaultComputers = 'CN=Computers,'.$baseDn;
@@ -19,7 +19,7 @@
         $device = fn (string $host) => $devices[strtoupper($host)] ?? null;
     @endphp
     <div class="space-y-5" data-gpo-containers>
-        @include('admin.group-policy.partials.subnav', ['title' => 'Organisation', 'description' => 'Your domain\'s OUs, the PCs in each one and the GPOs that apply to them', 'icon' => 'network'])
+        @include('admin.group-policy.partials.subnav', ['title' => 'Organization', 'description' => 'Your domain\'s OUs, the PCs in each one and the GPOs that apply to them', 'icon' => 'network'])
 
         @include('admin.group-policy.partials.organisation-styles')
 

@@ -44,7 +44,7 @@ return [
     ],
 
     'admin.imaging.boot' => [
-        'purpose' => 'The WinPE that computers start from their own disk to re-image themselves, built by your organisation with the Microsoft ADK.',
+        'purpose' => 'The WinPE that computers start from their own disk to re-image themselves, built by your organization with the Microsoft ADK.',
         'actions' => [
             'Upload boot.wim and boot.sdi of one build, then add them as a boot environment with its ADK version and boot signer.',
             'Activate a boot environment: it becomes the one computers of its architecture use, and the previous one is retired.',
@@ -96,7 +96,7 @@ return [
     'admin.imaging.deployments' => [
         'purpose' => 'Every re-image and capture with its state, newest first.',
         'actions' => ['Filter by state.', 'Open a deployment for its timeline, the WinPE report and Cancel.'],
-        'sees' => ['Per deployment: computer, image version or capture, state (downloading, downloaded, arming, restarting into WinPE, back, done, failed, stalled, cancelled), when it was requested and when it starts.'],
+        'sees' => ['Per deployment: computer, image version or capture, state (downloading, downloaded, arming, restarting into WinPE, back, done, failed, stalled, canceled), when it was requested and when it starts.'],
         'know' => [
             '"Stalled" means the PC did not come back within 6 hours after it restarted into WinPE: someone has to look at it (logs in \\DMSRecovery\\logs on the PC).',
             'A PC that failed before its disk was cleared keeps its old Windows.',
@@ -108,7 +108,7 @@ return [
         'purpose' => 'One re-image or capture: where it is, and what the WinPE runner did.',
         'actions' => ['Cancel it while the PC has not restarted into WinPE yet (an armed PC is told to withdraw the request).'],
         'sees' => ['The timeline (requested, downloaded, armed, back, finished), the name given back, the domain join, the error if any, and every step of the WinPE report.'],
-        'know' => ['After the PC restarted into WinPE it can no longer be cancelled.'],
+        'know' => ['After the PC restarted into WinPE it can no longer be canceled.'],
         'related' => [['Deployments', 'admin.imaging.deployments']],
     ],
 
@@ -128,12 +128,12 @@ return [
         'purpose' => 'USB sticks that put an approved image on new, empty or broken PCs and enrol them into a group.',
         'actions' => [
             'Create a kit: image version, group, name pattern, how many PCs and for how long, domain join, unattended wiping.',
-            'Download the configuration (a new enrolment token each time) and the kit tool, then build the stick on a Windows PC with the ADK.',
+            'Download the configuration (a new enrollment token each time) and the kit tool, then build the stick on a Windows PC with the ADK.',
             'Revoke a kit to stop its sticks from enrolling PCs.',
         ],
         'sees' => ['Each kit with its image, group, name pattern, how many PCs it enrolled and until when it is valid.'],
         'know' => [
-            'The configuration file contains an enrolment token: keep it like a password, and revoke the kit when a stick is lost.',
+            'The configuration file contains an enrollment token: keep it like a password, and revoke the kit when a stick is lost.',
             'Without unattended wiping, someone at the PC types the number of the disk to erase.',
         ],
         'related' => [['Images', 'admin.imaging.index'], ['Boot environments', 'admin.imaging.boot']],

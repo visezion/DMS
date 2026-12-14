@@ -121,6 +121,10 @@ Schedule::command('dms:imaging:tick')->everyFiveMinutes()->withoutOverlapping(10
 // it within the hour; it downloads at most about once a day.
 Schedule::command('dms:packages:winget-index --if-stale')->hourly()->withoutOverlapping(30);
 
+// Workstation Protection: this server builds and registers the engine itself (Engine updates page). Every minute it only checks
+// whether a build was asked for or an organisation lacks the engine version in the source; the build itself runs in the background.
+Schedule::command('dms:protection:engine-build --if-needed')->everyMinute()->withoutOverlapping(60)->runInBackground();
+
 // Agent hardening: tamper-detection counterpart of the service ACL (missed check-ins) and event retention.
 Schedule::command('dms:agent-security:maintain --skip-prune')->everyFiveMinutes()->withoutOverlapping(10);
 Schedule::command('dms:agent-security:maintain --skip-missed')->dailyAt('03:40');

@@ -15,7 +15,7 @@ return [
     'Going back:' => 'Geri dönme:',
     'downgrades are refused, because database changes are not undone. Restore a backup made with the older version instead.' => 'veritabanı değişiklikleri geri alınmadığı için eski sürüme dönüş reddedilir. Bunun yerine eski sürümle alınmış bir yedeği geri yükleyin.',
     'From GitHub:' => 'GitHub\'dan:',
-    'an organisation can let GitHub install each stable release on its server after a person approves it (docs/RELEASING.md). It is off until configured.' => 'bir kuruluş, her kararlı sürümün bir kişi onayladıktan sonra GitHub tarafından sunucusuna yüklenmesini sağlayabilir (docs/RELEASING.md). Yapılandırılana kadar kapalıdır.',
+    'an organization can let GitHub install each stable release on its server after a person approves it (docs/RELEASING.md). It is off until configured.' => 'bir kuruluş, her kararlı sürümün bir kişi onayladıktan sonra GitHub tarafından sunucusuna yüklenmesini sağlayabilir (docs/RELEASING.md). Yapılandırılana kadar kapalıdır.',
     'Try every new release on a test server first, and read its changelog.' => 'Her yeni sürümü önce bir test sunucusunda deneyin ve değişiklik günlüğünü okuyun.',
 
     // Pieces between code elements (the localizer translates each side of a <code> as its own text)
@@ -28,7 +28,7 @@ return [
     'a tag' => 'bir etiket:',
     'on GitHub, published only after every test and check passed. Pre-releases (' => 'GitHub\'da; yalnızca tüm testler ve denetimler geçtikten sonra yayımlanır. Ön sürümler (',
     ') and branches are for test servers.' => ') ve dallar test sunucuları içindir.',
-    'an organisation can let GitHub install each stable release on its server after a person approves it (' => 'bir kuruluş, her kararlı sürümün bir kişi onayladıktan sonra GitHub tarafından sunucusuna yüklenmesini sağlayabilir (',
+    'an organization can let GitHub install each stable release on its server after a person approves it (' => 'bir kuruluş, her kararlı sürümün bir kişi onayladıktan sonra GitHub tarafından sunucusuna yüklenmesini sağlayabilir (',
     '). It is off until configured.' => '). Yapılandırılana kadar kapalıdır.',
 
     // Full-screen installer menu

@@ -25,6 +25,11 @@ class EngineReleaseService
     public const DOWNLOAD_ROUTE = 'protection.engine.release.download';
     public const MAX_UPLOAD_KB = 307200;
 
+    /** Where a release came from (protection_engine_releases.origin). Only server builds are replaced by newer server builds on their own. */
+    public const ORIGIN_UPLOAD = 'upload';
+    public const ORIGIN_REGISTERED = 'registered';
+    public const ORIGIN_SERVER_BUILD = 'server_build';
+
     public function __construct(private readonly AuditLogger $audit)
     {
     }
@@ -56,6 +61,40 @@ class EngineReleaseService
         $relative = $this->assertStoragePath($relativePath);
 
         return $this->createRelease($meta, basename($relative), $relative, $userId, 'registered');
+    }
+
+    /**
+     * Registers an engine package this server built itself (EngineBuildService). The zip is copied into the release directory
+     * (every organisation gets its own copy, so deleting one release never removes another's file) and registered like any
+     * other package: the server computes its hash and size again, and reads a bundled driver manifest if there is one.
+     *
+     * @param  array<string,mixed>  $meta
+     */
+    public function registerServerBuild(string $zipPath, array $meta, ?int $userId): ProtectionEngineRelease
+    {
+        $meta = $this->validateMeta($meta);
+        if (! is_file($zipPath)) {
+            throw ProtectionException::rule('artifact_missing', 'The built engine package is missing.', 500);
+        }
+        $safeName = $this->safeFileName(basename($zipPath));
+        $relative = self::STORAGE_DIR.'/'.Str::orderedUuid().'_'.$safeName;
+        $stream = fopen($zipPath, 'rb');
+        if ($stream === false || ! Storage::disk('local')->writeStream($relative, $stream)) {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+            throw ProtectionException::rule('artifact_store_failed', 'The built engine package could not be stored.', 500);
+        }
+        if (is_resource($stream)) {
+            fclose($stream);
+        }
+
+        try {
+            return $this->createRelease($meta, $safeName, $relative, $userId, self::ORIGIN_SERVER_BUILD);
+        } catch (\Throwable $e) {
+            Storage::disk('local')->delete($relative);
+            throw $e;
+        }
     }
 
     /**
@@ -249,6 +288,7 @@ class EngineReleaseService
             'driver_capabilities' => $driver['capabilities'] ?? null,
             'notes' => $meta['notes'],
             'status' => ProtectionEngineRelease::STATUS_DRAFT,
+            'origin' => $origin,
             'uploaded_by' => $userId,
         ]);
 

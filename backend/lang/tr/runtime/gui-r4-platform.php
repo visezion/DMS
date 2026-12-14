@@ -163,7 +163,7 @@ return [
     'No step has run yet.' => 'Henüz hiçbir adım çalışmadı.',
 
 
-    'State badge: Enabled (green), Partly working (amber, the last check or delivery failed), Disabled (grey), Not configured.' => 'Durum rozeti: Etkin (yeşil), Kısmen çalışıyor (kehribar, son denetim veya iletim başarısız oldu), Devre dışı (gri), Yapılandırılmadı.',
+    'State badge: Enabled (green), Partly working (amber, the last check or delivery failed), Disabled (gray), Not configured.' => 'Durum rozeti: Etkin (yeşil), Kısmen çalışıyor (kehribar, son denetim veya iletim başarısız oldu), Devre dışı (gri), Yapılandırılmadı.',
 
     'Maximum parallel actions: how many actions may run at the same time (1 to 100, default 5).' => 'En fazla paralel eylem: aynı anda kaç eylemin çalışabileceği (1 ile 100 arası, varsayılan 5).',
     'No evidence factors recorded.' => 'Kaydedilmiş kanıt etkeni yok.',

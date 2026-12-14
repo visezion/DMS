@@ -26,7 +26,7 @@ final class PaperCutConnector implements Connector
         return new Manifest(
             id: 'papercut',
             name: 'PaperCut (print accounting, read only)',
-            description: 'Shows the status of your PaperCut server next to the DMS Printing pages and lets DMS point PCs at it. Read only: DMS never changes anything in PaperCut. You run PaperCut with your own licence; DMS ships no PaperCut files.',
+            description: 'Shows the status of your PaperCut server next to the DMS Printing pages and lets DMS point PCs at it. Read only: DMS never changes anything in PaperCut. You run PaperCut with your own license; DMS ships no PaperCut files.',
             category: 'printing',
             capabilities: ['print_accounting'],
             schema: [
@@ -40,7 +40,7 @@ final class PaperCutConnector implements Connector
                     'api_port' => ['type' => 'integer', 'title' => 'API port (https)', 'default' => 9192, 'minimum' => 1, 'maximum' => 65535, 'x-order' => 4, 'x-help' => 'The https port of the PaperCut web interface and API (default 9192).'],
                     'ca_pem' => ['type' => 'string', 'title' => 'CA certificate (PEM, optional)', 'maxLength' => 65536, 'x-rows' => 6, 'x-order' => 5, 'x-help' => 'Only needed when the PaperCut server uses a certificate from your own CA. Paste the CA certificate (public part only).'],
                     'allow_private_network' => ['type' => 'boolean', 'title' => 'PaperCut is on a private network address', 'default' => true, 'x-order' => 6],
-                    'licence_confirmed' => ['type' => 'boolean', 'const' => true, 'title' => 'I confirm my organization has its own PaperCut licence', 'x-order' => 7, 'x-help' => 'DMS does not include or sell PaperCut. This must be ticked to save.'],
+                    'licence_confirmed' => ['type' => 'boolean', 'const' => true, 'title' => 'I confirm my organization has its own PaperCut license', 'x-order' => 7, 'x-help' => 'DMS does not include or sell PaperCut. This must be ticked to save.'],
                     'xmlrpc_token' => ['type' => 'string', 'title' => 'XML-RPC authentication token', 'maxLength' => 200, 'x-secret' => true, 'x-order' => 8, 'x-help' => 'The PaperCut "auth.webservices.auth-token" value. Stored encrypted, never shown again.'],
                     'health_key' => ['type' => 'string', 'title' => 'Health API key', 'maxLength' => 200, 'x-secret' => true, 'x-order' => 9, 'x-help' => 'The PaperCut health monitoring API key. Stored encrypted, never shown again.'],
                 ],

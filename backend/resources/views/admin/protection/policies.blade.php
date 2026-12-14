@@ -45,7 +45,7 @@
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">2. Assign.</span> Assign the version to groups or devices on the Policies page; the existing policy system delivers it.</li>
             <li class="rounded-xl border border-slate-200 bg-slate-50 p-3"><span class="font-semibold">3. Push now (optional).</span> Send the same configuration straight away as a protection command, with a review step and a command history.</li>
         </ol>
-        <p class="mt-3 text-xs text-slate-500">A policy carries configuration only. It never forces a freeze or thaw on a device whose engine is already initialised, so applying it again cannot undo an operator's thaw or a running maintenance session.</p>
+        <p class="mt-3 text-xs text-slate-500">A policy carries configuration only. It never forces a freeze or thaw on a device whose engine is already initialized, so applying it again cannot undo an operator's thaw or a running maintenance session.</p>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-provider-guide>
@@ -156,7 +156,7 @@
                 <div class="mt-4 rounded-xl border p-3 text-sm {{ $validation['valid'] ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-rose-200 bg-rose-50 text-rose-900' }}" data-validation-result="{{ $validation['valid'] ? 'valid' : 'invalid' }}">
                     @if ($validation['valid'])
                         <p class="font-semibold">The configuration is valid.</p>
-                        <p class="mt-1 text-xs">Normalised copy (trimmed, upper-case drive letters, de-duplicated exclusions):</p>
+                        <p class="mt-1 text-xs">Normalized copy (trimmed, upper-case drive letters, de-duplicated exclusions):</p>
                         <pre class="pr-code mt-2">{{ $validation['normalized'] }}</pre>
                     @else
                         <p class="font-semibold">The configuration is not valid.</p>

@@ -59,7 +59,7 @@ class AiAssistant
         ];
         $rule = $this->ruleSummary($facts);
 
-        return $this->ask('summarise_device', $actor, $facts, 'Summarise the recent state of this device in at most 6 short bullet points, most important first, then one suggested next step.', $rule, ['device_events', 'device_jobs'], $device->id);
+        return $this->ask('summarise_device', $actor, $facts, 'Summarize the recent state of this device in at most 6 short bullet points, most important first, then one suggested next step.', $rule, ['device_events', 'device_jobs'], $device->id);
     }
 
     /** @return array{text:string,mode:string,model:?string,tokens:?int,categories:list<string>} */

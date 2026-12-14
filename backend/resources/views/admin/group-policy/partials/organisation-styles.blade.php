@@ -1,4 +1,4 @@
-{{-- Organisation page: tree on the left, the selected OU on the right. Design-system tokens only, so the dark theme works too. --}}
+{{-- Organization page: tree on the left, the selected OU on the right. Design-system tokens only, so the dark theme works too. --}}
 <style>
     .ou-layout { display: grid; gap: 1rem; grid-template-columns: 1fr; align-items: start; }
     @media (min-width: 1024px) { .ou-layout { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); } .ou-tree-card { position: sticky; top: 1rem; } }

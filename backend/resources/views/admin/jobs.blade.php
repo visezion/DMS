@@ -371,7 +371,7 @@
             function setTemplate(job, keepTyped) {
                 if (!payload) return;
                 if (templates[job]) {
-                    // The grey hint always shows the example of the selected type.
+                    // The gray hint always shows the example of the selected type.
                     payload.placeholder = JSON.stringify(templates[job]);
                 }
                 if (templates[job] && !keepTyped) {
@@ -423,7 +423,7 @@
                     if (help) {
                         help.textContent = helps[selected] || defaultHelp;
                     }
-                    // The example follows the type unless the admin typed in the box; the grey hint always follows the type.
+                    // The example follows the type unless the admin typed in the box; the gray hint always follows the type.
                     setTemplate(selected, payloadEdited);
                     syncRunCommandOptions();
                 });

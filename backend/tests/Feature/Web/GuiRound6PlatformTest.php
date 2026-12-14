@@ -34,19 +34,17 @@ class GuiRound6PlatformTest extends TestCase
         $page->assertSee('Son risk güncellemesi')->assertDontSee('Latest Risk Update')->assertDontSee('Latest Risİk');
     }
 
-    public function test_the_docs_guides_have_turkish_headings_and_summaries_on_a_turkish_page(): void
+    public function test_the_docs_guides_are_shown_from_their_turkish_copies_on_a_turkish_page(): void
     {
         $tr = $this->withSession(['locale' => 'tr'])->get(route('admin.docs'))->assertOk();
         $tr->assertSee('<h1>İşletim Kılavuzu</h1>', false)
             ->assertSee('<h1>Mimari</h1>', false)
-            ->assertSee('<h1>DMS İşlev Rehberi</h1>', false)
+            ->assertSee('<h1>DMS İşlev Kılavuzu</h1>', false)
             ->assertSee('<h2>Yedekleme ve geri yükleme tatbikatı</h2>', false)
             ->assertSee('<h2>Yeniden deneme ve bekleme süresi</h2>', false)
-            ->assertSee('<h3>Olay: bir cihaz kendi konsolunun dışında kaldı</h3>', false)
+            ->assertSee('<h3>Olay: bir cihaz konsolunun dışında kaldı</h3>', false)
             ->assertSee('<h2>Prometheus ile izleme</h2>', false)
-            ->assertSee('Kuyruk derinliği ve işçi (worker) sağlığı.')
-            ->assertSee('Sunucu saatinin/NTP', false)
-            ->assertSee('İngilizce başvuru')
+            ->assertDontSee('data-runbooks-english-only', false)
             ->assertDontSee('<h1>Operations Runbook</h1>', false)
             ->assertDontSee('<h2>Retry and backoff</h2>', false);
         // Commands stay as typed.
@@ -54,35 +52,6 @@ class GuiRound6PlatformTest extends TestCase
 
         $en = $this->withSession(['locale' => 'en'])->get(route('admin.docs'))->assertOk();
         $en->assertSee('<h1>Operations Runbook</h1>', false)->assertSee('Queue depth and worker health.');
-    }
-
-    public function test_every_runbook_heading_has_a_turkish_entry(): void
-    {
-        $dictionary = require lang_path('tr/runbooks.php');
-        $missing = [];
-        foreach (['runbooks/operations.md', 'architecture/architecture.md', 'DOCS_MAINTENANCE_POLICY.md', 'FUNCTIONS_GUIDE.md'] as $file) {
-            $fence = false;
-            foreach (preg_split('/\R/', (string) file_get_contents(dirname(base_path()).'/docs/'.$file)) ?: [] as $line) {
-                if (str_starts_with(ltrim($line), '```')) {
-                    $fence = ! $fence;
-                }
-                if (! $fence && preg_match('/^#{1,6}\s+(.*?)\s*$/', $line, $m) && ! isset($dictionary[$m[1]])) {
-                    $missing[] = $file.': '.$m[1];
-                }
-            }
-        }
-        $this->assertSame([], $missing, 'New runbook headings need a Turkish entry in lang/tr/runbooks.php.');
-    }
-
-    public function test_the_runbook_localizer_keeps_code_blocks_and_english_pages_unchanged(): void
-    {
-        $md = "# Architecture\n\n## Retry and backoff\n- Verify server clock/NTP is in sync.\n\n```\nRetry and backoff\n```\n";
-        $this->assertSame($md, RunbookLocalizer::localize($md, 'en'));
-        $tr = RunbookLocalizer::localize($md, 'tr');
-        $this->assertStringContainsString("# Mimari\n\nBu belge", $tr);
-        $this->assertStringContainsString('## Yeniden deneme ve bekleme süresi', $tr);
-        $this->assertStringContainsString('- Sunucu saatinin/NTP', $tr);
-        $this->assertStringContainsString("```\nRetry and backoff\n```", $tr);
     }
 
     public function test_smtp_recipients_must_be_valid_addresses_and_the_typed_input_is_kept(): void
@@ -116,7 +85,7 @@ class GuiRound6PlatformTest extends TestCase
         DmsJob::query()->create(['id' => (string) Str::uuid(), 'job_type' => 'install_package', 'status' => 'queued', 'priority' => 100, 'payload' => ['package_version_id' => $version->id], 'target_type' => 'device', 'target_id' => $device->id]);
 
         $en = $this->withSession(['locale' => 'en'])->get(route('admin.packages.show', $package->id))->assertOk();
-        $en->assertSee('Deployment History')->assertSee('Install package')->assertSee('DEPLOY-PC')->assertDontSee('install_package')->assertDontSee('No deployments yet.');
+        $en->assertSee('Install history')->assertSee('Install package')->assertSee('DEPLOY-PC')->assertDontSee('install_package')->assertDontSee('No deployments yet.');
 
         $tr = $this->withSession(['locale' => 'tr'])->get(route('admin.packages.show', $package->id))->assertOk();
         $tr->assertSee('Paket kur')->assertSee('DEPLOY-PC')->assertDontSee('install_package')->assertDontSee('Install package')->assertDontSee('>queued<', false)->assertDontSee('>Queued<', false);

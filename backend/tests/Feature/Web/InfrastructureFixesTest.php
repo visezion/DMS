@@ -46,7 +46,7 @@ class InfrastructureFixesTest extends TestCase
         $this->get(route('admin.classroom.rooms'))->assertSee("confirm('Delete this room?", false);
         $this->get(route('admin.classroom.profiles'))->assertSee("confirm('Delete this lab profile?", false);
         $this->get(route('admin.classroom.timetable'))->assertSee("confirm('Cancel this whole class series?", false);
-        $this->get(route('admin.assets.licences'))->assertSee("confirm('Delete this licence record?", false);
+        $this->get(route('admin.assets.licences'))->assertSee("confirm('Delete this license record?", false);
         $this->post(route('admin.remote.rules.save'), ['device_group_id' => '', 'mode' => 'consent_required', 'max_minutes' => 30]);
         $this->get(route('admin.remote.rules'))->assertSee("confirm('Remove this rule?", false);
         $this->assertNotNull($profile->id);

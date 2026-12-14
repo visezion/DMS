@@ -57,8 +57,17 @@ jobs:
       # Tests run against in-memory SQLite (phpunit.xml). Failures listed in
       # .github/known-backend-failures.txt are tracked, not ignored: any NEW failure fails the build,
       # and a listed test that starts passing also fails the build so the list only shrinks.
+      # Runs in parallel (brianium/paratest via `artisan test --parallel`, one in-memory SQLite database per process).
+      # Fallback: if the parallel run shows anything beyond the allow-list (for example a test that collides with another
+      # process on a shared path), the suite is re-run serially and the serial result is the one that counts, so a
+      # parallelism problem can slow CI down but never turns it red on its own.
       - name: Run test suite
-        run: vendor/bin/phpunit --log-junit "$RUNNER_TEMP/junit.xml" || true
+        run: |
+          php artisan test --parallel --log-junit "$RUNNER_TEMP/junit.xml" || true
+          if ! php ../.github/scripts/check-known-failures.php "$RUNNER_TEMP/junit.xml" ../.github/known-backend-failures.txt; then
+            echo "::warning::Parallel run was not clean; re-running the suite serially."
+            vendor/bin/phpunit --log-junit "$RUNNER_TEMP/junit.xml" || true
+          fi
 
       - name: Compare with known-failure allow-list
         run: php ../.github/scripts/check-known-failures.php "$RUNNER_TEMP/junit.xml" ../.github/known-backend-failures.txt

@@ -49,7 +49,7 @@ class WorkflowEngine
                     return $run;
                 }
                 if ($run->cancel_requested) {
-                    $this->finish($run, 'cancelled', 'Cancelled by a person.');
+                    $this->finish($run, 'cancelled', 'Canceled by a person.');
 
                     return $run;
                 }
@@ -88,7 +88,7 @@ class WorkflowEngine
     }
 
     /** Stops a run that nobody is executing right now. A run that is mid-step stops at the next step boundary. */
-    public function cancelNow(AutomationRun $run, string $message = 'Cancelled by a person.'): AutomationRun
+    public function cancelNow(AutomationRun $run, string $message = 'Canceled by a person.'): AutomationRun
     {
         $run->forceFill(['cancel_requested' => true])->save();
         if ($this->claim($run)) {

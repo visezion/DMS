@@ -203,13 +203,18 @@ final class PrintingOverview
 
         return [
             'enabled' => $this->settings->enabled(),
-            'printers' => $printers->map(function (Printer $p) use ($assignments, $states, $groupNames, $effective) {
+            'printers' => $printers->map(function (Printer $p) use ($assignments, $states, $groupNames, $effective, $device) {
                 $via = $assignments->where('printer_id', $p->id)->map(fn ($a) => $a->target_type === 'device' ? 'this PC' : (string) ($groupNames[$a->target_id] ?? 'a group'))->unique()->values()->all();
                 $row = $effective['printers'][(string) $p->id] ?? null;
                 $s = $states->get($p->id);
+                // A shared printer whose name has a space is not sent to an agent that would reject it (PrintDesiredState): say why.
+                $needsAgent = $p->kind === 'smb' && PrintingRules::smbShareNeedsNewerAgent((string) $p->queue_name, (string) $device->agent_version);
 
                 return [
-                    'printer' => $p, 'via' => $via, 'status' => $s?->status, 'message' => $s?->message, 'observed_at' => $s?->observed_at,
+                    'printer' => $p, 'via' => $via,
+                    'status' => $needsAgent ? 'agent_too_old' : $s?->status,
+                    'message' => $needsAgent ? 'The name of this shared printer has a space. That needs agent '.PrintingRules::SMB_SPACES_MIN_AGENT_VERSION.' or newer. The other printers of this PC are not affected.' : $s?->message,
+                    'observed_at' => $s?->observed_at,
                     // The profile that decides this printer's settings (the first one in the conflict order that has it).
                     'profile' => $row['profile'] ?? null,
                     'settings' => (array) ($row['settings'] ?? []),

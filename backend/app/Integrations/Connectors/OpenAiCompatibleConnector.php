@@ -28,7 +28,7 @@ final class OpenAiCompatibleConnector implements Connector, LlmProvider
         return new Manifest(
             id: 'llm_openai_compatible',
             name: 'AI model (OpenAI-compatible API)',
-            description: 'Optional. Lets DMS ask a language model to summarise, explain and draft. Works with a local server (Ollama, llama.cpp, vLLM) or any OpenAI-compatible service. The model only proposes; people decide. Without it DMS runs in Rule-based mode.',
+            description: 'Optional. Lets DMS ask a language model to summarize, explain and draft. Works with a local server (Ollama, llama.cpp, vLLM) or any OpenAI-compatible service. The model only proposes; people decide. Without it DMS runs in Rule-based mode.',
             category: 'ai',
             capabilities: ['llm_provider'],
             schema: [
@@ -37,7 +37,7 @@ final class OpenAiCompatibleConnector implements Connector, LlmProvider
                 'additionalProperties' => false,
                 'properties' => [
                     'base_url' => ['type' => 'string', 'title' => 'Base URL', 'maxLength' => 500, 'x-placeholder' => 'http://localhost:11434/v1', 'x-help' => 'The address up to and including /v1. Ollama: http://localhost:11434/v1. llama.cpp server: http://localhost:8080/v1. OpenAI: https://api.openai.com/v1.', 'x-order' => 1],
-                    'model' => ['type' => 'string', 'title' => 'Model name', 'maxLength' => 120, 'x-placeholder' => 'qwen2.5:7b-instruct', 'x-help' => 'The exact model name your server uses. A licence notice is shown for names DMS recognises. DMS does not download or ship models.', 'x-order' => 2],
+                    'model' => ['type' => 'string', 'title' => 'Model name', 'maxLength' => 120, 'x-placeholder' => 'qwen2.5:7b-instruct', 'x-help' => 'The exact model name your server uses. A license notice is shown for names DMS recognizes. DMS does not download or ship models.', 'x-order' => 2],
                     'api_key' => ['type' => 'string', 'title' => 'API key (optional)', 'x-secret' => true, 'maxLength' => 300, 'x-help' => 'Leave empty for a local server without a key.', 'x-order' => 3],
                     'timeout_seconds' => ['type' => 'integer', 'title' => 'Timeout (seconds)', 'minimum' => 3, 'maximum' => 300, 'default' => 30, 'x-order' => 4],
                     'max_output_tokens' => ['type' => 'integer', 'title' => 'Longest answer (tokens)', 'minimum' => 64, 'maximum' => 4000, 'default' => 700, 'x-order' => 5],

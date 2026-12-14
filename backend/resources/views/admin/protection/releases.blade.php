@@ -3,9 +3,76 @@
 
     $statusTone = fn (string $status) => match ($status) { 'active' => 'emerald', 'retired' => 'slate', default => 'amber' };
 @endphp
-<x-protection.page title="Engine updates" description="Protection software versions" help="The protection software versions PCs install and update from. Deploy to PCs from the Computers page.">
-    <section class="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950" data-driver-notice>
-        <p class="text-base font-semibold">Native kernel driver: test-signed, lab only.</p>
+<x-protection.page title="Engine updates" description="The protection engine. DMS builds it itself.">
+    @php
+        $build = $engine['state'];
+        $buildBusy = in_array($build['status'], ['requested', 'running'], true);
+        $activeEngine = $engine['active'];
+        $waitingEngine = $engine['waiting'];
+        $canBuild = $engine['availability']['ok'];
+        $builtHere = $activeEngine && $activeEngine->origin === \App\Services\Protection\EngineReleaseService::ORIGIN_SERVER_BUILD;
+    @endphp
+    <section class="rounded-2xl border p-5 shadow-sm {{ $buildBusy ? 'border-sky-200 bg-sky-50' : ($activeEngine ? 'border-emerald-200 bg-emerald-50' : ($build['status'] === 'failed' ? 'border-red-200 bg-red-50' : 'border-slate-200 bg-white')) }}" data-engine-card data-engine-state="{{ $buildBusy ? 'building' : ($activeEngine ? 'ready' : ($build['status'] === 'failed' ? 'failed' : 'missing')) }}" @if ($buildBusy) data-engine-poll="{{ route('admin.protection.releases.build-status') }}" @endif>
+        @if ($buildBusy)
+            <p class="flex items-center gap-2 text-base font-semibold text-sky-950"><span class="inline-block h-4 w-4 animate-spin rounded-full border-2 border-sky-300 border-t-sky-700" aria-hidden="true"></span> Building the engine @if ($build['version'])<span class="pr-mono" translate="no">{{ $build['version'] }}</span>@endif</p>
+            <p class="mt-1 text-sm text-sky-900">It usually takes one to three minutes. This page updates by itself when it is ready.</p>
+        @elseif ($activeEngine)
+            <p class="text-base font-semibold text-emerald-950">The engine is ready: version <span class="pr-mono" translate="no">{{ $activeEngine->version }}</span></p>
+            <p class="mt-1 text-sm text-emerald-900"><span>@if ($builtHere)Built by this server from its own source and kept up to date by itself after every DMS upgrade.@else Uploaded by hand. A newer engine built by this server waits until you choose it.@endif</span> <span>Nothing is installed on a PC until you choose Install on PCs.</span></p>
+        @elseif ($build['status'] === 'failed')
+            <p class="text-base font-semibold text-red-900">The engine could not be built</p>
+            <p class="mt-1 text-sm text-red-800">{{ $build['message'] }}</p>
+        @elseif ($canBuild)
+            <p class="text-base font-semibold text-slate-900">No engine yet</p>
+            <p class="mt-1 text-sm text-slate-600">DMS builds the engine by itself within a minute or two. You can also start it now.</p>
+        @else
+            <p class="text-base font-semibold text-slate-900">No engine yet</p>
+            <p class="mt-1 text-sm text-slate-600"><span>This server cannot build the engine.</span> <span>{{ $engine['availability']['reason'] }}</span> <span>Upload a package by hand under Advanced.</span></p>
+        @endif
+        @error('engine_build')<p class="mt-2 text-sm font-medium text-red-800" role="alert">{{ $message }}</p>@enderror
+
+        @if ($waitingEngine && $can['releases'])
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950" data-engine-waiting="{{ $waitingEngine->id }}">
+                <div><p><span>A newer engine built by this server is ready:</span> <span class="pr-mono" translate="no">{{ $waitingEngine->version }}</span></p><p class="mt-1">The engine in use now was uploaded by hand, so it stays until you switch.</p></div>
+                <form method="POST" action="{{ route('admin.protection.releases.activate', ['releaseId' => $waitingEngine->id]) }}">@csrf<button class="pr-btn pr-btn-primary pr-btn-sm">Use the new engine</button></form>
+            </div>
+        @endif
+
+        @if ($can['releases'])
+            <div class="mt-4 flex flex-wrap items-start gap-3">
+                @if ($activeEngine)
+                    <details class="min-w-[18rem] flex-1 rounded-xl border border-emerald-200 bg-white p-3" data-engine-install>
+                        <summary class="pr-summary text-sm font-semibold text-slate-800">Install on PCs</summary>
+                        <form method="POST" action="{{ route('admin.protection.actions.start') }}" class="mt-3 space-y-3">
+                            @csrf
+                            <input type="hidden" name="op" value="engine_install">
+                            <input type="hidden" name="release_id" value="{{ $activeEngine->id }}">
+                            <input type="hidden" name="return_to" value="{{ url()->full() }}">
+                            @include('admin.protection.partials.target-picker', ['pickerId' => 'engine-card', 'groups' => $groups])
+                            <p class="text-xs text-slate-600">The next page shows exactly which PCs get it and asks you to confirm. Try one PC first.</p>
+                            <button type="submit" class="pr-btn pr-btn-caution">Review and install</button>
+                        </form>
+                    </details>
+                @endif
+                @if ($canBuild && ! $buildBusy)
+                    <form method="POST" action="{{ route('admin.protection.releases.build') }}" data-engine-build-form>
+                        @csrf
+                        <button type="submit" class="pr-btn {{ $activeEngine ? 'pr-btn-secondary' : 'pr-btn-primary' }}">{{ $activeEngine ? 'Build again' : ($build['status'] === 'failed' ? 'Try again' : 'Build the engine now') }}</button>
+                    </form>
+                @endif
+            </div>
+        @endif
+
+        @if ($build['log'] && ! $buildBusy && $build['status'] !== 'idle')
+            <details class="mt-3 text-xs text-slate-700">
+                <summary class="pr-summary cursor-pointer">Technical details of the last build</summary>
+                <pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-900 p-3 text-[11px] text-slate-100" translate="no">{{ $build['log'] }}</pre>
+            </details>
+        @endif
+    </section>
+
+    <details class="rounded-2xl border border-amber-300 bg-amber-50 p-5 text-sm text-amber-950" data-driver-notice>
+        <summary class="pr-summary cursor-pointer text-base font-semibold">Native kernel driver: test-signed, lab only.</summary>
         <ul class="mt-2 list-disc space-y-1 pl-5">
             <li>The driver protects the other volumes of a PC.</li>
             <li>On newer builds it can also protect the system volume C: with a RAM or disk overlay.</li>
@@ -22,23 +89,25 @@
             <li>This page reads the manifest when you register a package and shows the driver per release.</li>
             <li>It works on Windows 10 and 11, Pro and every other edition.</li>
             <li>For production it needs a driver signed through Microsoft Partner Center, which needs an EV certificate.</li>
+            <li>An engine this server builds never contains the driver. A package with the driver is uploaded by hand under Advanced.</li>
         </ul>
-    </section>
+    </details>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h3 class="font-semibold text-slate-900">Active releases</h3>
         @forelse ($active as $release)
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3" data-active-release="{{ $release['id'] }}">
-                <p class="font-semibold text-emerald-950"><span class="pr-mono">{{ $release['version'] }}</span> <x-protection.badge tone="emerald">{{ $release['channel'] }}</x-protection.badge> <x-protection.badge>{{ $release['platform'] }}</x-protection.badge>@if ($release['driver'])<x-protection.badge :tone="$release['driver']['test_signed'] ? 'amber' : 'emerald'">driver {{ $release['driver']['version'] }}@if ($release['driver']['test_signed']) · test-signed: lab only @endif</x-protection.badge>@endif</p>
-                <p class="text-sm text-emerald-900">{{ number_format($release['installed_devices']) }} {{ \Illuminate\Support\Str::plural('device', $release['installed_devices']) }} report this version · activated {{ ProtectionFormat::ago($release['activated_at']) ?? 'never' }}</p>
+                <p class="font-semibold text-emerald-950"><span class="pr-mono" translate="no">{{ $release['version'] }}</span> <x-protection.badge tone="emerald">{{ $release['channel'] }}</x-protection.badge> <x-protection.badge>{{ $release['platform'] }}</x-protection.badge>@if ($release['driver'])<x-protection.badge :tone="$release['driver']['test_signed'] ? 'amber' : 'emerald'">driver {{ $release['driver']['version'] }}@if ($release['driver']['test_signed']) · test-signed: lab only @endif</x-protection.badge>@endif</p>
+                <p class="text-sm text-emerald-900"><span>{{ number_format($release['installed_devices']) }} {{ \Illuminate\Support\Str::plural('device', $release['installed_devices']) }} report this version</span> · <span>activated</span> <span>{{ ProtectionFormat::ago($release['activated_at']) ?? 'never' }}</span></p>
             </div>
         @empty
             <x-protection.empty title="No release is active" class="mt-3">Register a release, then activate it to make it the one "latest" refers to for its channel and platform.</x-protection.empty>
         @endforelse
     </section>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <form method="GET" action="{{ route('admin.protection.releases') }}" class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <details class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" @if ($filters !== []) open @endif data-release-filters>
+        <summary class="pr-summary cursor-pointer text-sm font-semibold text-slate-700">Filter the list of versions</summary>
+        <form method="GET" action="{{ route('admin.protection.releases') }}" class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div>
                 <label for="r-status" class="pr-label">Status</label>
                 <select id="r-status" name="status" class="pr-field"><option value="">Any</option>@foreach (['draft', 'active', 'retired'] as $status)<option value="{{ $status }}" @selected(($filters['status'] ?? null) === $status)>{{ $status }}</option>@endforeach</select>
@@ -53,17 +122,17 @@
             </div>
             <div class="flex items-end gap-2"><button type="submit" class="pr-btn pr-btn-primary">Apply filters</button><a href="{{ route('admin.protection.releases') }}" class="pr-btn pr-btn-secondary">Clear</a></div>
         </form>
-    </section>
+    </details>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">Engine releases</h3>
+            <h3 class="font-semibold text-slate-900">All engine versions</h3>
             <p class="text-xs text-slate-500">@if ($releases->total() > 0)Showing {{ $releases->firstItem() }}-{{ $releases->lastItem() }} of {{ number_format($releases->total()) }}@else No releases @endif</p>
         </div>
 
         @if ($releases->total() === 0)
             <x-protection.empty title="{{ $filters === [] ? 'No engine release is registered' : 'No release matches these filters' }}">
-                @if ($filters === [])@if ($can['releases'])Register the engine package below. Its SHA-256 and size are computed by the server.@else Someone with the protection.releases permission can register one.@endif @else Clear the filters to see every release.@endif
+                @if ($filters === [])@if ($can['releases'])DMS builds the engine by itself and lists it here. A package can also be uploaded by hand under Advanced.@else Someone with the protection.releases permission can register one.@endif @else Clear the filters to see every release.@endif
             </x-protection.empty>
         @else
             <div class="space-y-3">
@@ -71,12 +140,12 @@
                     <article class="rounded-xl border border-slate-200 bg-slate-50 p-4" data-release-row="{{ $release['id'] }}">
                         <div class="flex flex-wrap items-start justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="font-semibold text-slate-900"><span class="pr-mono">{{ $release['version'] }}</span>
+                                <p class="font-semibold text-slate-900"><span class="pr-mono" translate="no">{{ $release['version'] }}</span>
                                     <x-protection.badge :tone="$statusTone($release['status'])">{{ $release['status'] }}</x-protection.badge>
                                     <x-protection.badge tone="indigo">{{ $release['channel'] }}</x-protection.badge>
                                     <x-protection.badge>{{ $release['platform'] }}</x-protection.badge></p>
-                                <p class="mt-1 text-xs text-slate-600">{{ $release['file_name'] }} · {{ ProtectionFormat::bytes($release['size_bytes']) }} · SHA-256 <span class="pr-mono" title="{{ $release['sha256'] }}">{{ ProtectionFormat::shortHash($release['sha256'], 16) }}...</span></p>
-                                <p class="mt-1 text-xs text-slate-500">Registered {{ ProtectionFormat::dateTime($release['created_at']) }}@if ($release['activated_at']) · activated {{ ProtectionFormat::dateTime($release['activated_at']) }}@endif · {{ number_format($release['installed_devices']) }} {{ \Illuminate\Support\Str::plural('device', $release['installed_devices']) }} report this version</p>
+                                <p class="mt-1 text-xs text-slate-600"><span translate="no">{{ $release['file_name'] }} · {{ ProtectionFormat::bytes($release['size_bytes']) }}</span> · SHA-256 <span class="pr-mono" translate="no" title="{{ $release['sha256'] }}">{{ ProtectionFormat::shortHash($release['sha256'], 16) }}...</span></p>
+                                <p class="mt-1 text-xs text-slate-500"><span>Registered</span> <span translate="no">{{ ProtectionFormat::dateTime($release['created_at']) }}</span>@if ($release['activated_at']) · <span>activated</span> <span translate="no">{{ ProtectionFormat::dateTime($release['activated_at']) }}</span>@endif · <span>{{ number_format($release['installed_devices']) }} {{ \Illuminate\Support\Str::plural('device', $release['installed_devices']) }} report this version</span></p>
                                 @if ($release['driver'])
                                     @php $driver = $release['driver']; @endphp
                                     <div class="mt-2 rounded-lg border {{ $driver['test_signed'] ? 'border-amber-300 bg-amber-50 text-amber-950' : 'border-emerald-200 bg-emerald-50 text-emerald-950' }} p-2 text-xs" data-release-driver>
@@ -95,7 +164,7 @@
                             @if ($can['releases'])
                                 <div class="flex flex-wrap gap-1">
                                     @if ($release['status'] !== 'active')
-                                        <form method="POST" action="{{ route('admin.protection.releases.activate', ['releaseId' => $release['id']]) }}" onsubmit="return confirm('Make {{ $release['version'] }} the active {{ $release['channel'] }} release for {{ $release['platform'] }}? The release that is active now is retired.');">@csrf<button class="pr-btn pr-btn-primary pr-btn-sm">Activate</button></form>
+                                        <form method="POST" action="{{ route('admin.protection.releases.activate', ['releaseId' => $release['id']]) }}" onsubmit="return confirm('Make this version the active release for its channel and platform? The release that is active now is retired.');">@csrf<button class="pr-btn pr-btn-primary pr-btn-sm">Activate</button></form>
                                     @endif
                                     @if ($release['status'] !== 'retired')
                                         <form method="POST" action="{{ route('admin.protection.releases.retire', ['releaseId' => $release['id']]) }}" onsubmit="return confirm('Retire this release? It can no longer be deployed.');">@csrf<button class="pr-btn pr-btn-secondary pr-btn-sm">Retire</button></form>
@@ -118,7 +187,7 @@
                                             <input type="hidden" name="release_id" value="{{ $release['id'] }}">
                                             <input type="hidden" name="return_to" value="{{ url()->full() }}">
                                             @include('admin.protection.partials.target-picker', ['pickerId' => 'dp-'.$release['id'], 'groups' => $groups])
-                                            <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" name="force" value="1" class="mt-0.5 rounded border-slate-300"> Install even on devices that already run {{ $release['version'] }}</label>
+                                            <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" name="force" value="1" class="mt-0.5 rounded border-slate-300"> <span>Install even on devices that already run this version</span></label>
                                             <button type="submit" class="pr-btn pr-btn-caution">Review deployment</button>
                                         </form>
                                     </details>
@@ -148,9 +217,9 @@
     </section>
 
     @if ($can['releases'])
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">Register an engine release</h3>
-            <p class="mt-1 text-sm text-slate-600">A new release starts as a draft. The server computes the SHA-256 and the size itself; devices verify the hash before installing. If the zip contains <span class="pr-mono">driver/driver.json</span>, the bundled driver version, protocol and signing are read from it and shown on the release.</p>
+        <details class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" @if ($errors->hasAny(['artifact', 'artifact_path', 'version', 'channel', 'platform'])) open @endif data-release-register>
+            <summary class="pr-summary cursor-pointer font-semibold text-slate-900">Advanced: register an engine package by hand</summary>
+            <p class="mt-2 text-sm text-slate-600">Only needed for a package DMS does not build itself, for example one with the test-signed kernel driver. A new release starts as a draft. The server computes the SHA-256 and the size itself; devices verify the hash before installing. If the zip contains <span class="pr-mono">driver/driver.json</span>, the bundled driver version, protocol and signing are read from it and shown on the release.</p>
             <form method="POST" action="{{ route('admin.protection.releases.store') }}" enctype="multipart/form-data" class="mt-4 space-y-4">
                 @csrf
                 <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -179,6 +248,24 @@
                 </div>
                 <button type="submit" class="pr-btn pr-btn-primary">Register release</button>
             </form>
-        </section>
+        </details>
     @endif
+    <script>
+        (function () {
+            var card = document.querySelector('[data-engine-poll]');
+            if (!card || !window.fetch) { return; }
+            var url = card.getAttribute('data-engine-poll');
+            var tries = 0;
+            var timer = setInterval(function () {
+                tries++;
+                if (tries > 200) { clearInterval(timer); return; }
+                fetch(url, { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+                    .then(function (r) { return r.ok ? r.json() : null; })
+                    .then(function (data) {
+                        if (data && data.status !== 'requested' && data.status !== 'running') { clearInterval(timer); window.location.reload(); }
+                    })
+                    .catch(function () {});
+            }, 4000);
+        })();
+    </script>
 </x-protection.page>

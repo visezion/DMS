@@ -226,6 +226,19 @@ public sealed class PrintSyncHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task SystemPlatform_GivesAShareNameWithASpaceAsItsOwnArgument()
+    {
+        var process = new RecordingPrintProcess();
+        var platform = new SystemPrintPlatform(process, Scripts(), @"C:\Windows\System32", () => []);
+
+        await platform.AddMachineConnectionAsync("print.example.org", "Lab 1 Laser", CancellationToken.None);
+
+        Assert.Equal(["printui.dll,PrintUIEntry", "/ga", "/n", @"\\print.example.org\Lab 1 Laser", "/q"], process.Calls[0].Args);
+        Assert.Throws<ArgumentException>(() => SystemPrintPlatform.PrintUiArguments("/ga", "print.example.org", "Lab\" /x"));
+        Assert.Throws<ArgumentException>(() => SystemPrintPlatform.PrintUiArguments("/ga", "print.example.org", "Lab "));
+    }
+
+    [Fact]
     public async Task FullStackWithSystemPlatform_AddsTheSmbConnectionThroughPrintUi()
     {
         var process = new RecordingPrintProcess { ScriptReply = "{\"ok\":true,\"message\":\"\",\"data\":[]}" };

@@ -392,6 +392,7 @@ public sealed class AgentUninstallHandler : IJobHandler
     private readonly ISelfUninstallLauncher _launcher;
     private readonly string? _programDataOverride;
     private readonly IDeviceCertificateStore? _certificateStore;
+    private readonly Dms.Agent.Core.CodeSigning.ICodeSigningCertificateStore? _codeSigningStore;
 
     public AgentUninstallHandler()
         : this(null)
@@ -402,10 +403,12 @@ public sealed class AgentUninstallHandler : IJobHandler
     public AgentUninstallHandler(IProtectionStateSource? protectionState)
         : this(protectionState, new CmdSelfUninstallLauncher(), null)
     {
+        _codeSigningStore = new Dms.Agent.Core.CodeSigning.WindowsCodeSigningCertificateStore();
     }
 
-    public AgentUninstallHandler(IProtectionStateSource? protectionState, ISelfUninstallLauncher launcher, string? programData, IDeviceCertificateStore? certificateStore = null)
+    public AgentUninstallHandler(IProtectionStateSource? protectionState, ISelfUninstallLauncher launcher, string? programData, IDeviceCertificateStore? certificateStore = null, Dms.Agent.Core.CodeSigning.ICodeSigningCertificateStore? codeSigningStore = null)
     {
+        _codeSigningStore = codeSigningStore;
         _certificateStore = certificateStore;
         _protectionState = protectionState;
         _launcher = launcher;
@@ -520,6 +523,23 @@ public sealed class AgentUninstallHandler : IJobHandler
             }
         }
 
+        // The DMS code-signing trust (public certificate, trusted publisher and root stores) goes with the agent; failure is not fatal.
+        int codeSigningRemoved = 0;
+        if (_codeSigningStore is not null)
+        {
+            try
+            {
+                foreach (string thumbprint in _codeSigningStore.InstalledThumbprints())
+                {
+                    codeSigningRemoved += _codeSigningStore.Remove(thumbprint) ? 1 : 0;
+                }
+            }
+            catch (Exception)
+            {
+                // Reported as 0 removed.
+            }
+        }
+
         // Launch delayed cleanup so job result can be posted before service is stopped/deleted.
         string cmdBody = AgentUninstallScript.Build(serviceName, installDir, dataDir, logPath, scriptPath, workDir, restartAfterSeconds);
         await File.WriteAllTextAsync(scriptPath, cmdBody, cancellationToken);
@@ -535,6 +555,7 @@ public sealed class AgentUninstallHandler : IJobHandler
             log_path = logPath,
             engine_data_kept = true,
             device_certificate_removed = certificateRemoved,
+            code_signing_certificates_removed = codeSigningRemoved,
             restart_after_seconds = restartAfterSeconds,
         });
     }

@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 600" width="900" height="600" role="img" aria-labelledby="gs-title gs-desc" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <title id="gs-title">The Getting started page</title>
+  <desc id="gs-desc">A simplified drawing of the Getting started page with five numbered callouts: 1 the progress card, 2 the production checkbox, 3 the Next step card with its buttons, 4 the list of parts and steps, 5 the Skip link of a step.</desc>
+  <rect x="0" y="0" width="900" height="600" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+
+  <!-- browser frame -->
+  <rect x="20" y="20" width="700" height="560" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <rect x="20" y="20" width="700" height="34" rx="8" fill="#e2e8f0" stroke="#94a3b8" stroke-width="2"/>
+  <text x="40" y="42" font-size="13" fill="#334155">/admin/getting-started</text>
+  <text x="40" y="82" font-size="18" font-weight="700" fill="#0f172a">Getting started</text>
+
+  <!-- progress card -->
+  <rect x="40" y="95" width="660" height="110" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="58" y="122" font-size="14" font-weight="700" fill="#0f172a">Setup progress</text>
+  <text x="58" y="142" font-size="12" fill="#475569">7 of 9 required steps done</text>
+  <rect x="58" y="152" width="400" height="12" rx="6" fill="#e2e8f0"/>
+  <rect x="58" y="152" width="330" height="12" rx="6" fill="#16a34a"/>
+  <rect x="58" y="176" width="16" height="16" rx="3" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+  <text x="82" y="189" font-size="13" fill="#0f172a">This system is ready for production</text>
+
+  <!-- next step card -->
+  <rect x="40" y="220" width="660" height="110" rx="8" fill="#eff6ff" stroke="#1d4ed8" stroke-width="2"/>
+  <text x="58" y="247" font-size="12" fill="#1d4ed8" font-weight="700">Next step</text>
+  <text x="58" y="270" font-size="15" font-weight="700" fill="#0f172a">The first PC is enrolled</text>
+  <text x="58" y="290" font-size="12" fill="#475569">Why it matters and how to do it</text>
+  <rect x="58" y="298" width="130" height="24" rx="5" fill="#1d4ed8"/>
+  <text x="123" y="315" text-anchor="middle" font-size="12" font-weight="700" fill="#ffffff">Open the page</text>
+  <rect x="200" y="298" width="120" height="24" rx="5" fill="#ffffff" stroke="#475569" stroke-width="2"/>
+  <text x="260" y="315" text-anchor="middle" font-size="12" fill="#0f172a">Skip this step</text>
+
+  <!-- parts list -->
+  <rect x="40" y="345" width="660" height="215" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="58" y="370" font-size="14" font-weight="700" fill="#0f172a">Part 1: Secure the server</text>
+  <circle cx="64" cy="392" r="7" fill="#16a34a"/><text x="80" y="396" font-size="12" fill="#0f172a">The server uses HTTPS</text>
+  <circle cx="64" cy="414" r="7" fill="#16a34a"/><text x="80" y="418" font-size="12" fill="#0f172a">Your account uses two-step sign-in</text>
+  <circle cx="64" cy="436" r="7" fill="#f59e0b"/><text x="80" y="440" font-size="12" fill="#0f172a">A second administrator exists</text>
+  <text x="58" y="470" font-size="14" font-weight="700" fill="#0f172a">Part 2: Connect your organization</text>
+  <circle cx="64" cy="492" r="7" fill="#16a34a"/><text x="80" y="496" font-size="12" fill="#0f172a">Organization name and time zone</text>
+  <circle cx="64" cy="514" r="7" fill="#94a3b8"/><text x="80" y="518" font-size="12" fill="#0f172a">Email (SMTP) for alerts</text>
+  <text x="560" y="518" font-size="12" fill="#475569" text-decoration="underline">Skip</text>
+  <text x="58" y="548" font-size="12" fill="#64748b">... Parts 3 and 4 follow</text>
+
+  <!-- callouts -->
+  <g fill="#b91c1c">
+    <circle cx="745" cy="150" r="14"/><circle cx="745" cy="184" r="14"/><circle cx="745" cy="275" r="14"/>
+    <circle cx="745" cy="420" r="14"/><circle cx="745" cy="514" r="14"/>
+  </g>
+  <g fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">
+    <text x="745" y="155">1</text><text x="745" y="189">2</text><text x="745" y="280">3</text>
+    <text x="745" y="425">4</text><text x="745" y="519">5</text>
+  </g>
+  <g stroke="#b91c1c" stroke-width="2" fill="none">
+    <line x1="731" y1="150" x2="700" y2="150"/>
+    <line x1="731" y1="184" x2="480" y2="184"/>
+    <line x1="731" y1="275" x2="700" y2="275"/>
+    <line x1="731" y1="420" x2="700" y2="420"/>
+    <line x1="731" y1="514" x2="592" y2="514"/>
+  </g>
+  <g font-size="12" fill="#0f172a">
+    <text x="768" y="146">Progress</text><text x="768" y="162">bar</text>
+    <text x="768" y="180">Production</text><text x="768" y="196">checkbox</text>
+    <text x="768" y="271">Next step</text><text x="768" y="287">and buttons</text>
+    <text x="768" y="416">Parts and</text><text x="768" y="432">steps</text>
+    <text x="768" y="510">Skip an</text><text x="768" y="526">optional step</text>
+  </g>
+</svg>

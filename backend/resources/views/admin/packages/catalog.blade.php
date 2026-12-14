@@ -13,7 +13,7 @@
             <section class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700" data-winget-search>
                 <h3 class="font-semibold text-slate-900">Search all winget apps</h3>
                 <p class="mt-1">Every app in the public winget catalog. Click Add and the PCs install it with winget, from the vendor.</p>
-                <p class="mt-1 text-xs text-slate-500">Free apps are ready to use. Paid apps (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a licence your organisation owns.</p>
+                <p class="mt-1 text-xs text-slate-500">Free apps are ready to use. Paid apps (for example Microsoft 365 or Adobe Creative Cloud) install the same way; people then sign in with an account that has a license your organization owns.</p>
                 <form method="GET" action="{{ route('admin.packages.catalog') }}" class="mt-3 flex flex-wrap items-center gap-2">
                     <input type="search" name="q" value="{{ $wingetQuery }}" maxlength="100" placeholder="App name, publisher or winget id" class="w-80 rounded-lg border border-slate-300 px-3 py-2 text-sm" aria-label="Search all winget apps" @disabled(! $wingetIndex['available'])>
                     <button class="rounded-lg bg-ink px-4 py-2 text-sm font-medium text-white" @disabled(! $wingetIndex['available'])>Search</button>
@@ -73,7 +73,7 @@
 
         <section class="rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700">
             <p>Click Add and DMS creates the package for you: each PC then installs the app with winget, from the vendor, for the whole PC. Open the package afterwards to deploy it to devices or groups.</p>
-            <p class="mt-1 text-xs text-slate-500">All apps here are free to use. Adding one accepts the vendor's licence for your organisation. The PCs need internet access and App Installer (winget), which Windows 10 and 11 include.</p>
+            <p class="mt-1 text-xs text-slate-500">All apps here are free to use. Adding one accepts the vendor's license for your organization. The PCs need internet access and App Installer (winget), which Windows 10 and 11 include.</p>
             <div class="mt-3 flex flex-wrap items-center gap-2">
                 <input type="search" placeholder="Search apps" class="w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm" data-catalog-search aria-label="Search apps">
                 <button type="button" class="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs" data-catalog-category="">All</button>

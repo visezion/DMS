@@ -190,7 +190,7 @@ final class ProtectionFormat
             'succeeded' => 'Succeeded',
             'failed' => 'Failed',
             'expired' => 'Expired',
-            'cancelled' => 'Cancelled',
+            'cancelled' => 'Canceled',
             'rejected' => 'Rejected',
         ][(string) $status] ?? self::humanize($status);
     }
@@ -318,7 +318,7 @@ final class ProtectionFormat
             'native_layout_missing' => 'This PC does not report a DMS Native Protection layout, so there is nothing to uninstall or to boot into.',
             'native_install_in_progress' => 'An install is already waiting for approval or running on this PC.',
             'native_boot_not_active' => 'DMS Native Protection is configured but Windows is not running from the DMS virtual disk, so nothing is being protected in this session. The device may have been started from another boot entry.',
-            'cancelled' => 'Cancelled by an operator.',
+            'cancelled' => 'Canceled by an operator.',
             'superseded' => 'Replaced by a newer mode or configuration command for the same device.',
             'expired' => 'The device did not pick the command up in time.',
             'approval_rejected' => 'The approval was rejected.',

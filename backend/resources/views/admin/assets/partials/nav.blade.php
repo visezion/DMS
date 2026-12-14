@@ -6,7 +6,7 @@
         ['label' => 'Client management', 'url' => route('admin.assets.clients'), 'active' => request()->routeIs('admin.assets.clients')],
     ];
     if (auth()->user()?->hasPermission('assets.view')) {
-        foreach ([['admin.assets.register*', 'admin.assets.register', 'Asset register'], ['admin.assets.licences', 'admin.assets.licences', 'Software licences'], ['admin.assets.planning', 'admin.assets.planning', 'Replacement planning'], ['admin.assets.reports', 'admin.assets.reports', 'Reports']] as [$pattern, $route, $label]) {
+        foreach ([['admin.assets.register*', 'admin.assets.register', 'Asset register'], ['admin.assets.licences', 'admin.assets.licences', 'Software licenses'], ['admin.assets.planning', 'admin.assets.planning', 'Replacement planning'], ['admin.assets.reports', 'admin.assets.reports', 'Reports']] as [$pattern, $route, $label]) {
             $assetTabs[] = ['label' => $label, 'url' => route($route), 'active' => request()->routeIs($pattern)];
         }
     }

@@ -25,6 +25,12 @@ final class PrintingRules
     /** First agent version that applies printer settings and the default printer, and runs print_capture. */
     public const SETTINGS_MIN_AGENT_VERSION = '1.13.0';
 
+    /**
+     * First agent version that accepts a shared printer (smb) name with spaces. An older agent rejects the whole print_sync job for
+     * one invalid value, so such a printer is never sent to it (the PC page says it needs a newer agent) and its other printers still sync.
+     */
+    public const SMB_SPACES_MIN_AGENT_VERSION = '1.13.1';
+
     public const KINDS = ['ipp', 'smb', 'tcpip'];
     public const PROTOCOLS = ['raw', 'lpr'];
     public const TARGET_TYPES = ['device', 'group'];
@@ -35,7 +41,9 @@ final class PrintingRules
     /** HOST for connector config schemas: a dotted quad must be a real IPv4 address (octets 0-255), so 999.1.1.1 is refused. */
     public const HOST_STRICT = '^(?!(?=\d+\.\d+\.\d+\.\d+$)(?!(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$))[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*$';
     public const QUEUE = '^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$';
-    public const DRIVER = '^[A-Za-z0-9][A-Za-z0-9 ()._+,/-]{0,199}$';
+    /** A shared printer name on a print server: QUEUE plus single spaces inside the name (never first or last). No quote, tab, slash or control character. */
+    public const SMB_SHARE = '^[A-Za-z0-9](?:[A-Za-z0-9._ -]{0,78}[A-Za-z0-9._-])?$';
+    public const DRIVER ='^[A-Za-z0-9][A-Za-z0-9 ()._+,/-]{0,199}$';
     public const IPP_PATH = '^/[A-Za-z0-9._/-]{0,200}$';
 
     /** Allowed keys of the PaperCut client config.properties values DMS writes. */
@@ -84,6 +92,18 @@ final class PrintingRules
     public static function queue(mixed $value): bool
     {
         return self::match(self::QUEUE, $value);
+    }
+
+    /** A shared printer (SMB share) name: the queue rule, and a name with spaces is allowed too (agents before SMB_SPACES_MIN_AGENT_VERSION refuse those). */
+    public static function smbShare(mixed $value): bool
+    {
+        return self::match(self::SMB_SHARE, $value);
+    }
+
+    /** True when this share name needs an agent newer than the one the PC reports (a name with a space, agent before 1.13.1). */
+    public static function smbShareNeedsNewerAgent(mixed $value, ?string $agentVersion): bool
+    {
+        return is_string($value) && str_contains($value, ' ') && ! self::agentAtLeast($agentVersion, self::SMB_SPACES_MIN_AGENT_VERSION);
     }
 
     /** A driver name; the empty string means "no driver named". */
@@ -249,8 +269,8 @@ final class PrintingRules
             if ($empty('connector_instance_id')) {
                 $e['connector_instance_id'] = 'Choose a print server.';
             }
-            if (! self::queue($d['queue_name'] ?? null)) {
-                $e['queue_name'] = 'The share name may use letters, digits . _ - only.';
+            if (! self::smbShare($d['queue_name'] ?? null)) {
+                $e['queue_name'] = 'The share name may use letters, digits, spaces and . _ - only.';
             }
         }
         if ($kind === 'tcpip') {
@@ -270,7 +290,7 @@ final class PrintingRules
                 $e['driver_name'] = 'A direct TCP/IP printer needs the name of an installed driver.';
             }
         }
-        if (! $empty('queue_name') && ! self::queue($d['queue_name'])) {
+        if ($kind !== 'smb' && ! $empty('queue_name') && ! self::queue($d['queue_name'])) {
             $e['queue_name'] = 'The queue name may use letters, digits . _ - only.';
         }
 

@@ -103,7 +103,7 @@ class GuiRound9FixesTest extends TestCase
             ->post(route('admin.packages.versions.deploy', $version->id), ['deploy_version' => $version->id, 'target_scope' => 'device', 'public_base_url' => 'http://10.0.0.5'])
             ->assertOk()->getContent();
         $this->assertMatchesRegularExpression('/class="deploy-target-id[^"]*border-red-500/', $html);
-        $this->assertMatchesRegularExpression('/<p class="mt-1 text-xs text-red-700" role="alert">Select a target device\/group, or use &quot;all&quot;\.<\/p>/', $html);
+        $this->assertMatchesRegularExpression('/<p class="mt-1 text-xs text-red-700" role="alert">Choose the PC or the group, or choose Every PC\.<\/p>/', $html);
     }
 
     public function test_turkish_validation_names_equal_the_visible_labels(): void

@@ -11,7 +11,7 @@
     </div>
     <x-printing.papercut-health class="mt-3" />
     @if ($papercutInstance === null)
-        <p class="mt-2 text-sm text-slate-600">Not connected. Only needed if your organization runs PaperCut with its own licence. DMS only reads from PaperCut and never changes anything in it.</p>
+        <p class="mt-2 text-sm text-slate-600">Not connected. Only needed if your organization runs PaperCut with its own license. DMS only reads from PaperCut and never changes anything in it.</p>
     @else
         @if (! $papercutInstance->enabled)
             <p class="mt-2 text-sm text-amber-900" data-papercut-off>The PaperCut connection is turned off. Turn it on in the connector to see its status.</p>

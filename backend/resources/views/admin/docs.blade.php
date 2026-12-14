@@ -341,6 +341,7 @@
         // Table of contents. Section ids are stable anchors: keep them when you rename a title.
         $toc = [
             'Getting started' => [
+                ['setup-path', 'The setup path: what to do first and next'],
                 ['quick-start', 'Install, prepare, enroll, first policy'],
                 ['project-capabilities', 'What DMS can do'],
             ],
@@ -368,6 +369,7 @@
                 ['agent-lifecycle', 'Agent lifecycle'],
                 ['api-reference', 'API reference'],
                 ['security-ops', 'Security and operations'],
+                ['debug-path', 'When something does not work: check in this order'],
                 ['troubleshooting', 'Troubleshooting'],
                 ['runbooks', 'Embedded runbooks'],
                 ['sources', 'Documentation sources'],
@@ -440,6 +442,9 @@
         .dk-log .doc-card .text-slate-500 { color: var(--ds-muted); }
         .dk-empty { padding: 1.5rem; text-align: center; color: var(--ds-muted); border: 1px dashed var(--ds-border-strong); border-radius: var(--ds-radius-sm); }
         .dk-top { font-size: .8rem; }
+        .dk-figure { margin: 1rem 0; }
+        .dk-figure img { display: block; width: 100%; max-width: 900px; height: auto; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: #fff; }
+        .dk-figure figcaption { margin-top: .4rem; font-size: .8rem; color: var(--ds-muted); }
         @media print { .dk-nav { display: none; } .dk { display: block; } }
     </style>
 
@@ -470,6 +475,87 @@
             </x-ui.alert>
 
             {{-- ===================== GETTING STARTED ===================== --}}
+            {{-- setup path --}}
+            <section id="setup-path" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Getting started</p>
+                <h2>The setup path: what to do first and next</h2>
+                <p class="dk-lead">DMS is set up in four parts. Do them in this order. The first part makes the server safe, the second connects it to your organization, the third gets your PCs under management, and the fourth delivers software and settings to them.</p>
+
+                <h3>The big picture</h3>
+                <p>The server holds the dashboard, a scheduler, a queue worker and the database. An agent on every managed PC checks in to the server over HTTPS and runs the signed jobs it receives. A directory, Samba AD and a print server are optional.</p>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/how-dms-works.svg') }}" alt="Diagram: the administrator's browser opens the DMS server, which holds the dashboard, scheduler, queue worker and database. Agents on the PCs check in over HTTPS and run signed jobs. A directory, Samba AD and a print server are optional." loading="lazy">
+                    <figcaption>How the parts of DMS fit together.</figcaption>
+                </figure>
+
+                <h3>The four parts at a glance</h3>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/setup-path.svg') }}" alt="Diagram: four parts from left to right. Part 1 secure the server, part 2 connect your organization, part 3 prepare the PCs, part 4 deliver software and settings. Solid boxes are required for production and dashed boxes are optional." loading="lazy">
+                    <figcaption>The 16 setup steps. Solid boxes are required for production, dashed boxes are optional.</figcaption>
+                </figure>
+                <p>The <a href="{{ route('admin.getting-started') }}">Getting started page</a> in the menu checks every step below from the real state of your system, so you do not have to remember where you stopped. This section explains each step and links to the part of this handbook that has the details.</p>
+
+                <h3>Part 1. Secure the server</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>The server uses HTTPS</td><td>Required</td><td><a href="#server-mode">Server mode</a></td></tr>
+                        <tr><td>Your account uses two-step sign-in</td><td>Required</td><td><a href="#install-server">Install the server</a></td></tr>
+                        <tr><td>A second administrator exists</td><td>Required</td><td><a href="#security-ops">Security and operations</a></td></tr>
+                        <tr><td>Backups run and are recent</td><td>Required</td><td><a href="#guide-backup">Backup and recovery</a></td></tr>
+                        <tr><td>Background services are running</td><td>Required</td><td><a href="#debug-path">Check in this order</a></td></tr>
+                    </tbody>
+                </table></div>
+                <p>The background services are the scheduler and the queue worker. Without them nothing timed or slow happens, for example builds, cleanups and printing.</p>
+
+                <h3>Part 2. Connect your organization</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>Organization name and time zone</td><td>Required</td><td><a href="#before-enroll">Prepare the server</a></td></tr>
+                        <tr><td>Your user directory (LDAP, OpenLDAP or SSO) is connected</td><td>Optional</td><td><a href="#guide-integrations">Integrations and identity</a></td></tr>
+                        <tr><td>The Windows domain (Samba AD) is connected</td><td>Optional</td><td><a href="#guide-windows-signin">Windows sign-in and domain join</a></td></tr>
+                        <tr><td>Email (SMTP) for alerts</td><td>Optional</td><td><a href="#guide-integrations">Integrations and identity</a></td></tr>
+                    </tbody>
+                </table></div>
+
+                <h3>Part 3. Prepare the PCs</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>The agent installer is ready</td><td>Required</td><td><a href="#before-enroll">Prepare the server</a></td></tr>
+                        <tr><td>The first PC is enrolled</td><td>Required</td><td><a href="#enroll-pc">Enroll a PC</a></td></tr>
+                        <tr><td>PCs are in groups</td><td>Required</td><td><a href="#first-policy">Make your first policy</a></td></tr>
+                    </tbody>
+                </table></div>
+
+                <h3>Part 4. Deliver software and settings</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>Software to install</td><td>Optional</td><td><a href="#project-capabilities">What DMS can do</a></td></tr>
+                        <tr><td>A policy is assigned</td><td>Optional</td><td><a href="#guide-policies">Policies</a></td></tr>
+                        <tr><td>The protection engine is ready</td><td>Optional</td><td><a href="#workstation-protection">Protection (DMS Freeze)</a></td></tr>
+                        <tr><td>Printers reach the PCs</td><td>Optional</td><td><a href="#guide-printing">Printing</a></td></tr>
+                    </tbody>
+                </table></div>
+                <p>The protection engine is built by DMS itself, so you need no extra tools.</p>
+
+                <h3>How to use the Getting started page</h3>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/getting-started-page.svg') }}" alt="Drawing of the Getting started page with five numbered callouts: the progress bar, the production checkbox, the Next step card with its buttons, the list of parts and steps, and the Skip button of an optional step." loading="lazy">
+                    <figcaption>The Getting started page. The numbers are explained below.</figcaption>
+                </figure>
+                <ol class="dk-steps">
+                    <li><strong>Progress.</strong> Shows how many required and optional steps are done.</li>
+                    <li><strong>Ready for production.</strong> When every required step is done, an administrator ticks "This system is ready for production". The choice is written to the audit log. If a required step breaks later, the page shows "Was ready, now needs attention".</li>
+                    <li><strong>Next step.</strong> The first step that is not done, with a button that opens the right page. When you follow it, a bar at the top of that page brings you back to Getting started.</li>
+                    <li><strong>Parts and steps.</strong> Every step with its state. Open the details of a step to read how to do it, then use Check again.</li>
+                    <li><strong>Skip.</strong> An optional step you do not need can be skipped. Use Undo skip to bring it back.</li>
+                </ol>
+                <p>After the first sign-in, a banner on Overview leads you to this page. "Skip setup for now" hides the banner for you only. The page stays in the menu under Overview.</p>
+            </section>
+
             <section id="quick-start" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Getting started</p>
                 <h2>Install, prepare, enroll, first policy</h2>
@@ -497,7 +583,7 @@
                     <li><strong>Check:</strong> <code>sudo dmsctl version</code> shows the installed version and the newest stable release.</li>
                     <li><strong>Upgrade:</strong> <code>sudo dmsctl upgrade</code> installs the newest stable release: database dump, build, migrations, health check, and the previous version back if something fails.</li>
                     <li><strong>Going back:</strong> downgrades are refused, because database changes are not undone. Restore a backup made with the older version instead.</li>
-                    <li><strong>From GitHub:</strong> an organisation can let GitHub install each stable release on its server after a person approves it (<code>docs/RELEASING.md</code>). It is off until configured.</li>
+                    <li><strong>From GitHub:</strong> an organization can let GitHub install each stable release on its server after a person approves it (<code>docs/RELEASING.md</code>). It is off until configured.</li>
                 </ul>
                 <p>Try every new release on a test server first, and read its changelog.</p>
 
@@ -587,7 +673,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li><strong>Groups</strong> collect devices so you assign policies and packages once. The kiosk lockdown bundle combines several policies for labs and kiosks.</li>
                     <li><strong>Software Packages</strong> hold versions with hashes, detection rules and install arguments. Deploy a version to a device, a group or all devices, and follow it in Jobs.</li>
                     <li><strong>App catalog</strong> (Software Packages, App catalog): common free apps such as Chrome, Firefox, 7-Zip, VLC, LibreOffice and VS Code. Add creates a winget package that installs for the whole PC; any other winget id can be added too. The PCs need internet access and App Installer (winget).</li>
-                    <li><strong>Import from URL</strong>: paste an installer's download link. DMS downloads the MSI or EXE onto its server, checks it, recognises Inno Setup, NSIS, WiX and Squirrel installers and suggests the silent switches. PCs then download the file from DMS, also without internet access.</li>
+                    <li><strong>Import from URL</strong>: paste an installer's download link. DMS downloads the MSI or EXE onto its server, checks it, recognizes Inno Setup, NSIS, WiX and Squirrel installers and suggests the silent switches. PCs then download the file from DMS, also without internet access.</li>
                     <li>A version's detection check (file, product_code, registry key path|value name|expected value, version file path|minimum version) tells the PC whether the install really worked.</li>
                     <li><strong>Agent Delivery</strong> uploads or auto-builds agent releases, activates them, creates installers, pushes updates and tests connectivity. Autobuild needs the .NET SDK 10.x (x64) on the build host.</li>
                     <li><strong>Branch relays</strong> (Devices, Branch relays) let remote sites check in through a local relay and deliver results later, up to 7 days after the device signed them. See the log entry "Branch relays" below.</li>
@@ -681,7 +767,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li>After the restart the agent reports the PC as domain-joined at its next check-in. Now you can install the sign-in tile.</li>
                 </ol>
                 <h3 id="signin-availability">When DMS cannot be reached</h3>
-                <p>Choose the behaviour in <strong>Windows sign-in, Settings, If the service is unreachable</strong>, then press <strong>Configure</strong> for the PCs. Changing a password never falls back: it always needs DMS.</p>
+                <p>Choose the behavior in <strong>Windows sign-in, Settings, If the service is unreachable</strong>, then press <strong>Configure</strong> for the PCs. Changing a password never falls back: it always needs DMS.</p>
                 <ul class="dk-list">
                     <li><strong>Deny</strong> (default, recommended): the tile says the sign-in service is unavailable and nobody signs in with it. Nothing is checked against a stale copy of the password.</li>
                     <li><strong>Offline grace</strong>: a person who DMS verified successfully on <em>this</em> PC within the last N hours (1 to 720, default 24) can still sign in. The PC keeps only a keyed hash of the user name and a time, protected by Windows, readable by the system only, never a password or password hash. Anyone else is denied.</li>
@@ -768,7 +854,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                 <ul class="dk-list">
                     <li><strong>Group Policy objects:</strong> every GPO with status, version, links, how many PCs applied it and conflict warnings. Create, rename, turn the computer or user part on or off, and delete (DMS takes a backup first; type the name to confirm). Default Domain Policy and Default Domain Controllers Policy are read-only.</li>
                     <li><strong>GPO detail, Settings tab:</strong> add, change or remove settings from the ready-made list (for example Disable CMD, Task Manager, Registry Editor, Control Panel, Run; block USB storage and AutoPlay; Windows Update, Defender, telemetry, Remote Desktop, OneDrive) or as an advanced registry entry. If someone changed the GPO elsewhere since you opened it, saving is refused so nothing is overwritten.</li>
-                    <li><strong>Organisation:</strong> the domain's OU tree with the PCs in each OU and the GPOs that apply to them. See the next section.</li>
+                    <li><strong>Organization:</strong> the domain's OU tree with the PCs in each OU and the GPOs that apply to them. See the next section.</li>
                     <li><strong>Settings list:</strong> add, edit and delete your own ready-made settings next to the built-in ones, and import Administrative Templates (an ADMX file with its ADML file): their settings appear in every GPO under Imported Administrative Templates, grouped by the template's categories.</li>
                     <li><strong>GPO detail, Filtering tab:</strong> choose the security groups the GPO applies to (instead of Authenticated Users) and a WMI filter. Computers always keep read access to the GPO, so their own settings keep working. Built-in GPOs are never changed.</li>
                     <li><strong>WMI filters:</strong> create filters such as "Windows 11 only" (WQL queries each PC runs); link one to a GPO on its Filtering tab. A filter a GPO uses cannot be deleted.</li>
@@ -778,8 +864,8 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li>The refresh applies computer settings at once. User settings reach a person at the next sign-in or at Windows' own background refresh, about every 90 minutes, so a new user GPO can be missing from the report until then.</li>
                 </ul>
 
-                <h3 id="gpo-organisation">3. Organisation: OUs, PCs and GPOs</h3>
-                <p>Open <strong>Group Policy, Organisation</strong>. On the left is the OU tree: each OU shows how many PCs it holds (with the OUs inside it) and how many GPOs are linked to it. Find an OU by name, and open or close branches; the tree remembers what you closed. Pick an OU to open it on the right.</p>
+                <h3 id="gpo-organisation">3. Organization: OUs, PCs and GPOs</h3>
+                <p>Open <strong>Group Policy, Organization</strong>. On the left is the OU tree: each OU shows how many PCs it holds (with the OUs inside it) and how many GPOs are linked to it. Find an OU by name, and open or close branches; the tree remembers what you closed. Pick an OU to open it on the right.</p>
                 <ul class="dk-list">
                     <li><strong>Header:</strong> where the OU sits, its counts, and Rename, Move (with everything inside it), Block inheritance, Refresh Group Policy and Collect reports on its PCs, and Delete (only an empty OU).</li>
                     <li><strong>PCs in this OU:</strong> each PC with whether DMS manages it and if it is online, and a Move to list. <strong>Add PCs to this OU</strong> lists the computers elsewhere in the domain: tick them (up to 25) and add them in one go. A PC appears once it has joined the domain. <strong>Computers in no OU</strong> (under the tree) are the ones that only get the domain's GPOs.</li>
@@ -800,7 +886,7 @@ Students
 
                 <h3 id="gpo-permissions">Permissions</h3>
                 <ul class="dk-list">
-                    <li><code>gpo.view</code>: see GPOs, the Organisation page, history and reports.</li>
+                    <li><code>gpo.view</code>: see GPOs, the Organization page, history and reports.</li>
                     <li><code>gpo.manage</code>: every change, the domain connection and PC refresh or report.</li>
                 </ul>
 
@@ -808,7 +894,7 @@ Students
                 <ol class="dk-steps">
                     <li>Create the GPO "Students - restrictions".</li>
                     <li>On its Settings tab add <strong>Prevent access to the command prompt</strong> (a user setting) and press Save settings.</li>
-                    <li>On <strong>Organisation</strong> open the students' OU and link it under <strong>Link a GPO here</strong> (or make the GPO right there with <strong>Create and link</strong>).</li>
+                    <li>On <strong>Organization</strong> open the students' OU and link it under <strong>Link a GPO here</strong> (or make the GPO right there with <strong>Create and link</strong>).</li>
                     <li>On the student PC's Device Detail press <strong>Refresh Group Policy now</strong>, then check the report: the GPO is listed as applied. A student who signs in can no longer open cmd.</li>
                 </ol>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">DMS policies and GPOs</strong>If a DMS policy and a GPO set the same registry value they overwrite each other. Both pages show a conflict warning, with how many PCs get both (a conflict on PCs the GPO does not reach is shown but not counted); keep each setting in one place. The policy page also warns when another DMS policy sets the same value differently. On a frozen PC a refresh lasts only until the next restart unless it runs in a maintenance window.</div></x-ui.alert>
@@ -875,7 +961,7 @@ Students
                 <p>A PC that was in the group before (same hardware ID and serial number, silent for 15 minutes) gets its old record back. When DMS itself re-images a PC, the seal is removed and DMS enrols the PC with its own token (needs protection engine 0.7.1).</p>
 
                 <h3 id="imaging-readiness">Readiness</h3>
-                <p><strong>Readiness</strong> lists what has been proven in your organisation: a virtual and a physical PC re-imaged, a domain rejoin, a capture, a kit enrollment, few failures, nothing stalled and HTTPS downloads. Imaging stays a pilot until every line is green.</p>
+                <p><strong>Readiness</strong> lists what has been proven in your organization: a virtual and a physical PC re-imaged, a domain rejoin, a capture, a kit enrollment, few failures, nothing stalled and HTTPS downloads. Imaging stays a pilot until every line is green.</p>
 
                 <h3 id="imaging-permissions">Permissions</h3>
                 <ul class="dk-list">
@@ -922,17 +1008,17 @@ Students
                     <li><strong>PaperCut (optional).</strong> <span>Connect your own PaperCut server (read only: health, printers in error, username check) and add the DMS address to the allowed addresses of PaperCut. On the PaperCut client page, upload the client folder of your own PaperCut server as a ZIP and tick the groups that get it. DMS ships nothing of PaperCut.</span></li>
                 </ul>
                 <h3 id="guide-print-profiles">Print profiles: printers with their settings, for groups and PCs</h3>
-                <p><span>A print profile is a ready-made printer setup that you give to groups or single PCs. It holds the printers, how each one prints, the default printer and the PaperCut server. Make one profile per kind of room or department, for example "Labs, black and white" and "Staff, colour".</span></p>
+                <p><span>A print profile is a ready-made printer setup that you give to groups or single PCs. It holds the printers, how each one prints, the default printer and the PaperCut server. Make one profile per kind of room or department, for example "Labs, black and white" and "Staff, color".</span></p>
                 <ol class="dk-steps">
                     <li><strong>Make the profile.</strong> <span>In Printing, Print profiles, click New print profile and give it a name.</span></li>
                     <li><strong>Choose the printers.</strong> <span>Tick existing printers, or paste a printer address at the top of the page to add one.</span></li>
-                    <li><strong>Choose how they print.</strong> <span>Click a ready-made setting (Save paper, Standard, Draft, Photo) or choose colour, two-sided, paper size, orientation, quality, pages per sheet and collate yourself. "Leave as it is" keeps what the printer already has.</span> <span>DMS writes only the values you choose: a value that an earlier profile wrote stays on the printer until a profile chooses another one.</span></li>
+                    <li><strong>Choose how they print.</strong> <span>Click a ready-made setting (Save paper, Standard, Draft, Photo) or choose color, two-sided, paper size, orientation, quality, pages per sheet and collate yourself. "Leave as it is" keeps what the printer already has.</span> <span>DMS writes only the values you choose: a value that an earlier profile wrote stays on the printer until a profile chooses another one.</span></li>
                     <li><strong>Choose a default printer (optional).</strong> <span>Set it once, so people may choose another one, or set it again at every sign-in.</span></li>
                     <li><strong>Give it to groups or PCs.</strong> <span>Save, then give the profile to a group or a PC. The PCs get it at their next check-in.</span></li>
                 </ol>
                 <ul class="dk-list">
                     <li><strong>When profiles disagree.</strong> <span>A PC gets the printers of all its profiles. For the settings of one printer, the default printer and PaperCut, a profile given to the PC itself wins over one given through a group; then the higher priority wins (0 to 1000); then the name. The profile page and the PC page show which profile wins.</span></li>
-                    <li><strong>Trays, paper types and vendor options.</strong> <span>Use "Read options" to let a PC read what one printer offers (nothing on the PC changes). The trays, paper types and the vendor's own options then appear under Advanced.</span></li>
+                    <li><strong>Trays, paper types and vendor options.</strong> <span>Use "Read options" to let a PC read what one printer offers (nothing on the PC changes). The trays, paper types and the vendor's own options then appear under Advanced. A printer that lists its trays as a job or document input bin (some Xerox models do) still gets them in the Paper tray menu.</span></li>
                     <li><strong>PrintTicket.</strong> <span>For every other setting, upload a Windows PrintTicket file, or use the settings a PC read. The choices of the profile are applied on top of it.</span></li>
                     <li><strong>PrintTickets list.</strong> <span>Under the table of print profiles, PrintTickets lists every PrintTicket that was uploaded or read from a PC, with its size, the profiles that use it and its date. Delete one that nobody uses. A PrintTicket that a profile still uses is refused and the profile is named.</span></li>
                     <li><strong>Share profiles.</strong> <span>Export a profile to a file and import it on another DMS server or organization. You see what will happen first: every value is checked with the same rules as the forms and each problem is listed in plain words. The imported profile starts turned off.</span></li>
@@ -943,12 +1029,12 @@ Students
                 <ul>
                     <li><strong>Paste an address.</strong> <span>On the Printers page, paste the address of a printer or a print server queue. DMS fills in the rest and opens "Who gets this printer".</span></li>
                     <li><strong>CUPS servers.</strong> <span>Turn on SSH for the server, confirm its host key, then import its queues. You can give the new printers to a group in the same step.</span></li>
-                    <li><strong>Windows print servers.</strong> <span>On Print servers, click List shared printers, tick the shares and add them. If the server asks for a sign-in, add a user name and password in the server settings; the password is stored encrypted and never shown again.</span></li>
+                    <li><strong>Windows print servers.</strong> <span>On Print servers, click List shared printers, tick the shares and add them. If the server asks for a sign-in, add a user name and password in the server settings; the password is stored encrypted and never shown again. A share name with a space needs agent 1.13.1 or newer on the PC; a PC with an older agent skips that printer and says so, and its other printers still sync.</span></li>
                     <li><strong>Many printers to one group.</strong> <span>On the Printers page, tick the printers, choose a group and click Give to group.</span></li>
                     <li><strong>Names and addresses.</strong> <span>A printer name is unique even when only capital letters differ, because Windows treats "Lab 1" and "lab 1" as the same printer. In the IPP address you can also paste an http:// or https:// address: DMS saves it as ipp:// or ipps://. The Printers list and the printer page also show the print profiles that contain a printer. Deleting a printer names the profiles that lose it, and a profile left with no printers shows the warning "This profile has no printers."</span></li>
                     <li><strong>Which PCs are behind a number.</strong> <span>On the Printing page, click any number under PCs by printer sync status to see those PCs and what went wrong on each.</span></li>
                     <li><strong>PaperCut end to end.</strong> <span>The PaperCut card and the PaperCut client page check every step, from the connector to the client settings on each PC, and link the next thing to do. Each PC page says whether the client is installed and which PaperCut server it uses.</span></li>
-                    <li><strong>What is supported.</strong> <span>Windows PCs only. Printers by host name or IPv4 address, over IPP, IPPS, SMB shares, raw port 9100 or LPR. Share names without spaces.</span></li>
+                    <li><strong>What is supported.</strong> <span>Windows PCs only. Printers by host name or IPv4 address, over IPP, IPPS, SMB shares, raw port 9100 or LPR. Share names may have spaces (agent 1.13.1 or newer).</span></li>
                 </ul>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Windows security is never lowered</strong>DMS refuses any policy or Group Policy setting that would let standard users install printer drivers or turn off print encryption. If Windows 11 cannot print to a Samba share, use IPP instead; do not use the named-pipe workaround.</div></x-ui.alert>
                 <p><strong>Firewall on the print server.</strong> <span>Open port 631 from the PCs (IPP), ports 445 and 135 plus the Samba RPC port range for SMB printing, and port 22 from the DMS server only.</span></p>
@@ -1013,7 +1099,7 @@ Students
                 <h2>Assets and helpdesk</h2>
                 <ul class="dk-list">
                     <li><strong>Asset Register:</strong> enrolled computers appear by themselves from the agent inventory. Add other equipment by hand or by CSV (preview first). Each asset has a history, and you can print barcode labels. Warranty dates are entered by you.</li>
-                    <li><strong>Licences and replacement planning:</strong> compare installs with seats, and list old computers by thresholds that you set.</li>
+                    <li><strong>Licenses and replacement planning:</strong> compare installs with seats, and list old computers by thresholds that you set.</li>
                     <li><strong>Helpdesk:</strong> tickets (incident, request, change, maintenance) with SLA targets you configure, comments, attachments and links to devices and assets. Critical protection, security and patch events open an incident by themselves. A secret-link form lets people without an account send requests.</li>
                     <li>An AI assistant may draft replies. A person must publish them.</li>
                 </ul>
@@ -1156,8 +1242,18 @@ deploy/scripts/dmsctl upgrade    # with automatic rollback</code></pre><button t
                     <li><strong>Leave.</strong> "Remove from DMS and the domain" on the device page takes the PC out of management (below).</li>
                 </ol>
                 <p>Service path: <code>C:\Program Files\DMS Agent\Dms.Agent.Service.exe</code></p>
+                <h3 id="agent-code-signing">Agent code signing</h3>
+                <p>This server makes its own code-signing certificate and signs the DMS programs (Dms.*.exe and Dms.*.dll) of every agent it builds. The agent then trusts that one certificate on the PC, for code signing only, so Windows shows a verified publisher for DMS programs and any change to a signed file is detected. Settings, Certificates and trust has the card <em>Agent code signing</em>: thumbprint, valid until, how many PCs trust it, and Replace (password confirmation, audited).</p>
+                <ul class="dk-list">
+                    <li>An own certificate does not improve SmartScreen or antivirus reputation. Those services only know certificates from public authorities. It does give a verified publisher on the PCs of this server, tamper evidence, and a basis for App Control publisher rules.</li>
+                    <li>The certificate is created automatically at install, at upgrade and before a build. Its private key is stored encrypted with APP_KEY and never leaves the server. Back up <code>.env</code> and <code>storage/app/pki</code> together (dmsctl backup does).</li>
+                    <li>The PCs get the public certificate through a signed command (job <em>Trust DMS code signing</em>) at their next check-in. It goes into Trusted Publishers and Trusted Root on that PC. Its usage is code signing only, so Windows does not accept it for websites or anything else. An agent older than 1.14.0 simply does not install it.</li>
+                    <li>Agent delivery shows for each release whether it is signed and by which thumbprint. A server without a signer (osslsigncode on Linux, PowerShell on Windows) builds an unsigned agent and says so.</li>
+                    <li>Replacing the certificate: build and push a new agent. PCs trust the new certificate first and remove the old one after they run a build signed with the new one.</li>
+                    <li>When an agent is uninstalled it removes this certificate from the PC.</li>
+                </ul>
                 <h3 id="remove-from-dms">Remove a PC from DMS and the domain</h3>
-                <p>Device page, Danger Zone, "Remove from DMS and the domain" (permission devices.decommission). Use it when a PC leaves the organisation. DMS shows what it will do on this PC; you confirm with a reason, the PC name and your password.</p>
+                <p>Device page, Danger Zone, "Remove from DMS and the domain" (permission devices.decommission). Use it when a PC leaves the organization. DMS shows what it will do on this PC; you confirm with a reason, the PC name and your password.</p>
                 <ol class="dk-steps">
                     <li>DMS Native Protection and the protection engine are removed. The PC may restart; DMS waits until it reports the protection gone.</li>
                     <li>Temporary administrator rights are removed.</li>
@@ -1256,6 +1352,29 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                 </ul>
             </section>
 
+            <section id="debug-path" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>When something does not work: check in this order</h2>
+                <p class="dk-lead">Most problems are found in the first two stages. Go down the list and stop at the first stage that is not OK: fixing it often fixes everything below it.</p>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/debug-path.svg') }}" alt="Flowchart: check six stages from top to bottom. 1 the server and its background services, 2 HTTPS and the address, 3 the agent on the PC, 4 the job result, 5 the module's own page, 6 the audit log. Stop at the first stage that is not OK." loading="lazy">
+                    <figcaption>The debugging order. Stop at the first stage that is not OK.</figcaption>
+                </figure>
+                <ol class="dk-steps">
+                    <li><strong>The server and its background services.</strong> On the server run the two commands below. Every service must be healthy. The scheduler and the queue worker write a heartbeat; if one stops, a "Required services are not running" notice appears at the top of the dashboard. Restart with <code translate="no">sudo dmsctl restart</code> and read the log of the service that fails.
+                        <div class="dk-code"><pre><code>sudo dmsctl status
+sudo dmsctl logs</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                        <span class="dk-muted">Add a service name to read one log, for example <code translate="no">sudo dmsctl logs agent-backend</code>. <code translate="no">sudo dmsctl doctor</code> runs a wider check.</span>
+                    </li>
+                    <li><strong>HTTPS, the certificate and the address PCs use.</strong> Open <strong>Settings, Certificates and trust</strong> and compare the addresses of the server certificate with the address in the install command. The agent refuses a certificate made for another address. Check that the PC can reach the server on TCP 443 with a name it can resolve (see <a href="#before-enroll">Prepare the server</a> and <a href="#server-mode">Server mode</a>).</li>
+                    <li><strong>The agent on the PC.</strong> Open <strong>Devices</strong>: the Last Check-in of the PC tells you if it talks to the server. If it does not, on the PC open Windows Event Viewer, Windows Logs, Application: the DMS agent service writes its messages there. A refused enrollment token is written to <code translate="no">C:\ProgramData\DMS\Diagnostics\last-enrollment-error.txt</code>. On the server open <strong>Agent delivery</strong> and press <strong>Run Connectivity Test</strong>. If the agent is old or broken, install it again with a fresh command from Enroll Devices.</li>
+                    <li><strong>The job.</strong> Open <strong>Jobs</strong>, then the job: every PC has its own run with its state, output and last error. A job shown as canceled or expired explains itself in that last error (see <a href="#troubleshooting">Troubleshooting</a>). Fix the cause, then run it again.</li>
+                    <li><strong>The module's own page.</strong> Each module checks its own setup: the <strong>Set up printing</strong> checklist on Printing, <strong>Imaging readiness</strong> on Imaging, <strong>Protection readiness</strong> under Protection, and the <strong>Test</strong> button on each connection under Settings, Integrations. They say in plain words what is missing.</li>
+                    <li><strong>The audit log.</strong> Open <strong>Audit logs</strong> to see who changed what and when, for example a policy, a setting or a certificate that was changed just before the problem began. It cannot be edited.</li>
+                </ol>
+                <p>Still stuck? Write down the PC, the job, the time and the exact message, then look in <a href="#troubleshooting">Troubleshooting</a> and the <a href="#runbooks">Embedded runbooks</a>. The <a href="{{ route('admin.getting-started') }}">Getting started page</a> also shows quickly if a basic step has broken.</p>
+            </section>
+
             <section id="troubleshooting" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Reference</p>
                 <h2>Troubleshooting</h2>
@@ -1267,7 +1386,7 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <li>If auto-build fails with disk errors, free space or reduce publish footprint.</li>
                     <li>If the sign-in tile install is refused, the PC is not domain-joined yet. Join it first (see <a href="#guide-windows-signin">Windows sign-in</a>).</li>
                     <li>If a sweep shows no results, wait 1 to 2 minutes and reload. A sweep only runs after someone clicks Discover with sweep.</li>
-                    <li>A job shows <strong>cancelled</strong> or <strong>expired</strong> although nobody cancelled it: housekeeping closes jobs that can never finish every 15 minutes. Cancelled means the device was deleted or the job was cancelled; expired means the device did not pick it up before the job expired, or picked it up and sent no answer within 24 hours (setting <code>jobs.stale_running_hours</code>). The reason is in the run's last error. Re-run it if it is still needed.</li>
+                    <li>A job shows <strong>canceled</strong> or <strong>expired</strong> although nobody canceled it: housekeeping closes jobs that can never finish every 15 minutes. Canceled means the device was deleted or the job was canceled; expired means the device did not pick it up before the job expired, or picked it up and sent no answer within 24 hours (setting <code>jobs.stale_running_hours</code>). The reason is in the run's last error. Re-run it if it is still needed.</li>
                     <li>If the Group Policy menu is missing, no Samba AD connection is enabled. If its pages show "changes are unavailable", open Group Policy, Domain connection: the banner says what is missing (Administrator login, trusted host key, or the Samba tools).</li>
                     <li>If a PC's Group Policy report fails, the PC is not domain-joined or its agent is older than 1.7.9.</li>
                     <li>If a new user GPO is missing from a PC's report after Refresh Group Policy now, the person has not signed in again yet. User settings arrive at the next sign-in or at Windows' own refresh, about every 90 minutes.</li>
@@ -1286,16 +1405,17 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                 <h2>Embedded runbooks</h2>
                 @php
                     $runbookClass = 'dk-runbook max-h-[36rem] overflow-auto text-sm leading-6 [&_h1]:mt-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1 [&_pre]:mt-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-100 [&_pre]:p-3 [&_table]:mt-2 [&_th]:border [&_th]:px-2 [&_td]:border [&_td]:px-2 [&_a]:text-skyline [&_a]:underline';
-                    $renderRunbook = fn (string $text): string => \Illuminate\Support\Str::markdown(\App\Support\RunbookLocalizer::localize($text, app()->getLocale()), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
-                    $runbooks = ['Operations Runbook' => $operationsRunbook, 'Architecture' => $architectureDoc, 'Functions Guide' => $functionsGuide, 'Docs Maintenance Policy' => $docsPolicy];
+                    $renderRunbook = fn (string $text): string => \Illuminate\Support\Str::markdown($text, ['html_input' => 'strip', 'allow_unsafe_links' => false]);
+                    $runbooks = ['Operations Runbook' => [$operationsRunbook, $docsTranslated['operationsRunbook'] ?? false], 'Architecture' => [$architectureDoc, $docsTranslated['architectureDoc'] ?? false], 'Functions Guide' => [$functionsGuide, $docsTranslated['functionsGuide'] ?? false], 'Docs Maintenance Policy' => [$docsPolicy, $docsTranslated['docsPolicy'] ?? false]];
+                    $englishReferenceCount = collect($runbooks)->filter(fn ($entry) => ! $entry[1])->count();
                 @endphp
-                @if (app()->getLocale() !== 'en')
-                    <x-ui.alert tone="info" data-runbooks-english-only><span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">English reference</span> <span>The headings, the short steps and a summary of each guide below are in your language.</span> <span>The long technical explanations are an English reference text.</span> <span>Commands and file names stay exactly as written, so they can be copied as they are.</span></x-ui.alert>
+                @if (app()->getLocale() !== 'en' && $englishReferenceCount > 0)
+                    <x-ui.alert tone="info" data-runbooks-english-only><span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">English reference</span> <span>The guides marked English reference have no copy in your language yet and are shown in English.</span> <span>Commands and file names stay exactly as written, so they can be copied as they are.</span></x-ui.alert>
                 @endif
-                @foreach ($runbooks as $runbookTitle => $runbookText)
+                @foreach ($runbooks as $runbookTitle => [$runbookText, $runbookIsTurkish])
                     <details class="dk-details" @if ($loop->first) open @endif>
-                        <summary>{{ $runbookTitle }}@if (app()->getLocale() !== 'en') <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800"><span>English reference</span></span>@endif</summary>
-                        <article {!! app()->getLocale() === 'en' ? 'lang="en" ' : '' !!}translate="no" class="{{ $runbookClass }}">{!! $renderRunbook($runbookText) !!}</article>
+                        <summary>{{ $runbookTitle }}@if (app()->getLocale() !== 'en' && ! $runbookIsTurkish) <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800"><span>English reference</span></span>@endif</summary>
+                        <article {!! $runbookIsTurkish ? 'lang="tr" ' : (app()->getLocale() === 'en' ? 'lang="en" ' : '') !!}translate="no" class="{{ $runbookClass }}">{!! $renderRunbook($runbookText) !!}</article>
                     </details>
                 @endforeach
             </section>

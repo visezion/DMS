@@ -15,6 +15,9 @@ abstract class TestCase extends BaseTestCase
 
         // Pages must render without built frontend assets (CI never runs `npm run build`).
         $this->withoutVite();
+
+        // Key files made by a test (the code-signing key that `dms:trust-root ensure` creates, PKI keys) never go to the real storage folder.
+        config(['dms.pki.dir' => sys_get_temp_dir().DIRECTORY_SEPARATOR.'dms-test-pki-'.getmypid()]);
     }
 
     protected function tearDown(): void

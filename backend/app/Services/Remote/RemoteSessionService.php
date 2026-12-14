@@ -134,7 +134,7 @@ class RemoteSessionService
         $user = $this->human($actor, 'cancel', $device);
         $this->need($user, 'remote.start');
         if (! in_array($session->status, ['awaiting_approval', 'awaiting_consent', 'ready'], true)) {
-            throw new RemoteException('state', 'Only a session that has not been opened can be cancelled. End it instead.', 409);
+            throw new RemoteException('state', 'Only a session that has not been opened can be canceled. End it instead.', 409);
         }
         $session->update(['status' => 'cancelled', 'ended_at' => now(), 'ended_by' => 'technician']);
         $this->audit->log('remote.session.cancelled', 'remote_session', (string) $session->id, null, ['device_id' => $session->device_id], $user->id);

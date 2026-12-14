@@ -30,6 +30,12 @@ class NoteController extends Controller
         ]);
     }
 
+    /** @return array<string,string> field names in validation messages: "The note title field is required." */
+    private function noteLabels(): array
+    {
+        return ['title' => trans('validation.labels.field_note_title'), 'body' => trans('validation.labels.field_note_body')];
+    }
+
     public function createNote(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
         $tenantId = app(TenantContext::class)->tenantId();
@@ -38,7 +44,7 @@ class NoteController extends Controller
             'title' => ['required', 'string', 'max:180'],
             'body' => ['required', 'string', 'max:20000'],
             'is_pinned' => ['nullable', 'boolean'],
-        ], [], ['body' => trans('validation.labels.field_note_body')]);
+        ], [], $this->noteLabels());
 
         $note = AdminNote::query()->create([
             'id' => (string) Str::uuid(),
@@ -60,7 +66,7 @@ class NoteController extends Controller
             'title' => ['required', 'string', 'max:180'],
             'body' => ['required', 'string', 'max:20000'],
             'is_pinned' => ['nullable', 'boolean'],
-        ]);
+        ], [], $this->noteLabels());
 
         $note = AdminNote::query()->findOrFail($noteId);
         $before = $note->toArray();

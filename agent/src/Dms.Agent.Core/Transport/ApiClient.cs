@@ -853,6 +853,7 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
             ["device_key_storage"] = "dpapi_machine",
             ["policy_version"] = policy.Version,
             ["run_command_enabled"] = policy.RunCommand.Enabled,
+            ["code_signing"] = Dms.Agent.Core.CodeSigning.CodeSigningReport.Current(),
             ["events"] = events.Take(20).Select(e => new { at = e.At.ToString("O"), kind = e.Kind, detail = e.Detail }).ToArray(),
         };
     }

@@ -1,5 +1,5 @@
 @php
-    $label = ['awaiting_approval' => 'Waiting for approval', 'awaiting_consent' => 'Waiting for the person at the PC to answer', 'ready' => 'Ready to open', 'active' => 'Open', 'ended' => 'Ended', 'declined' => 'Declined', 'expired' => 'Expired', 'failed' => 'Failed', 'cancelled' => 'Cancelled'];
+    $label = ['awaiting_approval' => 'Waiting for approval', 'awaiting_consent' => 'Waiting for the person at the PC to answer', 'ready' => 'Ready to open', 'active' => 'Open', 'ended' => 'Ended', 'declined' => 'Declined', 'expired' => 'Expired', 'failed' => 'Failed', 'cancelled' => 'Canceled'];
     $consent = ['not_required' => 'Not required by the rule', 'pending' => 'Asked, no answer yet', 'granted' => 'The person said yes', 'denied' => 'The person said no', 'timeout' => 'Nobody answered (counts as no)', 'no_user' => 'Nobody is signed in', 'notified' => 'The person was told', 'failed' => 'The PC could not ask'];
     $open = in_array($session->status, ['awaiting_approval', 'awaiting_consent', 'ready', 'active'], true);
 @endphp

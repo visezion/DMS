@@ -1,7 +1,8 @@
-@props(['title', 'description' => null, 'icon' => null, 'eyebrow' => null, 'help' => null])
+@props(['title', 'description' => null, 'icon' => null, 'eyebrow' => null, 'help' => null, 'dataTitle' => false])
 {{--
     Page header used by every top-level page: icon, one h1, a short description and the primary actions (the slot).
     The visible description is one short line; the full explanation (`help`, or a long description) opens from a small "?" button.
+    dataTitle: the title is a name typed by an admin (a package, a PC): it is shown as written in every language.
     Usage: <x-ui.page-header title="Devices" description="..." icon="monitor" help="(optional longer explanation)"> <x-ui.button ...>Enroll</x-ui.button> </x-ui.page-header>
 --}}
 @php
@@ -25,7 +26,7 @@
         @endif
         <div class="min-w-0">
             @if ($eyebrow)<p class="ds-page-header__eyebrow">{{ $eyebrow }}</p>@endif
-            <h1>{{ $title }}</h1>
+            <h1 @if ($dataTitle) translate="no" @endif>{{ $title }}</h1>
             @if ($shortText !== '' || $hasMore)
                 <div class="ds-page-header__descrow">
                     @if ($shortText !== '')<p class="ds-page-header__desc">{{ $shortText }}</p>@endif
@@ -35,7 +36,7 @@
                                 <x-icon name="circle-help" :size="16" />
                             </summary>
                             <div class="ds-help__panel" role="note">
-                                <p class="ds-help__title">About {{ $title }}</p>
+                                <p class="ds-help__title">{!! $dataTitle ? '<span>About</span> <span translate="no">'.e($title).'</span>' : 'About '.e($title) !!}</p>
                                 @if ($helpSlot)
                                     {{ $helpSlot }}
                                 @elseif ($helpEntry)

@@ -51,6 +51,14 @@ class AgentReleaseCommand extends Command
         if ($version === '' || strlen($version) > 100) {
             return $this->failWith('Give the version to build, e.g. dms:agent:release build 1.7.0');
         }
+        // Same rule as the dashboard build: this command compiles the agent source of this DMS release, so a lower number would make
+        // printing, imaging and Group Policy refuse every PC that installs it (TESTPC reported 1.0.0 on 2026-12-11).
+        if (! preg_match('/^\d{1,5}\.\d{1,5}\.\d{1,5}(\.\d{1,5})?$/', $version)) {
+            return $this->failWith('The version must look like 1.2.3 (numbers separated by dots). No build was started.');
+        }
+        if (version_compare($version, AgentVersionGuard::SOURCE_FEATURE_LEVEL, '<')) {
+            return $this->failWith('The version must be '.AgentVersionGuard::SOURCE_FEATURE_LEVEL.' or higher: this build contains the current agent. No build was started.');
+        }
 
         $this->info("Building agent {$version} ...");
         $build = $builder->build($version, (string) $this->option('runtime'));
@@ -77,6 +85,7 @@ class AgentReleaseCommand extends Command
             'size_bytes' => $build['size_bytes'],
             'sha256' => $build['sha256'],
             'notes' => AgentBuildService::releaseNote('Built with dms:agent:release', $build),
+            'signed_thumbprint' => $build['signed_thumbprint'] ?? null,
             'is_active' => false,
         ]);
         if (! $this->option('no-activate')) {

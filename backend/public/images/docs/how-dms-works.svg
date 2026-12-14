@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" role="img" aria-labelledby="hw-title hw-desc" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <title id="hw-title">How DMS works</title>
+  <desc id="hw-desc">The administrator's browser opens the DMS server dashboard. The server holds the dashboard, the scheduler, the queue worker and the database. Agents on the PCs check in to the server over HTTPS and receive signed jobs. Optional: a directory (LDAP or OpenLDAP), Samba AD and a print server connect to the server.</desc>
+  <defs>
+    <marker id="hw-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="520" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="480" y="30" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">How DMS works</text>
+
+  <!-- Admin browser -->
+  <rect x="25" y="190" width="170" height="90" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+  <text x="110" y="228" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Administrator</text>
+  <text x="110" y="250" text-anchor="middle" font-size="13" fill="#0f172a">web browser</text>
+
+  <!-- DMS server -->
+  <rect x="290" y="70" width="380" height="380" rx="10" fill="#eff6ff" stroke="#1d4ed8" stroke-width="3"/>
+  <text x="480" y="98" text-anchor="middle" font-size="16" font-weight="700" fill="#1d4ed8">DMS server (your own server)</text>
+  <g stroke="#1d4ed8" stroke-width="2" fill="#dbeafe">
+    <rect x="320" y="120" width="320" height="56" rx="6"/>
+    <rect x="320" y="192" width="320" height="56" rx="6"/>
+    <rect x="320" y="264" width="320" height="56" rx="6"/>
+    <rect x="320" y="336" width="320" height="56" rx="6" fill="#e0e7ff"/>
+  </g>
+  <g fill="#0f172a" text-anchor="middle">
+    <text x="480" y="143" font-size="14" font-weight="700">Dashboard and API</text>
+    <text x="480" y="162" font-size="12">the pages you use, and what agents talk to</text>
+    <text x="480" y="215" font-size="14" font-weight="700">Scheduler</text>
+    <text x="480" y="234" font-size="12">starts timed work (checks, cleanup, backups)</text>
+    <text x="480" y="287" font-size="14" font-weight="700">Queue worker</text>
+    <text x="480" y="306" font-size="12">does the slow work in the background</text>
+    <text x="480" y="359" font-size="14" font-weight="700">Database</text>
+    <text x="480" y="378" font-size="12">PCs, groups, policies, jobs, audit log</text>
+  </g>
+  <text x="480" y="425" text-anchor="middle" font-size="12" fill="#334155">Check with: sudo dmsctl status</text>
+
+  <!-- Agents -->
+  <rect x="765" y="150" width="170" height="150" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="2"/>
+  <text x="850" y="182" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">Agents</text>
+  <text x="850" y="204" text-anchor="middle" font-size="13" fill="#0f172a">on every managed</text>
+  <text x="850" y="222" text-anchor="middle" font-size="13" fill="#0f172a">Windows PC</text>
+  <text x="850" y="252" text-anchor="middle" font-size="12" fill="#334155">run signed jobs</text>
+  <text x="850" y="270" text-anchor="middle" font-size="12" fill="#334155">and report back</text>
+
+  <!-- Arrows -->
+  <g stroke="#475569" stroke-width="2.5" fill="none" marker-end="url(#hw-arrow)" marker-start="url(#hw-arrow)">
+    <line x1="197" y1="235" x2="288" y2="235"/>
+    <line x1="672" y1="225" x2="763" y2="225"/>
+  </g>
+  <text x="242" y="222" text-anchor="middle" font-size="12" fill="#334155">HTTPS</text>
+  <text x="717" y="204" text-anchor="middle" font-size="12" fill="#334155">HTTPS</text>
+  <text x="717" y="250" text-anchor="middle" font-size="12" fill="#334155">check-in</text>
+
+  <!-- Optional connections -->
+  <g stroke="#64748b" stroke-width="2" stroke-dasharray="6 4" fill="#f8fafc">
+    <rect x="25" y="340" width="190" height="52" rx="6"/>
+    <rect x="25" y="405" width="190" height="52" rx="6"/>
+    <rect x="745" y="340" width="190" height="52" rx="6"/>
+  </g>
+  <g fill="#0f172a" text-anchor="middle">
+    <text x="120" y="363" font-size="13" font-weight="700">Directory</text>
+    <text x="120" y="381" font-size="12">LDAP, OpenLDAP, SSO</text>
+    <text x="120" y="428" font-size="13" font-weight="700">Samba AD</text>
+    <text x="120" y="446" font-size="12">Windows domain, Group Policy</text>
+    <text x="840" y="363" font-size="13" font-weight="700">Print server</text>
+    <text x="840" y="381" font-size="12">CUPS or Samba, PaperCut</text>
+  </g>
+  <g stroke="#64748b" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#hw-arrow)" marker-start="url(#hw-arrow)">
+    <line x1="217" y1="366" x2="318" y2="340"/>
+    <line x1="217" y1="431" x2="318" y2="370"/>
+    <line x1="743" y1="366" x2="642" y2="350"/>
+  </g>
+  <g font-size="12" fill="#334155">
+    <rect x="25" y="478" width="34" height="18" rx="4" fill="#f8fafc" stroke="#64748b" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="68" y="492">Optional: connect only what you use</text>
+    <rect x="360" y="478" width="34" height="18" rx="4" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+    <text x="403" y="492">Always part of DMS</text>
+  </g>
+</svg>

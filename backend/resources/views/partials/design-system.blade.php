@@ -2,8 +2,8 @@
     DMS design system: tokens and components, inlined (critical CSS) so the layout and every shared component look right even when
     the compiled Tailwind build on a server is stale. Documented in docs/strategy/DESIGN_SYSTEM.md.
 
-    Rules: neutral greys, ONE accent (the brand primary colour from Settings > Branding), no gradients/glows, status is never
-    colour only (icon + words), 16px gutters on phones, visible focus. Dark theme = html[data-theme="dark"] (set by theme-init).
+    Rules: neutral grays, ONE accent (the brand primary color from Settings > Branding), no gradients/glows, status is never
+    color only (icon + words), 16px gutters on phones, visible focus. Dark theme = html[data-theme="dark"] (set by theme-init).
     No external fonts or icons: a system font stack and the inline Lucide icons (<x-icon>).
 --}}
 <style id="ds-styles">
@@ -41,7 +41,7 @@
     }
 
     /* Branding (App\Support\Branding): --brand-primary-strong / -on-strong / -on-dark are derived server-side so text and buttons
-       always reach 4.5:1 contrast, whatever primary colour was configured. The fallbacks are the stock sky-blue values. */
+       always reach 4.5:1 contrast, whatever primary color was configured. The fallbacks are the stock sky-blue values. */
     :root {
         --ds-accent-strong: var(--brand-primary-strong, #0369a1);
         --ds-accent-text: var(--brand-primary-strong, #0369a1);
@@ -298,7 +298,7 @@
     .ds-stat[data-tone="warning"] { border-color: var(--ds-warning-bd); }
     .ds-stat[data-tone="danger"] { border-color: var(--ds-danger-bd); }
 
-    /* ---- status badge: icon + words, never colour only --------------------------------------------------------------- */
+    /* ---- status badge: icon + words, never color only --------------------------------------------------------------- */
     .ds-badge {
         display: inline-flex; align-items: center; gap: 0.3rem; max-width: 100%; padding: 0.15rem 0.55rem; border-radius: 999px;
         border: 1px solid var(--ds-neutral-bd); background: var(--ds-neutral-bg); color: var(--ds-neutral-fg);

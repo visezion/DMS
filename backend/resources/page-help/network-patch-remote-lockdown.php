@@ -12,7 +12,7 @@ return [
         'sees' => [
             'Four tiles: number of subnets, addresses seen, unknown devices and switches.',
             'A red box appears when two devices (two MAC addresses) use the same IP address.',
-            'A grey note appears when no vendor list is loaded, so vendor names are missing.',
+            'A gray note appears when no vendor list is loaded, so vendor names are missing.',
             'Subnets table: subnet, name, VLAN, addresses seen out of possible hosts, enrolled, unknown, percent used, and address conflicts.',
             'Switches list: each switch with its address and whether the last read worked, failed or has not happened yet.',
         ],
@@ -171,8 +171,8 @@ return [
             'Approve or Decline an update, for every ring or for one chosen ring. Needs the patch approve permission.',
         ],
         'sees' => [
-            'Each update shows title, KB number, classification, size, release date and restart behaviour.',
-            'Badges: severity (critical red, important amber, moderate blue, low grey), how many PCs miss it, and status (waiting for a decision, approved, declined).',
+            'Each update shows title, KB number, classification, size, release date and restart behavior.',
+            'Badges: severity (critical red, important amber, moderate blue, low gray), how many PCs miss it, and status (waiting for a decision, approved, declined).',
             'A line "Ring decisions" lists per-ring decisions and marks automatic ones.',
         ],
         'know' => [
@@ -210,7 +210,7 @@ return [
         ],
         'sees' => [
             'Each run with its window and a note when it includes protected PCs.',
-            'Status badge: awaiting approval, scheduled, running, needs attention, completed, cancelled or rejected.',
+            'Status badge: awaiting approval, scheduled, running, needs attention, completed, canceled or rejected.',
         ],
         'know' => [
             'A run that includes protected PCs restarts them, so you confirm it with your password and it is approved at once.',
@@ -272,7 +272,7 @@ return [
         'sees' => [
             'Columns: when, computer, technician, tool and method, reason, person at the PC, and state.',
             'Person at the PC: not required, asked with no answer, said yes, said no, no answer (counts as no), nobody signed in, was told, or could not ask.',
-            'State: waiting for approval, waiting for the person, ready to open, open (with minutes after it ends), ended, declined, expired, failed or cancelled.',
+            'State: waiting for approval, waiting for the person, ready to open, open (with minutes after it ends), ended, declined, expired, failed or canceled.',
         ],
         'know' => [
             'DMS does not include MeshCentral, Guacamole or RustDesk. You install them yourself; DMS connects to them, asks for the reason, asks the person where the rule says so, and keeps the record.',
@@ -322,7 +322,7 @@ return [
         'purpose' => 'Decide when the person at the computer must agree to a remote session. A computer in several groups gets the strictest rule.',
         'actions' => [
             'Per group (and the Default row): choose the mode, the minutes allowed (5 to 1440) and whether the technician confirms with their password before the session opens, then Save.',
-            'Remove this rule deletes a rule so the row falls back to the default behaviour.',
+            'Remove this rule deletes a rule so the row falls back to the default behavior.',
         ],
         'sees' => [
             'One row for the default (computers with no group rule) and one per group.',
@@ -493,13 +493,13 @@ return [
         'purpose' => 'A relay on a branch network keeps devices working while the link to the server is down, queues their results and serves cached downloads. Register relays here and watch their status.',
         'actions' => [
             'Register a relay: relay id (must match Identity:RelayId on the relay), name, optional site, address devices use, client certificate serial and fingerprint, and notes. A one-time token is created.',
-            'New enrolment token (or Enrol again with a new key) creates a fresh one-time token. Revoke open token cancels an unused one.',
+            'New enrollment token (or Enrol again with a new key) creates a fresh one-time token. Revoke open token cancels an unused one.',
             'Disable and Enable pause or resume a relay.',
             'Revoke ends a relay for good, with an optional reason, after a confirmation.',
             'Edit details changes name, site, address, certificate details and notes.',
         ],
         'sees' => [
-            'Status badge: Online (green), No heartbeat (amber), Waiting for enrolment, Disabled or Revoked (red).',
+            'Status badge: Online (green), No heartbeat (amber), Waiting for enrollment, Disabled or Revoked (red).',
             'Last seen, queue waiting (and size), items refused by the server, download cache size, uptime and server link up or down.',
             'A red warning appears when the server refused queued items. Check the relay clock and the audit log (relay.queue.rejected).',
             'An amber warning appears when the oldest waiting item is old, so the relay is probably cut off from the server.',

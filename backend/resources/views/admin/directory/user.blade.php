@@ -5,7 +5,7 @@
     @if($readOnly)
         <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 mb-4 text-sm text-amber-900" data-readonly-note>
             This person comes from {{ $sourceLabel }} and is read-only here. Change it in the source directory; the next sync updates DMS.
-            @if($person->last_synced_at)<span class="block text-xs mt-1">Last synchronised {{ $person->last_synced_at->diffForHumans() }}.</span>@endif
+            @if($person->last_synced_at)<span class="block text-xs mt-1">Last synchronized {{ $person->last_synced_at->diffForHumans() }}.</span>@endif
             @if($person->missing_syncs > 0)<span class="block text-xs mt-1">Not found in the directory for {{ $person->missing_syncs }} sync(s) in a row.</span>@endif
         </div>
         @php
@@ -45,7 +45,7 @@
             @if($readOnly)<input value="{{ $ouPath }}" disabled class="{{ $inputClass }}">
             @else<select name="ou_id" @disabled(!$canManage) class="{{ $inputClass }}"><option value="">(none)</option>@foreach($ous as $ou)<option value="{{ $ou->id }}" @selected(old('ou_id', $person->ou_id) === $ou->id)>{{ $ou->path }}</option>@endforeach</select>@endif</div>
         @unless($readOnly)
-            <div class="md:col-span-2"><label class="text-xs uppercase text-slate-500">More details (one "name = value" per line, for example cost-centre = 4711)</label>
+            <div class="md:col-span-2"><label class="text-xs uppercase text-slate-500">More details (one "name = value" per line, for example cost-center = 4711)</label>
                 <textarea name="custom_attributes" rows="3" @disabled(!$canManage) class="{{ $inputClass }}">{{ old('custom_attributes', collect($person->custom_attributes ?? [])->map(fn ($v, $k) => $k.' = '.$v)->implode("\n")) }}</textarea>
                 @error('custom_attributes')<p class="mt-1 text-xs text-red-700" role="alert">{{ $message }} <span translate="no">{{ session('custom_attribute_lines') }}</span></p>@enderror</div>
         @endunless

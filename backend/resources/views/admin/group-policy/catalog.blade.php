@@ -6,7 +6,7 @@
     <div class="space-y-5" data-gpo-catalog>
         @include('admin.group-policy.partials.subnav', ['title' => 'Group Policy settings list', 'description' => 'The settings the GPO editor offers', 'icon' => 'list-checks'])
 
-        <x-ui.card title="Your own settings" icon="list-checks" description="Settings your organisation added. They appear in every GPO under &quot;Your own settings&quot;, with your label and allowed values." flush>
+        <x-ui.card title="Your own settings" icon="list-checks" description="Settings your organization added. They appear in every GPO under &quot;Your own settings&quot;, with your label and allowed values." flush>
             @if ($custom->isEmpty())
                 <x-ui.empty icon="list-checks" title="None yet" text="Add a setting below when the built-in list does not have what you need (any Administrative Template value works)." />
             @else

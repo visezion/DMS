@@ -254,8 +254,6 @@ class AppCatalogAndUrlImportTest extends TestCase
                 $missing[$phrase] = $name;
             }
         }
-        // The package detail page existed before: only the new detection help is checked there.
-        $missing = array_filter($missing, fn ($page, $phrase) => $page !== 'package detail' || str_contains($phrase, 'How the PC checks'), ARRAY_FILTER_USE_BOTH);
         $this->assertSame([], $missing);
     }
 

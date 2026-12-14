@@ -196,7 +196,7 @@ class PrintProfileController extends Controller
         $json = (string) $request->session()->pull('print_profile_import', '');
         $request->session()->forget('print_profile_import_plan');
         if ($json === '' || $request->input('action') === 'cancel') {
-            return redirect()->route('admin.printing.profiles.index')->with('status', 'Import cancelled.');
+            return redirect()->route('admin.printing.profiles.index')->with('status', 'Import canceled.');
         }
         $profile = $transfer->import($json, $request->user()?->id);
 
