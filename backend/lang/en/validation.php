@@ -100,6 +100,9 @@ return [
         'payload_json' => 'payload',
         // Field names as the forms label them (GUI test round 3: "The min ram gb field", "Queue field", "package field").
         'start_date' => 'start date',
+        'date' => 'date',
+        'start' => 'start time',
+        'end' => 'end time',
         'end_date' => 'end date',
         'local_start_time' => 'start time',
         'timezone' => 'time zone',
