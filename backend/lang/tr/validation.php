@@ -827,5 +827,11 @@ return [
         'payload' => 'yük',
         'preconditions' => 'ön koşullar',
         'rollback_metadata' => 'geri alma bilgileri',
+        'match_exe' => 'program dosya adları',
+        'match_path_contains' => 'yol metni',
+        'match_name_contains' => 'yüklü yazılım adı',
+        'seats_owned' => 'sahip olunan lisans sayısı',
+        'cost_per_seat' => 'lisans başına maliyet',
+        'currency' => 'para birimi etiketi',
     ],
 ];

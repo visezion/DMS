@@ -414,6 +414,9 @@ require __DIR__.'/network.php';
 // Printing: printers deployed to PCs by the agent, print servers, settings (docs/strategy/PRINTING.md).
 require __DIR__.'/printing.php';
 
+// Software usage: which licensed programs are used, on how many PCs, for how long (docs/SOFTWARE_USAGE.md).
+require __DIR__.'/software-usage.php';
+
 // Automation: workflows, runs, approvals, AI helpers (docs/strategy/AUTOMATION_AND_AI.md).
 require __DIR__.'/automation.php';
 

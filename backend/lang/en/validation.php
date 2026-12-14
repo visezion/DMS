@@ -655,5 +655,11 @@ return [
         'restart_delay_seconds' => 'restart delay (seconds)',
         'maintenance_id' => 'maintenance',
         'delay_seconds' => 'delay (seconds)',
+        'match_exe' => 'program file names',
+        'match_path_contains' => 'path text',
+        'match_name_contains' => 'installed software name',
+        'seats_owned' => 'seats owned',
+        'cost_per_seat' => 'cost per seat',
+        'currency' => 'currency label',
     ],
 ];

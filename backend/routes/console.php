@@ -136,3 +136,6 @@ Schedule::command('dms:integrations:deliver --prune')->dailyAt('03:50');
 
 // Internal PKI: renew the server certificate inside its renewal window (docs/strategy/SETUP_AND_PKI.md).
 Schedule::command('dms:pki renew')->dailyAt('03:25')->withoutOverlapping(30);
+
+// Software usage: keep 400 days of per-program usage.
+Schedule::command('dms:software-usage:prune')->dailyAt('03:55')->withoutOverlapping(30);

@@ -61,6 +61,7 @@ final class AdminNavigation
                         self::child('Policy categories', 'admin.policy-categories', ['admin.policy-categories*'], ['only' => 'super']),
                     ]]),
                     self::item('patch', 'Updates', 'admin.patch.index', ['admin.patch*'], 'refresh-cw', ['perm' => [['patch.view']], 'data' => 'data-patch-nav']),
+                    self::item('software-usage', 'Software usage', 'admin.software-usage.index', ['admin.software-usage*'], 'activity', ['perm' => [['software_usage.view']]]),
                     self::item('imaging', 'Windows images', 'admin.imaging.index', ['admin.imaging*'], 'hard-drive', ['perm' => [['imaging.view']], 'data' => 'data-imaging-nav']),
                     self::item('jobs', 'Jobs', 'admin.jobs', ['admin.jobs*'], 'list-checks', ['perm' => [['jobs.read']]]),
                     self::item('agent', 'Agent delivery', 'admin.agent', ['admin.agent*'], 'download', ['perm' => [['jobs.write']]]),
