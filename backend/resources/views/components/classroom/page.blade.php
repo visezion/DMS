@@ -3,6 +3,7 @@
     $viewer = auth()->user();
     $tabs = [
         ['label' => 'Rooms now', 'route' => 'admin.classroom.index', 'patterns' => ['admin.classroom.index', 'admin.classroom.room*'], 'perm' => null],
+        ['label' => 'Calendar', 'route' => 'admin.classroom.calendar', 'patterns' => ['admin.classroom.calendar*'], 'perm' => 'view'],
         ['label' => 'Timetable', 'route' => 'admin.classroom.timetable', 'patterns' => ['admin.classroom.timetable*'], 'perm' => 'view'],
         ['label' => 'Rooms and PCs', 'route' => 'admin.classroom.rooms', 'patterns' => ['admin.classroom.rooms*'], 'perm' => 'view'],
         ['label' => 'Lab profiles', 'route' => 'admin.classroom.profiles', 'patterns' => ['admin.classroom.profiles*'], 'perm' => 'view'],

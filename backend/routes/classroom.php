@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Web\Classroom\ClassroomCalendarController;
 use App\Http\Controllers\Web\Classroom\ClassroomController;
 use Illuminate\Support\Facades\Route;
 
@@ -37,6 +38,12 @@ Route::middleware('auth')->prefix('admin/classrooms')->name('admin.classroom.')-
     Route::post('/manage/timetable', [ClassroomController::class, 'saveSession'])->name('timetable.store');
     Route::post('/manage/timetable/{sessionId}/cancel', [ClassroomController::class, 'cancelSession'])->name('timetable.cancel');
     Route::post('/manage/runs/{runId}/cancel', [ClassroomController::class, 'cancelRun'])->name('runs.cancel');
+
+    // Room calendar: a week of every room, quick booking, iCalendar download of one room's week (view: classroom.view or manage; booking: classroom.manage)
+    Route::get('/calendar', [ClassroomCalendarController::class, 'index'])->name('calendar');
+    Route::post('/calendar/book', [ClassroomCalendarController::class, 'book'])->name('calendar.book');
+    Route::post('/calendar/exam-profile', [ClassroomCalendarController::class, 'createExamProfile'])->name('calendar.exam-profile');
+    Route::get('/calendar/rooms/{roomId}.ics', [ClassroomCalendarController::class, 'ics'])->name('calendar.ics');
 
     Route::get('/usage', [ClassroomController::class, 'usage'])->name('usage');
 });
