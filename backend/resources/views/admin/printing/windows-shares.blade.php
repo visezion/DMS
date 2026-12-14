@@ -4,9 +4,9 @@
         <p class="mt-1 text-sm text-slate-600">DMS read this list from the print server. Nothing was changed on the server. Tick the shared printers to add as printers in DMS.</p>
         @if ($shares === [] && ($unusable ?? []) !== [])
             <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950" data-unusable-shares>
-                <p>These printer shares cannot be added yet, because a printer share name in DMS may only use letters, digits, dot, dash and underscore (no spaces):</p>
+                <p>These printer shares cannot be added yet, because a printer share name in DMS may only use letters, digits, single spaces, dot, dash and underscore:</p>
                 <ul class="mt-1 list-disc pl-5">@foreach ($unusable as $u)<li translate="no">{{ $u }}</li>@endforeach</ul>
-                <p class="mt-1">Give the share a name without spaces on the print server (for example Lab-Printer-1), or add the printer by its own network address on the Printers page.</p>
+                <p class="mt-1">Give the share a simpler name on the print server (for example Lab-Printer-1), or add the printer by its own network address on the Printers page.</p>
             </div>
         @elseif ($shares === [])
             <p class="mt-3 text-sm text-slate-600" data-shares-empty>The print server has no shared printers.</p>
@@ -26,11 +26,14 @@
                     @endforeach
                     </tbody>
                 </table></div>
+                @if (collect($shares)->contains(fn ($s) => str_contains($s['name'], ' ')))
+                    <p class="mt-2 text-xs text-slate-600" data-space-note>Shared printers with a space in the name need DMS agent 1.13.1 or newer on the PC. A PC with an older agent does not get that printer yet and says so on its page; its other printers are not affected.</p>
+                @endif
                 @if (($unusable ?? []) !== [])
                     <div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950" data-unusable-shares>
-                        <p>These printer shares cannot be added yet, because a printer share name in DMS may only use letters, digits, dot, dash and underscore (no spaces):</p>
+                        <p>These printer shares cannot be added yet, because a printer share name in DMS may only use letters, digits, single spaces, dot, dash and underscore:</p>
                         <ul class="mt-1 list-disc pl-5">@foreach ($unusable as $u)<li translate="no">{{ $u }}</li>@endforeach</ul>
-                        <p class="mt-1">Give the share a name without spaces on the print server (for example Lab-Printer-1), or add the printer by its own network address on the Printers page.</p>
+                        <p class="mt-1">Give the share a simpler name on the print server (for example Lab-Printer-1), or add the printer by its own network address on the Printers page.</p>
                     </div>
                 @elseif ($dropped > 0)
                     <p class="mt-2 text-xs text-slate-500">Some shares were left out because DMS cannot use their names (hidden shares, or names with unusual characters).</p>

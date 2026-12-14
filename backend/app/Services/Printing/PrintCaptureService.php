@@ -121,24 +121,48 @@ final class PrintCaptureService
         ])->save();
     }
 
-    /** The feature list of a finished capture, by Print Schema name ("PageInputBin" => options), for the profile form. */
-    public static function optionsOf(?PrintCapture $capture, string $feature): array
+    /** Print Schema features that can hold the paper tray, in the order the agent tries them (PrintTicketBuilder). */
+    public const TRAY_FEATURES = ['PageInputBin', 'DocumentInputBin', 'JobInputBin'];
+
+    /** The options of a finished capture by Print Schema name ("PageInputBin"; a list of names: the first one that has options), for the profile form. */
+    public static function optionsOf(?PrintCapture $capture, string|array $feature): array
     {
-        foreach ((array) ($capture?->capabilities ?? []) as $f) {
-            if (($f['name'] ?? null) === $feature && ($f['ns'] ?? null) === PrintSettings::PSK) {
-                return array_values(array_filter((array) ($f['options'] ?? []), fn ($o) => ($o['name'] ?? '') !== ''));
+        foreach ((array) $feature as $wanted) {
+            foreach ((array) ($capture?->capabilities ?? []) as $f) {
+                if (($f['name'] ?? null) === $wanted && ($f['ns'] ?? null) === PrintSettings::PSK) {
+                    $options = array_values(array_filter((array) ($f['options'] ?? []), fn ($o) => ($o['name'] ?? '') !== ''));
+                    if ($options !== []) {
+                        return $options;
+                    }
+                }
             }
         }
 
         return [];
     }
 
+    /** The tray feature the printer really has (some, such as Xerox, report JobInputBin), or null. The agent applies input_bin to the same one. */
+    public static function trayFeature(?PrintCapture $capture): ?string
+    {
+        foreach (self::TRAY_FEATURES as $name) {
+            if (self::optionsOf($capture, $name) !== []) {
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
     /** Features that are not one of the standard settings (vendor options), for the advanced part of the form. */
     public static function vendorFeatures(?PrintCapture $capture): array
     {
         $standard = ['PageOutputColor', 'JobDuplexAllDocumentsContiguously', 'PageMediaSize', 'PageOrientation', 'DocumentCollate', 'PageOutputQuality', 'JobNUpAllDocumentsContiguously', 'PageInputBin', 'PageMediaType'];
+        $tray = self::trayFeature($capture);
         $out = [];
         foreach ((array) ($capture?->capabilities ?? []) as $f) {
+            if ($tray !== null && ($f['ns'] ?? '') === PrintSettings::PSK && ($f['name'] ?? '') === $tray) {
+                continue; // shown as "Paper tray"
+            }
             if (($f['ns'] ?? '') === PrintSettings::PSK && in_array($f['name'] ?? '', $standard, true)) {
                 continue;
             }
@@ -157,7 +181,7 @@ final class PrintCaptureService
             return true;
         }
         // A shared queue: \\host\queue
-        return preg_match('/^\\\\\\\\([^\\\\]+)\\\\([^\\\\]+)$/D', $name, $m) === 1 && PrintingRules::host($m[1]) && PrintingRules::queue($m[2]);
+        return preg_match('/^\\\\\\\\([^\\\\]+)\\\\([^\\\\]+)$/D', $name, $m) === 1 && PrintingRules::host($m[1]) && PrintingRules::smbShare($m[2]);
     }
 
     /** @return list<array{ns:string,name:string,display:string,options:list<array{ns:string,name:string,display:string}>}> */

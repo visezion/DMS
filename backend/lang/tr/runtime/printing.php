@@ -188,7 +188,7 @@ return [
     'Give an IPP address or choose a CUPS print server.' => 'Bir IPP adresi girin veya bir CUPS yazdırma sunucusu seçin.',
     'Give the queue name on the print server.' => 'Yazdırma sunucusundaki kuyruk adını girin.',
     'Choose a print server.' => 'Bir yazdırma sunucusu seçin.',
-    'The share name may use letters, digits . _ - only.' => 'Paylaşım adında yalnızca harf, rakam ve . _ - kullanılabilir.',
+    'The share name may use letters, digits, spaces and . _ - only.' => 'Paylaşım adında yalnızca harf, rakam, boşluk ve . _ - kullanılabilir.',
     'Give a host name or an IPv4 address.' => 'Bir ana bilgisayar adı veya IPv4 adresi girin.',
     'The protocol must be raw or lpr.' => 'Protokol raw veya lpr olmalıdır.',
     'The LPR queue name has characters that are not allowed.' => 'LPR kuyruk adında izin verilmeyen karakterler var.',
