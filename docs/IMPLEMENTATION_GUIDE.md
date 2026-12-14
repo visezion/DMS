@@ -309,6 +309,7 @@ Backend local:
 
 Backend tests:
 - `php artisan test`
+- In parallel (much faster; uses `brianium/paratest`, a dev-only dependency): `php artisan test --parallel` (add `--processes=8` to choose the process count). Tests use in-memory SQLite and per-test temp folders, so they do not share state between processes; a new test must not write to a fixed path in `storage/`, the temp folder or the repository.
 
 Docker deployment:
 1. `cd backend`
