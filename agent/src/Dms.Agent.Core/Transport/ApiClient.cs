@@ -70,7 +70,7 @@ internal sealed class ApiClientOptions
     public AgentSeal? Seal { get; init; }
 }
 
-public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi, Dms.Agent.Core.Policies.IPolicyComplianceApi, Dms.Agent.Core.Policies.ISignedInUsersApi
+public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingApi, Dms.Agent.Core.Policies.IPolicyComplianceApi, Dms.Agent.Core.Policies.ISignedInUsersApi, Dms.Agent.Core.Usage.IUsageApi
 {
     private readonly HttpClient? _http;
     private readonly string? _transportRefusal;
@@ -1039,6 +1039,30 @@ public sealed class ApiClient : IDeviceJobApi, Dms.Agent.Core.Imaging.IImagingAp
         };
         using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/compliance-report", deviceId, payload, cancellationToken);
         return response.IsSuccessStatusCode;
+    }
+
+    /// <summary>The server URL this agent is configured with (diagnostics probe its host and port; nothing is hard-coded).</summary>
+    public string ConfiguredServerUrl => _bootstrapConfiguration.ResolvedApiBaseUrl;
+
+    /// <summary>The version this agent reports at check-in.</summary>
+    public static string AgentVersion => ResolveAgentVersion();
+
+    /// <summary>
+    /// POST /device/usage-report (program usage per day). Returns the HTTP status code, or 0 when the server could not be reached.
+    /// The caller decides what each status means (backoff rules in <c>UsageReporter</c>).
+    /// </summary>
+    public async Task<int> PostUsageReportAsync(object body, CancellationToken cancellationToken)
+    {
+        try
+        {
+            string deviceId = ResolveDeviceId();
+            using HttpResponseMessage response = await SendDeviceJsonAsync(HttpMethod.Post, "device/usage-report", deviceId, body, cancellationToken);
+            return (int)response.StatusCode;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return 0;
+        }
     }
 
     public async Task<bool> PostSignedInUsersAsync(IReadOnlyList<string> accounts, CancellationToken cancellationToken)
