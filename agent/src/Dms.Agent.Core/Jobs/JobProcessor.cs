@@ -235,7 +235,7 @@ public sealed class JobProcessor
 
         _handlers = new Dictionary<string, IJobHandler>(StringComparer.OrdinalIgnoreCase);
         // Patch management (patch_scan / patch_install / patch_policy): WUA COM + WUfB policy registry values, protection aware.
-        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(Dms.Agent.Core.Remote.RemoteHandlers.Create()).Concat(Dms.Agent.Core.Network.NetworkHandlers.Create()).Concat(Dms.Agent.Core.GroupPolicy.GroupPolicyHandlers.Create(new Dms.Agent.Core.Protection.Platform.WtsApi())).Concat(Dms.Agent.Core.Printing.PrintingHandlers.Create(_printing)).Concat(Dms.Agent.Core.Backup.BackupHandlers.Create(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory)).Concat(_imaging is null ? [] : Dms.Agent.Core.Imaging.ImagingHandlers.Create(_imaging, () => _lifetime)).Concat(_sealHandler is null ? [] : [_sealHandler]).Concat(options.Handlers ?? []))
+        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(Dms.Agent.Core.Remote.RemoteHandlers.Create()).Concat(Dms.Agent.Core.Network.NetworkHandlers.Create()).Concat(Dms.Agent.Core.GroupPolicy.GroupPolicyHandlers.Create(new Dms.Agent.Core.Protection.Platform.WtsApi())).Concat(Dms.Agent.Core.Printing.PrintingHandlers.Create(_printing)).Concat(Dms.Agent.Core.Diagnostics.DiagnosticsHandlers.Create(() => (_api as ApiClient)?.ConfiguredServerUrl, _outbox, _signatureBypassActive, CollectProtectionForDiagnosticsAsync, _printing.Ledger)).Concat(Dms.Agent.Core.Backup.BackupHandlers.Create(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory)).Concat(_imaging is null ? [] : Dms.Agent.Core.Imaging.ImagingHandlers.Create(_imaging, () => _lifetime)).Concat(_sealHandler is null ? [] : [_sealHandler]).Concat(options.Handlers ?? []))
         {
             _handlers[handler.JobType] = handler;
         }
@@ -604,6 +604,13 @@ public sealed class JobProcessor
         });
     }
 
+    /// <summary>The protection status for <c>collect_diagnostics</c> as plain, sanitized objects; null when the protection engine gives none.</summary>
+    private async Task<object?> CollectProtectionForDiagnosticsAsync(CancellationToken cancellationToken)
+    {
+        Dms.Freeze.Core.Models.ProtectionReport? report = await _runtime.Reports.TryCollectAsync(cancellationToken).ConfigureAwait(false);
+        return report is null ? null : Dms.Agent.Core.Diagnostics.DiagnosticsRedactor.SanitizeJson(_runtime.Reports.ToJson(report));
+    }
+
     /// <summary>How long a job of this type may run. Quick read-only jobs get a short limit, software and script jobs (installers, downloads) a long one.</summary>
     internal static TimeSpan DefaultJobTimeout(string jobType)
     {
@@ -615,6 +622,11 @@ public sealed class JobProcessor
         if (string.Equals(jobType, Dms.Agent.Core.Printing.PrintSyncHandler.Type, StringComparison.OrdinalIgnoreCase))
         {
             return TimeSpan.FromMinutes(15);
+        }
+
+        if (string.Equals(jobType, Dms.Agent.Core.Diagnostics.CollectDiagnosticsHandler.Type, StringComparison.OrdinalIgnoreCase))
+        {
+            return TimeSpan.FromSeconds(90); // read only; the handler itself stops at 55 s, this is the safety net
         }
 
         if (string.Equals(jobType, Dms.Agent.Core.Printing.PrintCaptureHandler.Type, StringComparison.OrdinalIgnoreCase))
