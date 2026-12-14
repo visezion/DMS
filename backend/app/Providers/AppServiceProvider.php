@@ -63,6 +63,8 @@ class AppServiceProvider extends ServiceProvider
         DeviceRiskScore::observe(DeviceRiskScoreObserver::class);
         DeviceHealthScore::observe(DeviceHealthScoreObserver::class);
         JobRun::observe(JobRunObserver::class);
+        // Only the code-signing trust sync may create codesign_trust jobs (see CodeSigningJobGuard).
+        \App\Models\DmsJob::observe(\App\Observers\DmsJobCodeSigningObserver::class);
         // AI protection commands (vetted remediation actions) report their progress back to the remediation action.
         ProtectionCommand::observe(ProtectionRemediationLinkObserver::class);
         ApprovalRequest::observe(ProtectionRemediationLinkObserver::class);
