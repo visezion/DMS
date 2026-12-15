@@ -206,4 +206,6 @@ return [
     'Every step is checked against the real state each time the page opens, never ticked by hand.' => 'Her adım, sayfa her açıldığında gerçek duruma göre denetlenir; asla elle işaretlenmez.',
     'If a required step breaks later (backups stop, HTTPS is off), the page and the Overview banner say so.' => 'Gerekli bir adım sonradan bozulursa (yedeklemeler durursa, HTTPS kapanırsa) sayfa ve Genel bakış bandı bunu söyler.',
     'Skipping and the production confirmation need the settings permission and are in the audit log.' => 'Atlama ve üretim onayı ayar yönetimi izni gerektirir ve denetim kaydına yazılır.',
+    '# of # done' => '#/# tamamlandı',
+    'Parts' => 'Bölümler',
 ];
