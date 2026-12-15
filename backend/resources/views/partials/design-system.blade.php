@@ -380,8 +380,9 @@
     :where(.grid, .ds-card__body) > * { min-width: 0; }
     :where(.overflow-auto, .overflow-x-auto, .ds-table-wrap, .ds-tabs) { position: relative; }
     :where(.truncate) { max-width: 100%; }
-    .ds-chip-btn { max-width: 100%; }
-    @media (max-width: 640px) { .ds-chip-btn { white-space: normal; text-align: left; } }
+    .ds-chip-btn, .ds-btn { max-width: 100%; }
+    :where(.ds-card__header) > * { min-width: 0; }
+    @media (max-width: 640px) { .ds-chip-btn, .ds-btn { white-space: normal; text-align: left; } }
 
     /* Toggle chip after a visually hidden checkbox (weekday pickers). Uses the accent pair so it keeps contrast in both themes. */
     .ds-day-chip {
