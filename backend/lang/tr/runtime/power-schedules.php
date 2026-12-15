@@ -170,4 +170,12 @@ return [
     'Set a wake time, a shutdown time or both.' => 'Bir uyandırma saati, bir kapatma saati veya ikisini birden girin.',
     'Tick the box that confirms people signed in will be signed out.' => 'Oturum açmış kişilerin oturumunun kapatılacağını onaylayan kutuyu işaretleyin.',
     'Choose at least one group or PC.' => 'En az bir grup veya PC seçin.',
+    // 2026-12 list page redesign
+    'Turned on:' => 'Açık olan:',
+    'PCs in schedules' => 'Programlardaki PC’ler',
+    'Scheduled days' => 'Programlı günler',
+    'day' => 'gün',
+    'No schedule is turned on.' => 'Açık program yok.',
+    'Next scheduled action' => 'Sıradaki planlı işlem',
+    'From schedule:' => 'Program:',
 ];

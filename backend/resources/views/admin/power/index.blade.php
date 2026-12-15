@@ -3,20 +3,80 @@
         $dayNames = [1 => 'Mon', 2 => 'Tue', 3 => 'Wed', 4 => 'Thu', 5 => 'Fri', 6 => 'Sat', 7 => 'Sun'];
         $Plan = \App\Services\Power\PowerDayPlan::class;
         $Times = \App\Services\Power\PowerScheduleTimes::class;
-        $nowMin = $Plan::nowMinute($now, $displayZone);
-        $nowPct = $Plan::percent($nowMin);
-        $todayLocal = $now->setTimezone($displayZone);
-        $todayIso = (int) $todayLocal->dayOfWeekIso;
-        $hhmm = fn (int $m): string => sprintf('%02d:%02d', intdiv($m, 60) % 24, $m % 60);
+        $UiText = \App\Support\Admin\UiText::class;
         $enabledCount = $schedules->where('enabled', true)->count();
-        // Night, dawn, day, dusk, night: a sky band behind the hour ruler (06:00 and 18:00 are only a picture, not data).
         $sky = 'linear-gradient(90deg, #1e1b4b 0%, #312e81 18%, #f59e0b 26%, #7dd3fc 34%, #bae6fd 50%, #7dd3fc 66%, #fb923c 75%, #312e81 82%, #1e1b4b 100%)';
-        $offStripes = 'repeating-linear-gradient(135deg, rgba(100,116,139,.10) 0 6px, rgba(100,116,139,.04) 6px 12px)';
         $ordered = $schedules->sortBy(fn ($s) => [$s->enabled ? 0 : 1, $s->name])->values();
+        // Weekdays on which at least one schedule that is turned on acts.
+        $daysOn = $schedules->where('enabled', true)->flatMap(fn ($s) => $s->dayList())->unique()->sort()->values();
     @endphp
+    <style>
+        .pw-energy { position: relative; overflow: hidden; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-xl); box-shadow: var(--ds-shadow);
+            background: radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--ds-accent) 16%, transparent) 0%, transparent 55%), linear-gradient(120deg, var(--ds-surface) 40%, color-mix(in srgb, var(--ds-accent) 7%, var(--ds-surface)) 100%); }
+        .pw-energy__grid { display: grid; gap: 1.25rem; padding: 1.25rem 1.5rem; align-items: center; }
+        @media (min-width: 1024px) { .pw-energy__grid.has-form { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+        @media (min-width: 1440px) { .pw-energy__grid { grid-template-columns: minmax(0, 1fr) 15rem; } .pw-energy__grid.has-form { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 15rem; } }
+        .pw-energy__icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 3.5rem; height: 3.5rem; border-radius: 1rem; color: #fff; background: linear-gradient(135deg, #4ade80, #16a34a); box-shadow: 0 6px 16px -6px rgb(22 163 74 / .6); }
+        .pw-energy__value { margin-top: .15rem; font-size: 2.25rem; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; color: #16a34a; }
+        html[data-theme="dark"] .pw-energy__value { color: #4ade80; }
+        .pw-energy__unit { font-size: 1.5rem; }
+        .pw-energy__facts { display: inline-flex; align-items: center; gap: .5rem; margin-top: .75rem; padding: .45rem .8rem; border-radius: .6rem; font-size: .8125rem; color: var(--ds-text); background: color-mix(in srgb, var(--ds-accent) 9%, var(--ds-surface)); border: 1px solid color-mix(in srgb, var(--ds-accent) 18%, transparent); }
+        .pw-energy__facts .ds-icon { color: var(--ds-accent-text); flex-shrink: 0; }
+        .pw-energy__form { min-width: 0; }
+        @media (min-width: 1024px) { .pw-energy__form { border-left: 1px solid var(--ds-border); padding-left: 1.5rem; } }
+        .pw-energy__art { display: none; width: 100%; max-width: 15rem; height: auto; }
+        @media (min-width: 1440px) { .pw-energy__art { display: block; } }
+        .pw-field__label { display: block; margin-bottom: .35rem; font-size: .8125rem; font-weight: 600; color: var(--ds-text); }
+        .pw-field { position: relative; display: block; }
+        .pw-field > .ds-icon { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: var(--ds-muted); pointer-events: none; }
+        .pw-field > .ds-input { padding-left: 2.2rem; width: 100%; }
+
+        .pw-stat { --t: #2563eb; position: relative; display: flex; align-items: flex-start; gap: .9rem; min-width: 0; padding: 1.1rem 1.2rem; border: 1px solid color-mix(in srgb, var(--t) 22%, var(--ds-border)); border-left: 4px solid var(--t); border-radius: var(--ds-radius-xl); box-shadow: var(--ds-shadow);
+            background: linear-gradient(135deg, color-mix(in srgb, var(--t) 11%, var(--ds-surface)) 0%, var(--ds-surface) 85%); }
+        .pw-stat--green { --t: #16a34a; } .pw-stat--purple { --t: #7c3aed; } .pw-stat--orange { --t: #ea580c; }
+        .pw-stat__icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 2.9rem; height: 2.9rem; border-radius: .85rem; color: var(--t); background: color-mix(in srgb, var(--t) 14%, var(--ds-surface)); }
+        html[data-theme="dark"] .pw-stat__icon { color: color-mix(in srgb, var(--t) 65%, #fff); }
+        .pw-stat__label { font-size: .875rem; font-weight: 600; color: var(--ds-text); }
+        .pw-stat__value { margin-top: .15rem; font-size: 1.75rem; line-height: 1.15; font-weight: 700; color: var(--ds-text); font-variant-numeric: tabular-nums; }
+        .pw-stat__value--text { font-size: 1.125rem; line-height: 1.35; }
+        .pw-stat__hint { margin-top: .2rem; font-size: .8125rem; color: var(--ds-text-2); }
+
+        .pw-list { border: 1px solid var(--ds-border); border-radius: var(--ds-radius-xl); background: var(--ds-surface); box-shadow: var(--ds-shadow); padding: 1.25rem 1.25rem 1rem; }
+        .pw-list__icon { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: .85rem; color: var(--ds-accent-text); background: var(--ds-accent-soft); }
+        .pw-table-box { margin-top: 1rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); }
+        .pw-table th { background: color-mix(in srgb, var(--ds-accent) 6%, var(--ds-surface-2)); }
+        .pw-table td { vertical-align: middle; }
+        .pw-table tbody tr:hover td { background: color-mix(in srgb, var(--ds-accent) 3%, var(--ds-surface)); }
+        .pw-time { display: inline-block; padding: .3rem .75rem; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; border: 1px solid; }
+        .pw-time--wake { color: var(--ds-success-fg); background: var(--ds-success-bg); border-color: var(--ds-success-bd); }
+        .pw-time--off { color: var(--ds-danger-fg); background: var(--ds-danger-bg); border-color: var(--ds-danger-bd); }
+        .pw-name-icon { color: var(--ds-accent-text); flex-shrink: 0; }
+        .pw-name-icon.is-off { color: var(--ds-muted); }
+        .pw-menu { position: relative; display: inline-block; }
+        .pw-menu > summary { list-style: none; display: flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: .5rem; cursor: pointer; color: var(--ds-text-2); }
+        .pw-menu > summary::-webkit-details-marker { display: none; }
+        .pw-menu > summary:hover, .pw-menu[open] > summary { background: var(--ds-hover); color: var(--ds-text); }
+        .pw-menu > summary:focus-visible { outline: 2px solid var(--ds-focus); outline-offset: 1px; }
+        .pw-menu__list { position: absolute; right: 0; top: calc(100% + .25rem); z-index: 30; min-width: 11rem; padding: .3rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); background: var(--ds-surface); box-shadow: var(--ds-shadow-hover); }
+        .pw-menu__list a { display: flex; align-items: center; gap: .5rem; padding: .45rem .6rem; border-radius: .4rem; font-size: .875rem; color: var(--ds-text); text-decoration: none; }
+        .pw-menu__list a:hover, .pw-menu__list a:focus-visible { background: var(--ds-hover); }
+        /* Narrower screens: each schedule becomes a small card, one fact per line. */
+        @media (max-width: 1279px) {
+            .pw-table thead { display: none; }
+            .pw-table, .pw-table tbody, .pw-table tr, .pw-table td { display: block; width: 100%; }
+            .pw-table tr { padding: .75rem 1rem; border-bottom: 1px solid var(--ds-border); }
+            .pw-table tbody tr:last-child { border-bottom: 0; }
+            .pw-table td { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .35rem 0; border: 0; text-align: right; }
+            .pw-table td[data-label]::before { content: attr(data-label); flex-shrink: 0; font-size: .75rem; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; color: var(--ds-muted); text-align: left; }
+            .pw-table td.pw-cell-name { text-align: left; }
+            .pw-table td.pw-cell-menu { position: absolute; right: .75rem; top: .6rem; width: auto; padding: 0; }
+            .pw-table tr { position: relative; }
+        }
+    </style>
+
     <div class="space-y-6" data-power-page>
         <x-ui.page-header title="Power schedules" description="Wake PCs before work, shut them down after" icon="power">
-            @if ($can['manage'])<x-ui.button variant="primary" size="sm" icon="plus" :href="route('admin.power.create')">New power schedule</x-ui.button>@endif
+            @if ($can['manage'])<x-ui.button variant="primary" icon="plus" :href="route('admin.power.create')">New power schedule</x-ui.button>@endif
         </x-ui.page-header>
 
         @if ($schedules->isEmpty())
@@ -44,184 +104,143 @@
                     <div class="mt-6 text-center"><x-ui.button variant="primary" icon="plus" :href="route('admin.power.create')">New power schedule</x-ui.button></div>
                 @endif
             </section>
+            @include('admin.power.partials.energy')
         @else
-            {{-- Today: one lane per schedule on a 24-hour ruler, green while the schedule keeps its PCs on. --}}
-            <section class="relative overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm" data-power-today>
-                <div class="flex flex-wrap items-end justify-between gap-3 px-5 pt-5">
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-300">Today</p>
-                        <p class="mt-0.5 text-lg font-semibold text-slate-900"><span>{{ $dayNames[$todayIso] }}</span> <span translate="no">{{ $todayLocal->format('Y-m-d') }}</span></p>
-                    </div>
-                    <ul class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600" data-power-legend>
-                        <li class="flex items-center gap-1.5"><span class="h-2.5 w-5 rounded-full bg-gradient-to-r from-emerald-400 to-teal-500"></span><span>PCs on</span></li>
-                        <li class="flex items-center gap-1.5"><span class="h-2.5 w-5 rounded-full border border-slate-300" style="background: {{ $offStripes }}"></span><span>PCs off</span></li>
-                        <li class="flex items-center gap-1.5"><span class="flex h-4 w-4 items-center justify-center rounded-full bg-amber-400 text-white"><x-icon name="sun" :size="10" /></span><span>Wake-up</span></li>
-                        <li class="flex items-center gap-1.5"><span class="flex h-4 w-4 items-center justify-center rounded-full bg-indigo-600 text-white"><x-icon name="moon" :size="10" /></span><span>Shutdown</span></li>
-                    </ul>
-                </div>
-
-                <div class="px-5 pb-5 pt-4">
-                    <div class="grid grid-cols-[minmax(7rem,11rem)_1fr] gap-x-4">
-                        <div></div>
-                        {{-- Hour ruler with the sky band and the "now" bubble. --}}
-                        <div class="relative h-10">
-                            <div class="absolute inset-x-0 top-6 h-1.5 rounded-full opacity-80" style="background: {{ $sky }}"></div>
-                            @foreach ([0, 3, 6, 9, 12, 15, 18, 21, 24] as $h)
-                                <span class="absolute top-0 -translate-x-1/2 text-[11px] tabular-nums text-slate-500 {{ $h === 0 ? 'translate-x-0' : '' }} {{ $h === 24 ? '-translate-x-full' : '' }}" style="left: {{ $Plan::percent($h * 60) }}%" translate="no">{{ sprintf('%02d', $h) }}</span>
-                            @endforeach
-                            <span class="absolute top-[18px] z-10 -translate-x-1/2 rounded-full bg-rose-500 px-1.5 py-px text-[10px] font-semibold text-white shadow" style="left: {{ $nowPct }}%" data-power-now><span>Now</span> <span translate="no">{{ $hhmm($nowMin) }}</span></span>
-                        </div>
-
-                        @foreach ($ordered as $s)
-                            @php $p = $plans[$s->id]; @endphp
-                            <div class="flex min-w-0 items-center gap-2 py-1.5 {{ $s->enabled ? '' : 'opacity-50' }}">
-                                <span class="h-2 w-2 shrink-0 rounded-full {{ $s->enabled ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
-                                <a href="{{ route('admin.power.show', ['scheduleId' => $s->id]) }}" class="truncate text-sm font-medium text-slate-800 hover:underline" translate="no">{{ $s->name }}</a>
-                            </div>
-                            <div class="relative my-1.5 h-9 overflow-hidden rounded-xl border border-slate-200 {{ $s->enabled ? '' : 'opacity-50' }}" style="background: {{ $offStripes }}" data-power-lane="{{ $s->id }}">
-                                @foreach ($p['segments'] as [$a, $b])
-                                    <div class="absolute inset-y-1 rounded-lg bg-gradient-to-r from-emerald-400 to-teal-500 shadow-sm dark:from-emerald-500 dark:to-teal-600" style="left: {{ $Plan::percent($a) }}%; width: {{ $Plan::percent($b - $a) }}%"></div>
-                                @endforeach
-                                @if ($p['wake'] !== null)
-                                    <span class="absolute top-1/2 z-10 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-amber-400 text-white ring-2 ring-white dark:ring-slate-900" style="left: {{ $Plan::percent($p['wake']) }}%" title="{{ $hhmm($p['wake']) }}"><x-icon name="sun" :size="14" /></span>
-                                @endif
-                                @if ($p['shutdown'] !== null)
-                                    <span class="absolute top-1/2 z-10 flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-indigo-600 text-white ring-2 ring-white dark:ring-slate-900" style="left: {{ $Plan::percent($p['shutdown']) }}%" title="{{ $hhmm($p['shutdown']) }}"><x-icon name="moon" :size="14" /></span>
-                                @endif
-                                <div class="absolute inset-y-0 z-20 w-0.5 bg-rose-500/80" style="left: {{ $nowPct }}%"></div>
-                                @if (! $s->enabled)
-                                    <span class="absolute inset-0 flex items-center justify-center text-xs font-medium text-slate-600">Turned off</span>
-                                @elseif (! $p['acts_today'])
-                                    <span class="absolute inset-y-0 right-2 flex items-center text-[11px] font-medium text-slate-600">No action today</span>
-                                @endif
-                            </div>
-                        @endforeach
-                    </div>
-                </div>
-            </section>
+            @include('admin.power.partials.energy')
 
             {{-- Four numbers at a glance. --}}
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-power-stats>
-                <div class="ds-stat" data-stat>
-                    <p class="ds-stat__label"><x-icon name="power" :size="16" /><span>Schedules turned on</span></p>
-                    <p class="ds-stat__value" translate="no">{{ $enabledCount }} / {{ $schedules->count() }}</p>
+                <div class="pw-stat" data-stat>
+                    <span class="pw-stat__icon"><x-icon name="calendar" :size="24" /></span>
+                    <div class="min-w-0">
+                        <p class="pw-stat__label">Power schedules</p>
+                        <p class="pw-stat__value" translate="no">{{ $schedules->count() }}</p>
+                        <p class="pw-stat__hint"><span>Turned on:</span> <span translate="no">{{ $enabledCount }}</span></p>
+                    </div>
                 </div>
-                <div class="ds-stat" data-stat>
-                    <p class="ds-stat__label"><x-icon name="monitor" :size="16" /><span>PCs covered</span></p>
-                    <p class="ds-stat__value" translate="no">{{ $covered }}</p>
-                    <p class="ds-stat__hint">In schedules that are turned on.</p>
+                <div class="pw-stat pw-stat--green" data-stat>
+                    <span class="pw-stat__icon"><x-icon name="monitor" :size="24" /></span>
+                    <div class="min-w-0">
+                        <p class="pw-stat__label">PCs in schedules</p>
+                        <p class="pw-stat__value" translate="no">{{ $covered }}</p>
+                        <p class="pw-stat__hint">In schedules that are turned on.</p>
+                    </div>
                 </div>
-                <div class="ds-stat" data-stat data-power-next>
-                    <p class="ds-stat__label"><x-icon name="clock" :size="16" /><span>Next action</span></p>
-                    @if ($soonest)
-                        @php $left = $Plan::timeLeft($now, $soonest['at']); $sz = $Times::zone($soonest['schedule']); @endphp
-                        <p class="ds-stat__value flex items-center gap-2">
-                            <span class="flex h-7 w-7 items-center justify-center rounded-full {{ $soonest['action'] === 'wake' ? 'bg-amber-400' : 'bg-indigo-600' }} text-white"><x-icon :name="$soonest['action'] === 'wake' ? 'sun' : 'moon'" :size="16" /></span>
-                            <span translate="no">{{ $soonest['at']->setTimezone($sz)->format('H:i') }}</span>
-                        </p>
-                        <p class="ds-stat__hint"><span>{{ $soonest['action'] === 'wake' ? 'Wake' : 'Shut down' }}</span>, <span>{{ $dayNames[(int) $soonest['at']->setTimezone($sz)->dayOfWeekIso] }}</span>, <span translate="no">{{ $soonest['schedule']->name }}</span></p>
-                        <p class="ds-stat__hint"><span>Time left:</span> <span translate="no">{{ $left['hours'] }}</span> <span>h</span> <span translate="no">{{ $left['minutes'] }}</span> <span>min</span></p>
-                    @else
-                        <p class="ds-stat__value text-slate-400" translate="no">-</p>
-                        <p class="ds-stat__hint">Nothing planned in the next two weeks.</p>
-                    @endif
+                <div class="pw-stat pw-stat--purple" data-stat data-power-days>
+                    <span class="pw-stat__icon"><x-icon name="calendar-days" :size="24" /></span>
+                    <div class="min-w-0">
+                        <p class="pw-stat__label">Scheduled days</p>
+                        @if ($daysOn->isNotEmpty())
+                            <p class="pw-stat__value"><span translate="no">{{ $daysOn->count() }}</span> <span>{{ $daysOn->count() === 1 ? 'day' : 'days' }}</span></p>
+                            <p class="pw-stat__hint">@foreach ($daysOn as $d)<span>{{ $dayNames[$d] }}</span>@if (! $loop->last), @endif @endforeach</p>
+                        @else
+                            <p class="pw-stat__value" translate="no">-</p>
+                            <p class="pw-stat__hint">No schedule is turned on.</p>
+                        @endif
+                    </div>
                 </div>
-                <div class="ds-stat" data-stat>
-                    <p class="ds-stat__label"><x-icon name="activity" :size="16" /><span>Energy saved, last 30 days</span></p>
-                    <p class="ds-stat__value"><span translate="no">{{ number_format($energy['kwh'], 1) }}</span> <span class="text-base font-medium text-slate-500">kWh</span></p>
-                    @if ($energy['cost'] !== null)<p class="ds-stat__hint" translate="no">&asymp; {{ number_format($energy['cost'], 2) }} {{ $energy['currency'] }}</p>@else<p class="ds-stat__hint">An estimate. See below.</p>@endif
+                <div class="pw-stat pw-stat--orange" data-stat data-power-next>
+                    <span class="pw-stat__icon"><x-icon name="clock" :size="24" /></span>
+                    <div class="min-w-0">
+                        <p class="pw-stat__label">Next scheduled action</p>
+                        @if ($soonest)
+                            @php $left = $Plan::timeLeft($now, $soonest['at']); $sz = $Times::zone($soonest['schedule']); $at = $soonest['at']->setTimezone($sz); @endphp
+                            <p class="pw-stat__value pw-stat__value--text"><span>{{ $soonest['action'] === 'wake' ? 'Wake' : 'Shut down' }}</span> <span>{{ $dayNames[(int) $at->dayOfWeekIso] }}</span> <span translate="no">{{ $at->format('Y-m-d H:i') }}</span></p>
+                            <p class="pw-stat__hint"><span>From schedule:</span> <span translate="no">{{ $soonest['schedule']->name }}</span></p>
+                            <p class="pw-stat__hint"><span>Time left:</span> <span translate="no">{{ $left['hours'] }}</span> <span>h</span> <span translate="no">{{ $left['minutes'] }}</span> <span>min</span></p>
+                        @else
+                            <p class="pw-stat__value" translate="no">-</p>
+                            <p class="pw-stat__hint">Nothing planned in the next two weeks.</p>
+                        @endif
+                    </div>
                 </div>
             </div>
 
-            {{-- One card per schedule. --}}
-            <section class="space-y-3">
-                <div class="flex flex-wrap items-end justify-between gap-2">
-                    <h3 class="text-base font-semibold text-slate-900">All power schedules</h3>
+            {{-- Every schedule in one table. --}}
+            <section class="pw-list" data-power-list>
+                <div class="flex items-start gap-3">
+                    <span class="pw-list__icon"><x-icon name="layers" :size="22" /></span>
+                    <div class="min-w-0">
+                        <h2 class="text-lg font-semibold" style="color: var(--ds-text)">All power schedules</h2>
+                        <p class="mt-0.5 text-sm" style="color: var(--ds-text-2)">A power schedule wakes its PCs before people start work and shuts them down when the day is over, on the weekdays you choose. A PC that someone is signed in on is never shut down unless you chose otherwise. Power schedules are the better replacement for the blunt Recurring power schedule policy preset, which shuts PCs down at a fixed time even when someone is working.</p>
+                    </div>
                 </div>
-                <p class="text-sm text-slate-600">A power schedule wakes its PCs before people start work and shuts them down when the day is over, on the weekdays you choose. A PC that someone is signed in on is never shut down unless you chose otherwise. Power schedules are the better replacement for the blunt Recurring power schedule policy preset, which shuts PCs down at a fixed time even when someone is working.</p>
-                <div class="grid gap-4 lg:grid-cols-2">
-                    @foreach ($ordered as $s)
-                        @php $n = $next[$s->id] ?? null; $lr = $lastRuns[$s->id] ?? []; $p = $plans[$s->id]; $z = $Times::zone($s); @endphp
-                        <article class="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md" data-schedule="{{ $s->id }}">
-                            <div class="h-1 {{ $s->enabled ? 'bg-gradient-to-r from-amber-400 via-emerald-400 to-indigo-500' : 'bg-slate-200' }}"></div>
-                            <div class="space-y-4 p-5">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="min-w-0">
-                                        <a class="block truncate text-base font-semibold text-slate-900 hover:underline" href="{{ route('admin.power.show', ['scheduleId' => $s->id]) }}" translate="no">{{ $s->name }}</a>
-                                        <p class="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500"><x-icon name="monitor" :size="14" /><span translate="no">{{ $reach[$s->id] ?? 0 }}</span> <span>{{ (int) ($reach[$s->id] ?? 0) === 1 ? 'PC' : 'PCs' }}</span>@if ($z !== $displayZone)<span>&middot;</span><span translate="no">{{ $z }}</span>@endif</p>
-                                    </div>
-                                    <x-ui.badge :tone="$s->enabled ? 'success' : 'neutral'" :label="$s->enabled ? 'Turned on' : 'Turned off'" />
-                                </div>
-
-                                <div class="flex flex-wrap gap-1.5" aria-label="Days of the week">
-                                    @foreach ($dayNames as $iso => $label)
-                                        @php $active = in_array($iso, $s->dayList(), true); @endphp
-                                        <span class="rounded-full px-2.5 py-1 text-xs font-medium {{ $active ? 'bg-sky-600 text-white dark:bg-sky-500' : 'bg-slate-100 text-slate-400' }} {{ $iso === $todayIso ? 'ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-slate-900' : '' }}">{{ $label }}</span>
-                                    @endforeach
-                                </div>
-
-                                <div class="grid grid-cols-2 gap-3">
-                                    <div class="rounded-xl border border-amber-200/70 bg-gradient-to-br from-amber-50 to-orange-50 p-3 dark:border-amber-400/20 dark:from-amber-500/10 dark:to-orange-500/5">
-                                        <p class="flex items-center gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300"><x-icon name="sun" :size="14" /><span>Wake-up</span></p>
-                                        <p class="mt-1 text-2xl font-semibold tabular-nums text-slate-900" translate="no">{{ $s->wake_at ?? '-' }}</p>
-                                    </div>
-                                    <div class="rounded-xl border border-indigo-200/70 bg-gradient-to-br from-indigo-50 to-violet-50 p-3 dark:border-indigo-400/20 dark:from-indigo-500/10 dark:to-violet-500/5">
-                                        <p class="flex items-center gap-1.5 text-xs font-medium text-indigo-800 dark:text-indigo-300"><x-icon name="moon" :size="14" /><span>Shutdown</span></p>
-                                        <p class="mt-1 text-2xl font-semibold tabular-nums text-slate-900" translate="no">{{ $s->shutdown_at ?? '-' }}</p>
-                                    </div>
-                                </div>
-
-                                <div class="relative h-2 overflow-hidden rounded-full" style="background: {{ $offStripes }}" aria-hidden="true">
-                                    @foreach ($p['segments'] as [$a, $b])
-                                        <div class="absolute inset-y-0 rounded-full bg-gradient-to-r from-emerald-400 to-teal-500" style="left: {{ $Plan::percent($a) }}%; width: {{ $Plan::percent($b - $a) }}%"></div>
-                                    @endforeach
-                                    <div class="absolute inset-y-0 w-0.5 bg-rose-500" style="left: {{ $nowPct }}%"></div>
-                                </div>
-
-                                @if ($s->skip_if_signed_in)
-                                    <p class="flex items-start gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-200"><x-icon name="shield-check" :size="14" class="mt-px shrink-0" /><span>A PC with someone signed in is never shut down.</span></p>
-                                @else
-                                    <p class="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-500/10 dark:text-amber-200"><x-icon name="triangle-alert" :size="14" class="mt-px shrink-0" /><span><span>Shuts down even when someone is signed in.</span> <span>Warning time:</span> <span translate="no">{{ (int) $s->warn_minutes }}</span> <span>min</span></span></p>
-                                @endif
-
-                                <div class="grid grid-cols-2 gap-3 text-xs" data-power-last>
-                                    @foreach (['wake' => ['Last wake-up', 'sun'], 'shutdown' => ['Last shutdown', 'moon']] as $a => [$label, $icon])
-                                        <div class="rounded-lg border border-slate-100 bg-slate-50 px-3 py-2">
-                                            <p class="flex items-center gap-1.5 font-medium text-slate-700"><x-icon :name="$icon" :size="12" /><span>{{ $label }}</span></p>
-                                            @if (isset($lr[$a]))
-                                                @php $r = $lr[$a]; $skipped = $r->skipped_signed_in + $r->skipped_busy; @endphp
-                                                <p class="mt-0.5 text-slate-500" translate="no">{{ $r->scheduled_for->setTimezone($z)->format('m-d H:i') }}</p>
-                                                <p class="mt-1 flex flex-wrap gap-1">
-                                                    <span class="rounded-full bg-sky-100 px-2 py-px text-sky-800 dark:bg-sky-500/15 dark:text-sky-200"><span translate="no">{{ $r->sent }}</span> <span>sent</span></span>
-                                                    @if ($r->already_on > 0)<span class="rounded-full bg-slate-200 px-2 py-px text-slate-700"><span translate="no">{{ $r->already_on }}</span> <span>already on</span></span>@endif
-                                                    @if ($skipped > 0)<span class="rounded-full bg-amber-100 px-2 py-px text-amber-800 dark:bg-amber-500/15 dark:text-amber-200"><span translate="no">{{ $skipped }}</span> <span>skipped</span></span>@endif
-                                                    @if ($r->failed > 0)<span class="rounded-full bg-rose-100 px-2 py-px text-rose-800 dark:bg-rose-500/15 dark:text-rose-200"><span translate="no">{{ $r->failed }}</span> <span>failed</span></span>@endif
-                                                </p>
-                                            @else
-                                                <p class="mt-0.5 text-slate-500">Nothing has run yet</p>
-                                            @endif
+                <div class="pw-table-box">
+                    <table class="ds-table pw-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Name</th>
+                                <th scope="col">PCs</th>
+                                <th scope="col">Days</th>
+                                <th scope="col">Wake</th>
+                                <th scope="col">Shut down</th>
+                                <th scope="col">Next action</th>
+                                <th scope="col">Last results</th>
+                                <th scope="col">State</th>
+                                <th scope="col"><span class="sr-only">Actions</span></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($ordered as $s)
+                                @php $n = $next[$s->id] ?? null; $lr = $lastRuns[$s->id] ?? []; $z = $Times::zone($s); $days = $s->dayList(); @endphp
+                                <tr data-schedule="{{ $s->id }}">
+                                    <td class="pw-cell-name">
+                                        <div class="flex items-center gap-2">
+                                            <x-icon name="power" :size="18" :class="$s->enabled ? 'pw-name-icon' : 'pw-name-icon is-off'" />
+                                            <a class="font-semibold underline-offset-2 hover:underline" style="color: var(--ds-accent-text)" href="{{ route('admin.power.show', ['scheduleId' => $s->id]) }}" translate="no">{{ $s->name }}</a>
                                         </div>
-                                    @endforeach
-                                </div>
-
-                                <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-sm">
-                                    @if ($n)
-                                        @php $left = $Plan::timeLeft($now, $n['at']); @endphp
-                                        <p class="flex items-center gap-2 text-slate-700">
-                                            <x-icon name="clock" :size="14" />
-                                            <span>Next action</span>
-                                            <span class="font-medium">{{ $n['action'] === 'wake' ? 'Wake' : 'Shut down' }}</span>
-                                            <span translate="no">{{ $n['at']->setTimezone($z)->format('Y-m-d H:i') }}</span>
-                                        </p>
-                                        <p class="text-xs text-slate-500"><span>Time left:</span> <span translate="no">{{ $left['hours'] }}</span> <span>h</span> <span translate="no">{{ $left['minutes'] }}</span> <span>min</span></p>
-                                    @else
-                                        <p class="text-slate-500">{{ $s->enabled ? 'Nothing planned in the next two weeks.' : 'Turned off' }}</p>
-                                    @endif
-                                    <a class="text-xs font-medium text-sky-700 hover:underline dark:text-sky-300" href="{{ route('admin.power.show', ['scheduleId' => $s->id]) }}">Open</a>
-                                </div>
-                            </div>
-                        </article>
-                    @endforeach
+                                        @if ($z !== $displayZone)<p class="mt-0.5 pl-7 text-xs" style="color: var(--ds-muted)" translate="no">{{ $z }}</p>@endif
+                                        @unless ($s->skip_if_signed_in)
+                                            <p class="mt-1 flex items-start gap-1 pl-7 text-xs" style="color: var(--ds-warning-fg)"><x-icon name="triangle-alert" :size="12" class="mt-0.5 shrink-0" /><span>Shuts down even when someone is signed in.</span></p>
+                                        @endunless
+                                    </td>
+                                    <td data-label="{{ $UiText::t('PCs') }}" translate="no">{{ $reach[$s->id] ?? 0 }}</td>
+                                    <td data-label="{{ $UiText::t('Days') }}">
+                                        @if (count($days) === 7)<span>Every day</span>@else @foreach ($dayNames as $iso => $label)@if (in_array($iso, $days, true))<span>{{ $label }}</span>@if ($iso !== max($days)), @endif @endif @endforeach @endif
+                                    </td>
+                                    <td data-label="{{ $UiText::t('Wake') }}">@if ($s->wake_at)<span class="pw-time pw-time--wake" translate="no">{{ $s->wake_at }}</span>@else<span style="color: var(--ds-muted)" translate="no">-</span>@endif</td>
+                                    <td data-label="{{ $UiText::t('Shut down') }}">@if ($s->shutdown_at)<span class="pw-time pw-time--off" translate="no">{{ $s->shutdown_at }}</span>@else<span style="color: var(--ds-muted)" translate="no">-</span>@endif</td>
+                                    <td data-label="{{ $UiText::t('Next action') }}">
+                                        @if ($n)
+                                            @php $nAt = $n['at']->setTimezone($z); @endphp
+                                            <span class="inline-flex items-center gap-2"><x-icon name="calendar-days" :size="16" style="color: var(--ds-text-2)" /><span><span>{{ $n['action'] === 'wake' ? 'Wake' : 'Shut down' }}</span> <span>{{ $dayNames[(int) $nAt->dayOfWeekIso] }}</span> <span translate="no">{{ $nAt->format('Y-m-d H:i') }}</span></span></span>
+                                        @else
+                                            <span style="color: var(--ds-muted)">{{ $s->enabled ? 'Nothing planned in the next two weeks.' : 'Turned off' }}</span>
+                                        @endif
+                                    </td>
+                                    <td data-label="{{ $UiText::t('Last results') }}" data-power-last>
+                                        <div class="space-y-0.5 text-sm">
+                                            @foreach (['wake' => 'Wake:', 'shutdown' => 'Shutdown:'] as $a => $label)
+                                                <p>
+                                                    <span class="font-medium">{{ $label }}</span>
+                                                    @if (isset($lr[$a]))
+                                                        @php $r = $lr[$a]; $skipped = $r->skipped_signed_in + $r->skipped_busy; @endphp
+                                                        <span translate="no">{{ $r->scheduled_for->setTimezone($z)->format('m-d H:i') }}</span>,
+                                                        <span translate="no">{{ $r->sent }}</span> <span>sent</span>
+                                                        @if ($r->already_on > 0)<span style="color: var(--ds-text-2)">&middot; <span translate="no">{{ $r->already_on }}</span> <span>already on</span></span>@endif
+                                                        @if ($skipped > 0)<span style="color: var(--ds-warning-fg)">&middot; <span translate="no">{{ $skipped }}</span> <span>skipped</span></span>@endif
+                                                        @if ($r->failed > 0)<span style="color: var(--ds-danger-fg)">&middot; <span translate="no">{{ $r->failed }}</span> <span>failed</span></span>@endif
+                                                    @else
+                                                        <span style="color: var(--ds-muted)">Nothing has run yet</span>
+                                                    @endif
+                                                </p>
+                                            @endforeach
+                                        </div>
+                                    </td>
+                                    <td data-label="{{ $UiText::t('State') }}"><x-ui.badge :tone="$s->enabled ? 'success' : 'neutral'" :icon="$s->enabled ? 'circle-check' : 'pause'" :label="$s->enabled ? 'Turned on' : 'Turned off'" /></td>
+                                    <td class="pw-cell-menu text-right">
+                                        <details class="pw-menu" data-power-menu>
+                                            <summary><x-icon name="ellipsis-vertical" :size="18" /><span class="sr-only"><span>Actions</span> <span translate="no">{{ $s->name }}</span></span></summary>
+                                            <div class="pw-menu__list">
+                                                <a href="{{ route('admin.power.show', ['scheduleId' => $s->id]) }}"><x-icon name="eye" :size="16" /><span>Open</span></a>
+                                                @if ($can['manage'])<a href="{{ route('admin.power.edit', ['scheduleId' => $s->id]) }}"><x-icon name="pencil" :size="16" /><span>Edit</span></a>@endif
+                                            </div>
+                                        </details>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
             </section>
         @endif
@@ -240,37 +259,14 @@
                 </div>
             </section>
         @endif
-
-        {{-- Energy: the estimate and how it is made; its settings are folded away. --}}
-        <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm" data-power-energy>
-            <div class="grid gap-5 p-5 md:grid-cols-[auto_1fr]">
-                <div class="flex items-center gap-4">
-                    <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-sm"><x-icon name="activity" :size="28" /></span>
-                    <div>
-                        <h3 class="text-sm font-semibold text-slate-700">Estimated energy saved (last 30 days)</h3>
-                        <p class="text-3xl font-semibold tabular-nums text-slate-900"><span translate="no">{{ number_format($energy['kwh'], 1) }}</span> <span class="text-lg font-medium text-slate-500">kWh</span></p>
-                        @if ($energy['cost'] !== null)<p class="text-sm text-slate-600" translate="no">&asymp; {{ number_format($energy['cost'], 2) }} {{ $energy['currency'] }}</p>@endif
-                    </div>
-                </div>
-                <div class="text-sm text-slate-600">
-                    <p data-power-energy-note>This is an estimate, not a measurement. DMS counts the hours each PC was off after a shutdown that the PC confirmed (until the next scheduled wake-up, until it was seen online again, or at most 24 hours) and multiplies them by <span translate="no">{{ $energy['watts'] }}</span> <span>watts per PC, which is your own assumption.</span>@if ($energy['cost'] === null) <span>Set a price per kWh below to see a cost.</span>@endif</p>
-                    <p class="mt-2 flex flex-wrap gap-2 text-xs">
-                        <span class="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700"><span translate="no">{{ $energy['shutdowns'] }}</span> <span>confirmed shutdowns</span></span>
-                        <span class="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700"><span translate="no">{{ $energy['pc_hours'] }}</span> <span>PC hours off.</span></span>
-                    </p>
-                </div>
-            </div>
-            @if ($can['manage'])
-                <details class="border-t border-slate-100 bg-slate-50 px-5 py-3" @if ($errors->hasAny(['watts_per_pc', 'price_per_kwh', 'currency'])) open @endif>
-                    <summary class="cursor-pointer text-sm font-medium text-slate-700">Change the estimate</summary>
-                    <form method="post" action="{{ route('admin.power.settings') }}" class="mt-3 flex flex-wrap items-end gap-3 text-sm" data-power-settings>@csrf
-                        <label class="block"><span class="block text-xs font-medium text-slate-700">Watts per PC</span><input type="number" name="watts_per_pc" min="1" max="2000" value="{{ old('watts_per_pc', $settings['watts']) }}" class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-                        <label class="block"><span class="block text-xs font-medium text-slate-700">Price per kWh (optional)</span><input type="number" step="0.0001" min="0" name="price_per_kwh" value="{{ old('price_per_kwh', $settings['price']) }}" class="w-32 rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-                        <label class="block"><span class="block text-xs font-medium text-slate-700">Currency label (optional)</span><input type="text" name="currency" maxlength="12" value="{{ old('currency', $settings['currency']) }}" class="w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-                        <x-ui.button size="sm" type="submit">Save</x-ui.button>
-                    </form>
-                </details>
-            @endif
-        </section>
     </div>
+    <script>
+        // One actions menu open at a time; a click elsewhere or Escape closes it.
+        document.addEventListener('click', (e) => {
+            document.querySelectorAll('[data-power-menu][open]').forEach((m) => { if (!m.contains(e.target)) m.removeAttribute('open'); });
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') document.querySelectorAll('[data-power-menu][open]').forEach((m) => m.removeAttribute('open'));
+        });
+    </script>
 </x-admin-layout>

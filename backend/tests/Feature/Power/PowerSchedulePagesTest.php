@@ -149,6 +149,27 @@ class PowerSchedulePagesTest extends TestCase
         $this->actingAs($admin)->post(route('admin.power.settings'), ['watts_per_pc' => 0])->assertSessionHasErrors('watts_per_pc');
     }
 
+    public function test_the_list_shows_one_table_row_per_schedule_with_the_day_count_and_a_menu(): void
+    {
+        $s = $this->existing([$this->makeDevice()->id]);
+        $admin = $this->makeSuperAdmin();
+        $html = $this->actingAs($admin)->get(route('admin.power.index'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('data-power-list', $html);
+        $this->assertStringContainsString('data-schedule="'.$s->id.'"', $html);
+        $this->assertMatchesRegularExpression('/data-power-days.*?<span translate="no">5<\/span> <span>days<\/span>/s', $html);
+        $this->assertStringContainsString('pw-time pw-time--wake" translate="no">07:30', $html);
+        $this->assertStringContainsString(route('admin.power.edit', $s->id), $html);
+        $this->assertStringNotContainsString('data-power-today', $html);
+
+        // Someone who may only look gets Open in the menu, not Edit, and no energy settings form.
+        $viewer = $this->makeUser(['power.view']);
+        $html = $this->actingAs($viewer)->get(route('admin.power.index'))->assertOk()->getContent();
+        $this->assertStringContainsString(route('admin.power.show', $s->id), $html);
+        $this->assertStringNotContainsString(route('admin.power.edit', $s->id), $html);
+        $this->assertStringNotContainsString('data-power-settings', $html);
+    }
+
     public function test_the_group_page_hook_finds_schedules_covering_a_group_or_pc(): void
     {
         $a = $this->makeDevice();
