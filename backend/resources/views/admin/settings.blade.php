@@ -21,15 +21,6 @@
         <x-ui.button variant="primary" icon="palette" :href="route('admin.settings.branding')">Open Branding</x-ui.button>
     </x-ui.page-header>
 
-    <x-ui.hero :tone="$killSwitchEnabled ? 'danger' : ($postureWarnings > 0 ? 'warning' : 'success')" :icon="$killSwitchEnabled ? 'siren' : ($postureWarnings > 0 ? 'shield-alert' : 'shield-check')" eyebrow="Security posture" :title="$killSwitchEnabled ? 'Command dispatch is halted' : ($postureWarnings > 0 ? 'Some settings need attention' : 'Production-safe settings are on')" data-posture="{{ $postureWarnings }}">
-        <div class="flex flex-wrap gap-2">
-            <a class="ds-chip" href="#settings-security"><x-icon name="shield-check" :size="14" /><span>Security Controls</span></a>
-            <a class="ds-chip" href="#settings-environment"><x-icon name="server" :size="14" /><span>Environment &amp; Transport</span></a>
-            <a class="ds-chip" href="#settings-operations"><x-icon name="sliders-horizontal" :size="14" /><span>Operations Controls</span></a>
-            <a class="ds-chip" href="#settings-enrollment"><x-icon name="laptop" :size="14" /><span>Enrollment</span></a>
-            <a class="ds-chip" data-tone="danger" href="#settings-emergency"><x-icon name="siren" :size="14" /><span>Emergency Kill Switch</span></a>
-        </div>
-    </x-ui.hero>
 
     <section class="ds-stats">
         <x-ui.stat label="Signature Bypass" :value="$signatureBypassEnabled ? 'Enabled' : 'Disabled'" icon="shield-alert" :tone="$signatureBypassEnabled ? 'warning' : null" />

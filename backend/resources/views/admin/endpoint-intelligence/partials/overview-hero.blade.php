@@ -17,23 +17,12 @@
     @endforeach
 </x-ui.page-header>
 
-@if ($title !== '')
-    <x-ui.hero :tone="$heroTone" :icon="$heroIcon" :title="$title" :text="$description">
-        @if ($experimental || $heroState !== null || $badges !== [])
-            <div class="flex flex-wrap items-center gap-2">
-                @if ($experimental)<x-ui.badge tone="warning" icon="flask-conical" label="Experimental" />@endif
-                @if ($heroState !== null)<x-ui.badge :tone="$heroState['tone'] ?? 'neutral'" :label="$heroState['label'] ?? ''" data-hero-state />@endif
-                @foreach ($badges as $badge)
-                    <span class="ds-chip" @if (str_contains((string) ($badge['class'] ?? ''), 'primary')) data-tone="info" @endif @if (isset($badge['metric'])) data-metric="{{ $badge['metric'] }}" @endif><span>{{ $badge['label'] ?? '' }}</span></span>
-                @endforeach
-            </div>
-        @endif
-    </x-ui.hero>
-@elseif ($experimental || $badges !== [])
-    <div class="flex flex-wrap gap-2">
-        @if ($experimental)<x-ui.badge tone="warning" label="Experimental" />@endif
+@if ($experimental || $heroState !== null || $badges !== [])
+    <div class="flex flex-wrap items-center gap-2" data-intel-summary>
+        @if ($experimental)<x-ui.badge tone="warning" icon="flask-conical" label="Experimental" />@endif
+        @if ($heroState !== null)<x-ui.badge :tone="$heroState['tone'] ?? 'neutral'" :label="$heroState['label'] ?? ''" data-hero-state />@endif
         @foreach ($badges as $badge)
-            <span class="ds-chip"><span>{{ $badge['label'] ?? '' }}</span></span>
+            <span class="ds-chip" @if (str_contains((string) ($badge['class'] ?? ''), 'primary')) data-tone="info" @endif @if (isset($badge['metric'])) data-metric="{{ $badge['metric'] }}" @endif><span>{{ $badge['label'] ?? '' }}</span></span>
         @endforeach
     </div>
 @endif

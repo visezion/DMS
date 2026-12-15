@@ -3,16 +3,6 @@
         $allDone = $setupSummary['done'] === $setupSummary['total'];
         $heroTone = ! $summary['enabled'] ? 'warning' : ((($summary['by_status']['refused'] ?? 0) + ($summary['by_status']['failed'] ?? 0)) > 0 ? 'warning' : ($allDone ? 'success' : 'accent'));
     @endphp
-    <x-ui.hero :tone="$heroTone" icon="printer" :title="$summary['enabled'] ? 'Printing is on' : 'Printing is off'" :text="$allDone ? 'Printing is set up.' : 'Finish the steps below to give printers to your PCs.'" data-printing-hero>
-        <div class="flex flex-wrap items-center gap-2">
-            <x-ui.badge :tone="$summary['enabled'] ? 'success' : 'warning'" :label="$summary['enabled'] ? 'Turned on' : 'Turned off'" />
-            @if ($can['manage'] && ! $summary['enabled'])<x-ui.button variant="primary" size="sm" icon="power" :href="route('admin.printing.settings')">Turn it on in Settings</x-ui.button>@endif
-            @if ($can['manage'] && $summary['authority'] !== 'papercut_print_deploy')<x-ui.button size="sm" icon="plus" :href="route('admin.printing.printers.create')">Add a printer</x-ui.button>@endif
-        </div>
-        <x-slot:aside>
-            <x-ui.progress :ring="true" :size="96" :value="$setupSummary['done']" :max="max(1, $setupSummary['total'])" label="Setup steps done" :tone="$allDone ? 'success' : null" />
-        </x-slot:aside>
-    </x-ui.hero>
     <x-ui.card title="Set up printing" icon="list-checks" data-printing-setup>
         <details @if (! $allDone) open @endif>
             <summary class="cursor-pointer text-sm">

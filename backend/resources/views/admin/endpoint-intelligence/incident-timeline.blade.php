@@ -15,13 +15,6 @@
         <x-ui.button variant="secondary" icon="arrow-left" :href="route('admin.intelligence.incidents')">Open Incidents</x-ui.button>
     </x-ui.page-header>
 
-    <x-ui.hero :tone="$incidentTone" icon="siren" :title="$incident->title" :data-title="true">
-        <div class="flex flex-wrap items-center gap-2">
-            <x-intelligence.level :value="$incident->severity" />
-            <x-intelligence.level :value="$incident->status" />
-            <span class="ds-chip">Confidence {{ $incident->confidence }}</span>
-        </div>
-    </x-ui.hero>
 
     <section class="ds-stats">
         <x-ui.stat label="Severity" :value="ucfirst((string) $incident->severity)" icon="triangle-alert" :tone="$incidentTone === 'neutral' ? null : $incidentTone" />

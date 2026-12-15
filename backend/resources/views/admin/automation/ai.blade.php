@@ -12,7 +12,8 @@
         $aiTone = $ai['mode'] === 'rule_based' ? 'neutral' : 'success';
         $licTone = ['green' => 'success', 'amber' => 'warning', 'red' => 'danger'];
     @endphp
-    <x-ui.hero :tone="$aiTone" icon="sparkles" :title="$ai['label']" :data-title="true" data-ai-status>
+    <div data-ai-status>
+        <p class="mb-1 flex items-center gap-2 font-semibold"><x-icon name="sparkles" :size="16" /><span>{{ $ai['label'] }}</span></p>
         @if ($ai['mode'] === 'rule_based')
             <p class="text-sm" style="color:var(--ds-text-2)">No AI model is connected, so the helpers answer from fixed rules and templates. Add one under Settings, Integrations, "AI model" (Ollama, llama.cpp, vLLM or any OpenAI-compatible server).</p>
         @else
@@ -23,7 +24,7 @@
                 <strong>{{ $ai['licence']['family'] }}</strong> ({{ $ai['licence']['licence'] }}): {{ $ai['licence']['note'] }}</p>
             <p class="mt-1 text-xs" style="color:var(--ds-muted)">Guidance, not legal advice. DMS ships no model weights; you download the model and accept its license.</p>
         @endif
-    </x-ui.hero>
+    </div>
 
     @if ($result)
         <x-ui.card title="Result" icon="sparkles" data-ai-result>

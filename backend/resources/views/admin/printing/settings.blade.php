@@ -1,7 +1,4 @@
 <x-printing.page title="Printing settings" description="Turn printing on and choose who manages printers">
-    <x-ui.hero :tone="$enabled ? 'success' : 'warning'" icon="printer" :title="$enabled ? 'Printing is on' : 'Printing is off'" data-printing-settings-hero>
-        <x-ui.badge :tone="$enabled ? 'success' : 'warning'" :label="$enabled ? 'Turned on' : 'Turned off'" />
-    </x-ui.hero>
     <x-ui.card title="Printing" icon="settings">
         <form method="post" action="{{ route('admin.printing.settings.update') }}" class="space-y-4" data-printing-settings>@csrf
             @if ($enablePending)<x-ui.alert tone="warning" data-enable-pending>The box below is ticked for you. Click Save to turn printing on.</x-ui.alert>@endif

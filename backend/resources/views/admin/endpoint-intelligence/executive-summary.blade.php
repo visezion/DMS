@@ -8,15 +8,6 @@
         <x-ui.button variant="secondary" icon="activity" :href="route('admin.intelligence.telemetry.device', $device->id)">Telemetry Detail</x-ui.button>
     </x-ui.page-header>
 
-    <x-ui.hero :tone="$heroTone" icon="file-text" :title="$device->hostname" :data-title="true">
-        <div class="flex flex-wrap items-center gap-2">
-            @if ($hasIncident)
-                <x-ui.badge :tone="$heroTone" icon="siren" label="This device has an open incident" />
-            @else
-                <x-ui.badge tone="success" label="No open incident" />
-            @endif
-        </div>
-    </x-ui.hero>
 
     <section class="ds-stats">
         <x-ui.stat label="Device" :value="$device->hostname" icon="laptop" :no-translate="true" />

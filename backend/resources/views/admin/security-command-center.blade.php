@@ -41,19 +41,11 @@
         <x-ui.button variant="secondary" icon="settings" :href="route('admin.settings')">Open Security Settings</x-ui.button>
     </x-ui.page-header>
 
-    <x-ui.hero :tone="$heroTone" icon="shield-check" eyebrow="Hardening Radar" :title="$heroTitle" text="Live risk view generated from runtime controls, environment flags, and current job health.">
-        <x-ui.progress :value="$scoreSafe" :tone="$progressTone" label="Security Score" />
-        <div class="mt-3 flex flex-wrap items-center gap-2 text-sm">
-            <span class="ds-chip">Checked: {{ $summary['checked_at'] }}</span>
-            <span class="ds-chip">Warning pressure: {{ app()->getLocale() === 'tr' ? str_replace('.', ',', (string) $summary['warning_pressure']) : $summary['warning_pressure'] }}%</span>
-            <span class="ds-chip">Target: keep warnings under 10%</span>
-        </div>
-    </x-ui.hero>
 
     <section class="ds-stats">
         <x-ui.stat label="Security Score" :value="app()->getLocale() === 'tr' ? '%'.$scoreSafe : $scoreSafe.'%'" :hint="'Checked: '.$summary['checked_at']" icon="shield-check" :tone="$progressTone === 'success' ? 'success' : $progressTone" />
         <x-ui.stat label="Good" :value="$summary['good']" icon="circle-check" tone="success" />
-        <x-ui.stat label="Needs Action" :value="$summary['warning']" icon="triangle-alert" :tone="$summary['warning'] > 0 ? 'warning' : null" />
+        <x-ui.stat label="Needs Action" :value="$summary['warning']" icon="triangle-alert" :tone="$summary['warning'] > 0 ? 'warning' : null" :hint="'Warning pressure '.(app()->getLocale() === 'tr' ? str_replace('.', ',', (string) $summary['warning_pressure']) : $summary['warning_pressure']).'%, keep it under 10%'" />
         <x-ui.stat label="Info" :value="$summary['info']" icon="info" />
     </section>
 

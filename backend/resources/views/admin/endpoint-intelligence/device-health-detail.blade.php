@@ -16,17 +16,6 @@
         <x-ui.button variant="secondary" icon="file-text" :href="route('admin.intelligence.executive', $device->id)">Executive Summary</x-ui.button>
     </x-ui.page-header>
 
-    <x-ui.hero :tone="$heroTone" icon="heart-pulse" :title="$device->hostname" :data-title="true">
-        <div class="flex flex-wrap items-center gap-2">
-            @if ($health)
-                <x-intelligence.level :value="$health->band" />
-                <span class="ds-chip">Health Score: {{ $health->score }}</span>
-            @else
-                <x-ui.badge tone="neutral" label="No health score yet" />
-            @endif
-            @if ($risk)<span class="ds-chip">Risk Score: {{ $risk->score }}</span>@endif
-        </div>
-    </x-ui.hero>
 
     <section class="ds-stats">
         <x-ui.stat label="Health Score" :value="$health?->score ?? 'N/A'" icon="heart-pulse" :tone="$statTone" />

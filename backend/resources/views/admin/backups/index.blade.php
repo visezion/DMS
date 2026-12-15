@@ -23,13 +23,6 @@
         @if ($stale)<x-ui.alert tone="warning"><span data-backup-stale>Backups are enabled but the last successful one is older than {{ config('backup.stale_after_hours') }} hours (or there is none).</span></x-ui.alert>@endif
         @if ($cfg['recipient'] === '')<x-ui.alert tone="warning">No backup passphrase is set yet. Backups are never written unencrypted, so set a passphrase below first.</x-ui.alert>@endif
 
-        <x-ui.hero :tone="$heroTone" :icon="$heroIcon" eyebrow="Server backup status" :title="$heroTitle" data-backup-hero="{{ $heroTone }}">
-            <div class="flex flex-wrap gap-2">
-                <span class="ds-chip" data-tone="{{ $hasKey ? 'success' : 'warning' }}"><x-icon name="key-round" :size="14" /><span>Encryption key</span>: <span>{{ $hasKey ? 'Set' : 'Not set' }}</span></span>
-                <span class="ds-chip" data-tone="{{ $cfg['enabled'] ? 'success' : 'warning' }}"><x-icon name="clock" :size="14" /><span>Scheduled backups</span>: <span>{{ $cfg['enabled'] ? 'On' : 'Off' }}</span></span>
-                <span class="ds-chip" data-tone="{{ count((array) $cfg['destinations']) > 0 ? 'success' : 'info' }}"><x-icon name="upload" :size="14" /><span>Copies off this server</span>: <span translate="no">{{ count((array) $cfg['destinations']) }}</span></span>
-            </div>
-        </x-ui.hero>
 
         <section class="ds-stats">
             <x-ui.stat label="Last successful backup" icon="hard-drive" :value="$last?->finished_at?->diffForHumans() ?? 'never'" :hint="$last?->file_name" :tone="$stale ? 'warning' : ($last ? 'success' : null)" />

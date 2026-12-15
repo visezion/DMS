@@ -11,19 +11,10 @@
     @if (session('status'))<x-ui.alert tone="success">{{ session('status') }}</x-ui.alert>@endif
     @if ($errors->any())<x-ui.alert tone="danger">@foreach ($errors->all() as $m)<p>{{ $m }}</p>@endforeach</x-ui.alert>@endif
 
-    <x-ui.hero :tone="$waitingCount > 0 ? 'warning' : 'accent'" icon="bot" title="Workflows with approvals" text="Workflows run on a schedule, on a DMS event or by hand. Anything that changes protection, power or software waits for a person's approval, and every step is recorded.">
-        <div class="flex flex-wrap items-center gap-2">
-            @if ($waitingCount > 0)
-                <x-ui.badge tone="warning" label="Runs are waiting for an approval" />
-            @else
-                <x-ui.badge tone="success" label="No run is waiting for an approval" />
-            @endif
-        </div>
-        <div class="mt-3 text-sm" data-ai-mode>
-            <p><span class="font-semibold">AI:</span> {{ $ai['label'] }}
-                @if ($ai['mode'] === 'rule_based')<span style="color:var(--ds-muted)">- everything works without an AI model. Connect one under Settings, Integrations if you want summaries and drafts.</span>@endif</p>
-        </div>
-    </x-ui.hero>
+    <div class="text-sm" data-ai-mode>
+        <p><span class="font-semibold">AI:</span> {{ $ai['label'] }}
+            @if ($ai['mode'] === 'rule_based')<span style="color:var(--ds-muted)">- everything works without an AI model. Connect one under Settings, Integrations if you want summaries and drafts.</span>@endif</p>
+    </div>
 
     <section class="ds-stats">
         <x-ui.stat label="Workflows" :value="$workflows->count()" icon="bot" />

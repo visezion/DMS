@@ -6,17 +6,6 @@
     <div class="endpoint-intelligence-shell space-y-5">
     <x-ui.page-header title="Approval Center" description="Approve higher-impact actions" help="The human checkpoint before higher-impact response actions are allowed to run. Review each request and approve or reject it." icon="user-check" />
 
-    <x-ui.hero :tone="$waitingLong > 0 ? 'danger' : ($pendingCount > 0 ? 'warning' : 'success')" icon="user-check" title="The human checkpoint before higher-impact response actions are allowed to run" text="Review each request and approve or reject it.">
-        <div class="flex flex-wrap items-center gap-2">
-            @if ($waitingLong > 0)
-                <x-ui.badge tone="danger" label="Requests are waiting a long time" />
-            @elseif ($pendingCount > 0)
-                <x-ui.badge tone="warning" label="Requests are waiting for a decision" />
-            @else
-                <x-ui.badge tone="success" label="Nothing is waiting for a decision" />
-            @endif
-        </div>
-    </x-ui.hero>
 
     @include('admin.endpoint-intelligence.partials.smart-nav')
     @include('admin.endpoint-intelligence.partials.metric-cards', [

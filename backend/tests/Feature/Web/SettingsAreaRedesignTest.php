@@ -28,10 +28,10 @@ class SettingsAreaRedesignTest extends TestCase
     public function test_summaries_and_hooks_are_present(): void
     {
         $this->actingAs($this->makeSuperAdmin());
-        $this->get(route('admin.settings'))->assertSee('data-posture', false)->assertSee('data-kill-switch-trigger', false)->assertSee('id="settings-emergency"', false);
+        $this->get(route('admin.settings'))->assertSee('data-kill-switch-trigger', false)->assertSee('id="settings-emergency"', false);
         $this->get(route('admin.settings.branding'))->assertSee('data-brand-swatches', false)->assertSee('name="primary_color"', false);
         $this->get(route('admin.settings.organization'))->assertSee('name="org_name"', false)->assertSee('data-org-timezone-hint', false);
-        $this->get(route('admin.backups.index'))->assertSee('data-backup-hero', false)->assertSee('data-backup-steps', false)->assertSee('data-backups-page', false);
+        $this->get(route('admin.backups.index'))->assertSee('data-backup-steps', false)->assertSee('data-backups-page', false);
         $this->get(route('admin.backups.endpoints'))->assertSee('data-endpoint-policy-form', false)->assertSee('name="restic_sha256"', false);
         $this->get(route('admin.integrations.index'))->assertSee('id="available-connectors"', false)->assertSee('id="notification-routing"', false)->assertSee('id="delivery-log"', false);
         $this->get(route('admin.config-history.index'))->assertSee('data-config-history-page', false);

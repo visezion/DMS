@@ -9,13 +9,6 @@
     <x-ui.page-header title="Asset overview" description="Inventory across all devices" help="How many devices report inventory and what software is installed across the fleet. Use the tabs to open hardware, software and the asset register." icon="boxes" eyebrow="Assets and lifecycle" />
     @include('admin.assets.partials.nav')
 
-    <x-ui.hero tone="accent" icon="boxes" eyebrow="Asset Control" title="What You Can Do with Assets" text="Track devices, monitor hardware posture, inspect software inventory, and link assets directly to deployment workflows." data-assets-hero>
-        <div class="flex flex-wrap gap-2">
-            <x-ui.button variant="secondary" icon="cpu" :href="route('admin.assets.hardware')">Hardware inventory</x-ui.button>
-            <x-ui.button variant="secondary" icon="package" :href="route('admin.assets.software')">Software inventory</x-ui.button>
-            <x-ui.button variant="secondary" icon="monitor" :href="route('admin.assets.clients')">Client management</x-ui.button>
-        </div>
-    </x-ui.hero>
 
     <section class="ds-stats" aria-label="Asset summary">
         <x-ui.stat label="Tracked Devices" :value="$metrics['devices_total']" icon="monitor" :hint="'Active '.$metrics['devices_active'].' | inactive '.$metrics['devices_inactive']" />

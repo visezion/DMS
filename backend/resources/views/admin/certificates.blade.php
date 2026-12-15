@@ -26,16 +26,6 @@
         <x-ui.alert tone="warning">{{ $warning }}</x-ui.alert>
     @endforeach
 
-    <x-ui.hero :tone="$heroTone" :icon="$heroTone === 'success' ? 'shield-check' : 'shield-alert'" eyebrow="How devices and browsers trust this server" :title="$modeLabel" data-trust-overview="{{ $heroTone }}">
-        <p class="text-sm text-slate-600">The DMS agent only trusts the root below (it is pinned at install time through the installer trust bundle). Browsers on PCs where this root is not installed will show a certificate warning; that is expected, not a fault.</p>
-        <div class="mt-3 flex flex-wrap gap-2">
-            <span class="ds-chip" data-tone="{{ $trustOk ? 'success' : 'danger' }}"><x-icon :name="$trustOk ? 'circle-check' : 'triangle-alert'" :size="14" /><span>Agent trust root</span>: <span>{{ $trustRoot['state'] === 'ready' ? ($trustOk ? 'Ready' : 'Some devices do not trust it') : ($trustRoot['state'] === 'unreadable' ? 'Cannot be read' : 'Missing') }}</span></span>
-            <span class="ds-chip" data-tone="{{ $signOk ? 'success' : 'warning' }}"><x-icon :name="$signOk ? 'circle-check' : 'triangle-alert'" :size="14" /><span>Agent code signing</span>: <span>{{ $signOk ? 'Ready' : ($codeSigning['state'] === 'unreadable' ? 'Cannot be read' : 'Missing') }}</span></span>
-            @if ($soonest !== null)
-                <span class="ds-chip" data-tone="{{ $soonest < 30 ? 'warning' : 'success' }}"><x-icon name="clock" :size="14" /><span>Soonest expiry</span>: <span translate="no">{{ $soonest }}</span> <span>days left</span></span>
-            @endif
-        </div>
-    </x-ui.hero>
 
     @error('trust_root')
         <x-ui.alert tone="danger" data-trust-root-error>{{ $message }}</x-ui.alert>
