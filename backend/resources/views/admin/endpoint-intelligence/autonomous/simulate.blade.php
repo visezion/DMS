@@ -8,17 +8,16 @@
     @php
         $simErr = old('trigger_source') === 'manual_simulation';
         $evalErr = old('trigger_source') === 'manual_evaluation';
-        $field = 'mt-1 w-full rounded-xl border border-slate-300 px-4 py-3';
-        $label = 'block text-xs font-medium normal-case tracking-wide text-slate-500';
+        $field = 'ds-select';
+        $label = 'ds-label';
         $triggerTypes = ['malware_detected', 'suspicious_login', 'cpu_anomaly_high', 'repeated_non_compliance', 'suspicious_network_burst', 'repeated_agent_failure', 'policy_drift_detected', 'agent_health_degradation', 'sharply_elevated_device_risk', 'protection_not_enforced', 'protection_overlay_critical', 'protection_overlay_exhausted', 'protection_volume_failed', 'protection_state_not_durable', 'protection_engine_unreachable', 'protection_maintenance_failures'];
         $severities = ['low', 'medium', 'high', 'critical'];
         $modes = ['recommend_only', 'approval_required', 'auto_execute'];
     @endphp
-    <section class="mt-5 grid gap-5 xl:grid-cols-[0.95fr,1.05fr]">
-        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="text-lg font-semibold text-slate-900">Simulate Decision</h3>
-            <p class="mt-1 text-sm text-slate-500">Nothing is run and nothing is saved: the preview on the right shows what DMS would recommend.</p>
-            <form method="POST" action="{{ route('admin.intelligence.autonomous.simulate.run') }}" class="mt-4 space-y-4">
+    <section class="grid gap-5 xl:grid-cols-[0.95fr,1.05fr]">
+        <div class="min-w-0 space-y-5">
+        <x-ui.card title="Simulate Decision" description="Nothing is run and nothing is saved: the preview on the right shows what DMS would recommend." icon="flask-conical">
+            <form method="POST" action="{{ route('admin.intelligence.autonomous.simulate.run') }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="trigger_source" value="manual_simulation">
                 <div class="grid gap-4 md:grid-cols-2">
@@ -72,7 +71,7 @@
                     </div>
                     <div>
                         <label class="{{ $label }}" for="sim-risk">Risk score (0 to 100)</label>
-                        <input id="sim-risk" type="number" min="0" max="100" name="risk_score" value="{{ old('risk_score', 85) }}" class="{{ $field }}">
+                        <input id="sim-risk" type="number" min="0" max="100" name="risk_score" value="{{ old('risk_score', 85) }}" class="ds-input">
                         @include('admin.endpoint-intelligence.autonomous.partials.field-error', ['name' => 'risk_score', 'active' => $simErr])
                     </div>
                     <div class="md:col-span-2">
@@ -86,12 +85,12 @@
                         @include('admin.endpoint-intelligence.autonomous.partials.field-error', ['name' => 'requested_mode', 'active' => $simErr])
                     </div>
                 </div>
-                <button class="rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-white">Run Simulation</button>
+                <button class="ds-btn ds-btn--primary">Run Simulation</button>
             </form>
 
-            <h3 class="mt-8 text-lg font-semibold text-slate-900">Manual Evaluation</h3>
-            <p class="mt-1 text-sm text-slate-500">Creates a real decision that appears on the Decisions page. Pick a device, or leave it empty for a decision about the whole fleet.</p>
-            <form method="POST" action="{{ route('admin.intelligence.autonomous.evaluate') }}" class="mt-4 space-y-4">
+        </x-ui.card>
+        <x-ui.card title="Manual Evaluation" description="Creates a real decision that appears on the Decisions page. Pick a device, or leave it empty for a decision about the whole fleet." icon="gavel">
+            <form method="POST" action="{{ route('admin.intelligence.autonomous.evaluate') }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="trigger_source" value="manual_evaluation">
                 <div class="grid gap-4 md:grid-cols-2">
@@ -124,12 +123,12 @@
                         @include('admin.endpoint-intelligence.autonomous.partials.field-error', ['name' => 'severity', 'active' => $evalErr])
                     </div>
                 </div>
-                <button class="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700">Create Decision</button>
+                <button class="ds-btn ds-btn--secondary">Create Decision</button>
             </form>
-        </article>
+        </x-ui.card>
+        </div>
 
-        <article class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="text-lg font-semibold text-slate-900">Simulation Preview</h3>
+        <x-ui.card title="Simulation Preview" icon="eye" class="min-w-0">
             @if($preview)
                 @php
                     $previewBlocked = (bool) data_get($preview, 'explanation.blocked', false);
@@ -137,36 +136,36 @@
                 @endphp
                 <div class="mt-4 space-y-4">
                     @if($previewBlocked)
-                        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="status" data-preview-blocked>
+                        <div class="ds-alert" data-tone="danger" role="status" data-preview-blocked><div class="min-w-0 text-sm">
                             <p class="font-semibold">Blocked by policy</p>
                             <p class="mt-1"><span>{{ $previewReason !== '' ? $previewReason : 'Action blocked by autonomous response policy.' }}</span> <span>DMS will not run the proposed action. A person has to investigate by hand.</span></p>
-                        </div>
+                        </div></div>
                     @elseif($previewReason !== '')
-                        <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900" role="status" data-preview-note>
+                        <div class="ds-alert" data-tone="warning" role="status" data-preview-note><div class="min-w-0 text-sm">
                             <p class="font-semibold">Stays a recommendation</p>
                             <p class="mt-1">{{ $previewReason }}</p>
-                        </div>
+                        </div></div>
                     @endif
-                    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div class="ds-stat">
                         <p class="text-xs tracking-[0.18em] text-slate-500 normal-case">Recommended Action</p>
                         <p class="mt-2 text-lg font-semibold text-slate-900">{{ \App\Support\EnumLabel::action($preview['recommended_action'] ?? null, 'manual_review') }}</p>
                     </div>
-                    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div class="ds-stat">
                         <p class="text-xs tracking-[0.18em] text-slate-500 normal-case">Mode / Status</p>
                         <p class="mt-2 text-sm text-slate-700"><span>{{ \App\Support\EnumLabel::words($preview['decision_mode'] ?? '') }}</span> · <span data-preview-status>{{ $previewBlocked ? 'Blocked by policy' : \App\Support\AutonomyLabels::status($preview['status'] ?? '') }}</span></p>
                     </div>
-                    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div class="ds-stat">
                         <p class="text-xs tracking-[0.18em] text-slate-500 normal-case">Rationale</p>
                         @include('admin.endpoint-intelligence.autonomous.partials.rationale', ['text' => (string) ($preview['rationale'] ?? '')])
                     </div>
-                    <div class="rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div class="ds-stat">
                         <p class="text-xs tracking-[0.18em] text-slate-500 normal-case">Technical data (JSON)</p>
                         <pre class="mt-2 max-h-96 max-w-full overflow-auto whitespace-pre-wrap break-all text-xs text-slate-600">{{ json_encode($preview, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
                     </div>
                 </div>
             @else
-                <p class="mt-4 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-10 text-center text-sm text-slate-500">Run a simulation to preview the selected action, confidence, and execution mode.</p>
+                <x-ui.empty title="Run a simulation to preview the selected action, confidence, and execution mode." icon="flask-conical" />
             @endif
-        </article>
+        </x-ui.card>
     </section>
 </x-admin-layout>
