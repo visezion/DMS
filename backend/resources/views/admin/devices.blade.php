@@ -68,11 +68,12 @@
             .dc-seen { display: grid; gap: .15rem; padding: .55rem .7rem; border: 1px solid var(--ds-border); border-radius: .6rem; }
             .dc-seen__label { font-size: .75rem; color: var(--ds-text-2); }
             .dc-seen__value { font-size: .875rem; font-weight: 500; color: var(--ds-text); }
-            .dc-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
-            .dc-btn { display: inline-flex; align-items: center; min-height: 2.1rem; padding: .35rem .75rem; border-radius: .6rem; font-size: .8rem; font-weight: 600; color: #fff; text-decoration: none; }
+            .dc-actions { display: flex; flex-wrap: wrap; gap: .3rem; }
+            .dc-btn { display: inline-flex; align-items: center; min-height: 2rem; padding: .3rem .55rem; border-radius: .55rem; font-size: .78rem; font-weight: 600; white-space: nowrap; color: #fff; text-decoration: none; }
             .dc-btn:hover { filter: brightness(1.12); }
             .dc-btn:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 2px; }
             .dc-btn--details { background: #1e293b; }
+            html[data-theme="dark"] .dc-btn--details { background: #475569; }
             .dc-btn--reenroll { background: #b45309; }
             .dc-btn--delete { background: #e11d48; }
             .dc-btn--force { background: #991b1b; }
