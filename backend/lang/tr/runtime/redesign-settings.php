@@ -53,6 +53,8 @@ return [
     'Partly working, or deliveries that gave up.' => 'Kısmen çalışıyor veya vazgeçilen teslimatlar.',
     'Every integration is optional; DMS keeps working without them.' => 'Her entegrasyon isteğe bağlıdır; DMS onlar olmadan da çalışmaya devam eder.',
     'Messages sent to your integrations will be listed here.' => 'Entegrasyonlarınıza gönderilen iletiler burada listelenir.',
+    'Add integration' => 'Entegrasyon ekle',
+    'The DMS agent only trusts the root below (it is pinned at install time through the installer trust bundle). Browsers on PCs where this root is not installed will show a certificate warning; that is expected, not a fault.' => 'DMS ajanı yalnızca aşağıdaki köke güvenir (kurulum sırasında yükleyici güven paketiyle sabitlenir). Bu kökün yüklü olmadığı bilgisayarlardaki tarayıcılar sertifika uyarısı gösterir; bu beklenen bir durumdur, arıza değildir.',
     'Connection details' => 'Bağlantı ayrıntıları',
     'Fields marked with a star are required.' => 'Yıldızla işaretli alanlar zorunludur.',
     'Saving does not switch the integration on; test it first.' => 'Kaydetmek entegrasyonu açmaz; önce sınayın.',
