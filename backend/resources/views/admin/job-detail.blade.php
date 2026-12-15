@@ -280,7 +280,7 @@
             </x-ui.card>
             <x-ui.card title="Payload" description="Original payload dispatched with this job." icon="file-text" class="xl:col-span-2">
                 <pre class="jd-pre max-h-[24rem] overflow-auto whitespace-pre-wrap break-all rounded-xl border border-slate-200 bg-white p-3 text-xs">{{ json_encode(\App\Services\Policies\PolicyCommandRedactor::redactDeep(\App\Services\Protection\ProtectionPresenter::jobPayload($job->job_type, $job->payload)), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</pre>
-            </div>
+            </x-ui.card>
         </section>
 
         <x-ui.card title="Run Outcomes" description="Detailed execution timeline per target endpoint." icon="history" class="jd-reveal">
