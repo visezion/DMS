@@ -31,6 +31,8 @@
         <x-ui.alert tone="danger" data-trust-root-error>{{ $message }}</x-ui.alert>
     @enderror
 
+    <p class="text-sm" data-trust-mode="{{ $mode }}"><span style="color: var(--ds-muted)">Certificate mode:</span> <strong>{{ $modeLabel }}</strong></p>
+
     <x-ui.section title="Trust for agents" text="What the agents on your PCs check before they run anything." icon="shield-check" />
 
     <div class="grid gap-4 xl:grid-cols-2">

@@ -24,6 +24,6 @@ return [
     'fast startup enabled' => 'Hızlı Başlangıç açık',
     'hibernation enabled' => 'hazırda bekletme açık',
 
-    // Security hardening: warning pressure moved from the removed summary box into the Needs Action tile.
-    'Warning pressure #%, keep it under #%' => 'Uyarı baskısı %#, %# altında tutun',
+    // Certificates: the mode line that replaced the summary box.
+    'Certificate mode:' => 'Sertifika modu:',
 ];

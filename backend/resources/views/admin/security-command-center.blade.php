@@ -45,7 +45,7 @@
     <section class="ds-stats">
         <x-ui.stat label="Security Score" :value="app()->getLocale() === 'tr' ? '%'.$scoreSafe : $scoreSafe.'%'" :hint="'Checked: '.$summary['checked_at']" icon="shield-check" :tone="$progressTone === 'success' ? 'success' : $progressTone" />
         <x-ui.stat label="Good" :value="$summary['good']" icon="circle-check" tone="success" />
-        <x-ui.stat label="Needs Action" :value="$summary['warning']" icon="triangle-alert" :tone="$summary['warning'] > 0 ? 'warning' : null" :hint="'Warning pressure '.(app()->getLocale() === 'tr' ? str_replace('.', ',', (string) $summary['warning_pressure']) : $summary['warning_pressure']).'%, keep it under 10%'" />
+        <x-ui.stat label="Needs Action" :value="$summary['warning']" icon="triangle-alert" :tone="$summary['warning'] > 0 ? 'warning' : null" :hint="'Warning pressure: '.(app()->getLocale() === 'tr' ? str_replace('.', ',', (string) $summary['warning_pressure']) : $summary['warning_pressure']).'%'" />
         <x-ui.stat label="Info" :value="$summary['info']" icon="info" />
     </section>
 

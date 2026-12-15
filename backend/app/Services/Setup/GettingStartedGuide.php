@@ -78,7 +78,10 @@ final class GettingStartedGuide
         try {
             return (bool) Cache::remember(self::completeCacheKey($user), self::COMPLETE_CACHE_SECONDS, fn (): bool => $this->build($user, $nav)['readiness']['missing'] === []);
         } catch (Throwable) {
-            return false; // Keep the menu entry when the answer is unknown.
+            // Keep the menu entry when the answer is unknown, and do not retry the expensive checks on every page for a minute.
+            Cache::put(self::completeCacheKey($user), false, 60);
+
+            return false;
         }
     }
 
