@@ -75,7 +75,7 @@ final class PowerScheduleService
             'wake_at' => ($data['wake_at'] ?? '') !== '' ? $data['wake_at'] : null,
             'shutdown_at' => ($data['shutdown_at'] ?? '') !== '' ? $data['shutdown_at'] : null,
             'timezone' => (string) $data['timezone'], 'skip_if_signed_in' => $input['skip_if_signed_in'],
-            'warn_minutes' => (int) $data['warn_minutes'], 'exclude_dates' => $dates, 'enabled' => (bool) ($input['enabled'] ?? false),
+            'warn_minutes' => (int) $data['warn_minutes'], 'exclude_dates' => $dates, 'enabled' => (bool) ($input['enabled'] ?? false), 'keep_relay' => (bool) ($input['keep_relay'] ?? true),
             'group_ids' => $groupIds, 'device_ids' => $deviceIds,
         ];
     }
@@ -150,7 +150,7 @@ final class PowerScheduleService
     {
         return [
             'name' => $data['name'], 'enabled' => $data['enabled'], 'days' => $data['days'], 'wake_at' => $data['wake_at'], 'shutdown_at' => $data['shutdown_at'],
-            'timezone' => $data['timezone'], 'skip_if_signed_in' => $data['skip_if_signed_in'], 'warn_minutes' => $data['warn_minutes'], 'exclude_dates' => $data['exclude_dates'],
+            'timezone' => $data['timezone'], 'skip_if_signed_in' => $data['skip_if_signed_in'], 'warn_minutes' => $data['warn_minutes'], 'exclude_dates' => $data['exclude_dates'], 'keep_relay' => (bool) ($data['keep_relay'] ?? true),
         ];
     }
 
@@ -170,7 +170,7 @@ final class PowerScheduleService
     {
         return [
             'name' => $s->name, 'enabled' => (bool) $s->enabled, 'days' => $s->dayList(), 'wake_at' => $s->wake_at, 'shutdown_at' => $s->shutdown_at,
-            'timezone' => $s->timezone, 'skip_if_signed_in' => (bool) $s->skip_if_signed_in, 'warn_minutes' => (int) $s->warn_minutes,
+            'timezone' => $s->timezone, 'skip_if_signed_in' => (bool) $s->skip_if_signed_in, 'warn_minutes' => (int) $s->warn_minutes, 'keep_relay' => (bool) $s->keep_relay,
             'groups' => $data['group_ids'] ?? null, 'devices' => $data['device_ids'] ?? null,
         ];
     }

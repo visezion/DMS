@@ -13,8 +13,8 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Why a PC must not be shut down right now: a class is running in its room, a maintenance window, patch run or image deployment is working on it,
- * or a protection blackout period (for example exam week) covers it. A PC that is not busy returns no reason.
+ * Why a PC must not be shut down right now: a room session is running in its room, a maintenance window, patch run or image deployment is working on it,
+ * or a protection blackout period covers it. A PC that is not busy returns no reason.
  */
 final class PowerBusy
 {
@@ -34,11 +34,11 @@ final class PowerBusy
         $reasons = [];
         $nowApp = ProtectionTime::toApp($now);
 
-        // A class is running in the PC's room.
+        // A room session is running in the PC's room.
         $activeRooms = ClassroomRun::query()->where('state', 'active')->pluck('room_id')->all();
         if ($activeRooms !== []) {
             foreach (ClassroomRoomDevice::query()->whereIn('room_id', $activeRooms)->whereIn('device_id', $deviceIds)->pluck('device_id') as $id) {
-                $reasons[(string) $id] = 'A class is running in this PC\'s room.';
+                $reasons[(string) $id] = 'A room session is running in this PC\'s room.';
             }
         }
 
@@ -74,7 +74,7 @@ final class PowerBusy
                 }
                 $groupIds = ($groups->get($id) ?? collect())->pluck('device_group_id')->map(fn ($g) => (string) $g)->all();
                 if ($this->blackouts->firstBlocking($now, $now->copy()->addMinute(), $id, $groupIds, $blackouts) !== null) {
-                    $reasons[$id] = 'A blackout period (for example exam week) covers this PC.';
+                    $reasons[$id] = 'A blackout period covers this PC.';
                 }
             }
         }

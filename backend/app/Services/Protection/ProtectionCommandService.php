@@ -512,7 +512,8 @@ class ProtectionCommandService
                 $target,
                 (int) ($command->params['port'] ?? WakeOnLanPlanner::DEFAULT_PORT),
                 isset($command->params['broadcast']) ? (string) $command->params['broadcast'] : null,
-                $relayCache
+                $relayCache,
+                ! empty($command->params['known_off'])
             );
             if (! $plan['ok']) {
                 $this->failCommand($command, $plan['code'], $plan['reason']);
@@ -856,6 +857,7 @@ class ProtectionCommandService
         }
 
         if ($action === ProtectionActionCatalog::WAKE_ON_LAN
+            && empty($params['known_off'])
             && ! ProtectionStatus::isOffline($device->last_seen_at, $this->settings->offlineAfterMinutes())) {
             return ['target_online', 'The device checked in recently and is already online.'];
         }

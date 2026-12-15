@@ -81,6 +81,10 @@ class JobAdminController extends Controller
         if (\App\Services\Backup\EndpointBackupService::isBackupJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('backup_job_type_reserved', 'Endpoint backup jobs are created from the Backups page by a person.', 403);
         }
+        // Wake-on-LAN preparation may carry the sealed BIOS password: created only from the power schedule pages (permission, password, audit).
+        if (\App\Services\Power\PowerWake::isPrepareJobType((string) $payload['job_type'])) {
+            throw ProtectionException::rule('power_job_type_reserved', 'Wake-on-LAN preparation jobs are created from the Power schedules pages by a person.', 403);
+        }
         // Group Policy refresh and report jobs are created from the Group Policy pages (module on, domain-joined PC, recent agent).
         if (\App\Services\GroupPolicy\GpoJobs::isGpoJobType((string) $payload['job_type'])) {
             throw ProtectionException::rule('gpo_job_type_reserved', 'Group Policy jobs are created from the Group Policy pages by a person.', 403);

@@ -12,6 +12,18 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Added
 
+- **Wake-on-LAN readiness for power schedules.** Scheduled wake-ups now work without anyone touching the PC. The new **Wake-up readiness**
+  table on a power schedule (and a panel on the PC page) shows, per PC, whether the network card may wake it, whether Fast Startup is off, what the
+  BIOS says, and the last wake DMS really saw. **Check** only reads; **Prepare** and **Undo** (password) set the network card and Fast Startup and,
+  if you tick the box, switch Wake-on-LAN on in the BIOS of Dell, HP and Lenovo business PCs through the vendor's own interface (only Wake-on-LAN and
+  the one power-saving switch that blocks it). Every other PC needs Wake-on-LAN switched on in the BIOS once by hand; the table shows which PCs those
+  are. An optional **BIOS administrator password** is stored encrypted, never shown again, and sent to each PC sealed to that PC's own key
+  (`dms-bios-v1`); it never appears in job records after the result, audit records or logs. Needs agent 1.15.0.
+- **One wake relay per network.** When a shutdown would turn off every online PC of a network, one PC (a PC marked **Wake relay for its network**
+  first, else the most recently seen) stays on to send the wake-up signal. Option **Keep one PC on per network as the wake relay** (on by default)
+  per schedule; the schedule page shows the relay of each network or says plainly that there is none.
+- **Proof of wake.** After every scheduled wake the tick records per PC **Woke up** (it checked in) or **Did not wake up** after 30 minutes, with a
+  plain hint. Wake-on-LAN counts as verified only after a real wake.
 - **Diagnose this PC.** A new panel on the device page answers "why is this PC not working?" in one click. The PC checks
   itself (disk space, pending restart, the DMS and Windows services it needs, whether it can reach the DMS server, the most
   frequent errors in its System and Application event logs, the agent's own recent warnings) and DMS adds what the server
@@ -106,6 +118,9 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **A wake-up right after a confirmed shutdown said "The PC is already on".** Found on TESTPC: the wake ran 7 minutes after a confirmed shutdown,
+  but the PC's last check-in was still inside the offline threshold. A PC whose confirmed shutdown is at or after its last check-in is now treated as
+  off and gets the Wake-on-LAN signal.
 - **Times on servers whose organization time zone is not UTC.** DMS reads stored times in the organization's time zone,
   but several parts wrote UTC times: on a server set to Europe/Athens a timetable class was stored two hours off, so the
   room calendar drew it at the wrong time and the classroom scheduler never started it; maintenance windows and power

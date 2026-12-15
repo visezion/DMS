@@ -5,13 +5,18 @@ namespace App\Http\Controllers\Web\Power;
 use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\DeviceGroup;
+use App\Models\Power\PowerReadiness;
 use App\Models\Power\PowerSchedule;
 use App\Models\Power\PowerScheduleRun;
 use App\Models\Power\PowerScheduleTarget;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\Power\BiosPassword;
 use App\Services\Power\PowerDayPlan;
 use App\Services\Power\PowerEnergyEstimator;
+use App\Services\Power\PowerPrepare;
+use App\Services\Power\PowerRelayPlanner;
+use App\Services\Power\PowerWake;
 use App\Services\Power\PowerScheduleRunner;
 use App\Services\Power\PowerScheduleService;
 use App\Services\Power\PowerScheduleTimes;
@@ -24,7 +29,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * Power schedules: wake PCs before the first class and shut them down after the last one. Creating, changing and switching on a
+ * Power schedules: wake PCs before people start work and shut them down when the day is over. Creating, changing and switching on a
  * schedule, and the "run now" buttons, ask for the admin's own password and are audited. Nothing here talks to a PC: the commands are
  * the normal power and wake_on_lan commands of the protection module.
  */
@@ -35,6 +40,9 @@ class PowerScheduleController extends Controller
         private readonly PowerScheduleRunner $runner,
         private readonly PowerTargets $targets,
         private readonly ActionConfirmation $confirmation,
+        private readonly PowerPrepare $prepare,
+        private readonly BiosPassword $bios,
+        private readonly PowerRelayPlanner $relays,
     ) {
     }
 
@@ -75,14 +83,14 @@ class PowerScheduleController extends Controller
             'plans' => $plans, 'covered' => count($covered), 'soonest' => $soonest, 'now' => $now, 'displayZone' => $displayZone,
             'overlaps' => $overlaps, 'overlapNames' => $names, 'energy' => app(PowerEnergyEstimator::class)->lastDays(30),
             'settings' => ['watts' => app(PowerSettings::class)->wattsPerPc(), 'price' => app(PowerSettings::class)->pricePerKwh(), 'currency' => app(PowerSettings::class)->currency()],
-            'can' => $this->can($request),
+            'can' => $this->can($request)
         ]);
     }
 
     public function create(Request $request): View
     {
         $schedule = new PowerSchedule(['name' => '', 'enabled' => true, 'days' => [1, 2, 3, 4, 5], 'wake_at' => '07:30', 'shutdown_at' => '21:00', 'timezone' => PowerSettings::defaultTimezone(),
-            'skip_if_signed_in' => true, 'warn_minutes' => 10, 'exclude_dates' => []]);
+            'skip_if_signed_in' => true, 'warn_minutes' => 10, 'exclude_dates' => [], 'keep_relay' => true]);
 
         return view('admin.power.form', $this->formData($schedule, ['groups' => [], 'devices' => []]));
     }
@@ -126,7 +134,16 @@ class PowerScheduleController extends Controller
             }
         }
 
+        $targetDevices = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            foreach (Device::query()->whereIn('id', $chunk)->orderBy('hostname')->get() as $d) {
+                $targetDevices[(string) $d->id] = $d;
+            }
+        }
+
         return view('admin.power.show', [
+            'targetDevices' => $targetDevices, 'readiness' => PowerReadiness::query()->whereIn('device_id', array_slice($ids, 0, 1000))->get()->keyBy('device_id'),
+            'relayRows' => $this->relays->overview($targetDevices, (bool) $schedule->keep_relay), 'biosPasswordSet' => $this->bios->isSet(),
             'schedule' => $schedule, 'reach' => count($ids), 'runs' => $runs, 'overlap' => $overlap, 'next' => $this->nextAction($schedule, CarbonImmutable::now()),
             'groupNames' => DeviceGroup::query()->whereIn('id', $t['groups'])->orderBy('name')->pluck('name', 'id'),
             'deviceNames' => Device::query()->whereIn('id', $t['devices'])->orderBy('hostname')->pluck('hostname', 'id'),
@@ -189,6 +206,73 @@ class PowerScheduleController extends Controller
         return back()->with('status', 'Energy settings saved.');
     }
 
+    /** Check / Prepare / Undo for every PC of a schedule. Check only reads; Prepare and Undo change the PCs and ask for the admin's password. */
+    public function readiness(string $scheduleId, string $mode, Request $request): RedirectResponse
+    {
+        abort_unless(in_array($mode, PowerWake::MODES, true), 404);
+        $schedule = PowerSchedule::query()->findOrFail($scheduleId);
+        if ($mode !== 'check') {
+            $this->confirm($request, 'power.readiness.'.$mode, (string) $schedule->id);
+        }
+
+        return back()->with('status', $this->prepareSummary($this->prepare->request($this->targets->deviceIds($schedule), $mode, $request->boolean('bios'), $request->user())));
+    }
+
+    /** The same for one PC (device page). */
+    public function deviceReadiness(string $deviceId, string $mode, Request $request): RedirectResponse
+    {
+        abort_unless(in_array($mode, PowerWake::MODES, true), 404);
+        $device = Device::query()->findOrFail($deviceId);
+        if ($mode !== 'check') {
+            $this->confirm($request, 'power.readiness.'.$mode, (string) $device->id);
+        }
+
+        return back()->with('status', $this->prepareSummary($this->prepare->request([(string) $device->id], $mode, $request->boolean('bios'), $request->user())));
+    }
+
+    /** Marks or unmarks a PC as the preferred wake relay of its network. */
+    public function relay(string $deviceId, Request $request): RedirectResponse
+    {
+        $device = Device::query()->findOrFail($deviceId);
+        $mark = $request->boolean('wake_relay');
+        $device->forceFill(['wake_relay' => $mark])->save();
+        app(AuditLogger::class)->log('power.relay.'.($mark ? 'mark' : 'unmark'), 'device', (string) $device->id, null, ['hostname' => $device->hostname], $request->user()?->id);
+
+        return back()->with('status', $mark ? 'This PC is now the preferred wake relay of its network.' : 'This PC is no longer marked as a wake relay.');
+    }
+
+    public function biosPassword(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['bios_password' => ['required', 'string', 'min:1', 'max:'.BiosPassword::MAX_LENGTH]] + ActionConfirmation::rule());
+        $this->confirm($request, 'power.bios_password.confirm', 'settings');
+        $this->bios->save((string) $data['bios_password'], $request->user()?->id);
+
+        return back()->with('status', 'The BIOS password is saved. It is stored encrypted and is not shown again.');
+    }
+
+    public function clearBiosPassword(Request $request): RedirectResponse
+    {
+        $this->confirm($request, 'power.bios_password.clear', 'settings');
+        $this->bios->clear($request->user()?->id);
+
+        return back()->with('status', 'The BIOS password was removed.');
+    }
+
+    /** @param array<string,array{status:string,hostname:string}> $results */
+    private function prepareSummary(array $results): string
+    {
+        $count = fn (string $s) => count(array_filter($results, fn ($r) => $r['status'] === $s));
+        $parts = [$count(PowerPrepare::QUEUED).' PC(s) were asked'];
+        if ($count(PowerPrepare::NEEDS_AGENT) > 0) {
+            $parts[] = $count(PowerPrepare::NEEDS_AGENT).' PC(s) need agent 1.15.0 and were skipped';
+        }
+        if ($count(PowerPrepare::NEEDS_CHECK) > 0) {
+            $parts[] = $count(PowerPrepare::NEEDS_CHECK).' PC(s) were skipped: run Check readiness first so DMS gets this PC\'s key for the BIOS password';
+        }
+
+        return implode('; ', $parts).'. The results appear below when the PCs answer.';
+    }
+
     /** @return array{action:string,at:CarbonImmutable}|null the next wake or shutdown of the schedule */
     private function nextAction(PowerSchedule $s, CarbonImmutable $now): ?array
     {
@@ -216,6 +300,7 @@ class PowerScheduleController extends Controller
         $in['days'] = array_map('intval', (array) $request->input('days', []));
         $in['skip_if_signed_in'] = $request->boolean('skip_if_signed_in');
         $in['enabled'] = $request->boolean('enabled');
+        $in['keep_relay'] = $request->boolean('keep_relay');
         $in['exclude_dates'] = PowerScheduleService::parseDates((string) $request->input('exclude_dates', ''));
 
         return $in;

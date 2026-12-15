@@ -45,8 +45,8 @@
             </fieldset>
 
             <div class="flex flex-wrap gap-4 text-sm">
-                <label class="block"><span class="block text-xs font-medium text-slate-700">Wake time (before the first class)</span><input type="time" name="wake_at" value="{{ old('wake_at', $schedule->wake_at) }}" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
-                <label class="block"><span class="block text-xs font-medium text-slate-700">Shutdown time (after the last class)</span><input type="time" name="shutdown_at" value="{{ old('shutdown_at', $schedule->shutdown_at) }}" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+                <label class="block"><span class="block text-xs font-medium text-slate-700">Wake time (before people arrive)</span><input type="time" name="wake_at" value="{{ old('wake_at', $schedule->wake_at) }}" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
+                <label class="block"><span class="block text-xs font-medium text-slate-700">Shutdown time (after everyone has left)</span><input type="time" name="shutdown_at" value="{{ old('shutdown_at', $schedule->shutdown_at) }}" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"></label>
                 <label class="block"><span class="block text-xs font-medium text-slate-700">Warning before shutdown (minutes, 0 to 30)</span><input type="number" name="warn_minutes" min="0" max="30" value="{{ old('warn_minutes', $schedule->warn_minutes) }}" class="mt-1 w-28 rounded-lg border border-slate-300 px-3 py-2 text-sm"><span class="mt-1 block text-xs text-slate-500">Used when PCs with someone signed in are shut down too. A PC with nobody signed in shuts down one minute after the check.</span></label>
                 <label class="block"><span class="block text-xs font-medium text-slate-700">Time zone</span>
                     <select name="timezone" class="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm">
@@ -65,6 +65,11 @@
                 <textarea name="exclude_dates" rows="3" class="mt-1 w-full max-w-md rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="2027-01-01">{{ $dates }}</textarea>
                 <span class="mt-1 block text-xs text-slate-500">One date per line, written year-month-day, for example 2027-01-01.</span>
             </label>
+
+            <div class="text-sm" data-keep-relay>
+                <label class="flex items-start gap-2"><input type="checkbox" name="keep_relay" value="1" @checked(session()->hasOldInput() ? old('keep_relay') : $schedule->keep_relay)> <span>Keep one PC on per network as the wake relay</span></label>
+                <p class="mt-1 text-xs text-slate-500">PCs are woken with Wake-on-LAN, and a PC that is on in the same network has to send the signal. When the shutdown would turn off every PC of a network, DMS leaves one of them on, a PC you marked as wake relay first. Turn this off only if another PC in each network always stays on.</p>
+            </div>
 
             <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="enabled" value="1" @checked(session()->hasOldInput() ? old('enabled') : $schedule->enabled)> <span>Turn this power schedule on</span></label>
 
