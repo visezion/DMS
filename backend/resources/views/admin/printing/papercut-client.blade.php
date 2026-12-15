@@ -1,8 +1,8 @@
 <x-printing.page title="PaperCut client" description="Put the PaperCut client on your PCs in three steps">
     <x-printing.papercut-health />
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-client-upload>
-        <h3 class="font-semibold text-slate-900">1. Upload the PaperCut client</h3>
+    <section class="ds-card p-5" data-papercut-client-upload>
+        <h3 class="ds-card__title"><x-icon name="upload" :size="16" /><span>1. Upload the PaperCut client</span></h3>
         <p class="mt-2 text-sm text-slate-600">DMS uses the client files of your own PaperCut server and ships nothing of PaperCut.</p>
         <ol class="mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700">
             <li><span>Open the client folder of your PaperCut server. Your PaperCut server shares it on the network as:</span> <code translate="no">\\papercut-server\PCClient\win</code><br><span>A PC where PaperCut's own installer put the client has the same files in its client folder, for example:</span> <code translate="no">C:\Program Files (x86)\PaperCut MF Client</code></li>
@@ -28,8 +28,8 @@
         @endif
     </section>
 
-    <section id="server" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-client-server>
-        <h3 class="font-semibold text-slate-900">2. The PaperCut server the client connects to</h3>
+    <section id="server" class="ds-card p-5" data-papercut-client-server>
+        <h3 class="ds-card__title"><x-icon name="server" :size="16" /><span>2. The PaperCut server the client connects to</span></h3>
         <p class="mt-2 text-sm text-slate-600">Read from the ZIP. Change it only if the PCs must reach PaperCut at another address.</p>
         @if ($server === null && $serverFromConnector !== '')
             <p class="mt-1 text-sm text-slate-600"><span>Not set here: the address of the PaperCut connection is used:</span> <strong translate="no">{{ $serverFromConnector }}</strong></p>
@@ -43,8 +43,8 @@
         <p class="mt-2 text-xs text-slate-500"><span>The ZIP already contains these values, so a fresh install uses them. When printing is turned on, DMS also keeps them in the client's config.properties on each PC (agent 1.10.0 or newer).</span>@unless ($printingOn) <span>Printing is turned off now.</span>@endunless</p>
     </section>
 
-    <section id="groups" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-client-deploy>
-        <h3 class="font-semibold text-slate-900">3. Install on PCs</h3>
+    <section id="groups" class="ds-card p-5" data-papercut-client-deploy>
+        <h3 class="ds-card__title"><x-icon name="monitor" :size="16" /><span>3. Install on PCs</span></h3>
         <p class="mt-2 text-sm text-slate-600">Tick the groups. Every PC in them gets the client, and PCs that join these groups later get it too. The client then starts for every user who signs in.</p>
         @if ($version === null || ! $madeHere)
             <p class="mt-2 text-sm text-slate-600">Upload the client first (step 1).</p>

@@ -20,16 +20,16 @@
         <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="graduation-cap" eyebrow="Rooms" />
         <x-ui.tabs label="Room sections" :items="collect($tabs)->reject(fn ($t) => $t['perm'] === 'view' && ! $canRead)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->values()->all()" />
         @if (is_array($classroomError) && ! empty($classroomError['message']))
-            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-classroom-error data-error-code="{{ $classroomError['code'] ?? '' }}"><p class="font-semibold">{{ $classroomError['message'] }}</p></section>
+            <x-ui.alert tone="danger" data-classroom-error data-error-code="{{ $classroomError['code'] ?? '' }}"><p class="font-semibold">{{ $classroomError['message'] }}</p></x-ui.alert>
         @endif
         @if (is_string($classroomStatus) && $classroomStatus !== '')
-            <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-classroom-status>{{ $classroomStatus }}</section>
+            <x-ui.alert tone="success" data-classroom-status>{{ $classroomStatus }}</x-ui.alert>
         @endif
         @if ($classroomOffline > 0)
-            <section class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950" role="status" data-classroom-offline>{{ $classroomOffline }} PC(s) are offline. The command is queued and applies only if they come back online soon.</section>
+            <x-ui.alert tone="warning" data-classroom-offline>{{ $classroomOffline }} PC(s) are offline. The command is queued and applies only if they come back online soon.</x-ui.alert>
         @endif
         @if ($errors->any())
-            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</section>
+            <x-ui.alert tone="danger">@foreach ($errors->all() as $message)<p>{{ $message }}</p>@endforeach</x-ui.alert>
         @endif
         {{ $slot }}
     </div>

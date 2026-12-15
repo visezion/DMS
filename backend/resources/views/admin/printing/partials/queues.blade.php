@@ -4,8 +4,8 @@
     $notManageable = $servers->filter(fn ($s) => $s['reason'] !== 'ok');
     $importGroups = $can['manage'] && ($can['deploy'] ?? false) && $manageable->isNotEmpty() ? \App\Models\DeviceGroup::query()->orderBy('name')->limit(\App\Http\Controllers\Web\Printing\PrinterController::GROUP_PICKER_LIMIT)->get(['id', 'name']) : collect();
 @endphp
-<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-queues>
-    <h3 class="font-semibold text-slate-900">Queues on the print server</h3>
+<section class="ds-card p-5" data-queues>
+    <h3 class="ds-card__title"><x-icon name="list" :size="16" /><span>Queues on the print server</span></h3>
     <p class="mt-1 text-sm text-slate-600">DMS can read the queues of a CUPS print server and turn them into printers in one click. Creating and removing a queue changes the server, so DMS asks for your password again and records the change.</p>
     @if ($manageable->isEmpty())
         <p class="mt-3 text-sm text-slate-600" data-queues-off>No print server can import queues yet. Follow the fix next to the server, use "Prepare a new print server" below, or turn on "Manage queues over SSH" in the print server settings.</p>

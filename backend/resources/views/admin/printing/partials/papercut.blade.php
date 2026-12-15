@@ -1,6 +1,6 @@
-<section id="papercut" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-papercut-card>
+<section id="papercut" class="ds-card p-5" data-papercut-card>
     <div class="flex flex-wrap items-center justify-between gap-2">
-        <h3 class="font-semibold text-slate-900">PaperCut</h3>
+        <h3 class="ds-card__title"><x-icon name="plug" :size="16" /><span>PaperCut</span></h3>
         @if ($papercutInstance === null)
             @if ($can['integrations'])
                 <x-ui.button size="sm" icon="plus" :href="route('admin.integrations.create', ['connector' => 'papercut', 'return' => 'printing'])">Connect PaperCut</x-ui.button>

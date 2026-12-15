@@ -3,10 +3,10 @@
         @include('admin.group-policy.partials.subnav', ['title' => 'Domain connection', 'description' => 'How DMS works in the Samba AD domain', 'icon' => 'network'])
 
         <div class="grid gap-3 md:grid-cols-4">
-            <x-ui.stat label="samba-tool runs" :value="$channel === 'ssh' ? 'Over SSH' : 'On this server'" />
-            <x-ui.stat label="Changes" :value="$capability->available ? 'Possible' : 'Not yet'" :tone="$capability->available ? null : 'warning'" />
-            <x-ui.stat label="Windows sign-in account" :value="$signinAccount !== '' ? 'Set' : 'Not set'" :tone="$signinAccount !== '' ? null : 'warning'" />
-            <x-ui.stat label="Group Policy account" :value="$gpoAccount !== '' ? $gpoAccount : 'Not set'" :tone="$gpoAccount !== '' ? null : 'warning'" />
+            <x-ui.stat label="samba-tool runs" :value="$channel === 'ssh' ? 'Over SSH' : 'On this server'" icon="terminal" />
+            <x-ui.stat label="Changes" :value="$capability->available ? 'Possible' : 'Not yet'" :tone="$capability->available ? 'success' : 'warning'" :icon="$capability->available ? 'circle-check' : 'triangle-alert'" />
+            <x-ui.stat label="Windows sign-in account" :value="$signinAccount !== '' ? 'Set' : 'Not set'" :tone="$signinAccount !== '' ? 'success' : 'warning'" icon="user-round" />
+            <x-ui.stat label="Group Policy account" :value="$gpoAccount !== '' ? $gpoAccount : 'Not set'" :tone="$gpoAccount !== '' ? 'success' : 'warning'" icon="key-round" />
         </div>
         @if ($version)<p class="text-xs text-slate-500">samba-tool: {{ $version }}</p>@endif
 
@@ -29,9 +29,9 @@
 
         <x-ui.card title="Set up automatically" icon="settings" description="DMS creates its own accounts in the domain and gives them only the rights they need. Nobody has to log in to a domain controller.">
             @if ($log)
-                <ol class="mb-4 space-y-1 text-sm" data-gpo-setup-log>
+                <ol class="ds-timeline mb-4 text-sm" data-gpo-setup-log>
                     @foreach ($log as $s)
-                        <li data-setup-step="{{ $s['ok'] ? 'ok' : 'failed' }}">@if ($s['ok'])<x-ui.badge tone="success" label="Done" />@else<x-ui.badge tone="danger" label="Failed" />@endif <strong>{{ $s['step'] }}</strong>@if ($s['detail'] !== '') <span class="text-slate-600">{{ $s['detail'] }}</span>@endif</li>
+                        <x-ui.timeline-item :tone="$s['ok'] ? 'success' : 'danger'" data-setup-step="{{ $s['ok'] ? 'ok' : 'failed' }}">@if ($s['ok'])<x-ui.badge tone="success" label="Done" />@else<x-ui.badge tone="danger" label="Failed" />@endif <strong>{{ $s['step'] }}</strong>@if ($s['detail'] !== '') <span class="text-slate-600">{{ $s['detail'] }}</span>@endif</x-ui.timeline-item>
                     @endforeach
                 </ol>
             @endif
@@ -55,7 +55,7 @@
         </x-ui.card>
 
         @if ($gpoAccount !== '')
-            <x-ui.card title="Administrator password" icon="key-round" data-gpo-password-mode="{{ $perSession ? 'per_session' : 'stored' }}">
+            <x-ui.card class="border-rose-300 dark:border-rose-400/30" title="Administrator password" icon="key-round" data-gpo-password-mode="{{ $perSession ? 'per_session' : 'stored' }}">
                 @if ($perSession)
                     <p class="text-sm">Not stored. Group Policy changes are unlocked with the password per session, for {{ $unlockMinutes }} minutes at a time.</p>
                 @else

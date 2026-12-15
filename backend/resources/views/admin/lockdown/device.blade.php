@@ -4,88 +4,90 @@
     $report = $summary['report'];
     $events = $report?->report['events'] ?? null;
     $policies = $report?->report['active_policies'] ?? [];
+    $dmsAffected = $row['dms_would_block'] + $row['dms_blocked'];
+    $heroTone = $dmsAffected > 0 ? 'danger' : ($row['mode'] === 'enforce' ? 'success' : ($row['mode'] === 'audit' ? 'accent' : 'neutral'));
+    $heroIcon = $dmsAffected > 0 ? 'triangle-alert' : ($row['mode'] === 'enforce' ? 'shield-check' : ($row['mode'] === 'audit' ? 'eye' : 'app-window'));
 @endphp
 <x-lockdown.page :title="$device->hostname" description="Application control on this PC" help="Application control on this PC: what mode it is in, how far the audit is, and what would be blocked.">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-device-lockdown>
+    <x-ui.hero :tone="$heroTone" :icon="$heroIcon" :title="LockdownText::mode($row['mode'])" data-device-lockdown>
         <div class="flex flex-wrap items-center gap-2">
-            <x-protection.badge :tone="LockdownText::MODE_TONES[$row['mode']] ?? 'slate'" data-mode="{{ $row['mode'] }}">{{ LockdownText::mode($row['mode']) }}</x-protection.badge>
-            @if ($row['reboot_required'])<x-protection.badge tone="amber">Restart needed</x-protection.badge>@endif
-            @if ($row['drift'])<x-protection.badge tone="rose">DMS policy missing: it will be re-applied</x-protection.badge>@endif
+            <x-lockdown.mode-badge :mode="$row['mode']" data-mode="{{ $row['mode'] }}" />
+            @if ($row['reboot_required'])<x-lockdown.badge tone="amber" icon="refresh-cw">Restart needed</x-lockdown.badge>@endif
+            @if ($row['drift'])<x-lockdown.badge tone="rose">DMS policy missing: it will be re-applied</x-lockdown.badge>@endif
         </div>
-        <p class="mt-2 text-sm text-slate-600">{{ LockdownText::MODE_HINTS[$row['mode']] ?? '' }}. @if ($summary['policy'])Policy: <a class="underline" href="{{ route('admin.lockdown.policies.show', ['policyId' => $summary['policy']->id]) }}">{{ $summary['policy']->name }}</a>.@endif</p>
+        <p class="mt-2 text-sm" style="color: var(--ds-text-2)">{{ LockdownText::MODE_HINTS[$row['mode']] ?? '' }}. @if ($summary['policy'])Policy: <a class="underline" href="{{ route('admin.lockdown.policies.show', ['policyId' => $summary['policy']->id]) }}">{{ $summary['policy']->name }}</a>.@endif</p>
 
-        @if ($row['mode'] === 'audit' || $row['mode'] === 'enforce')
-            <div class="mt-3 grid grid-cols-2 gap-3 md:grid-cols-4">
-                <x-protection.metric label="Audit hours" :value="($row['audit_hours'] ?? 0).' / '.$row['required_hours']" hint="Hours of audit on this version" tone="sky" />
-                <x-protection.metric label="Would be blocked" :value="number_format($row['would_block'])" hint="Event 3076, last 24 hours" :tone="$row['would_block'] > 0 ? 'amber' : 'slate'" />
-                <x-protection.metric label="Blocked" :value="number_format($row['blocked'])" hint="Event 3077" :tone="$row['blocked'] > 0 ? 'rose' : 'slate'" />
-                <x-protection.metric label="DMS affected" :value="number_format($row['dms_would_block'] + $row['dms_blocked'])" hint="Must be 0 to enforce" :tone="($row['dms_would_block'] + $row['dms_blocked']) > 0 ? 'rose' : 'emerald'" />
-            </div>
-        @endif
         @if ($row['last_refusal'])
-            <p class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-950" data-last-refusal>The PC did not switch to blocking: {{ LockdownText::refusal($row['last_refusal']) }}</p>
+            <x-ui.alert tone="warning" class="mt-3" data-last-refusal>The PC did not switch to blocking: {{ LockdownText::refusal($row['last_refusal']) }}</x-ui.alert>
         @endif
         @if ($row['gate'] && ! $row['gate']['ready'] && $row['wanted_mode'] === 'audit')
-            <p class="mt-3 text-xs text-slate-600">Not ready to enforce: {{ $row['gate']['reason'] }}</p>
+            <p class="mt-3 text-xs" style="color: var(--ds-text-2)">Not ready to enforce: {{ $row['gate']['reason'] }}</p>
         @endif
-        <p class="mt-2 text-xs text-slate-500">Last report {{ $row['reported_at']?->diffForHumans() ?? 'never' }}.</p>
+        <p class="mt-2 text-xs" style="color: var(--ds-muted)">Last report {{ $row['reported_at']?->diffForHumans() ?? 'never' }}.</p>
 
         <div class="mt-4 flex flex-wrap gap-2">
-            @if ($can['killswitch'])
-                <form method="post" action="{{ route('admin.lockdown.devices.kill-switch', ['deviceId' => $device->id]) }}">@csrf
-                    <input type="hidden" name="reason" value="Reverted to audit from the PC page">
-                    <button type="submit" class="pr-btn pr-btn-danger" data-kill-switch>Revert to audit now</button>
-                </form>
-            @endif
             <form method="post" action="{{ route('admin.lockdown.devices.report', ['deviceId' => $device->id]) }}">@csrf
-                <button type="submit" class="pr-btn pr-btn-secondary">Refresh report</button>
+                <button type="submit" class="ds-btn ds-btn--secondary"><x-icon name="refresh-cw" :size="16" /><span>Refresh report</span></button>
             </form>
         </div>
-        @if ($can['killswitch'])
-            <details class="mt-3 text-sm">
-                <summary class="cursor-pointer text-slate-600">Remove application control from this PC</summary>
-                <form method="post" action="{{ route('admin.lockdown.devices.remove', ['deviceId' => $device->id]) }}" class="mt-2 space-y-2">@csrf
-                    <p class="text-xs text-slate-600">Removes the DMS policies from this PC. If the policy is still assigned, DMS puts it back. Windows' own policies are never touched.</p>
-                    <label class="block text-xs">Type REMOVE to confirm<input type="text" name="confirm" autocomplete="off" class="pr-field mt-1 w-full max-w-xs"></label>
-                    <button type="submit" class="pr-btn pr-btn-secondary">Remove from this PC</button>
-                </form>
-            </details>
-        @endif
-    </section>
+    </x-ui.hero>
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-device-top>
-        <h3 class="text-lg font-semibold text-slate-900">Programs seen</h3>
+    @if ($row['mode'] === 'audit' || $row['mode'] === 'enforce')
+        <section class="ds-stats" aria-label="Counts">
+            <x-ui.stat label="Audit hours" icon="clock" :value="($row['audit_hours'] ?? 0).' / '.$row['required_hours']" hint="Hours of audit on this version" />
+            <x-ui.stat label="Would be blocked" icon="eye" :value="number_format($row['would_block'])" hint="Event 3076, last 24 hours" :tone="$row['would_block'] > 0 ? 'warning' : null" />
+            <x-ui.stat label="Blocked" icon="ban" :value="number_format($row['blocked'])" hint="Event 3077" :tone="$row['blocked'] > 0 ? 'danger' : null" />
+            <x-ui.stat label="DMS affected" icon="triangle-alert" :value="number_format($dmsAffected)" hint="Must be 0 to enforce" :tone="$dmsAffected > 0 ? 'danger' : null" />
+        </section>
+    @endif
+
+    <x-ui.card title="Programs seen" icon="app-window" flush data-device-top>
         @if ($events === null)
-            <x-protection.empty class="mt-3" title="No event data">@if ($report) The PC could not read its Code Integrity log. @else This PC has not sent an application control report yet. @endif</x-protection.empty>
+            <x-ui.empty icon="app-window" title="No event data" :text="$report ? 'The PC could not read its Code Integrity log.' : 'This PC has not sent an application control report yet.'" />
         @elseif (empty($events['top']))
-            <x-protection.empty class="mt-3" title="Nothing would be blocked">No program was blocked or would have been blocked in the last {{ $events['window_hours'] }} hours.</x-protection.empty>
+            <x-ui.empty icon="circle-check" title="Nothing would be blocked">No program was blocked or would have been blocked in the last {{ $events['window_hours'] }} hours.</x-ui.empty>
         @else
-            <div class="mt-3 overflow-x-auto"><table class="pr-table min-w-[28rem]">
+            <div class="ds-table-wrap overflow-x-auto"><table class="ds-table pr-table min-w-[28rem]">
                 <thead><tr><th>Program</th><th>Would be blocked</th><th>Blocked</th><th>Last seen</th></tr></thead>
                 <tbody>@foreach ($events['top'] as $file)
-                    <tr><td class="break-all text-xs"><span class="pr-mono">{{ $file['file'] }}</span>@if ($file['dms_component'])<br><x-protection.badge tone="rose">DMS component</x-protection.badge>@endif</td><td>{{ $file['would_block'] }}</td><td>{{ $file['blocked'] }}</td><td class="text-xs">{{ $file['last_seen_utc'] }}</td></tr>
+                    <tr><td class="break-all text-xs"><span class="pr-mono">{{ $file['file'] }}</span>@if ($file['dms_component'])<br><x-lockdown.badge tone="rose">DMS component</x-lockdown.badge>@endif</td><td>{{ $file['would_block'] }}</td><td>{{ $file['blocked'] }}</td><td class="text-xs">{{ $file['last_seen_utc'] }}</td></tr>
                 @endforeach</tbody></table></div>
-            <p class="mt-2 text-xs text-slate-500">To allow apps, use <a class="underline" href="{{ route('admin.lockdown.index') }}#apps-to-approve">Apps to approve</a> on the overview.</p>
+            <p class="px-5 py-3 text-xs" style="color: var(--ds-muted)">To allow apps, use <a class="underline" href="{{ route('admin.lockdown.index') }}#apps-to-approve">Apps to approve</a> on the overview.</p>
         @endif
-    </section>
+    </x-ui.card>
 
     @if (count($policies) > 0)
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-active-policies>
-            <h3 class="text-lg font-semibold text-slate-900">Policies on this PC</h3>
-            <ul class="mt-2 space-y-1 text-xs text-slate-600">
+        <x-ui.card title="Policies on this PC" icon="list-checks" data-active-policies>
+            <ul class="space-y-2 text-xs" style="color: var(--ds-text-2)">
                 @foreach ($policies as $p)
-                    <li><span class="font-medium" translate="no">{{ $p['name'] ?? $p['policy_id'] }}</span> {{ $p['version'] }} @if ($p['system_policy'])<x-protection.badge>Windows policy, never changed by DMS</x-protection.badge>@endif @if ($p['enforced'] === true)<x-protection.badge tone="emerald">enforced</x-protection.badge>@elseif ($p['enforced'] === false)<x-protection.badge tone="sky">audit</x-protection.badge>@endif</li>
+                    <li class="flex flex-wrap items-center gap-2"><span class="font-medium" translate="no">{{ $p['name'] ?? $p['policy_id'] }}</span> {{ $p['version'] }} @if ($p['system_policy'])<x-lockdown.badge icon="shield-check">Windows policy, never changed by DMS</x-lockdown.badge>@endif @if ($p['enforced'] === true)<x-lockdown.badge tone="emerald" icon="shield-check">enforced</x-lockdown.badge>@elseif ($p['enforced'] === false)<x-lockdown.badge tone="sky" icon="eye">audit</x-lockdown.badge>@endif</li>
                 @endforeach
             </ul>
-        </section>
+        </x-ui.card>
     @endif
 
     @if ($summary['kill_switches']->isNotEmpty())
-        <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-kill-history>
-            <h3 class="text-lg font-semibold text-slate-900">Kill switch and removals</h3>
-            <ul class="mt-2 space-y-1 text-xs text-slate-600">@foreach ($summary['kill_switches'] as $k)<li>{{ $k->created_at?->diffForHumans() }}: {{ $k->action === 'remove' ? 'removed' : 'reverted to audit' }} ({{ $k->reason }})</li>@endforeach</ul>
-        </section>
+        <x-ui.card title="Kill switch and removals" icon="history" data-kill-history>
+            <ol class="ds-timeline">@foreach ($summary['kill_switches'] as $k)<x-ui.timeline-item tone="warning"><span class="text-xs">{{ $k->created_at?->diffForHumans() }}: {{ $k->action === 'remove' ? 'removed' : 'reverted to audit' }} ({{ $k->reason }})</span></x-ui.timeline-item>@endforeach</ol>
+        </x-ui.card>
     @endif
 
     @include('admin.lockdown.partials.notes')
+
+    @if ($can['killswitch'])
+        <x-ui.card title="Danger zone" icon="triangle-alert" style="border-color: var(--ds-danger-bd)">
+            <form method="post" action="{{ route('admin.lockdown.devices.kill-switch', ['deviceId' => $device->id]) }}">@csrf
+                <input type="hidden" name="reason" value="Reverted to audit from the PC page">
+                <button type="submit" class="ds-btn ds-btn--danger" data-kill-switch><x-icon name="undo-2" :size="16" /><span>Revert to audit now</span></button>
+            </form>
+            <details class="mt-4 text-sm">
+                <summary class="cursor-pointer" style="color: var(--ds-text-2)">Remove application control from this PC</summary>
+                <form method="post" action="{{ route('admin.lockdown.devices.remove', ['deviceId' => $device->id]) }}" class="mt-2 space-y-2">@csrf
+                    <p class="text-xs" style="color: var(--ds-text-2)">Removes the DMS policies from this PC. If the policy is still assigned, DMS puts it back. Windows' own policies are never touched.</p>
+                    <label class="block text-xs">Type REMOVE to confirm<input type="text" name="confirm" autocomplete="off" class="pr-field mt-1 w-full max-w-xs"></label>
+                    <button type="submit" class="ds-btn ds-btn--danger"><x-icon name="trash-2" :size="16" /><span>Remove from this PC</span></button>
+                </form>
+            </details>
+        </x-ui.card>
+    @endif
 </x-lockdown.page>

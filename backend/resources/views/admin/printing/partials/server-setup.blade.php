@@ -2,8 +2,8 @@
     $newKey = session('setup_public_key');
     $made = session('setup_script');
 @endphp
-<section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-server-setup>
-    <h3 class="font-semibold text-slate-900">Prepare a new print server</h3>
+<section class="ds-card p-5" data-server-setup>
+    <h3 class="ds-card__title"><x-icon name="server-cog" :size="16" /><span>Prepare a new print server</span></h3>
     <p class="mt-1 text-sm text-slate-600">Start from an Ubuntu 22.04 or 24.04 server that you joined to your domain. DMS makes a key so it can manage queues, and a script that you run once on the server. First add the server above ("Add a CUPS server"), then follow the three steps here.</p>
     <details class="mt-2 text-sm text-slate-600" data-server-setup-tls>
         <summary class="cursor-pointer font-medium">About encryption (ipps)</summary>
