@@ -79,7 +79,7 @@
                                 @foreach ($dayNames as $n => $label)
                                     <label class="cursor-pointer">
                                         <input type="checkbox" name="days[]" value="{{ $n }}" class="peer sr-only" data-day @checked(in_array($n, $days, true))>
-                                        <span class="inline-block rounded-full border border-slate-300 px-3.5 py-1.5 text-sm font-medium text-slate-600 transition peer-checked:border-sky-600 peer-checked:bg-sky-600 peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-sky-500/40 dark:peer-checked:bg-sky-500">{{ $label }}</span>
+                                        <span class="ds-day-chip">{{ $label }}</span>
                                     </label>
                                 @endforeach
                                 <span class="mx-1 h-6 w-px bg-slate-200"></span>

@@ -116,7 +116,7 @@
                                         loading="lazy"
                                         onerror="this.classList.add('hidden'); this.nextElementSibling.classList.remove('hidden');"
                                     />
-                                    <div class="flex hidden h-14 w-14 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-500 shadow-sm" role="img" aria-label="{{ $package->name }} (no icon available)">
+                                    <div class="flex hidden h-14 w-14 items-center justify-center rounded-xl border border-slate-200 bg-slate-100 text-slate-500 shadow-sm" role="img" aria-label="{{ $package->name }} ({{ \App\Support\Admin\UiText::t('no icon available') }})">
                                         <x-icon name="package" :size="28" />
                                     </div>
                                 </div>

@@ -87,4 +87,29 @@ class UiLeftoversTest extends TestCase
         $this->assertStringContainsString('name="trigger_type"', $html);
         $this->assertStringContainsString('name="allowed_actions[]"', $html);
     }
+
+    public function test_the_agent_backend_status_keeps_its_translated_label_when_the_poll_updates_it(): void
+    {
+        $this->post(route('admin.locale.update'), ['locale' => 'tr']);
+        $html = $this->get(route('admin.agent'))->assertOk()->getContent();
+
+        $line = substr($html, (int) strpos($html, 'id="agent-backend-status-line"'), 2500);
+        $this->assertStringContainsString('<span>Durum:</span>', $line);
+        foreach (['not_configured', 'running', 'not_running'] as $state) {
+            $this->assertStringContainsString('data-backend-state="'.$state.'"', $line);
+        }
+        // The poll only toggles which badge shows; it no longer writes English markup into the line.
+        $this->assertStringNotContainsString("'Status: <span", $html);
+        $this->assertStringContainsString('function showBackendState(state)', $html);
+    }
+
+    public function test_the_shared_styles_keep_pages_inside_a_phone_screen_and_weekday_chips_readable(): void
+    {
+        $html = $this->get(route('admin.power.create'))->assertOk()->getContent();
+
+        $this->assertStringContainsString(':where(.grid, .ds-card__body) > * { min-width: 0; }', $html);
+        $this->assertStringContainsString(':where(.overflow-auto, .overflow-x-auto, .ds-table-wrap, .ds-tabs) { position: relative; }', $html);
+        $this->assertStringContainsString('input:checked + .ds-day-chip', $html);
+        $this->assertMatchesRegularExpression('/<input type="checkbox" name="days\[\]"[^>]*>\s*<span class="ds-day-chip">/', $html);
+    }
 }

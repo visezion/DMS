@@ -108,7 +108,7 @@
                     @if (! empty($pre['estimate']))
                         Estimate:
                         @if (isset($pre['estimate']['minutes']))about {{ $pre['estimate']['minutes'] }} minutes @endif
-                        @if (isset($pre['estimate']['temp_mb']))and {{ ProtectionFormat::megabytes($pre['estimate']['temp_mb']) }} of temporary disk space @endif
+                        @if (isset($pre['estimate']['temp_mb']))and <span translate="no">{{ ProtectionFormat::megabytes($pre['estimate']['temp_mb']) }}</span> of temporary disk space @endif
                     @endif
                 </p>
             @endif
@@ -170,7 +170,7 @@
         @php($tone = $stateTone[$install['state']] ?? 'slate')
         <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-4" data-native-progress data-native-state="{{ $install['state'] }}">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h4 class="text-sm font-semibold text-slate-900">Install {{ $install['mode'] === 'image' ? 'from image' : '(convert this PC)' }}</h4>
+                <h4 class="text-sm font-semibold text-slate-900">Install <span>{{ $install['mode'] === 'image' ? 'from image' : '(convert this PC)' }}</span></h4>
                 <x-protection.badge :tone="$tone" data-native-install-state>{{ $stateText[$install['state']] ?? $install['state'] }}</x-protection.badge>
             </div>
             @if ($install['state'] === 'awaiting_approval')

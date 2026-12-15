@@ -785,6 +785,13 @@
             });
         }
 
+        // The agent page renders one translated badge per state; the poll only switches which one is visible.
+        function showBackendState(state) {
+            agentStatusLine?.querySelectorAll('[data-backend-state]').forEach(function (el) {
+                el.classList.toggle('hidden', el.dataset.backendState !== state);
+            });
+        }
+
         async function pollAgentStatus() {
             try {
                 const res = await fetch(backendStatusUrl, {
@@ -802,9 +809,7 @@
                 const configured = data.configured !== false;
                 if (!configured) {
                     if (agentEndpointLine) agentEndpointLine.textContent = `${data.host}:${data.port}`;
-                    if (agentStatusLine) {
-                        agentStatusLine.innerHTML = 'Status: <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-1 text-xs font-medium text-slate-700">not configured</span>';
-                    }
+                    showBackendState('not_configured');
                     if (agentCard) {
                         agentCard.classList.add('hidden');
                     }
@@ -819,11 +824,7 @@
                 if (metaErr) metaErr.textContent = data.error || '';
                 document.getElementById('global-agent-backend-error-wrap')?.classList.toggle('hidden', !data.error);
                 if (agentEndpointLine) agentEndpointLine.textContent = `${data.host}:${data.port}`;
-                if (agentStatusLine) {
-                    agentStatusLine.innerHTML = running
-                        ? 'Status: <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-1 text-xs font-medium text-green-700">running</span>'
-                        : 'Status: <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-700">not running</span>';
-                }
+                showBackendState(running ? 'running' : 'not_running');
 
                 if (agentCard) {
                     agentCard.classList.toggle('hidden', running);

@@ -373,6 +373,24 @@
     .ds-list > li { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1.25rem; border-bottom: 1px solid var(--ds-border); }
     .ds-list > li:last-child { border-bottom: 0; }
 
+    /* ---- Phone width: nothing may push the page wider than the screen ---------------------------------------------------
+       Grid and card children default to min-width:auto and grow to their longest word or table; :where() keeps this at
+       zero specificity so an explicit min-w-* class still wins. Scrollers are positioned so an absolutely placed child
+       (sr-only labels in table headers) is clipped by them instead of widening the page. */
+    :where(.grid, .ds-card__body) > * { min-width: 0; }
+    :where(.overflow-auto, .overflow-x-auto, .ds-table-wrap, .ds-tabs) { position: relative; }
+    :where(.truncate) { max-width: 100%; }
+    .ds-chip-btn { max-width: 100%; }
+    @media (max-width: 640px) { .ds-chip-btn { white-space: normal; text-align: left; } }
+
+    /* Toggle chip after a visually hidden checkbox (weekday pickers). Uses the accent pair so it keeps contrast in both themes. */
+    .ds-day-chip {
+        display: inline-block; padding: 0.375rem 0.875rem; border: 1px solid var(--ds-border-strong); border-radius: 999px;
+        font-size: 0.875rem; font-weight: 500; color: var(--ds-text-2); background: var(--ds-surface); transition: background-color .15s, color .15s, border-color .15s;
+    }
+    input:checked + .ds-day-chip { background: var(--ds-accent-strong); border-color: var(--ds-accent-strong); color: var(--ds-on-accent); }
+    input:focus-visible + .ds-day-chip { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ds-focus) 35%, transparent); }
+
     /* ---- 2026-12 refresh: depth, icon bubbles and the richer components (hero, progress, steps, choice, timeline) ------ */
     :root {
         --ds-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px -10px rgba(15, 23, 42, 0.12);

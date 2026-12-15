@@ -79,12 +79,12 @@
                                 @if ($row['control_status'])<x-protection.badge :tone="$controlStatusTone($row['control_status'])">{{ $controlStatusText($row['control_status']) }}</x-protection.badge>@else<span class="text-slate-400">{{ ProtectionFormat::EMPTY }}</span>@endif
                                 @if (in_array($row['control_status'], ['fail_safe_default', 'read_error'], true))<p class="mt-1 text-[11px] text-amber-800">The next-boot mode may not be what was set.</p>@endif
                                 @if ($row['layout_valid'] === false)<p class="mt-1 text-[11px] font-semibold text-rose-700">Layout invalid</p>@endif
-                                @if ($row['pass_through_mb'] !== null)<p class="mt-1 text-[11px] text-slate-500" title="Space the driver passes through to the disk (the persistent area)">Pass-through {{ ProtectionFormat::megabytes($row['pass_through_mb']) }}</p>@endif
+                                @if ($row['pass_through_mb'] !== null)<p class="mt-1 text-[11px] text-slate-500" title="Space the driver passes through to the disk (the persistent area)">Pass-through <span translate="no">{{ ProtectionFormat::megabytes($row['pass_through_mb']) }}</span></p>@endif
                             </td>
                             <td>
                                 @if ($row['overlay_type'] || $row['overlay_encrypted'] !== null)
                                     <p class="mb-1 flex flex-wrap gap-1">
-                                        @if ($row['overlay_type'])<x-protection.badge>{{ strtoupper($row['overlay_type']) }} overlay</x-protection.badge>@endif
+                                        @if ($row['overlay_type'])<x-protection.badge><span translate="no">{{ strtoupper($row['overlay_type']) }}</span> overlay</x-protection.badge>@endif
                                         @if ($row['overlay_encrypted'] === true)<x-protection.badge tone="emerald" data-overlay-encrypted>encrypted</x-protection.badge>@endif
                                     </p>
                                 @endif

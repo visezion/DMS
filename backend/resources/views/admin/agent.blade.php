@@ -41,14 +41,12 @@
                         @enderror
                         <div class="space-y-2 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
                             <p id="agent-backend-status-line" class="text-sm">
-                                Status:
-                                @if(!(bool) ($backendServer['configured'] ?? false))
-                                    <x-ui.badge tone="neutral" icon="circle-dashed" label="not configured" />
-                                @elseif(($backendServer['running'] ?? false))
-                                    <x-ui.badge tone="success" icon="circle-check" label="running" />
-                                @else
-                                    <x-ui.badge tone="danger" icon="circle-x" label="not running" />
-                                @endif
+                                @php($backendState = ! (bool) ($backendServer['configured'] ?? false) ? 'not_configured' : (($backendServer['running'] ?? false) ? 'running' : 'not_running'))
+                                {{-- All three badges are rendered (and translated) here; the status poll only shows the current one. --}}
+                                <span>Status:</span>
+                                <span data-backend-state="not_configured" @class(['hidden' => $backendState !== 'not_configured'])><x-ui.badge tone="neutral" icon="circle-dashed" label="not configured" /></span>
+                                <span data-backend-state="running" @class(['hidden' => $backendState !== 'running'])><x-ui.badge tone="success" icon="circle-check" label="running" /></span>
+                                <span data-backend-state="not_running" @class(['hidden' => $backendState !== 'not_running'])><x-ui.badge tone="danger" icon="circle-x" label="not running" /></span>
                             </p>
                             <p id="agent-backend-endpoint-line" translate="no" class="font-mono text-xs text-slate-500">{{ $backendServer['host'] ?? '127.0.0.1' }}:{{ $backendServer['port'] ?? 8000 }}</p>
                             @if((bool) ($backendServer['configured'] ?? false))

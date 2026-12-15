@@ -69,7 +69,7 @@
             <x-protection.badge :tone="$hostTone" data-vhdx-host-status="{{ $vhdx['host_status'] }}">{{ $vhdx['host_status'] === 'unknown' ? 'not reported' : $vhdx['host_status'] }}</x-protection.badge>
         </div>
         <p class="mt-1 text-sm text-slate-700"><span class="font-semibold" data-vhdx-host-free>{{ $vhdx['host_free_mb'] !== null ? VhdxProviderFacts::gigabytes($vhdx['host_free_mb']) : ProtectionFormat::EMPTY }}</span> free
-            <span class="text-xs text-slate-500">· warning below {{ VhdxProviderFacts::gigabytes($vhdx['warning_free_mb']) }} · critical below {{ VhdxProviderFacts::gigabytes($vhdx['critical_free_mb']) }}</span></p>
+            <span class="text-xs text-slate-500">· warning below <span translate="no">{{ VhdxProviderFacts::gigabytes($vhdx['warning_free_mb']) }}</span> · critical below <span translate="no">{{ VhdxProviderFacts::gigabytes($vhdx['critical_free_mb']) }}</span></span></p>
         <div class="relative mt-2">
             <x-protection.bar :percent="$vhdx['host_free_percent']" :tone="$hostBar" />
             <span class="absolute inset-y-0 w-px bg-amber-600" style="left: {{ $warnMark }}%" title="warning threshold" aria-hidden="true"></span>
