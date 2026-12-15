@@ -153,44 +153,38 @@
         <x-ui.button variant="ghost" icon="arrow-left" :href="route('admin.devices')">Back to Devices</x-ui.button>
     </x-ui.page-header>
     <div class="device-detail-shell space-y-4">
-<div class="device-detail-panel device-detail-panel--hero rounded-2xl border bg-gradient-to-br from-slate-50 via-white to-slate-100 p-5 win-panel">
-        <div class="flex flex-wrap items-start justify-between gap-4">
-            <div class="flex items-start gap-4">
-                <div class="h-24 w-24 rounded-2xl border border-sky-100 bg-sky-50 text-sky-700 flex items-center justify-center">
-                    <svg class="h-16 w-16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                        <path d="M3 4.1L11 3v8H3V4.1zm9 6.9V2.8l10-1.3V11H12zm0 2h10v9.5L12 21v-8zm-1 8L3 19.9V13h8v8z"/>
-                    </svg>
-                </div>
-                <div>
-                    <p class="text-xs uppercase tracking-[0.2em] text-slate-500">Windows Device Overview</p>
-                    <h2 class="text-2xl font-semibold text-slate-900" translate="no">{{ $device->hostname }}</h2>
-                    <p id="agent-version-line" class="text-sm text-slate-600"><span translate="no">{{ $device->os_name }} {{ $device->os_version }}</span> | <span>Agent</span> <span translate="no">{{ $device->agent_version }}</span></p>
-                    <p id="agent-build" class="text-xs text-slate-500 font-mono mt-1"><span>Build:</span> <span @if($agentBuild !== 'unknown') translate="no" @endif>{{ $agentBuild }}</span></p>
-                </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <span id="device-status" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($device->presence()) }}</span></span>
-                <span id="last-checkin" class="device-detail-chip rounded-full win-chip px-3 py-1 text-xs text-slate-700"><span>Last check-in:</span> <span>{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span></span>
-            </div>
+    @php
+        $heroPresence = $device->presence();
+        $heroTone = ['online' => 'success', 'quarantined' => 'danger', 'pending' => 'warning'][$heroPresence] ?? 'neutral';
+        $heroIcon = ['online' => 'circle-check', 'quarantined' => 'shield-alert', 'pending' => 'clock'][$heroPresence] ?? 'monitor';
+    @endphp
+    <x-ui.hero :tone="$heroTone" :icon="$heroIcon" eyebrow="Windows Device Overview" :title="$device->hostname" :data-title="true" data-device-hero>
+        <p id="agent-version-line" class="ds-hero__text" style="margin-top:0"><span translate="no">{{ $device->os_name }} {{ $device->os_version }}</span> | <span>Agent</span> <span translate="no">{{ $device->agent_version }}</span></p>
+        <p id="agent-build" class="ds-help font-mono"><span>Build:</span> <span @if($agentBuild !== 'unknown') translate="no" @endif>{{ $agentBuild }}</span></p>
+        <div class="mt-3 flex flex-wrap items-center gap-2">
+            <span id="device-status" class="ds-chip" data-tone="{{ ['online' => 'success', 'quarantined' => 'danger', 'pending' => 'warning'][$heroPresence] ?? 'neutral' }}"><span>Status:</span> <span>{{ \App\Support\Admin\JobTypeLabel::statusLabel($heroPresence) }}</span></span>
+            <span id="last-checkin" class="ds-chip"><span>Last check-in:</span> <span>{{ $device->last_seen_at ? $device->last_seen_at->diffForHumans() : 'never' }}</span></span>
         </div>
-        <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div class="device-detail-subpanel rounded-xl border border-slate-200 bg-white px-3 py-2">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Device ID</p>
-                <p class="font-mono text-xs text-slate-700 break-all">{{ $device->id }}</p>
+        <dl class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div class="device-detail-subpanel rounded-xl border px-3 py-2" style="border-color:var(--ds-border);background:var(--ds-surface)">
+                <dt class="ds-help">Device ID</dt>
+                <dd class="font-mono text-xs break-all" translate="no">{{ $device->id }}</dd>
             </div>
-            <div class="device-detail-subpanel rounded-xl border border-slate-200 bg-white px-3 py-2">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Operating System</p>
-                <p class="text-sm font-medium text-slate-800">{{ $device->os_name ?: 'Unknown' }}</p>
+            <div class="device-detail-subpanel rounded-xl border px-3 py-2" style="border-color:var(--ds-border);background:var(--ds-surface)">
+                <dt class="ds-help">Operating System</dt>
+                <dd class="text-sm font-medium">{{ $device->os_name ?: 'Unknown' }}</dd>
             </div>
-            <div class="device-detail-subpanel rounded-xl border border-slate-200 bg-white px-3 py-2">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">OS Version</p>
-                <p class="text-sm font-medium text-slate-800">{{ $device->os_version ?: 'Unknown' }}</p>
+            <div class="device-detail-subpanel rounded-xl border px-3 py-2" style="border-color:var(--ds-border);background:var(--ds-surface)">
+                <dt class="ds-help">OS Version</dt>
+                <dd class="text-sm font-medium">{{ $device->os_version ?: 'Unknown' }}</dd>
             </div>
-            <div class="device-detail-subpanel rounded-xl border border-slate-200 bg-white px-3 py-2">
-                <p class="text-[11px] uppercase tracking-wide text-slate-500">Agent Version</p>
-                <p class="text-sm font-medium text-slate-800">{{ $device->agent_version ?: 'Unknown' }}</p>
+            <div class="device-detail-subpanel rounded-xl border px-3 py-2" style="border-color:var(--ds-border);background:var(--ds-surface)">
+                <dt class="ds-help">Agent Version</dt>
+                <dd class="text-sm font-medium">{{ $device->agent_version ?: 'Unknown' }}</dd>
             </div>
-        </div>
+        </dl>
+    </x-ui.hero>
+<div class="device-detail-panel rounded-2xl border p-5 win-panel">
         @include('admin.lockdown.partials.device-card', ['device' => $device])
         @include('admin.remote.partials.device-card', ['device' => $device])
         @if(!empty($protection_card))

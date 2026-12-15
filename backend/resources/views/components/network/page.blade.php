@@ -17,15 +17,15 @@
         <x-ui.page-header :title="$title" :description="$description" :help="$help" icon="network" eyebrow="Network" />
         <x-ui.tabs label="Network sections" :items="collect($tabs)->map(fn ($t) => ['label' => $t['label'], 'url' => route($t['route']), 'active' => request()->routeIs(...$t['patterns'])])->all()" />
         @if (is_string($networkError) && $networkError !== '')
-            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert" data-network-error><p class="font-semibold">{{ $networkError }}</p></section>
+            <x-ui.alert tone="danger" data-network-error><p class="font-semibold">{{ $networkError }}</p></x-ui.alert>
         @endif
         @if (is_string($networkStatus) && $networkStatus !== '')
-            <section class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-950" role="status" data-network-status>{{ $networkStatus }}</section>
+            <x-ui.alert tone="success" data-network-status>{{ $networkStatus }}</x-ui.alert>
         @endif
         {{-- Only the errors the page does not show under a field itself. --}}
         @php $slotHtml = (string) $slot; $summary = array_values(array_filter(array_unique($errors->all()), fn ($m) => ! str_contains($slotHtml, 'data-field-error>'.e((string) $m).'<'))); @endphp
         @if ($summary !== [])
-            <section class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900" role="alert">@foreach ($summary as $message)<p>{{ $message }}</p>@endforeach</section>
+            <x-ui.alert tone="danger">@foreach ($summary as $message)<p>{{ $message }}</p>@endforeach</x-ui.alert>
         @endif
         {{ $slot }}
     </div>
