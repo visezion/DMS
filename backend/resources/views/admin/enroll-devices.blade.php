@@ -7,6 +7,7 @@
 
 <div class="enroll-shell space-y-5">
     <x-ui.page-header title="Enroll Devices" description="Add new PCs" help="Bring a new device under management with a one-click install script or an enrollment token." icon="monitor-up" />
+    @include('admin.partials.trust-root-warning')
     <x-ui.hero :tone="$activeRelease ? 'accent' : 'warning'" icon="monitor-up" eyebrow="Windows 10, Windows 11 and Windows Server" title="Add a computer to DMS" text="Run one command on the computer and it enrolls itself. It shows up under Devices within a few minutes." data-enroll-hero>
         <div class="flex flex-wrap items-center gap-2">
             @if($activeRelease)
