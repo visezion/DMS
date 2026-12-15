@@ -129,7 +129,31 @@ public static class DiagnosticsRedactor
         return text[..cut] + Suffix;
     }
 
-    private static readonly Regex SecretName = new(@"password|passwd|pwd|secret|token|credential|private|recovery|(^|_)key($|_)|apikey", RegexOptions.Compiled | RegexOptions.IgnoreCase, RegexTimeout);
+    // Property names that look like a secret. A plain substring check, not a regex: a regex with a wall-clock timeout fails closed under CPU
+    // load and would then drop harmless properties such as "state" at random.
+    private static readonly string[] SecretNameParts = { "password", "passwd", "pwd", "secret", "token", "credential", "private", "recovery", "apikey" };
+
+    internal static bool IsSecretName(string name)
+    {
+        foreach (string part in SecretNameParts)
+        {
+            if (name.Contains(part, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        // "key" on its own or as a whole _-separated part ("key", "bitlocker_key", "key_id"), not inside a word such as "keyboard" or "monkey".
+        foreach (string segment in name.Split('_'))
+        {
+            if (segment.Equals("key", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Turns a JSON document that the agent built itself (the protection status) into plain objects for the result: properties whose name looks
@@ -155,17 +179,7 @@ public static class DiagnosticsRedactor
                         break;
                     }
 
-                    bool secretName;
-                    try
-                    {
-                        secretName = SecretName.IsMatch(property.Name);
-                    }
-                    catch (RegexMatchTimeoutException)
-                    {
-                        secretName = true;
-                    }
-
-                    if (!secretName)
+                    if (!IsSecretName(property.Name))
                     {
                         map[property.Name] = SanitizeJson(property.Value, maxString, depth + 1);
                     }

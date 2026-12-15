@@ -233,6 +233,29 @@ public sealed class DiagnosticsRedactorTests
         Assert.DoesNotContain("q", ((string)list[1]!).Replace("token=" + DiagnosticsRedactor.Mask, string.Empty));
     }
 
+    [Theory]
+    [InlineData("Password", true)]
+    [InlineData("db_passwd", true)]
+    [InlineData("PWD", true)]
+    [InlineData("clientSecret", true)]
+    [InlineData("api_token", true)]
+    [InlineData("credentials", true)]
+    [InlineData("private_key", true)]
+    [InlineData("recovery_key", true)]
+    [InlineData("ApiKey", true)]
+    [InlineData("key", true)]
+    [InlineData("bitlocker_key", true)]
+    [InlineData("key_id", true)]
+    [InlineData("state", false)]
+    [InlineData("keyboard", false)]
+    [InlineData("monkey", false)]
+    [InlineData("protection_status", false)]
+    public void Secret_property_names_are_recognised_without_a_timeout(string name, bool secret)
+    {
+        // A plain check, so a busy machine can never turn a harmless name into a dropped one.
+        Assert.Equal(secret, DiagnosticsRedactor.IsSecretName(name));
+    }
+
     [Fact]
     public void SanitizeJson_bounds_depth()
     {
