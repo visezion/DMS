@@ -155,10 +155,10 @@
                 </form>
 
                 @if(session('status'))
-                    <div class="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700" data-login-status>{{ session('status') }}</div>
+                    <div class="mt-4 flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-700" role="status" data-login-status><x-icon name="circle-check" :size="16" class="mt-0.5 shrink-0" /><span>{{ session('status') }}</span></div>
                 @endif
                 @if($errors->any())
-                    <div class="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ $errors->first() }}</div>
+                    <div class="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert" data-login-error><x-icon name="circle-x" :size="16" class="mt-0.5 shrink-0" /><span>{{ $errors->first() }}</span></div>
                 @endif
 
                 <form id="login-form" class="mt-6 space-y-4" method="POST" action="{{ route('admin.login.submit') }}" autocomplete="off">
@@ -222,7 +222,7 @@
                             <a href="{{ route('admin.signup') }}" class="font-semibold text-slate-800 underline decoration-slate-300 underline-offset-4 hover:text-slate-900">Sign up</a>
                         </div>
                     @endif
-                    <p class="text-[11px] text-slate-500 text-center">Authorized administrators only. All login activity is audited.</p>
+                    <p class="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 text-center"><x-icon name="shield-check" :size="14" class="shrink-0" /><span>Authorized administrators only. All login activity is audited.</span></p>
                 </form>
             </div>
         </section>

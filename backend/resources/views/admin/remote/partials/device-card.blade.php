@@ -19,7 +19,7 @@
 @if ($rmOn)
     <div class="device-detail-subpanel mt-4 rounded-xl border border-slate-200 bg-white p-3" id="remote-card" data-remote-card>
         <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-sm font-semibold text-slate-800">Remote support</p>
+            <p class="flex items-center gap-2 text-sm font-semibold text-slate-800"><x-icon name="monitor-up" :size="16" /><span>Remote support</span></p>
             <a class="text-xs underline" href="{{ route('admin.remote.sessions') }}">All sessions</a>
         </div>
         <p class="mt-1 text-xs text-slate-600">Rule for this computer: {{ \App\Services\Remote\RemoteRules::MODES[$rmPolicy['mode']] }}@if ($rmPolicy['require_approval']), you confirm with your password @endif, up to {{ $rmPolicy['max_minutes'] }} minutes.</p>
@@ -36,10 +36,10 @@
                     <input type="hidden" name="provider" value="{{ explode('|', array_key_first($rmUsable))[0] }}"><input type="hidden" name="method" value="{{ explode('|', array_key_first($rmUsable))[1] }}">
                     <label class="text-xs text-slate-600 md:col-span-2">Reason (required, shown to the person at the PC and kept in the audit log)<input name="reason" required minlength="5" maxlength="500" class="w-full rounded border border-slate-300 px-2 py-1 text-sm" placeholder="Printer will not install, ticket 1234"></label>
                     @if ($rmPolicy['require_approval'] && auth()->user()?->hasPermission('remote.unattended'))<x-ui.confirm-password class="md:col-span-3" />@endif
-                    <div class="md:col-span-3"><button class="rounded-lg bg-slate-900 px-3 py-1.5 text-sm text-white" type="submit">Remote support</button></div>
+                    <div class="md:col-span-3"><button class="ds-btn ds-btn--primary" type="submit">Remote support</button></div>
                 </form>
             @else
-                <p class="mt-2 text-xs text-amber-800">Link this computer to a remote tool below before you can connect.</p>
+                <x-ui.alert tone="warning" class="mt-2">Link this computer to a remote tool below before you can connect.</x-ui.alert>
             @endif
             <div class="mt-3 grid gap-2 md:grid-cols-3">
                 @foreach (array_keys(\App\Services\Remote\RemoteProviders::PROVIDERS) as $pid)
@@ -54,7 +54,7 @@
                         @else
                             <label>{{ $pid === 'rustdesk' ? 'RustDesk ID' : 'MeshCentral device id (node//...)' }}<input name="external_id" value="{{ $l?->external_id }}" class="w-full rounded border border-slate-300 px-2 py-1"></label>
                         @endif
-                        <button class="mt-1 rounded border border-slate-300 px-2 py-1" type="submit">Save link</button>
+                        <button class="ds-btn ds-btn--secondary ds-btn--sm mt-2" type="submit">Save link</button>
                     </form>
                 @endforeach
             </div>
