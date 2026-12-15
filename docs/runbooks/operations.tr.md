@@ -166,7 +166,7 @@ Bir cihazın durumu yalnızca motorunun bildirdiğinden gelir: **Korumalı** yal
 - Geçerli oturum korumalıyken bir motor kurulamaz veya yükseltilemez (`state_conflict`): cihazı çözün, kurun, yeniden dondurun ("Motor yükseltme ve geri alma" bölümüne bakın).
 - Bir bakım son tarihi geçtiğinde motor, cihazı sonraki açılış için önceki moduna döndürür ve yeniden başlatma ister: varsayılan olarak biri oturum açmışken istemeyi sürdürür, kimse kalmayınca 120 saniyelik geri sayımla yeniden başlatma başlatır. Yeniden başlatma döngüsü koruması bunu bırakabilir. Ajanın başlattığı yeniden başlatmalar ve kapatmalar en az 10 saniye bekler.
 - Bir cihaz aynı anda yalnızca bir yazılım işi veya bakım görevi çalıştırır. İkinci bir yazılım işi geçici hata alır ve yeniden denenir.
-- Bakımı cihazlardan uzak tutmak için bir kısıtlama dönemi (sınav haftaları) kullanın; pencere açılırken ve dağıtım sırasında yeniden denetlenir.
+- Bakımı cihazlardan uzak tutmak için bir kısıtlama dönemi (örneğin yoğun bir hafta) kullanın; pencere açılırken ve dağıtım sırasında yeniden denetlenir.
 
 ### Motor yükseltme ve geri alma
 1. Motor ve sürücü sürümleri: `freeze\scripts\build-release.ps1` çıktısındaki zip ile "Motor sürümü kaydet" (sürüm, kanal, platform `windows-x64`). Sunucu SHA-256 özetini ve boyutu hesaplar. Etkinleştirin. Bir pilot grupla başlayın.
@@ -417,7 +417,7 @@ Başka bir DMS ilkesi aynı kayıt defteri değerini farklı ayarladığında il
 
 ## Dinamik cihaz grupları (OU hedefleme)
 - OU kuralları, bilgisayar hesaplarının DMS'de olmasını gerektirir. Kişiler OpenLDAP'ten geliyor ve bilgisayarlar Samba AD'deyse, yalnızca bilgisayarları okuyan Samba AD etki alanı için ikinci bir dizin kaynağı ekleyin: hiçbir şeyle eşleşmeyen Kişi filtresi (örneğin `(&(objectClass=user)(cn=dms-no-people))`), Grupları eşitle kapalı, Bilgisayarları eşitle açık, salt okunur bir hesap. Eşitleme her bilgisayar hesabını adıyla cihazına bağlar. O olmadan her bilgisayarın OU'su boş kalır ve OU grupları boş kalır.
-- Bir bilgisayar OU grubuna katılmıyor: dizin eşitlemesinin bilgisayar hesabını cihaza bağladığını (Dizin, Bilgisayarlar: cihaz sütunu) ve OU yolunun kuralla eşleştiğini (`within /Campus/Lab 1` alt OU'ları da kapsar) kontrol edin. Grup sayfasında Üyeleri şimdi güncelle'ye basın.
+- Bir bilgisayar OU grubuna katılmıyor: dizin eşitlemesinin bilgisayar hesabını cihaza bağladığını (Dizin, Bilgisayarlar: cihaz sütunu) ve OU yolunun kuralla eşleştiğini (`within /Site/Lab 1` alt OU'ları da kapsar) kontrol edin. Grup sayfasında Üyeleri şimdi güncelle'ye basın.
 - "Kural N / M cihazı gruptan tek seferde çıkarır": genellikle başarısız veya kısmi bir dizin eşitlemesi. Önce eşitlemeyi düzeltin; değişiklik gerçekse güvenlik sınırını aşarak güncelleyin (SYNC yazın). Ayrılma, grup ilkelerinin kaldırma profillerini kuyruğa alır.
 
 ## Yazdırma (pilot)

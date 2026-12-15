@@ -166,7 +166,7 @@ The status of a device comes only from what its engine reported: **Protected** o
 - An engine cannot be installed or upgraded while the current session is protected (`state_conflict`): thaw the device, install, freeze it again (see "Engine upgrade and rollback").
 - When a maintenance deadline passes, the engine returns the device to its prior mode for the next boot and asks for a restart: by default it keeps asking while somebody is signed in, and starts a restart with a 120-second countdown once nobody is. The restart-loop guard can drop it. Restarts and shutdowns started by the agent wait at least 10 seconds.
 - A device runs one software job or maintenance task at a time. A second software job gets a transient failure and is retried.
-- Use a blackout period (exam weeks) to keep maintenance away from devices; it is checked when the window opens and again at dispatch.
+- Use a blackout period (for example a busy week) to keep maintenance away from devices; it is checked when the window opens and again at dispatch.
 
 ### Engine upgrade and rollback
 1. Engine & Driver Releases: "Register an engine release" with the zip from `freeze\scripts\build-release.ps1` (version, channel, platform `windows-x64`). The server computes the SHA-256 and the size. Activate it. Start with a pilot group.
@@ -417,7 +417,7 @@ The policy page warns when another DMS policy sets the same registry value diffe
 
 ## Dynamic device groups (OU targeting)
 - OU rules need the computer accounts in DMS. When people come from OpenLDAP and the computers live in Samba AD, add a second directory source for the Samba AD domain that reads only computers: People filter that matches nothing (for example `(&(objectClass=user)(cn=dms-no-people))`), Sync groups off, Sync computers on, a read-only account. The sync links each computer account to its device by name. Without it the OU of every PC is empty and OU groups stay empty.
-- A PC does not join its OU group: check that the directory sync links its computer account to the device (Directory, Computers: the device column) and that the OU path matches the rule (`within /Campus/Lab 1` also covers sub-OUs). Press Update members now on the group page.
+- A PC does not join its OU group: check that the directory sync links its computer account to the device (Directory, Computers: the device column) and that the OU path matches the rule (`within /Site/Lab 1` also covers sub-OUs). Press Update members now on the group page.
 - "The rule would take N of M devices out of the group at once": usually a failed or partial directory sync. Fix the sync first; if the change is real, update past the safety limit (type SYNC). Leaving queues the removal profiles of the group policies.
 
 ## Printing (pilot)
