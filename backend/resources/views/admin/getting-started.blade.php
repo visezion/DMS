@@ -32,8 +32,7 @@
     {{-- 1. Where you are: state, the numbers, what is still missing, and the production confirmation. --}}
     <x-ui.hero :tone="$heroTone" :icon="$heroIcon" eyebrow="Setup progress" :title="$badge[1]" data-getting-started-status="{{ $status }}">
         <div class="flex flex-wrap items-center gap-2">
-            <x-ui.badge :tone="$badge[0]" data-readiness-badge>{{ $badge[1] }}</x-ui.badge>
-            <span class="text-sm text-slate-600"><span>{{ $summary['required_done'] }} of {{ $summary['required_total'] }} required steps done</span> &middot; <span>{{ $summary['optional_done'] }} of {{ $summary['optional_total'] }} optional steps set up</span></span>
+            <span class="text-sm text-slate-600" data-readiness-badge="{{ $badge[0] }}"><span>{{ $summary['required_done'] }} of {{ $summary['required_total'] }} required steps done</span> &middot; <span>{{ $summary['optional_done'] }} of {{ $summary['optional_total'] }} optional steps set up</span></span>
         </div>
         <x-ui.progress class="mt-3" :value="$summary['percent']" label="Required steps done" :tone="$status === 'ready' ? 'success' : null" />
 
