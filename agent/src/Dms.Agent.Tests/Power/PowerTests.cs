@@ -840,6 +840,21 @@ public sealed class PowerTests : IDisposable
     }
 
     [Fact]
+    public void SealedPassword_OpensTheServersFixedVector()
+    {
+        // Sealed by the PHP side (backend PowerWakeReadinessTest::test_a_fixed_dms_bios_v1_vector_opens_with_the_documented_key): proves both
+        // implementations of dms-bios-v1 agree byte for byte.
+        const string pem = "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg8jbM8MWUs3pPJAPA\nyoY25BrIkQ5ErynXqFefZP+5XGehRANCAASzrieohPil2s1ospJinBPDAa//tVPn\nNXH/rbFj80y9SpR9Pja5/TKhUTM3HO2OVEr9/QS/JP1BHdsL50M5OKA+\n-----END PRIVATE KEY-----\n";
+        const string wire = "v1.00112233445566778899aabbccddeeff.MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEf6Zlvu338Nwyx1hUeGD4cN67sdumFJD-O3TP0yc3pARvD6uj6ILjv2bQNBzUBLLFn1YjqX6EA1UVeLGx3o0k1w.5WkM8lP4OHrWQPnA.KCT6V47JIy2UCu2nZxYK0RXyrg.mg8aij4-BtLcXQZNNaBDew";
+        using ECDiffieHellman device = ECDiffieHellman.Create();
+        device.ImportFromPem(pem);
+
+        using BiosPassword opened = BiosSealedPassword.Open(wire, device, "11111111-2222-4333-8444-555555555555");
+
+        Assert.Equal("Bios-Test-Pa55 äö", opened.AsString());
+    }
+
+    [Fact]
     public void SealedPassword_AcceptsAJsonWrappedPassword()
     {
         byte[] spki = _key.ExportSubjectPublicKeyInfo();

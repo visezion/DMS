@@ -15,7 +15,7 @@
         $ordered = $schedules->sortBy(fn ($s) => [$s->enabled ? 0 : 1, $s->name])->values();
     @endphp
     <div class="space-y-6" data-power-page>
-        <x-ui.page-header title="Power schedules" description="Wake PCs before they are needed, shut them down when the day is over" icon="power">
+        <x-ui.page-header title="Power schedules" description="Wake PCs before work, shut them down after" icon="power">
             @if ($can['manage'])<x-ui.button variant="primary" size="sm" icon="plus" :href="route('admin.power.create')">New power schedule</x-ui.button>@endif
         </x-ui.page-header>
 
