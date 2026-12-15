@@ -25,7 +25,7 @@
     $commandStatuses = ['succeeded', 'failed', 'queued', 'sent', 'acked', 'running', 'pending_approval', 'expired', 'cancelled', 'rejected'];
     $presetFrom = fn (int $days) => now()->subDays($days - 1)->format('Y-m-d');
 @endphp
-<x-protection.page title="Reports" description="Maintenance and command results" help="How maintenance and commands went in a date range, and the PCs that need attention now. Status figures describe the lab right now, not the range.">
+<x-protection.page title="Reports" description="Maintenance and command results" help="How maintenance and commands went in a date range, and the PCs that need attention now. Status figures describe your PCs right now, not the range.">
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <form method="GET" action="{{ route('admin.protection.reports') }}" class="flex flex-wrap items-end gap-3">
             <div><label for="rp-from" class="pr-label">From</label><input id="rp-from" type="date" name="from" value="{{ $from }}" class="pr-field"></div>
@@ -39,6 +39,14 @@
         </form>
         @if ($invalidRange)<p class="pr-error">That date range was not valid, so the default range (the last 30 days) is shown.</p>@endif
     </section>
+
+    @php
+        $attentionSum = (int) $attention['error'] + (int) $attention['pending_restart'] + (int) $attention['overlay_critical_or_exhausted'] + (int) $attention['not_reporting_24h'];
+        $reportTone = $totalDevices === 0 ? 'neutral' : ($attentionSum > 0 ? 'warning' : 'success');
+    @endphp
+    <x-ui.hero :tone="$reportTone" :icon="$totalDevices === 0 ? 'monitor' : ($attentionSum > 0 ? 'triangle-alert' : 'shield-check')" eyebrow="Right now" :title="$totalDevices === 0 ? 'No computers are enrolled yet' : ($attentionSum > 0 ? 'Some computers need attention' : 'No computer needs attention')" data-report-hero="{{ $reportTone }}">
+        <p class="text-sm text-slate-600"><span>{{ $maintenance['total'] }} maintenance runs and {{ $commands['total'] }} commands in the range below</span></p>
+    </x-ui.hero>
 
     <section class="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Devices needing attention">
         <x-protection.metric label="In error" :value="number_format($attention['error'])" hint="Engine or provider failed" :tone="$attention['error'] > 0 ? 'rose' : 'slate'" :href="route('admin.protection.devices', ['status' => 'error'])" />

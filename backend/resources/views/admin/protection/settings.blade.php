@@ -7,10 +7,17 @@
     $passwordErrors = $errors->getBag('password');
 @endphp
 <x-protection.page title="Protection settings" description="Limits, warnings and PC password" help="Limits and warning levels, and the local password PCs ask for before someone at the keyboard can change protection.">
+    <x-ui.hero :tone="$password['configured'] ? 'success' : 'warning'" :icon="$password['configured'] ? 'key-round' : 'lock-keyhole'" eyebrow="Local password" :title="$password['configured'] ? 'PCs ask for a password before protection changes' : 'PCs do not ask for a password yet'" data-settings-hero="{{ $password['configured'] ? 'set' : 'not-set' }}">
+        <div class="flex flex-wrap items-center gap-2">
+            <x-ui.badge :tone="$password['configured'] ? 'success' : 'warning'" :label="$password['configured'] ? 'Password set' : 'No password'" />
+            <a href="#console-password" class="ds-btn ds-btn--secondary">{{ $password['configured'] ? 'Change the password' : 'Set a password' }}</a>
+        </div>
+    </x-ui.hero>
+
     <form method="POST" action="{{ route('admin.protection.settings.update') }}" class="space-y-5">
         @csrf
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">Limits and thresholds</h3>
+            <x-ui.section title="Limits and thresholds" icon="settings" />
             @unless ($editable)<p class="mt-1 text-xs text-slate-500">You can see these values. Changing them needs the protection.manage permission.</p>@endunless
             <div class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 <div>
@@ -54,7 +61,7 @@
     </form>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" id="console-password">
-        <h3 class="font-semibold text-slate-900">Local console password</h3>
+        <x-ui.section title="Local console password" icon="key-round" />
         <p class="mt-1 text-sm text-slate-600">When a device has a console password, a person at the keyboard must enter it (or a recovery code) before they can change protection locally. The server stores only a salted PBKDF2 hash and sends that hash to devices; the password itself is never kept, shown, logged or sent.</p>
 
         <div class="mt-4 rounded-xl border p-3 text-sm {{ $password['configured'] ? 'border-emerald-200 bg-emerald-50 text-emerald-950' : 'border-amber-200 bg-amber-50 text-amber-950' }}" data-password-status="{{ $password['configured'] ? 'configured' : 'not-configured' }}">
@@ -96,8 +103,8 @@
                             <button type="submit" class="pr-btn pr-btn-caution">Review push</button>
                         </form>
                     </div>
-                    <div class="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                        <p class="text-sm font-semibold text-slate-800">Remove the stored password</p>
+                    <div class="rounded-xl border bg-slate-50 p-4" style="border-color: var(--ds-danger-bd)">
+                        <p class="flex items-center gap-1.5 text-sm font-semibold text-slate-800"><x-icon name="triangle-alert" :size="16" /><span>Remove the stored password</span></p>
                         <p class="mt-1 text-xs text-slate-500">Deletes the hash from the server only. Devices that already received it keep it.</p>
                         <form method="POST" action="{{ route('admin.protection.settings.password.clear') }}" class="mt-3" onsubmit="return confirm('Remove the stored console password from the server? Devices keep the hash they already received.');">
                             @csrf @method('DELETE')
@@ -112,7 +119,7 @@
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 class="font-semibold text-slate-900">Operating notes</h3>
+        <x-ui.section title="Operating notes" icon="list-checks" />
         <ul class="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-700">
             <li>Run <span class="pr-mono">php artisan migrate</span> after updating: the module adds its own tables and permissions.</li>
             <li>Maintenance schedules need the Laravel scheduler: a cron job or Task Scheduler entry that runs <span class="pr-mono">php artisan schedule:run</span> every minute.</li>

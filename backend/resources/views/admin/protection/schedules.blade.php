@@ -127,7 +127,7 @@
 
     @elseif ($tab === 'blackouts')
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">What a blackout does</h3>
+            <x-ui.section title="What a blackout does" icon="info" />
             <p class="mt-1 text-sm text-slate-600">No maintenance may start or run inside a blackout (for example busy periods). The check happens when a window opens and again when the command is dispatched, so a blackout added in between still blocks the run. Times below are in <span class="pr-mono">{{ $appZone }}</span> unless you choose another zone.</p>
         </section>
 
@@ -188,7 +188,7 @@
 
         @if ($can['manage'])
             <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 class="font-semibold text-slate-900">Add a blackout period</h3>
+                <x-ui.section title="Add a blackout period" icon="calendar-clock" />
                 <form method="POST" action="{{ route('admin.protection.blackouts.store') }}" class="mt-3 space-y-3">
                     @csrf
                     @include('admin.protection.partials.blackout-fields', ['showErrors' => session('protection_error_scope') === null, 'b' => ['name' => old('name', ''), 'starts_at' => old('starts_at', ''), 'ends_at' => old('ends_at', ''), 'timezone' => old('timezone', $appZone), 'target_type' => old('target_type', 'all'), 'target_group_id' => old('target_group_id', ''), 'target_device' => old('target_device', ''), 'reason' => old('reason', ''), 'enabled' => true], 'idPrefix' => 'bn'])
@@ -199,7 +199,7 @@
 
     @else
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">Run maintenance now</h3>
+            <x-ui.section title="Run maintenance now" icon="play" />
             @if (! $can['manage'])
                 <x-protection.empty title="Starting maintenance needs the protection.manage permission" class="mt-3" />
             @else

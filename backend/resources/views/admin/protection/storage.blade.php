@@ -42,7 +42,7 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">Reported persistent spaces</h3>
+            <x-ui.section title="Reported persistent spaces" icon="hard-drive" />
             <p class="text-xs text-slate-500">@if ($spaces->total() > 0)Showing {{ $spaces->firstItem() }}-{{ $spaces->lastItem() }} of {{ number_format($spaces->total()) }}@else None reported @endif</p>
         </div>
         @if ($spaces->total() === 0)
@@ -77,7 +77,7 @@
     @if ($can['manage'])
         <section class="grid gap-5 xl:grid-cols-2">
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 class="font-semibold text-slate-900">Request a persistent space</h3>
+                <x-ui.section title="Request a persistent space" icon="folder-plus" />
                 <p class="mt-1 text-xs text-slate-500">Sends a configuration command with one persistent space. The host volume must be thawed (a frozen device refuses the change). You review the devices first and see how many have a frozen volume.</p>
                 <form method="POST" action="{{ route('admin.protection.actions.start') }}" class="mt-3 space-y-3">
                     @csrf
@@ -96,7 +96,7 @@
             </article>
 
             <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-                <h3 class="font-semibold text-slate-900">Remove all persistent spaces</h3>
+                <x-ui.section title="Remove all persistent spaces" icon="triangle-alert" />
                 <p class="mt-1 text-xs text-slate-500">Sends a configuration command with an empty list, which the engine accepts. Use it to clear spaces that were configured earlier.</p>
                 <form method="POST" action="{{ route('admin.protection.actions.start') }}" class="mt-3 space-y-3">
                     @csrf

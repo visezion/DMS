@@ -13,7 +13,7 @@
         @if ($editing) @method('PUT') @endif
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">Basics</h3>
+            <x-ui.section title="Basics" icon="settings" />
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <label for="sf-name" class="pr-label">Name</label>
@@ -30,7 +30,7 @@
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">Which devices</h3>
+            <x-ui.section title="Which devices" icon="monitor" />
             <div class="mt-3 grid gap-3 sm:grid-cols-3">
                 <div>
                     <label for="sf-target-type" class="pr-label">Target</label>
@@ -60,7 +60,7 @@
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">When</h3>
+            <x-ui.section title="When" icon="calendar-clock" />
             <p class="mt-1 text-xs text-slate-500">The start is a wall-clock time in the zone you pick, so a window keeps its local time across daylight-saving changes. The duration is in absolute minutes.</p>
             <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div>
@@ -122,7 +122,7 @@
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <h3 class="font-semibold text-slate-900">How each device is handled</h3>
+            <x-ui.section title="How each device is handled" icon="wrench" />
             <div class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                 <div>
                     <label for="sf-restart-delay" class="pr-label">Restart delay, seconds (0-3600)</label>

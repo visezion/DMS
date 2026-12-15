@@ -37,7 +37,7 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">Members</h3>
+            <x-ui.section title="Members" icon="users" />
             <p class="text-xs text-slate-500">@if ($members->total() > 0)Showing {{ $members->firstItem() }}-{{ $members->lastItem() }} of {{ number_format($members->total()) }}@else No members to show @endif</p>
         </div>
         @if ($members->total() === 0)

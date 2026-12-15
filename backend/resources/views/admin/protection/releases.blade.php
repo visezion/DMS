@@ -94,7 +94,7 @@
     </details>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h3 class="font-semibold text-slate-900">Active releases</h3>
+        <x-ui.section title="Active releases" icon="rocket" />
         @forelse ($active as $release)
             <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3" data-active-release="{{ $release['id'] }}">
                 <p class="font-semibold text-emerald-950"><span class="pr-mono" translate="no">{{ $release['version'] }}</span> <x-protection.badge tone="emerald">{{ $release['channel'] }}</x-protection.badge> <x-protection.badge>{{ $release['platform'] }}</x-protection.badge>@if ($release['driver'])<x-protection.badge :tone="$release['driver']['test_signed'] ? 'amber' : 'emerald'">driver {{ $release['driver']['version'] }}@if ($release['driver']['test_signed']) · test-signed: lab only @endif</x-protection.badge>@endif</p>
@@ -126,7 +126,7 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">All engine versions</h3>
+            <x-ui.section title="All engine versions" icon="package" />
             <p class="text-xs text-slate-500">@if ($releases->total() > 0)Showing {{ $releases->firstItem() }}-{{ $releases->lastItem() }} of {{ number_format($releases->total()) }}@else No releases @endif</p>
         </div>
 

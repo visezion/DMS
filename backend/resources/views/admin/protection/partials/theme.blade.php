@@ -410,6 +410,86 @@
         min-width: 18rem;
     }
 
+    /* 2026-12 refresh: the module's white panels, tables, tabs and big buttons take the dashboard design tokens, so they match
+       the other pages in both themes. Only looks change here; markup, hooks and classes are untouched. */
+    .protection-shell section.rounded-2xl.border,
+    .protection-shell article.rounded-2xl.border,
+    .protection-shell details.rounded-2xl.border {
+        border-color: var(--ds-border);
+        border-radius: var(--ds-radius-xl, 1rem);
+        box-shadow: var(--ds-shadow);
+    }
+
+    .protection-shell section.rounded-2xl.border.bg-white,
+    .protection-shell article.rounded-2xl.border.bg-white,
+    .protection-shell details.rounded-2xl.border.bg-white {
+        background: var(--ds-surface);
+    }
+
+    .protection-shell .pr-table thead th {
+        background: var(--ds-surface-2);
+        color: var(--ds-muted);
+        border-bottom-color: var(--ds-border);
+    }
+
+    .protection-shell .pr-table thead th:first-child { border-top-left-radius: var(--ds-radius, 0.5rem); }
+    .protection-shell .pr-table thead th:last-child { border-top-right-radius: var(--ds-radius, 0.5rem); }
+    .protection-shell .pr-table tbody td { border-bottom-color: var(--ds-border); }
+    .protection-shell .pr-table tbody tr:last-child td { border-bottom: 0; }
+    .protection-shell .pr-table tbody tr:hover td { background: var(--ds-surface-2); }
+
+    .protection-shell .pr-big-btn {
+        border-color: var(--ds-border);
+        border-radius: var(--ds-radius-xl, 1rem);
+        background: var(--ds-surface);
+        box-shadow: var(--ds-shadow);
+        transition: box-shadow .15s ease, transform .15s ease, border-color .15s ease;
+    }
+
+    .protection-shell .pr-big-btn:hover {
+        background: var(--ds-surface);
+        box-shadow: var(--ds-shadow-hover, var(--ds-shadow));
+        transform: translateY(-1px);
+    }
+
+    .protection-shell .pr-big-btn > svg {
+        box-sizing: content-box;
+        padding: 0.5rem;
+        border-radius: 0.75rem;
+        background: var(--ds-accent-soft);
+        color: var(--ds-accent-text) !important;
+    }
+
+    .protection-shell .pr-status-card {
+        border-color: var(--ds-border);
+        border-radius: var(--ds-radius-xl, 1rem);
+        background: var(--ds-surface);
+        box-shadow: var(--ds-shadow);
+    }
+
+    .protection-shell .pr-tab {
+        border-color: var(--ds-border);
+        background: var(--ds-surface);
+        color: var(--ds-text-2);
+    }
+
+    .protection-shell .pr-tab.is-active {
+        border-color: var(--ds-accent);
+        background: var(--ds-accent-soft);
+        color: var(--ds-accent-text);
+    }
+
+    /* A summary tile row under the page header (counts that mean something). */
+    .protection-shell .pr-summary-row {
+        display: grid;
+        gap: 0.75rem;
+        grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr));
+    }
+
+    .protection-shell .pr-metric-value {
+        font-variant-numeric: tabular-nums;
+    }
+
     @media (max-width: 768px) {
         .protection-shell .pr-table thead th,
         .protection-shell .pr-table tbody td {

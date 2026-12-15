@@ -56,7 +56,7 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="mb-3 flex items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">Commands</h3>
+            <x-ui.section title="Commands" icon="list-checks" />
             <p class="text-xs text-slate-500">Showing {{ $commands->firstItem() }}-{{ $commands->lastItem() }} of {{ number_format($commands->total()) }}</p>
         </div>
         <div class="overflow-x-auto">
