@@ -10,6 +10,168 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ## [Unreleased]
 
+### Added
+
+- **Wake-on-LAN readiness for power schedules.** Scheduled wake-ups now work without anyone touching the PC. The new **Wake-up readiness**
+  table on a power schedule (and a panel on the PC page) shows, per PC, whether the network card may wake it, whether Fast Startup is off, what the
+  BIOS says, and the last wake DMS really saw. **Check** only reads; **Prepare** and **Undo** (password) set the network card and Fast Startup and,
+  if you tick the box, switch Wake-on-LAN on in the BIOS of Dell, HP and Lenovo business PCs through the vendor's own interface (only Wake-on-LAN and
+  the one power-saving switch that blocks it). Every other PC needs Wake-on-LAN switched on in the BIOS once by hand; the table shows which PCs those
+  are. An optional **BIOS administrator password** is stored encrypted, never shown again, and sent to each PC sealed to that PC's own key
+  (`dms-bios-v1`); it never appears in job records after the result, audit records or logs. Needs agent 1.15.0.
+- **One wake relay per network.** When a shutdown would turn off every online PC of a network, one PC (a PC marked **Wake relay for its network**
+  first, else the most recently seen) stays on to send the wake-up signal. Option **Keep one PC on per network as the wake relay** (on by default)
+  per schedule; the schedule page shows the relay of each network or says plainly that there is none.
+- **Proof of wake.** After every scheduled wake the tick records per PC **Woke up** (it checked in) or **Did not wake up** after 30 minutes, with a
+  plain hint. Wake-on-LAN counts as verified only after a real wake.
+- **Diagnose this PC.** A new panel on the device page answers "why is this PC not working?" in one click. The PC checks
+  itself (disk space, pending restart, the DMS and Windows services it needs, whether it can reach the DMS server, the most
+  frequent errors in its System and Application event logs, the agent's own recent warnings) and DMS adds what the server
+  knows (last seen, failed jobs, protection and application control state, printing). The result is a list of findings,
+  worst first, each with a plain next step: for example a program that fails with a side-by-side error is missing its
+  Visual C++ runtime. Nothing on the PC is changed. Every text is stripped of passwords, tokens and keys before it leaves
+  the PC. Needs agent 1.14.0; an offline PC or an older agent gets the server's part at once with the reason. The last 10
+  diagnoses per PC are kept. New permission `devices.diagnose`; requests are audited.
+- **Health check: a self-test after every upgrade.** Settings, Health check tests the server (database, pending
+  migrations, scheduler and queue, storage, command signing, the agent release file, the engine release, backups, disk
+  space) and one test PC you choose (online, answers a diagnosis within five minutes, no critical findings). It runs by
+  itself once after every upgrade and every day, and with Run now. Overview shows a warning when a check failed and a quiet
+  "Health check passed" line otherwise. Getting started has an optional step for it. Command `dms:health-check`.
+- **Software usage (license metering).** Agents 1.14.0 and newer note once a minute which programs run in signed-in
+  sessions and report minutes and launches per program and day once an hour (no user names, command lines or window
+  titles). On the new Software usage page you list the programs you pay for (file name such as `stats.exe`, seats, cost
+  per seat) and see for 30, 90 or 365 days how many PCs used each one, the hours, the busiest day, the PCs where it is
+  installed but unused, the suggested number of seats and the possible saving. An All programs tab, a program page, a CSV
+  export and a panel on the PC page. DMS never uninstalls anything by itself. Usage is kept 400 days. New permissions
+  `software_usage.view` and `software_usage.manage`.
+- **Power schedules.** Wake lab PCs before the first class and shut them down after the last one, per room (group) or PC,
+  on chosen weekdays, with holidays and a time zone. A PC with someone signed in is left on by default; a PC that is in a
+  running class, maintenance window, update run, image deployment or blackout period is left alone. Wake-up uses Wake-on-LAN through another
+  online PC on the same network and says so when there is none. Each run keeps the result per PC, and the list shows an
+  estimate of the energy saved from the watts per PC you enter (an estimate, never presented as measured). Creating,
+  enabling, Run shutdown now and Wake now ask for your password and are audited. New permissions `power.view` and
+  `power.manage`. The "Recurring power schedule" policy preset stays, but power schedules are the better choice.
+- **Room calendar.** Classrooms has a Calendar tab: the week of every room or one room, with exam classes marked and the
+  running class highlighted, and per room "Now: ... until ..." or "Free until ...". Book an exam or a class in under a
+  minute (click an empty hour); the booking is a one-time timetable class, so exam mode starts and stops by itself. A
+  booking over another class in the same room is refused unless you tick Book anyway; a maintenance window over the
+  room's PCs gives a warning. If there is no exam profile, one click creates a standard one. A room's week can be
+  downloaded as an `.ics` calendar file.
+- **Agent 1.14.0** has the `collect_diagnostics` job and the program usage meter (state in `ProgramData\DMS\usage`,
+  readable by SYSTEM and Administrators only, never able to stop the service). An agent built without an explicit version
+  now reports 1.14.0 instead of 1.0.0, the upload form needs a version number the agent can report, and
+  `dms:agent:release build` refuses numbers below 1.14.0.
+- **Getting started: a setup checklist with a production sign-off.** A new page under Overview lists every step to do
+  before DMS is used for real, in the order that works, in four parts: secure the server (HTTPS, two-step sign-in, a
+  second administrator, recent backups, background services), connect your organization (name, user directory, Windows
+  domain, email), prepare the PCs (agent, first PC, groups) and deliver software and settings (packages, policies,
+  protection engine, printing). Every step is checked against the real state each time, never ticked by hand, and has a
+  button to the page that does it; a bar on that page leads back. Steps can be skipped and brought back. Once every
+  required step is done an admin ticks "This system is ready for production" (audited); if a required step breaks later
+  the page and the Overview banner say so. A banner on Overview leads to the checklist until the system is confirmed
+  ready; "Skip setup for now" hides it for that admin and the page stays in the menu. Server steps are the operator's in
+  multi-tenant mode. The old `/admin/getting-started` address, which only opened the docs, is now this page.
+- **The Engine updates page sets itself up.** The DMS server now builds the Workstation Protection engine itself from
+  the engine source it ships with, signs its programs with the server's own code-signing certificate, registers it as a
+  release and makes it active: within a few minutes after an install or `dmsctl upgrade`, without anyone opening the
+  page. An engine package uploaded by hand stays active; a newer server build then waits as a draft with a "Use the new
+  engine" button. The page leads with one card: building, ready (with Install on PCs), or what went wrong with Try
+  again and the technical details. Filters, the kernel driver notice and registering a package by hand are folded away.
+  A failed automatic build is not retried for six hours (the button retries at once). A server build has no kernel
+  driver. Building or activating installs nothing on a PC.
+- **Agent code signing.** The DMS server creates its own code-signing certificate (RSA 3072, valid 10 years, private key
+  encrypted like the agent trust root and never sent anywhere) and signs the DMS programs of every agent it builds: on
+  Ubuntu servers with osslsigncode 2.16 (built from its pinned source in the server image), on Windows servers with
+  PowerShell. Runtime files keep Microsoft's own signature. Agent delivery shows "Signed by" with the thumbprint, or
+  "Unsigned", for each build. Agent 1.14.0 trusts the certificate on the PC for code signing only (Trusted Publishers and
+  Trusted Root, public part only). The PC accepts only the certificate the server names: self-signed, not a certificate
+  authority, code signing only, at most 11 years. Only the server itself can send that job: the Jobs API, re-runs,
+  remediation and autonomous response are refused. After a certificate replacement a PC removes the old certificate once
+  it runs an agent signed with the new one, and uninstalling the agent removes it. Settings, Certificates and trust has an
+  Agent code signing card: thumbprint, valid until, PCs that trust it, Replace (password confirmation, audited) and an
+  optional HTTPS timestamp server. Your own certificate gives a verified publisher on your PCs and tamper evidence; it does
+  **not** improve SmartScreen or antivirus reputation, which needs a bought public certificate. GitHub release zips stay
+  unsigned, and no signing key ever goes to GitHub. An independent security review was done before release and its
+  findings are fixed.
+- **The Docs page is fully Turkish.** The Operations Runbook, Architecture, Functions Guide and Docs Maintenance Policy have
+  Turkish copies (`*.tr.md`), shown in Turkish mode without the "English reference" note. Commands, file names and code
+  stay as written. A test fails when an English guide changes without its Turkish copy, and the server image ships both.
+- **Shared printers with a space in the share name** (for example `\\server\Front Desk`) can be listed and added from a
+  print server. Needs agent 1.13.1 or newer (1.14.0 in this release); a PC with an older agent skips only that printer,
+  says why on its page, and keeps its other printers.
+- The backend tests run in parallel (`php artisan test --parallel`): a full run takes about 7 minutes instead of 22. The
+  test runner (paratest) is a development tool and is not installed on servers.
+
+### Changed
+
+- The dashboard and docs now read as general-purpose for any organization, not only schools. Classrooms are Rooms,
+  classes are sessions, lecturers are hosts, students are users or participants, the timetable is bookings and exam
+  mode is strict mode. Routes, permissions, tables and agent fields are unchanged.
+- All English text in the dashboard uses American spelling (organization, license, color, behavior, enrollment,
+  canceled). A test keeps the British forms from coming back. Stored values and names are unchanged.
+- The agent build form now requires agent version 1.14.0 or newer.
+- **The package page is easier to use.** It shows totals (successful, failed and waiting installs), and each version in
+  plain words: the installer, its switches, what DMS checks to know it is installed, and how it is removed. "Install on
+  PCs" asks one question (one PC, a group or every PC) with a search box; the rest is under "More options". "Add a
+  version" starts from the newest version, has one field per setting (silent switches with ready-made choices for the
+  common installers, MSI options, product code, winget ID, ZIP folder, uninstall command) instead of JSON, lets you drop
+  the file on the page, checks its size before sending, shows a progress bar and shows each mistake next to its field.
+  The JSON boxes are still there under "Advanced"; a plain field wins over the same JSON key. "Install history" shows
+  where each install went and how many PCs succeeded or failed, with a link to the details. Turkish throughout.
+
+### Fixed
+
+- **A wake-up right after a confirmed shutdown said "The PC is already on".** Found on TESTPC: the wake ran 7 minutes after a confirmed shutdown,
+  but the PC's last check-in was still inside the offline threshold. A PC whose confirmed shutdown is at or after its last check-in is now treated as
+  off and gets the Wake-on-LAN signal.
+- **Times on servers whose organization time zone is not UTC.** DMS reads stored times in the organization's time zone,
+  but several parts wrote UTC times: on a server set to Europe/Athens a timetable class was stored two hours off, so the
+  room calendar drew it at the wrong time and the classroom scheduler never started it; maintenance windows and power
+  schedules had the same risk. Every time is now converted to the organization's time zone when it is stored or used in
+  a query. Found on the test server with a real booking. Classes saved before this fix on such a server keep their wrong
+  time: open the Timetable and save them again.
+- **A class whose lab profile could not be sent looked as if it was running.** When building one PC's profile job failed,
+  the class still showed as running, nothing reached the PCs and no error was recorded. Each PC of the room now shows
+  "failed" with the reason, and the other PCs still get their profile.
+- **The live room console still showed "profile active" or "locked" after a class ended.** PCs report their state only
+  during a class, so the revert and unlock at the end were never shown. A successful apply, revert, lock or unlock now
+  updates the console at once.
+- **Diagnose: the 55 second job limit is now exact.** When a slow section and the job limit ended at the same moment, the
+  sections after it could still run past the limit.
+- `dms:agent:release push --device=<host name>` failed on PostgreSQL ("invalid input syntax for type uuid"); a host name
+  and a device id both work now.
+- **"413 Request Entity Too Large" when uploading a package file over 100 MB.** DMS accepts package files up to 1 GB, but
+  the web server (nginx, and Caddy on Windows) and PHP stopped at 100 MB. Only the package upload addresses (a new package
+  version, the PaperCut client) now accept up to 1 GB; every other address keeps the 100 MB limit. Existing plain nginx
+  setups (deploy/nginx/dms.conf) need the new upload block and PHP `upload_max_filesize = 1024M`, `post_max_size = 1100M`.
+- **Errors after every upgrade.** A new server container started without its configuration cache, so every request in the
+  first minute (an open browser tab, the health check) failed with "No application encryption key" or "database.sqlite
+  does not exist". The container now builds the cache before it takes requests, also after a restore or a restart.
+- **Paper tray stayed empty for printers that report their trays as job input bins** (for example Xerox). Print profiles
+  now list those trays under Paper tray. No agent update needed.
+- An invalid rule of a dynamic group is shown under the rule field. Note messages name the field ("The note title field is
+  required."). The autonomy forms have labels tied to their fields.
+- A winget install whose MSI fails (0x8A150049, for example error 1603) now says so on the job page: the installer's exit
+  code and log path are in the output, with the usual causes. Before, it only said "The output below shows its reason".
+
+### Tested
+
+- On the Ubuntu test server (Docker, PostgreSQL): before the upgrade fix, recreating the app container gave 187 failed
+  requests in 40 seconds; after it, none. Backup and restore round trip: a value written after the backup was gone after
+  the restore and every count matched. Two real agent builds on the server were signed, and 7 of 7 DMS programs in each
+  verified against the server's certificate. Paper tray listed the trays read from the real Xerox printer. All 56 sidebar
+  pages opened without an error in English and Turkish.
+- 3014 automated backend tests and 1688 agent tests pass.
+
+### Not tested yet
+
+- Agent 1.14.0 installing the certificate on a real PC, and Windows showing the signed agent as valid there.
+- A shared printer with a space in its name on a real PC.
+- Choosing a tray under Paper tray and applying it on the printer (the menu itself is tested).
+- Restoring a backup onto a different server.
+- From 0.13.0: the default printer for a standard user, printer settings after a restart, removing every profile, and a
+  live PaperCut server.
+
 ## [0.13.0] - 2026-12-14
 
 ### Added

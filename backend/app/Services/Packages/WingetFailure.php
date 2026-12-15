@@ -18,6 +18,13 @@ final class WingetFailure
     /** APPINSTALLER_CLI_ERROR_NO_APPLICATIONS_FOUND */
     public const NO_PACKAGE_FOUND = -1978335212; // 0x8A150014
 
+    /**
+     * APPINSTALLER_CLI_ERROR_MSI_INSTALL_FAILED: winget downloaded and checked the app's MSI, then the MSI itself failed. Field
+     * report: ArduinoSA.IDE.stable failed four times with MSI error 1603 when installed for the whole PC as SYSTEM. Still retried:
+     * some MSI failures (another install running, files in use) do clear a few minutes later.
+     */
+    public const MSI_INSTALL_FAILED = -1978335159; // 0x8A150049
+
     private const RANGE_LOW = -1978335232; // 0x8A150000
 
     private const RANGE_HIGH = -1978269697; // 0x8A15FFFF
@@ -50,6 +57,10 @@ final class WingetFailure
             self::NO_PACKAGE_FOUND => [
                 'message' => 'winget found no package with this id ('.$hex.'). Check the winget id of the package (not retried automatically).',
                 'permanent' => true,
+            ],
+            self::MSI_INSTALL_FAILED => [
+                'message' => 'The app\'s own installer (an MSI) failed ('.$hex.'); winget had downloaded and checked it. The output below shows the installer\'s exit code and where its log is on the PC. Exit code 1603 is a general failure: often the app does not support being installed for the whole PC by SYSTEM, which is how DMS installs it, or an older copy or a pending restart is in the way. If it keeps failing, add the publisher\'s installer to Software packages as an MSI or EXE package with the silent switches the publisher documents.',
+                'permanent' => false,
             ],
             default => [
                 'message' => 'winget failed with '.$hex.'. The output below shows its reason.',

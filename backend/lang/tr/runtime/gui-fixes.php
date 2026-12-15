@@ -63,7 +63,7 @@ return [
     // Intelligence, classroom, assets, access, profile
     'Decision executed through the remediation pipeline.' => 'Karar, iyileştirme hattı üzerinden yürütüldü.',
     'The maximum risk score must not be lower than the minimum.' => 'En yüksek risk puanı en düşük puandan küçük olamaz.',
-    'The end date of a repeating class cannot be before its first class.' => 'Tekrarlanan bir dersin bitiş tarihi ilk dersinden önce olamaz.',
+    'The end date of a repeating session cannot be before its first session.' => 'Tekrarlanan bir oturumun bitiş tarihi ilk oturumundan önce olamaz.',
     'The warranty cannot end before the purchase date.' => 'Garanti, satın alma tarihinden önce bitemez.',
     'No asset matches this filter' => 'Bu filtreyle eşleşen varlık yok',
     'Clear the search or choose another status or kind.' => 'Aramayı temizleyin veya başka bir durum ya da tür seçin.',
@@ -88,7 +88,7 @@ return [
     'Add an e-mail, syslog or webhook integration first.' => 'Önce bir e-posta, syslog veya webhook entegrasyonu ekleyin.',
 
     'Queued commands are handed to the devices again at their next check-in.' => 'Kuyruktaki komutlar, cihazlara bir sonraki bağlantılarında yeniden verilir.',
-    'Jobs that expired or were cancelled in the meantime do not come back.' => 'Bu arada süresi dolan veya iptal edilen işler geri gelmez.',
+    'Jobs that expired or were canceled in the meantime do not come back.' => 'Bu arada süresi dolan veya iptal edilen işler geri gelmez.',
 
     'The buttons act on the ticked PCs, or on every PC of the room when none is ticked.' => 'Düğmeler işaretli PC\'lerde, hiçbiri işaretli değilse odadaki tüm PC\'lerde çalışır.',
 
@@ -110,7 +110,7 @@ return [
     'Knowledge base article linked:' => 'Bilgi bankası makalesi bağlandı:',
     'Knowledge base article unlinked:' => 'Bilgi bankası makalesinin bağlantısı kaldırıldı:',
     'AI draft added for review. It is internal and not sent to the requester.' => 'İnceleme için yapay zekâ taslağı eklendi. İçseldir ve talep sahibine gönderilmez.',
-    'Status changed to Cancelled because the change was rejected.' => 'Değişiklik reddedildiği için durum İptal edildi olarak değiştirildi.',
+    'Status changed to Canceled because the change was rejected.' => 'Değişiklik reddedildiği için durum İptal edildi olarak değiştirildi.',
 
     // Device page live panels (built in JavaScript), overview
     'Disks' => 'Diskler',

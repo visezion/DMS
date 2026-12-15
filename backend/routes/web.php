@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\Dashboard\DashboardController;
 use App\Http\Controllers\Web\Devices\AssetInventoryController;
 use App\Http\Controllers\Web\Devices\DeviceController;
 use App\Http\Controllers\Web\Docs\DocsController;
+use App\Http\Controllers\Web\GettingStartedController;
 use App\Http\Controllers\Web\Groups\GroupController;
 use App\Http\Controllers\Web\Jobs\JobController;
 use App\Http\Controllers\Web\Notes\NoteController;
@@ -177,7 +178,13 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->whereUuid('deviceId'
         Route::post('/agent/test-connectivity', [AgentController::class, 'testAgentApiConnectivity'])->name('agent.test-connectivity');
         Route::get('/agent/backend/status', [AgentController::class, 'agentBackendServerStatus'])->name('agent.backend.status');
     });
-    Route::get('/getting-started', [DocsController::class, 'gettingStarted'])->name('getting-started');
+    Route::get('/getting-started', [GettingStartedController::class, 'index'])->name('getting-started');
+    Route::get('/getting-started/go/{step}', [GettingStartedController::class, 'go'])->where('step', '[a-z_]+')->name('getting-started.go');
+    Route::post('/getting-started/banner', [GettingStartedController::class, 'banner'])->name('getting-started.banner');
+    Route::post('/getting-started/leave', [GettingStartedController::class, 'leave'])->name('getting-started.leave');
+    Route::post('/getting-started/steps/{step}/skip', [GettingStartedController::class, 'skip'])->where('step', '[a-z_]+')->middleware('permission:settings.manage')->name('getting-started.skip');
+    Route::post('/getting-started/steps/{step}/unskip', [GettingStartedController::class, 'unskip'])->where('step', '[a-z_]+')->middleware('permission:settings.manage')->name('getting-started.unskip');
+    Route::post('/getting-started/production', [GettingStartedController::class, 'production'])->middleware('permission:settings.manage')->name('getting-started.production');
     Route::get('/docs', [DocsController::class, 'docs'])->name('docs');
     Route::get('/notes', [NoteController::class, 'notes'])->name('notes');
     Route::post('/notes', [NoteController::class, 'createNote'])->name('notes.create');
@@ -341,6 +348,8 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->whereUuid('deviceId'
         Route::get('/releases', [ProtectionReleaseController::class, 'index'])->middleware('permission:protection.view')->name('releases');
         Route::get('/readiness', [\App\Http\Controllers\Web\Protection\ProtectionReadinessController::class, 'index'])->middleware('permission:protection.view')->name('readiness');
         Route::post('/releases', [ProtectionReleaseController::class, 'store'])->middleware('permission:protection.releases')->name('releases.store');
+        Route::post('/releases/build', [ProtectionReleaseController::class, 'build'])->middleware(['permission:protection.releases', 'throttle:6,10'])->name('releases.build');
+        Route::get('/releases/build-status', [ProtectionReleaseController::class, 'buildStatus'])->middleware('permission:protection.view')->name('releases.build-status');
         Route::patch('/releases/{releaseId}', [ProtectionReleaseController::class, 'update'])->middleware('permission:protection.releases')->name('releases.update');
         Route::post('/releases/{releaseId}/activate', [ProtectionReleaseController::class, 'activate'])->middleware('permission:protection.releases')->name('releases.activate');
         Route::post('/releases/{releaseId}/retire', [ProtectionReleaseController::class, 'retire'])->middleware('permission:protection.releases')->name('releases.retire');
@@ -402,8 +411,16 @@ require __DIR__.'/relays.php';
 // Network visibility: subnets, devices seen on the network, switches and ports (docs/strategy/NETWORK.md).
 require __DIR__.'/network.php';
 
+// Power schedules: wake PCs before the working day, shut them down after it.
+require __DIR__.'/power.php';
+
 // Printing: printers deployed to PCs by the agent, print servers, settings (docs/strategy/PRINTING.md).
 require __DIR__.'/printing.php';
+
+// Diagnose this PC and the health check (self-test after an upgrade).
+require __DIR__.'/diagnostics.php';
+// Software usage: which licensed programs are used, on how many PCs, for how long (docs/SOFTWARE_USAGE.md).
+require __DIR__.'/software-usage.php';
 
 // Automation: workflows, runs, approvals, AI helpers (docs/strategy/AUTOMATION_AND_AI.md).
 require __DIR__.'/automation.php';

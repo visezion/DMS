@@ -13,7 +13,7 @@ class SetupCommand extends Command
         {--email= : Administrator e-mail (login)}
         {--password= : Password (prefer the prompt or --generate-password; arguments can leak into shell history)}
         {--generate-password : Generate a random password and print it once}
-        {--tenant-name=Default Tenant : Name of the default organisation}
+        {--tenant-name=Default Tenant : Name of the default organization}
         {--web : Print a one-time token for the browser setup wizard (/setup) instead of creating the administrator here}';
 
     protected $description = 'First-run setup: permissions, platform super-admin role and the first administrator. No default password exists.';

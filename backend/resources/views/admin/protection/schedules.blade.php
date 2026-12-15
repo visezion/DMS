@@ -128,7 +128,7 @@
     @elseif ($tab === 'blackouts')
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 class="font-semibold text-slate-900">What a blackout does</h3>
-            <p class="mt-1 text-sm text-slate-600">No maintenance may start or run inside a blackout (for example exam weeks). The check happens when a window opens and again when the command is dispatched, so a blackout added in between still blocks the run. Times below are in <span class="pr-mono">{{ $appZone }}</span> unless you choose another zone.</p>
+            <p class="mt-1 text-sm text-slate-600">No maintenance may start or run inside a blackout (for example busy periods). The check happens when a window opens and again when the command is dispatched, so a blackout added in between still blocks the run. Times below are in <span class="pr-mono">{{ $appZone }}</span> unless you choose another zone.</p>
         </section>
 
         <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

@@ -103,7 +103,8 @@
                         <form method="POST" action="{{ route('admin.agent.releases.upload') }}" enctype="multipart/form-data" class="space-y-3 rounded-lg border border-slate-200 bg-slate-50/50 p-3">
                             @csrf
                             <label class="block text-xs uppercase text-slate-500">Version</label>
-                            <input name="version" required placeholder="Version (e.g. 1.0.0)" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <input name="version" required value="{{ old('version') }}" placeholder="{{ $suggestedAgentVersion ?? '' }}" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                            <p class="text-xs text-slate-500">Type the version the agent itself reports. A wrong number makes printing, imaging and Group Policy refuse the PCs.</p>
                             <label class="block text-xs uppercase text-slate-500">Platform</label>
                             <input name="platform" value="windows-x64" placeholder="Platform" class="w-full rounded-lg border border-slate-300 px-3 py-2" />
                             <label class="block text-xs uppercase text-slate-500">Installer File</label>
@@ -213,6 +214,11 @@
                                     <span class="rounded-full bg-green-100 text-green-700 px-2 py-1 text-xs">Active</span>
                                 @else
                                     <span class="rounded-full bg-slate-100 text-slate-600 px-2 py-1 text-xs">Inactive</span>
+                                @endif
+                                @if($release->signed_thumbprint)
+                                    <span class="mt-1 block rounded-full bg-emerald-50 text-emerald-800 px-2 py-1 text-xs" data-release-signed>Signed by <span class="font-mono" translate="no">{{ $release->signed_thumbprint }}</span></span>
+                                @else
+                                    <span class="mt-1 block rounded-full bg-amber-50 text-amber-800 px-2 py-1 text-xs" data-release-unsigned>Unsigned</span>
                                 @endif
                             </td>
                             <td class="py-2">

@@ -3,7 +3,7 @@
         @include('admin.imaging.partials.subnav', ['title' => 'Image deployments', 'description' => 'Re-images and captures, newest first', 'icon' => 'hard-drive'])
 
         <div class="flex flex-wrap gap-2 text-sm">
-            @foreach (['' => 'All', 'active' => 'In progress', 'done' => 'Done', 'failed' => 'Failed', 'stalled' => 'Stalled', 'cancelled' => 'Cancelled'] as $key => $label)
+            @foreach (['' => 'All', 'active' => 'In progress', 'done' => 'Done', 'failed' => 'Failed', 'stalled' => 'Stalled', 'cancelled' => 'Canceled'] as $key => $label)
                 <a href="{{ route('admin.imaging.deployments', $key !== '' ? ['status' => $key] : []) }}" class="rounded-full border px-3 py-1 {{ $status === $key ? 'bg-slate-900 text-white' : 'bg-white' }}">{{ $label }}@if ($key !== '' && $key !== 'active') ({{ (int) ($counts[$key] ?? 0) }})@endif</a>
             @endforeach
         </div>

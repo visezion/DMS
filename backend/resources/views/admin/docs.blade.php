@@ -28,7 +28,7 @@
                 'example_title' => 'Example: onboard a new lab PC',
                 'example_steps' => [
                     'Open Enroll Devices, click One-Click Install Agent, and run the script on LAB-PC-22 as Administrator.',
-                    'Confirm the device appears in Devices, then add it to the Student Lab group so it inherits the correct restrictions and packages.',
+                    'Confirm the device appears in Devices, then add it to the Lab group so it inherits the correct restrictions and packages.',
                 ],
             ],
             [
@@ -56,9 +56,9 @@
                     'The kiosk lockdown bundle composes multiple existing policies into one controlled rollout for labs or kiosks.',
                     'A dynamic group follows a rule instead: every PC whose computer account is in an OU (from the directory sync), or whose host name or operating system matches. New PCs of the OU join and get the group policies and packages by themselves; PCs that move away leave and their policies are removed.',
                 ],
-                'example_title' => 'Example: build a student lab group',
+                'example_title' => 'Example: build a lab group',
                 'example_steps' => [
-                    'Create a group named Student Lab - Floor 2, then search and add the classroom devices as members.',
+                    'Create a group named Lab - Floor 2, then search and add the room devices as members.',
                     'Apply the kiosk lockdown bundle and add required packages so every current and future member receives the same baseline.',
                 ],
             ],
@@ -91,9 +91,9 @@
                     'An approval is bound to the exact version content (any edit cancels it), expires if the version is not sent within the configured days (default 7), records a reason, and is refused for the author or last editor. Privileged versions have a device limit unless the wide scope is confirmed, and the same permission can cancel every queued job of a version in an emergency.',
                     'Passwords and tokens in command text are masked on pages, in the audit log and in job results; the device still receives the real command.',
                 ],
-                'example_title' => 'Example: restrict a student lab safely',
+                'example_title' => 'Example: restrict a lab safely',
                 'example_steps' => [
-                    'Assign Disable Control Panel and Student Lab - Local Admin Restriction to the Student Lab group.',
+                    'Assign Disable Control Panel and Lab - Local Admin Restriction to the Lab group.',
                     'If the group no longer needs those controls, remove the assignments and the cleanup logic restores the Control Panel default and previous local admin state.',
                 ],
             ],
@@ -205,7 +205,7 @@
             [
                 'title' => 'Target with Groups',
                 'meaning' => 'Use groups as the targeting layer for policies, packages, and jobs.',
-                'example' => 'Add classroom devices to Student Lab - Floor 2 and manage them as one unit.',
+                'example' => 'Add room devices to Lab - Floor 2 and manage them as one unit.',
             ],
             [
                 'title' => 'Deploy Software Packages',
@@ -215,7 +215,7 @@
             [
                 'title' => 'Apply Policy Rules',
                 'meaning' => 'Assign versioned policy rules (registry, firewall, DNS, scheduled tasks, etc.) with cleanup logic.',
-                'example' => 'Disable Control Panel for student labs, then remove it to restore defaults.',
+                'example' => 'Disable Control Panel for lab PCs, then remove it to restore defaults.',
             ],
             [
                 'title' => 'Run Jobs and Actions',
@@ -302,7 +302,7 @@
             ['title' => 'Policies', 'path' => '/admin/protection/policies', 'permission' => 'protection.view; pushing and validating need protection.manage', 'meaning' => 'Lists the policies whose versions carry a workstation_protection rule. Create, version and assign them on the existing Policies pages; push a version straight to devices from here, or check a configuration without saving it.'],
             ['title' => 'Volume Management', 'path' => '/admin/protection/volumes', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Restore-on-restart per volume as last reported (now and at the next restart), with free space and overlay state. Turn it on or off for selected devices and adjust the overlay. New policies offer only DMS Native Protection (experimental) and Microsoft UWF; this page still shows and manages volumes set up earlier with Auto or the native kernel driver. That driver takes secondary volumes and, when the device reports the system_volume capability, C:, with a RAM or disk overlay; the review step counts the targeted devices without that capability or not ready.'],
             ['title' => 'Persistent Storage', 'path' => '/admin/protection/persistent-storage', 'permission' => 'protection.view; requests need protection.manage', 'meaning' => 'Persistent spaces devices report (label, drive letter, host volume, size, status). The native driver supports them (up to 8 per volume, 64 MiB to 1 TiB) but creating or deleting one needs the host volume thawed; UWF refuses non-empty lists.'],
-            ['title' => 'Maintenance Schedules', 'path' => '/admin/protection/schedules', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Recurring maintenance windows (once, daily, weekly, monthly in a time zone), their run history, blackout periods such as exam weeks, and maintenance started by hand. A refused schedule or blackout form shows each problem under its field. A schedule can be deleted from its list row and from its own page.'],
+            ['title' => 'Maintenance Schedules', 'path' => '/admin/protection/schedules', 'permission' => 'protection.view; changes need protection.manage', 'meaning' => 'Recurring maintenance windows (once, daily, weekly, monthly in a time zone), their run history, blackout periods such as busy periods, and maintenance started by hand. A refused schedule or blackout form shows each problem under its field. A schedule can be deleted from its list row and from its own page.'],
             ['title' => 'Protection Events', 'path' => '/admin/protection/events', 'permission' => 'protection.view', 'meaning' => 'Events from device engines and from the server (status changes, restarts needed, overlay warnings), with filters and a daily trend.'],
             ['title' => 'Recovery Management', 'path' => '/admin/protection/recovery', 'permission' => 'protection.view for coverage and approvals; codes, their audit and engine uninstall need protection.recovery', 'meaning' => 'Recovery code responses for people standing at a locked device (shown once), the inbox of requests waiting for one admin\'s password (for example from the automated assistant), and the audit of issued codes.'],
             ['title' => 'Engine & Driver Releases', 'path' => '/admin/protection/releases', 'permission' => 'protection.view; registering, activating, retiring, deleting and deploying need protection.releases', 'meaning' => 'Engine packages devices install from. A package can bundle the test-signed native kernel driver (driver/driver.json): its version, protocol and signing are shown per release, marked lab only.'],
@@ -341,6 +341,7 @@
         // Table of contents. Section ids are stable anchors: keep them when you rename a title.
         $toc = [
             'Getting started' => [
+                ['setup-path', 'The setup path: what to do first and next'],
                 ['quick-start', 'Install, prepare, enroll, first policy'],
                 ['project-capabilities', 'What DMS can do'],
             ],
@@ -355,8 +356,11 @@
                 ['guide-policies', 'Policies'],
                 ['guide-patching', 'Patching'],
                 ['guide-remote', 'Remote support'],
-                ['guide-classroom', 'Classrooms'],
+                ['guide-classroom', 'Rooms'],
+                ['guide-room-calendar', 'Room calendar and session booking'],
+                ['guide-power-schedules', 'Power schedules'],
                 ['guide-assets-helpdesk', 'Assets and helpdesk'],
+                ['guide-software-usage', 'Software usage'],
                 ['guide-lockdown', 'Application control'],
                 ['guide-integrations', 'Integrations and identity'],
                 ['guide-backup', 'Backup and recovery'],
@@ -368,6 +372,9 @@
                 ['agent-lifecycle', 'Agent lifecycle'],
                 ['api-reference', 'API reference'],
                 ['security-ops', 'Security and operations'],
+                ['guide-health-check', 'Health check'],
+                ['guide-diagnose-pc', 'Diagnose this PC'],
+                ['debug-path', 'When something does not work: check in this order'],
                 ['troubleshooting', 'Troubleshooting'],
                 ['runbooks', 'Embedded runbooks'],
                 ['sources', 'Documentation sources'],
@@ -440,6 +447,9 @@
         .dk-log .doc-card .text-slate-500 { color: var(--ds-muted); }
         .dk-empty { padding: 1.5rem; text-align: center; color: var(--ds-muted); border: 1px dashed var(--ds-border-strong); border-radius: var(--ds-radius-sm); }
         .dk-top { font-size: .8rem; }
+        .dk-figure { margin: 1rem 0; }
+        .dk-figure img { display: block; width: 100%; max-width: 900px; height: auto; border: 1px solid var(--ds-border); border-radius: var(--ds-radius-sm); background: #fff; }
+        .dk-figure figcaption { margin-top: .4rem; font-size: .8rem; color: var(--ds-muted); }
         @media print { .dk-nav { display: none; } .dk { display: block; } }
     </style>
 
@@ -470,6 +480,87 @@
             </x-ui.alert>
 
             {{-- ===================== GETTING STARTED ===================== --}}
+            {{-- setup path --}}
+            <section id="setup-path" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Getting started</p>
+                <h2>The setup path: what to do first and next</h2>
+                <p class="dk-lead">DMS is set up in four parts. Do them in this order. The first part makes the server safe, the second connects it to your organization, the third gets your PCs under management, and the fourth delivers software and settings to them.</p>
+
+                <h3>The big picture</h3>
+                <p>The server holds the dashboard, a scheduler, a queue worker and the database. An agent on every managed PC checks in to the server over HTTPS and runs the signed jobs it receives. A directory, Samba AD and a print server are optional.</p>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/how-dms-works.svg') }}" alt="Diagram: the administrator's browser opens the DMS server, which holds the dashboard, scheduler, queue worker and database. Agents on the PCs check in over HTTPS and run signed jobs. A directory, Samba AD and a print server are optional." loading="lazy">
+                    <figcaption>How the parts of DMS fit together.</figcaption>
+                </figure>
+
+                <h3>The four parts at a glance</h3>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/setup-path.svg') }}" alt="Diagram: four parts from left to right. Part 1 secure the server, part 2 connect your organization, part 3 prepare the PCs, part 4 deliver software and settings. Solid boxes are required for production and dashed boxes are optional." loading="lazy">
+                    <figcaption>The 16 setup steps. Solid boxes are required for production, dashed boxes are optional.</figcaption>
+                </figure>
+                <p>The <a href="{{ route('admin.getting-started') }}">Getting started page</a> in the menu checks every step below from the real state of your system, so you do not have to remember where you stopped. This section explains each step and links to the part of this handbook that has the details.</p>
+
+                <h3>Part 1. Secure the server</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>The server uses HTTPS</td><td>Required</td><td><a href="#server-mode">Server mode</a></td></tr>
+                        <tr><td>Your account uses two-step sign-in</td><td>Required</td><td><a href="#install-server">Install the server</a></td></tr>
+                        <tr><td>A second administrator exists</td><td>Required</td><td><a href="#security-ops">Security and operations</a></td></tr>
+                        <tr><td>Backups run and are recent</td><td>Required</td><td><a href="#guide-backup">Backup and recovery</a></td></tr>
+                        <tr><td>Background services are running</td><td>Required</td><td><a href="#debug-path">Check in this order</a></td></tr>
+                    </tbody>
+                </table></div>
+                <p>The background services are the scheduler and the queue worker. Without them nothing timed or slow happens, for example builds, cleanups and printing.</p>
+
+                <h3>Part 2. Connect your organization</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>Organization name and time zone</td><td>Required</td><td><a href="#before-enroll">Prepare the server</a></td></tr>
+                        <tr><td>Your user directory (LDAP, OpenLDAP or SSO) is connected</td><td>Optional</td><td><a href="#guide-integrations">Integrations and identity</a></td></tr>
+                        <tr><td>The Windows domain (Samba AD) is connected</td><td>Optional</td><td><a href="#guide-windows-signin">Windows sign-in and domain join</a></td></tr>
+                        <tr><td>Email (SMTP) for alerts</td><td>Optional</td><td><a href="#guide-integrations">Integrations and identity</a></td></tr>
+                    </tbody>
+                </table></div>
+
+                <h3>Part 3. Prepare the PCs</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>The agent installer is ready</td><td>Required</td><td><a href="#before-enroll">Prepare the server</a></td></tr>
+                        <tr><td>The first PC is enrolled</td><td>Required</td><td><a href="#enroll-pc">Enroll a PC</a></td></tr>
+                        <tr><td>PCs are in groups</td><td>Required</td><td><a href="#first-policy">Make your first policy</a></td></tr>
+                    </tbody>
+                </table></div>
+
+                <h3>Part 4. Deliver software and settings</h3>
+                <div class="dk-table-wrap"><table>
+                    <thead><tr><th>Step</th><th>Needed</th><th>Details</th></tr></thead>
+                    <tbody>
+                        <tr><td>Software to install</td><td>Optional</td><td><a href="#project-capabilities">What DMS can do</a></td></tr>
+                        <tr><td>A policy is assigned</td><td>Optional</td><td><a href="#guide-policies">Policies</a></td></tr>
+                        <tr><td>The protection engine is ready</td><td>Optional</td><td><a href="#workstation-protection">Protection (DMS Freeze)</a></td></tr>
+                        <tr><td>Printers reach the PCs</td><td>Optional</td><td><a href="#guide-printing">Printing</a></td></tr>
+                    </tbody>
+                </table></div>
+                <p>The protection engine is built by DMS itself, so you need no extra tools.</p>
+
+                <h3>How to use the Getting started page</h3>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/getting-started-page.svg') }}" alt="Drawing of the Getting started page with five numbered callouts: the progress bar, the production checkbox, the Next step card with its buttons, the list of parts and steps, and the Skip button of an optional step." loading="lazy">
+                    <figcaption>The Getting started page. The numbers are explained below.</figcaption>
+                </figure>
+                <ol class="dk-steps">
+                    <li><strong>Progress.</strong> Shows how many required and optional steps are done.</li>
+                    <li><strong>Ready for production.</strong> When every required step is done, an administrator ticks "This system is ready for production". The choice is written to the audit log. If a required step breaks later, the page shows "Was ready, now needs attention".</li>
+                    <li><strong>Next step.</strong> The first step that is not done, with a button that opens the right page. When you follow it, a bar at the top of that page brings you back to Getting started.</li>
+                    <li><strong>Parts and steps.</strong> Every step with its state. Open the details of a step to read how to do it, then use Check again.</li>
+                    <li><strong>Skip.</strong> An optional step you do not need can be skipped. Use Undo skip to bring it back.</li>
+                </ol>
+                <p>After the first sign-in, a banner on Overview leads you to this page. "Skip setup for now" hides the banner for you only. The page stays in the menu under Overview.</p>
+            </section>
+
             <section id="quick-start" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Getting started</p>
                 <h2>Install, prepare, enroll, first policy</h2>
@@ -497,7 +588,7 @@
                     <li><strong>Check:</strong> <code>sudo dmsctl version</code> shows the installed version and the newest stable release.</li>
                     <li><strong>Upgrade:</strong> <code>sudo dmsctl upgrade</code> installs the newest stable release: database dump, build, migrations, health check, and the previous version back if something fails.</li>
                     <li><strong>Going back:</strong> downgrades are refused, because database changes are not undone. Restore a backup made with the older version instead.</li>
-                    <li><strong>From GitHub:</strong> an organisation can let GitHub install each stable release on its server after a person approves it (<code>docs/RELEASING.md</code>). It is off until configured.</li>
+                    <li><strong>From GitHub:</strong> an organization can let GitHub install each stable release on its server after a person approves it (<code>docs/RELEASING.md</code>). It is off until configured.</li>
                 </ul>
                 <p>Try every new release on a test server first, and read its changelog.</p>
 
@@ -553,7 +644,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
 
                 <h3 id="first-policy">4. Make your first policy</h3>
                 <ol class="dk-steps">
-                    <li>Open <strong>Groups</strong>, create a group (for example "Student Lab - Floor 2") and add the enrolled PCs.</li>
+                    <li>Open <strong>Groups</strong>, create a group (for example "Lab - Floor 2") and add the enrolled PCs.</li>
                     <li>Open <strong>Policies</strong> or the <strong>Catalog</strong> and pick a ready-made rule, for example "Disable Control Panel".</li>
                     <li>Assign the policy version to the group.</li>
                     <li>Open <strong>Jobs</strong> to confirm it ran on each PC. Remove the assignment later and cleanup logic restores the previous setting where supported.</li>
@@ -587,7 +678,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li><strong>Groups</strong> collect devices so you assign policies and packages once. The kiosk lockdown bundle combines several policies for labs and kiosks.</li>
                     <li><strong>Software Packages</strong> hold versions with hashes, detection rules and install arguments. Deploy a version to a device, a group or all devices, and follow it in Jobs.</li>
                     <li><strong>App catalog</strong> (Software Packages, App catalog): common free apps such as Chrome, Firefox, 7-Zip, VLC, LibreOffice and VS Code. Add creates a winget package that installs for the whole PC; any other winget id can be added too. The PCs need internet access and App Installer (winget).</li>
-                    <li><strong>Import from URL</strong>: paste an installer's download link. DMS downloads the MSI or EXE onto its server, checks it, recognises Inno Setup, NSIS, WiX and Squirrel installers and suggests the silent switches. PCs then download the file from DMS, also without internet access.</li>
+                    <li><strong>Import from URL</strong>: paste an installer's download link. DMS downloads the MSI or EXE onto its server, checks it, recognizes Inno Setup, NSIS, WiX and Squirrel installers and suggests the silent switches. PCs then download the file from DMS, also without internet access.</li>
                     <li>A version's detection check (file, product_code, registry key path|value name|expected value, version file path|minimum version) tells the PC whether the install really worked.</li>
                     <li><strong>Agent Delivery</strong> uploads or auto-builds agent releases, activates them, creates installers, pushes updates and tests connectivity. Autobuild needs the .NET SDK 10.x (x64) on the build host.</li>
                     <li><strong>Branch relays</strong> (Devices, Branch relays) let remote sites check in through a local relay and deliver results later, up to 7 days after the device signed them. See the log entry "Branch relays" below.</li>
@@ -598,7 +689,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
             <section id="workstation-protection" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Guide</p>
                 <h2>Protection (DMS Freeze)</h2>
-                <p class="dk-lead">Workstation Protection (DMS Freeze) is reboot-to-restore protection for lab and school PCs: protected volumes return to their baseline at every restart. This module shows the state devices report, sends commands to them and schedules the maintenance windows in which changes may last. Pages live under <span class="dk-path">/admin/protection/*</span>.</p>
+                <p class="dk-lead">Workstation Protection (DMS Freeze) is reboot-to-restore protection for lab and office PCs: protected volumes return to their baseline at every restart. This module shows the state devices report, sends commands to them and schedules the maintenance windows in which changes may last. Pages live under <span class="dk-path">/admin/protection/*</span>.</p>
 
                 <h3>Choose a protection provider</h3>
                 <p>When you create or edit a protection policy, you can choose only these two providers.</p>
@@ -658,8 +749,8 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
 
                 <h3>Example: update software on a protected lab</h3>
                 <ol class="dk-steps">
-                    <li>Add the package version on Software Packages, then create a schedule on Maintenance Schedules (target: the lab group, task: install that version, a window outside lesson time).</li>
-                    <li>Optionally add a blackout period for exam weeks. At the window each device thaws, installs, and is frozen again; the engine re-freezes it at the deadline even if this server is unreachable.</li>
+                    <li>Add the package version on Software Packages, then create a schedule on Maintenance Schedules (target: the lab group, task: install that version, a window outside session hours).</li>
+                    <li>Optionally add a blackout period for busy periods. At the window each device thaws, installs, and is frozen again; the engine re-freezes it at the deadline even if this server is unreachable.</li>
                     <li>Follow the run on the schedule's history, and on Protection Events. A device that was offline simply starts when it checks in inside the window.</li>
                 </ol>
             </section>
@@ -669,7 +760,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                 <h2>Windows sign-in and domain join</h2>
                 <p class="dk-lead">Let people sign in to Windows PCs with their directory account (OpenLDAP behind Samba AD). Open <strong>Windows sign-in</strong> in the Directory area to manage the service.</p>
                 <ul class="dk-list">
-                    <li>The <strong>University sign-in tile</strong> (package 0.2.2) appears only on domain-joined PCs. Installing it on a PC that is not joined is refused.</li>
+                    <li>The <strong>Organization sign-in tile</strong> (package 0.2.2) appears only on domain-joined PCs. Installing it on a PC that is not joined is refused.</li>
                     <li>Local accounts still work. On the sign-in screen choose <strong>Other user</strong> and type <code>.\name</code>.</li>
                 </ul>
                 <h3>Join a computer to the domain</h3>
@@ -681,13 +772,13 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li>After the restart the agent reports the PC as domain-joined at its next check-in. Now you can install the sign-in tile.</li>
                 </ol>
                 <h3 id="signin-availability">When DMS cannot be reached</h3>
-                <p>Choose the behaviour in <strong>Windows sign-in, Settings, If the service is unreachable</strong>, then press <strong>Configure</strong> for the PCs. Changing a password never falls back: it always needs DMS.</p>
+                <p>Choose the behavior in <strong>Windows sign-in, Settings, If the service is unreachable</strong>, then press <strong>Configure</strong> for the PCs. Changing a password never falls back: it always needs DMS.</p>
                 <ul class="dk-list">
                     <li><strong>Deny</strong> (default, recommended): the tile says the sign-in service is unavailable and nobody signs in with it. Nothing is checked against a stale copy of the password.</li>
                     <li><strong>Offline grace</strong>: a person who DMS verified successfully on <em>this</em> PC within the last N hours (1 to 720, default 24) can still sign in. The PC keeps only a keyed hash of the user name and a time, protected by Windows, readable by the system only, never a password or password hash. Anyone else is denied.</li>
                     <li><strong>Native</strong> (legacy, insecure): Windows signs people in without any OpenLDAP check, using the older password in the domain or cached credentials. Choosing it needs an explicit confirmation. A person who was disabled or whose password was changed can still get in.</li>
                     <li>Local accounts (<code>.\name</code> or <code>COMPUTERNAME\name</code>, for example the DMS-managed administrator) always sign in through Windows itself, in every mode, so emergency access is never locked out.</li>
-                    <li>Windows can still accept <strong>cached domain logons</strong> through its own sign-in option. Deny only governs the DMS tile; turn on <strong>University sign-in only</strong> to hide the other options, and lower the Group Policy <em>Interactive logon: Number of previous logons to cache</em> (CachedLogonsCount, 0 disables cached logons) if cached logons must stop too.</li>
+                    <li>Windows can still accept <strong>cached domain logons</strong> through its own sign-in option. Deny only governs the DMS tile; turn on <strong>Organization sign-in only</strong> to hide the other options, and lower the Group Policy <em>Interactive logon: Number of previous logons to cache</em> (CachedLogonsCount, 0 disables cached logons) if cached logons must stop too.</li>
                     <li>Older sign-in software that does not know these modes stays strict: it receives Deny instead of Offline grace, and an unknown value always means Deny.</li>
                 </ul>
                 <h3 id="signin-multi-dc">Several domain controllers and new accounts</h3>
@@ -713,13 +804,13 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li><strong>Groups: member attribute(s)</strong>: list every attribute your groups use, for example <code>member, uniqueMember, memberUid</code>. DN values are matched to people and nested groups; plain values (memberUid) are matched to user names; the optional <code>#'…'B</code> part of uniqueMember is ignored. People whose primary <code>gidNumber</code> equals a posixGroup's are members too.</li>
                     <li><strong>Password-policy lock</strong> (default <code>pwdAccountLockedTime</code>): an administrator lock disables the person in DMS (and so, through the lifecycle, in AD). A temporary lockout after wrong passwords does not; it ends by itself.</li>
                     <li><strong>Account expiry</strong> (default <code>accountExpires</code>; use <code>shadowExpire</code> or any date attribute on OpenLDAP): an expired account is treated as disabled.</li>
-                    <li><strong>Extra attributes to copy</strong>, for example <code>eduPersonAffiliation, employeeType</code>: shown on the person's page under From the directory and usable as <code>attr.&lt;name&gt;</code> in dynamic groups and role rules (with "has the value" for attributes with several values). Password attributes are never read.</li>
+                    <li><strong>Extra attributes to copy</strong>, for example <code>department, employeeType</code>: shown on the person's page under From the directory and usable as <code>attr.&lt;name&gt;</code> in dynamic groups and role rules (with "has the value" for attributes with several values). Password attributes are never read.</li>
                 </ul>
 
                 <h3 id="identity-role-rules">Different settings per role: role rules</h3>
-                <p>To give students, lecturers and staff different user settings on the same PC, put their Samba AD accounts in different OUs or groups and target Group Policy at those. Open <strong>Windows sign-in</strong>, <strong>Role rules</strong>.</p>
+                <p>To give participants, hosts and staff different user settings on the same PC, put their Samba AD accounts in different OUs or groups and target Group Policy at those. Open <strong>Windows sign-in</strong>, <strong>Role rules</strong>.</p>
                 <ol class="dk-steps">
-                    <li>Add a rule, for example <em translate="no">Students</em>: when <code>attr.eduPersonAffiliation</code> has the value <code>student</code>, target OU <code>Students</code>, group <code>DMS Students</code>. Conditions can also use a synced directory group (<code>group</code>, nested membership counts) or the user name. Exceptions skip the rule for some people.</li>
+                    <li>Add a rule, for example <em translate="no">Contractors</em>: when <code>attr.employeeType</code> has the value <code>contractor</code>, target OU <code>Contractors</code>, group <code>DMS Contractors</code>. Conditions can also use a synced directory group (<code>group</code>, nested membership counts) or the user name. Exceptions skip the rule for some people.</li>
                     <li>Use <strong>Test a person</strong> to check what one person gets.</li>
                     <li>On <strong>Account lifecycle</strong>, press <strong>Preview now</strong>: the report lists every move and group change. With "Make the changes" on, the next run creates the OUs inside the managed OU and the groups in <code>OU=DMS Groups</code>, moves the accounts and fills the groups.</li>
                     <li>In <strong>Group Policy</strong>, link user GPOs to the role OUs, or filter them by the DMS groups.</li>
@@ -768,7 +859,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                 <ul class="dk-list">
                     <li><strong>Group Policy objects:</strong> every GPO with status, version, links, how many PCs applied it and conflict warnings. Create, rename, turn the computer or user part on or off, and delete (DMS takes a backup first; type the name to confirm). Default Domain Policy and Default Domain Controllers Policy are read-only.</li>
                     <li><strong>GPO detail, Settings tab:</strong> add, change or remove settings from the ready-made list (for example Disable CMD, Task Manager, Registry Editor, Control Panel, Run; block USB storage and AutoPlay; Windows Update, Defender, telemetry, Remote Desktop, OneDrive) or as an advanced registry entry. If someone changed the GPO elsewhere since you opened it, saving is refused so nothing is overwritten.</li>
-                    <li><strong>Organisation:</strong> the domain's OU tree with the PCs in each OU and the GPOs that apply to them. See the next section.</li>
+                    <li><strong>Organization:</strong> the domain's OU tree with the PCs in each OU and the GPOs that apply to them. See the next section.</li>
                     <li><strong>Settings list:</strong> add, edit and delete your own ready-made settings next to the built-in ones, and import Administrative Templates (an ADMX file with its ADML file): their settings appear in every GPO under Imported Administrative Templates, grouped by the template's categories.</li>
                     <li><strong>GPO detail, Filtering tab:</strong> choose the security groups the GPO applies to (instead of Authenticated Users) and a WMI filter. Computers always keep read access to the GPO, so their own settings keep working. Built-in GPOs are never changed.</li>
                     <li><strong>WMI filters:</strong> create filters such as "Windows 11 only" (WQL queries each PC runs); link one to a GPO on its Filtering tab. A filter a GPO uses cannot be deleted.</li>
@@ -778,38 +869,38 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                     <li>The refresh applies computer settings at once. User settings reach a person at the next sign-in or at Windows' own background refresh, about every 90 minutes, so a new user GPO can be missing from the report until then.</li>
                 </ul>
 
-                <h3 id="gpo-organisation">3. Organisation: OUs, PCs and GPOs</h3>
-                <p>Open <strong>Group Policy, Organisation</strong>. On the left is the OU tree: each OU shows how many PCs it holds (with the OUs inside it) and how many GPOs are linked to it. Find an OU by name, and open or close branches; the tree remembers what you closed. Pick an OU to open it on the right.</p>
+                <h3 id="gpo-organisation">3. Organization: OUs, PCs and GPOs</h3>
+                <p>Open <strong>Group Policy, Organization</strong>. On the left is the OU tree: each OU shows how many PCs it holds (with the OUs inside it) and how many GPOs are linked to it. Find an OU by name, and open or close branches; the tree remembers what you closed. Pick an OU to open it on the right.</p>
                 <ul class="dk-list">
                     <li><strong>Header:</strong> where the OU sits, its counts, and Rename, Move (with everything inside it), Block inheritance, Refresh Group Policy and Collect reports on its PCs, and Delete (only an empty OU).</li>
                     <li><strong>PCs in this OU:</strong> each PC with whether DMS manages it and if it is online, and a Move to list. <strong>Add PCs to this OU</strong> lists the computers elsewhere in the domain: tick them (up to 25) and add them in one go. A PC appears once it has joined the domain. <strong>Computers in no OU</strong> (under the tree) are the ones that only get the domain's GPOs.</li>
                     <li><strong>Group Policy:</strong> <em>Linked here</em> lists the OU's own links with order, Enforce, Turn off and Unlink. Link an existing GPO, or type a name and press <strong>Create and link</strong> to make a new GPO for the OU and open it to add settings. <em>That apply to PCs here</em> lists every GPO a PC in the OU gets, in precedence order (1 wins), and where each one comes from.</li>
-                    <li><strong>OUs inside:</strong> create one OU, or press <strong>Create several OUs at once</strong> and write one name per line, indenting an OU to put it inside the one above. OUs that already exist are kept; <strong>Use the university example</strong> fills in a ready structure to adjust.</li>
+                    <li><strong>OUs inside:</strong> create one OU, or press <strong>Create several OUs at once</strong> and write one name per line, indenting an OU to put it inside the one above. OUs that already exist are kept; <strong>Use the organization example</strong> fills in a ready structure to adjust.</li>
                 </ul>
-                <p>Example structure for a university:</p>
-                <div class="dk-code"><pre><code>Computer Laboratories
-    Engineering Lab
-    Computer Science Lab
+                <p>Example structure for an organization:</p>
+                <div class="dk-code"><pre><code>Computer Rooms
+    Training Room
+    Open Lab
 Staff
-    Academic Staff
-    Administrative Staff
-Students
-    Undergraduate
-    Postgraduate</code></pre><button type="button" data-docs-copy>Copy</button></div>
+    Management
+    Administration
+Users
+    Team A
+    Team B</code></pre><button type="button" data-docs-copy>Copy</button></div>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Safe by design</strong>The Domain Controllers OU and the OUs DMS uses are never renamed, moved or deleted, domain controllers are never moved, and links on the whole domain or the Domain Controllers OU ask for confirmation. Every change is in History.</div></x-ui.alert>
 
                 <h3 id="gpo-permissions">Permissions</h3>
                 <ul class="dk-list">
-                    <li><code>gpo.view</code>: see GPOs, the Organisation page, history and reports.</li>
+                    <li><code>gpo.view</code>: see GPOs, the Organization page, history and reports.</li>
                     <li><code>gpo.manage</code>: every change, the domain connection and PC refresh or report.</li>
                 </ul>
 
-                <h3 id="gpo-example">Example: block the command prompt for students</h3>
+                <h3 id="gpo-example">Example: block the command prompt for users</h3>
                 <ol class="dk-steps">
-                    <li>Create the GPO "Students - restrictions".</li>
+                    <li>Create the GPO "Users - restrictions".</li>
                     <li>On its Settings tab add <strong>Prevent access to the command prompt</strong> (a user setting) and press Save settings.</li>
-                    <li>On <strong>Organisation</strong> open the students' OU and link it under <strong>Link a GPO here</strong> (or make the GPO right there with <strong>Create and link</strong>).</li>
-                    <li>On the student PC's Device Detail press <strong>Refresh Group Policy now</strong>, then check the report: the GPO is listed as applied. A student who signs in can no longer open cmd.</li>
+                    <li>On <strong>Organization</strong> open the users' OU and link it under <strong>Link a GPO here</strong> (or make the GPO right there with <strong>Create and link</strong>).</li>
+                    <li>On the PC's Device Detail press <strong>Refresh Group Policy now</strong>, then check the report: the GPO is listed as applied. A user who signs in can no longer open cmd.</li>
                 </ol>
                 <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">DMS policies and GPOs</strong>If a DMS policy and a GPO set the same registry value they overwrite each other. Both pages show a conflict warning, with how many PCs get both (a conflict on PCs the GPO does not reach is shown but not counted); keep each setting in one place. The policy page also warns when another DMS policy sets the same value differently. On a frozen PC a refresh lasts only until the next restart unless it runs in a maintenance window.</div></x-ui.alert>
             </section>
@@ -875,7 +966,7 @@ Students
                 <p>A PC that was in the group before (same hardware ID and serial number, silent for 15 minutes) gets its old record back. When DMS itself re-images a PC, the seal is removed and DMS enrols the PC with its own token (needs protection engine 0.7.1).</p>
 
                 <h3 id="imaging-readiness">Readiness</h3>
-                <p><strong>Readiness</strong> lists what has been proven in your organisation: a virtual and a physical PC re-imaged, a domain rejoin, a capture, a kit enrollment, few failures, nothing stalled and HTTPS downloads. Imaging stays a pilot until every line is green.</p>
+                <p><strong>Readiness</strong> lists what has been proven in your organization: a virtual and a physical PC re-imaged, a domain rejoin, a capture, a kit enrollment, few failures, nothing stalled and HTTPS downloads. Imaging stays a pilot until every line is green.</p>
 
                 <h3 id="imaging-permissions">Permissions</h3>
                 <ul class="dk-list">
@@ -922,17 +1013,17 @@ Students
                     <li><strong>PaperCut (optional).</strong> <span>Connect your own PaperCut server (read only: health, printers in error, username check) and add the DMS address to the allowed addresses of PaperCut. On the PaperCut client page, upload the client folder of your own PaperCut server as a ZIP and tick the groups that get it. DMS ships nothing of PaperCut.</span></li>
                 </ul>
                 <h3 id="guide-print-profiles">Print profiles: printers with their settings, for groups and PCs</h3>
-                <p><span>A print profile is a ready-made printer setup that you give to groups or single PCs. It holds the printers, how each one prints, the default printer and the PaperCut server. Make one profile per kind of room or department, for example "Labs, black and white" and "Staff, colour".</span></p>
+                <p><span>A print profile is a ready-made printer setup that you give to groups or single PCs. It holds the printers, how each one prints, the default printer and the PaperCut server. Make one profile per kind of room or department, for example "Labs, black and white" and "Staff, color".</span></p>
                 <ol class="dk-steps">
                     <li><strong>Make the profile.</strong> <span>In Printing, Print profiles, click New print profile and give it a name.</span></li>
                     <li><strong>Choose the printers.</strong> <span>Tick existing printers, or paste a printer address at the top of the page to add one.</span></li>
-                    <li><strong>Choose how they print.</strong> <span>Click a ready-made setting (Save paper, Standard, Draft, Photo) or choose colour, two-sided, paper size, orientation, quality, pages per sheet and collate yourself. "Leave as it is" keeps what the printer already has.</span> <span>DMS writes only the values you choose: a value that an earlier profile wrote stays on the printer until a profile chooses another one.</span></li>
+                    <li><strong>Choose how they print.</strong> <span>Click a ready-made setting (Save paper, Standard, Draft, Photo) or choose color, two-sided, paper size, orientation, quality, pages per sheet and collate yourself. "Leave as it is" keeps what the printer already has.</span> <span>DMS writes only the values you choose: a value that an earlier profile wrote stays on the printer until a profile chooses another one.</span></li>
                     <li><strong>Choose a default printer (optional).</strong> <span>Set it once, so people may choose another one, or set it again at every sign-in.</span></li>
                     <li><strong>Give it to groups or PCs.</strong> <span>Save, then give the profile to a group or a PC. The PCs get it at their next check-in.</span></li>
                 </ol>
                 <ul class="dk-list">
                     <li><strong>When profiles disagree.</strong> <span>A PC gets the printers of all its profiles. For the settings of one printer, the default printer and PaperCut, a profile given to the PC itself wins over one given through a group; then the higher priority wins (0 to 1000); then the name. The profile page and the PC page show which profile wins.</span></li>
-                    <li><strong>Trays, paper types and vendor options.</strong> <span>Use "Read options" to let a PC read what one printer offers (nothing on the PC changes). The trays, paper types and the vendor's own options then appear under Advanced.</span></li>
+                    <li><strong>Trays, paper types and vendor options.</strong> <span>Use "Read options" to let a PC read what one printer offers (nothing on the PC changes). The trays, paper types and the vendor's own options then appear under Advanced. A printer that lists its trays as a job or document input bin (some Xerox models do) still gets them in the Paper tray menu.</span></li>
                     <li><strong>PrintTicket.</strong> <span>For every other setting, upload a Windows PrintTicket file, or use the settings a PC read. The choices of the profile are applied on top of it.</span></li>
                     <li><strong>PrintTickets list.</strong> <span>Under the table of print profiles, PrintTickets lists every PrintTicket that was uploaded or read from a PC, with its size, the profiles that use it and its date. Delete one that nobody uses. A PrintTicket that a profile still uses is refused and the profile is named.</span></li>
                     <li><strong>Share profiles.</strong> <span>Export a profile to a file and import it on another DMS server or organization. You see what will happen first: every value is checked with the same rules as the forms and each problem is listed in plain words. The imported profile starts turned off.</span></li>
@@ -943,12 +1034,12 @@ Students
                 <ul>
                     <li><strong>Paste an address.</strong> <span>On the Printers page, paste the address of a printer or a print server queue. DMS fills in the rest and opens "Who gets this printer".</span></li>
                     <li><strong>CUPS servers.</strong> <span>Turn on SSH for the server, confirm its host key, then import its queues. You can give the new printers to a group in the same step.</span></li>
-                    <li><strong>Windows print servers.</strong> <span>On Print servers, click List shared printers, tick the shares and add them. If the server asks for a sign-in, add a user name and password in the server settings; the password is stored encrypted and never shown again.</span></li>
+                    <li><strong>Windows print servers.</strong> <span>On Print servers, click List shared printers, tick the shares and add them. If the server asks for a sign-in, add a user name and password in the server settings; the password is stored encrypted and never shown again. A share name with a space needs agent 1.13.1 or newer on the PC; a PC with an older agent skips that printer and says so, and its other printers still sync.</span></li>
                     <li><strong>Many printers to one group.</strong> <span>On the Printers page, tick the printers, choose a group and click Give to group.</span></li>
                     <li><strong>Names and addresses.</strong> <span>A printer name is unique even when only capital letters differ, because Windows treats "Lab 1" and "lab 1" as the same printer. In the IPP address you can also paste an http:// or https:// address: DMS saves it as ipp:// or ipps://. The Printers list and the printer page also show the print profiles that contain a printer. Deleting a printer names the profiles that lose it, and a profile left with no printers shows the warning "This profile has no printers."</span></li>
                     <li><strong>Which PCs are behind a number.</strong> <span>On the Printing page, click any number under PCs by printer sync status to see those PCs and what went wrong on each.</span></li>
                     <li><strong>PaperCut end to end.</strong> <span>The PaperCut card and the PaperCut client page check every step, from the connector to the client settings on each PC, and link the next thing to do. Each PC page says whether the client is installed and which PaperCut server it uses.</span></li>
-                    <li><strong>What is supported.</strong> <span>Windows PCs only. Printers by host name or IPv4 address, over IPP, IPPS, SMB shares, raw port 9100 or LPR. Share names without spaces.</span></li>
+                    <li><strong>What is supported.</strong> <span>Windows PCs only. Printers by host name or IPv4 address, over IPP, IPPS, SMB shares, raw port 9100 or LPR. Share names may have spaces (agent 1.13.1 or newer).</span></li>
                 </ul>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Windows security is never lowered</strong>DMS refuses any policy or Group Policy setting that would let standard users install printer drivers or turn off print encryption. If Windows 11 cannot print to a Samba share, use IPP instead; do not use the named-pipe workaround.</div></x-ui.alert>
                 <p><strong>Firewall on the print server.</strong> <span>Open port 631 from the PCs (IPP), ports 445 and 135 plus the Samba RPC port range for SMB printing, and port 22 from the DMS server only.</span></p>
@@ -998,14 +1089,55 @@ Students
 
             <section id="guide-classroom" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Guide</p>
-                <h2>Classrooms</h2>
-                <p class="dk-lead">Rooms, a timetable, lab profiles, exam mode and a teacher console that works on a tablet.</p>
+                <h2>Rooms</h2>
+                <p class="dk-lead">Rooms, bookings, room profiles, strict mode and a host console that works on a tablet.</p>
                 <ul class="dk-list">
-                    <li>A room holds PCs (fill it from a device group). A class links a room, a lecturer and a student group to a lab profile.</li>
-                    <li>A profile can allow or deny websites, close programs, block USB and turn on exam mode. It applies when the class starts and comes off when it ends. The PC also removes it by itself if the server cannot be reached.</li>
-                    <li>The teacher console shows who is signed in and lets the lecturer lock screens, send a message, sign users out, restart, shut down or end the class, but only while their own class is running.</li>
+                    <li>A room holds PCs (fill it from a device group). A session is anything you run in a room: a training, meeting, workshop, class or exam. A session links a room, a host and a participant group to a room profile.</li>
+                    <li>A profile can allow or deny websites, close programs, block USB and turn on strict mode (for example for exams, assessments or certification tests). It applies when the session starts and comes off when it ends. The PC also removes it by itself if the server cannot be reached.</li>
+                    <li>The host console shows who is signed in and lets the host lock screens, send a message, sign users out, restart, shut down or end the session, but only while their own session is running.</li>
                 </ul>
-                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Honest limits</strong>Website limits cover Edge and Chrome (plus a hosts-file block). Program limits are a deterrent. A local administrator can bypass all of it, so students must use standard accounts. The lock screen needs the Dms.Agent.SessionHelper program next to the agent. There are no screen thumbnails or keystroke capture.</div></x-ui.alert>
+                <x-ui.alert tone="warning" class="dk-callout"><div><strong class="dk-callout-title">Honest limits</strong>Website limits cover Edge and Chrome (plus a hosts-file block). Program limits are a deterrent. A local administrator can bypass all of it, so users must use standard accounts. The lock screen needs the Dms.Agent.SessionHelper program next to the agent. There are no screen thumbnails or keystroke capture.</div></x-ui.alert>
+            </section>
+
+            <section id="guide-room-calendar" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Room calendar and session booking</h2>
+                <p class="dk-lead">See every session of a week in one grid and book a session in a few clicks. Open <strong>Rooms, Calendar</strong>.</p>
+                <ul class="dk-list">
+                    <li>The grid shows Monday to Sunday for every room or for one room. Repeating sessions are shown on each day. Strict-mode sessions have an amber dashed block and a Strict badge. The session that is running now is highlighted, and the strip on top says when the room is next free.</li>
+                    <li><strong>Book a session:</strong> click an empty hour, then choose the room, the date, the start and end time and a room profile (strict profiles are listed first). The booking is a one-time session, so strict mode starts and stops by itself.</li>
+                    <li>A booking that overlaps another session in the same room is refused and the message names the clash. Use <strong>Book anyway</strong> only when you mean it. A booking inside a maintenance window gets a warning.</li>
+                    <li>No strict profile yet? Click <strong>Create a standard strict profile</strong>. It turns on strict mode, blocks USB and messaging, blocks remote control and chat programs, and signs people out at the end. Websites stay open.</li>
+                    <li>Download one room's week as an .ics file for your own calendar. Times use the time zone of your organization.</li>
+                </ul>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Who can do what</strong><span>Anyone with <code translate="no">classroom.view</code> can look and download. Booking needs <code translate="no">classroom.manage</code>.</span></div></x-ui.alert>
+            </section>
+
+            <section id="guide-power-schedules" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Power schedules</h2>
+                <p class="dk-lead">Turn lab PCs off at night and on in the morning, and see roughly how much energy that saves. Open <strong>Devices, Power schedules</strong>.</p>
+                <ol class="dk-steps">
+                    <li>Create a schedule: pick groups or single PCs, the weekdays, a wake time, a shutdown time, the time zone and any holidays.</li>
+                    <li>At the shutdown time each online PC that is not busy gets the normal shutdown command. A PC is busy when a session is running in its room, in a maintenance window, during an update run or in a blackout period.</li>
+                    <li>At the wake time, offline PCs get a Wake-on-LAN signal sent through another online PC on the same network. If there is no such PC, the page says so plainly.</li>
+                </ol>
+                <ul class="dk-list">
+                    <li><strong>Signed-in people:</strong> "Don't shut down a PC while someone is signed in" is on by default. A PC with someone signed in stays on; a PC with nobody signed in shuts down one minute after the check. Untick it (and confirm) to shut down signed-in PCs too, after a warning of zero to thirty minutes.</li>
+                    <li>Each action runs once, at most ten minutes late. The results are listed per PC.</li>
+                    <li><strong>Energy saved:</strong> the last thirty days, from the hours off after confirmed shutdowns times the watts per PC (default sixty). You can add a price and a currency label. It is an estimate and is never measured.</li>
+                    <li>Creating or enabling a schedule, <strong>Run shutdown now</strong> and <strong>Wake now</strong> ask for your password and are written to the audit log.</li>
+                </ul>
+                <h3>Waking PCs without touching them</h3>
+                <p>DMS wakes PCs with Wake-on-LAN only. For that to work, three things must be true on each PC: the network card may wake the PC, Fast Startup is off, and Wake-on-LAN is on in the BIOS. The <strong>Wake-up readiness</strong> table on a schedule (and the panel on the PC page) shows which of the three each PC has.</p>
+                <ul class="dk-list">
+                    <li><strong>Check</strong> only reads the PCs. <strong>Prepare</strong> sets the network card and turns Fast Startup off (a Group Policy that forces it on is respected and reported). <strong>Undo</strong> puts back what Prepare changed. Prepare and Undo ask for your password. PCs with an agent older than 1.15.0 are skipped.</li>
+                    <li><strong>BIOS:</strong> tick <em>Also switch on Wake-on-LAN in the BIOS</em> to let the agent do it on Dell, HP and Lenovo business PCs through the vendor's own interface. It changes only Wake-on-LAN and the one power-saving switch that blocks it. Any other PC needs Wake-on-LAN switched on in the BIOS once by hand; the readiness table shows which PCs those are.</li>
+                    <li><strong>BIOS password:</strong> if your BIOS has an administrator password, save it under <em>BIOS administrator password</em> on the Power schedules page. It is stored encrypted, never shown again, and sent to each PC sealed so only that PC can open it. The audit log says only whether it was used.</li>
+                    <li><strong>One relay per network:</strong> a PC that is on in the same network has to send the wake-up signal. When a shutdown would turn off every PC of a network, DMS keeps one of them on (a PC you marked as <em>Wake relay for its network</em> on its page, else the PC seen most recently). Turn <em>Keep one PC on per network</em> off only if another PC there always stays on.</li>
+                    <li><strong>Proof:</strong> after a wake, a PC that checks in is shown as <em>Woke up</em>; one that has not checked in after thirty minutes as <em>Did not wake up</em>, with what to check. Wake-on-LAN is called <em>Verified</em> only after a real wake.</li>
+                </ul>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions and command</strong><span><code translate="no">power.view</code> to look, <code translate="no">power.manage</code> to change. The scheduler runs <code translate="no">dms:power:tick</code> every minute.</span></div></x-ui.alert>
             </section>
 
             <section id="guide-assets-helpdesk" class="dk-section" data-docs-section>
@@ -1013,10 +1145,27 @@ Students
                 <h2>Assets and helpdesk</h2>
                 <ul class="dk-list">
                     <li><strong>Asset Register:</strong> enrolled computers appear by themselves from the agent inventory. Add other equipment by hand or by CSV (preview first). Each asset has a history, and you can print barcode labels. Warranty dates are entered by you.</li>
-                    <li><strong>Licences and replacement planning:</strong> compare installs with seats, and list old computers by thresholds that you set.</li>
+                    <li><strong>Licenses and replacement planning:</strong> compare installs with seats, and list old computers by thresholds that you set.</li>
                     <li><strong>Helpdesk:</strong> tickets (incident, request, change, maintenance) with SLA targets you configure, comments, attachments and links to devices and assets. Critical protection, security and patch events open an incident by themselves. A secret-link form lets people without an account send requests.</li>
                     <li>An AI assistant may draft replies. A person must publish them.</li>
                 </ul>
+            </section>
+
+            <section id="guide-software-usage" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Guide</p>
+                <h2>Software usage</h2>
+                <p class="dk-lead">Find out which licensed programs people really use, and whether you pay for seats nobody needs. Open <strong>Software and updates, Software usage</strong>.</p>
+                <ol class="dk-steps">
+                    <li>Agents of version <code translate="no">1.14.0</code> or newer note once a minute which programs run in a signed-in session. They store no user names, command lines or window titles, and send daily minutes and launches per program about once an hour.</li>
+                    <li>Add a licensed program: the file name of the program (for example <code translate="no">stats.exe</code>), optionally the installed-software name so installs can be counted, the number of seats and the cost per seat. On the <strong>All programs</strong> tab use <strong>Track as a licensed program</strong>.</li>
+                    <li>Choose a period of thirty, ninety or three hundred sixty-five days. For each program you see the PCs that used it, the total hours, the busiest day, the PCs where it is installed but unused, the suggested number of seats and the possible saving.</li>
+                </ol>
+                <ul class="dk-list">
+                    <li>Suggested seats are the busiest day, scaled to the share of PCs that reported. The installed count shows Unknown when installs cannot be matched.</li>
+                    <li>Every program has a detail page, a CSV export and a panel on the PC's own page.</li>
+                    <li>Usage is kept for four hundred days. <code translate="no">dms:software-usage:prune</code> removes older data every day.</li>
+                </ul>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions</strong><span><code translate="no">software_usage.view</code> to look, <code translate="no">software_usage.manage</code> to add programs and change settings.</span></div></x-ui.alert>
             </section>
 
             <section id="guide-lockdown" class="dk-section" data-docs-section>
@@ -1028,7 +1177,7 @@ Students
                     <li>Review the programs that would have been blocked and click <strong>Allow this app</strong> (by fingerprint or whole folder).</li>
                     <li>When the "Ready to enforce" list shows the PCs, click <strong>Enforce</strong> and confirm with your own password; it runs at once. The server refuses to enforce unless every PC audited long enough and DMS itself would not be blocked.</li>
                 </ol>
-                <p>"Revert to audit" is one click with no approval. USB presets: Block USB storage and Read-only USB storage. AI and automation cannot enforce, approve or remove rules. Students should not be local administrators.</p>
+                <p>"Revert to audit" is one click with no approval. USB presets: Block USB storage and Read-only USB storage. AI and automation cannot enforce, approve or remove rules. Users should not be local administrators.</p>
             </section>
 
             <section id="guide-integrations" class="dk-section" data-docs-section>
@@ -1156,8 +1305,18 @@ deploy/scripts/dmsctl upgrade    # with automatic rollback</code></pre><button t
                     <li><strong>Leave.</strong> "Remove from DMS and the domain" on the device page takes the PC out of management (below).</li>
                 </ol>
                 <p>Service path: <code>C:\Program Files\DMS Agent\Dms.Agent.Service.exe</code></p>
+                <h3 id="agent-code-signing">Agent code signing</h3>
+                <p>This server makes its own code-signing certificate and signs the DMS programs (Dms.*.exe and Dms.*.dll) of every agent it builds. The agent then trusts that one certificate on the PC, for code signing only, so Windows shows a verified publisher for DMS programs and any change to a signed file is detected. Settings, Certificates and trust has the card <em>Agent code signing</em>: thumbprint, valid until, how many PCs trust it, and Replace (password confirmation, audited).</p>
+                <ul class="dk-list">
+                    <li>An own certificate does not improve SmartScreen or antivirus reputation. Those services only know certificates from public authorities. It does give a verified publisher on the PCs of this server, tamper evidence, and a basis for App Control publisher rules.</li>
+                    <li>The certificate is created automatically at install, at upgrade and before a build. Its private key is stored encrypted with APP_KEY and never leaves the server. Back up <code>.env</code> and <code>storage/app/pki</code> together (dmsctl backup does).</li>
+                    <li>The PCs get the public certificate through a signed command (job <em>Trust DMS code signing</em>) at their next check-in. It goes into Trusted Publishers and Trusted Root on that PC. Its usage is code signing only, so Windows does not accept it for websites or anything else. An agent older than 1.14.0 simply does not install it.</li>
+                    <li>Agent delivery shows for each release whether it is signed and by which thumbprint. A server without a signer (osslsigncode on Linux, PowerShell on Windows) builds an unsigned agent and says so.</li>
+                    <li>Replacing the certificate: build and push a new agent. PCs trust the new certificate first and remove the old one after they run a build signed with the new one.</li>
+                    <li>When an agent is uninstalled it removes this certificate from the PC.</li>
+                </ul>
                 <h3 id="remove-from-dms">Remove a PC from DMS and the domain</h3>
-                <p>Device page, Danger Zone, "Remove from DMS and the domain" (permission devices.decommission). Use it when a PC leaves the organisation. DMS shows what it will do on this PC; you confirm with a reason, the PC name and your password.</p>
+                <p>Device page, Danger Zone, "Remove from DMS and the domain" (permission devices.decommission). Use it when a PC leaves the organization. DMS shows what it will do on this PC; you confirm with a reason, the PC name and your password.</p>
                 <ol class="dk-steps">
                     <li>DMS Native Protection and the protection engine are removed. The PC may restart; DMS waits until it reports the protection gone.</li>
                     <li>Temporary administrator rights are removed.</li>
@@ -1256,6 +1415,55 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                 </ul>
             </section>
 
+            <section id="guide-health-check" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>Health check</h2>
+                <p class="dk-lead">One button that tests DMS from the server to a real PC. Open <strong>Settings, Health check</strong>. It is optional, and it needs <code translate="no">settings.manage</code>.</p>
+                <ul class="dk-list">
+                    <li><strong>The server:</strong> the database, pending migrations, the scheduler and queue heartbeats, storage, command signing, the agent release file, the engine release, backups and the server disk.</li>
+                    <li><strong>One always-on test PC:</strong> it must be online, answer a diagnostics job within five minutes and have no critical findings. Choose it in the settings of the page.</li>
+                    <li>It runs every day at <code translate="no">04:10</code>, once after each upgrade, and when you click <strong>Run now</strong>. The last twenty runs are listed.</li>
+                    <li>The Overview shows an attention item when a test fails or warns, and "Health check passed" otherwise.</li>
+                </ul>
+                <p>On the server you can also run <code translate="no">php artisan dms:health-check</code>. A failed test says what to fix. If it points at one PC, continue with <a href="#guide-diagnose-pc">Diagnose this PC</a>.</p>
+            </section>
+
+            <section id="guide-diagnose-pc" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>Diagnose this PC</h2>
+                <p class="dk-lead">The first click for one broken PC. Open the computer and click <strong>Diagnose this PC</strong>.</p>
+                <ul class="dk-list">
+                    <li>The PC checks its disks, important services, DNS, network reachability and recent event log problems. DMS adds what it knows: last seen, failed jobs, protection and application control state, a pending restart and printing sync.</li>
+                    <li>You get the findings worst first, each with a plain next step. Nothing on the PC is changed.</li>
+                    <li>It needs agent <code translate="no">1.14.0</code> or newer and the PC online. Otherwise you still get a server-only result that says why.</li>
+                    <li>The last ten diagnoses of each PC are kept. <code translate="no">devices.diagnose</code> starts one and <code translate="no">devices.read</code> shows the results.</li>
+                </ul>
+            </section>
+
+            <section id="debug-path" class="dk-section" data-docs-section>
+                <p class="dk-eyebrow">Reference</p>
+                <h2>When something does not work: check in this order</h2>
+                <p class="dk-lead">Most problems are found in the first two stages. Go down the list and stop at the first stage that is not OK: fixing it often fixes everything below it.</p>
+                <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">One PC is broken?</strong><span>Open the computer and click <a href="#guide-diagnose-pc">Diagnose this PC</a> first. It lists what is wrong, worst first. To test the whole system, run the <a href="#guide-health-check">Health check</a>.</span></div></x-ui.alert>
+                <figure class="dk-figure">
+                    <img src="{{ asset('images/docs/debug-path.svg') }}" alt="Flowchart: check six stages from top to bottom. 1 the server and its background services, 2 HTTPS and the address, 3 the agent on the PC, 4 the job result, 5 the module's own page, 6 the audit log. Stop at the first stage that is not OK." loading="lazy">
+                    <figcaption>The debugging order. Stop at the first stage that is not OK.</figcaption>
+                </figure>
+                <ol class="dk-steps">
+                    <li><strong>The server and its background services.</strong> On the server run the two commands below. Every service must be healthy. The scheduler and the queue worker write a heartbeat; if one stops, a "Required services are not running" notice appears at the top of the dashboard. Restart with <code translate="no">sudo dmsctl restart</code> and read the log of the service that fails.
+                        <div class="dk-code"><pre><code>sudo dmsctl status
+sudo dmsctl logs</code></pre><button type="button" data-docs-copy>Copy</button></div>
+                        <span class="dk-muted">Add a service name to read one log, for example <code translate="no">sudo dmsctl logs agent-backend</code>. <code translate="no">sudo dmsctl doctor</code> runs a wider check.</span>
+                    </li>
+                    <li><strong>HTTPS, the certificate and the address PCs use.</strong> Open <strong>Settings, Certificates and trust</strong> and compare the addresses of the server certificate with the address in the install command. The agent refuses a certificate made for another address. Check that the PC can reach the server on TCP 443 with a name it can resolve (see <a href="#before-enroll">Prepare the server</a> and <a href="#server-mode">Server mode</a>).</li>
+                    <li><strong>The agent on the PC.</strong> Open <strong>Devices</strong>: the Last Check-in of the PC tells you if it talks to the server. If it does not, on the PC open Windows Event Viewer, Windows Logs, Application: the DMS agent service writes its messages there. A refused enrollment token is written to <code translate="no">C:\ProgramData\DMS\Diagnostics\last-enrollment-error.txt</code>. On the server open <strong>Agent delivery</strong> and press <strong>Run Connectivity Test</strong>. If the agent is old or broken, install it again with a fresh command from Enroll Devices.</li>
+                    <li><strong>The job.</strong> Open <strong>Jobs</strong>, then the job: every PC has its own run with its state, output and last error. A job shown as canceled or expired explains itself in that last error (see <a href="#troubleshooting">Troubleshooting</a>). Fix the cause, then run it again.</li>
+                    <li><strong>The module's own page.</strong> Each module checks its own setup: the <strong>Set up printing</strong> checklist on Printing, <strong>Imaging readiness</strong> on Imaging, <strong>Protection readiness</strong> under Protection, and the <strong>Test</strong> button on each connection under Settings, Integrations. They say in plain words what is missing.</li>
+                    <li><strong>The audit log.</strong> Open <strong>Audit logs</strong> to see who changed what and when, for example a policy, a setting or a certificate that was changed just before the problem began. It cannot be edited.</li>
+                </ol>
+                <p>Still stuck? Write down the PC, the job, the time and the exact message, then look in <a href="#troubleshooting">Troubleshooting</a> and the <a href="#runbooks">Embedded runbooks</a>. The <a href="{{ route('admin.getting-started') }}">Getting started page</a> also shows quickly if a basic step has broken.</p>
+            </section>
+
             <section id="troubleshooting" class="dk-section" data-docs-section>
                 <p class="dk-eyebrow">Reference</p>
                 <h2>Troubleshooting</h2>
@@ -1267,7 +1475,7 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                     <li>If auto-build fails with disk errors, free space or reduce publish footprint.</li>
                     <li>If the sign-in tile install is refused, the PC is not domain-joined yet. Join it first (see <a href="#guide-windows-signin">Windows sign-in</a>).</li>
                     <li>If a sweep shows no results, wait 1 to 2 minutes and reload. A sweep only runs after someone clicks Discover with sweep.</li>
-                    <li>A job shows <strong>cancelled</strong> or <strong>expired</strong> although nobody cancelled it: housekeeping closes jobs that can never finish every 15 minutes. Cancelled means the device was deleted or the job was cancelled; expired means the device did not pick it up before the job expired, or picked it up and sent no answer within 24 hours (setting <code>jobs.stale_running_hours</code>). The reason is in the run's last error. Re-run it if it is still needed.</li>
+                    <li>A job shows <strong>canceled</strong> or <strong>expired</strong> although nobody canceled it: housekeeping closes jobs that can never finish every 15 minutes. Canceled means the device was deleted or the job was canceled; expired means the device did not pick it up before the job expired, or picked it up and sent no answer within 24 hours (setting <code>jobs.stale_running_hours</code>). The reason is in the run's last error. Re-run it if it is still needed.</li>
                     <li>If the Group Policy menu is missing, no Samba AD connection is enabled. If its pages show "changes are unavailable", open Group Policy, Domain connection: the banner says what is missing (Administrator login, trusted host key, or the Samba tools).</li>
                     <li>If a PC's Group Policy report fails, the PC is not domain-joined or its agent is older than 1.7.9.</li>
                     <li>If a new user GPO is missing from a PC's report after Refresh Group Policy now, the person has not signed in again yet. User settings arrive at the next sign-in or at Windows' own refresh, about every 90 minutes.</li>
@@ -1286,16 +1494,17 @@ GET       /api/v1/admin/audit-logs</code></pre><button type="button" data-docs-c
                 <h2>Embedded runbooks</h2>
                 @php
                     $runbookClass = 'dk-runbook max-h-[36rem] overflow-auto text-sm leading-6 [&_h1]:mt-2 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mt-4 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-3 [&_h3]:font-semibold [&_p]:mt-2 [&_ul]:mt-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:mt-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_code]:rounded [&_code]:bg-slate-100 [&_code]:px-1 [&_pre]:mt-2 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-slate-100 [&_pre]:p-3 [&_table]:mt-2 [&_th]:border [&_th]:px-2 [&_td]:border [&_td]:px-2 [&_a]:text-skyline [&_a]:underline';
-                    $renderRunbook = fn (string $text): string => \Illuminate\Support\Str::markdown(\App\Support\RunbookLocalizer::localize($text, app()->getLocale()), ['html_input' => 'strip', 'allow_unsafe_links' => false]);
-                    $runbooks = ['Operations Runbook' => $operationsRunbook, 'Architecture' => $architectureDoc, 'Functions Guide' => $functionsGuide, 'Docs Maintenance Policy' => $docsPolicy];
+                    $renderRunbook = fn (string $text): string => \Illuminate\Support\Str::markdown($text, ['html_input' => 'strip', 'allow_unsafe_links' => false]);
+                    $runbooks = ['Operations Runbook' => [$operationsRunbook, $docsTranslated['operationsRunbook'] ?? false], 'Architecture' => [$architectureDoc, $docsTranslated['architectureDoc'] ?? false], 'Functions Guide' => [$functionsGuide, $docsTranslated['functionsGuide'] ?? false], 'Docs Maintenance Policy' => [$docsPolicy, $docsTranslated['docsPolicy'] ?? false]];
+                    $englishReferenceCount = collect($runbooks)->filter(fn ($entry) => ! $entry[1])->count();
                 @endphp
-                @if (app()->getLocale() !== 'en')
-                    <x-ui.alert tone="info" data-runbooks-english-only><span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">English reference</span> <span>The headings, the short steps and a summary of each guide below are in your language.</span> <span>The long technical explanations are an English reference text.</span> <span>Commands and file names stay exactly as written, so they can be copied as they are.</span></x-ui.alert>
+                @if (app()->getLocale() !== 'en' && $englishReferenceCount > 0)
+                    <x-ui.alert tone="info" data-runbooks-english-only><span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800">English reference</span> <span>The guides marked English reference have no copy in your language yet and are shown in English.</span> <span>Commands and file names stay exactly as written, so they can be copied as they are.</span></x-ui.alert>
                 @endif
-                @foreach ($runbooks as $runbookTitle => $runbookText)
+                @foreach ($runbooks as $runbookTitle => [$runbookText, $runbookIsTurkish])
                     <details class="dk-details" @if ($loop->first) open @endif>
-                        <summary>{{ $runbookTitle }}@if (app()->getLocale() !== 'en') <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800"><span>English reference</span></span>@endif</summary>
-                        <article {!! app()->getLocale() === 'en' ? 'lang="en" ' : '' !!}translate="no" class="{{ $runbookClass }}">{!! $renderRunbook($runbookText) !!}</article>
+                        <summary>{{ $runbookTitle }}@if (app()->getLocale() !== 'en' && ! $runbookIsTurkish) <span class="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-800"><span>English reference</span></span>@endif</summary>
+                        <article {!! $runbookIsTurkish ? 'lang="tr" ' : (app()->getLocale() === 'en' ? 'lang="en" ' : '') !!}translate="no" class="{{ $runbookClass }}">{!! $renderRunbook($runbookText) !!}</article>
                     </details>
                 @endforeach
             </section>

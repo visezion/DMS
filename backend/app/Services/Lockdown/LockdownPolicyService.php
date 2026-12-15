@@ -117,7 +117,7 @@ class LockdownPolicyService
             throw new LockdownException('enforce_needs_approval', 'Enforce is never created directly. Start with the audit policy, review the apps, then enforce it with your password.');
         }
         if (! in_array($targetType, ['device', 'group'], true) || ! Str::isUuid($targetId)) {
-            throw new LockdownException('invalid_target', 'Choose a PC or a room (group).');
+            throw new LockdownException('invalid_target', 'Choose a PC or a group.');
         }
         $exists = $targetType === 'device' ? Device::query()->whereKey($targetId)->exists() : DB::table('device_groups')->where('id', $targetId)->exists();
         if (! $exists) {

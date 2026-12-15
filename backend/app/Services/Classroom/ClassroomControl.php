@@ -15,11 +15,11 @@ use App\Services\Protection\ProtectionCommandService;
 use Illuminate\Support\Collection;
 
 /**
- * What a lecturer (or an administrator) can do to the PCs of a room, and who is allowed to.
+ * What a host (or an administrator) can do to the PCs of a room, and who is allowed to.
  *
- * Scope: `classroom.manage` controls any room at any time. `classroom.teach` controls a room only while a class is running in it
- * that the person teaches (the timetable session's lecturer is a directory person linked to this console account). Everyone else,
- * including students, has no access. Every action is audited with the person and the room.
+ * Scope: `classroom.manage` controls any room at any time. `classroom.teach` controls a room only while a session is running in it
+ * that the person teaches (the booked session's host is a directory person linked to this console account). Everyone else,
+ * including users, has no access. Every action is audited with the person and the room.
  */
 class ClassroomControl
 {
@@ -37,7 +37,7 @@ class ClassroomControl
         return DirectoryUser::query()->where('console_user_id', $user->id)->where('state', 'active')->first();
     }
 
-    /** The running class in a room that this person may teach, or null. */
+    /** The running session in a room that this person may teach, or null. */
     public function teachableRun(User $user, ClassroomRoom $room): ?ClassroomRun
     {
         if (! $user->hasPermission('classroom.teach')) {
@@ -70,7 +70,7 @@ class ClassroomControl
         }
         $run = $this->teachableRun($user, $room);
         if ($run === null) {
-            throw new ClassroomException('not_your_class', 'You can control this room only while one of your own classes is running in it.');
+            throw new ClassroomException('not_your_class', 'You can control this room only while one of your own sessions is running in it.');
         }
 
         return $run;
@@ -124,10 +124,10 @@ class ClassroomControl
     /** @param list<string>|null $deviceIds */
     public function message(User $user, ClassroomRoom $room, string $text, ?array $deviceIds = null, string $origin = ClassroomRules::HUMAN): int
     {
-        ClassroomRules::assertNotAi($origin, 'send messages to students');
+        ClassroomRules::assertNotAi($origin, 'send messages to users');
         $this->authorize($user, $room);
         $devices = $this->targets($room, $deviceIds);
-        $this->submit($user, $room, $devices, ProtectionActionCatalog::NOTIFY, ['title' => 'Message from your teacher', 'message' => $text, 'timeout_seconds' => 120], 'Classroom message');
+        $this->submit($user, $room, $devices, ProtectionActionCatalog::NOTIFY, ['title' => 'Message from your host', 'message' => $text, 'timeout_seconds' => 120], 'Room message');
         $this->record($user, $room, 'message', $devices->count(), ['message' => $text]);
 
         return $devices->count();
@@ -150,20 +150,20 @@ class ClassroomControl
         $this->authorize($user, $room);
         $devices = $this->targets($room, $deviceIds);
         $this->submit($user, $room, $devices, ProtectionActionCatalog::POWER, [
-            'action' => $action, 'delay_seconds' => $delay, 'message' => 'Your teacher is '.($action === 'logoff' ? 'signing you out.' : 'restarting this computer.'),
-        ], 'Classroom '.$action);
+            'action' => $action, 'delay_seconds' => $delay, 'message' => 'Your host is '.($action === 'logoff' ? 'signing you out.' : 'restarting this computer.'),
+        ], 'Room '.$action);
         $this->record($user, $room, $action, $devices->count());
 
         return $devices->count();
     }
 
-    /** End class: revert the profile, unlock, then the profile's cleanup (log off, or restart so a protected PC returns to its clean state). */
+    /** End session: revert the profile, unlock, then the profile's cleanup (log off, or restart so a protected PC returns to its clean state). */
     public function endClass(User $user, ClassroomRoom $room, string $origin = ClassroomRules::HUMAN): void
     {
-        ClassroomRules::assertNotAi($origin, 'end a class');
+        ClassroomRules::assertNotAi($origin, 'end a session');
         $run = $this->authorize($user, $room);
         if ($run === null) {
-            throw new ClassroomException('no_class', 'No class is running in this room.');
+            throw new ClassroomException('no_class', 'No session is running in this room.');
         }
         $this->scheduler->end($run, 'Ended by '.$user->name.'.', $user->id);
         $this->record($user, $room, 'end_class', 0, ['run_id' => $run->id]);

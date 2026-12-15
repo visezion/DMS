@@ -1,4 +1,4 @@
-{{-- Organisation page: open and close tree branches (remembered in this browser), find an OU, filter and tick PCs, fill the example. --}}
+{{-- Organization page: open and close tree branches (remembered in this browser), find an OU, filter and tick PCs, fill the example. --}}
 <script>
 (function () {
     var root = document.querySelector('[data-gpo-containers]');

@@ -110,6 +110,7 @@ public sealed class JobProcessor
     private readonly Dms.Agent.Core.Identity.Logon.LogonRuntime _logon;
     private readonly Dms.Agent.Core.Classroom.ClassroomRuntime _classroom;
     private readonly Dms.Agent.Core.Printing.PrintRuntime _printing;
+    private readonly Dms.Agent.Core.Power.PowerRuntime _power;
     private readonly SemaphoreSlim _softwareGate = new(1, 1);
     private readonly Func<bool> _signatureBypassActive;
     private readonly TimeSpan _noticeMaxAge;
@@ -199,6 +200,7 @@ public sealed class JobProcessor
             new Handlers.AgentUpdateHandler(),
             new Handlers.AgentUninstallHandler(_runtime.Reports),
             new Handlers.DomainLeaveHandler(_runtime.Reports),
+            new Dms.Agent.Core.CodeSigning.CodeSigningTrustHandler(),
 
             // DMS Freeze (contract section 4).
             new ProtectionSetModeHandler(_runtime),
@@ -231,10 +233,12 @@ public sealed class JobProcessor
         handlers.AddRange(_classroom.Handlers);
         // Printing (print_sync): printers and PaperCut client settings, re-applied at service start: agent/src/Dms.Agent.Core/Printing.
         _printing = Dms.Agent.Core.Printing.PrintRuntime.CreateDefault(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory);
+        // Wake-on-LAN readiness (power_prepare) and its re-apply at start: agent/src/Dms.Agent.Core/Power.
+        _power = Dms.Agent.Core.Power.PowerRuntime.CreateDefault(_runtime);
 
         _handlers = new Dictionary<string, IJobHandler>(StringComparer.OrdinalIgnoreCase);
         // Patch management (patch_scan / patch_install / patch_policy): WUA COM + WUfB policy registry values, protection aware.
-        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(Dms.Agent.Core.Remote.RemoteHandlers.Create()).Concat(Dms.Agent.Core.Network.NetworkHandlers.Create()).Concat(Dms.Agent.Core.GroupPolicy.GroupPolicyHandlers.Create(new Dms.Agent.Core.Protection.Platform.WtsApi())).Concat(Dms.Agent.Core.Printing.PrintingHandlers.Create(_printing)).Concat(Dms.Agent.Core.Backup.BackupHandlers.Create(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory)).Concat(_imaging is null ? [] : Dms.Agent.Core.Imaging.ImagingHandlers.Create(_imaging, () => _lifetime)).Concat(_sealHandler is null ? [] : [_sealHandler]).Concat(options.Handlers ?? []))
+        foreach (IJobHandler handler in handlers.Concat(Dms.Agent.Core.Patch.PatchHandlers.Create(_runtime.Reports)).Concat(Dms.Agent.Core.Remote.RemoteHandlers.Create()).Concat(Dms.Agent.Core.Network.NetworkHandlers.Create()).Concat(Dms.Agent.Core.GroupPolicy.GroupPolicyHandlers.Create(new Dms.Agent.Core.Protection.Platform.WtsApi())).Concat(Dms.Agent.Core.Printing.PrintingHandlers.Create(_printing)).Concat(Dms.Agent.Core.Diagnostics.DiagnosticsHandlers.Create(() => (_api as ApiClient)?.ConfiguredServerUrl, _outbox, _signatureBypassActive, CollectProtectionForDiagnosticsAsync, _printing.Ledger)).Concat([_power.Handler]).Concat(Dms.Agent.Core.Backup.BackupHandlers.Create(_runtime.Paths.AgentStateDirectory, _runtime.HardenDirectory)).Concat(_imaging is null ? [] : Dms.Agent.Core.Imaging.ImagingHandlers.Create(_imaging, () => _lifetime)).Concat(_sealHandler is null ? [] : [_sealHandler]).Concat(options.Handlers ?? []))
         {
             _handlers[handler.JobType] = handler;
         }
@@ -261,6 +265,7 @@ public sealed class JobProcessor
         _identity.Start(); // enforces the expiry of temporary admin rights, also after a restart
         _classroom.Start(); // resumes (or reverts, once expired) the lab profile of a running class
         _printing.Start(lifetime); // re-applies the stored signed printer state (once per process, in the background)
+        _power.Start(); // re-applies the Wake-on-LAN settings of a prepared PC (a frozen PC loses them at each restart), once per process
     }
 
     /// <summary>The native install runner (tests drive it directly).</summary>
@@ -603,6 +608,13 @@ public sealed class JobProcessor
         });
     }
 
+    /// <summary>The protection status for <c>collect_diagnostics</c> as plain, sanitized objects; null when the protection engine gives none.</summary>
+    private async Task<object?> CollectProtectionForDiagnosticsAsync(CancellationToken cancellationToken)
+    {
+        Dms.Freeze.Core.Models.ProtectionReport? report = await _runtime.Reports.TryCollectAsync(cancellationToken).ConfigureAwait(false);
+        return report is null ? null : Dms.Agent.Core.Diagnostics.DiagnosticsRedactor.SanitizeJson(_runtime.Reports.ToJson(report));
+    }
+
     /// <summary>How long a job of this type may run. Quick read-only jobs get a short limit, software and script jobs (installers, downloads) a long one.</summary>
     internal static TimeSpan DefaultJobTimeout(string jobType)
     {
@@ -616,6 +628,11 @@ public sealed class JobProcessor
             return TimeSpan.FromMinutes(15);
         }
 
+        if (string.Equals(jobType, Dms.Agent.Core.Diagnostics.CollectDiagnosticsHandler.Type, StringComparison.OrdinalIgnoreCase))
+        {
+            return TimeSpan.FromSeconds(90); // read only; the handler itself stops at 55 s, this is the safety net
+        }
+
         if (string.Equals(jobType, Dms.Agent.Core.Printing.PrintCaptureHandler.Type, StringComparison.OrdinalIgnoreCase))
         {
             return TimeSpan.FromMinutes(4); // read only; one script run of at most 3 minutes plus the printer list
@@ -626,7 +643,7 @@ public sealed class JobProcessor
 
     private static readonly HashSet<string> ShortJobTypes = new(StringComparer.OrdinalIgnoreCase)
     {
-        Dms.Agent.Core.Identity.Logon.LogonJobTypes.Status, "protection_status", "protection_diagnostics", "app_control_report", "patch_policy",
+        Dms.Agent.Core.Identity.Logon.LogonJobTypes.Status, "protection_status", "protection_diagnostics", "app_control_report", "patch_policy", Dms.Agent.Core.Power.PowerPrepareHandler.Type,
     };
 
     /// <summary>

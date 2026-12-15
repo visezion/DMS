@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!--
+      The version a build reports when it is not given one. The build scripts (backend/scripts/build-agent.ps1 and build-agent.sh) pass
+      -p:Version=..., which wins over this default (a global property cannot be reassigned here). It must equal
+      AgentVersionGuard::SOURCE_FEATURE_LEVEL in the backend; AgentVersionDefaultTests checks that so the two cannot drift.
+    -->
+    <Version Condition="'$(Version)' == ''">1.15.0</Version>
+  </PropertyGroup>
+</Project>

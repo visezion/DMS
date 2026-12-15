@@ -50,7 +50,7 @@ final class MeshCentralConnector implements Connector, RemoteProvider
                     'login_key' => ['type' => 'string', 'title' => 'Login key (hex)', 'maxLength' => 400, 'x-secret' => true, 'x-order' => 5, 'x-help' => 'Run "node meshcentral --logintokenkey" on the MeshCentral server and paste the result. Stored encrypted, never shown again.'],
                     'password' => ['type' => 'string', 'title' => 'Account password (password mode only)', 'maxLength' => 300, 'x-secret' => true, 'x-order' => 6],
                     'viewonly_default' => ['type' => 'boolean', 'title' => 'Remote desktop opens view-only', 'default' => false, 'x-order' => 7],
-                    'allow_private_network' => ['type' => 'boolean', 'title' => 'MeshCentral is on a private network address', 'default' => true, 'x-order' => 8, 'x-help' => 'Most schools run MeshCentral inside the network. Loopback and cloud metadata addresses are always refused.'],
+                    'allow_private_network' => ['type' => 'boolean', 'title' => 'MeshCentral is on a private network address', 'default' => true, 'x-order' => 8, 'x-help' => 'Most organizations run MeshCentral inside the network. Loopback and cloud metadata addresses are always refused.'],
                 ],
             ],
         );

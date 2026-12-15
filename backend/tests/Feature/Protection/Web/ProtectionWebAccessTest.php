@@ -119,6 +119,7 @@ class ProtectionWebAccessTest extends TestCase
             'admin.protection.recovery.respond' => 'protection.recovery',
             'admin.protection.devices.recovery-key.forget' => 'protection.recovery',
             'admin.protection.releases.store' => 'protection.releases',
+            'admin.protection.releases.build' => 'protection.releases',
             'admin.protection.releases.update' => 'protection.releases',
             'admin.protection.releases.activate' => 'protection.releases',
             'admin.protection.releases.retire' => 'protection.releases',

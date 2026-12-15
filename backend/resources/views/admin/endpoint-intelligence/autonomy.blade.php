@@ -46,8 +46,8 @@
                     @csrf
                     <div class="grid gap-3 md:grid-cols-2">
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-600">Scope Type</label>
-                            <select name="scope_type" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                            <label for="autonomy-scope_type" class="mb-1 block text-xs font-medium text-slate-600">Scope Type</label>
+                            <select id="autonomy-scope_type" name="scope_type" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                                 <option value="global" @selected(old('scope_type', 'global') === 'global')>Global</option>
                                 <option value="tenant" @selected(old('scope_type', 'global') === 'tenant')>Tenant</option>
                                 <option value="group" @selected(old('scope_type', 'global') === 'group')>Group</option>
@@ -56,8 +56,8 @@
                             @error('scope_type')<p class="mt-1 text-xs text-rose-700" role="alert" data-field-error>{{ $message }}</p>@enderror
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-600">Autonomy Level</label>
-                            <select name="autonomy_level" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                            <label for="autonomy-autonomy_level" class="mb-1 block text-xs font-medium text-slate-600">Autonomy Level</label>
+                            <select id="autonomy-autonomy_level" name="autonomy_level" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                                 <option value="off" @selected(old('autonomy_level', 'advisory') === 'off')>Off</option>
                                 <option value="advisory" @selected(old('autonomy_level', 'advisory') === 'advisory')>Advisory</option>
                                 <option value="semi_auto" @selected(old('autonomy_level', 'advisory') === 'semi_auto')>Semi Auto</option>
@@ -69,13 +69,13 @@
 
                     <div class="grid gap-3 md:grid-cols-2">
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-600">Scope ID</label>
-                            <input name="scope_id" value="{{ old('scope_id') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="Leave blank for global">
+                            <label for="autonomy-scope_id" class="mb-1 block text-xs font-medium text-slate-600">Scope ID</label>
+                            <input id="autonomy-scope_id" name="scope_id" value="{{ old('scope_id') }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" placeholder="Leave blank for global">
                             @error('scope_id')<p class="mt-1 text-xs text-rose-700" role="alert" data-field-error>{{ $message }}</p>@enderror
                         </div>
                         <div>
-                            <label class="mb-1 block text-xs font-medium text-slate-600">Maximum parallel actions</label>
-                            <input name="max_parallel_actions" type="number" min="1" max="100" value="{{ old('max_parallel_actions', 5) }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                            <label for="autonomy-max_parallel_actions" class="mb-1 block text-xs font-medium text-slate-600">Maximum parallel actions</label>
+                            <input id="autonomy-max_parallel_actions" name="max_parallel_actions" type="number" min="1" max="100" value="{{ old('max_parallel_actions', 5) }}" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
                             @error('max_parallel_actions')<p class="mt-1 text-xs text-rose-700" role="alert" data-field-error>{{ $message }}</p>@enderror
                         </div>
                     </div>

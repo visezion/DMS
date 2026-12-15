@@ -44,7 +44,7 @@
                 </div>
                 <div>
                     <label for="st-base" class="pr-label">Artifact base URL (optional)</label>
-                    <input id="st-base" type="url" name="artifact_base_url" value="{{ old('artifact_base_url', $settings['artifact_base_url'] ?? '') }}" maxlength="255" placeholder="http://dms.school.example" class="pr-field" @disabled(! $editable)>
+                    <input id="st-base" type="url" name="artifact_base_url" value="{{ old('artifact_base_url', $settings['artifact_base_url'] ?? '') }}" maxlength="255" placeholder="http://dms.example.com" class="pr-field" @disabled(! $editable)>
                     <p class="pr-hint">Where devices download engine and package files from. It must be reachable from the client PCs: a link that points at localhost is refused.</p>
                     @error('artifact_base_url')<p class="pr-error">{{ $message }}</p>@enderror
                 </div>

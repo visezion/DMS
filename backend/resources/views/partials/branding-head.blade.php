@@ -1,6 +1,6 @@
 {{--
     Branding for the <head> of every HTML page: favicon + brand custom properties. Source: App\Support\Branding (Settings > Branding,
-    organisation name, safe defaults). Include after the page's own stylesheets. Documented in docs/strategy/DESIGN_SYSTEM.md.
+    organization name, safe defaults). Include after the page's own stylesheets. Documented in docs/strategy/DESIGN_SYSTEM.md.
 --}}
 @php($brand = \App\Support\Branding::get())
 @if($brand['favicon_url'] !== '')

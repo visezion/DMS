@@ -128,7 +128,7 @@ public sealed record PrintPayload(string DesiredHash, bool ManagePrinters, IRead
                 return new PrinterSpec(key, name, kind, url, null, null, 0, string.Empty, string.Empty, string.Empty);
             case PrinterSpec.Smb:
                 string smbHost = Host(e.RequireString("host"));
-                string queue = Queue(e.RequireString("queue"), "queue");
+                string queue = SmbShare(e.RequireString("queue"));
                 return new PrinterSpec(key, name, kind, null, smbHost, queue, 0, string.Empty, string.Empty, Driver(e.GetString("driver")));
             case PrinterSpec.TcpIp:
                 string tcpHost = Host(e.RequireString("host"));
@@ -165,6 +165,8 @@ public sealed record PrintPayload(string DesiredHash, bool ManagePrinters, IRead
     private static string Host(string value) => PrintRules.Host.IsMatch(value) ? value : throw new PayloadException("Invalid host.");
 
     private static string Queue(string value, string field) => PrintRules.Queue.IsMatch(value) ? value : throw new PayloadException($"Invalid '{field}'.");
+
+    private static string SmbShare(string value) => PrintRules.SmbShare.IsMatch(value) ? value : throw new PayloadException("Invalid 'queue'.");
 
     private static string Driver(string? value)
     {
@@ -225,6 +227,9 @@ public static class PrintRules
 
     public static Regex Queue { get; } = new(@"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}\z", Options);
 
+    /// <summary>A shared printer name (agent 1.13.1+): like <see cref="Queue"/>, plus single spaces inside the name (never first or last).</summary>
+    public static Regex SmbShare { get; } = new(@"^[A-Za-z0-9](?:[A-Za-z0-9._ -]{0,78}[A-Za-z0-9._-])?\z", Options);
+
     public static Regex Driver { get; } = new(@"^[A-Za-z0-9][A-Za-z0-9 ()._+,/-]{0,199}\z", Options);
 
     public static Regex Sha256 { get; } = new(@"^[0-9a-fA-F]{64}\z", Options);
@@ -245,7 +250,7 @@ public static class PrintRules
         }
 
         string[] parts = value[2..].Split('\\');
-        return parts.Length == 2 && Host.IsMatch(parts[0]) && Queue.IsMatch(parts[1]);
+        return parts.Length == 2 && Host.IsMatch(parts[0]) && SmbShare.IsMatch(parts[1]);
     }
 
     private static readonly Regex IppUrlPattern = new(@"^(ipps?)://([^/:?#@\s]+)(?::([0-9]{1,5}))?(/[A-Za-z0-9._/-]{0,200})\z", Options);

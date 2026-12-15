@@ -127,7 +127,7 @@ class LogonJobService
     private function assertPublicBase(string $url): void
     {
         if (filter_var($url, FILTER_VALIDATE_URL) === false || PackagePayloadBuilder::isLocalOnlyHost($url)) {
-            throw new DirectoryException('Computers cannot reach localhost or 127.0.0.1. Enter the address of this DMS server that the computers use, for example https://dms.school.example.');
+            throw new DirectoryException('Computers cannot reach localhost or 127.0.0.1. Enter the address of this DMS server that the computers use, for example https://dms.example.com.');
         }
     }
 
@@ -139,7 +139,7 @@ class LogonJobService
     public function queue(Device $device, string $type, array $params, string $publicBaseUrl, ?int $actorId): DmsJob
     {
         if ($type === IdentityJobs::LOGON_INSTALL && self::domainJoinedOf($device) === false) {
-            throw new DirectoryException($device->hostname.' is not joined to the domain. The University sign-in tile signs users in to the domain, so join this computer to the domain first, then install it.');
+            throw new DirectoryException($device->hostname.' is not joined to the domain. The Organization sign-in tile signs users in to the domain, so join this computer to the domain first, then install it.');
         }
         $payload = match ($type) {
             IdentityJobs::LOGON_INSTALL => $this->installPayload(

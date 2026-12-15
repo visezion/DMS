@@ -19,7 +19,8 @@ public sealed class Worker(
     Dms.Agent.Core.Policies.SignedInUsersReporter signedInUsersReporter,
     StartupRestoreApplier startupRestoreApplier,
     AgentTamperProtection tamperProtection,
-    BehaviorTelemetryCollector behaviorTelemetryCollector) : BackgroundService
+    BehaviorTelemetryCollector behaviorTelemetryCollector,
+    Dms.Agent.Core.Usage.UsageRuntime usageRuntime) : BackgroundService
 {
     private static readonly string ProgramDataDir = Environment.GetEnvironmentVariable("ProgramData") ?? @"C:\ProgramData";
     private static readonly string DiagnosticsDir = Path.Combine(ProgramDataDir, "DMS", "Diagnostics");
@@ -102,6 +103,16 @@ public sealed class Worker(
                 WriteDiagnosticsFile(LastHeartbeatPath, $"utc={DateTimeOffset.UtcNow:O}");
                 await Task.Delay(TimeSpan.FromSeconds(60), stoppingToken);
                 continue;
+            }
+
+            // Program usage (minutes and launches per program, reported hourly): started once the agent is not sealed. It never stops the service.
+            try
+            {
+                usageRuntime.Start(stoppingToken);
+            }
+            catch (Exception usageEx)
+            {
+                logger.LogWarning(usageEx, "The program usage meter could not be started.");
             }
 
             bool cycleSucceeded = false;

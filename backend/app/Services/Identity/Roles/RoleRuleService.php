@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Role rules decide, from OpenLDAP data, which OU inside the managed OU and which DMS security groups a person's Samba AD account
- * gets, so that per-role user GPOs (students, lecturers, staff) apply on the same PC. The account lifecycle applies them.
+ * gets, so that per-role user GPOs (participants, hosts, staff) apply on the same PC. The account lifecycle applies them.
  *
  *  - Rules are evaluated in priority order (lowest number first). The first matching rule with a target OU decides the OU; the
  *    groups of every matching rule are combined. A rule whose exceptions match is skipped for that person.
@@ -76,7 +76,7 @@ class RoleRuleService
         }
         $conditions = $this->conditions($input['conditions'] ?? [], (($input['match'] ?? 'all') === 'any') ? 'any' : 'all');
         if ($conditions['conditions'] === []) {
-            throw new RoleRuleException('A rule needs at least one condition, for example attr.eduPersonAffiliation has student.');
+            throw new RoleRuleException('A rule needs at least one condition, for example attr.department has Sales.');
         }
         $exceptions = $this->conditions($input['exceptions'] ?? [], 'any')['conditions'];
         $targetOu = self::normaliseOuPath((string) ($input['target_ou'] ?? ''));
@@ -343,7 +343,7 @@ class RoleRuleService
         return $match !== 'any';
     }
 
-    /** "Students/Year 1" + managed OU -> "OU=Year 1,OU=Students,<managed>". */
+    /** "Participants/Team 1" + managed OU -> "OU=Team 1,OU=Participants,<managed>". */
     public static function ouDn(string $path, string $managedOu): string
     {
         $dn = $managedOu;
@@ -365,7 +365,7 @@ class RoleRuleService
         return str_ends_with($value, ' ') ? substr($value, 0, -1).'\\ ' : $value;
     }
 
-    /** "/Students / Year 1/" -> "Students/Year 1"; '' -> null. Throws on unusable names. */
+    /** "/Participants / Team 1/" -> "Participants/Team 1"; '' -> null. Throws on unusable names. */
     public static function normaliseOuPath(string $path): ?string
     {
         $segments = array_values(array_filter(array_map('trim', explode('/', $path)), fn ($s) => $s !== ''));
@@ -377,7 +377,7 @@ class RoleRuleService
         }
         foreach ($segments as $s) {
             if (mb_strlen($s) > 64 || preg_match('/[\x00-\x1f"\\\\<>;=+,#]/u', $s) === 1) {
-                throw new RoleRuleException('OU names are at most 64 characters, without , + = " \\ < > ; or #. Separate levels with /, for example Students/Year 1.');
+                throw new RoleRuleException('OU names are at most 64 characters, without , + = " \\ < > ; or #. Separate levels with /, for example Participants/Team 1.');
             }
             if (in_array(mb_strtolower($s), ['disabled by dms', 'dms groups'], true) && count($segments) === 1) {
                 throw new RoleRuleException('"'.$s.'" is used by DMS itself. Choose another OU name.');

@@ -98,11 +98,11 @@ final class SmbShareLister
             }
             $name = trim($parts[1]);
             $hidden = str_ends_with($name, '$');
-            if (! $hidden && ! PrintingRules::queue($name) && $name !== '' && count($unusable) < 50) {
+            if (! $hidden && ! PrintingRules::smbShare($name) && $name !== '' && count($unusable) < 50) {
                 // A visible printer share whose name DMS cannot send to a PC (spaces, for example): named on the page with what to do.
                 $unusable[] = mb_substr((string) preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $name), 0, 80);
             }
-            if (count($shares) >= self::MAX_SHARES || $hidden || ! PrintingRules::queue($name) || isset($shares[strtolower($name)])) {
+            if (count($shares) >= self::MAX_SHARES || $hidden || ! PrintingRules::smbShare($name) || isset($shares[strtolower($name)])) {
                 $dropped++;
 
                 continue;

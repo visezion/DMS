@@ -18,7 +18,7 @@ class JobsHousekeepingCommand extends Command
     {
         $counts = $housekeeping->sweep();
         $this->info(sprintf(
-            'Closed %d run(s) of deleted devices, %d of cancelled jobs, %d not delivered before expiry, %d without an answer; cancelled %d job(s) without runs.',
+            'Closed %d run(s) of deleted devices, %d of canceled jobs, %d not delivered before expiry, %d without an answer; canceled %d job(s) without runs.',
             $counts['device_gone'], $counts['job_closed'], $counts['expired_undelivered'], $counts['stale_running'], $counts['orphan_jobs'],
         ));
 

@@ -29,7 +29,7 @@ class GpoTick extends Command
             // Runs too: a waiting run of a cancelled job must not reach the PC.
             $cancelled = $housekeeping->cancelJobs(DmsJob::query()->whereIn('job_type', [GpoJobs::JOB_REFRESH, GpoJobs::JOB_REPORT])
                 ->where('status', 'queued')->pluck('id')->all(), 'cancelled: Group Policy management is off');
-            $this->info("Group Policy is off; cancelled {$cancelled} waiting job(s).");
+            $this->info("Group Policy is off; canceled {$cancelled} waiting job(s).");
 
             return self::SUCCESS;
         }

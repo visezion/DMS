@@ -6,6 +6,10 @@ return [
     // testing = plain HTTP only, for a test server; production = HTTPS only (secure cookies, https links). Empty on
     // installations made before server modes existed: nothing is changed. Applied by App\Support\ServerMode.
     'server_mode' => env('DMS_SERVER_MODE', ''),
+    // Health check (self-test): the server disk warns when less than this percent is free.
+    'health' => [
+        'min_free_percent' => (float) env('DMS_HEALTH_MIN_FREE_PERCENT', 10),
+    ],
     // Prometheus metrics at GET /metrics (counts and timestamps only). Off unless a token is set; the scraper sends it as a bearer token.
     'metrics' => [
         'token' => env('DMS_METRICS_TOKEN', ''),
@@ -20,6 +24,8 @@ return [
     ],
     // Agent builds from the dashboard read the agent sources here (Docker: /var/www/agent).
     'agent_build_repo_path' => env('AGENT_BUILD_REPO_PATH', ''),
+    // The protection engine source the server builds the engine from (empty: ../freeze, then /var/www/freeze).
+    'engine_build_source_path' => env('DMS_ENGINE_BUILD_SOURCE_PATH', ''),
     // Public sign-up of new organisations (SaaS mode only).
     'self_signup_enabled' => filter_var(env('DMS_SELF_SIGNUP_ENABLED', false), FILTER_VALIDATE_BOOL),
     // Command envelope signature format and the formats agents may still answer with.
@@ -69,6 +75,18 @@ return [
         'rotation_publish_days' => (int) env('DMS_TRUST_ROTATION_PUBLISH_DAYS', 120),
         // The one-time root offer for agents enrolled before pinning stays open this long after `dms:trust-root init`.
         'offer_days' => (int) env('DMS_TRUST_OFFER_DAYS', 60),
+    ],
+
+    // Agent code signing (docs/strategy/SETUP_AND_PKI.md, "Agent code signing"): the DMS server signs the agents it builds with its own certificate.
+    'code_signing' => [
+        'valid_years' => (int) env('DMS_CODE_SIGNING_VALID_YEARS', 10),
+        // The Linux signer (Docker image). On a Windows build host PowerShell Set-AuthenticodeSignature is used instead.
+        'osslsigncode' => env('DMS_OSSLSIGNCODE', 'osslsigncode'),
+        // true: a build is refused when it cannot be signed. false: it is built unsigned and the release says so (default, so a
+        // server without the signer keeps building agents).
+        'require_signed_builds' => (bool) env('DMS_REQUIRE_SIGNED_BUILDS', false),
+        // Seconds a build or a certificate replacement waits for the other one (they exclude each other).
+        'lock_wait_seconds' => (int) env('DMS_CODE_SIGNING_LOCK_WAIT', 60),
     ],
 
     // Agent check-in security telemetry (agent_security) and missed check-in alerts.

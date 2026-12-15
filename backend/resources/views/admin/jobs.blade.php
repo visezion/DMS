@@ -328,8 +328,8 @@
                 uninstall_msi: {"product_code":"{00000000-0000-0000-0000-000000000000}"},
                 install_exe: {"download_url":"https://example.local/app.exe","sha256":"<64-hex>","file_name":"app.exe","silent_args":"/S"},
                 run_command: {"script":"Get-ComputerInfo | Select-Object WindowsProductName,OsVersion"},
-                create_snapshot: {"provider":"windows_restore_point","label":"Lab-Before-Exam","restore_point_type":"MODIFY_SETTINGS","include_vss":false,"vss_volumes":["C:"],"fail_on_vss_error":false},
-                restore_snapshot: {"provider":"windows_restore_point","restore_point_description":"Lab-Before-Exam","reboot_now":true,"reboot_command":"shutdown.exe /r /t 0"},
+                create_snapshot: {"provider":"windows_restore_point","label":"Lab-Before-Change","restore_point_type":"MODIFY_SETTINGS","include_vss":false,"vss_volumes":["C:"],"fail_on_vss_error":false},
+                restore_snapshot: {"provider":"windows_restore_point","restore_point_description":"Lab-Before-Change","reboot_now":true,"reboot_command":"shutdown.exe /r /t 0"},
                 update_agent: {"download_url":"https://example.local/agent.zip","sha256":"<64-hex>","file_name":"dms-agent.zip","rollback_command":"sc start DmsAgent"},
                 uninstall_agent: {"service_name":"DMSAgent","install_dir":"C:\\Program Files\\DMS Agent","data_dir":"C:\\ProgramData\\DMS","admin_confirmed":true,"admin_confirmed_at":"2026-02-26T00:00:00Z","admin_confirmation_ttl_minutes":30,"admin_confirmation_nonce":"<uuid>"},
                 install_custom: {"download_url":"https://example.local/app.exe","sha256":"<64-hex>","file_name":"app.exe","silent_args":"/S","rollback_command":"\"C:\\Program Files\\Vendor\\App\\uninstall.exe\" /S"},
@@ -371,7 +371,7 @@
             function setTemplate(job, keepTyped) {
                 if (!payload) return;
                 if (templates[job]) {
-                    // The grey hint always shows the example of the selected type.
+                    // The gray hint always shows the example of the selected type.
                     payload.placeholder = JSON.stringify(templates[job]);
                 }
                 if (templates[job] && !keepTyped) {
@@ -423,7 +423,7 @@
                     if (help) {
                         help.textContent = helps[selected] || defaultHelp;
                     }
-                    // The example follows the type unless the admin typed in the box; the grey hint always follows the type.
+                    // The example follows the type unless the admin typed in the box; the gray hint always follows the type.
                     setTemplate(selected, payloadEdited);
                     syncRunCommandOptions();
                 });

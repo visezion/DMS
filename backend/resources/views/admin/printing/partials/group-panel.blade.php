@@ -32,7 +32,7 @@
                 @endif
             </div>
         @empty
-            <p class="px-3 py-3 text-sm text-slate-500">No print profile is given to this group. A print profile sets which printers the PCs get and how they print (colour, two-sided, paper, default printer).</p>
+            <p class="px-3 py-3 text-sm text-slate-500">No print profile is given to this group. A print profile sets which printers the PCs get and how they print (color, two-sided, paper, default printer).</p>
         @endforelse
         </div>
         @if (auth()->user()?->hasPermission('printing.deploy') && $info['other_profiles']->isNotEmpty())

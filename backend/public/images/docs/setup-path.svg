@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 470" width="1000" height="470" role="img" aria-labelledby="sp-title sp-desc" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <title id="sp-title">The DMS setup path</title>
+  <desc id="sp-desc">Four parts from left to right: secure the server, connect your organization, prepare the PCs, deliver software and settings. Solid boxes are required for production, dashed boxes are optional.</desc>
+  <defs>
+    <marker id="sp-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#475569"/></marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="470" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  <text x="500" y="30" text-anchor="middle" font-size="18" font-weight="700" fill="#0f172a">The setup path: do the parts in this order</text>
+
+  <!-- Part headers -->
+  <g font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">
+    <rect x="15" y="50" width="225" height="50" rx="8" fill="#1d4ed8"/>
+    <text x="127" y="72">Part 1</text><text x="127" y="90" font-size="13">Secure the server</text>
+    <rect x="260" y="50" width="225" height="50" rx="8" fill="#1d4ed8"/>
+    <text x="372" y="72">Part 2</text><text x="372" y="90" font-size="13">Connect your organization</text>
+    <rect x="505" y="50" width="225" height="50" rx="8" fill="#1d4ed8"/>
+    <text x="617" y="72">Part 3</text><text x="617" y="90" font-size="13">Prepare the PCs</text>
+    <rect x="750" y="50" width="235" height="50" rx="8" fill="#1d4ed8"/>
+    <text x="867" y="72">Part 4</text><text x="867" y="90" font-size="13">Deliver software and settings</text>
+  </g>
+  <g stroke="#475569" stroke-width="2" marker-end="url(#sp-arrow)">
+    <line x1="241" y1="75" x2="259" y2="75"/>
+    <line x1="486" y1="75" x2="504" y2="75"/>
+    <line x1="731" y1="75" x2="749" y2="75"/>
+  </g>
+
+  <!-- Part 1: required boxes (solid) -->
+  <g font-size="13" fill="#0f172a" stroke="#1d4ed8" stroke-width="2">
+    <rect x="15" y="120" width="225" height="40" rx="6" fill="#dbeafe"/>
+    <rect x="15" y="170" width="225" height="40" rx="6" fill="#dbeafe"/>
+    <rect x="15" y="220" width="225" height="40" rx="6" fill="#dbeafe"/>
+    <rect x="15" y="270" width="225" height="40" rx="6" fill="#dbeafe"/>
+    <rect x="15" y="320" width="225" height="40" rx="6" fill="#dbeafe"/>
+  </g>
+  <g font-size="13" fill="#0f172a">
+    <text x="27" y="145">1  Server uses HTTPS</text>
+    <text x="27" y="195">2  Two-step sign-in (MFA)</text>
+    <text x="27" y="245">3  A second administrator</text>
+    <text x="27" y="295">4  Backups run and are recent</text>
+    <text x="27" y="345">5  Background services run</text>
+  </g>
+
+  <!-- Part 2 -->
+  <g font-size="13" fill="#0f172a" stroke="#1d4ed8" stroke-width="2">
+    <rect x="260" y="120" width="225" height="40" rx="6" fill="#dbeafe"/>
+  </g>
+  <g font-size="13" fill="#0f172a" stroke="#64748b" stroke-width="2" stroke-dasharray="6 4">
+    <rect x="260" y="170" width="225" height="40" rx="6" fill="#f8fafc"/>
+    <rect x="260" y="220" width="225" height="40" rx="6" fill="#f8fafc"/>
+    <rect x="260" y="270" width="225" height="40" rx="6" fill="#f8fafc"/>
+  </g>
+  <g font-size="13" fill="#0f172a">
+    <text x="272" y="145">6  Organization name, time zone</text>
+    <text x="272" y="195">7  User directory (LDAP, SSO)</text>
+    <text x="272" y="245">8  Windows domain (Samba AD)</text>
+    <text x="272" y="295">9  Email (SMTP) for alerts</text>
+  </g>
+
+  <!-- Part 3 -->
+  <g stroke="#1d4ed8" stroke-width="2">
+    <rect x="505" y="120" width="225" height="40" rx="6" fill="#dbeafe"/>
+    <rect x="505" y="170" width="225" height="40" rx="6" fill="#dbeafe"/>
+    <rect x="505" y="220" width="225" height="40" rx="6" fill="#dbeafe"/>
+  </g>
+  <g font-size="13" fill="#0f172a">
+    <text x="517" y="145">10  Agent installer is ready</text>
+    <text x="517" y="195">11  First PC is enrolled</text>
+    <text x="517" y="245">12  PCs are in groups</text>
+  </g>
+
+  <!-- Part 4 -->
+  <g stroke="#64748b" stroke-width="2" stroke-dasharray="6 4">
+    <rect x="750" y="120" width="235" height="40" rx="6" fill="#f8fafc"/>
+    <rect x="750" y="170" width="235" height="40" rx="6" fill="#f8fafc"/>
+    <rect x="750" y="220" width="235" height="40" rx="6" fill="#f8fafc"/>
+    <rect x="750" y="270" width="235" height="40" rx="6" fill="#f8fafc"/>
+  </g>
+  <g font-size="13" fill="#0f172a">
+    <text x="762" y="145">13  Software to install</text>
+    <text x="762" y="195">14  A policy is assigned</text>
+    <text x="762" y="245">15  Protection engine is ready</text>
+    <text x="762" y="295">16  Printers reach the PCs</text>
+  </g>
+
+  <!-- Finish line -->
+  <rect x="15" y="385" width="970" height="30" rx="6" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+  <text x="500" y="405" text-anchor="middle" font-size="13" font-weight="700" fill="#14532d">All solid steps done: tick "This system is ready for production" on the Getting started page</text>
+
+  <!-- Legend -->
+  <g font-size="12" fill="#334155">
+    <rect x="15" y="431" width="34" height="20" rx="4" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>
+    <text x="58" y="446">Required for production</text>
+    <rect x="240" y="431" width="34" height="20" rx="4" fill="#f8fafc" stroke="#64748b" stroke-width="2" stroke-dasharray="6 4"/>
+    <text x="283" y="446">Optional (skip it if you do not need it)</text>
+    <text x="985" y="446" text-anchor="end">Each step is checked live by the Getting started page</text>
+  </g>
+</svg>

@@ -31,7 +31,7 @@ class LogonSettings
         'offline_grace_hours' => 24,
         'bridge_timeout_ms' => 4000,
         'service_port' => 9443,
-        'tile_label' => 'Sign in with your school account',
+        'tile_label' => 'Sign in with your organization account',
         'tile_help' => '',
         'university_only' => false,
         'event_retention_days' => 90,

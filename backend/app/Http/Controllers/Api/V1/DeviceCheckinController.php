@@ -525,7 +525,11 @@ class DeviceCheckinController extends Controller
             'checkin_id' => $payload['checkin_id'] ?? null,
         ];
         $protectionAck = null;
-        if (is_array($resultPayload) && ($job === null || ProtectionActionCatalog::isProtectionJobType($job->job_type) || array_key_exists('protection', $resultPayload))) {
+        if (is_array($resultPayload) && $job !== null && \App\Services\Diagnostics\DiagnosticsJobs::isDiagnosticsJobType($job->job_type)) {
+            // A diagnosis carries a redacted, shortened copy of the protection report under "protection" and event-log groups under
+            // "events": it must never update the protection state or its events. Key material is still stripped before storage.
+            $resultPayload = ProtectionJobLifecycle::redactResult($resultPayload);
+        } elseif (is_array($resultPayload) && ($job === null || ProtectionActionCatalog::isProtectionJobType($job->job_type) || array_key_exists('protection', $resultPayload))) {
             // Ingest the post-operation protection report and strip recovery key material before the result is stored or audited.
             try {
                 [$resultPayload, $protectionAck] = $this->protectionLifecycle->ingestResultReport($device, $resultPayload, $this->isSignedDeviceRequest($request));
@@ -572,7 +576,7 @@ class DeviceCheckinController extends Controller
         $maxRetries = max(0, (int) ($this->settingInt('jobs.max_retries', 3)));
         $baseBackoffSeconds = max(5, (int) ($this->settingInt('jobs.base_backoff_seconds', 30)));
         $retryable = $status === 'failed' && ($attempt <= $maxRetries || $isTransient);
-        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type) || \App\Services\Classroom\ClassroomRules::disablesAutoRetry($job->job_type) || \App\Services\Network\NetworkRules::disablesAutoRetry($job->job_type) || \App\Services\GroupPolicy\GpoJobs::disablesAutoRetry($job->job_type) || \App\Services\Printing\PrintingRules::disablesAutoRetry($job->job_type) || \App\Services\Imaging\ImageDeploymentService::disablesAutoRetry($job->job_type))))) {
+        if ($retryable && ! $isTransient && ($protectionRefusal || ($job && (ProtectionActionCatalog::disablesAutoRetry($job->job_type) || \App\Services\Patch\PatchRules::disablesAutoRetry($job->job_type) || \App\Services\Classroom\ClassroomRules::disablesAutoRetry($job->job_type) || \App\Services\Network\NetworkRules::disablesAutoRetry($job->job_type) || \App\Services\GroupPolicy\GpoJobs::disablesAutoRetry($job->job_type) || \App\Services\Printing\PrintingRules::disablesAutoRetry($job->job_type) || \App\Services\Diagnostics\DiagnosticsJobs::disablesAutoRetry($job->job_type) || \App\Services\Power\PowerWake::disablesAutoRetry($job->job_type) ||\App\Services\Imaging\ImageDeploymentService::disablesAutoRetry($job->job_type))))) {
             // Re-running a freeze/thaw, restart or maintenance window automatically would repeat disruptive actions, and a
             // state conflict does not resolve by waiting: an operator has to thaw the device first.
             $retryable = false;
@@ -714,6 +718,22 @@ class DeviceCheckinController extends Controller
         if ($device && $job && $job->job_type === \App\Services\Printing\PrintingRules::JOB_CAPTURE) {
             try {
                 app(\App\Services\Printing\PrintCaptureService::class)->ingestJobResult($device, $job, is_array($resultPayload) ? $resultPayload : null, (string) $status);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Wake-on-LAN readiness: what a PC reported for a power_prepare job (the sealed BIOS password is removed from the stored job).
+        if ($device && $job && \App\Services\Power\PowerWake::isPrepareJobType($job->job_type) && $status !== 'running') {
+            try {
+                app(\App\Services\Power\PowerReadinessIngestor::class)->ingestJobResult($device, $job, is_array($resultPayload) ? $resultPayload : null, (string) $status);
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+        // Diagnose this PC: the cleaned report of a collect_diagnostics job (a failed run marks the diagnosis failed).
+        if ($device && $job && $job->job_type === \App\Services\Diagnostics\DiagnosticsJobs::JOB_TYPE && $status !== 'running') {
+            try {
+                app(\App\Services\Diagnostics\DiagnosticsJobs::class)->ingestJobResult($device, $job, is_array($resultPayload) ? $resultPayload : null, (string) $status);
             } catch (\Throwable $e) {
                 report($e);
             }

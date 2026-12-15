@@ -47,7 +47,7 @@
     @if ($can['manage'])
         <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm" data-profile-import>
             <h3 class="font-semibold text-slate-900">Import a print profile</h3>
-            <p class="mt-1 text-sm text-slate-600">Use a profile exported from another DMS server or organisation. You see what will happen before anything is created. The imported profile starts turned off and given to nobody.</p>
+            <p class="mt-1 text-sm text-slate-600">Use a profile exported from another DMS server or organization. You see what will happen before anything is created. The imported profile starts turned off and given to nobody.</p>
             @if (is_array($importPlan))
                 <div class="mt-3 rounded-xl border {{ $importPlan['errors'] === [] ? 'border-sky-200 bg-sky-50' : 'border-rose-200 bg-rose-50' }} p-4 text-sm" data-import-plan>
                     @if ($importPlan['profile_name'] !== '')<p class="font-semibold"><span>Profile name:</span> <span translate="no">{{ $importPlan['profile_name'] }}</span></p>@endif

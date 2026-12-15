@@ -12,11 +12,12 @@ class DocsPageStructureTest extends TestCase
     use CreatesProtectionFixtures;
     use RefreshDatabase;
 
-    public function test_the_old_getting_started_page_redirects_to_the_docs_section_and_is_not_in_the_menu(): void
+    public function test_getting_started_is_the_setup_checklist_in_the_menu_and_the_docs_link_to_it(): void
     {
         $this->actingAs($this->makeSuperAdmin());
-        $this->get('/admin/getting-started')->assertRedirect(route('admin.docs').'#quick-start');
-        $this->get(route('admin.dashboard'))->assertOk()->assertDontSee('href="'.route('admin.getting-started').'"', false);
+        $this->get('/admin/getting-started')->assertOk()->assertSee('data-getting-started-status', false);
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('href="'.route('admin.getting-started').'"', false);
+        $this->get(route('admin.docs'))->assertOk()->assertSee('href="'.route('admin.getting-started').'"', false);
     }
 
     public function test_docs_page_has_contents_search_anchored_sections_and_the_changelog_last(): void
@@ -27,7 +28,6 @@ class DocsPageStructureTest extends TestCase
             ->assertSee('data-docs-search', false)
             ->assertSee('data-docs-copy', false)
             ->assertSee('Getting started')
-            ->assertDontSee('href="'.url('/admin/getting-started').'"', false)
             ->assertSee('Reference')
             ->getContent();
 

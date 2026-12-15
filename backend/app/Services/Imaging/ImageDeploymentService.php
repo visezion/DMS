@@ -322,7 +322,7 @@ class ImageDeploymentService
             throw new ImagingException('This deployment is not being armed.', 409);
         }
         if (! empty($deployment->options['cancel_requested_at'])) {
-            throw new ImagingException('This deployment is being cancelled.', 409);
+            throw new ImagingException('This deployment is being canceled.', 409);
         }
         if ($deployment->personalize_fetched_at !== null
             || ImageDeployment::query()->whereKey($deployment->id)->where('status', ImageDeployment::ARMING)->whereNull('personalize_fetched_at')->update(['personalize_fetched_at' => now()]) !== 1) {
@@ -519,7 +519,7 @@ class ImageDeploymentService
             return;
         }
         if (! in_array($deployment->status, ImageDeployment::CANCELLABLE, true)) {
-            throw new ImagingException('This deployment can no longer be cancelled (the PC is already being re-imaged or it finished).');
+            throw new ImagingException('This deployment can no longer be canceled (the PC is already being re-imaged or it finished).');
         }
         $this->housekeeping->cancelJobs(array_values(array_filter([$deployment->stage_job_id, $deployment->deploy_job_id])), 'cancelled: the image deployment was cancelled');
         if (in_array($deployment->status, [ImageDeployment::ARMING, ImageDeployment::ARMED], true)) {
@@ -531,7 +531,7 @@ class ImageDeploymentService
             }
             $deployment->forceFill(['error' => 'Cancel requested: waiting for the PC to withdraw the armed re-image.', 'options' => array_merge((array) $deployment->options, ['cancel_requested_at' => now()->toIso8601String()])])->save();
         } else {
-            $this->cancelledFrom($deployment, [ImageDeployment::QUEUED, ImageDeployment::STAGING, ImageDeployment::STAGED], 'Cancelled before the PC was armed.');
+            $this->cancelledFrom($deployment, [ImageDeployment::QUEUED, ImageDeployment::STAGING, ImageDeployment::STAGED], 'Canceled before the PC was armed.');
         }
         $this->audit->log('imaging.deploy.cancel', 'image_deployment', $deployment->id, null, ['status' => $deployment->status], $actor, $deployment->device_id);
     }
@@ -564,7 +564,7 @@ class ImageDeploymentService
         foreach ($limits as [$status, $before, $message]) {
             foreach (ImageDeployment::query()->where('status', $status)->where('updated_at', '<', $before)->limit(200)->get() as $deployment) {
                 if ($status === ImageDeployment::ARMING && ! empty($deployment->options['cancel_requested_at'])) {
-                    $this->cancelledFrom($deployment, [ImageDeployment::ARMING], 'Cancelled: the PC did not answer, so it was never armed.');
+                    $this->cancelledFrom($deployment, [ImageDeployment::ARMING], 'Canceled: the PC did not answer, so it was never armed.');
                 } elseif ($this->failFrom($deployment, [$status], $message)) {
                     $failed++;
                 }

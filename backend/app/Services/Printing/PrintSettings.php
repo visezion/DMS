@@ -184,7 +184,7 @@ final class PrintSettings
     {
         $parts = [];
         $map = [
-            'color' => ['color' => 'Colour', 'mono' => 'Black and white', 'grayscale' => 'Grayscale'],
+            'color' => ['color' => 'Color', 'mono' => 'Black and white', 'grayscale' => 'Grayscale'],
             'duplex' => ['one_sided' => 'One-sided', 'long_edge' => 'Two-sided (long edge)', 'short_edge' => 'Two-sided (short edge)'],
             'orientation' => ['portrait' => 'Portrait', 'landscape' => 'Landscape'],
             'quality' => ['draft' => 'Draft quality', 'normal' => 'Normal quality', 'high' => 'High quality'],

@@ -12,7 +12,7 @@ class PkiCommand extends Command
     protected $signature = 'dms:pki
         {action=status : status | init | issue-server | renew | export-root | export-root-key | discard-root-key | rotate-issuing | revoke-device}
         {target? : revoke-device: the device id}
-        {--org= : init: organisation name used in the CA names}
+        {--org= : init: organization name used in the CA names}
         {--host=* : issue-server/init: host name, IP or URL for the certificate (repeatable)}
         {--no-root-key : init: do not keep the root key on this server (use export-root-key first if you need it later)}
         {--force : renew: re-issue even when not due}

@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
- * Blackout periods (for example exam weeks): no maintenance may start or run inside them.
+ * Blackout periods (for example busy periods): no maintenance may start or run inside them.
  * A blackout targets all devices, one device or one group; times are absolute UTC instants.
  */
 class BlackoutService

@@ -66,7 +66,9 @@ sync now). Routes `admin.printing.*` in `routes/printing.php`.
 |---|---|
 | printer `name` | `^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,63}$` |
 | `host` | `^[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*$` (hostname or IPv4; no IPv6, no userinfo) |
-| `queue`, `lpr_queue` | `^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$` (no spaces, quotes, slashes, `@`, commas, leading `-`) |
+| `lpr_queue`, and the CUPS queue name of an `ipp` printer (`smb` has its own row) | `^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$` (no spaces, quotes, slashes, `@`, commas, leading `-`) |
+| `queue` of a kind `smb` printer | `^[A-Za-z0-9](?:[A-Za-z0-9._ -]{0,78}[A-Za-z0-9._-])?$` (`PrintingRules::SMB_SHARE`, agent `PrintRules.SmbShare`): the queue rule plus single spaces inside the name (never first or last; no tab, quote, slash or control character). The name is only ever data: a separate `rundll32` argument (`/n`, then `\host
+ame`, quoted by `ProcessStartInfo.ArgumentList`), a WQL filter with the existing escaping, or JSON. **Agent 1.13.1 or newer** (`PrintingRules::SMB_SPACES_MIN_AGENT_VERSION`): an older agent rejects the whole `print_sync` job for one invalid value, so `PrintDesiredState` never sends a name with a space to it; that printer is skipped and the PC page shows "Needs a newer DMS agent" while the other printers of the PC still sync. |
 | `driver` | empty, or `^[A-Za-z0-9][A-Za-z0-9 ()._+,/-]{0,199}$` |
 | `ipp_url` | scheme `ipp` or `ipps`; host matches `host`; optional port 1-65535; path `^/[A-Za-z0-9._/-]{0,200}$`; no userinfo, query or fragment. The add and edit forms also accept `http://` and `https://` and store them as `ipp://` and `ipps://` (`PrintingRules::toIppAddress`, the same conversion as "add by address"); the agent only ever sees `ipp` or `ipps`. For a printer on a `cups` connector the backend builds it: `ipps://<host>:<ipp_port>/printers/<queue>` (`ipp://` when `use_tls` is false) |
 | `port` | integer 1-65535 |
@@ -236,7 +238,7 @@ sends neither field; an `smb` entry with one of them is an invalid payload):
 | `collate` | boolean | psk:DocumentCollate: psk:Collated, psk:Uncollated |
 | `quality` | `draft`, `normal`, `high` | psk:PageOutputQuality: psk:Draft, psk:Normal, psk:High |
 | `pages_per_sheet` | integer 1, 2, 4, 6, 9 or 16 | psk:JobNUpAllDocumentsContiguously: the option whose ScoredProperty psk:PagesPerSheet has that value |
-| `input_bin`, `media_type` | `{ns, name}` | psk:PageInputBin, psk:PageMediaType: that option |
+| `input_bin`, `media_type` | `{ns, name}` | input_bin: the first of psk:PageInputBin, psk:DocumentInputBin, psk:JobInputBin that the printer has and that offers that option (some printers, such as Xerox, report trays only as JobInputBin; the profile page lists the trays of that feature under "Paper tray", `PrintCaptureService::TRAY_FEATURES`, and no agent change is needed). media_type: psk:PageMediaType (there is no job or document media type in the Print Schema). When no such feature has the option, the setting is reported as not supported. |
 | `vendor` | list of at most 20 `{feature:{ns,name}, option:{ns,name}}`, no feature twice | that feature: that option |
 | `ns` | URI, at most 200 characters, `^[A-Za-z][A-Za-z0-9+.-]*:[^\s"'<>]{1,190}$` | |
 | `name` | `^[A-Za-z_][A-Za-z0-9_.-]{0,99}$` | |
@@ -333,8 +335,8 @@ print server with `load printers = yes`, a new CUPS queue is shared as `\\<host>
 A Windows print server (or Samba without SSH) cannot be managed, but its shared printers can be listed so nobody types share names.
 `App\Services\Printing\Server\SmbShareLister` runs `smbclient -g -L <vetted ip> -N` (or `-A <auth file>`) on the DMS server
 (Symfony Process, argument array, no shell, 15 s timeout; package `samba-client` in `deploy/docker/php/Dockerfile`). The `-g` output marks the
-type of every share (`Printer|name|comment`), so disks, `IPC$` and hidden `$` shares are dropped; names that fail `PrintingRules::QUEUE`
-(for example with spaces) are dropped and counted; at most 500 shares. The connector `smb_print_server` has the optional fields `smb_user`
+type of every share (`Printer|name|comment`), so disks, `IPC$` and hidden `$` shares are dropped; names that fail `PrintingRules::SMB_SHARE`
+(for example with a quote or a slash) are dropped and counted and named on the page; names with single spaces are listed (they need agent 1.13.1 on the PC); at most 500 shares. The connector `smb_print_server` has the optional fields `smb_user`
 (`DOMAIN\user` or `user@domain`) and `smb_password` (a connector secret: stored encrypted, never shown again). Empty means anonymous.
 The password goes to smbclient only in an authentication file (0600, temp dir, deleted in `finally`), never on the command line, and is
 scrubbed from every error message; it is never logged or audited. Page: `GET admin/printing/servers/{id}/windows-shares` (ticked shares are
@@ -355,7 +357,7 @@ rename the share on the print server, or add the printer by its own network addr
 - PCs: Windows only (the DMS agent). Other systems are refused with the reason "does not run Windows".
 - Addresses: host names or IPv4. No IPv6, no WSD, no DNS-SD/Bonjour discovery, no SNMP probe.
 - `ipps` with a self-signed certificate works only when the PCs trust that certificate; DMS does not put it on the PCs.
-- Share and queue names: letters, digits, dot, dash and underscore (`PrintingRules::QUEUE`, the same rule in the agent).
+- Queue names: letters, digits, dot, dash and underscore (`PrintingRules::QUEUE`, the same rule in the agent). Shared printer (SMB) names may also contain single spaces (`PrintingRules::SMB_SHARE`), for agent 1.13.1 and newer; see Validation.
 
 ## Printers page and overview
 

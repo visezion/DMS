@@ -377,13 +377,14 @@ class ProtectionCommandValidator
         $validator = Validator::make($params, [
             'port' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'broadcast' => ['nullable', 'ipv4'],
+            'known_off' => ['nullable', 'boolean'],
         ]);
         $this->failIfInvalid($validator);
 
         return [
             'port' => (int) ($params['port'] ?? 9),
             'broadcast' => isset($params['broadcast']) ? (string) $params['broadcast'] : null,
-        ];
+        ] + (! empty($params['known_off']) ? ['known_off' => true] : []);
     }
 
     /**

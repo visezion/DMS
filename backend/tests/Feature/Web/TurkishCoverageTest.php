@@ -63,6 +63,72 @@ class TurkishCoverageTest extends TestCase
         return $urls;
     }
 
+    /** A package of $type with a version, its file and one install that succeeded on $device. */
+    private function packageFixture(string $type, Device $device, int $index): string
+    {
+        $package = \App\Models\PackageModel::query()->create([
+            'id' => (string) Str::uuid(), 'name' => 'Lab tool', 'slug' => 'lab-tool-'.$index, 'publisher' => 'Lab', 'package_type' => $type, 'is_active' => true,
+        ]);
+        $version = \App\Models\PackageVersion::query()->create([
+            'id' => (string) Str::uuid(), 'package_id' => $package->id, 'version' => '2.1.0', 'channel' => 'stable',
+            'install_args' => match ($type) {
+                'winget' => ['winget_id' => 'Lab.Tool', 'scope' => 'machine'],
+                'archive_bundle' => ['extract_to' => 'C:\\Apps\\Lab'],
+                'config_file' => ['config_target_path' => 'C:\\ProgramData\\Lab\\lab.json'],
+                default => null,
+            },
+            'detection_rules' => $type === 'msi' ? ['type' => 'product_code', 'product_code' => '{23170F69-40C1-2702-2409-000001000000}'] : ['type' => 'file', 'path' => 'C:\\Apps\\Lab\\lab.exe'],
+            'is_deprecated' => false,
+        ]);
+        if ($type !== 'winget') {
+            \App\Models\PackageFile::query()->create([
+                'id' => (string) Str::uuid(), 'package_version_id' => $version->id, 'file_name' => 'lab.'.($type === 'msi' ? 'msi' : 'exe'),
+                'source_uri' => 'uploaded://package-artifacts/x/lab', 'size_bytes' => 2048000, 'sha256' => str_repeat('a', 64),
+            ]);
+        }
+        $job = \App\Models\DmsJob::query()->create([
+            'id' => (string) Str::uuid(), 'job_type' => $type === 'winget' ? 'install_package' : 'install_exe', 'status' => 'completed', 'priority' => 100,
+            'payload' => ['package_version_id' => $version->id], 'target_type' => 'device', 'target_id' => $device->id,
+        ]);
+        \App\Models\JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $job->id, 'device_id' => $device->id, 'status' => 'success']);
+        $failed = \App\Models\DmsJob::query()->create([
+            'id' => (string) Str::uuid(), 'job_type' => 'uninstall_exe', 'status' => 'failed', 'priority' => 100,
+            'payload' => ['package_version_id' => $version->id], 'target_type' => 'device', 'target_id' => $device->id,
+        ]);
+        \App\Models\JobRun::query()->create(['id' => (string) Str::uuid(), 'job_id' => $failed->id, 'device_id' => $device->id, 'status' => 'failed']);
+
+        return $package->id;
+    }
+
+    /** The package page differs per package type (install fields) and once it has versions and installs: every variant is checked. */
+    public function test_the_package_page_is_fully_translated_for_every_package_type(): void
+    {
+        $this->actingAs($this->makeSuperAdmin());
+        $device = Device::query()->create([
+            'id' => (string) Str::uuid(), 'hostname' => 'LAB2-PC07', 'os_name' => 'Windows 11 Education', 'status' => 'online', 'last_seen_at' => now(),
+            'agent_version' => '1.14.0',
+        ]);
+        DeviceGroup::query()->create(['id' => (string) Str::uuid(), 'name' => 'Lab 2']);
+        $urls = [];
+        foreach (['exe', 'msi', 'winget', 'archive_bundle', 'config_file', 'custom'] as $i => $type) {
+            $urls[$type] = route('admin.packages.show', $this->packageFixture($type, $device, $i));
+        }
+        $urls['no versions'] = route('admin.packages.show', \App\Models\PackageModel::query()->create([
+            'id' => (string) Str::uuid(), 'name' => 'Lab tool', 'slug' => 'lab-tool-empty', 'publisher' => 'Lab', 'package_type' => 'exe', 'is_active' => true,
+        ])->id);
+        $localizer = app(UiTextLocalizer::class);
+        $missing = [];
+        foreach ($urls as $name => $url) {
+            $response = $this->withSession(['locale' => 'en'])->get($url);
+            $this->assertSame(200, $response->getStatusCode(), $name);
+            foreach ($localizer->untranslated((string) $response->getContent(), 'tr', [...self::DATA_WORDS, 'tool']) as $phrase) {
+                $missing[$phrase][] = $name;
+            }
+        }
+
+        $this->assertSame([], $missing, 'phrases on the package page have no Turkish translation');
+    }
+
     public function test_every_admin_page_is_fully_translated_into_turkish(): void
     {
         $this->actingAs($this->makeSuperAdmin());

@@ -481,7 +481,7 @@ class WindowsSignInTest extends TestCase
         $this->assertTrue($this->manager()->enabled());
         $log = AuditLog::query()->where('action', 'identity.logon.settings.updated')->latest('id')->firstOrFail();
         $this->assertSame('DMS login', $log->after['tile_label']);
-        $this->assertSame('Sign in with your school account', $log->before['tile_label']);
+        $this->assertSame('Sign in with your organization account', $log->before['tile_label']);
         $this->assertSame(1, AuditLog::query()->where('action', 'identity.logon.service.enabled')->count());
 
         // unchecking the box turns the service off again
@@ -620,11 +620,11 @@ class WindowsSignInTest extends TestCase
         $this->assertStringNotContainsString(self::RESET_PASSWORD, json_encode($job->payload));
         $this->assertSame(1, AuditLog::query()->where('action', 'identity.logon.job.queued')->count());
 
-        // University sign-in only: off by default, saved from the settings form, then carried in the next configure payload as a bool
+        // Organization sign-in only: off by default, saved from the settings form, then carried in the next configure payload as a bool
         $this->assertFalse(app(LogonSettings::class)->get('university_only'));
         $this->post(route('admin.identity.logon.settings.update'), $this->settingsInput(['university_only' => '1']))->assertRedirect()->assertSessionHasNoErrors();
         $this->assertTrue(app(LogonSettings::class)->get('university_only'));
-        $this->get(route('admin.identity.logon.settings'))->assertOk()->assertSee('University sign-in only');
+        $this->get(route('admin.identity.logon.settings'))->assertOk()->assertSee('Organization sign-in only');
         $this->post(route('admin.identity.logon.service.deploy'), ['action' => 'configure', 'device_ids' => [$device->id], 'public_base_url' => 'https://dms.school.example'])->assertRedirect()->assertSessionHasNoErrors();
         $latest = DmsJob::query()->where('job_type', 'identity_logon_configure')->where('target_id', $device->id)->latest('created_at')->latest('id')->get()->first(fn ($j) => ($j->payload['university_only'] ?? false) === true);
         $this->assertNotNull($latest);

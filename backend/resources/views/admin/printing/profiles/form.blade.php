@@ -32,7 +32,7 @@
         return '';
     };
     $labels = [
-        'color' => ['color' => 'Colour', 'mono' => 'Black and white', 'grayscale' => 'Grayscale'],
+        'color' => ['color' => 'Color', 'mono' => 'Black and white', 'grayscale' => 'Grayscale'],
         'duplex' => ['one_sided' => 'One-sided', 'long_edge' => 'Two-sided, flip on long edge', 'short_edge' => 'Two-sided, flip on short edge'],
         'orientation' => ['portrait' => 'Portrait', 'landscape' => 'Landscape'],
         'quality' => ['draft' => 'Draft', 'normal' => 'Normal', 'high' => 'High'],
@@ -86,7 +86,7 @@
                     @php
                         $pid = (string) $printer->id;
                         $capture = $captureFor[$pid] ?? null;
-                        $bins = PrintCaptureService::optionsOf($capture, 'PageInputBin');
+                        $bins = PrintCaptureService::optionsOf($capture, PrintCaptureService::TRAY_FEATURES);
                         $media = PrintCaptureService::optionsOf($capture, 'PageMediaType');
                         $vendor = PrintCaptureService::vendorFeatures($capture);
                         $isShared = $printer->kind === 'smb';
@@ -109,7 +109,7 @@
                                     <button type="button" class="ds-btn ds-btn--ghost ds-btn--sm" data-preset="clear">Leave all as they are</button>
                                 </div>
                                 <div class="grid gap-3 sm:grid-cols-4">
-                                    <label class="text-xs">Colour<select name="printers[{{ $pid }}][settings][color]" class="mt-1 w-full rounded border-slate-300 text-sm" data-setting="color"><option value="">Leave as it is</option>@foreach ($labels['color'] as $val => $label)<option value="{{ $val }}" @selected($setting($pid, 'color') === $val)>{{ $label }}</option>@endforeach</select></label>
+                                    <label class="text-xs">Color<select name="printers[{{ $pid }}][settings][color]" class="mt-1 w-full rounded border-slate-300 text-sm" data-setting="color"><option value="">Leave as it is</option>@foreach ($labels['color'] as $val => $label)<option value="{{ $val }}" @selected($setting($pid, 'color') === $val)>{{ $label }}</option>@endforeach</select></label>
                                     <label class="text-xs">Two-sided<select name="printers[{{ $pid }}][settings][duplex]" class="mt-1 w-full rounded border-slate-300 text-sm" data-setting="duplex"><option value="">Leave as it is</option>@foreach ($labels['duplex'] as $val => $label)<option value="{{ $val }}" @selected($setting($pid, 'duplex') === $val)>{{ $label }}</option>@endforeach</select></label>
                                     <label class="text-xs">Paper size<select name="printers[{{ $pid }}][settings][paper_size]" class="mt-1 w-full rounded border-slate-300 text-sm" data-setting="paper_size"><option value="">Leave as it is</option>@foreach (PrintSettings::PAPER_LABELS as $val => $label)<option value="{{ $val }}" translate="no" @selected($setting($pid, 'paper_size') === $val)>{{ $label }}</option>@endforeach</select></label>
                                     <label class="text-xs">Orientation<select name="printers[{{ $pid }}][settings][orientation]" class="mt-1 w-full rounded border-slate-300 text-sm" data-setting="orientation"><option value="">Leave as it is</option>@foreach ($labels['orientation'] as $val => $label)<option value="{{ $val }}" @selected($setting($pid, 'orientation') === $val)>{{ $label }}</option>@endforeach</select></label>
@@ -186,11 +186,11 @@
             @php $pc = (string) $v('papercut_mode', 'inherit'); $server = (array) ($profile->papercut_server ?? []); @endphp
             <div class="mt-3 grid gap-3 sm:grid-cols-3">
                 <fieldset class="text-sm sm:col-span-3">
-                    <label class="flex items-center gap-2"><input type="radio" name="papercut_mode" value="inherit" @checked($pc === 'inherit')> Use the organisation's PaperCut setting</label>
+                    <label class="flex items-center gap-2"><input type="radio" name="papercut_mode" value="inherit" @checked($pc === 'inherit')> Use the organization's PaperCut setting</label>
                     <label class="mt-1 flex items-center gap-2"><input type="radio" name="papercut_mode" value="on" @checked($pc === 'on')> Use this PaperCut server</label>
                     <label class="mt-1 flex items-center gap-2"><input type="radio" name="papercut_mode" value="off" @checked($pc === 'off')> Take the DMS PaperCut settings off these PCs</label>
                 </fieldset>
-                <label class="text-xs sm:col-span-2">PaperCut server name or IPv4 address (empty: the organisation's server)<input id="field-papercut_server" name="papercut_host" value="{{ old('papercut_host', ($server['server-name'] ?? '') !== '' ? $server['server-name'] : ($server['server-ip'] ?? '')) }}" maxlength="253" class="mt-1 w-full rounded {{ $bc('papercut_server') }} text-sm"><x-printing.field-error name="papercut_server" /><x-printing.field-error name="papercut_mode" /></label>
+                <label class="text-xs sm:col-span-2">PaperCut server name or IPv4 address (empty: the organization's server)<input id="field-papercut_server" name="papercut_host" value="{{ old('papercut_host', ($server['server-name'] ?? '') !== '' ? $server['server-name'] : ($server['server-ip'] ?? '')) }}" maxlength="253" class="mt-1 w-full rounded {{ $bc('papercut_server') }} text-sm"><x-printing.field-error name="papercut_server" /><x-printing.field-error name="papercut_mode" /></label>
                 <label class="text-xs">Port<input name="papercut_port" value="{{ old('papercut_port', $server['server-port'] ?? '9191') }}" inputmode="numeric" class="mt-1 w-full rounded {{ $bc('papercut_server') }} text-sm"></label>
             </div>
         </section>

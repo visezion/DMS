@@ -86,7 +86,7 @@ class RelayAdminTest extends TestCase
         $this->assertSame(1, RelayEnrolmentToken::query()->where('relay_uuid', $relay->id)->count());
 
         // the token is shown once: a reload has no trace of it, and the database holds only its hash
-        $this->actingAs($manager)->get(route('admin.relays.index'))->assertOk()->assertDontSee('dmsr_')->assertSee('Waiting for enrolment');
+        $this->actingAs($manager)->get(route('admin.relays.index'))->assertOk()->assertDontSee('dmsr_')->assertSee('Waiting for enrollment');
         $this->assertStringNotContainsString('dmsr_', json_encode(DB::table('relay_enrolment_tokens')->get()->all()));
 
         foreach (['relay.create', 'relay.token.create'] as $action) {

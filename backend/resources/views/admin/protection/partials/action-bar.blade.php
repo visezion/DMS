@@ -48,7 +48,7 @@
                 <span>{{ $bulkLabel }} ({{ number_format($bulkTotal) }} {{ \Illuminate\Support\Str::plural('device', $bulkTotal) }}).</span>
             </label>
         @endif
-        <p class="mt-2 text-[11px] text-slate-500">Before anything is sent you see exactly how many PCs are affected and give a reason. Options this engine build refuses are shown greyed out.</p>
+        <p class="mt-2 text-[11px] text-slate-500">Before anything is sent you see exactly how many PCs are affected and give a reason. Options this engine build refuses are shown grayed out.</p>
     </div>
 
     @unless ($fixedDevice)

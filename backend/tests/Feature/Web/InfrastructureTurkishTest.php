@@ -39,7 +39,7 @@ class InfrastructureTurkishTest extends TestCase
         foreach (app(UiTextLocalizer::class)->untranslated($html, 'tr', self::DATA_WORDS) as $phrase) {
             // Generated tokens, file names and the raw folder error carried over in the session are data, not UI text.
             // Page headings built from admin data (a room name, an asset tag and name) sit in shared layout components.
-            if (preg_match('/^(Lab 1|AST-\d+ - (Projector A|Old PC))( - (Classrooms|Assets) · DMS)?$/u', $phrase)) {
+            if (preg_match('/^(Lab 1|AST-\d+ - (Projector A|Old PC))( - (Rooms|Assets) · DMS)?$/u', $phrase)) {
                 continue;
             }
             if (preg_match('/^(dmsr_\S+|\S+\.dmsb|Folder \'.*)$/', $phrase)) {
@@ -152,12 +152,12 @@ class InfrastructureTurkishTest extends TestCase
         // ---- messages flashed by the actions (fixed text, numbers filled in) ----
         $flashes = [
             'Screen lock sent to 2 PC(s).', 'Unlock sent to 2 PC(s).', 'Message sent to 2 PC(s).', 'Sign-out sent to 2 PC(s).', 'Restart sent to 2 PC(s).', 'Shutdown sent to 2 PC(s).',
-            'The class was ended. Profiles are being taken off and the PCs are being reset.', 'Room saved.', 'Room deleted.', 'Lab profile saved.', 'Lab profile deleted.', 'Class added to the timetable.',
-            'The class series was cancelled.', 'That class was cancelled.', 'There are no PCs in this room to act on.',
+            'The session was ended. Profiles are being taken off and the PCs are being reset.', 'Room saved.', 'Room deleted.', 'Room profile saved.', 'Room profile deleted.', 'Session added to the bookings.',
+            'The session series was canceled.', 'That session was canceled.', 'There are no PCs in this room to act on.',
             'Subnet 198.51.100.0/24 added.', 'Use the form 192.168.10.0/24.', 'Saved.', 'Switch added. Use "Poll now" to read it.', 'Switch removed.', 'Rule removed.', 'Rule saved.',
             'Asset added: AST-00009', 'Saved. 3 field(s) changed and recorded in the history.', 'Nothing changed.', 'Recorded in the history.', 'The asset is now retired.', 'The asset is now disposed.',
-            'Import done: 1 created, 1 updated.', 'Licence added.', 'Licence saved.', 'Licence removed.', 'Planning thresholds saved.',
-            'Relay updated.', 'Encryption key set. The server keeps only the public half. Older backups can only be opened with the key they were made with.', 'Inventory sync done: 3 asset(s) created, 2 updated.', 'Discovery queued (it reads its own network information, nothing is sent): PC-01', 'Relay registered. Copy the token now: it is shown once.', 'Open enrolment tokens revoked.', 'Relay enabled.',
+            'Import done: 1 created, 1 updated.', 'License added.', 'License saved.', 'License removed.', 'Planning thresholds saved.',
+            'Relay updated.', 'Encryption key set. The server keeps only the public half. Older backups can only be opened with the key they were made with.', 'Inventory sync done: 3 asset(s) created, 2 updated.', 'Discovery queued (it reads its own network information, nothing is sent): PC-01', 'Relay registered. Copy the token now: it is shown once.', 'Open enrollment tokens revoked.', 'Relay enabled.',
             'Backup created.', 'Backup failed. The reason is in the list below.', 'Verification failed. The reason is in the list below.', 'Restore drill passed (5 checks, 0.4 s).', 'Backup settings saved.',
             'A relay id may only hold letters, digits, dots, dashes and underscores, and must start with a letter or digit (for example branch-north).',
             'The warranty cannot end before the purchase date.', 'the warranty cannot end before the purchase date.',

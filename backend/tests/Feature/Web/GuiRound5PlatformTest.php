@@ -153,10 +153,12 @@ class GuiRound5PlatformTest extends TestCase
         $this->assertStringContainsString('function updateMetrics', $page);
     }
 
-    public function test_the_runbooks_note_is_a_visible_alert_on_a_turkish_page_only(): void
+    public function test_no_english_reference_note_while_every_guide_has_a_turkish_copy(): void
     {
+        // Every embedded guide has a .tr.md copy (DocsTranslationSyncTest), so the English-reference note stays hidden.
         $tr = $this->withSession(['locale' => 'tr'])->get(route('admin.docs'))->assertOk();
-        $tr->assertSee('data-runbooks-english-only', false)->assertSee('İngilizce başvuru')->assertSee('ds-alert', false);
+        $tr->assertDontSee('data-runbooks-english-only', false);
+        $this->assertSame(4, substr_count($tr->getContent(), '<article lang="tr" translate="no" class="dk-runbook'));
         $this->withSession(['locale' => 'en'])->get(route('admin.docs'))->assertOk()->assertDontSee('data-runbooks-english-only', false);
     }
 }

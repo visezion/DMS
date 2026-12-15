@@ -19,6 +19,25 @@ The current version is in [`VERSION`](../VERSION). Every version has a section i
 Version 1.0.0 is planned once a pilot has passed and the items under "Not tested yet" in the changelog have been tested on
 real machines.
 
+### Road to 1.0.0: what is tested on real machines
+
+Updated with every release. "Tested" means run on a real server or PC, not only in automated tests.
+
+| Item (changelog "Not tested yet") | Status | How it was tested / what it needs |
+|---|---|---|
+| Ubuntu install and upgrade (Docker, PostgreSQL) | Tested | Fresh install on a wiped Ubuntu 24.04 server (0.10.2), then every release with `dmsctl upgrade` (last: 0.13.0 on 2026-12-14). |
+| Ubuntu backup and restore | Tested 2026-12-14 | `dmsctl backup` (encrypted, mode 600, no secret readable) then `dmsctl restore --verify` and `--yes` on the same server: a value written after the backup was gone, all counts matched, the dashboard came back. Restoring onto a different server is not tested yet. |
+| Production mode (HTTPS only) on Ubuntu | Tested | `dmsctl mode production` on the test server (0.10.2). |
+| A Windows PC enrolled to an Ubuntu server, running jobs | Tested | Windows 11 PC, December 2026: policies, packages, printing, PaperCut client install. |
+| Real print servers | Partly tested | CUPS IPP queue and a Windows print server's shared printers (0.13.0). A live PaperCut server needs the customer's keys. |
+| Printing: default printer for a standard user, settings after a restart, removing every profile | Not tested | Needs the test PC: a restart and a sign-in with a standard account. |
+| Upgrade without errors while people use the dashboard | Tested 2026-12-14 | Before: recreating the app container gave 187 errors in 40 seconds; after the startup fix: none. |
+| Offline sign-in grace | Not tested | Needs a domain PC that signed in once, then a sign-in without the server. |
+| Several domain controllers | Not tested | Needs a second domain controller in the lab. |
+| Command jobs approved by two people | Not tested | Needs two real administrators (never one person with two accounts). |
+| Native Protection (experimental) and re-imaging on physical PCs | Not tested | Destructive: needs a spare physical PC and the owner's explicit go-ahead. |
+| Load of a large site on the Linux server | Not tested | Needs a load test that simulates many PCs checking in. |
+
 ## What protects `main` and a release
 
 | Workflow | Runs on | Checks |
@@ -54,6 +73,15 @@ licence policy" to pass, and do not allow force pushes. Settings > Tags (ruleset
    published; release a new PATCH version instead.
 5. For a pre-release, tag `vX.Y.Z-rc.N` with `VERSION` set to `X.Y.Z-rc.N`. It is published as a pre-release and is not
    deployed.
+
+## Signing
+
+The Windows zips in a GitHub release are **unsigned**, and no signing key may ever be given to GitHub. Authenticode signing
+happens on the DMS server: when a server builds an agent (Agent delivery, Build and Register, or `dms:agent:release build`) it
+signs the DMS programs with its own code-signing certificate, verifies the signatures and then takes the package hash. The agent
+installs that certificate on the PCs, for code signing only. This gives a verified publisher on the PCs of that server and tamper
+evidence; it does not give SmartScreen or antivirus reputation. See `docs/strategy/SETUP_AND_PKI.md` (Agent code signing).
+A release that raises the agent feature level (`AgentVersionGuard::SOURCE_FEATURE_LEVEL`) needs a new agent build on each server.
 
 ## Installing and upgrading a server
 
@@ -100,7 +128,7 @@ with a person approving each deployment.
 5. From now on every stable release is offered for deployment right after it is published. To install a release by hand:
    Actions > Deploy > Run workflow > tag `vX.Y.Z`.
 
-The server must be reachable over SSH from GitHub's runners. If it is only reachable inside the campus network, run a
+The server must be reachable over SSH from GitHub's runners. If it is only reachable inside the site network, run a
 [self-hosted runner](https://docs.github.com/actions/hosting-your-own-runners) inside it (free) and change `runs-on` of the
 deploy job, or keep upgrading by hand with `sudo dmsctl upgrade`.
 

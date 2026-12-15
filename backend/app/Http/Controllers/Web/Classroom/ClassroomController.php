@@ -31,7 +31,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
-/** Classroom pages: the teacher console, rooms, lab profiles, the timetable and the usage report. Students have no access to any of it. */
+/** Room pages: the host console, rooms, room profiles, the bookings and the usage report. Users have no access to any of it. */
 class ClassroomController extends Controller
 {
     public function __construct(private readonly ClassroomControl $control, private readonly ClassroomScheduler $scheduler, private readonly AuditLogger $audit)
@@ -93,14 +93,14 @@ class ClassroomController extends Controller
         ]);
     }
 
-    // ---- teacher console -------------------------------------------------------------------------------------------
+    // ---- host console -------------------------------------------------------------------------------------------
 
     public function room(Request $request, string $roomId): View
     {
         $user = $this->viewer($request);
         $room = ClassroomRoom::query()->findOrFail($roomId);
         $controls = $this->control->canControl($user, $room);
-        abort_unless($controls || $user->hasPermission('classroom.view'), 403, 'You can open this room while one of your own classes is running in it.');
+        abort_unless($controls || $user->hasPermission('classroom.view'), 403, 'You can open this room while one of your own sessions is running in it.');
 
         return view('admin.classroom.room', ['room' => $room, 'run' => $this->control->activeRun($room), 'controls' => $controls, 'state' => $this->liveState($room), 'can' => $this->can($user), 'maxLock' => (int) config('classroom.max_lock_minutes', 120)]);
     }
@@ -186,7 +186,7 @@ class ClassroomController extends Controller
             $this->control->endClass($u, $r);
 
             return 0;
-        }, 'The class was ended. Profiles are being taken off and the PCs are being reset.');
+        }, 'The session was ended. Profiles are being taken off and the PCs are being reset.');
     }
 
     private function act(Request $request, string $roomId, Closure $action, string $okFormat): RedirectResponse
@@ -282,7 +282,7 @@ class ClassroomController extends Controller
         $user = $this->manager($request);
         $room = ClassroomRoom::query()->findOrFail($roomId);
         if (ClassroomSession::query()->where('room_id', $room->id)->where('status', 'active')->exists()) {
-            return back()->with('classroom_error', ['code' => 'room_in_use', 'message' => 'Cancel the timetable sessions of this room first.']);
+            return back()->with('classroom_error', ['code' => 'room_in_use', 'message' => 'Cancel the booked sessions of this room first.']);
         }
         ClassroomRoomDevice::query()->where('room_id', $room->id)->delete();
         $room->delete();
@@ -331,7 +331,7 @@ class ClassroomController extends Controller
         ])->save();
         $this->audit->log($profileId ? 'classroom.profile.update' : 'classroom.profile.create', 'classroom_profile', $profile->id, null, ['name' => $profile->name, 'exam_mode' => $profile->exam_mode], $user->id);
 
-        return back()->with('status', 'Lab profile saved.');
+        return back()->with('status', 'Room profile saved.');
     }
 
     public function deleteProfile(Request $request, string $profileId): RedirectResponse
@@ -339,15 +339,15 @@ class ClassroomController extends Controller
         $user = $this->manager($request);
         $profile = ClassroomProfile::query()->findOrFail($profileId);
         if (ClassroomSession::query()->where('profile_id', $profile->id)->where('status', 'active')->exists()) {
-            return back()->with('classroom_error', ['code' => 'profile_in_use', 'message' => 'This profile is used by timetable sessions. Cancel them or change their profile first.']);
+            return back()->with('classroom_error', ['code' => 'profile_in_use', 'message' => 'This profile is used by booked sessions. Cancel them or change their profile first.']);
         }
         $profile->delete();
         $this->audit->log('classroom.profile.delete', 'classroom_profile', $profileId, ['name' => $profile->name], null, $user->id);
 
-        return back()->with('status', 'Lab profile deleted.');
+        return back()->with('status', 'Room profile deleted.');
     }
 
-    // ---- timetable -------------------------------------------------------------------------------------------------
+    // ---- bookings -------------------------------------------------------------------------------------------------
 
     public function timetable(Request $request): View
     {
@@ -380,14 +380,14 @@ class ClassroomController extends Controller
         $zone = $this->orgTimezoneSet() ? (string) config('app.timezone', 'UTC') : (($data['browser_timezone'] ?? null) ?: (string) config('app.timezone', 'UTC'));
         $start = CarbonImmutable::parse($data['starts_at'], $zone)->utc();
         if ($data['recurrence'] !== 'none' && empty($data['recurrence_until'])) {
-            return back()->withInput()->with('classroom_error', ['code' => 'until_required', 'message' => 'A repeating class needs an end date.']);
+            return back()->withInput()->with('classroom_error', ['code' => 'until_required', 'message' => 'A repeating session needs an end date.']);
         }
-        // "Weekly until 1 Dec" for a class starting on 8 Dec was saved and meant nothing (GUI test).
+        // "Weekly until 1 Dec" for a session starting on 8 Dec was saved and meant nothing (GUI test).
         if ($data['recurrence'] !== 'none' && CarbonImmutable::parse($data['recurrence_until'], $zone)->endOfDay()->utc()->lessThan($start)) {
-            return back()->withInput()->with('classroom_error', ['code' => 'until_before_start', 'message' => 'The end date of a repeating class cannot be before its first class.']);
+            return back()->withInput()->with('classroom_error', ['code' => 'until_before_start', 'message' => 'The end date of a repeating session cannot be before its first session.']);
         }
         if ($start->addMinutes((int) $data['duration_minutes'])->lessThanOrEqualTo(now()) && $data['recurrence'] === 'none') {
-            return back()->withInput()->with('classroom_error', ['code' => 'in_the_past', 'message' => 'That class is already over.']);
+            return back()->withInput()->with('classroom_error', ['code' => 'in_the_past', 'message' => 'That session is already over.']);
         }
         $session = new ClassroomSession([
             'id' => (string) Str::orderedUuid(), 'title' => $data['title'], 'course_code' => $data['course_code'] ?? null, 'room_id' => $room->id,
@@ -403,7 +403,7 @@ class ClassroomController extends Controller
         $this->audit->log('classroom.session.create', 'classroom_session', $session->id, null, ['title' => $session->title, 'room' => $room->name, 'recurrence' => $session->recurrence], $user->id);
         $this->scheduler->materialize(CarbonImmutable::now());
 
-        return back()->with('status', 'Class added to the timetable.');
+        return back()->with('status', 'Session added to the bookings.');
     }
 
     /** Looks at the next 12 weeks of occurrences for an overlap with other active sessions in the same room. */
@@ -439,7 +439,7 @@ class ClassroomController extends Controller
         }
         $this->audit->log('classroom.session.cancel', 'classroom_session', $session->id, null, ['title' => $session->title], $user->id);
 
-        return back()->with('status', 'The class series was cancelled.');
+        return back()->with('status', 'The session series was canceled.');
     }
 
     public function cancelRun(Request $request, string $runId): RedirectResponse
@@ -447,7 +447,7 @@ class ClassroomController extends Controller
         $user = $this->manager($request);
         $this->scheduler->cancel(ClassroomRun::query()->findOrFail($runId), $user->id);
 
-        return back()->with('status', 'That class was cancelled.');
+        return back()->with('status', 'That session was canceled.');
     }
 
     // ---- usage -----------------------------------------------------------------------------------------------------
