@@ -381,7 +381,11 @@
     // checks the target route's own permission middleware, so no link ends in a 403.
     $navContext = \App\Support\Navigation\NavContext::forRequest();
     $navFlags = $navContext->flags();
-    $navGroups = \App\Support\Navigation\AdminNavigation::visible($navContext->canClosure(), $navFlags);
+    // "Getting started" leaves the sidebar at 100% (cached check); on the page itself it stays so the menu shows where you are.
+    if (auth()->user() && ! request()->routeIs('admin.getting-started*')) {
+        $navFlags['setup_complete'] = app(\App\Services\Setup\GettingStartedGuide::class)->setupComplete(auth()->user(), $navContext);
+    }
+    $navGroups =\App\Support\Navigation\AdminNavigation::visible($navContext->canClosure(), $navFlags);
     $navCurrent = \App\Support\Navigation\AdminNavigation::current($navGroups);
     $breadcrumbs = \App\Support\Navigation\Breadcrumbs::trail($navGroups, request()->route()?->getName(), $heading ?? $title ?? null, route('admin.dashboard'));
     // A ticket page ends the trail with the ticket number, so the reader knows which ticket it is.

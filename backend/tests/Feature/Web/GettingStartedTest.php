@@ -159,6 +159,22 @@ class GettingStartedTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'setup.production_ready.withdrawn']);
     }
 
+    public function test_the_menu_entry_leaves_the_sidebar_at_100_percent_and_comes_back_when_a_step_breaks(): void
+    {
+        $menuLink = 'href="'.route('admin.getting-started').'"';
+        $this->get(route('admin.devices'))->assertOk()->assertSee($menuLink, false);
+
+        $this->completeRequiredSteps();
+        $this->get(route('admin.getting-started'))->assertOk(); // Opening the guide refreshes the cached answer at once.
+        $this->get(route('admin.devices'))->assertOk()->assertDontSee($menuLink, false);
+        // On the page itself the entry stays, so the menu shows where you are.
+        $this->get(route('admin.getting-started'))->assertOk()->assertSee('data-getting-started-status="complete"', false)->assertSee($menuLink, false);
+
+        BackupRun::query()->delete();
+        $this->get(route('admin.getting-started'))->assertOk();
+        $this->get(route('admin.devices'))->assertOk()->assertSee($menuLink, false);
+    }
+
     public function test_the_overview_banner_can_be_hidden_and_shown_again_and_the_page_stays_in_the_menu(): void
     {
         $this->get(route('admin.dashboard'))->assertOk()

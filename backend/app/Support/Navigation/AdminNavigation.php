@@ -29,7 +29,8 @@ final class AdminNavigation
             [
                 'key' => 'overview', 'label' => null, 'icon' => 'layout-dashboard', 'flat' => true, 'items' => [
                     self::item('overview', 'Overview', 'admin.dashboard', ['admin.dashboard'], 'layout-dashboard'),
-                    self::item('getting-started', 'Getting started', 'admin.getting-started', ['admin.getting-started*'], 'list-checks'),
+                    // Hidden once every required setup step is done; it comes back if one stops being done.
+                    self::item('getting-started', 'Getting started', 'admin.getting-started', ['admin.getting-started*'], 'list-checks', ['unless' => 'setup_complete']),
                 ],
             ],
             [
@@ -237,6 +238,10 @@ final class AdminNavigation
     {
         $only = $node['only'] ?? null;
         if ($only !== null && empty($flags[$only])) {
+            return false;
+        }
+        $unless = $node['unless'] ?? null;
+        if ($unless !== null && ! empty($flags[$unless])) {
             return false;
         }
         foreach ($node['perm'] ?? [] as $anyOf) {

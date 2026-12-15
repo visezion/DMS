@@ -52,26 +52,6 @@
             @if (auth()->user()?->hasPermission('devices.write'))<p class="mt-3"><a href="{{ route('admin.enroll-devices') }}"class="ds-btn ds-btn--primary">Enroll devices</a></p>@endif
         </x-protection.empty>
     @else
-        @php
-            $protectedNow = (int) $groupCounts[PlainStatus::GROUP_PROTECTED];
-            $attentionNow = (int) $groupCounts[PlainStatus::GROUP_ATTENTION];
-            $offlineNow = (int) $groupCounts[PlainStatus::GROUP_OFFLINE];
-            $heroTone = $attentionNow > 0 ? 'warning' : ($offlineNow > 0 ? 'neutral' : 'success');
-            $heroIcon = $attentionNow > 0 ? 'triangle-alert' : ($offlineNow > 0 ? 'power' : 'shield-check');
-            $heroTitle = $attentionNow > 0 ? 'Some computers need attention' : ($offlineNow > 0 ? 'Offline computers cannot be confirmed' : 'All computers are protected');
-        @endphp
-        <x-ui.hero :tone="$heroTone" :icon="$heroIcon" eyebrow="Protection status" :title="$heroTitle" data-overview-hero="{{ $heroTone }}">
-            <p class="text-sm text-slate-600"><span>{{ $protectedNow }} of {{ $total }} computers are protected</span></p>
-            <div class="mt-3 flex flex-wrap items-center gap-2">
-                <a href="{{ $groupLinks[PlainStatus::GROUP_ATTENTION] }}" class="ds-btn ds-btn--primary">Needs attention</a>
-                <a href="{{ route('admin.protection.devices') }}" class="ds-btn ds-btn--secondary">All computers</a>
-            </div>
-            <x-slot:aside>
-                <div class="flex items-center justify-center sm:justify-end">
-                    <x-ui.progress ring :value="$protectedNow" :max="$total" :tone="$heroTone === 'success' ? 'success' : ($attentionNow > 0 ? 'warning' : null)" label="Computers confirmed protected" sub="protected" />
-                </div>
-            </x-slot:aside>
-        </x-ui.hero>
 
         <section aria-label="How many computers are in each state">
             <p class="mb-2 text-sm text-slate-600">{{ number_format($total) }} {{ \Illuminate\Support\Str::plural('computer', $total) }} in total. Select a box to see which ones.</p>

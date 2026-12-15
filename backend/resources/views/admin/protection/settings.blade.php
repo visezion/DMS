@@ -7,12 +7,6 @@
     $passwordErrors = $errors->getBag('password');
 @endphp
 <x-protection.page title="Protection settings" description="Limits, warnings and PC password" help="Limits and warning levels, and the local password PCs ask for before someone at the keyboard can change protection.">
-    <x-ui.hero :tone="$password['configured'] ? 'success' : 'warning'" :icon="$password['configured'] ? 'key-round' : 'lock-keyhole'" eyebrow="Local password" :title="$password['configured'] ? 'PCs ask for a password before protection changes' : 'PCs do not ask for a password yet'" data-settings-hero="{{ $password['configured'] ? 'set' : 'not-set' }}">
-        <div class="flex flex-wrap items-center gap-2">
-            <x-ui.badge :tone="$password['configured'] ? 'success' : 'warning'" :label="$password['configured'] ? 'Password set' : 'No password'" />
-            <a href="#console-password" class="ds-btn ds-btn--secondary">{{ $password['configured'] ? 'Change the password' : 'Set a password' }}</a>
-        </div>
-    </x-ui.hero>
 
     <form method="POST" action="{{ route('admin.protection.settings.update') }}" class="space-y-5">
         @csrf

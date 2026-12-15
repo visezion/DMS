@@ -23,6 +23,7 @@ use App\Support\Navigation\NavContext;
 use App\Support\ServerMode;
 use App\Support\Tenancy;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -62,6 +63,28 @@ final class GettingStartedGuide
         private readonly BackupSettings $backups,
         private readonly PrintingSettings $printing,
     ) {
+    }
+
+    /** How long the sidebar trusts the last "every required step is done" answer before checking again. */
+    public const COMPLETE_CACHE_SECONDS = 300;
+
+    /**
+     * True when every required step is done (the guide shows 100%). The sidebar hides "Getting started" then; the page itself, the
+     * Overview banner and quick search still reach it. Cached per tenant and user because the checks look at certificates,
+     * backups and services, which is too much for every page load; opening the guide refreshes the answer at once.
+     */
+    public function setupComplete(User $user, NavContext $nav): bool
+    {
+        try {
+            return (bool) Cache::remember(self::completeCacheKey($user), self::COMPLETE_CACHE_SECONDS, fn (): bool => $this->build($user, $nav)['readiness']['missing'] === []);
+        } catch (Throwable) {
+            return false; // Keep the menu entry when the answer is unknown.
+        }
+    }
+
+    private static function completeCacheKey(User $user): string
+    {
+        return 'getting-started.complete.'.(Tenancy::currentId() ?? 'platform').'.'.$user->id;
     }
 
     public static function stepKeys(): array
@@ -121,6 +144,8 @@ final class GettingStartedGuide
         }
 
         $missing = array_values(array_filter($required, fn (array $s): bool => ! $s['done']));
+        // Every build refreshes what the sidebar uses to hide "Getting started" (see setupComplete()).
+        Cache::put(self::completeCacheKey($user), $missing === [], self::COMPLETE_CACHE_SECONDS);
 
         return [
             'phases' => $phases,
