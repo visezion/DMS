@@ -16,7 +16,7 @@
             </div>
         @endif
 
-        <x-ui.card title="Filters">
+        <x-ui.card title="Filters" icon="sliders-horizontal">
             <form method="GET" action="{{ route('admin.identity.logon.activity') }}" class="grid gap-3 md:grid-cols-3 lg:grid-cols-6 items-end">
                 <x-ui.field label="Time window"><select class="ds-select" name="window">@foreach (['1h' => 'Last hour', '24h' => 'Last 24 hours', '7d' => 'Last 7 days', '30d' => 'Last 30 days'] as $k => $label)<option value="{{ $k }}" @selected($filters['window'] === $k)>{{ $label }}</option>@endforeach</select></x-ui.field>
                 <x-ui.field label="Result"><select class="ds-select" name="result"><option value="">All</option><option value="success" @selected(($filters['result'] ?? '') === 'success')>Successful</option><option value="failed" @selected(($filters['result'] ?? '') === 'failed')>Failed</option></select></x-ui.field>
@@ -24,7 +24,7 @@
                 <x-ui.field label="Computer"><input class="ds-input" name="computer" value="{{ $filters['computer'] ?? '' }}" maxlength="190"></x-ui.field>
                 <x-ui.field label="From (optional)"><input class="ds-input" type="datetime-local" name="from" value="{{ is_string(request()->query('from')) ? request()->query('from') : '' }}"></x-ui.field>
                 <x-ui.field label="To (optional)"><input class="ds-input" type="datetime-local" name="to" value="{{ is_string(request()->query('to')) ? request()->query('to') : '' }}"></x-ui.field>
-                <div class="md:col-span-3 lg:col-span-6"><x-ui.button type="submit" variant="primary">Apply</x-ui.button></div>
+                <div class="md:col-span-3 lg:col-span-6"><x-ui.button type="submit" variant="primary" icon="search">Apply</x-ui.button></div>
             </form>
         </x-ui.card>
 
@@ -35,7 +35,7 @@
             <x-ui.stat label="95th percentile latency" :value="$fmt($stats['p95_latency_ms'])" data-kpi="p95" />
         </div>
 
-        <x-ui.card :title="$stats['hourly'] ? 'Sign-ins per hour' : 'Sign-ins per day'" description="Successful (accent) and failed (red) sign-ins.">
+        <x-ui.card icon="activity" :title="$stats['hourly'] ? 'Sign-ins per hour' : 'Sign-ins per day'" description="Successful (accent) and failed (red) sign-ins.">
             <svg viewBox="0 0 {{ $w }} {{ $h + 22 }}" role="img" aria-label="Sign-ins over time" style="width:100%;height:auto" data-activity-chart>
                 @foreach ($series as $i => $p)
                     @php
@@ -54,7 +54,7 @@
             </svg>
         </x-ui.card>
 
-        <x-ui.card title="Sign-in attempts" flush>
+        <x-ui.card title="Sign-in attempts" icon="list-checks" flush>
             <div class="ds-table-wrap">
                 <table class="ds-table" data-activity-table>
                     <thead><tr><th>Time</th><th>User</th><th>Computer</th><th>Action</th><th>Result</th><th>Reason</th><th>Latency</th></tr></thead>
@@ -70,7 +70,7 @@
                                 <td>{{ $e->latency_ms !== null ? $e->latency_ms.' ms' : '-' }}</td>
                             </tr>
                         @empty
-                            <tr><td colspan="7">No sign-in attempts in this period.</td></tr>
+                            <tr><td colspan="7"><x-ui.empty icon="activity" title="No sign-in attempts in this period." text="Try a longer time window or clear the filters." /></td></tr>
                         @endforelse
                     </tbody>
                 </table>

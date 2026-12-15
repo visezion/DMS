@@ -1,38 +1,52 @@
 <x-admin-layout title="My security keys" heading="My security keys">
-    @php $inputClass = 'mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm'; @endphp
     <x-ui.page-header title="Security keys and passkeys" description="Hardware keys and passkeys" help="Use a hardware key or a passkey as your second step when signing in to the console. You can register several (keep a spare). The authenticator app and recovery codes keep working." icon="fingerprint" />
     @if($errors->has('keys'))<x-ui.alert tone="danger">{{ $errors->first('keys') }}</x-ui.alert>@endif
 
-    @if($newCodes)
-        <div class="rounded-2xl border border-amber-300 bg-amber-50 p-4 mb-4" data-recovery-codes>
-            <h3 class="font-semibold">Your recovery codes</h3>
-            <p class="text-xs text-amber-900 mt-1">Each works once if you lose your key or phone. Store them somewhere safe; they are not shown again.</p>
-            <ul class="mt-2 font-mono text-sm grid grid-cols-2 gap-1">@foreach($newCodes as $c)<li>{{ $c }}</li>@endforeach</ul>
-        </div>
-    @endif
+    <div class="space-y-6">
+        <x-ui.hero :tone="$keys->count() > 0 ? 'success' : 'warning'" icon="fingerprint" title="Security keys and passkeys" :text="$keys->count() > 0 ? 'A key or passkey protects your sign-in.' : 'Add a key or passkey to protect your sign-in.'">
+            <x-slot:aside>
+                <div class="grid grid-cols-2 gap-3">
+                    <x-ui.stat label="Registered keys" :value="$keys->count()" icon="key-round" :tone="$keys->count() > 0 ? null : 'warning'" />
+                    <x-ui.stat label="Unused recovery codes" :value="$recoveryLeft" icon="life-buoy" :tone="$recoveryLeft > 0 ? null : 'warning'" />
+                </div>
+            </x-slot:aside>
+        </x-ui.hero>
 
-    <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4">
-        <h3 class="font-semibold mb-2">Registered keys</h3>
-        @forelse($keys as $k)
-            <form method="POST" action="{{ route('admin.account.keys.delete', $k->id) }}" class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-2 text-sm" onsubmit="return confirm('Remove this key?')">@csrf
-                <span>{{ $k->name }} <span class="text-xs text-slate-500">added {{ $k->created_at->format('Y-m-d') }}@if($k->last_used_at), last used {{ $k->last_used_at->diffForHumans() }}@endif</span></span>
-                <span class="flex gap-2"><input type="password" name="current_password" required placeholder="Your password" class="rounded border border-slate-300 px-2 py-1 text-xs" autocomplete="current-password"><button class="text-xs text-red-700">Remove</button></span></form>
-        @empty<p class="text-sm text-slate-600">No keys yet.</p>@endforelse
+        @if($newCodes)
+            <x-ui.alert tone="warning" data-recovery-codes>
+                <h3 class="font-semibold">Your recovery codes</h3>
+                <p class="text-xs mt-1">Each works once if you lose your key or phone. Store them somewhere safe; they are not shown again.</p>
+                <ul class="mt-2 font-mono text-sm grid grid-cols-2 gap-1">@foreach($newCodes as $c)<li>{{ $c }}</li>@endforeach</ul>
+            </x-ui.alert>
+        @endif
+
+        <x-ui.card title="Registered keys" icon="key-round" :flush="$keys->count() > 0">
+            @forelse($keys as $k)
+                <form method="POST" action="{{ route('admin.account.keys.delete', $k->id) }}" class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3 text-sm last:border-b-0" onsubmit="return confirm('Remove this key?')">@csrf
+                    <span class="min-w-0"><span class="font-medium">{{ $k->name }}</span> <span class="block text-xs text-slate-500">added {{ $k->created_at->format('Y-m-d') }}@if($k->last_used_at), last used {{ $k->last_used_at->diffForHumans() }}@endif</span></span>
+                    <span class="flex flex-wrap items-center gap-2"><input type="password" name="current_password" required placeholder="Your password" class="ds-input w-44" autocomplete="current-password"><x-ui.button type="submit" variant="danger" size="sm" icon="trash-2">Remove</x-ui.button></span></form>
+            @empty
+                <x-ui.empty icon="fingerprint" title="No keys yet." text="Add a key below. Keep a spare in a safe place." />
+            @endforelse
+        </x-ui.card>
+
+        <x-ui.card title="Add a key" icon="plus">
+            <div class="grid gap-3 md:grid-cols-3" id="key-register">
+                <input id="key-name" maxlength="120" placeholder="Name, for example Office YubiKey" class="ds-input">
+                <input id="key-password" type="password" placeholder="Your password" autocomplete="current-password" class="ds-input">
+                <x-ui.button id="key-add" variant="primary" icon="plus">Add key</x-ui.button>
+                <p id="key-msg" class="text-xs md:col-span-3 hidden" role="status" aria-live="polite"></p>
+            </div>
+        </x-ui.card>
+
+        <x-ui.card title="Recovery codes" icon="life-buoy">
+            <form method="POST" action="{{ route('admin.account.recovery') }}" class="flex flex-wrap items-end gap-3">@csrf
+                <div class="min-w-0 flex-1"><p class="text-sm text-slate-600">{{ $recoveryLeft }} unused. Making new ones cancels the old ones.</p></div>
+                <input type="password" name="current_password" required placeholder="Your password" class="ds-input w-52" autocomplete="current-password">
+                <x-ui.button type="submit" icon="refresh-cw">Make new recovery codes</x-ui.button>
+            </form>
+        </x-ui.card>
     </div>
-
-    <div class="rounded-2xl bg-white border border-slate-200 p-4 mb-4 grid gap-2 md:grid-cols-3" id="key-register">
-        <h3 class="font-semibold md:col-span-3">Add a key</h3>
-        <input id="key-name" maxlength="120" placeholder="Name, for example Office YubiKey" class="{{ $inputClass }}">
-        <input id="key-password" type="password" placeholder="Your password" autocomplete="current-password" class="{{ $inputClass }}">
-        <button id="key-add" type="button" class="rounded bg-skyline text-white px-4 py-2 text-sm">Add key</button>
-        <p id="key-msg" class="text-xs md:col-span-3 hidden" role="status" aria-live="polite"></p>
-    </div>
-
-    <form method="POST" action="{{ route('admin.account.recovery') }}" class="rounded-2xl bg-white border border-slate-200 p-4 flex flex-wrap items-end gap-3">@csrf
-        <div><h3 class="font-semibold">Recovery codes</h3><p class="text-xs text-slate-600">{{ $recoveryLeft }} unused. Making new ones cancels the old ones.</p></div>
-        <input type="password" name="current_password" required placeholder="Your password" class="rounded border border-slate-300 px-3 py-2 text-sm" autocomplete="current-password">
-        <button class="rounded bg-slate-100 text-slate-800 px-3 py-2 text-xs">Make new recovery codes</button>
-    </form>
 
     <meta name="csrf-token-fallback" content="{{ csrf_token() }}">
     <script>

@@ -2,16 +2,29 @@
     <div class="space-y-5" data-logon-settings>
         @include('admin.identity.logon.partials.subnav', ['title' => 'Windows sign-in', 'description' => 'Sign in to Windows with directory accounts'])
 
+        @php
+            $ldapChosen = ! empty($s['ldap_connector_id']);
+            $sambaChosen = ! empty($s['samba_connector_id']);
+            $heroTone = ! $serviceEnabled ? 'neutral' : (($ldapChosen && $sambaChosen) ? 'success' : 'warning');
+        @endphp
+        <x-ui.hero :tone="$heroTone" icon="key-round" title="Windows sign-in" text="People sign in to Windows with their directory account.">
+            <div class="flex flex-wrap gap-2">
+                <x-ui.badge :tone="$serviceEnabled ? 'success' : 'neutral'" :label="$serviceEnabled ? 'Enabled' : 'Disabled'" />
+                <x-ui.badge :tone="$ldapChosen ? 'success' : 'warning'" :label="$ldapChosen ? 'OpenLDAP chosen' : 'OpenLDAP not chosen'" />
+                <x-ui.badge :tone="$sambaChosen ? 'success' : 'warning'" :label="$sambaChosen ? 'Samba AD chosen' : 'Samba AD not chosen'" />
+            </div>
+        </x-ui.hero>
+
         <form method="POST" action="{{ route('admin.identity.logon.settings.update') }}" class="space-y-5">
             @csrf
-            <x-ui.card title="Service" description="The sign-in service is part of DMS and runs on this server. Turn it on when the connections below are ready.">
+            <x-ui.card title="Service" icon="server" description="The sign-in service is part of DMS and runs on this server. Turn it on when the connections below are ready.">
                 <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="service_enabled" value="1" @checked($serviceEnabled) @disabled(! $canManage) class="mt-1"> Windows sign-in service: enabled</label>
                 <div class="grid gap-3 md:grid-cols-2 mt-3">
                     <x-ui.field label="Service port" help="The HTTPS port computers use on this DMS server."><input class="ds-input" type="number" name="service_port" min="1024" max="65535" value="{{ old('service_port', $s['service_port']) }}" @disabled(! $canManage)></x-ui.field>
                 </div>
             </x-ui.card>
 
-            <x-ui.card title="Directory connections" description="Passwords of the service accounts are kept in Integrations, never here.">
+            <x-ui.card title="Directory connections" icon="plug" description="Passwords of the service accounts are kept in Integrations, never here.">
                 <div class="grid gap-3 md:grid-cols-2">
                     <x-ui.field label="OpenLDAP (where people sign in today)" help="Choose a directory server (LDAP) connection.">
                         <select class="ds-select" name="ldap_connector_id" @disabled(! $canManage)>
@@ -34,7 +47,7 @@
                 @endif
             </x-ui.card>
 
-            <x-ui.card title="People and accounts">
+            <x-ui.card title="People and accounts" icon="users">
                 <div class="grid gap-3 md:grid-cols-2">
                     <x-ui.field label="User name attribute" help="The OpenLDAP attribute people sign in with, usually uid."><input class="ds-input" name="username_attribute" required value="{{ old('username_attribute', $s['username_attribute']) }}" @disabled(! $canManage)></x-ui.field>
                     <x-ui.field label="Attribute map" help="One line per attribute: directory attribute = LDAP attribute, for example sAMAccountName=uid."><textarea class="ds-textarea font-mono" name="attribute_map" rows="5" @disabled(! $canManage)>{{ old('attribute_map', collect($s['attribute_map'])->map(fn ($v, $k) => $k.'='.$v)->implode("\n")) }}</textarea></x-ui.field>
@@ -42,7 +55,7 @@
                 <label class="flex items-start gap-2 text-sm mt-3"><input type="checkbox" name="auto_provisioning" value="1" @checked(old('auto_provisioning', $s['auto_provisioning'])) @disabled(! $canManage) class="mt-1"> Create the Samba AD account automatically on first sign-in (managed OU only)</label>
             </x-ui.card>
 
-            <x-ui.card title="Limits and fallback">
+            <x-ui.card title="Limits and fallback" icon="shield-alert">
                 <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                     <x-ui.field label="Attempts per user per minute"><input class="ds-input" type="number" name="rate_limit_user_per_min" min="1" max="600" value="{{ old('rate_limit_user_per_min', $s['rate_limit_user_per_min']) }}" @disabled(! $canManage)></x-ui.field>
                     <x-ui.field label="Attempts per computer per minute"><input class="ds-input" type="number" name="rate_limit_device_per_min" min="1" max="6000" value="{{ old('rate_limit_device_per_min', $s['rate_limit_device_per_min']) }}" @disabled(! $canManage)></x-ui.field>
@@ -66,7 +79,7 @@
                 <p class="ds-help mt-3">Local accounts (.\name or COMPUTERNAME\name, for example the DMS-managed administrator) always sign in through Windows itself, in every mode. Windows can still accept cached domain logons through its own sign-in option unless "Organization sign-in only" hides it; the "Interactive logon: Number of previous logons to cache" Group Policy (CachedLogonsCount) controls that. Send the settings to the computers (Configure) after changing this.</p>
             </x-ui.card>
 
-            <x-ui.card title="Sign-in screen and records">
+            <x-ui.card title="Sign-in screen and records" icon="monitor">
                 <div class="grid gap-3 md:grid-cols-2">
                     <x-ui.field label="Tile label"><input class="ds-input" name="tile_label" required maxlength="60" value="{{ old('tile_label', $s['tile_label']) }}" @disabled(! $canManage)></x-ui.field>
                     <x-ui.field label="Help text under the tile (optional)"><input class="ds-input" name="tile_help" maxlength="300" value="{{ old('tile_help', $s['tile_help']) }}" @disabled(! $canManage)></x-ui.field>
@@ -76,7 +89,7 @@
             </x-ui.card>
 
             @if ($canManage)
-                <div><x-ui.button variant="primary" type="submit">Save settings</x-ui.button></div>
+                <div><x-ui.button variant="primary" type="submit" icon="check">Save settings</x-ui.button></div>
             @endif
         </form>
     </div>

@@ -3,13 +3,13 @@
         @include('admin.identity.logon.partials.subnav', ['title' => 'Windows sign-in service', 'description' => 'The built-in service and its health', 'icon' => 'server'])
 
         <div class="grid gap-3 md:grid-cols-4">
-            <x-ui.stat label="Service" :value="$enabled ? 'Enabled' : 'Disabled'" :tone="$enabled ? null : 'warning'" />
-            <x-ui.stat label="Version" :value="$svc?->version ?: '-'" />
-            <x-ui.stat label="Last seen" :value="$svc?->last_seen_at ? $svc->last_seen_at->diffForHumans() : 'never'" :tone="$enabled && $stale ? 'warning' : null" />
-            <x-ui.stat label="Token written" :value="$svc?->token_rotated_at ? $svc->token_rotated_at->diffForHumans() : '-'" />
+            <x-ui.stat label="Service" icon="server" :value="$enabled ? 'Enabled' : 'Disabled'" :tone="$enabled ? null : 'warning'" />
+            <x-ui.stat label="Version" icon="list-checks" :value="$svc?->version ?: '-'" />
+            <x-ui.stat label="Last seen" icon="clock" :value="$svc?->last_seen_at ? $svc->last_seen_at->diffForHumans() : 'never'" :tone="$enabled && $stale ? 'warning' : null" />
+            <x-ui.stat label="Token written" icon="key-round" :value="$svc?->token_rotated_at ? $svc->token_rotated_at->diffForHumans() : '-'" />
         </div>
 
-        <x-ui.card title="Directory health" description="Reported by the service every minute. Passwords are never part of it.">
+        <x-ui.card title="Directory health" icon="activity" description="Reported by the service every minute. Passwords are never part of it.">
             @if ($health)
                 <div class="grid gap-4 md:grid-cols-2">
                     <div>
@@ -42,13 +42,13 @@
         @endif
 
         @if ($canManage)
-            <x-ui.card title="Service token" description="The service on this server reads its local token from a file. The token is never shown.">
+            <x-ui.card title="Service token" icon="key-round" description="The service on this server reads its local token from a file. The token is never shown.">
                 <p class="text-sm">Token file: <code translate="no">{{ basename((string) $tokenFile) }}</code></p>
                 <form method="POST" action="{{ route('admin.identity.logon.service.rotate') }}" class="mt-2">@csrf<input type="hidden" name="what" value="token"><x-ui.button type="submit" size="sm" :disabled="! $enabled">Create a new token</x-ui.button></form>
                 <p class="text-xs mt-2">The running service picks up the new token by itself. The old token keeps working for <span>{{ $grace }}</span> minutes so nothing is interrupted.</p>
             </x-ui.card>
 
-            <x-ui.card title="Sealed secret delivery" description="The directory account passwords reach the service encrypted to a key that only the service holds." data-sealed-card>
+            <x-ui.card title="Sealed secret delivery" icon="shield-check" description="The directory account passwords reach the service encrypted to a key that only the service holds." data-sealed-card>
                 @if ($svc?->key_id)
                     <p class="text-sm">Registered key fingerprint (SHA-256): <code data-key-fingerprint>{{ $keyFingerprint }}</code>
                         <x-ui.badge :tone="$svc->key_confirmed_at ? 'success' : 'warning'" :label="$svc->key_confirmed_at ? 'Fingerprint confirmed' : 'Not confirmed yet'" /></p>
@@ -75,8 +75,8 @@
                 @endif
             </x-ui.card>
 
-            <x-ui.card title="Package for computers" description="The Windows files (sign-in tile and service) that the agent installs. The fingerprint is computed here.">
-                @if ($package)<p class="text-sm" data-active-package>Active: version <strong>{{ $package->version }}</strong>, {{ number_format($package->size_bytes / 1048576, 1) }} MB, SHA-256 <code class="break-all">{{ $package->sha256 }}</code></p>@else<p class="text-sm">No package uploaded yet.</p>@endif
+            <x-ui.card title="Package for computers" icon="upload" description="The Windows files (sign-in tile and service) that the agent installs. The fingerprint is computed here.">
+                @if ($package)<p class="text-sm" data-active-package>Active: version <strong>{{ $package->version }}</strong>, {{ number_format($package->size_bytes / 1048576, 1) }} MB, SHA-256 <code class="break-all">{{ $package->sha256 }}</code></p>@else<x-ui.empty icon="upload" title="No package uploaded yet." />@endif
                 <form method="POST" action="{{ route('admin.identity.logon.service.packages.store') }}" enctype="multipart/form-data" class="grid gap-3 md:grid-cols-3 mt-3">@csrf
                     <x-ui.field label="Package file (.zip or .msi)"><input class="ds-input" type="file" name="package" required></x-ui.field>
                     <x-ui.field label="Version"><input class="ds-input" name="version" required maxlength="64" placeholder="1.0.0"></x-ui.field>
@@ -85,7 +85,7 @@
                 </form>
             </x-ui.card>
 
-            <x-ui.card title="Send to computers" description="Install, configure, remove or check the sign-in tile on chosen computers. Test on a lab computer first.">
+            <x-ui.card title="Send to computers" icon="play" description="Install, configure, remove or check the sign-in tile on chosen computers. Test on a lab computer first.">
                 <form method="POST" action="{{ route('admin.identity.logon.service.deploy') }}" class="grid gap-3 md:grid-cols-2">@csrf
                     <x-ui.field label="Action">
                         <select class="ds-select" name="action">

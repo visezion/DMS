@@ -43,10 +43,13 @@
             />
         </div>
         <p class="text-slate-600 text-sm mt-3">{{ $brandTagline }}</p>
-        <p class="text-slate-700 text-sm mt-2">Enter the 6-digit code from your authenticator app (or a recovery code) for <span class="font-semibold">{{ $email }}</span>.</p>
+        <div class="mt-4 flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-sky-100 text-sky-700"><x-icon name="shield-check" :size="20" /></span>
+            <p class="text-slate-700 text-sm">Enter the 6-digit code from your authenticator app (or a recovery code) for <span class="font-semibold" translate="no">{{ $email }}</span>.</p>
+        </div>
 
         @if($errors->any())
-            <div class="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ $errors->first() }}</div>
+            <div class="mt-4 flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700" role="alert" data-auth-error><x-icon name="circle-x" :size="16" class="mt-0.5 shrink-0" /><span>{{ $errors->first() }}</span></div>
         @endif
 
         <form id="mfa-form" class="mt-6 space-y-4" method="POST" action="{{ route('admin.login.mfa.verify') }}" autocomplete="off">

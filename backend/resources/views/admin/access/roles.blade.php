@@ -23,37 +23,19 @@
         'help' => 'See created roles in gallery view and open the create tab when you need a new one.',
     ])
 
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <p class="text-xs uppercase tracking-wide text-slate-500">Role Overview</p>
-                <h3 class="text-xl font-semibold">Role Gallery</h3>
-                <p class="text-sm text-slate-500">Browse existing roles or switch to the create tab for a new role.</p>
-            </div>
-            <a href="{{ route('admin.access.users') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-                Open Users
-            </a>
+    <x-ui.hero icon="shield-check" eyebrow="Role Overview" title="Role Gallery" text="Browse existing roles, or switch to the create tab for a new role.">
+        <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <x-ui.stat label="Total Roles" :value="$roleCollection->count()" icon="shield-check" />
+            <x-ui.stat label="Custom Roles" :value="$customRoleCount" icon="key-round" />
+            <x-ui.stat label="Protected Roles" :value="$protectedRoleCount" icon="lock" />
+            <x-ui.stat label="Role Assignments" :value="$totalAssignments" icon="users" />
         </div>
-
-        <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <div class="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p class="text-xs text-slate-500">Total Roles</p>
-                <p class="text-xl font-semibold text-slate-900">{{ $roleCollection->count() }}</p>
+        <x-slot:aside>
+            <div class="flex flex-wrap items-center gap-2 lg:justify-end">
+                <x-ui.button icon="users" :href="route('admin.access.users')">Open Users</x-ui.button>
             </div>
-            <div class="rounded-xl border border-sky-200 bg-sky-50 p-3">
-                <p class="text-xs text-sky-700">Custom Roles</p>
-                <p class="text-xl font-semibold text-sky-700">{{ $customRoleCount }}</p>
-            </div>
-            <div class="rounded-xl border border-emerald-200 bg-emerald-50 p-3">
-                <p class="text-xs text-emerald-700">Protected Roles</p>
-                <p class="text-xl font-semibold text-emerald-700">{{ $protectedRoleCount }}</p>
-            </div>
-            <div class="rounded-xl border border-amber-200 bg-amber-50 p-3">
-                <p class="text-xs text-amber-700">Role Assignments</p>
-                <p class="text-xl font-semibold text-amber-700">{{ $totalAssignments }}</p>
-            </div>
-        </div>
-    </section>
+        </x-slot:aside>
+    </x-ui.hero>
 
     <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="mb-3 grid gap-2 lg:grid-cols-[auto,1fr,auto] lg:items-center">
@@ -116,9 +98,9 @@
                             </div>
                         </div>
                         <div class="flex flex-wrap items-center justify-end gap-1.5">
-                            <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-slate-600">{{ $roleScopeLabel }}</span>
+                            <x-ui.badge tone="neutral" :label="$roleScopeLabel" icon="layers" />
                             @if($isSuperAdminRole)
-                                <span class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">Protected</span>
+                                <x-ui.badge tone="success" label="Protected" icon="lock" />
                             @endif
                         </div>
                     </div>
@@ -143,15 +125,13 @@
                             <form method="POST" action="{{ route('admin.access.roles.delete', $role->id) }}" onsubmit="return confirm('Delete role &quot;{{ $role->name }}&quot;? This removes it from all assigned users.');">
                                 @csrf
                                 @method('DELETE')
-                                <button class="rounded-md border border-rose-300 px-2.5 py-1 text-[11px] font-medium text-rose-700">Delete Role</button>
+                                <x-ui.button type="submit" variant="danger" size="sm" icon="trash-2">Delete Role</x-ui.button>
                             </form>
                         </div>
                     @endif
 
                     @if($isSuperAdminRole)
-                        <div class="mt-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] text-emerald-800">
-                            Super-admin stays full access and cannot be edited here.
-                        </div>
+<x-ui.alert tone="success" class="mt-2">Super-admin stays full access and cannot be edited here.</x-ui.alert>
                     @else
                         <details class="mt-2 rounded-md border border-slate-200 bg-white">
                             <summary class="cursor-pointer px-2 py-1.5 text-[11px] font-medium text-slate-600">Edit Permissions</summary>
@@ -183,17 +163,14 @@
                                 @endforeach
                                 <div class="flex items-center justify-between gap-2 pt-1">
                                     <span class="text-[11px] text-slate-500">Uncheck any permission you want to remove from this role.</span>
-                                    <button class="rounded-md bg-ink px-2.5 py-1 text-[11px] font-medium text-white">Save Permissions</button>
+                                    <x-ui.button type="submit" variant="primary" size="sm" icon="check">Save Permissions</x-ui.button>
                                 </div>
                             </form>
                         </details>
                     @endif
                 </article>
             @empty
-                <div class="col-span-full rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
-                    <p class="text-sm font-medium text-slate-700">No roles found</p>
-                    <p class="mt-1 text-xs text-slate-500">Open the create tab to add the first role.</p>
-                </div>
+                <x-ui.empty class="col-span-full" icon="shield-check" title="No roles found" text="Open the create tab to add the first role." />
             @endforelse
         </div>
 
@@ -262,7 +239,7 @@
                         </div>
 
                         <div class="flex justify-end">
-                            <button class="rounded-xl bg-ink px-4 py-2.5 text-sm font-medium text-white shadow-sm">Create Role</button>
+                            <x-ui.button type="submit" variant="primary" icon="plus">Create Role</x-ui.button>
                         </div>
                     </form>
                 </article>

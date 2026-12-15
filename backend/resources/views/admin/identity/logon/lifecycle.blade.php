@@ -34,7 +34,7 @@
         </div>
 
         @foreach (array_filter(['Last run' => $last, 'Last preview' => $preview]) as $heading => $r)
-            <x-ui.card :title="$heading" :description="\Illuminate\Support\Carbon::parse($r['finished_at'] ?? $r['started_at'])->format('Y-m-d H:i')" data-lifecycle-report="{{ $heading === 'Last run' ? 'run' : 'preview' }}">
+            <x-ui.card :title="$heading" :icon="$heading === 'Last run' ? 'history' : 'eye'" :description="\Illuminate\Support\Carbon::parse($r['finished_at'] ?? $r['started_at'])->format('Y-m-d H:i')" data-lifecycle-report="{{ $heading === 'Last run' ? 'run' : 'preview' }}">
                 @if ($r['aborted'])
                     <x-ui.alert tone="danger"><p>Stopped, nothing was changed in AD.</p><p>{{ $r['aborted'] }}</p></x-ui.alert>
                 @else
@@ -91,7 +91,7 @@
         @endforeach
 
         @if ($canManage)
-            <x-ui.card title="Run" description="A preview reads OpenLDAP data and the managed OU and changes nothing.">
+            <x-ui.card title="Run" icon="play" description="A preview reads OpenLDAP data and the managed OU and changes nothing.">
                 <div class="flex flex-wrap items-end gap-3">
                     <form method="POST" action="{{ route('admin.identity.logon.lifecycle.preview') }}">@csrf<x-ui.button type="submit" icon="eye">Preview now</x-ui.button></form>
                     @if ($s['mode'] === 'enforce')
@@ -112,7 +112,7 @@
 
         <form method="POST" action="{{ route('admin.identity.logon.lifecycle.update') }}" class="space-y-5">
             @csrf
-            <x-ui.card title="What DMS does" description="Only accounts inside the managed OU of the Samba AD connection are touched. Files and Windows profiles are never deleted.">
+            <x-ui.card title="What DMS does" icon="settings" description="Only accounts inside the managed OU of the Samba AD connection are touched. Files and Windows profiles are never deleted.">
                 <div class="grid gap-3 md:grid-cols-3">
                     <x-ui.field label="Mode" help="Preview only: every run reports what it would change. Make the changes: AD accounts are disabled and enabled.">
                         <select class="ds-select" name="mode" @disabled(! $canManage)>
@@ -126,7 +126,7 @@
                 <label class="flex items-start gap-2 text-sm mt-3"><input type="hidden" name="logoff_sessions" value="0"><input type="checkbox" name="logoff_sessions" value="1" @checked(old('logoff_sessions', $s['logoff_sessions'])) @disabled(! $canManage) class="mt-1"> <span>Sign the person out of the computers where they signed in during the last 12 hours<br><span class="ds-help">Needs agent 1.9.0 or newer; older agents are skipped.</span></span></label>
             </x-ui.card>
 
-            <x-ui.card title="Quarantine and deletion">
+            <x-ui.card title="Quarantine and deletion" icon="shield-alert">
                 <label class="flex items-start gap-2 text-sm"><input type="hidden" name="move_disabled" value="0"><input type="checkbox" name="move_disabled" value="1" @checked(old('move_disabled', $s['move_disabled'])) @disabled(! $canManage) class="mt-1"> <span>Move disabled accounts to a quarantine OU, and back when they are enabled again</span></label>
                 <div class="grid gap-3 md:grid-cols-2 mt-3">
                     <x-ui.field label="Quarantine OU" help="Must be inside the managed OU. Empty: OU=Disabled by DMS inside the managed OU."><input class="ds-input font-mono" name="quarantine_ou" maxlength="500" value="{{ old('quarantine_ou', $s['quarantine_ou']) }}" placeholder="OU=Disabled by DMS,OU=DMS Managed Users,DC=example,DC=org" @disabled(! $canManage)></x-ui.field>
@@ -134,7 +134,7 @@
                 </div>
             </x-ui.card>
 
-            <x-ui.card title="Orphans and safety limits">
+            <x-ui.card title="Orphans and safety limits" icon="shield-check">
                 <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
                     <x-ui.field label="Orphan accounts" help="Accounts DMS aligned that no person from OpenLDAP matches any more.">
                         <select class="ds-select" name="orphan_action" @disabled(! $canManage)>
@@ -149,11 +149,11 @@
             </x-ui.card>
 
             @if ($canManage)
-                <div><x-ui.button variant="primary" type="submit">Save settings</x-ui.button></div>
+                <div><x-ui.button variant="primary" type="submit" icon="check">Save settings</x-ui.button></div>
             @endif
         </form>
 
-        <x-ui.card title="Accounts" flush data-lifecycle-accounts>
+        <x-ui.card title="Accounts" icon="users" flush data-lifecycle-accounts>
             <div class="p-3 flex flex-wrap gap-2">
                 <x-ui.button size="sm" :variant="$state === null && $filter === null ? 'primary' : 'ghost'" :href="route('admin.identity.logon.lifecycle')">All</x-ui.button>
                 @foreach ($stateLabels as $k => $label)
@@ -175,7 +175,7 @@
                                 <td>@if ($a->last_error)<code>{{ $a->last_error }}</code>@else-@endif</td>
                             </tr>
                         @empty
-                            <tr><td colspan="6">No accounts yet. They appear after the first preview or run.</td></tr>
+                            <tr><td colspan="6"><x-ui.empty icon="users" title="No accounts yet." text="They appear after the first preview or run." /></td></tr>
                         @endforelse
                     </tbody>
                 </table>
