@@ -137,17 +137,26 @@ function Show-DmsDefenderBlocks {
     return $true
 }
 
+# Smart App Control state: "On", "Evaluation", "Off", or $null when Windows does not have it. Read-only.
+function Get-DmsSmartAppControlState {
+    $value = $null
+    try { $value = [string](Get-MpComputerStatus -ErrorAction Stop).SmartAppControlState } catch { }
+    if (-not $value) {
+        try {
+            $state = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy" -ErrorAction Stop).VerifiedAndReputablePolicyState
+            $value = @{ 0 = "Off"; 1 = "On"; 2 = "Evaluation" }[[int]$state]
+        } catch { }
+    }
+    if ($value -match "(?i)^eval") { return "Evaluation" }
+    if ($value -match "(?i)^on$") { return "On" }
+    if ($value -match "(?i)^off$") { return "Off" }
+    return $null
+}
+
 # Which Windows App Control policy refused to start the agent, from the Code Integrity log and the Smart App Control state.
 # Read-only: no policy is changed or removed here; the lines say what an administrator can do.
 function Show-DmsAppControlBlock {
-    $sac = $null
-    try { $sac = [string](Get-MpComputerStatus -ErrorAction Stop).SmartAppControlState } catch { }
-    if (-not $sac) {
-        try {
-            $state = (Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy" -ErrorAction Stop).VerifiedAndReputablePolicyState
-            $sac = @{ 0 = "Off"; 1 = "On"; 2 = "Evaluation" }[[int]$state]
-        } catch { }
-    }
+    $sac = Get-DmsSmartAppControlState
     $policyName = $null
     $policyId = $null
     try {
@@ -187,6 +196,24 @@ function Show-DmsAppControlBlock {
 }
 
 try {
+    # Smart App Control starts only publicly signed or reputable programs and has no exception for single programs: with it on, the
+    # unsigned DMS agent cannot run. Stop before anything on this PC is changed (an installed agent is not stopped or removed).
+    $SmartAppControl = Get-DmsSmartAppControlState
+    if ($SmartAppControl -eq "On") {
+        throw ("Smart App Control is on, and it blocks the DMS agent (Windows offers no exception for single programs). Nothing was installed and no running agent was stopped; only this log was written. " +
+            "To install: Windows Security, App and browser control, Smart App Control settings, Off (Windows cannot switch it on again without a reinstall; " +
+            "a managed PC uses the organization's App Control policy instead). Then run this installer again.")
+    }
+    if ($SmartAppControl -eq "Evaluation") {
+        Write-Host ""
+        Write-Host "============================================================" -ForegroundColor Yellow
+        Write-Host " Smart App Control is in evaluation on this PC." -ForegroundColor Yellow
+        Write-Host " Windows may switch it on later by itself; from the next restart it would then block the" -ForegroundColor Yellow
+        Write-Host " DMS agent and the PC would stop reporting. To avoid that, switch it off now:" -ForegroundColor Yellow
+        Write-Host " Windows Security, App and browser control, Smart App Control settings, Off." -ForegroundColor Yellow
+        Write-Host "============================================================" -ForegroundColor Yellow
+        Write-Host ""
+    }
 if ($PlainHttpRemote -and $LabAllowHttp) {
     Write-Host ""
     Write-Host "============================================================" -ForegroundColor Yellow

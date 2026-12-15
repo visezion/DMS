@@ -139,6 +139,12 @@ class InstallerTlsTest extends TestCase
         $this->assertStringContainsString('if ($innerExit -ne 0)', $script);
         // An App Control block names the policy from the Code Integrity log; removing a policy is only printed as advice, never run.
         $this->assertStringContainsString('Show-DmsAppControlBlock', $script);
+        // Smart App Control On: refused before any setting is written, the agent is downloaded or a running agent is stopped.
+        $sacStop = strpos($script, 'Smart App Control is on, and it blocks the DMS agent');
+        $this->assertNotFalse($sacStop);
+        $this->assertLessThan(strpos($script, '[Environment]::SetEnvironmentVariable("DMS_API_BASE_URL"'), $sacStop);
+        $this->assertLessThan(strpos($script, 'Invoke-WebRequest -Uri $DownloadUrl'), $sacStop);
+        $this->assertStringContainsString('Smart App Control is in evaluation on this PC.', $script);
         $this->assertStringContainsString('Microsoft-Windows-CodeIntegrity/Operational', $script);
         foreach (preg_split('/\R/', $script) as $line) {
             if (str_contains($line, 'CiTool') || str_contains($line, 'Remove-CIPolicy')) {
