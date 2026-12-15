@@ -26,6 +26,7 @@
         @media (min-width: 1024px) { .pw-energy__form { border-left: 1px solid var(--ds-border); padding-left: 1.5rem; } }
         .pw-energy__art { display: none; width: 100%; max-width: 15rem; height: auto; }
         @media (min-width: 1440px) { .pw-energy__art { display: block; } }
+        .pw-energy__form label { display: flex; flex-direction: column; justify-content: flex-end; }
         .pw-field__label { display: block; margin-bottom: .35rem; font-size: .8125rem; font-weight: 600; color: var(--ds-text); }
         .pw-field { position: relative; display: block; }
         .pw-field > .ds-icon { position: absolute; left: .7rem; top: 50%; transform: translateY(-50%); color: var(--ds-muted); pointer-events: none; }
@@ -46,6 +47,10 @@
         .pw-table-box { margin-top: 1rem; border: 1px solid var(--ds-border); border-radius: var(--ds-radius); }
         .pw-table th { background: color-mix(in srgb, var(--ds-accent) 6%, var(--ds-surface-2)); }
         .pw-table td { vertical-align: middle; }
+        .pw-table th, .pw-table td { padding-left: .85rem; padding-right: .85rem; }
+        .pw-cell-name { min-width: 10rem; }
+        .pw-nowrap { white-space: nowrap; }
+        .pw-extra { display: block; font-size: .75rem; }
         .pw-table tbody tr:hover td { background: color-mix(in srgb, var(--ds-accent) 3%, var(--ds-surface)); }
         .pw-time { display: inline-block; padding: .3rem .75rem; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; border: 1px solid; }
         .pw-time--wake { color: var(--ds-success-fg); background: var(--ds-success-bg); border-color: var(--ds-success-bd); }
@@ -61,7 +66,7 @@
         .pw-menu__list a { display: flex; align-items: center; gap: .5rem; padding: .45rem .6rem; border-radius: .4rem; font-size: .875rem; color: var(--ds-text); text-decoration: none; }
         .pw-menu__list a:hover, .pw-menu__list a:focus-visible { background: var(--ds-hover); }
         /* Narrower screens: each schedule becomes a small card, one fact per line. */
-        @media (max-width: 1279px) {
+        @media (max-width: 1439px) {
             .pw-table thead { display: none; }
             .pw-table, .pw-table tbody, .pw-table tr, .pw-table td { display: block; width: 100%; }
             .pw-table tr { padding: .75rem 1rem; border-bottom: 1px solid var(--ds-border); }
@@ -203,7 +208,7 @@
                                     <td data-label="{{ $UiText::t('Next action') }}">
                                         @if ($n)
                                             @php $nAt = $n['at']->setTimezone($z); @endphp
-                                            <span class="inline-flex items-center gap-2"><x-icon name="calendar-days" :size="16" style="color: var(--ds-text-2)" /><span><span>{{ $n['action'] === 'wake' ? 'Wake' : 'Shut down' }}</span> <span>{{ $dayNames[(int) $nAt->dayOfWeekIso] }}</span> <span translate="no">{{ $nAt->format('Y-m-d H:i') }}</span></span></span>
+                                            <span class="inline-flex items-center gap-2"><x-icon name="calendar-days" :size="16" style="color: var(--ds-text-2)" /><span><span>{{ $n['action'] === 'wake' ? 'Wake' : 'Shut down' }}</span> <span>{{ $dayNames[(int) $nAt->dayOfWeekIso] }}</span> <span class="pw-nowrap" translate="no">{{ $nAt->format('Y-m-d H:i') }}</span></span></span>
                                         @else
                                             <span style="color: var(--ds-muted)">{{ $s->enabled ? 'Nothing planned in the next two weeks.' : 'Turned off' }}</span>
                                         @endif
@@ -215,11 +220,14 @@
                                                     <span class="font-medium">{{ $label }}</span>
                                                     @if (isset($lr[$a]))
                                                         @php $r = $lr[$a]; $skipped = $r->skipped_signed_in + $r->skipped_busy; @endphp
-                                                        <span translate="no">{{ $r->scheduled_for->setTimezone($z)->format('m-d H:i') }}</span>,
-                                                        <span translate="no">{{ $r->sent }}</span> <span>sent</span>
-                                                        @if ($r->already_on > 0)<span style="color: var(--ds-text-2)">&middot; <span translate="no">{{ $r->already_on }}</span> <span>already on</span></span>@endif
-                                                        @if ($skipped > 0)<span style="color: var(--ds-warning-fg)">&middot; <span translate="no">{{ $skipped }}</span> <span>skipped</span></span>@endif
-                                                        @if ($r->failed > 0)<span style="color: var(--ds-danger-fg)">&middot; <span translate="no">{{ $r->failed }}</span> <span>failed</span></span>@endif
+                                                        <span class="pw-nowrap"><span translate="no">{{ $r->scheduled_for->setTimezone($z)->format('m-d H:i') }}</span>, <span translate="no">{{ $r->sent }}</span> <span>sent</span></span>
+                                                        @if ($r->already_on > 0 || $skipped > 0 || $r->failed > 0)
+                                                            <span class="pw-extra">
+                                                                @if ($r->already_on > 0)<span class="pw-nowrap" style="color: var(--ds-text-2)"><span translate="no">{{ $r->already_on }}</span> <span>already on</span></span>@endif
+                                                                @if ($skipped > 0)<span class="pw-nowrap" style="color: var(--ds-warning-fg)"><span translate="no">{{ $skipped }}</span> <span>skipped</span></span>@endif
+                                                                @if ($r->failed > 0)<span class="pw-nowrap" style="color: var(--ds-danger-fg)"><span translate="no">{{ $r->failed }}</span> <span>failed</span></span>@endif
+                                                            </span>
+                                                        @endif
                                                     @else
                                                         <span style="color: var(--ds-muted)">Nothing has run yet</span>
                                                     @endif
