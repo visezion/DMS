@@ -170,6 +170,22 @@ class PowerSchedulePagesTest extends TestCase
         $this->assertStringNotContainsString('data-power-settings', $html);
     }
 
+    public function test_a_pc_kept_on_as_wake_relay_is_counted_on_the_list_and_the_schedule_page(): void
+    {
+        $a = $this->makeDevice(['hostname' => 'LAB1-PC01']);
+        $s = $this->existing([$a->id]);
+        PowerScheduleRun::query()->create([
+            'schedule_id' => $s->id, 'action' => 'shutdown', 'trigger' => 'schedule', 'scheduled_for' => now()->subHour(),
+            'details' => [$a->id => ['hostname' => 'LAB1-PC01', 'outcome' => 'kept_on_relay', 'reason' => 'Kept on to send the wake-up signal.']],
+        ]);
+        $admin = $this->makeSuperAdmin();
+
+        foreach ([route('admin.power.index'), route('admin.power.show', $s->id)] as $url) {
+            $html = $this->actingAs($admin)->get($url)->assertOk()->getContent();
+            $this->assertMatchesRegularExpression('/data-run-relay><span translate="no">1<\/span> <span>kept on as wake relay<\/span>/', $html, $url);
+        }
+    }
+
     public function test_the_group_page_hook_finds_schedules_covering_a_group_or_pc(): void
     {
         $a = $this->makeDevice();

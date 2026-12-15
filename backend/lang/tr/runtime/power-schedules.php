@@ -190,4 +190,5 @@ return [
     'And how PCs are woken again.' => 'Ve PC’lerin yeniden nasıl uyandırılacağı.',
     'No wake-up or shutdown on these dates.' => 'Bu tarihlerde uyandırma veya kapatma yapılmaz.',
     'Save schedule' => 'Programı kaydet',
+    'kept on as wake relay' => 'uyandırma aktarıcısı olarak açık bırakıldı',
 ];

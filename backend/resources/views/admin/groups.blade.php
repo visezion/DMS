@@ -13,12 +13,6 @@
             'packages' => (int) ($packageCounts[$group->id] ?? 0),
         ]);
 
-        // The other pages of the Devices section, as tabs; the same permission check as the sidebar.
-        $navContext = \App\Support\Navigation\NavContext::forRequest();
-        $deviceSection = collect(\App\Support\Navigation\AdminNavigation::visible($navContext->canClosure(), $navContext->flags()))->firstWhere('key', 'devices');
-        $sectionTabs = collect($deviceSection['items'] ?? [])->map(fn ($i) => [
-            'label' => $i['label'], 'url' => route($i['route']), 'icon' => $i['icon'], 'active' => $i['key'] === 'groups',
-        ])->values()->all();
     @endphp
     <style>
         .gr-stat { --t: #2563eb; position: relative; display: flex; align-items: center; gap: 1rem; min-width: 0; padding: 1.1rem 1.25rem; border: 1px solid color-mix(in srgb, var(--t) 20%, var(--ds-border)); border-radius: var(--ds-radius-xl); box-shadow: var(--ds-shadow);
@@ -31,11 +25,9 @@
         .gr-stat__label { font-size: 1rem; font-weight: 600; color: var(--ds-text); }
         .gr-stat__hint { font-size: .8125rem; color: var(--ds-text-2); }
 
-        .gr-tabsrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; border-bottom: 1px solid var(--ds-border); padding-bottom: .75rem; }
-        .gr-tabsrow .ds-tabs { border-bottom: 0; flex: 1 1 auto; min-width: 0; }
-        .gr-tabsrow .ds-tab { border-radius: .6rem; border-bottom: 0; }
-        .gr-tabsrow .ds-tab.is-active { background: var(--ds-accent-strong); color: var(--ds-on-accent); box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--ds-accent-strong) 70%, transparent); }
-        .gr-tabsrow .ds-tab.is-active::after { display: none; }
+        [data-module-menu] .ds-tab { border-radius: .6rem; }
+        [data-module-menu] .ds-tab.is-active { background: var(--ds-accent-strong); color: var(--ds-on-accent); box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--ds-accent-strong) 70%, transparent); }
+        [data-module-menu] .ds-tab.is-active { border-bottom-color: transparent; }
 
         .gr-tools { display: grid; gap: .75rem; grid-template-columns: minmax(0, 1fr); }
         @media (min-width: 900px) { .gr-tools { grid-template-columns: minmax(0, 1fr) 13rem 13rem auto; align-items: center; } }
@@ -91,7 +83,9 @@
     </style>
 
     <div class="space-y-5">
-        <x-ui.page-header title="Groups" description="Organize devices into groups" help="Organize devices into groups. Open a group to manage its members, policies and packages." icon="layers" />
+        <x-ui.page-header title="Groups" description="Organize devices into groups" help="Organize devices into groups. Open a group to manage its members, policies and packages." icon="layers">
+            <x-ui.button variant="primary" icon="plus" :href="route('admin.groups.create-page')">Create Group</x-ui.button>
+        </x-ui.page-header>
 
         <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Group summary" data-groups-totals>
             <div class="gr-stat gr-stat--first">
@@ -111,11 +105,6 @@
                 <div class="min-w-0"><p class="gr-stat__value" translate="no">{{ $totals['packages'] }}</p><p class="gr-stat__label">Packages</p><p class="gr-stat__hint">Installs sent to groups</p></div>
             </div>
         </section>
-
-        <div class="gr-tabsrow">
-            @if (count($sectionTabs) > 1)<x-ui.tabs :items="$sectionTabs" label="Devices" />@else<span></span>@endif
-            <x-ui.button variant="primary" icon="plus" :href="route('admin.groups.create-page')">Create Group</x-ui.button>
-        </div>
 
         @if ($groupRows->isNotEmpty())
             <div class="gr-tools">

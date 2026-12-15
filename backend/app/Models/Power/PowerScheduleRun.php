@@ -28,6 +28,12 @@ class PowerScheduleRun extends Model
         return is_array($this->details) ? $this->details : [];
     }
 
+    /** How many PCs of this run ended with the given outcome (for outcomes without their own counter column, such as kept_on_relay). */
+    public function outcomeCount(string $outcome): int
+    {
+        return count(array_filter($this->entries(), fn ($e): bool => is_array($e) && ($e['outcome'] ?? null) === $outcome));
+    }
+
     /** @return array<string,string> */
     public function tenantParents(): array
     {

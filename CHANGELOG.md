@@ -128,6 +128,12 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Fixed
 
+- **Wake-up readiness said "No wired card found" on every PC.** Found on TESTPC: agent 1.15.0 asked Windows for two adapter
+  properties that only exist as PowerShell display names (MacAddress, MediaConnectionState), so listing the network cards failed
+  and Check and Prepare could not see or set the card. Agent 1.15.1 reads PermanentAddress and MediaConnectState, and a property
+  that a Windows version lacks no longer fails the whole list. Not yet verified on TESTPC.
+- **A shutdown that kept a PC on as wake relay showed only "0 sent".** The run summary on Power schedules and on the schedule page
+  now also says how many PCs were kept on as wake relay.
 - **A wake-up right after a confirmed shutdown said "The PC is already on".** Found on TESTPC: the wake ran 7 minutes after a confirmed shutdown,
   but the PC's last check-in was still inside the offline threshold. A PC whose confirmed shutdown is at or after its last check-in is now treated as
   off and gets the Wake-on-LAN signal.

@@ -218,13 +218,14 @@
                                             @foreach (['wake' => 'Wake:', 'shutdown' => 'Shutdown:'] as $a => $label)
                                                 <p>
                                                     @if (isset($lr[$a]))
-                                                        @php $r = $lr[$a]; $skipped = $r->skipped_signed_in + $r->skipped_busy; @endphp
+                                                        @php $r = $lr[$a]; $skipped = $r->skipped_signed_in + $r->skipped_busy; $relayKept = $r->outcomeCount('kept_on_relay'); @endphp
                                                         <span class="pw-nowrap"><span class="font-medium">{{ $label }}</span> <span translate="no">{{ $r->scheduled_for->setTimezone($z)->format('m-d H:i') }}</span>, <span translate="no">{{ $r->sent }}</span> <span>sent</span></span>
-                                                        @if ($r->already_on > 0 || $skipped > 0 || $r->failed > 0)
+                                                        @if ($r->already_on > 0 || $skipped > 0 || $r->failed > 0 || $relayKept > 0)
                                                             <span class="pw-extra">
                                                                 @if ($r->already_on > 0)<span class="pw-nowrap" style="color: var(--ds-text-2)"><span translate="no">{{ $r->already_on }}</span> <span>already on</span></span>@endif
                                                                 @if ($skipped > 0)<span class="pw-nowrap" style="color: var(--ds-warning-fg)"><span translate="no">{{ $skipped }}</span> <span>skipped</span></span>@endif
                                                                 @if ($r->failed > 0)<span class="pw-nowrap" style="color: var(--ds-danger-fg)"><span translate="no">{{ $r->failed }}</span> <span>failed</span></span>@endif
+                                                                @if ($relayKept > 0)<span class="pw-nowrap" style="color: var(--ds-info-fg)" data-run-relay><span translate="no">{{ $relayKept }}</span> <span>kept on as wake relay</span></span>@endif
                                                             </span>
                                                         @endif
                                                     @else

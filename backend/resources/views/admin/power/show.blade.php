@@ -268,6 +268,7 @@
                                         @if ($r->skipped_busy)<span class="rounded-full bg-amber-100 px-2 py-px text-amber-800 dark:bg-amber-500/15 dark:text-amber-200"><span translate="no">{{ $r->skipped_busy }}</span> <span>busy</span></span>@endif
                                         @if ($r->offline)<span class="rounded-full bg-slate-200 px-2 py-px text-slate-700"><span translate="no">{{ $r->offline }}</span> <span>already off</span></span>@endif
                                         @if ($r->already_on)<span class="rounded-full bg-slate-200 px-2 py-px text-slate-700"><span translate="no">{{ $r->already_on }}</span> <span>already on</span></span>@endif
+                                        @if (($relayKept = $r->outcomeCount('kept_on_relay')) > 0)<span class="rounded-full bg-sky-100 px-2 py-px text-sky-800 dark:bg-sky-500/15 dark:text-sky-200" data-run-relay><span translate="no">{{ $relayKept }}</span> <span>kept on as wake relay</span></span>@endif
                                         @if ($r->failed)<span class="rounded-full bg-rose-100 px-2 py-px text-rose-800 dark:bg-rose-500/15 dark:text-rose-200"><span translate="no">{{ $r->failed }}</span> <span>failed</span></span>@endif
                                     </span>
                                 </summary>

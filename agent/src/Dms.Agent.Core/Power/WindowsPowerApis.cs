@@ -107,14 +107,16 @@ public sealed class WindowsNicPowerApi : INicPowerApi
                 list.Add(new NicAdapter(
                     Name: Text(obj, "Name"),
                     Description: Text(obj, "InterfaceDescription"),
-                    Mac: Text(obj, "MacAddress"),
+                    // MSFT_NetAdapter has PermanentAddress and MediaConnectState; "MacAddress" and "MediaConnectionState"
+                    // are only PowerShell display names (Get-NetAdapter), and asking WMI for them throws.
+                    Mac: Text(obj, "PermanentAddress"),
                     InterfaceGuid: Text(obj, "InterfaceGuid"),
                     PnpDeviceId: Text(obj, "PnPDeviceID"),
-                    LinkUp: Number(obj, "MediaConnectionState") == 1,
+                    LinkUp: Number(obj, "MediaConnectState") == 1, // 1 connected, 2 disconnected, 0 unknown
                     InterfaceType: (int)Number(obj, "InterfaceType"),
                     NdisPhysicalMedium: (int)Number(obj, "NdisPhysicalMedium"),
-                    HardwareInterface: obj["HardwareInterface"] is true,
-                    Virtual: obj["Virtual"] is true));
+                    HardwareInterface: Value(obj, "HardwareInterface") is true,
+                    Virtual: Value(obj, "Virtual") is true));
             }
         }
 
@@ -227,7 +229,20 @@ public sealed class WindowsNicPowerApi : INicPowerApi
         }
     }
 
-    private static string Text(ManagementBaseObject obj, string name) => Convert.ToString(obj[name], CultureInfo.InvariantCulture) ?? string.Empty;
+    private static string Text(ManagementBaseObject obj, string name) => Convert.ToString(Value(obj, name), CultureInfo.InvariantCulture) ?? string.Empty;
 
-    private static long Number(ManagementBaseObject obj, string name) => obj[name] is null ? 0 : Convert.ToInt64(obj[name], CultureInfo.InvariantCulture);
+    private static long Number(ManagementBaseObject obj, string name) => Value(obj, name) is { } v ? Convert.ToInt64(v, CultureInfo.InvariantCulture) : 0;
+
+    /// <summary>A property this Windows version does not have reads as null instead of failing the whole adapter list.</summary>
+    private static object? Value(ManagementBaseObject obj, string name)
+    {
+        try
+        {
+            return obj[name];
+        }
+        catch (ManagementException)
+        {
+            return null;
+        }
+    }
 }
