@@ -61,7 +61,8 @@ public sealed class JobTimeoutTests : IDisposable
         Handlers = handlers,
         SignatureBypassActive = () => false,
         Maintenance = new MaintenanceOptions { AutoRun = false },
-        JobTimeout = _ => TimeSpan.FromMilliseconds(300),
+        // Only the jobs meant to time out get the short limit: a quick job on a slow CI runner can take longer than 300 ms.
+        JobTimeout = type => type == "quick_job" ? TimeSpan.FromSeconds(30) : TimeSpan.FromMilliseconds(300),
     });
 
     private SignedCommandDto Signed(string type, long? sequence = null)

@@ -206,6 +206,10 @@ Anlamı: cihaz geçerli oturumda korumalıdır ve motorun kendi dizinlerinden bi
 4. Denetim: Kurtarma yönetimi, kimin, neden istediğini ve meydan okumanın son üç hanesini listeler. Kodlar ve sırlar asla saklanmaz veya günlüğe yazılmaz.
 5. Motor, sunucunun hesapladığı bir kodu reddederse ve motor yakın zamanda yeniden kurulduysa sunucu hâlâ eski anahtarı tutuyor olabilir: bkz. "Olay: sunucu bir cihazın yeni kurtarma anahtarını reddetti". Reddedilen her kod başarısız deneme sayılır (beş deneme kod girişini 15 dakika kilitler).
 
+### Olay: yeniden kurulan bir bilgisayar hiç görünmüyor (401 `unknown_device`)
+
+- Başka bir DMS sunucusuna kayıtlı olmuş bir bilgisayar (eski `C:\ProgramData\DMS\device-id.txt` ya da makine değişkeni `DMS_DEVICE_ID`) 401 `unknown_device` alır. Aracıyı yeni bir kayıt belirteciyle yeniden kurun: aracı 1.15.2 ve sonrası eski kimliği bırakır ve yeniden kaydolur. Daha eski aracılarda önce hizmeti durdurun, `device-id.txt` dosyasını silin ve makine değişkeni `DMS_DEVICE_ID`’yi temizleyin.
+
 ### Olay: komutlar cihazlara ulaşmıyor
 - Teslim için cihazın yoklama yapması gerekir (ajan yaklaşık dakikada bir yoklar). Çevrimdışı bir cihaz, komut sona erene kadar (Koruma ayarları, varsayılan 60 dakika) döndüğünde komutu alır.
 - Acil durdurma anahtarı (`jobs.kill_switch`), yoklamanın komut dağıtmasını ve bakım zamanlayıcısının dağıtım yapmasını durdurur.
