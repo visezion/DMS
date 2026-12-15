@@ -62,6 +62,7 @@ return [
         'actions' => [
             'Enroll New Device opens the enrollment page.',
             'Search filters by hostname, mesh ID, OS or device ID. Clear removes the filter.',
+            'Cards and List (the two buttons next to Search) show the devices as cards or as a compact list with Details and a menu for Re-enroll, Delete and Force Delete. The choice is kept in this browser.',
             'Details opens the full device page.',
             'Re-enroll asks for confirmation, then revokes the device identity so it must enroll again.',
             'Quick Edit lets you change the device status and Save it.',

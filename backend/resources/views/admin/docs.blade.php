@@ -693,6 +693,7 @@ sudo dmsctl reload-proxy</code></pre><button type="button" data-docs-copy>Copy</
                 <p class="dk-lead">The DMS agent is a Windows service on each PC. It enrolls once, then checks in for work and reports results.</p>
                 <ul class="dk-list">
                     <li><strong>Devices</strong> (<code>/admin/devices</code>) lists hostname, status, agent version and last check-in. Open a device for inventory, network data, assignments and queued actions.</li>
+                    <li><strong>Cards or list</strong>: the two buttons next to Search on Devices show the devices as cards or as a compact list with Details and a menu for Re-enroll, Delete and Force Delete. The choice is kept in this browser.</li>
                     <li>From a device you can re-enroll, reboot, uninstall the agent, remove assignments or queue a one-off action.</li>
                     <li><strong>Groups</strong> collect devices so you assign policies and packages once. The kiosk lockdown bundle combines several policies for labs and kiosks.</li>
                     <li><strong>Software Packages</strong> hold versions with hashes, detection rules and install arguments. Deploy a version to a device, a group or all devices, and follow it in Jobs.</li>

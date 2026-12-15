@@ -104,6 +104,8 @@ The release workflow copies the section of a version into its GitHub release, so
 
 ### Changed
 
+- **Devices as cards or a list.** Two buttons next to Search on Devices switch between the device cards and a compact list (hostname, OS,
+  status, agent version, last check-in, Details and a menu for Re-enroll, Delete and Force Delete). The choice is kept in the browser.
 - The dashboard and docs now read as general-purpose for any organization, not only schools. Classrooms are Rooms,
   classes are sessions, lecturers are hosts, students are users or participants, the timetable is bookings and exam
   mode is strict mode. Routes, permissions, tables and agent fields are unchanged.

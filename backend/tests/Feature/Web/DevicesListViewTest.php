@@ -1,0 +1,54 @@
+<?php
+
+namespace Tests\Feature\Web;
+
+use App\Models\Device;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Tests\Support\GrantsAdminRole;
+use Tests\TestCase;
+
+/** Devices page: the devices can be shown as cards (default) or as a compact list. */
+class DevicesListViewTest extends TestCase
+{
+    use GrantsAdminRole;
+    use RefreshDatabase;
+
+    public function test_the_page_offers_cards_and_a_list_with_one_row_and_the_same_actions_per_device(): void
+    {
+        $this->actingAs($this->grantSuperAdmin(User::factory()->create()));
+        $device = Device::query()->create(['id' => (string) Str::uuid(), 'hostname' => 'LIST-PC-01', 'os_name' => 'Windows 11', 'agent_version' => '1.15.2', 'status' => 'online', 'last_seen_at' => now()]);
+
+        $html = $this->get(route('admin.devices'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('data-devices-view="cards"', $html);
+        $this->assertStringContainsString('data-devices-view="list"', $html);
+        $this->assertStringContainsString('data-devices-list hidden', $html, 'cards stay the default view');
+        $this->assertSame(1, substr_count($html, 'data-device-row'));
+        $this->assertSame(1, substr_count($html, 'data-device-card'));
+
+        $start = strpos($html, 'data-devices-list hidden>');
+        $end = strpos($html, 'data-devices-cards>');
+        $this->assertNotFalse($start);
+        $this->assertGreaterThan($start, $end);
+        $list = substr($html, $start, $end - $start);
+        $this->assertStringContainsString('1.15.2', $list);
+        $this->assertStringContainsString(route('admin.devices.show', $device->id), $list);
+        $this->assertStringContainsString(route('admin.devices.reenroll', $device->id), $list);
+        $this->assertStringContainsString(route('admin.devices.delete', $device->id), $list);
+        $this->assertStringContainsString(route('admin.devices.force-delete', $device->id), $list);
+        // Delete and Force Delete in the list still go through the password dialog.
+        $this->assertSame(2, substr_count($list, 'handleDeviceDeleteSubmit(event)'));
+        $this->assertSame(2, substr_count($list, 'name="admin_password"'));
+    }
+
+    public function test_without_devices_there_is_no_list_and_the_empty_message_shows(): void
+    {
+        $this->actingAs($this->grantSuperAdmin(User::factory()->create()));
+
+        $this->get(route('admin.devices'))->assertOk()
+            ->assertDontSee('data-devices-list hidden>', false)
+            ->assertSee('No devices found');
+    }
+}
