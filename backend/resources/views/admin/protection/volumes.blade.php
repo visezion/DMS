@@ -82,7 +82,7 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">Volumes</h3>
+            <x-ui.section title="Volumes" icon="hard-drive" />
             <p class="text-xs text-slate-500">@if ($volumes->total() > 0)Showing {{ $volumes->firstItem() }}-{{ $volumes->lastItem() }} of {{ number_format($volumes->total()) }}@else No volumes to show @endif</p>
         </div>
 

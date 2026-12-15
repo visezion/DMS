@@ -28,6 +28,15 @@
         <p class="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-950" data-task-hint role="note">{{ $taskHints[$task] }}</p>
     @endif
 
+    @if ($totalAll > 0)
+        <section class="ds-stats" aria-label="Computers by state" data-devices-summary>
+            <x-ui.stat label="Computers" :value="number_format($totalAll)" icon="monitor" :href="$tabUrl(null)" />
+            <x-ui.stat label="Protected" :value="number_format($statusCounts['protected'] ?? 0)" icon="shield-check" tone="success" :href="$tabUrl('protected')" />
+            <x-ui.stat label="Needs attention" :value="number_format($attentionCount)" icon="triangle-alert" :tone="$attentionCount > 0 ? 'warning' : null" :href="$tabUrl(implode(',', $attentionList))" />
+            <x-ui.stat label="Offline" :value="number_format($statusCounts['offline'] ?? 0)" icon="power" :href="$tabUrl('offline')" />
+        </section>
+    @endif
+
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <nav class="flex flex-wrap gap-2" aria-label="Filter by status">
             <a href="{{ $tabUrl(null) }}" class="pr-tab {{ $activeStatus === [] ? 'is-active' : '' }}">All <span class="text-slate-500">{{ number_format($totalAll) }}</span></a>
@@ -116,7 +125,7 @@
 
     <section class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 class="font-semibold text-slate-900">Devices</h3>
+            <h3 class="flex items-center gap-2 font-semibold text-slate-900"><x-icon name="monitor" :size="16" /><span>Devices</span></h3>
             <p class="text-xs text-slate-500">
                 @if ($devices->total() > 0)
                     Showing {{ $devices->firstItem() }}-{{ $devices->lastItem() }} of {{ number_format($devices->total()) }}
@@ -127,11 +136,13 @@
         </div>
 
         @if ($devices->total() === 0)
-            <x-protection.empty title="{{ $filters === [] ? 'No devices are enrolled yet' : 'No device matches these filters' }}">
+            <x-protection.empty icon="{{ $filters === [] ? 'monitor' : 'search' }}" title="{{ $filters === [] ? 'No devices are enrolled yet' : 'No device matches these filters' }}">
                 @if ($filters === [])
                     Enroll a device and let its agent send a protection report; it will appear here.
+                    @if (auth()->user()?->hasPermission('devices.write'))<p class="mt-3"><a href="{{ route('admin.enroll-devices') }}" class="ds-btn ds-btn--primary">Enroll devices</a></p>@endif
                 @else
                     Clear the filters or choose another status tab.
+                    <p class="mt-3"><a href="{{ route('admin.protection.devices') }}" class="ds-btn ds-btn--secondary">Clear</a></p>
                 @endif
             </x-protection.empty>
         @else
