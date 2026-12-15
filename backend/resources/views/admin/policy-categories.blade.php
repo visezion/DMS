@@ -19,68 +19,57 @@
         </section>
 
         <section class="grid gap-4 xl:grid-cols-[0.95fr,1.45fr]">
-            <div class="panel rounded-3xl p-6">
-                <h2 class="text-lg font-semibold text-slate-900">Add Category</h2>
-                <p class="mt-1 text-xs text-slate-500">Use clear, reusable paths such as <span class="mono">security/device_control</span> or <span class="mono">operations/update_management</span>.</p>
+            <x-ui.card title="Add Category" icon="plus" class="self-start">
+                <p class="ds-help">Use clear, reusable paths such as <span class="mono">security/device_control</span> or <span class="mono">operations/update_management</span>.</p>
 
-                <form method="POST" action="{{ route('admin.policies.categories.create') }}" class="mt-5 space-y-4">
+                <form method="POST" action="{{ route('admin.policies.categories.create') }}" class="mt-4 space-y-4">
                     @csrf
-                    <div>
-                        <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Category Path</label>
-                        <input name="category" placeholder="new/category" required class="field mono text-sm" />
+                    <div class="ds-field">
+                        <label class="ds-label" for="policy-category-path">Category Path</label>
+                        <input id="policy-category-path" name="category" placeholder="new/category" required class="field mono text-sm" />
                     </div>
-                    <div class="soft-block rounded-2xl p-4 text-sm text-slate-600">
-                        Categories are used across policies and catalog presets. Keep naming stable so assignments remain easy to understand over time.
-                    </div>
+                    <x-ui.alert tone="info">Categories are used across policies and catalog presets. Keep naming stable so assignments remain easy to understand over time.</x-ui.alert>
                     <div class="flex justify-end">
-                        <button class="primary-btn rounded-xl px-4 py-2.5 text-sm font-medium">Add Category</button>
+                        <x-ui.button variant="primary" type="submit" icon="plus">Add Category</x-ui.button>
                     </div>
                 </form>
-            </div>
+            </x-ui.card>
 
             <div class="space-y-4">
-                <div class="panel rounded-3xl p-6">
-                    <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <h2 class="text-lg font-semibold text-slate-900">Category Directory</h2>
-                            <p class="mt-1 text-xs text-slate-500">Usage counts help you decide when it is safe to rename or remove a category.</p>
-                        </div>
-                        <input id="policy-category-filter" type="text" placeholder="Search categories" class="field max-w-xs" />
-                    </div>
-                </div>
+                <x-ui.card title="Category Directory" description="Usage counts help you decide when it is safe to rename or remove a category." icon="layers">
+                    <x-slot:actions>
+                        <input id="policy-category-filter" type="text" placeholder="Search categories" aria-label="Search categories" class="field max-w-xs" />
+                    </x-slot:actions>
+                    @if($categoryRows->isEmpty())
+                        <x-ui.empty icon="layers" title="No categories found." text="Add your first category with the form." />
+                    @else
+                        <p class="ds-help">Policy usage and preset dependency are shown below before rename or deletion.</p>
+                    @endif
+                </x-ui.card>
 
-                <div class="cat-list">
-                    @forelse($categoryRows as $row)
+                <div class="cat-list space-y-3">
+                    @foreach($categoryRows as $row)
                         @php
                             $policyCount = (int) ($row['policy_count'] ?? 0);
                             $presetCount = (int) ($row['preset_count'] ?? 0);
                             $usageTotal = $policyCount + $presetCount;
-                            $usageTone = $usageTotal === 0
-                                ? 'bg-slate-100 text-slate-700'
-                                : ($usageTotal >= 5 ? 'bg-amber-100 text-amber-700' : 'bg-emerald-100 text-emerald-700');
+                            $usageTone = $usageTotal === 0 ? 'neutral' : ($usageTotal >= 5 ? 'warning' : 'success');
+                            $usageIcon = $usageTotal === 0 ? 'circle-dashed' : ($usageTotal >= 5 ? 'activity' : 'circle-check');
                             $name = (string) ($row['name'] ?? '');
                         @endphp
-                        <article class="policy-category-card panel rounded-3xl p-5" data-filter="{{ strtolower($name) }}">
+                        <article class="policy-category-card ds-card" data-filter="{{ strtolower($name) }}">
+                          <div class="ds-card__body">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
-                                    <p class="text-sm font-semibold text-slate-900 break-all" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($name) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($name) }}</p>
-                                    <p class="mono mt-1 text-xs text-slate-500 break-all" translate="no">{{ $name }}</p>
-                                    <p class="mt-2 text-xs text-slate-500">Policy usage and preset dependency are shown below before rename or deletion.</p>
+                                    <p class="text-sm font-semibold break-all" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($name) !!}>{{ \App\Support\Admin\PolicyCategoryLabel::label($name) }}</p>
+                                    <p class="mono mt-1 text-xs break-all" style="color: var(--ds-muted)" translate="no">{{ $name }}</p>
                                 </div>
-                                <span class="rounded-full px-2.5 py-1 text-[11px] {{ $usageTone }}">
-                                    {{ $usageTotal === 0 ? 'unused' : ($usageTotal >= 5 ? 'active' : 'light use') }}
-                                </span>
+                                <x-ui.badge :tone="$usageTone" :icon="$usageIcon" :label="$usageTotal === 0 ? 'unused' : ($usageTotal >= 5 ? 'active' : 'light use')" />
                             </div>
 
                             <div class="mt-4 grid grid-cols-2 gap-2">
-                                <div class="soft-block rounded-2xl p-3 text-center">
-                                    <p class="text-[11px] uppercase tracking-wide text-slate-500">Policies</p>
-                                    <p class="mt-1 text-xl font-semibold text-slate-900">{{ $policyCount }}</p>
-                                </div>
-                                <div class="soft-block rounded-2xl p-3 text-center">
-                                    <p class="text-[11px] uppercase tracking-wide text-slate-500">Presets</p>
-                                    <p class="mt-1 text-xl font-semibold text-slate-900">{{ $presetCount }}</p>
-                                </div>
+                                <x-ui.stat label="Policies" :value="$policyCount" icon="scroll-text" />
+                                <x-ui.stat label="Presets" :value="$presetCount" icon="library" />
                             </div>
 
                             <details class="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
@@ -89,24 +78,24 @@
                                     @csrf
                                     @method('PATCH')
                                     <input type="hidden" name="current_category" value="{{ $name }}">
-                                    <div>
-                                        <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">New Name</label>
+                                    <div class="ds-field">
+                                        <label class="ds-label">New Name</label>
                                         <input name="new_category" value="{{ $name }}" required class="field mono text-sm" />
                                     </div>
                                     <div class="flex justify-end">
-                                        <button class="primary-btn rounded-xl px-4 py-2.5 text-sm font-medium">Rename</button>
+                                        <x-ui.button variant="primary" type="submit" icon="pencil">Rename</x-ui.button>
                                     </div>
                                 </form>
                             </details>
 
-                            <details class="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
-                                <summary class="cursor-pointer text-sm font-medium text-slate-700">Delete or replace category</summary>
+                            <details class="mt-3 rounded-2xl p-4" style="border: 1px solid var(--ds-danger-bd); background: var(--ds-danger-bg)">
+                                <summary class="cursor-pointer text-sm font-medium" style="color: var(--ds-danger-fg)">Delete or replace category</summary>
                                 <form method="POST" action="{{ route('admin.policies.categories.delete') }}" class="mt-4 space-y-3">
                                     @csrf
                                     @method('DELETE')
                                     <input type="hidden" name="category" value="{{ $name }}">
-                                    <div>
-                                        <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Replace With</label>
+                                    <div class="ds-field">
+                                        <label class="ds-label">Replace With</label>
                                         <select name="replace_with" class="field">
                                             <option value="">Delete without replacement</option>
                                             @foreach(($policyCategories ?? []) as $opt)
@@ -115,19 +104,16 @@
                                                 @endif
                                             @endforeach
                                         </select>
-                                        <p class="mt-2 text-[11px] text-slate-500">Choose a replacement if the category is currently in use by policies or presets.</p>
+                                        <p class="ds-help">Choose a replacement if the category is currently in use by policies or presets.</p>
                                     </div>
                                     <div class="flex justify-end">
-                                        <button class="rounded-xl border border-rose-300 bg-white px-4 py-2.5 text-sm font-medium text-rose-700">Delete Category</button>
+                                        <x-ui.button variant="danger" type="submit" icon="trash-2">Delete Category</x-ui.button>
                                     </div>
                                 </form>
                             </details>
+                          </div>
                         </article>
-                    @empty
-                        <div class="panel rounded-3xl p-6 text-sm text-slate-500">
-                            No categories found.
-                        </div>
-                    @endforelse
+                    @endforeach
                 </div>
             </div>
         </section>

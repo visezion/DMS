@@ -36,6 +36,7 @@
         $customCount = $catalogItems->where('is_custom', true)->count();
         $defaultCount = $totalCatalog - $customCount;
         $ruleTypes = $catalogItems->pluck('item.rule_type')->filter()->unique()->count();
+        $createRemoveMode = old('remove_mode', 'auto');
     @endphp
 <div class="catalog-shell space-y-4">
         <x-ui.page-header title="Policy Catalog" description="Reusable policy templates" help="Create reusable rule templates for faster policy authoring, then maintain them in one place." icon="library">
@@ -49,118 +50,102 @@
         </section>
 
         <section class="grid gap-4 lg:grid-cols-[1.05fr,1.45fr]">
-            <div class="panel rounded-3xl p-6">
-                <div class="flex items-start justify-between gap-3">
-                    <div>
-                        <h2 class="text-lg font-semibold text-slate-900">Create Catalog Preset</h2>
-                        <p class="mt-1 text-xs text-slate-500">Build a reusable one-click policy template with apply and remove behavior.</p>
-                    </div>
-                    <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] text-slate-600">Reusable template</span>
-                </div>
-
-                <form method="POST" action="{{ route('admin.policies.catalog.create') }}" class="mt-5 space-y-4">
+            <x-ui.card title="Create Catalog Preset" description="Build a reusable one-click policy template with apply and remove behavior." icon="plus" class="self-start">
+                <form method="POST" action="{{ route('admin.policies.catalog.create') }}" class="space-y-4">
                     @csrf
 
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <div>
-                            <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Label</label>
-                            <input name="label" value="{{ old('label') }}" placeholder="Disable USB Write" required class="field" />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Policy Name</label>
-                            <input name="name" value="{{ old('name') }}" placeholder="USB Storage Lockdown" required class="field" />
-                        </div>
-                    </div>
-
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <div>
-                            <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Slug</label>
-                            <input name="slug" value="{{ old('slug') }}" placeholder="usb-storage-lockdown" required class="field" />
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Category</label>
-                            <input name="category" value="{{ old('category') }}" list="policy-category-options" placeholder="security/device_control" required class="field" />
-                        </div>
-                    </div>
-
-                    <div>
-                        <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Description</label>
-                        <input name="description" value="{{ old('description') }}" placeholder="Short note for admins using this preset" class="field" />
-                    </div>
-
-                    <div class="grid gap-3 sm:grid-cols-2">
-                        <div>
-                            <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Applies To</label>
-                            <select name="applies_to" class="field">
-                                <option value="both" @selected(old('applies_to', 'both') === 'both')>Device and group</option>
-                                <option value="device" @selected(old('applies_to') === 'device')>Device only</option>
-                                <option value="group" @selected(old('applies_to') === 'group')>Group only</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Rule Type</label>
-                            <select id="catalog-create-rule-type" name="rule_type" class="field">
-                                @foreach(['registry','firewall','remote_desktop','dns','network_adapter','time','bitlocker','local_group','windows_update','scheduled_task','command','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
-                                    <option value="{{ $ruleType }}" @selected(old('rule_type') === $ruleType)>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="soft-block rounded-2xl p-4">
-                        <div class="flex items-center justify-between gap-2">
-                            <label class="block text-xs font-medium uppercase tracking-wide text-slate-500">Apply Rule JSON</label>
-                            <button type="button" id="catalog-fill-rule-json" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] text-slate-700">Use sample</button>
-                        </div>
-                        <textarea id="catalog-create-rule-json" name="rule_json" class="field mono mt-2 min-h-36 text-xs" required>{{ old('rule_json', $defaultRuleJson) }}</textarea>
-                    </div>
-
-                    <div class="soft-block rounded-2xl p-4 space-y-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <p class="text-xs font-medium uppercase tracking-wide text-slate-500">Remove Behavior</p>
-                            <span class="text-[11px] text-slate-500">What should happen when policy is removed</span>
-                        </div>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <div>
-                                <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Remove Mode</label>
-                                <select name="remove_mode" class="field">
-                                    <option value="auto" @selected(old('remove_mode', 'auto') === 'auto')>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel('auto') }}</option>
-                                    <option value="json" @selected(old('remove_mode', 'auto') === 'json')>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel('json') }}</option>
-                                    <option value="command" @selected(old('remove_mode', 'auto') === 'command')>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel('command') }}</option>
-                                </select>
+                    <ol class="ds-steps">
+                        <x-ui.step number="1" state="current" title="Describe the preset">
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label class="ds-label mb-1 block">Label</label>
+                                    <input name="label" value="{{ old('label') }}" placeholder="Disable USB Write" required class="field" />
+                                </div>
+                                <div>
+                                    <label class="ds-label mb-1 block">Policy Name</label>
+                                    <input name="name" value="{{ old('name') }}" placeholder="USB Storage Lockdown" required class="field" />
+                                </div>
+                                <div>
+                                    <label class="ds-label mb-1 block">Slug</label>
+                                    <input name="slug" value="{{ old('slug') }}" placeholder="usb-storage-lockdown" required class="field" />
+                                </div>
+                                <div>
+                                    <label class="ds-label mb-1 block">Category</label>
+                                    <input name="category" value="{{ old('category') }}" list="policy-category-options" placeholder="security/device_control" required class="field" />
+                                </div>
                             </div>
-                            <div>
-                                <label class="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-500">Remove Rule Type</label>
+                            <div class="mt-3">
+                                <label class="ds-label mb-1 block">Description</label>
+                                <input name="description" value="{{ old('description') }}" placeholder="Short note for admins using this preset" class="field" />
+                            </div>
+                        </x-ui.step>
+
+                        <x-ui.step number="2" title="Apply rule">
+                            <div class="grid gap-3 sm:grid-cols-2">
+                                <div>
+                                    <label class="ds-label mb-1 block">Applies To</label>
+                                    <select name="applies_to" class="field">
+                                        <option value="both" @selected(old('applies_to', 'both') === 'both')>Device and group</option>
+                                        <option value="device" @selected(old('applies_to') === 'device')>Device only</option>
+                                        <option value="group" @selected(old('applies_to') === 'group')>Group only</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="ds-label mb-1 block">Rule Type</label>
+                                    <select id="catalog-create-rule-type" name="rule_type" class="field">
+                                        @foreach(['registry','firewall','remote_desktop','dns','network_adapter','time','bitlocker','local_group','windows_update','scheduled_task','command','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
+                                            <option value="{{ $ruleType }}" @selected(old('rule_type') === $ruleType)>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="mt-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="ds-label block">Apply Rule JSON</label>
+                                    <button type="button" id="catalog-fill-rule-json" class="ds-btn ds-btn--secondary ds-btn--sm">Use sample</button>
+                                </div>
+                                <textarea id="catalog-create-rule-json" name="rule_json" class="field mono mt-2 min-h-36 text-xs" required>{{ old('rule_json', $defaultRuleJson) }}</textarea>
+                            </div>
+                        </x-ui.step>
+
+                        <x-ui.step number="3" title="Remove Behavior">
+                            <p class="ds-help mb-2">What should happen when policy is removed</p>
+                            <fieldset>
+                                <legend class="ds-label mb-1">Remove Mode</legend>
+                                <div class="grid gap-2 sm:grid-cols-3">
+                                    <x-ui.choice name="remove_mode" value="auto" :checked="$createRemoveMode === 'auto'" icon="rotate-ccw" :title="\App\Support\Admin\RuleTypeLabel::removeModeLabel('auto')" />
+                                    <x-ui.choice name="remove_mode" value="json" :checked="$createRemoveMode === 'json'" icon="file-text" :title="\App\Support\Admin\RuleTypeLabel::removeModeLabel('json')" />
+                                    <x-ui.choice name="remove_mode" value="command" :checked="$createRemoveMode === 'command'" icon="wrench" :title="\App\Support\Admin\RuleTypeLabel::removeModeLabel('command')" />
+                                </div>
+                            </fieldset>
+                            <div class="mt-3">
+                                <label class="ds-label mb-1 block">Remove Rule Type</label>
                                 <select name="remove_rule_type" class="field">
                                     @foreach(['registry','scheduled_task','command','firewall','remote_desktop','dns','network_adapter','time','bitlocker','local_group','windows_update','baseline_profile','reboot_restore_mode','uwf'] as $ruleType)
                                         <option value="{{ $ruleType }}" @selected(old('remove_rule_type') === $ruleType)>{{ \App\Support\Admin\RuleTypeLabel::label($ruleType) }}</option>
                                     @endforeach
                                 </select>
                             </div>
-                        </div>
-                        <textarea name="remove_rule_json" translate="no" class="field mono min-h-28 text-xs" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}'>{{ old('remove_rule_json') }}</textarea>
-                        <textarea name="remove_command" translate="no" class="field mono min-h-24 text-xs" placeholder="reg delete HKLM\\... /v NoDrives /f">{{ old('remove_command') }}</textarea>
-                    </div>
+                            <div class="mt-3 space-y-3">
+                                <textarea name="remove_rule_json" translate="no" class="field mono min-h-28 text-xs" placeholder='{"path":"HKLM\\...","name":"NoDrives","type":"DWORD","ensure":"absent"}'>{{ old('remove_rule_json') }}</textarea>
+                                <textarea name="remove_command" translate="no" class="field mono min-h-24 text-xs" placeholder="reg delete HKLM\\... /v NoDrives /f">{{ old('remove_command') }}</textarea>
+                            </div>
+                        </x-ui.step>
+                    </ol>
 
                     <div class="flex justify-end">
-                        <button class="primary-btn rounded-xl px-4 py-2.5 text-sm font-medium">Create Preset</button>
+                        <x-ui.button variant="primary" type="submit" icon="plus">Create Preset</x-ui.button>
                     </div>
                 </form>
-            </div>
+            </x-ui.card>
 
             <div class="space-y-4">
-                <div class="panel rounded-3xl p-6">
-                    <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                            <h2 class="text-lg font-semibold text-slate-900">Catalog Presets</h2>
-                            <p class="mt-1 text-xs text-slate-500">Browse default and custom presets, search quickly, and expand any card to edit or inspect removal behavior.</p>
-                        </div>
-                        <span class="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[11px] text-slate-600">Default + custom</span>
-                    </div>
-                    <div class="mt-4">
-                        <input id="catalog-filter" type="text" placeholder="Filter by label, category, rule type, or applies-to..." class="field" />
-                    </div>
-                </div>
+                <x-ui.card title="Catalog Presets" description="Browse default and custom presets, search quickly, and expand any card to edit or inspect removal behavior." icon="library">
+                    <x-slot:actions>
+                        <x-ui.badge tone="neutral" icon="layers" label="Default + custom" />
+                    </x-slot:actions>
+                    <input id="catalog-filter" type="text" placeholder="Filter by label, category, rule type, or applies-to..." class="field" />
+                </x-ui.card>
 
                 <div class="catalog-list">
                     @forelse($catalogItems as $entry)
@@ -168,37 +153,36 @@
                             $item = $entry['item'];
                             $isCustom = $entry['is_custom'];
                         @endphp
-                        <article class="catalog-item panel rounded-3xl p-5" data-filter="{{ $entry['filter_text'] }}">
+                        <article class="catalog-item ds-card" data-filter="{{ $entry['filter_text'] }}">
+                          <div class="ds-card__body">
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div class="min-w-0">
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <h3 class="text-lg font-semibold text-slate-900">{{ $item['label'] ?? '-' }}</h3>
-                                        <span class="rounded-full {{ $isCustom ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-700' }} px-2.5 py-1 text-[11px]">
-                                            {{ $isCustom ? 'custom' : 'default' }}
-                                        </span>
+                                        <h3 class="text-lg font-semibold">{{ $item['label'] ?? '-' }}</h3>
+                                        <x-ui.badge :tone="$isCustom ? 'info' : 'neutral'" :icon="$isCustom ? 'pencil' : 'lock'" :label="$isCustom ? 'custom' : 'default'" />
                                     </div>
-                                    <p class="mt-1 text-sm text-slate-600">{{ $item['description'] ?? 'No description provided.' }}</p>
+                                    <p class="mt-1 text-sm" style="color: var(--ds-text-2)">{{ $item['description'] ?? 'No description provided.' }}</p>
                                     <div class="mt-3 flex flex-wrap gap-2 text-[11px]">
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600">{{ ($item['rule_type'] ?? '') !== '' ? \App\Support\Admin\RuleTypeLabel::label($item['rule_type']) : '-' }}</span>
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($item['category'] ?? '') !!}>{{ ($item['category'] ?? '') !== '' ? \App\Support\Admin\PolicyCategoryLabel::label($item['category']) : '-' }}</span>
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600"><span>Applies:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::appliesToLabel($item['applies_to'] ?? 'both') }}</span></span>
-                                        <span class="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-600"><span>Remove:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel($entry['remove_mode']) }}</span>@if($entry['remove_type'] !== '') / <span>{{ \App\Support\Admin\RuleTypeLabel::label($entry['remove_type']) }}</span>@endif</span>
+                                        <span class="ds-chip">{{ ($item['rule_type'] ?? '') !== '' ? \App\Support\Admin\RuleTypeLabel::label($item['rule_type']) : '-' }}</span>
+                                        <span class="ds-chip" {!! \App\Support\Admin\PolicyCategoryLabel::translateAttribute($item['category'] ?? '') !!}>{{ ($item['category'] ?? '') !== '' ? \App\Support\Admin\PolicyCategoryLabel::label($item['category']) : '-' }}</span>
+                                        <span class="ds-chip"><span>Applies:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::appliesToLabel($item['applies_to'] ?? 'both') }}</span></span>
+                                        <span class="ds-chip"><span>Remove:</span> <span>{{ \App\Support\Admin\RuleTypeLabel::removeModeLabel($entry['remove_mode']) }}</span>@if($entry['remove_type'] !== '') / <span>{{ \App\Support\Admin\RuleTypeLabel::label($entry['remove_type']) }}</span>@endif</span>
                                     </div>
-                                    <p class="mono mt-3 text-[11px] text-slate-500">{{ $item['slug'] ?? '-' }}</p>
+                                    <p class="mono mt-3 text-[11px]" style="color: var(--ds-muted)" translate="no">{{ $item['slug'] ?? '-' }}</p>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <button
                                         type="button"
                                         onclick="const d=this.closest('.catalog-item')?.querySelector('.catalog-edit-shell'); if(d){d.open=!d.open;}"
-                                        class="rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700"
+                                        class="ds-btn ds-btn--secondary ds-btn--sm"
                                     >
-                                        Edit
+                                        <x-icon name="pencil" :size="16" /><span>Edit</span>
                                     </button>
                                     @if($isCustom)
                                         <form method="POST" action="{{ route('admin.policies.catalog.delete', $item['key'] ?? '') }}" onsubmit="return confirm('Remove this catalog preset?')">
                                             @csrf
                                             @method('DELETE')
-                                            <button class="rounded-xl border border-rose-300 bg-white px-3 py-2 text-xs font-medium text-rose-700">Delete</button>
+                                            <x-ui.button variant="danger" size="sm" icon="trash-2" type="submit">Delete</x-ui.button>
                                         </form>
                                     @endif
                                 </div>
@@ -254,15 +238,15 @@
                                     <textarea name="remove_command" translate="no" class="field mono min-h-24 text-xs">{{ $entry['remove_command'] }}</textarea>
 
                                     <div class="flex justify-end">
-                                        <button class="primary-btn rounded-xl px-4 py-2.5 text-sm font-medium">Save Changes</button>
+                                        <x-ui.button variant="primary" type="submit" icon="save">Save Changes</x-ui.button>
                                     </div>
                                 </form>
                             </details>
+                          </div>
                         </article>
                     @empty
-                        <div class="panel rounded-3xl p-6 text-sm text-slate-500">
-                            No catalog presets found.
-                        </div>
+                        <x-ui.empty icon="library" title="No catalog presets found." text="Create your first preset with the form.">
+                        </x-ui.empty>
                     @endforelse
                 </div>
             </div>
