@@ -51,6 +51,7 @@
         .pf-choice__title { display: block; font-weight: 600; color: var(--ds-text); }
         .pf-choice__text { display: block; margin-top: .15rem; font-size: .8125rem; color: var(--ds-text-2); }
         .pf-foot { position: sticky; bottom: .75rem; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; padding: 1rem 1.5rem; border-top: 1px solid var(--ds-border); border-radius: 0 0 var(--ds-radius-xl) var(--ds-radius-xl); background: color-mix(in srgb, var(--ds-surface) 94%, transparent); backdrop-filter: blur(6px); }
+        @media (max-width: 767px) { .pf-foot { position: static; } }
         .pf-switch { position: relative; flex-shrink: 0; width: 3rem; height: 1.6rem; border-radius: 999px; background: var(--ds-border-strong); transition: background-color .15s; }
         .pf-switch::after { content: ""; position: absolute; left: .2rem; top: .2rem; width: 1.2rem; height: 1.2rem; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .25); transition: transform .15s; }
         input:checked + .pf-switch { background: #22c55e; }
