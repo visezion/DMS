@@ -20,7 +20,7 @@ class PowerSchedule extends Model
     protected function casts(): array
     {
         return [
-            'enabled' => 'boolean', 'skip_if_signed_in' => 'boolean', 'days' => 'array', 'exclude_dates' => 'array',
+            'enabled' => 'boolean', 'skip_if_signed_in' => 'boolean', 'keep_relay' => 'boolean', 'days' => 'array', 'exclude_dates' => 'array',
             'warn_minutes' => 'integer', 'armed_at' => 'datetime',
         ];
     }

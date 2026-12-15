@@ -1,6 +1,6 @@
 <?php
 
-// Power schedules: wake PCs before the first class and shut them down after the last one (docs/POWER_SCHEDULES.md).
+// Power schedules: wake PCs before people start work and shut them down when the day is over (docs/POWER_SCHEDULES.md).
 return [
     // Titles and headers
     'Power schedules · DMS' => 'Güç zamanlamaları · DMS',
@@ -21,7 +21,7 @@ return [
     'See power schedules, what they did on each computer and the estimated energy saved.' => 'Güç zamanlamalarını, her bilgisayarda ne yaptıklarını ve tahmini enerji tasarrufunu görün.',
 
     // Page help
-    'Wake lab PCs before the first class and shut them down after the last one, on the weekdays you choose, and see what it saved.' => 'Seçtiğiniz hafta günlerinde laboratuvar PC\'lerini ilk dersten önce uyandırın, son dersten sonra kapatın ve ne kadar tasarruf ettiğini görün.',
+    'Wake PCs before people start work and shut them down when the day is over, on the weekdays you choose, and see what it saved.' => 'Seçtiğiniz hafta günlerinde PC’leri insanlar işe başlamadan önce uyandırın, gün bittiğinde kapatın ve ne kadar tasarruf ettiğini görün.',
     'Click New power schedule and choose a room (group) or single PCs, the weekdays, a wake time and a shutdown time.' => 'Yeni güç zamanlaması\'na tıklayın ve bir oda (grup) veya tek tek PC\'leri, hafta günlerini, bir uyandırma saatini ve bir kapatma saatini seçin.',
     'Open a schedule to see what it did on each PC, to turn it on or off, or to test it.' => 'Her PC\'de ne yaptığını görmek, açıp kapatmak veya denemek için bir zamanlamayı açın.',
     'Set the watts per PC, the price per kWh and a currency label to make the energy estimate match your lab.' => 'Enerji tahminini laboratuvarınıza uydurmak için PC başına watt, kWh fiyatı ve bir para birimi etiketi girin.',
@@ -29,7 +29,7 @@ return [
     'Estimated energy saved over the last 30 days, with a note on how it is estimated.' => 'Son 30 günde tahmini enerji tasarrufu ve nasıl tahmin edildiğine dair bir not.',
     'A yellow note when a PC is in more than one schedule.' => 'Bir PC birden fazla zamanlamadaysa sarı bir not.',
     'A PC that someone is signed in on is not shut down, unless you untick that box and confirm it.' => 'Biri oturum açmış PC, o kutunun işaretini kaldırıp onaylamadıkça kapatılmaz.',
-    'PCs in a running class, in a maintenance window, in an update run, in an image deployment or under a blackout period are left alone.' => 'Süren bir derste, bakım penceresinde, güncelleme çalıştırmasında, imaj dağıtımında veya yasak döneminde olan PC\'lere dokunulmaz.',
+    'PCs in a running room session, in a maintenance window, in an update run, in an image deployment or under a blackout period are left alone.' => 'Süren bir oda oturumunda, bakım penceresinde, güncelleme çalıştırmasında, imaj dağıtımında veya yasak döneminde olan PC\'lere dokunulmaz.',
     'The energy figure is an estimate from the watts you set. It is never measured.' => 'Enerji rakamı, girdiğiniz wattlardan yapılan bir tahmindir. Asla ölçülmez.',
     'A PC in two schedules is acted on by each schedule at its own time.' => 'İki zamanlamadaki PC\'ye her zamanlama kendi saatinde işlem yapar.',
     'Power schedules replace the blunt Recurring power schedule policy preset, which shuts PCs down at a fixed time even when someone is working.' => 'Güç zamanlamaları, biri çalışırken bile PC\'leri sabit bir saatte kapatan kaba "Yinelenen güç zamanlaması" ilke ön ayarının yerini alır.',
@@ -95,8 +95,8 @@ return [
     'Single PCs (optional)' => 'Tek tek PC\'ler (isteğe bağlı)',
     'Weekdays' => 'Hafta içi',
     'Every day' => 'Her gün',
-    'Wake time (before the first class)' => 'Uyandırma saati (ilk dersten önce)',
-    'Shutdown time (after the last class)' => 'Kapatma saati (son dersten sonra)',
+    'Wake time (before people arrive)' => 'Uyandırma saati (insanlar gelmeden önce)',
+    'Shutdown time (after everyone has left)' => 'Kapatma saati (herkes ayrıldıktan sonra)',
     'Warning before shutdown (minutes, 0 to 30)' => 'Kapatmadan önce uyarı (dakika, 0 ile 30 arası)',
     'Leave a time empty to skip that action. The times are wall-clock times in the chosen time zone, so they follow daylight saving changes.' => 'O işlemi atlamak için saati boş bırakın. Saatler seçilen saat dilimindeki duvar saati saatleridir; bu yüzden yaz saati değişikliklerini izler.',
     'Don\'t shut down a PC while someone is signed in' => 'Biri oturum açmışken PC\'yi kapatma',
@@ -121,7 +121,7 @@ return [
     'Some PCs of this schedule are also in other power schedules. Each schedule acts at its own time.' => 'Bu zamanlamadaki bazı PC\'ler başka güç zamanlamalarında da var. Her zamanlama kendi saatinde işlem yapar.',
     'shared PCs' => 'ortak PC',
     'Test it now' => 'Şimdi deneyin',
-    'Run one action on this schedule\'s PCs right away, with the same safeguards: PCs with someone signed in (when that box is ticked), a class, a maintenance window or an update run are left alone. Both buttons need your password.' => 'Bu zamanlamanın PC\'lerinde bir işlemi hemen, aynı güvencelerle çalıştırın: biri oturum açmış PC\'ler (o kutu işaretliyse), bir ders, bir bakım penceresi veya bir güncelleme çalıştırması olan PC\'lere dokunulmaz. Her iki düğme de parolanızı ister.',
+    'Run one action on this schedule\'s PCs right away, with the same safeguards: PCs with someone signed in (when that box is ticked), a running room session, a maintenance window or an update run are left alone. Both buttons need your password.' => 'Bu zamanlamanın PC\'lerinde bir işlemi hemen, aynı güvencelerle çalıştırın: biri oturum açmış PC\'ler (o kutu işaretliyse), bir ders, bir bakım penceresi veya bir güncelleme çalıştırması olan PC\'lere dokunulmaz. Her iki düğme de parolanızı ister.',
     'Run shutdown now' => 'Kapatmayı şimdi çalıştır',
     'Wake now' => 'Şimdi uyandır',
     'Delete this power schedule and its history?' => 'Bu güç zamanlaması ve geçmişi silinsin mi?',
@@ -150,10 +150,10 @@ return [
     'The PC did not pick up the command in time.' => 'PC komutu zamanında almadı.',
     'An image deployment is running on this PC.' => 'Bu PC\'de bir imaj dağıtımı sürüyor.',
     'This run failed:' => 'Bu çalıştırma başarısız oldu:',
-    'A class is running in this PC\'s room.' => 'Bu PC\'nin odasında ders sürüyor.',
+    'A room session is running in this PC\'s room.' => 'Bu PC’nin odasında bir oda oturumu sürüyor.',
     'A maintenance window is active on this PC.' => 'Bu PC\'de bir bakım penceresi etkin.',
     'An update run is working on this PC.' => 'Bu PC\'de bir güncelleme çalıştırması sürüyor.',
-    'A blackout period (for example exam week) covers this PC.' => 'Bir yasak dönemi (örneğin sınav haftası) bu PC\'yi kapsıyor.',
+    'A blackout period covers this PC.' => 'Bir yasak dönemi bu PC’yi kapsıyor.',
     'DMS does not know this PC\'s network address yet (it has not reported its network inventory).' => 'DMS bu PC\'nin ağ adresini henüz bilmiyor (ağ envanterini bildirmedi).',
     'DMS does not know this PC\'s IP address yet, so it cannot pick a PC on the same network to relay the wake signal.' => 'DMS bu PC\'nin IP adresini henüz bilmiyor; bu yüzden uyandırma sinyalini iletmek için aynı ağdan bir PC seçemez.',
 

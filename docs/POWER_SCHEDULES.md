@@ -1,6 +1,6 @@
 # Power schedules
 
-Wake lab PCs before the first class and shut them down after the last one, on the weekdays you choose, without ever interrupting
+Wake PCs before people start work and shut them down when the day is over, on the weekdays you choose, without ever interrupting
 someone who is signed in. DMS also shows an honest estimate of the electricity this saves.
 
 Page: **Devices > Power schedules** (`/admin/power-schedules`). Permissions: `power.view` (look) and `power.manage` (create, change,
@@ -36,8 +36,8 @@ time that has already passed is never caught up.
 For each PC of the schedule:
 
 - **Offline** (not seen for the offline threshold): nothing to do, recorded as "already off".
-- **Busy**: left alone, with the reason: a class is running in its room (Classrooms), a maintenance window or maintenance run is active on it,
-  an update run or an image deployment is working on it, or a protection blackout period (for example exam week) covers it.
+- **Busy**: left alone, with the reason: a room session is running in its room (Classrooms), a maintenance window or maintenance run is active on it,
+  an update run or an image deployment is working on it, or a protection blackout period covers it.
 - Otherwise DMS submits the normal `power` command (action `shutdown`, origin `system`, so it uses the same audit and delivery path as every
   other command) with `only_if_no_users` = your sign-in protection choice, `force` = false, `delay_seconds` = 60 when signed-in people are spared
   (the PC checks on arrival, so a long warning would only widen the gap in which someone can sign in), otherwise warning minutes x 60, and a
@@ -47,7 +47,7 @@ For each PC of the schedule:
 
 ### Wake
 
-Every PC that is offline gets a `wake_on_lan` command. A PC that is already on is recorded as "already on". The magic packet is sent by
+Every PC that is offline, or whose confirmed shutdown came after its last check-in, gets a `wake_on_lan` command. A PC that is already on is recorded as "already on". The magic packet is sent by
 another online PC on the same network (see Wake-on-LAN planning). A PC with no such relay is reported as "No PC to relay the wake signal on that
 network." A PC that has not yet reported its network inventory is reported as such.
 
@@ -78,11 +78,56 @@ The list page shows **Estimated energy saved (last 30 days): X kWh = Y currency*
 - A shutdown nobody confirmed (skipped, failed, offline) saves nothing. Time that has not passed yet is not counted.
 - Deleting a schedule deletes its history, so its savings leave the 30-day figure.
 
+## Waking PCs without touching them (Wake-on-LAN readiness)
+
+DMS wakes PCs with Wake-on-LAN only. Three things must be true on a PC for that to work: the network card may wake the PC, Fast Startup is
+off, and Wake-on-LAN is switched on in the BIOS. The **Wake-up readiness** table on the schedule page and the panel on the device page show
+which of the three each PC has. Needs agent 1.15.0; older agents are listed as "Needs agent 1.15.0" and get no job.
+
+| Button | What it does | Password |
+|---|---|---|
+| Check | Reads the PC and changes nothing (job `power_prepare`, mode `check`). | No |
+| Prepare | Allows the wired network card to wake the PC (magic packet only), turns Fast Startup off, and, if you tick the box, switches Wake-on-LAN on in the BIOS. A Group Policy that forces Fast Startup on is respected and reported. | Yes |
+| Undo | Puts back what the last Prepare saved. | Yes |
+
+- **BIOS (opt-in).** On Dell, HP and Lenovo business PCs the agent uses the vendor's own WMI interface and changes only Wake-on-LAN and the
+  one power-saving switch that blocks it (Dell Deep Sleep, HP S5 Maximum Power Savings). **Every other PC needs Wake-on-LAN switched on in the
+  BIOS once, by hand.** The readiness table shows which PCs those are ("Not sure: switch Wake-on-LAN on in the BIOS by hand"); DMS never
+  claims such a PC can be woken.
+- **BIOS administrator password.** Only if the BIOS has one: save it on the schedule page (**BIOS administrator password**, needs your
+  password). It is stored encrypted with the application key and never shown again (only "set" or "not set" and a remove button). It leaves the
+  server only sealed to one PC's own key (`dms-bios-v1`: P-256 ECDH + HKDF-SHA256 + AES-256-GCM, info `dms-bios-v1|key id|device id in lower
+  case|bios`, the twin of `dms-backup-v1`). Every readiness result carries the PC's public key; a PC DMS has not checked yet gets no password
+  until you run **Check**. The password is not in the job record after the result, nor in audit records, logs or pages; the audit record says only
+  `bios_password_used: yes/no`.
+- **Verified.** Wake-on-LAN is shown as verified only after a real wake: the PC checked in after a scheduled wake-up signal.
+
+### One relay per network
+
+A magic packet has to be sent by a PC that is on in the same network. When a shutdown would turn off **every** DMS PC that is online in a network
+(the IPAM subnet when DMS knows it, else the /24), DMS keeps **one** PC of the schedule on: a PC marked **Wake relay for its network** on its device
+page first (needs `power.manage`, audited), otherwise the PC seen most recently. Its entry reads "Kept on as wake relay". A network where another
+PC stays on anyway needs no relay. Turn **Keep one PC on per network as the wake relay** off in the schedule only if an always-on PC does it. The
+schedule page lists the relay per network, or "No relay: wake-up will fail for these PCs.". A network with a single PC keeps that PC on, because
+nothing else could wake it.
+
+### Proof of a wake
+
+From the wake time on, a PC that checks in after the signal was sent is recorded as **Woke up** and its readiness gets the verified time. A PC that
+has not checked in 30 minutes after the wake time is recorded as **Did not wake up** with the hint "Check the BIOS Wake-on-LAN setting, the
+network card setting, or whether a relay PC was on in that network."
+
+### Wake after a shutdown
+
+A PC whose shutdown DMS confirmed (`down_at`) at or after its last check-in is off, even if that check-in is still inside the offline
+threshold. Before this fix a wake 7 minutes after a confirmed shutdown was skipped as "The PC is already on". Such PCs are woken (the command carries
+`known_off`).
+
 ## Relation to other features
 
 - The policy preset *Recurring power schedule* shuts PCs down at a fixed time even when someone is working. Power schedules are the better
   replacement. The preset stays available.
-- Classrooms: a PC in a room with a running class is never shut down by a power schedule.
+- Classrooms: a PC in a room with a running session is never shut down by a power schedule.
 - Maintenance schedules, update runs and blackout periods are respected the same way.
 - Requires agent support for `power_action` and `wake_on_lan`, which the agent already has.
 

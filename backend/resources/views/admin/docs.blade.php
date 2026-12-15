@@ -1119,7 +1119,7 @@ Students
                 <p class="dk-lead">Turn lab PCs off at night and on in the morning, and see roughly how much energy that saves. Open <strong>Devices, Power schedules</strong>.</p>
                 <ol class="dk-steps">
                     <li>Create a schedule: pick rooms (groups) or single PCs, the weekdays, a wake time, a shutdown time, the time zone and any holidays.</li>
-                    <li>At the shutdown time each online PC that is not busy gets the normal shutdown command. A PC is busy when a class is running in its room, in a maintenance window, during an update run or in a blackout period.</li>
+                    <li>At the shutdown time each online PC that is not busy gets the normal shutdown command. A PC is busy when a room session is running in its room, in a maintenance window, during an update run or in a blackout period.</li>
                     <li>At the wake time, offline PCs get a Wake-on-LAN signal sent through another online PC on the same network. If there is no such PC, the page says so plainly.</li>
                 </ol>
                 <ul class="dk-list">
@@ -1127,6 +1127,15 @@ Students
                     <li>Each action runs once, at most ten minutes late. The results are listed per PC.</li>
                     <li><strong>Energy saved:</strong> the last thirty days, from the hours off after confirmed shutdowns times the watts per PC (default sixty). You can add a price and a currency label. It is an estimate and is never measured.</li>
                     <li>Creating or enabling a schedule, <strong>Run shutdown now</strong> and <strong>Wake now</strong> ask for your password and are written to the audit log.</li>
+                </ul>
+                <h3>Waking PCs without touching them</h3>
+                <p>DMS wakes PCs with Wake-on-LAN only. For that to work, three things must be true on each PC: the network card may wake the PC, Fast Startup is off, and Wake-on-LAN is on in the BIOS. The <strong>Wake-up readiness</strong> table on a schedule (and the panel on the PC page) shows which of the three each PC has.</p>
+                <ul class="dk-list">
+                    <li><strong>Check</strong> only reads the PCs. <strong>Prepare</strong> sets the network card and turns Fast Startup off (a Group Policy that forces it on is respected and reported). <strong>Undo</strong> puts back what Prepare changed. Prepare and Undo ask for your password. PCs with an agent older than 1.15.0 are skipped.</li>
+                    <li><strong>BIOS:</strong> tick <em>Also switch on Wake-on-LAN in the BIOS</em> to let the agent do it on Dell, HP and Lenovo business PCs through the vendor's own interface. It changes only Wake-on-LAN and the one power-saving switch that blocks it. Any other PC needs Wake-on-LAN switched on in the BIOS once by hand; the readiness table shows which PCs those are.</li>
+                    <li><strong>BIOS password:</strong> if your BIOS has an administrator password, save it under <em>BIOS administrator password</em> on the Power schedules page. It is stored encrypted, never shown again, and sent to each PC sealed so only that PC can open it. The audit log says only whether it was used.</li>
+                    <li><strong>One relay per network:</strong> a PC that is on in the same network has to send the wake-up signal. When a shutdown would turn off every PC of a network, DMS keeps one of them on (a PC you marked as <em>Wake relay for its network</em> on its page, else the PC seen most recently). Turn <em>Keep one PC on per network</em> off only if another PC there always stays on.</li>
+                    <li><strong>Proof:</strong> after a wake, a PC that checks in is shown as <em>Woke up</em>; one that has not checked in after thirty minutes as <em>Did not wake up</em>, with what to check. Wake-on-LAN is called <em>Verified</em> only after a real wake.</li>
                 </ul>
                 <x-ui.alert tone="info" class="dk-callout"><div><strong class="dk-callout-title">Permissions and command</strong><span><code translate="no">power.view</code> to look, <code translate="no">power.manage</code> to change. The scheduler runs <code translate="no">dms:power:tick</code> every minute.</span></div></x-ui.alert>
             </section>

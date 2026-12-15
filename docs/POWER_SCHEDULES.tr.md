@@ -1,6 +1,6 @@
 # Güç zamanlamaları
 
-Laboratuvar PC'lerini ilk dersten önce uyandırın, seçtiğiniz hafta günlerinde son dersten sonra kapatın; oturum açmış birini asla
+PC'leri insanlar işe başlamadan önce uyandırın, seçtiğiniz hafta günlerinde gün bittiğinde kapatın; oturum açmış birini asla
 yarıda kesmeyin. DMS ayrıca tasarruf edilen elektrik için dürüst bir tahmin gösterir.
 
 Sayfa: **Cihazlar > Güç zamanlamaları** (`/admin/power-schedules`). İzinler: `power.view` (görüntüleme) ve `power.manage` (oluşturma, değiştirme,
@@ -35,8 +35,8 @@ atlanır, saatlerce geç çalıştırılmaz. Zamanlamayı kaydetmek, açmak veya
 Zamanlamanın her PC'si için:
 
 - **Çevrimdışı** (çevrimdışı eşiğinden uzun süredir görülmedi): yapılacak bir şey yok, "zaten kapalı" olarak kaydedilir.
-- **Meşgul**: nedeni belirtilerek dokunulmaz: odasında ders sürüyor (Derslikler), üzerinde bir bakım penceresi veya bakım çalıştırması etkin,
-  bir güncelleme çalıştırması ya da imaj dağıtımı çalışıyor veya bir koruma yasak dönemi (örneğin sınav haftası) kapsıyor.
+- **Meşgul**: nedeni belirtilerek dokunulmaz: odasında bir oda oturumu sürüyor (Derslikler), üzerinde bir bakım penceresi veya bakım çalıştırması etkin,
+  bir güncelleme çalıştırması ya da imaj dağıtımı çalışıyor veya bir koruma yasak dönemi kapsıyor.
 - Aksi halde DMS normal `power` komutunu gönderir (eylem `shutdown`, köken `system`; diğer tüm komutlarla aynı denetim ve teslim yolu) ve
   `only_if_no_users` = oturum koruması seçiminiz, `force` = false, `delay_seconds` = oturum açmış kişiler korunuyorsa 60
   (PC komutu aldığında denetler; uzun bir uyarı yalnızca birinin oturum açabileceği aralığı uzatır), aksi halde uyarı dakikası x 60 ve "Bu PC 10 dakika içinde kapanacak
@@ -76,16 +76,60 @@ Liste sayfası **Tahmini enerji tasarrufu (son 30 gün): X kWh = Y para birimi**
 - Kimsenin onaylamadığı kapatma (atlanan, başarısız, çevrimdışı) tasarruf sağlamaz. Henüz geçmemiş süre sayılmaz.
 - Zamanlamayı silmek geçmişini de siler; tasarrufu 30 günlük rakamdan çıkar.
 
+## PC'leri elle dokunmadan uyandırma (Wake-on-LAN hazırlığı)
+
+DMS PC'leri yalnızca Wake-on-LAN ile uyandırır. Bunun çalışması için PC'de üç şey doğru olmalıdır: ağ kartı PC'yi uyandırabilir, Hızlı Başlangıç
+kapalıdır ve Wake-on-LAN BIOS'ta açıktır. Zamanlama sayfasındaki **Uyandırmaya hazırlık** tablosu ve cihaz sayfasındaki panel, her PC'de bu
+üçünden hangilerinin olduğunu gösterir. Ajan 1.15.0 gerekir; daha eski ajanlar "Ajan 1.15.0 veya daha yeni olmalı" olarak listelenir ve iş almaz.
+
+| Düğme | Ne yapar | Parola |
+|---|---|---|
+| Denetle | PC'yi okur, hiçbir şeyi değiştirmez (`power_prepare` işi, `check` kipi). | Hayır |
+| Hazırla | Kablolu ağ kartının PC'yi uyandırmasına izin verir (yalnızca magic packet), Hızlı Başlangıç'ı kapatır ve kutuyu işaretlerseniz BIOS'ta Wake-on-LAN'ı açar. Hızlı Başlangıç'ı zorla açan bir Grup İlkesi'ne uyulur ve bildirilir. | Evet |
+| Geri al | Son Hazırla'nın kaydettiklerini geri koyar. | Evet |
+
+- **BIOS (isteğe bağlı).** Dell, HP ve Lenovo iş PC'lerinde ajan üreticinin kendi WMI arayüzünü kullanır ve yalnızca Wake-on-LAN'ı ve onu engelleyen
+  tek güç tasarrufu anahtarını (Dell Deep Sleep, HP S5 Maximum Power Savings) değiştirir. **Diğer tüm PC'lerde Wake-on-LAN'ın BIOS'ta bir kez elle
+  açılması gerekir.** Hazırlık tablosu bunların hangileri olduğunu gösterir ("Emin değil: Wake-on-LAN'ı BIOS'ta elle açın"); DMS böyle bir PC'nin
+  uyandırılabileceğini asla iddia etmez.
+- **BIOS yönetici parolası.** Yalnızca BIOS'ta varsa: zamanlama sayfasında kaydedin (**BIOS yönetici parolası**, parolanızı ister). Uygulama anahtarıyla
+  şifreli saklanır ve bir daha gösterilmez (yalnızca "ayarlı" veya "ayarlı değil" ve bir kaldırma düğmesi). Sunucudan yalnızca tek bir PC'nin kendi
+  anahtarına mühürlenmiş olarak çıkar (`dms-bios-v1`: P-256 ECDH + HKDF-SHA256 + AES-256-GCM, bilgi `dms-bios-v1|anahtar kimliği|küçük harfli cihaz
+  kimliği|bios`, `dms-backup-v1`'in ikizi). Her hazırlık sonucu PC'nin açık anahtarını taşır; DMS'in henüz denetlemediği PC, **Denetle** çalıştırılana
+  kadar parola almaz. Parola sonuçtan sonra iş kaydında, denetim kayıtlarında, günlüklerde ve sayfalarda yoktur; denetim kaydı yalnızca
+  `bios_password_used: yes/no` der.
+- **Doğrulandı.** Wake-on-LAN yalnızca gerçek bir uyandırmadan sonra doğrulanmış gösterilir: PC, zamanlanmış bir uyandırma sinyalinden sonra bağlandı.
+
+### Ağ başına bir aktarıcı
+
+Magic packet'i aynı ağda açık bir PC göndermelidir. Bir kapatma bir ağdaki (DMS biliyorsa IPAM alt ağı, yoksa /24) çevrimiçi **tüm** DMS PC'lerini
+kapatacaksa DMS zamanlamanın **bir** PC'sini açık tutur: önce cihaz sayfasında **Ağı için uyandırma aktarıcısı** olarak işaretlenen PC
+(`power.manage` gerekir, denetlenir), yoksa en son görülen PC. Kaydı "Uyandırma aktarıcısı olarak açık bırakıldı" der. Başka bir PC zaten açık kalan ağ
+aktarıcı gerektirmez. **Uyandırma aktarıcısı olarak her ağda bir PC'yi açık tut** seçeneğini yalnızca bunu sürekli açık bir PC yapıyorsa kapatın. Zamanlama
+sayfası ağ başına aktarıcıyı veya "Aktarıcı yok: bu PC'lerin uyandırılması başarısız olacak." satırını gösterir. Tek PC'li bir ağda o PC açık kalır; çünkü
+onu başka kimse uyandıramaz.
+
+### Uyandırmanın kanıtı
+
+Uyandırma saatinden itibaren sinyal gönderildikten sonra bağlanan PC **Uyandı** olarak kaydedilir ve hazırlığına doğrulama zamanı yazılır.
+Uyandırma saatinden 30 dakika sonra hâlâ bağlanmamış PC, "BIOS'taki Wake-on-LAN ayarını, ağ kartı ayarını veya o ağda açık bir aktarıcı PC olup olmadığını
+kontrol edin." ipucuyla **Uyanmadı** olarak kaydedilir.
+
+### Kapatmadan sonra uyandırma
+
+DMS'in kapatmasını onayladığı (`down_at`) ve son bağlanmasından sonra veya aynı anda olan PC, o bağlanma hâlâ çevrimdışı eşiği içinde olsa bile kapalıdır.
+Bu düzeltmeden önce onaylı kapatmadan 7 dakika sonraki uyandırma "PC zaten açık" diye atlanıyordu. Bu PC'ler artık uyandırılır (komut `known_off` taşır).
+
 ## Diğer özelliklerle ilişki
 
 - *Yinelenen güç zamanlaması* ilke ön ayarı, biri çalışırken bile PC'leri sabit bir saatte kapatır. Güç zamanlamaları daha iyi bir yerine geçer.
   Ön ayar kullanılabilir kalır.
 - Derslikler: çalışan dersi olan odadaki PC güç zamanlamasıyla asla kapatılmaz.
 - Bakım zamanlamaları, güncelleme çalıştırmaları ve yasak dönemleri aynı şekilde gözetilir.
-- `power_action` ve `wake_on_lan` için aracı desteği gerekir; aracıda zaten vardır.
+- `power_action` ve `wake_on_lan` için ajan desteği gerekir; aracıda zaten vardır.
 
 ## Testlerle kanıtlanmayanlar
 
-Otomatik testler zamanlamayı, hedeflemeyi, güvenceleri, yükleri ve Wake-on-LAN planlamasını kapsar. Oturum açmış bir oturumun aracının reddetmesine yol
+Otomatik testler zamanlamayı, hedeflemeyi, güvenceleri, yükleri ve Wake-on-LAN planlamasını kapsar. Oturum açmış bir oturumun ajanın reddetmesine yol
 açtığını, kapatma uyarısının gösterildiğini, PC'nin kapandığını ve sihirli paketin bir PC'yi uyandırdığını (BIOS ve anahtar ayarları önemlidir) yalnızca
 gerçek bir PC kanıtlar.

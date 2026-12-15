@@ -4,6 +4,7 @@ namespace App\Services\Power;
 
 use App\Exceptions\ProtectionException;
 use App\Models\Device;
+use App\Models\Power\PowerReadiness;
 use App\Models\Power\PowerSchedule;
 use App\Models\Power\PowerScheduleRun;
 use App\Models\ProtectionCommand;
@@ -24,7 +25,11 @@ use Illuminate\Support\Str;
  * Shutdown: every target PC that is online and not busy gets a normal `power` command (origin system, so it goes through the same
  * approval, audit and delivery path as every other command) with only_if_no_users = the schedule's "skip if signed in" choice and a
  * delay of the warning minutes. Wake: every offline target PC gets a normal `wake_on_lan` command, relayed by an online PC on its subnet.
- * Outcome per PC: sent / confirmed / skipped_signed_in / skipped_busy / offline / already_on / failed.
+ * Outcome per PC: sent / confirmed / woke / did_not_wake / skipped_signed_in / skipped_busy / kept_on_relay / offline / already_on / failed.
+ *
+ * Wake-on-LAN only. One relay per network segment: when a shutdown would turn off every DMS PC that is online in a segment, one target PC stays on
+ * (kept_on_relay) to send the wake-up packets. After a wake, a PC that checks in has woke (and Wake-on-LAN is verified for it); one that does not
+ * within 30 minutes did_not_wake.
  */
 final class PowerScheduleRunner
 {
@@ -38,6 +43,12 @@ final class PowerScheduleRunner
     public const OFFLINE = 'offline';
     public const ALREADY_ON = 'already_on';
     public const FAILED = 'failed';
+    public const KEPT_ON_RELAY = 'kept_on_relay';
+    public const WOKE = 'woke';
+    public const DID_NOT_WAKE = 'did_not_wake';
+
+    /** A PC that has not checked in this long after the wake time did not wake up. */
+    public const WAKE_PROOF_MINUTES = 30;
 
     /** A PC that checks in this long after its shutdown was due did not shut down (or was started again). */
     public const BACK_ONLINE_GRACE_SECONDS = 180;
@@ -47,6 +58,7 @@ final class PowerScheduleRunner
         private readonly ProtectionSettings $protection,
         private readonly PowerTargets $targets,
         private readonly PowerBusy $busy,
+        private readonly PowerRelayPlanner $relays,
         private readonly AuditLogger $audit,
     ) {
     }
@@ -112,7 +124,7 @@ final class PowerScheduleRunner
             throw $e;
         }
 
-        $entries = $action === 'shutdown' ? $this->shutdown($schedule, $run, $now, $userId) : $this->wake($schedule, $run, $userId);
+        $entries = $action === 'shutdown' ? $this->shutdown($schedule, $run, $now, $userId) : $this->wake($schedule, $run, $now, $userId);
         $run->forceFill(['details' => $entries])->save();
         $this->recount($run);
         $this->refresh($run, $now);
@@ -149,6 +161,15 @@ final class PowerScheduleRunner
             }
         }
 
+        // One relay per network segment: when this shutdown would leave a segment with no PC on, one PC of it stays on to send the wake-up packets.
+        if ($schedule->keep_relay && $send !== []) {
+            $keep = $this->relays->choose(array_intersect_key($devices, array_flip($send)), $now);
+            foreach ($keep as $id => $segment) {
+                $entries[$id] = $this->entry($devices[$id], self::KEPT_ON_RELAY, 'Kept on to send the wake-up signal to the other PCs of its network.') + ['segment' => $segment];
+            }
+            $send = array_values(array_diff($send, array_keys($keep)));
+        }
+
         // The agent checks "only if nobody is signed in" when the command arrives, not when the delay ends. With that protection on, a
         // long warning would only widen the gap in which someone can sign in and still lose their work (nobody is there to read it
         // anyway), so the PC shuts down one minute after the check. The warning minutes apply when signed-in people are shut down too.
@@ -164,24 +185,76 @@ final class PowerScheduleRunner
     }
 
     /** @return array<string,array<string,mixed>> */
-    private function wake(PowerSchedule $schedule, PowerScheduleRun $run, ?int $userId): array
+    private function wake(PowerSchedule $schedule, PowerScheduleRun $run, CarbonImmutable $now, ?int $userId): array
     {
+        $this->refreshRecent($now); // a shutdown confirmed a moment ago must be known before we decide who is off
         $devices = $this->devices($this->targets->deviceIds($schedule));
         $offlineAfter = $this->protection->offlineAfterMinutes();
+        $confirmedOff = $this->confirmedOff(array_keys($devices), $now);
         $entries = [];
         $send = [];
+        $knownOff = [];
         foreach ($devices as $d) {
-            if (! ProtectionStatus::isOffline($d->last_seen_at, $offlineAfter)) {
-                $entries[$d->id] = $this->entry($d, self::ALREADY_ON, 'The PC is already on.');
+            $id = (string) $d->id;
+            if (ProtectionStatus::isOffline($d->last_seen_at, $offlineAfter)) {
+                $send[] = $id;
+            } elseif (isset($confirmedOff[$id])) {
+                // The last check-in was inside the offline threshold, but DMS confirmed the PC's shutdown after it: the PC is off.
+                $knownOff[] = $id;
             } else {
-                $send[] = (string) $d->id;
+                $entries[$id] = $this->entry($d, self::ALREADY_ON, 'The PC is already on.');
             }
         }
         if ($send !== []) {
             $this->submit($schedule, $run, $send, $devices, $entries, [], ProtectionActionCatalog::WAKE_ON_LAN, $userId, 'Power schedule: wake ('.$schedule->name.')', 0);
         }
+        if ($knownOff !== []) {
+            $this->submit($schedule, $run, $knownOff, $devices, $entries, ['known_off' => true], ProtectionActionCatalog::WAKE_ON_LAN, $userId, 'Power schedule: wake ('.$schedule->name.')', 0, ':off');
+        }
+        foreach ($entries as $id => $e) {
+            if (isset($e['command_id'])) {
+                $entries[$id]['method'] = 'wol';
+            }
+        }
 
         return $entries;
+    }
+
+    /**
+     * PCs whose shutdown DMS confirmed (a power schedule's shutdown command succeeded) at or after their last check-in: they are off, however recently
+     * they checked in. A check-in after the shutdown time means the PC was started again.
+     *
+     * @param  list<string>  $deviceIds
+     * @return array<string,CarbonImmutable> device id => the confirmed shutdown time
+     */
+    public function confirmedOff(array $deviceIds, CarbonImmutable $now): array
+    {
+        $down = [];
+        $wanted = array_flip($deviceIds);
+        foreach (PowerScheduleRun::query()->where('action', 'shutdown')->where('scheduled_for', '>=', $now->subDays(3))->get() as $r) {
+            foreach ($r->entries() as $id => $e) {
+                if (! isset($wanted[$id]) || ($e['outcome'] ?? '') !== self::CONFIRMED || empty($e['down_at'])) {
+                    continue;
+                }
+                $at = CarbonImmutable::parse($e['down_at'])->utc();
+                if ($at->lte($now) && (! isset($down[$id]) || $at->gt($down[$id]))) {
+                    $down[$id] = $at;
+                }
+            }
+        }
+        if ($down === []) {
+            return [];
+        }
+        $seen = Device::query()->whereIn('id', array_keys($down))->pluck('last_seen_at', 'id');
+        $off = [];
+        foreach ($down as $id => $at) {
+            $last = $seen->get($id);
+            if ($last === null || $at->gte(CarbonImmutable::instance($last))) {
+                $off[$id] = $at;
+            }
+        }
+
+        return $off;
     }
 
     /**
@@ -190,12 +263,12 @@ final class PowerScheduleRunner
      * @param  array<string,array<string,mixed>>  $entries
      * @param  array<string,mixed>  $params
      */
-    private function submit(PowerSchedule $schedule, PowerScheduleRun $run, array $ids, array $devices, array &$entries, array $params, string $action, ?int $userId, string $reason, int $delay): void
+    private function submit(PowerSchedule $schedule, PowerScheduleRun $run, array $ids, array $devices, array &$entries, array $params, string $action, ?int $userId, string $reason, int $delay, string $keySuffix = ''): void
     {
         try {
             $result = $this->commands->submit(new CommandSubmission(
                 $action, $params, deviceIds: $ids, reason: $reason, origin: $userId === null ? 'system' : 'human', requestedBy: $userId,
-                idempotencyKey: 'power:'.$run->id, expiresInMinutes: $action === ProtectionActionCatalog::POWER ? max(5, intdiv($delay, 60) + 5) : 60,
+                idempotencyKey: 'power:'.$run->id.$keySuffix, expiresInMinutes: $action === ProtectionActionCatalog::POWER ? max(5, intdiv($delay, 60) + 5) : 60,
             ));
         } catch (ProtectionException $e) {
             foreach ($ids as $id) {
@@ -247,7 +320,7 @@ final class PowerScheduleRunner
         $changed = false;
         $commandIds = array_values(array_filter(array_map(fn ($e) => $e['command_id'] ?? null, $entries)));
         $commands = $commandIds === [] ? collect() : ProtectionCommand::query()->whereIn('id', $commandIds)->get()->keyBy('id');
-        $deviceIds = array_keys(array_filter($entries, fn ($e) => $run->action === 'shutdown' && ($e['outcome'] ?? '') === self::CONFIRMED && empty($e['back_online_at'])));
+        $deviceIds = array_keys(array_filter($entries, fn ($e) => ($e['outcome'] ?? '') === self::CONFIRMED && ($run->action === 'wake' || empty($e['back_online_at']))));
         $seen = $deviceIds === [] ? collect() : Device::query()->whereIn('id', $deviceIds)->pluck('last_seen_at', 'id');
 
         foreach ($entries as $deviceId => $e) {
@@ -257,6 +330,13 @@ final class PowerScheduleRunner
                 if ($new !== null) {
                     $entries[$deviceId] = $new;
                     $changed = true;
+                }
+            } elseif ($outcome === self::CONFIRMED && $run->action === 'wake') {
+                $proof = $this->wakeProof($run, $e, $seen->get($deviceId), $now);
+                if ($proof !== null) {
+                    $entries[$deviceId] = $proof;
+                    $changed = true;
+                    $this->recordProof((string) $deviceId, $proof);
                 }
             } elseif ($outcome === self::CONFIRMED && $run->action === 'shutdown' && empty($e['back_online_at']) && ! empty($e['down_at'])) {
                 $down = CarbonImmutable::parse($e['down_at']);
@@ -272,6 +352,42 @@ final class PowerScheduleRunner
             $this->recount($run);
             app(PowerEnergyEstimator::class)->forget();
         }
+    }
+
+    /**
+     * Proof of a wake: a PC that checks in after the wake-up signal was sent has woke; one that has not checked in 30 minutes after the wake time
+     * did_not_wake. Null while it is still too early to tell.
+     *
+     * @param  array<string,mixed>  $entry
+     * @return array<string,mixed>|null
+     */
+    private function wakeProof(PowerScheduleRun $run, array $entry, mixed $lastSeen, CarbonImmutable $now): ?array
+    {
+        $sentAt = ! empty($entry['confirmed_at']) ? CarbonImmutable::parse($entry['confirmed_at'])->utc() : CarbonImmutable::instance($run->scheduled_for)->utc();
+        $from = $sentAt->max(CarbonImmutable::instance($run->scheduled_for)->utc());
+        if ($lastSeen !== null && CarbonImmutable::instance($lastSeen)->gt($from)) {
+            $entry['outcome'] = self::WOKE;
+            $entry['woke_at'] = CarbonImmutable::instance($lastSeen)->utc()->toIso8601String();
+            $entry['reason'] = 'The PC woke up and checked in.';
+
+            return $entry;
+        }
+        if (CarbonImmutable::instance($run->scheduled_for)->utc()->addMinutes(self::WAKE_PROOF_MINUTES)->lte($now)) {
+            $entry['outcome'] = self::DID_NOT_WAKE;
+            $entry['reason'] = 'The PC did not wake up. Check the BIOS Wake-on-LAN setting, the network card setting, or whether a relay PC was on in that network.';
+
+            return $entry;
+        }
+
+        return null;
+    }
+
+    /** Keeps the readiness row of the PC up to date with what really happened (Wake-on-LAN counts as verified only after a real wake). */
+    private function recordProof(string $deviceId, array $entry): void
+    {
+        $woke = ($entry['outcome'] ?? '') === self::WOKE;
+        $row = PowerReadiness::query()->firstOrNew(['device_id' => $deviceId]);
+        $row->forceFill(['last_wake_outcome' => $woke ? 'woke' : 'did_not_wake'] + ($woke ? ['verified_wake_at' => CarbonImmutable::parse($entry['woke_at'])] : []))->save();
     }
 
     /**
@@ -327,7 +443,7 @@ final class PowerScheduleRunner
         $c = ['sent' => 0, 'skipped_signed_in' => 0, 'skipped_busy' => 0, 'offline' => 0, 'already_on' => 0, 'failed' => 0];
         foreach ($run->entries() as $e) {
             $o = (string) ($e['outcome'] ?? '');
-            $key = in_array($o, [self::SENT, self::CONFIRMED], true) ? 'sent' : $o;
+            $key = in_array($o, [self::SENT, self::CONFIRMED, self::WOKE], true) ? 'sent' : ($o === self::DID_NOT_WAKE ? 'failed' : $o);
             if (isset($c[$key])) {
                 $c[$key]++;
             }

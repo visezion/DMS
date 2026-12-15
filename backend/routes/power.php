@@ -19,6 +19,12 @@ Route::middleware('auth')->prefix('admin/power-schedules')->name('admin.power.')
         Route::post('/{scheduleId}', [PowerScheduleController::class, 'update'])->middleware('throttle:30,1')->whereUuid('scheduleId')->name('update');
         Route::post('/{scheduleId}/toggle', [PowerScheduleController::class, 'toggle'])->middleware('throttle:30,1')->whereUuid('scheduleId')->name('toggle');
         Route::post('/{scheduleId}/delete', [PowerScheduleController::class, 'destroy'])->middleware('throttle:30,1')->whereUuid('scheduleId')->name('delete');
+        // Wake-on-LAN readiness: check (read only), prepare and undo (password), one schedule's PCs or one PC; the BIOS password; the wake relay flag.
+        Route::post('/{scheduleId}/readiness/{mode}', [PowerScheduleController::class, 'readiness'])->middleware('throttle:20,1')->whereUuid('scheduleId')->whereIn('mode', ['check', 'apply', 'undo'])->name('readiness');
+        Route::post('/devices/{deviceId}/readiness/{mode}', [PowerScheduleController::class, 'deviceReadiness'])->middleware('throttle:20,1')->whereUuid('deviceId')->whereIn('mode', ['check', 'apply', 'undo'])->name('device-readiness');
+        Route::post('/devices/{deviceId}/relay', [PowerScheduleController::class, 'relay'])->middleware('throttle:30,1')->whereUuid('deviceId')->name('relay');
+        Route::post('/bios-password', [PowerScheduleController::class, 'biosPassword'])->middleware('throttle:10,1')->name('bios-password');
+        Route::post('/bios-password/clear', [PowerScheduleController::class, 'clearBiosPassword'])->middleware('throttle:10,1')->name('bios-password-clear');
         Route::post('/{scheduleId}/run/{action}', [PowerScheduleController::class, 'run'])->middleware('throttle:10,1')->whereUuid('scheduleId')->whereIn('action', ['wake', 'shutdown'])->name('run');
     });
 });

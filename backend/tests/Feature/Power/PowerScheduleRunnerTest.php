@@ -171,7 +171,7 @@ class PowerScheduleRunnerTest extends TestCase
         foreach ([$inClass, $maintenance, $patching, $blackout] as $d) {
             $this->assertSame('skipped_busy', $e[$d->id]['outcome'], $d->hostname);
         }
-        $this->assertStringContainsString('class', $e[$inClass->id]['reason']);
+        $this->assertStringContainsString('room session', $e[$inClass->id]['reason']);
         $this->assertStringContainsString('maintenance', $e[$maintenance->id]['reason']);
         $this->assertSame(1, $run->sent);
         $this->assertSame(4, $run->skipped_busy);
